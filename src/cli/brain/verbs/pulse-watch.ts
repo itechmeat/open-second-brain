@@ -31,9 +31,9 @@ import {
 } from "../../../core/serving/index.ts";
 import { discoverConfig, defaultConfigPath } from "../../../core/config.ts";
 import { currentRuntime } from "../../../core/maintenance/o2b-command.ts";
-import { noDesktopReason } from "../../../core/board/desktop.ts";
+import { noDesktopReason } from "../../../core/pages/desktop.ts";
 import { boardMachineSettings } from "../../../core/board/machine-settings.ts";
-import { openerProgram, openTarget } from "../../../core/board/opener.ts";
+import { openerProgram, openTarget } from "../../../core/pages/opener.ts";
 import { openPulseStore } from "../../../core/pulse/handler.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
 import {
@@ -42,10 +42,10 @@ import {
   startPulseWatch,
   SYSTEM_WATCH_CLOCK,
   type PulseWatchStatus,
-} from "../../../core/pulse/watch.ts";
-import { PULSE_WATCH_CONFIG_EXIT } from "../../../core/pulse/watch-unit.ts";
-import { runningPulseWatch } from "../../../core/pulse/watch-state.ts";
-import { readPulseWebSettings } from "../../../core/pulse/web-settings.ts";
+} from "../../../core/pages/pulse/watch.ts";
+import { PULSE_WATCH_CONFIG_EXIT } from "../../../core/pages/pulse/watch-unit.ts";
+import { runningPulseWatch } from "../../../core/pages/pulse/watch-state.ts";
+import { readPulseWebSettings } from "../../../core/pages/pulse/web-settings.ts";
 import type { FlagsSchema } from "../../argparse.ts";
 import type { McpSharedOps } from "../../mcp-shared.ts";
 import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";

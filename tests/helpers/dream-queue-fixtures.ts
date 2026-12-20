@@ -17,9 +17,9 @@ import {
   registerDreamWorkOperation,
   type DreamWorkContext,
   type DreamWorkOperation,
-} from "../../src/core/brain/dream-queue/operations.ts";
-import { dreamWorkInputHash } from "../../src/core/brain/dream-queue/records.ts";
-import type { DreamWorkItem } from "../../src/core/brain/dream-queue/fold.ts";
+} from "../../src/core/dream/queue/operations.ts";
+import { dreamWorkInputHash } from "../../src/core/dream/queue/records.ts";
+import type { DreamWorkItem } from "../../src/core/dream/queue/fold.ts";
 
 export const FIXTURE_CLOSED = "fixture-closed";
 export const FIXTURE_TEXT = "fixture-text";

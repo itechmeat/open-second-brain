@@ -1,6 +1,6 @@
 import { resolveAgentName } from "../../../core/config.ts";
-import { setPinned } from "../../../core/brain/pin.ts";
-import { BrainPreferenceNotFoundError } from "../../../core/brain/apply-evidence.ts";
+import { setPinned } from "../../../core/delivery/pin.ts";
+import { BrainPreferenceNotFoundError } from "../../../core/rules/apply-evidence.ts";
 import { brainVerbContext, fail, normalizeFlagString, ok, okJson, parse } from "../helpers.ts";
 
 async function pinOrUnpin(argv: string[], value: boolean): Promise<number> {

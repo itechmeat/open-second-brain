@@ -99,7 +99,7 @@ const STORE_DIR_IDENTIFIER = "DERIVED_STORE_DIR";
 // `path-constants.ts`, so it no longer spells the directory - taking its now
 // stale exclusion with it.
 // 30 -> 32, net, from the agent-presence wave: the approvals ledger writer
-// (`src/core/brain/lessons-promotion.ts`, t_1e952e43) spells the directory
+// (`src/core/rules/lessons-promotion.ts`, t_1e952e43) spells the directory
 // for `lessons-approvals.json` and is answered by that surface's row, and
 // the instruction-block installer (`src/core/install/instruction-block.ts`,
 // t_ba41a78a) spells it for `instruction-block.lock.json` and is answered
@@ -307,9 +307,9 @@ describe("state surface census", () => {
   test("the lesson approvals row attributes the ledger writer (t_1e952e43)", () => {
     const row = STATE_SURFACES.find((r) => r.id === STATE_SURFACE_ID.lessonApprovals);
     expect(row).toBeDefined();
-    expect(row?.sources).toContain("src/core/brain/lessons-promotion.ts");
+    expect(row?.sources).toContain("src/core/rules/lessons-promotion.ts");
     // ...and the writer sits inside the swept population it answers.
-    expect(sweepPopulation()).toContain("src/core/brain/lessons-promotion.ts");
+    expect(sweepPopulation()).toContain("src/core/rules/lessons-promotion.ts");
   });
 
   test("the census is not vacuous", () => {
@@ -359,7 +359,7 @@ describe("the census can fail", () => {
     const sweeping = [{ sources: ["src/core/"] }];
     expect(attributed("src/core/doctor.ts", sweeping)).toBe(true);
     expect(attributed("src/core/store-migration/state-migrate.ts", sweeping)).toBe(false);
-    expect(attributed("src/core/brain/anticipatory-cache.ts", sweeping)).toBe(false);
+    expect(attributed("src/core/delivery/anticipatory-cache.ts", sweeping)).toBe(false);
   });
 
   test("a docblock that merely names the directory is not a path builder", () => {

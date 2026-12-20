@@ -13,8 +13,8 @@ import { describe, expect, test } from "bun:test";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { formatFinding, scanText } from "../../../src/core/hygiene/hardcoded-paths.ts";
-import { listScanTargets, scanRepo } from "../../../src/core/hygiene/scan-repo.ts";
+import { formatFinding, scanText } from "../../../src/core/install/hygiene/hardcoded-paths.ts";
+import { listScanTargets, scanRepo } from "../../../src/core/install/hygiene/scan-repo.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 

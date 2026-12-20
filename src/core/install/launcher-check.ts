@@ -23,7 +23,12 @@ import { join } from "node:path";
 import type { CheckResult } from "../types.ts";
 import { machineEntry, readInstallRecord, type InstallRecord } from "./installed-version.ts";
 import { installOrigin } from "./origin.ts";
-import { isWindows, processDirsEnv, userBinDir, type PlatformDirsEnv } from "../platform-dirs.ts";
+import {
+  isWindows,
+  processDirsEnv,
+  userBinDir,
+  type PlatformDirsEnv,
+} from "../runtime/platform-dirs.ts";
 import {
   CLI_NAMES,
   LAUNCHER_FORMAT,

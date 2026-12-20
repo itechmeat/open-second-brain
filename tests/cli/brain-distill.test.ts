@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { nestedCommand } from "../../src/cli/command-manifest.ts";
-import { readExcerptSection } from "../../src/core/brain/provenance/capture-scope.ts";
+import { readExcerptSection } from "../../src/core/sources/provenance/capture-scope.ts";
 import { BRAIN_DISTILLATIONS_REL } from "../../src/core/brain/path-constants.ts";
 import { PAYLOAD_UNPARSEABLE_MESSAGE } from "../../src/core/brain/payload-json.ts";
 import { runCli } from "../helpers/run-cli.ts";

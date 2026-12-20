@@ -16,14 +16,14 @@ import {
   acquireLease,
   currentLease,
   releaseLease,
-} from "../../../../src/core/brain/maintenance/lease.ts";
+} from "../../../../src/core/upkeep/maintenance/lease.ts";
 import {
   dailyWindowContains,
   evaluateGates,
   LANE_TASK,
   runMaintenance,
   type MaintenanceTask,
-} from "../../../../src/core/brain/maintenance/lane.ts";
+} from "../../../../src/core/upkeep/maintenance/lane.ts";
 import {
   appendJournal,
   consecutiveTaskFailures,
@@ -31,20 +31,20 @@ import {
   MAINTENANCE_JOURNAL_CAP,
   MAINTENANCE_VERDICT,
   sweepJournal,
-} from "../../../../src/core/brain/maintenance/journal.ts";
+} from "../../../../src/core/upkeep/maintenance/journal.ts";
 import {
   HOST_PRESSURE,
   HOST_PRESSURE_UNMEASURABLE_REASON,
   type HostPressureReading,
-} from "../../../../src/core/brain/maintenance/host-pressure.ts";
+} from "../../../../src/core/upkeep/maintenance/host-pressure.ts";
 import { MAINTENANCE_FAILURE_STREAK_LIMIT_DEFAULT } from "../../../../src/core/brain/policy/blocks/maintenance.ts";
 import { brainConfigPath } from "../../../../src/core/brain/paths.ts";
-import { SafeguardTimeoutError } from "../../../../src/core/brain/safeguard.ts";
+import { SafeguardTimeoutError } from "../../../../src/core/brain/policy/safeguard.ts";
 import {
   emitRecallTelemetry,
   RECALL_CHANNEL,
-} from "../../../../src/core/brain/recall-telemetry.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+} from "../../../../src/core/search/recall-telemetry.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
 

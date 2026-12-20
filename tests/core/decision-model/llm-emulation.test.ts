@@ -28,7 +28,7 @@ import { REDACTION_PLACEHOLDER } from "../../../src/core/redactor.ts";
 import { startFakeSystemOne, type FakeSystemOne } from "../../helpers/fake-decision-provider.ts";
 import { createTempVault } from "../../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const KEY_VAR = "O2B_TEST_DECISION_EMULATION_KEY";
 const ENV = { [KEY_VAR]: FAKE_DECISION_KEY } as NodeJS.ProcessEnv;

@@ -7,16 +7,16 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * promotion history lives in the device-local state, never under
  * `Brain/`.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { promoteHostMemory } from "../../../../src/core/brain/continuity/promote-host-memory.ts";
+import { promoteHostMemory } from "../../../../src/core/audit/continuity/promote-host-memory.ts";
 import { recordHostMemoryWrite } from "../../../../src/core/brain/host-memory-write.ts";
 import { importClaudeMemory } from "../../../../src/core/brain/import-claude-memory.ts";
 import { preferencePath } from "../../../../src/core/brain/paths.ts";
-import { moveToRetired, preferencePresence } from "../../../../src/core/brain/preference.ts";
+import { moveToRetired, preferencePresence } from "../../../../src/core/rules/preference.ts";
 import { digestVaultTree } from "../../../helpers/vault-digest.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { switchDevice } from "./fixtures.ts";
@@ -24,12 +24,12 @@ import {
   loadPromotionsManifest,
   savePromotionsManifest,
 } from "../../../../src/core/brain/host-memory-promotions.ts";
-import { preferencesStoreOnly } from "../../../../src/core/brain/preference-store.ts";
-import { resolvedOwnerFor } from "../../../../src/core/brain/preference.ts";
+import { preferencesStoreOnly } from "../../../../src/core/rules/preference-store.ts";
+import { resolvedOwnerFor } from "../../../../src/core/rules/preference.ts";
 import {
   existingPreferencePageText,
   writePreferencePageText,
-} from "../../../../src/core/brain/preference-page-write.ts";
+} from "../../../../src/core/rules/preference-page-write.ts";
 import { takeSnapshot } from "../../../helpers/snapshot-gate.ts";
 import { resolveAgentName } from "../../../../src/core/config.ts";
 

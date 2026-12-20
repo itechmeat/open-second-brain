@@ -12,16 +12,16 @@ import { join } from "node:path";
 import { withBoardApplyReads } from "../../../../src/core/board/board-candidates-operation.ts";
 import { runBoardDreamStep } from "../../../../src/core/board/dream-step.ts";
 import { readScanLedger, type ScanEntry } from "../../../../src/core/board/scan-ledger.ts";
-import { readDreamOwner } from "../../../../src/core/brain/dream-owner/owner.ts";
-import type { DreamWorkItem } from "../../../../src/core/brain/dream-queue/fold.ts";
+import { readDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
+import type { DreamWorkItem } from "../../../../src/core/dream/queue/fold.ts";
 import {
   applyAccepted,
   dreamQueueOn,
   readDreamWork,
   type DreamQueue,
-} from "../../../../src/core/brain/dream-queue/queue.ts";
-import * as dreamSession from "../../../../src/core/brain/dream-queue/dream-session.ts";
-import { createDreamRun } from "../../../../src/core/brain/dream-queue/run-record.ts";
+} from "../../../../src/core/dream/queue/queue.ts";
+import * as dreamSession from "../../../../src/core/dream/queue/dream-session.ts";
+import { createDreamRun } from "../../../../src/core/dream/queue/run-record.ts";
 import { writeVaultPointer } from "../../../../src/core/brain/portability/pointer.ts";
 import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
 import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";

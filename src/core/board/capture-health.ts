@@ -41,10 +41,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { SESSION_LIFECYCLE_AUDIT_DIR } from "../brain/audit-dirs.ts";
-import { CONTINUITY_GRAMMAR, continuityLogDir } from "../brain/continuity/store.ts";
+import { CONTINUITY_GRAMMAR, continuityLogDir } from "../audit/continuity/store.ts";
 import { listShardedFiles } from "../brain/ledger-shards.ts";
 import { brainDirs } from "../brain/paths.ts";
-import { sessionIdOf } from "../brain/continuity/types.ts";
+import { sessionIdOf } from "../audit/continuity/types.ts";
 import { SESSION_ADAPTER_IDS, SETUP_HOST_IDS } from "../paths/index.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
 import { AUDIT_WEEK_SHARD_GRAMMAR, isoWeekLabel } from "../reliability/audit.ts";

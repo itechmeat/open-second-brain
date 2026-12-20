@@ -5,13 +5,13 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * answer from the legacy pages on an unswitched twin built by the same
  * writers.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { join } from "node:path";
 
 import { dream } from "../../../helpers/dream.ts";
-import { scanBrain, scanInboxForArchive } from "../../../../src/core/brain/dream-scan.ts";
+import { scanBrain, scanInboxForArchive } from "../../../../src/core/dream/dream-scan.ts";
 import { digestVaultTree } from "../../../helpers/vault-digest.ts";
 import {
   FIXTURE,

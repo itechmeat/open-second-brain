@@ -6,12 +6,12 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * and a machine with no vault write lane-entry records, change nothing in
  * the vault, and read back what they wrote.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { writeHandoffNote } from "../../../src/core/brain/handoff.ts";
+import { writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
 import {
   addObligation,
   completeObligation,
@@ -19,42 +19,42 @@ import {
   obligationExists,
   removeObligation,
   showObligation,
-} from "../../../src/core/brain/obligations.ts";
+} from "../../../src/core/commitments/obligations.ts";
 import {
   closeThesis,
   listTheses,
   recordThesis,
   recordThesisSupport,
   showThesis,
-} from "../../../src/core/brain/health/thesis.ts";
+} from "../../../src/core/brain/doctor/health/thesis.ts";
 import {
   confirmTension,
   listTensions,
   persistTension,
   showTension,
-} from "../../../src/core/brain/tensions.ts";
+} from "../../../src/core/claims/tensions.ts";
 import {
   addPledge,
   fulfillPledge,
   listPledges,
   removePledge,
   showPledge,
-} from "../../../src/core/brain/pledges.ts";
+} from "../../../src/core/commitments/pledges.ts";
 import { isProfileStale, writeProfileDoc } from "../../../src/core/brain/profile-doc.ts";
 import {
   loadLatestReportSnapshot,
   writeReportSnapshot,
 } from "../../../src/core/brain/report-snapshot.ts";
-import { loadPersonas, personasDir } from "../../../src/core/brain/write-session/personas.ts";
+import { loadPersonas, personasDir } from "../../../src/core/brain/notes/write-session/personas.ts";
 import {
   createWriteSession,
   deleteWriteSession,
   listWriteSessions,
   readWriteSession,
   saveWriteSession,
-} from "../../../src/core/brain/write-session/store.ts";
-import type { WriteSessionRecord } from "../../../src/core/brain/write-session/types.ts";
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/brain/recall-telemetry.ts";
+} from "../../../src/core/brain/notes/write-session/store.ts";
+import type { WriteSessionRecord } from "../../../src/core/brain/notes/write-session/types.ts";
+import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
 import {
   autoCloseRecalledGaps,
   GAP_TASK_CLOSED_RETENTION_MS,
@@ -63,24 +63,24 @@ import {
   listGapTasks,
   promoteGapsToTasks,
   type GapRecallRetriever,
-} from "../../../src/core/brain/gaps/gap-loop.ts";
-import type { RecallResultSet } from "../../../src/core/brain/recall-inject.ts";
+} from "../../../src/core/search/gaps/gap-loop.ts";
+import type { RecallResultSet } from "../../../src/core/delivery/recall-inject.ts";
 import {
   archiveCapture,
   listAllCaptures,
   listStagedCaptures,
   readCaptureNote,
   writeCaptureNote,
-} from "../../../src/core/brain/capture/capture-note.ts";
+} from "../../../src/core/sources/capture/capture-note.ts";
 import {
   archiveEntity,
   getEntity,
   listEntities,
   relateEntities,
   upsertEntity,
-} from "../../../src/core/brain/entities/registry.ts";
-import { resolvePersonNicknameMap } from "../../../src/core/brain/entities/person-nicknames.ts";
-import { listAttentionFlows } from "../../../src/core/brain/attention-flows.ts";
+} from "../../../src/core/claims/entities/registry.ts";
+import { resolvePersonNicknameMap } from "../../../src/core/claims/entities/person-nicknames.ts";
+import { listAttentionFlows } from "../../../src/core/delivery/attention-flows.ts";
 import {
   dismissHallwayKey,
   readDismissedHallwayKeys,
@@ -91,49 +91,49 @@ import {
   writeCoOccurrenceSuggestions,
 } from "../../../src/core/brain/link-graph/co-occurrence.ts";
 import { discardDreamBundle, listDreamBundles, stageDream } from "../../helpers/dream-stage.ts";
-import { writeResearchReport } from "../../../src/core/brain/research/research.ts";
+import { writeResearchReport } from "../../../src/core/sources/research/research.ts";
 import {
   discardSourceArchive,
   putSourceArchive,
   readSourceArchiveEntry,
   sourceArchiveStats,
-} from "../../../src/core/brain/provenance/source-archive.ts";
+} from "../../../src/core/sources/provenance/source-archive.ts";
 import {
   applyPendingLane,
   listPendingLane,
   stageForReview,
-} from "../../../src/core/brain/pending/pending-lanes.ts";
-import { deleteBySource } from "../../../src/core/brain/source-cleanup.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { storeSignalRecords } from "../../../src/core/brain/memory-page-records.ts";
-import { storeRecordPages } from "../../../src/core/brain/memory-pages.ts";
+} from "../../../src/core/brain/notes/pending/pending-lanes.ts";
+import { deleteBySource } from "../../../src/core/sources/source-cleanup.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { storeSignalRecords } from "../../../src/core/rules/memory-page-records.ts";
+import { storeRecordPages } from "../../../src/core/rules/memory-pages.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import {
   listIntentions,
   moveIntentionToHistory,
   setIntention,
   showIntention,
-} from "../../../src/core/brain/intentions.ts";
+} from "../../../src/core/commitments/intentions.ts";
 import { discoverIdeas } from "../../../src/core/brain/idea-discovery.ts";
-import { commitDesignNote } from "../../../src/core/brain/design-note.ts";
+import { commitDesignNote } from "../../../src/core/claims/design-note.ts";
 import {
   listOpenDecisions,
   openDecision,
   resolveOpenDecision,
-} from "../../../src/core/brain/decisions/open-store.ts";
+} from "../../../src/core/commitments/decisions/open-store.ts";
 import {
   backfillOutcome,
   listDecisions,
   recordDecision,
   showDecision,
-} from "../../../src/core/brain/decisions/record.ts";
+} from "../../../src/core/commitments/decisions/record.ts";
 import {
   createTriggers,
   listTriggers,
   transitionTrigger,
-} from "../../../src/core/brain/triggers/store.ts";
+} from "../../../src/core/commitments/triggers/store.ts";
 import {
   lanePageExists,
   laneVaultRoot,

@@ -22,7 +22,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { findDuplicateCandidates } from "../../../../src/core/brain/page-dedup.ts";
+import { findDuplicateCandidates } from "../../../../src/core/upkeep/page-dedup.ts";
 import {
   applyDedupCandidates,
   cmdBrainPageDedup,

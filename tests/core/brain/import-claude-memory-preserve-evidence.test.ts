@@ -1,5 +1,5 @@
 import { defaultConfigPath } from "../../../src/core/config.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +9,7 @@ import {
   importClaudeMemory,
   mergePreservingEvidence,
 } from "../../../src/core/brain/import-claude-memory.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 
 describe("UPDATE preserves accumulated evidence", () => {
   test("preserves _applied_count and _evidenced_by across re-import", () => {

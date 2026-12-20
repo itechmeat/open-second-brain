@@ -17,12 +17,8 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  *    `dream-launched-agent`). An approval is marked as planning marks one
  *    whose wording waits, so the wording item is offered at once.
  */
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
-import {
-  claimDreamOwner,
-  claimSettled,
-  readDreamOwner,
-} from "../../src/core/brain/dream-owner/owner.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { claimDreamOwner, claimSettled, readDreamOwner } from "../../src/core/dream/owner/owner.ts";
 import {
   answerWork,
   dreamQueueOn,
@@ -30,7 +26,7 @@ import {
   releaseWork,
   takeWork,
   type TakenItem,
-} from "../../src/core/brain/dream-queue/queue.ts";
+} from "../../src/core/dream/queue/queue.ts";
 import { dream } from "./dream.ts";
 import type { StoreHandle } from "../../src/core/store/store-open.ts";
 import { readTopicQuestionState, STANDING_MARK } from "../../src/core/topics/decide-operations.ts";

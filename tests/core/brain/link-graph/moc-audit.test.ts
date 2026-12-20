@@ -20,7 +20,7 @@ import {
   resolveHubThresholds,
   MocAuditError,
 } from "../../../../src/core/brain/link-graph/moc-audit.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 
 let vault: string;
 

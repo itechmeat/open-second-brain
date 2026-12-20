@@ -1,13 +1,13 @@
 import { defaultConfigPath } from "../../../src/core/config.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { dream } from "../../helpers/dream.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 
 import {
   NEAR_DUPLICATE_CANDIDATE_CAP,
@@ -18,8 +18,8 @@ import {
   RETIRE_SIBLING_TRIGGER_REASONS,
   retireSiblingPool,
   type RetireSibling,
-} from "../../../src/core/brain/retire-siblings.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+} from "../../../src/core/rules/retire-siblings.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import { BRAIN_RETIRED_REASON, type BrainRetiredReason } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";

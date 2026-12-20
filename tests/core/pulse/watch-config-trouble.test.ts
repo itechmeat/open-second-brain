@@ -14,7 +14,7 @@ import {
   pulseWatchStatus,
   startPulseWatch,
   type PulseWatchService,
-} from "../../../src/core/pulse/watch.ts";
+} from "../../../src/core/pages/pulse/watch.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import {

@@ -15,7 +15,7 @@ import {
   resolveSearchFocusContextPack,
   resolveTailTrimContextPack,
 } from "../../core/config.ts";
-import { resolveSearchConfig } from "../../core/search/index.ts";
+import { resolveSearchConfig } from "../../core/search/search-config.ts";
 import {
   loadBeliefSemanticRelevance,
   spentQueryDisclosure,
@@ -26,22 +26,22 @@ import {
   ContextPackPackingLaneEmptyError,
   isContextPackQueryMode,
   packContext,
-} from "../../core/brain/context-pack.ts";
+} from "../../core/delivery/context-pack.ts";
 import {
   isPackingPolicy,
   PACKING_POLICIES,
   type PackingPolicy,
-} from "../../core/brain/recall-budget.ts";
-import { assessRecallAdequacy } from "../../core/brain/recall-adequacy.ts";
-import { recordRecallAdequacyDemand } from "../../core/brain/query-demand.ts";
-import { emitGatedTelemetry } from "../../core/brain/continuity/emit.ts";
+} from "../../core/search/recall-budget.ts";
+import { assessRecallAdequacy } from "../../core/search/recall-adequacy.ts";
+import { recordRecallAdequacyDemand } from "../../core/search/query-demand.ts";
+import { emitGatedTelemetry } from "../../core/audit/continuity/emit.ts";
 import {
   presetForResolvedWindow,
   unrecognisedModelBudgetRefusal,
-} from "../../core/brain/context-presets.ts";
+} from "../../core/delivery/context-presets.ts";
 import { type ModelWindowSource, type ResolvedModelWindow } from "../../core/brain/model-window.ts";
 import { ownerScopeView } from "../../core/brain/owner-scope-view.ts";
-import { resolveOwnerScopeDelivery } from "../../core/brain/preferences-collect.ts";
+import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
@@ -73,7 +73,7 @@ import {
   withSearchErrorsOnWire,
 } from "./pack-shared.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
 export async function toolBrainContextPack(
   ctx: ServerContext,

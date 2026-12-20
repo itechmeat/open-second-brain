@@ -20,8 +20,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { appendLogEvent } from "../../../../src/core/brain/log.ts";
-import { appendContinuityRecord } from "../../../../src/core/brain/continuity/store.ts";
-import { runDoctor } from "../../../../src/core/brain/doctor.ts";
+import { appendContinuityRecord } from "../../../../src/core/audit/continuity/store.ts";
+import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
 import {
   collectKnownSessionIds,
   isImportedTranscriptRef,
@@ -34,14 +34,14 @@ import {
 } from "../../../../src/core/brain/doctor/orphan-session-check.ts";
 import type { UncertainEntry } from "../../../../src/core/integrity/index.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { readAllLogRecords } from "../../../../src/core/brain/doctor/records.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;

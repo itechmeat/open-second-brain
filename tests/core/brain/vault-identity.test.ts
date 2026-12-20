@@ -26,40 +26,40 @@ import {
 import { tmpdir } from "node:os";
 import { join, posix, relative } from "node:path";
 
-import { regenerateActive } from "../../../src/core/brain/active.ts";
-import { refreshAnticipatoryCache } from "../../../src/core/brain/anticipatory-cache.ts";
-import { ensureDefaultAttentionFlows } from "../../../src/core/brain/attention-flows.ts";
-import { writeCaptureNote } from "../../../src/core/brain/capture/capture-note.ts";
+import { regenerateActive } from "../../../src/core/rules/active.ts";
+import { refreshAnticipatoryCache } from "../../../src/core/delivery/anticipatory-cache.ts";
+import { ensureDefaultAttentionFlows } from "../../../src/core/delivery/attention-flows.ts";
+import { writeCaptureNote } from "../../../src/core/sources/capture/capture-note.ts";
 import {
   appendContinuityRecord,
   appendContinuityRecords,
-} from "../../../src/core/brain/continuity/store.ts";
-import { recordDeadEnd } from "../../../src/core/brain/dead-ends.ts";
-import { recordDecision } from "../../../src/core/brain/decisions/record.ts";
-import { appendDecisionChangeReceipt } from "../../../src/core/brain/decisions/receipts.ts";
-import { distillSource } from "../../../src/core/brain/distill/distill-source.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
-import { upsertEntity } from "../../../src/core/brain/entities/registry.ts";
+} from "../../../src/core/audit/continuity/store.ts";
+import { recordDeadEnd } from "../../../src/core/claims/dead-ends.ts";
+import { recordDecision } from "../../../src/core/commitments/decisions/record.ts";
+import { appendDecisionChangeReceipt } from "../../../src/core/commitments/decisions/receipts.ts";
+import { distillSource } from "../../../src/core/sources/distill/distill-source.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
+import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import { writeExactState, clearExactState } from "../../../src/core/brain/exact-state.ts";
-import { collectExportRows } from "../../../src/core/brain/export.ts";
+import { collectExportRows } from "../../../src/core/brain/portability/export.ts";
 import {
   autoCloseRecalledGaps,
   promoteGapsToTasks,
-} from "../../../src/core/brain/gaps/gap-loop.ts";
-import { writeHandoffNote } from "../../../src/core/brain/handoff.ts";
-import { appendEditHistory } from "../../../src/core/brain/lifecycle/edit-history.ts";
-import { recordThesis } from "../../../src/core/brain/health/thesis.ts";
+} from "../../../src/core/search/gaps/gap-loop.ts";
+import { writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
+import { appendEditHistory } from "../../../src/core/rules/lifecycle/edit-history.ts";
+import { recordThesis } from "../../../src/core/brain/doctor/health/thesis.ts";
 import { exportSecretBundle, importSecretBundle } from "../../../src/core/brain/secrets/bundle.ts";
-import { applyHygienePlan } from "../../../src/core/brain/hygiene/apply.ts";
-import type { HygienePlan } from "../../../src/core/brain/hygiene/plan.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { setIntention } from "../../../src/core/brain/intentions.ts";
-import { assignNoteLabel } from "../../../src/core/brain/labels.ts";
-import { regenerateLessons } from "../../../src/core/brain/lessons.ts";
-import { recordLineageObservation } from "../../../src/core/brain/lineage/ledger.ts";
+import { applyHygienePlan } from "../../../src/core/upkeep/hygiene/apply.ts";
+import type { HygienePlan } from "../../../src/core/upkeep/hygiene/plan.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { setIntention } from "../../../src/core/commitments/intentions.ts";
+import { assignNoteLabel } from "../../../src/core/claims/labels.ts";
+import { regenerateLessons } from "../../../src/core/rules/lessons.ts";
+import { recordLineageObservation } from "../../../src/core/audit/lineage/ledger.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { createNote } from "../../../src/core/brain/notes/create-note.ts";
-import { addObligation } from "../../../src/core/brain/obligations.ts";
+import { addObligation } from "../../../src/core/commitments/obligations.ts";
 import { brainDirs, brainDirsForWrite } from "../../../src/core/brain/paths.ts";
 import {
   applyPending,
@@ -67,21 +67,21 @@ import {
   rejectPending,
   stagePendingSignal,
 } from "../../../src/core/brain/pending.ts";
-import { setPinned } from "../../../src/core/brain/pin.ts";
+import { setPinned } from "../../../src/core/delivery/pin.ts";
 import {
   appendPinnedContext,
   applyPinnedOperations,
   clearPinnedContext,
   writePinnedContext,
-} from "../../../src/core/brain/pinned.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
-import { appendPrefAudit } from "../../../src/core/brain/pref-audit.ts";
-import type { RecallResultSet, RecallRetriever } from "../../../src/core/brain/recall-inject.ts";
+} from "../../../src/core/delivery/pinned.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
+import { appendPrefAudit } from "../../../src/core/rules/pref-audit.ts";
+import type { RecallResultSet, RecallRetriever } from "../../../src/core/delivery/recall-inject.ts";
 import { archivePage } from "../../../src/core/brain/recompile.ts";
-import { writeResearchReport } from "../../../src/core/brain/research/research.ts";
-import { writeRollupLedger } from "../../../src/core/brain/rollup-ladder.ts";
-import { parseSchemaPack } from "../../../src/core/brain/schema-pack.ts";
-import { applySchemaMutations } from "../../../src/core/brain/schema-mutate.ts";
+import { writeResearchReport } from "../../../src/core/sources/research/research.ts";
+import { writeRollupLedger } from "../../../src/core/dream/rollup-ladder.ts";
+import { parseSchemaPack } from "../../../src/core/claims/schema-pack.ts";
+import { applySchemaMutations } from "../../../src/core/claims/schema-mutate.ts";
 import {
   lockSecretKeyfile,
   removeSecret,
@@ -90,21 +90,21 @@ import {
   unlockSecretKeyfile,
 } from "../../../src/core/brain/secrets/store.ts";
 import { fakeCredential } from "../../helpers/fake-credentials.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { retireSignal } from "../../../src/core/brain/signal-retire.ts";
-import { learnSkillProposals } from "../../../src/core/brain/skill-proposals.ts";
-import { pruneSnapshots } from "../../../src/core/brain/snapshot.ts";
-import { computeBrainStatus } from "../../../src/core/brain/status.ts";
-import { confirmTension, persistTension } from "../../../src/core/brain/tensions.ts";
-import { createTriggers } from "../../../src/core/brain/triggers/store.ts";
-import type { InsightCandidate } from "../../../src/core/brain/triggers/types.ts";
-import { appendClaimEvent, writeTruthState } from "../../../src/core/brain/truth/store.ts";
-import { TRUTH_SCHEMA_VERSION } from "../../../src/core/brain/truth/types.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { retireSignal } from "../../../src/core/rules/signal-retire.ts";
+import { learnSkillProposals } from "../../../src/core/surface/skill-proposals.ts";
+import { pruneSnapshots } from "../../../src/core/snapshots/snapshot.ts";
+import { computeBrainStatus } from "../../../src/core/delivery/status.ts";
+import { confirmTension, persistTension } from "../../../src/core/claims/tensions.ts";
+import { createTriggers } from "../../../src/core/commitments/triggers/store.ts";
+import type { InsightCandidate } from "../../../src/core/commitments/triggers/types.ts";
+import { appendClaimEvent, writeTruthState } from "../../../src/core/claims/truth/store.ts";
+import { TRUTH_SCHEMA_VERSION } from "../../../src/core/claims/truth/types.ts";
 import { PREF_AUDIT_OP } from "../../../src/core/brain/types.ts";
-import { runBrainWatchdog } from "../../../src/core/brain/watchdog.ts";
-import { applyWriteBatch } from "../../../src/core/brain/write-batch.ts";
-import { createWriteSession } from "../../../src/core/brain/write-session/store.ts";
-import type { WriteSessionRecord } from "../../../src/core/brain/write-session/types.ts";
+import { runBrainWatchdog } from "../../../src/core/upkeep/watchdog.ts";
+import { applyWriteBatch } from "../../../src/core/brain/notes/write-batch.ts";
+import { createWriteSession } from "../../../src/core/brain/notes/write-session/store.ts";
+import type { WriteSessionRecord } from "../../../src/core/brain/notes/write-session/types.ts";
 import {
   VaultIdentityMismatchError,
   readVaultIdentity,
@@ -117,11 +117,11 @@ import {
 import type { DegradationNotice } from "../../../src/core/integrity/degradation.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
-import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {

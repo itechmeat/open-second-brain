@@ -5,21 +5,18 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * devices share one store directory; a device's shards held aside stand
  * for records that have not synced yet.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, renameSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 import { dream } from "../../../helpers/dream.ts";
-import {
-  maintainDreamOwner,
-  assertDreamOwner,
-} from "../../../../src/core/brain/dream-owner/gate.ts";
-import { claimDreamOwner, takeDreamOwner } from "../../../../src/core/brain/dream-owner/owner.ts";
-import { foldReplayLedgers } from "../../../../src/core/brain/dream-replay/ledgers.ts";
-import { replayStatus } from "../../../../src/core/brain/dream-replay/status-view.ts";
+import { maintainDreamOwner, assertDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
+import { claimDreamOwner, takeDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
+import { foldReplayLedgers } from "../../../../src/core/dream/replay/ledgers.ts";
+import { replayStatus } from "../../../../src/core/dream/replay/status-view.ts";
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
-import { writePreference } from "../../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../../src/core/rules/preference.ts";
 import { readStreamRecords } from "../../../../src/core/store/read/stream-read.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import {

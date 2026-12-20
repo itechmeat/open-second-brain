@@ -13,8 +13,8 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { claimDreamOwnerOnCreate } from "../../src/core/brain/dream-owner/create.ts";
-import { readDreamOwner } from "../../src/core/brain/dream-owner/owner.ts";
+import { claimDreamOwnerOnCreate } from "../../src/core/dream/owner/create.ts";
+import { readDreamOwner } from "../../src/core/dream/owner/owner.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore } from "../../src/core/store/store-open.ts";

@@ -13,14 +13,14 @@
  * schema descriptions still said "documents modified".
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { writeSignal, type WriteSignalInput } from "../../src/core/brain/signal.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { writeSignal, type WriteSignalInput } from "../../src/core/rules/signal.ts";
 import { PROPERTY_DESCRIPTION_MAX } from "../../src/mcp/registry-guard.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";

@@ -7,12 +7,12 @@ import {
   loadLocomoFixture,
   locomoToBenchFixture,
   parseLocomoDataset,
-} from "../../../src/core/bench/locomo.ts";
-import { parseBenchFixture } from "../../../src/core/bench/fixture.ts";
-import { runMemoryBench } from "../../../src/core/bench/phases.ts";
-import { BENCH_REPORT_SCHEMA } from "../../../src/core/bench/types.ts";
+} from "../../../src/core/search/bench/locomo.ts";
+import { parseBenchFixture } from "../../../src/core/search/bench/fixture.ts";
+import { runMemoryBench } from "../../../src/core/search/bench/phases.ts";
+import { BENCH_REPORT_SCHEMA } from "../../../src/core/search/bench/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { benchHost } from "../../../src/cli/brain/bench-host.ts";
 

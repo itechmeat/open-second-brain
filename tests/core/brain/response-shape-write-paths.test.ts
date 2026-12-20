@@ -10,27 +10,27 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * written when any item of a batch is malformed.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import {
   BRAIN_DISTILLATIONS_REL,
   BRAIN_REPORTS_REL,
   brainConfigPath,
 } from "../../../src/core/brain/paths.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import {
   ResponseShapeError,
   SHAPE_VIOLATION_CODES,
 } from "../../../src/core/brain/response-shape.ts";
-import { parseDistillClaims } from "../../../src/core/brain/distill/distill-source.ts";
-import { parseDeriveFactInput } from "../../../src/core/brain/derived-fact.ts";
-import { parseResearchReportInput } from "../../../src/core/brain/research/research.ts";
+import { parseDistillClaims } from "../../../src/core/sources/distill/distill-source.ts";
+import { parseDeriveFactInput } from "../../../src/core/claims/derived-fact.ts";
+import { parseResearchReportInput } from "../../../src/core/sources/research/research.ts";
 import { DISTILL_TOOLS } from "../../../src/mcp/brain/distill-tools.ts";
 import { DERIVE_TOOLS } from "../../../src/mcp/brain/derive-tools.ts";
 import { RESEARCH_TOOLS } from "../../../src/mcp/brain/research-tools.ts";

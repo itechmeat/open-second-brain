@@ -12,7 +12,7 @@ import {
   writeResearchReport,
   ResearchValidationError,
   parseResearchReportInput,
-} from "../../core/brain/research/research.ts";
+} from "../../core/sources/research/research.ts";
 import { ResponseShapeError } from "../../core/brain/response-shape.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";

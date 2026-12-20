@@ -2,9 +2,9 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveLinkOutputFormat } from "../../../core/config.ts";
 import { captureReportDelta, renderReportDelta } from "../../../core/brain/report-snapshot.ts";
 import { isoDate } from "../../../core/brain/time.ts";
-import { renderDigest, type RenderDigestOptions } from "../../../core/brain/digest.ts";
+import { renderDigest, type RenderDigestOptions } from "../../../core/delivery/digest.ts";
 import { brainVerbContext, fail, parse, parseOptionalIsoDate } from "../helpers.ts";
-import { storePagesIn } from "../../../core/brain/memory-pages.ts";
+import { storePagesIn } from "../../../core/rules/memory-pages.ts";
 
 export function parseWindow(raw: string): number {
   const m = /^(\d+)(?:d)?$/.exec(raw);

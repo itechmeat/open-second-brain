@@ -7,15 +7,15 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * stale file; it now reads `unavailable` (reported `note-unavailable`,
  * never an all-clear), while a user note outside `Brain/` still reads.
  */
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { evidenceFor } from "../../hooks/answer-quote-check.ts";
 import { digestDeliveredText } from "../../hooks/lib/injection-ledger.ts";
-import { checkAnswerQuotes } from "../../src/core/brain/answer-quotes/check.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { checkAnswerQuotes } from "../../src/core/sources/answer-quotes/check.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 

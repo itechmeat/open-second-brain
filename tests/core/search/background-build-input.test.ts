@@ -20,7 +20,7 @@ import {
   IndexBuildStartFailedError,
   IndexBuildStartingError,
 } from "../../../src/core/search/build-progress.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { openReadOrSelfHeal } from "../../../src/core/search/pipeline/store-open.ts";
 import { search } from "../../../src/core/search/search.ts";
 import type {

@@ -13,15 +13,15 @@
  */
 
 import { defaultConfigPath } from "../../../core/config.ts";
-import { generateArchDocs } from "../../../core/brain/architect/generate.ts";
-import { MANIFEST_STATUS, oneLine } from "../../../core/brain/architect/manifests.ts";
-import type { ManifestReading } from "../../../core/brain/architect/manifests.ts";
+import { generateArchDocs } from "../../../core/project-history/architect/generate.ts";
+import { MANIFEST_STATUS, oneLine } from "../../../core/project-history/architect/manifests.ts";
+import type { ManifestReading } from "../../../core/project-history/architect/manifests.ts";
 import { RegionError } from "../../../core/brain/regions.ts";
 import {
   createSafeguard,
   OPERATION,
   resolveSafeguardTimeoutMs,
-} from "../../../core/brain/safeguard.ts";
+} from "../../../core/brain/policy/safeguard.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
 

@@ -37,23 +37,23 @@ import {
   ContextPackPackingLaneEmptyError,
   packContext,
   type ContextPackReport,
-} from "../../../src/core/brain/context-pack.ts";
-import { listAttentionFlows } from "../../../src/core/brain/attention-flows.ts";
+} from "../../../src/core/delivery/context-pack.ts";
+import { listAttentionFlows } from "../../../src/core/delivery/attention-flows.ts";
 import {
   getContextReceipt,
   listContextReceipts,
-} from "../../../src/core/brain/context-receipts.ts";
-import { listMetrics } from "../../../src/core/brain/metrics.ts";
+} from "../../../src/core/audit/context-receipts.ts";
+import { listMetrics } from "../../../src/core/audit/metrics.ts";
 import {
   canonicalSegment,
   deterministicPrefix,
   PROMPT_PREFIX_SURFACE,
-} from "../../../src/core/brain/prompt-prefix.ts";
-import { RECALL_CHANNEL, listRecallTelemetry } from "../../../src/core/brain/recall-telemetry.ts";
-import { isPackingPolicy } from "../../../src/core/brain/recall-budget.ts";
+} from "../../../src/core/brain/notes/prompt-prefix.ts";
+import { RECALL_CHANNEL, listRecallTelemetry } from "../../../src/core/search/recall-telemetry.ts";
+import { isPackingPolicy } from "../../../src/core/search/recall-budget.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 

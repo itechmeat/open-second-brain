@@ -19,9 +19,9 @@ import {
   classifyRules,
   holdBackMisfiled,
   listUnclassified,
-} from "../../../core/brain/rule-classify.ts";
-import { readRuleSubjects } from "../../../core/brain/rule-subject-store.ts";
-import { writeRuleSummary } from "../../../core/brain/rule-subject-summary.ts";
+} from "../../../core/rules/rule-classify.ts";
+import { readRuleSubjects } from "../../../core/rules/rule-subject-store.ts";
+import { writeRuleSummary } from "../../../core/rules/rule-subject-summary.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { fail, ok, okJson, parse, resolveBrainAgent, usageError } from "../helpers.ts";
 

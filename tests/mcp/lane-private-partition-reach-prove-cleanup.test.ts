@@ -11,7 +11,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { manifestPath } from "../../src/core/brain/ingest/content-manifest.ts";
+import { manifestPath } from "../../src/core/sources/ingest/content-manifest.ts";
 import { laneEntryInPrivate } from "../../src/core/store/lane-pages.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";

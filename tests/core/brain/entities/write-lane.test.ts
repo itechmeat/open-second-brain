@@ -21,13 +21,13 @@
  * remedy rather than silently forked into two active records.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import {
   archiveEntity,
@@ -35,9 +35,9 @@ import {
   listEntities,
   relateEntities,
   upsertEntity,
-} from "../../../../src/core/brain/entities/registry.ts";
-import { BRAIN_ENTITY_STATUS } from "../../../../src/core/brain/entities/types.ts";
-import { UNTRUSTED_SOURCE_FRONTMATTER_KEY } from "../../../../src/core/brain/trust/untrusted-provenance.ts";
+} from "../../../../src/core/claims/entities/registry.ts";
+import { BRAIN_ENTITY_STATUS } from "../../../../src/core/claims/entities/types.ts";
+import { UNTRUSTED_SOURCE_FRONTMATTER_KEY } from "../../../../src/core/rules/trust/untrusted-provenance.ts";
 
 let vault: string;
 let configHome: string;

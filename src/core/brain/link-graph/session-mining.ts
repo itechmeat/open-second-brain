@@ -57,8 +57,8 @@
 import { homedir } from "node:os";
 
 import { privateRegionTexts, redactRawOutput, redactSpecifierCredentials } from "../../redactor.ts";
-import { appendContinuityRecord, listContinuityRecords } from "../continuity/store.ts";
-import type { ContinuityRecordKind } from "../continuity/types.ts";
+import { appendContinuityRecord, listContinuityRecords } from "../../audit/continuity/store.ts";
+import type { ContinuityRecordKind } from "../../audit/continuity/types.ts";
 import { isoSecond } from "../time.ts";
 
 /** The precision detector families, in scan order. */

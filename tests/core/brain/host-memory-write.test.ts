@@ -6,7 +6,7 @@ import { join } from "node:path";
 import {
   continuityLogPath,
   listContinuityRecords,
-} from "../../../src/core/brain/continuity/store.ts";
+} from "../../../src/core/audit/continuity/store.ts";
 import {
   HOST_MEMORY_WRITE_KIND,
   HostMemoryWriteError,

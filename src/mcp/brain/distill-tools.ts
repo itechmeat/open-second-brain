@@ -21,12 +21,12 @@ import {
   type DistillSourceInput,
   type DistillSourceOptions,
   type DistillSourceResult,
-} from "../../core/brain/distill/distill-source.ts";
-import { QuoteCheckError } from "../../core/brain/distill/quote-verdict.ts";
+} from "../../core/sources/distill/distill-source.ts";
+import { QuoteCheckError } from "../../core/sources/distill/quote-verdict.ts";
 import {
   CAPTURE_EXCERPT_MAX_BYTES,
   CaptureExcerptError,
-} from "../../core/brain/provenance/capture-scope.ts";
+} from "../../core/sources/provenance/capture-scope.ts";
 import { ResponseShapeError } from "../../core/brain/response-shape.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { coerceBoolOptional, coerceStr } from "../coerce.ts";

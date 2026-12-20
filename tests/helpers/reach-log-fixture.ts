@@ -12,14 +12,14 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * the reserved record), so a remote answer is never empty.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import {
   BRAIN_CONFIDENCE,
   BRAIN_LOG_EVENT_KIND,

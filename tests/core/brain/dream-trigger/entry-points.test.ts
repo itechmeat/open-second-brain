@@ -9,30 +9,30 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { claimDreamOwner } from "../../../../src/core/brain/dream-owner/owner.ts";
-import { assertDreamOwner } from "../../../../src/core/brain/dream-owner/gate.ts";
+import { claimDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
+import { assertDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
 import {
   dreamTriggerClaimPath,
   dreamTriggerRecordPath,
   readDreamTriggerRecord,
   updateDreamTriggerRecord,
-} from "../../../../src/core/brain/dream-trigger/record.ts";
+} from "../../../../src/core/dream/trigger/record.ts";
 import { buildLaneTasks } from "../../../helpers/dream-assembly.ts";
-import { LANE_TASK, runMaintenance } from "../../../../src/core/brain/maintenance/lane.ts";
-import { resolveSearchConfig } from "../../../../src/core/search/index.ts";
+import { LANE_TASK, runMaintenance } from "../../../../src/core/upkeep/maintenance/lane.ts";
+import { resolveSearchConfig } from "../../../../src/core/search/search-config.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../../../src/core/serving/index.ts";
-import * as dayCheck from "../../../../src/core/brain/dream-trigger/check.ts";
+import * as dayCheck from "../../../../src/core/dream/trigger/check.ts";
 import * as decideAuto from "../../../../src/core/topics/decide-auto.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
 import { homeEnv } from "../../../helpers/platform.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 
 let tmp: string;
 let vault: string;

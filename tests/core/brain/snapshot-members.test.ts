@@ -30,7 +30,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import {
   BrainSnapshotError,
@@ -38,7 +38,7 @@ import {
   createSnapshot,
   isSnapshotExcludedEntry,
   sortedMembers,
-} from "../../../src/core/brain/snapshot.ts";
+} from "../../../src/core/snapshots/snapshot.ts";
 import { system32Tool } from "../../../src/core/runtime/owner-acl.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";

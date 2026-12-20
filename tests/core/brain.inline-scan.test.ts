@@ -5,7 +5,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * source files.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,8 +14,8 @@ import { join } from "node:path";
 import { brainDirs } from "../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../src/core/brain/config-template.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { scanInline } from "../../src/core/brain/inline-scan.ts";
-import { DECLARED_SKILL_PROPOSALS } from "../../src/core/brain/skill-proposals.ts";
+import { scanInline } from "../../src/core/brain/notes/inline-scan.ts";
+import { DECLARED_SKILL_PROPOSALS } from "../../src/core/surface/skill-proposals.ts";
 
 let tmp: string;
 

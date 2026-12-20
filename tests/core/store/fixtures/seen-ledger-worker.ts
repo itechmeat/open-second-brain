@@ -29,7 +29,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { readStreamRecords } from "../../../../src/core/store/read/stream-read.ts";
 import { forgetSeenPartition } from "../../../../src/core/store/seen-shards.ts";

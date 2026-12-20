@@ -17,7 +17,7 @@ import {
   filterExpired,
   isExpired,
   normalizeExpirationDate,
-} from "../../../src/core/brain/expiration.ts";
+} from "../../../src/core/rules/expiration.ts";
 
 describe("normalizeExpirationDate", () => {
   test("accepts a date-only value and returns it trimmed", () => {

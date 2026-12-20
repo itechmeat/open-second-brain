@@ -15,9 +15,9 @@ import { join } from "node:path";
 import { dreamAnswered } from "../../helpers/closed-answers.ts";
 import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
 import { readTopicPlanOutcome } from "../../../src/core/topics/plan-outcome.ts";
-import { recordDecision } from "../../../src/core/brain/decisions/record.ts";
-import { appendBrainNote } from "../../../src/core/brain/note.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { recordDecision } from "../../../src/core/commitments/decisions/record.ts";
+import { appendBrainNote } from "../../../src/core/brain/notes/note.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { topicCandidates } from "../../../src/core/topics/candidates.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { runMigration } from "../store-migration/fixtures/migrate.ts";
@@ -26,7 +26,7 @@ import { lowestTopicBar } from "../../helpers/topic-bar.ts";
 import { makeFleet, type Fleet, type Machine } from "../store-migration/fixtures/fleet.ts";
 import { callTool, serverIn, stampedProjects, switchedMachine } from "./fixtures/record-project.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

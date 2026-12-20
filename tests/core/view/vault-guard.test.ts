@@ -19,7 +19,7 @@ import { NOTE_LIFECYCLE_ACTION } from "../../../src/core/brain/notes/lifecycle.t
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { isInViewFolder } from "../../../src/core/view/vault-guard.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let parent: string;
 let vault: string;

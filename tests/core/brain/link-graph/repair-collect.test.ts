@@ -10,8 +10,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
-import { appendContinuityRecord } from "../../../../src/core/brain/continuity/store.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import { appendContinuityRecord } from "../../../../src/core/audit/continuity/store.ts";
 import {
   EXPLICIT_REFERENCE_CONFIDENCE,
   IDENTITY_STRENGTH,

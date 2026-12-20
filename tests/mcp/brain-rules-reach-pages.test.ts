@@ -14,7 +14,7 @@
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
 
-import { readRuleSubjects } from "../../src/core/brain/rule-subject-store.ts";
+import { readRuleSubjects } from "../../src/core/rules/rule-subject-store.ts";
 import { REPAIR_RULES } from "../../src/core/repairs/registry.ts";
 import { runRepairs } from "../../src/core/repairs/runner.ts";
 import { appendRecords } from "../../src/core/store/appender.ts";

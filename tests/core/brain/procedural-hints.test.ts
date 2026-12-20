@@ -6,9 +6,9 @@ import { join } from "node:path";
 import {
   readProceduralHints,
   rebuildProceduralHints,
-} from "../../../src/core/brain/procedural-hints.ts";
-import { rebuildProceduralGraph } from "../../../src/core/brain/procedural-graph.ts";
-import { reconcileProceduralMemory } from "../../../src/core/brain/procedural-memory.ts";
+} from "../../../src/core/surface/procedural-hints.ts";
+import { rebuildProceduralGraph } from "../../../src/core/surface/procedural-graph.ts";
+import { reconcileProceduralMemory } from "../../../src/core/surface/procedural-memory.ts";
 
 let vault: string;
 

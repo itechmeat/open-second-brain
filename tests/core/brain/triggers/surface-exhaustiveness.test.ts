@@ -15,7 +15,7 @@ import { expect, test } from "bun:test";
 
 import { BRAIN_HELP, VERB_HELP } from "../../../../src/cli/brain/help-text.ts";
 import { CLI_COMMAND_MANIFEST } from "../../../../src/cli/command-manifest.ts";
-import { TRIGGER_ACTIONS } from "../../../../src/core/brain/triggers/store.ts";
+import { TRIGGER_ACTIONS } from "../../../../src/core/commitments/triggers/store.ts";
 import { buildToolTable, findTool } from "../../../../src/mcp/tools.ts";
 import { PROBE_ENTRIES, PROBE_RECIPE_COUNT } from "../../../helpers/tool-probe-catalogue.ts";
 

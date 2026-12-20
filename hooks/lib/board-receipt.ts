@@ -26,7 +26,7 @@
  */
 
 import { BOARD_READY_HEADING, BOARD_READY_ORIGIN } from "../../src/core/board/session-block.ts";
-import { QUIET_NOTICE_HEAD } from "../../src/core/brain/digest-brief.ts";
+import { QUIET_NOTICE_HEAD } from "../../src/core/delivery/digest-brief.ts";
 import { BLOCK_SEPARATOR, SOURCE_SESSION_NOTICES } from "./active-context.ts";
 import type { BoardPayloadParts } from "./board-session.ts";
 import type { InjectionMeter } from "./standing-block.ts";

@@ -10,7 +10,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { extractFacts, factDedupHash } from "../../../src/core/brain/fact-extract.ts";
+import { extractFacts, factDedupHash } from "../../../src/core/claims/fact-extract.ts";
 
 function families(text: string): string[] {
   return extractFacts(text).map((f) => f.family);

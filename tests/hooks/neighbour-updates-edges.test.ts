@@ -19,7 +19,7 @@ import {
   SELF_AGENT,
 } from "../helpers/neighbour-hook.ts";
 import { startFakeSystemOne } from "../helpers/fake-decision-provider.ts";
-import { listContinuityRecords } from "../../src/core/brain/continuity/store.ts";
+import { listContinuityRecords } from "../../src/core/audit/continuity/store.ts";
 import { isLoopbackUrl } from "../../src/core/decision-model/egress-guard.ts";
 import { reindexVault } from "../../src/core/search/indexer.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";

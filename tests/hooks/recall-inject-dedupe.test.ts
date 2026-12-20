@@ -11,14 +11,14 @@ import { fileURLToPath } from "node:url";
 
 import { hookAuditDir } from "../../src/core/state/machine-state-paths.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
-import { resolveSearchConfig } from "../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { beginInjectionEpoch, readRecallInjected } from "../../hooks/lib/injection-ledger.ts";
 import { hookStateFilePath } from "../../hooks/lib/session-state.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { createTempVault, writeMd } from "../helpers/search-fixtures.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

@@ -10,8 +10,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buildBacklinkIndex } from "../../../src/core/brain/backlinks.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { buildBacklinkIndex } from "../../../src/core/brain/link-graph/backlinks.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 
 let vault: string;
 

@@ -86,7 +86,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 
 import { readDeviceId, resolveVault } from "../config.ts";
 import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
-import { processDirsEnv } from "../platform-dirs.ts";
+import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import {
   MOVE_INTO_VAULT_COMMAND,
   STORE_FORMAT_FILE,

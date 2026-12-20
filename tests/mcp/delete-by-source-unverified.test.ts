@@ -21,7 +21,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { listContinuityRecords } from "../../src/core/brain/continuity/store.ts";
+import { listContinuityRecords } from "../../src/core/audit/continuity/store.ts";
 import { brainRelOf } from "../../src/core/store/lane-entry-store.ts";
 import * as foldCache from "../../src/core/store/lane-fold-cache.ts";
 import { lanePlaceOf } from "../../src/core/store/lane-paths.ts";

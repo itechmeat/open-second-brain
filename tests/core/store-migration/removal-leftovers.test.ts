@@ -16,7 +16,7 @@ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { LEGACY_LOCAL_FILES_LEFT_CODE } from "../../../src/core/brain/doctor/migration-check.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
@@ -40,7 +40,7 @@ import { setSilenceDays } from "./fixtures/silence.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

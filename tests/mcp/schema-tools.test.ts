@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";

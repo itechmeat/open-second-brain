@@ -35,7 +35,7 @@ import { join } from "node:path";
 import {
   PERMISSIONS_DOCUMENT_REL,
   PERMISSIONS_DOCUMENT_SETTING,
-} from "../brain/permissions/document.ts";
+} from "../brain/policy/permissions/document.ts";
 
 import { brainConfigPath } from "../brain/paths.ts";
 import { VAULT_MAP_REL, VAULT_MAP_SETTING } from "../brain/portability/vault-map-document.ts";
@@ -45,8 +45,8 @@ import {
   SCHEMA_DECIDED_RECORDS_FIELD,
   SCHEMA_IMPORT_BASELINE_ACTION,
   SCHEMA_MUTATION_AUDIT_DIR,
-} from "../brain/schema-integrity.ts";
-import { schemaRecordAttestation, STORE_SCHEMA_PACK_SOURCE } from "../brain/schema-pack-store.ts";
+} from "../claims/schema-integrity.ts";
+import { schemaRecordAttestation, STORE_SCHEMA_PACK_SOURCE } from "../claims/schema-pack-store.ts";
 import { parseBrainYaml } from "../brain/yaml-parse.ts";
 import { canonicalJson } from "../integrity/index.ts";
 import { appendRecord } from "../store/appender.ts";

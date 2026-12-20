@@ -13,7 +13,7 @@ import { join, sep } from "node:path";
 import type { ArtifactStore } from "../../src/mcp/artifact-store.ts";
 import { machineStateRoot } from "../../src/core/state/machine-state.ts";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { tokenStorePath } from "../../src/core/brain/secrets/store.ts";
 import { mintAgentToken } from "../../src/core/brain/secrets/token-store.ts";
 import { MCPServer } from "../../src/mcp/server.ts";

@@ -6,7 +6,7 @@
  * vault-native bookkeeping and pure analysis respectively.
  */
 
-import { defaultConfigSnapshotGate } from "../../core/brain/snapshot-gate.ts";
+import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import {
   addObligation,
@@ -18,12 +18,12 @@ import {
   showObligation,
   type ObligationListItem,
   type ObligationPage,
-} from "../../core/brain/obligations.ts";
+} from "../../core/commitments/obligations.ts";
 import {
   synthesizeAgenda,
   type AgendaEventInput,
   type AgendaSnapshot,
-} from "../../core/brain/agenda.ts";
+} from "../../core/commitments/agenda.ts";
 import { isAlreadyRecorded } from "../../core/brain/repeat-call.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";

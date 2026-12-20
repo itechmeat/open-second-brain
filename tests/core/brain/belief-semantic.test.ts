@@ -26,7 +26,7 @@ import {
   BELIEF_VECTORS_BACKFILL_COMMAND,
   scoreBeliefsByVector,
   type StoredBeliefVector,
-} from "../../../src/core/brain/belief-semantic.ts";
+} from "../../../src/core/claims/belief-semantic.ts";
 import { loadBeliefSemanticRelevance } from "../../../src/core/search/belief-semantic-load.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { COST_GATE_KEY, formatEstimatedUsd } from "../../../src/core/search/embedding-spend.ts";

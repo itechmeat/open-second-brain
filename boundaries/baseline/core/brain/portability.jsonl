@@ -1,4 +1,5 @@
 {"rule":"R4","file":"src/core/brain/portability/bundle.ts","target":"src/core/brain/time.ts"}
+{"rule":"R4","file":"src/core/brain/portability/export.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/portability/knowledge-pack.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/portability/okf.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/portability/page-contract.ts","target":"src/core/brain/time.ts"}

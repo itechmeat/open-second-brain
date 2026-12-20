@@ -22,19 +22,22 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { ContinuityRecord } from "../../../src/core/brain/continuity/types.ts";
-import type { RecallInjectDecision } from "../../../src/core/brain/recall-inject.ts";
-import { parseBenchFixture } from "../../../src/core/bench/fixture.ts";
-import { runMemoryBench } from "../../../src/core/bench/phases.ts";
+import type { ContinuityRecord } from "../../../src/core/audit/continuity/types.ts";
+import type { RecallInjectDecision } from "../../../src/core/delivery/recall-inject.ts";
+import { parseBenchFixture } from "../../../src/core/search/bench/fixture.ts";
+import { runMemoryBench } from "../../../src/core/search/bench/phases.ts";
 import {
   parseReplayFixture,
   sessionTurnsToReplayFixture,
-} from "../../../src/core/bench/replay-fixture.ts";
-import { loadReplayBenchFixture, replayToBenchFixture } from "../../../src/core/bench/replay.ts";
-import { benchResultsDir } from "../../../src/core/bench/run-store.ts";
+} from "../../../src/core/search/bench/replay-fixture.ts";
+import {
+  loadReplayBenchFixture,
+  replayToBenchFixture,
+} from "../../../src/core/search/bench/replay.ts";
+import { benchResultsDir } from "../../../src/core/search/bench/run-store.ts";
 import { benchSuite } from "../../../src/cli/brain/verbs/bench.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { benchHost } from "../../../src/cli/brain/bench-host.ts";
 

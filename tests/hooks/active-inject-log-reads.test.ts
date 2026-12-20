@@ -6,14 +6,14 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * the store before (`src/core/store/verified-prefixes.ts`) with the same
  * injected context.
  */
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { appendApplyEvidence } from "../../src/core/brain/apply-evidence.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { appendApplyEvidence } from "../../src/core/rules/apply-evidence.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { switchDevice } from "../core/brain/fixtures/memory-twins.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";

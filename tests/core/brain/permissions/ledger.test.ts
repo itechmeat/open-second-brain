@@ -33,8 +33,8 @@ import {
   appendDecisionLedger,
   decisionLedgerDir,
   queryDecisionLedger,
-} from "../../../../src/core/brain/permissions/ledger.ts";
-import type { DecisionLedgerRow } from "../../../../src/core/brain/permissions/ledger.ts";
+} from "../../../../src/core/brain/policy/permissions/ledger.ts";
+import type { DecisionLedgerRow } from "../../../../src/core/brain/policy/permissions/ledger.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 
 let vault: string;

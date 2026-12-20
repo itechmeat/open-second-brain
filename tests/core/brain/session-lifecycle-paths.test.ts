@@ -29,7 +29,7 @@ import { dropPrivateIdentity, handle } from "../board/fixtures/html-publish.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
 
 let env: StoreEnv | undefined;

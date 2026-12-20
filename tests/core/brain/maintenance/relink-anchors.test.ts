@@ -22,23 +22,23 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { writeFrontmatterAtomic } from "../../../../src/core/vault.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import type { ProgressEvent } from "../../../../src/core/brain/progress.ts";
-import { writeSignal, parseSignal } from "../../../../src/core/brain/signal.ts";
+import { writeSignal, parseSignal } from "../../../../src/core/rules/signal.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
-import { LANE_TASK, LANE_TASKS, isLaneTask } from "../../../../src/core/brain/maintenance/lane.ts";
+import { LANE_TASK, LANE_TASKS, isLaneTask } from "../../../../src/core/upkeep/maintenance/lane.ts";
 import { buildLaneTasks } from "../../../helpers/dream-assembly.ts";
-import { isOperation } from "../../../../src/core/brain/safeguard.ts";
-import { resolveSearchConfig } from "../../../../src/core/search/index.ts";
+import { isOperation } from "../../../../src/core/brain/policy/safeguard.ts";
+import { resolveSearchConfig } from "../../../../src/core/search/search-config.ts";
 import {
   decideRawRewrite,
   runRelinkAnchors,
-} from "../../../../src/core/brain/maintenance/relink-anchors-task.ts";
+} from "../../../../src/core/upkeep/maintenance/relink-anchors-task.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 
 const NOW = new Date("2026-10-19T04:00:00Z");
 

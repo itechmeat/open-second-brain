@@ -1,25 +1,25 @@
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
-import { buildEntityIndex } from "../../../src/core/brain/entities/index-builder.ts";
+import { buildEntityIndex } from "../../../src/core/claims/entities/index-builder.ts";
 import {
   archiveEntity,
   getEntity,
   listEntities,
   relateEntities,
   upsertEntity,
-} from "../../../src/core/brain/entities/registry.ts";
-import { InvalidEntityLabelError } from "../../../src/core/brain/entities/canonical.ts";
+} from "../../../src/core/claims/entities/registry.ts";
+import { InvalidEntityLabelError } from "../../../src/core/claims/entities/canonical.ts";
 import {
   deriveEntityLexicon,
   writeEntityLexicon,
-} from "../../../src/core/brain/entities/lexicon.ts";
+} from "../../../src/core/claims/entities/lexicon.ts";
 import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 /** An alias with no ASCII form: a capitalised word of three cased letters outside the Latin script. */

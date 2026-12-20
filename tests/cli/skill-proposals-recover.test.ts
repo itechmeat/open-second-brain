@@ -14,15 +14,15 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { appendContinuityRecord } from "../../src/core/brain/continuity/store.ts";
+import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import { skillProposalPendingPath } from "../../src/core/brain/paths.ts";
 import { skillAcceptJournalPath } from "../../src/core/state/machine-state-paths.ts";
 import {
   learnSkillProposals,
   listPendingSkillProposals,
   skillAcceptLockPath,
-} from "../../src/core/brain/skill-proposals.ts";
-import { writeSkillAcceptJournal } from "../../src/core/brain/skill-accept-journal.ts";
+} from "../../src/core/surface/skill-proposals.ts";
+import { writeSkillAcceptJournal } from "../../src/core/surface/skill-accept-journal.ts";
 import { _resetHeldLocksForTests } from "../../src/core/brain/sync-lockfile.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

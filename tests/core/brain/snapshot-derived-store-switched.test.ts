@@ -10,9 +10,9 @@ import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { createSnapshot } from "../../../src/core/brain/snapshot.ts";
+import { createSnapshot } from "../../../src/core/snapshots/snapshot.ts";
 import { takeSnapshot } from "../../helpers/snapshot-gate.ts";
-import { computeBrainStatus } from "../../../src/core/brain/status.ts";
+import { computeBrainStatus } from "../../../src/core/delivery/status.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { resolveConfiguredIndexPath } from "../../../src/core/search/paths.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";

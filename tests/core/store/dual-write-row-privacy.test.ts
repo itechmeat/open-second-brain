@@ -9,21 +9,21 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * Every test runs against its own temp HOME, state base, vault and store
  * root under one named parent, removed in teardown.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
-import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
-import { applyWriteBatch } from "../../../src/core/brain/write-batch.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
+import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
+import { applyWriteBatch } from "../../../src/core/brain/notes/write-batch.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import {
   applyRecurrenceEvidence,
   purgeRecurrenceSource,
-} from "../../../src/core/brain/recurrence.ts";
+} from "../../../src/core/commitments/recurrence.ts";
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { readDualWriteStatus } from "../../../src/core/store/dual-write.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";

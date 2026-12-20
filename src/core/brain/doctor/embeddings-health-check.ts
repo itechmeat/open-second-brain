@@ -52,7 +52,7 @@
  * read-only peek at the index file.
  */
 
-import { resolveSearchConfig } from "../../search/index.ts";
+import { resolveSearchConfig } from "../../search/search-config.ts";
 import { chunkHoldExclusion } from "../../search/embedding-spend.ts";
 import { readPendingVectorCensus } from "../../search/indexer.ts";
 import { staleBaseline } from "../../search/store/counts.ts";

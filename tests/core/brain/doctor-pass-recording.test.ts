@@ -19,7 +19,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import type { InstallationChecks } from "../../../src/core/brain/doctor/check.ts";
 import { installationChecks } from "../../../src/core/brain/doctor/installation-checks.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
@@ -39,7 +39,7 @@ import { makeFleet, type Fleet } from "../store-migration/fixtures/fleet.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 // A migration and several doctor passes, seconds on a loaded machine.

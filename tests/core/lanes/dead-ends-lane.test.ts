@@ -11,8 +11,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 import { existsSync } from "node:fs";
 
-import { listDeadEnds, recordDeadEnd } from "../../../src/core/brain/dead-ends.ts";
-import { renderLessonsForReader } from "../../../src/core/brain/lessons.ts";
+import { listDeadEnds, recordDeadEnd } from "../../../src/core/claims/dead-ends.ts";
+import { renderLessonsForReader } from "../../../src/core/rules/lessons.ts";
 import { laneVaultRoot } from "../../../src/core/store/lane-pages.ts";
 import { LANE_MODES, makeLaneEnv, type LaneEnv } from "./fixtures/lane-env.ts";
 

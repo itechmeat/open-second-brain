@@ -13,32 +13,32 @@ import { defaultConfigPath } from "../../../core/config.ts";
  * errors.
  */
 
-import { aggregateQuantities } from "../../../core/brain/truth/aggregate.ts";
-import { detectAgentCollisions } from "../../../core/brain/truth/collision.ts";
-import { computeTruthStateWithConflicts } from "../../../core/brain/truth/conflicts.ts";
-import { claimEventLimit } from "../../../core/brain/truth/events-window.ts";
+import { aggregateQuantities } from "../../../core/claims/truth/aggregate.ts";
+import { detectAgentCollisions } from "../../../core/claims/truth/collision.ts";
+import { computeTruthStateWithConflicts } from "../../../core/claims/truth/conflicts.ts";
+import { claimEventLimit } from "../../../core/claims/truth/events-window.ts";
 import {
   appendClaimEvent,
   CLAIM_EVENT_MAX_COUNT,
   ClaimWindowRefusal,
   readClaimEvents,
   sweepClaimEvents,
-} from "../../../core/brain/truth/store.ts";
+} from "../../../core/claims/truth/store.ts";
 import {
   appendStatedClaims,
   StatedClaimsRefusal,
-} from "../../../core/brain/truth/stated-claims.ts";
-import { normalizeEntityName } from "../../../core/brain/entities/canonical.ts";
+} from "../../../core/claims/truth/stated-claims.ts";
+import { normalizeEntityName } from "../../../core/claims/entities/canonical.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { SearchError } from "../../../core/search/types.ts";
 import { TRANSPORT_REACH } from "../../../core/graph/transport-reach.ts";
 import { resolveAgentName, resolveDeviceId } from "../../../core/config.ts";
-import { listContextPackEvidence } from "../../../core/brain/context-pack-evidence.ts";
-import { listContextPackOutcomes } from "../../../core/brain/context-pack-outcome.ts";
+import { listContextPackEvidence } from "../../../core/delivery/context-pack-evidence.ts";
+import { listContextPackOutcomes } from "../../../core/delivery/context-pack-outcome.ts";
 import {
   claimEventsReport,
   statedClaimEntities,
-} from "../../../core/brain/truth/claim-events-report.ts";
+} from "../../../core/claims/truth/claim-events-report.ts";
 import { parseTimeBounds } from "../../../core/search/time-range.ts";
 import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
 

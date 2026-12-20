@@ -12,24 +12,27 @@ import {
   entityLexicalAliasCandidates,
   resolveEntitySemanticDedupConfig,
   type EntityAliasCandidate,
-} from "../entities/semantic-dedup.ts";
+} from "../../claims/entities/semantic-dedup.ts";
 import {
   anyDiffersOnlyByQuoteVariant,
   ENTITY_QUOTE_VARIANT_CAUSE,
   normalizeEntityName,
-} from "../entities/canonical.ts";
+} from "../../claims/entities/canonical.ts";
 import { ENTITY_QUOTE_VARIANT_COLLISION_CODE } from "../policy/signals/check-codes.ts";
 import {
   buildEntityIndex,
   conflictClaimants,
   ENTITY_CONFLICT_KIND,
   type EntityIndex,
-} from "../entities/index-builder.ts";
-import { PERSON_NICKNAMES_ARTIFACT_REL } from "../entities/person-nicknames.ts";
-import { isPersonCategory } from "../entities/person-variants.ts";
-import { resolvePersonDerivedIndex, type PersonDerivedIndex } from "../entities/registry.ts";
-import { findMalformedEntityLabels } from "../entities/label-hygiene.ts";
-import type { BrainEntity, EntityConflict } from "../entities/types.ts";
+} from "../../claims/entities/index-builder.ts";
+import { PERSON_NICKNAMES_ARTIFACT_REL } from "../../claims/entities/person-nicknames.ts";
+import { isPersonCategory } from "../../claims/entities/person-variants.ts";
+import {
+  resolvePersonDerivedIndex,
+  type PersonDerivedIndex,
+} from "../../claims/entities/registry.ts";
+import { findMalformedEntityLabels } from "../../claims/entities/label-hygiene.ts";
+import type { BrainEntity, EntityConflict } from "../../claims/entities/types.ts";
 import type { DoctorCheck } from "./check.ts";
 
 /**

@@ -21,7 +21,7 @@ export {
   KNOWLEDGE_PACK_FIELD,
   parseKnowledgePackStamp,
   type KnowledgePackStamp,
-} from "../trust/pack-stamp-read.ts";
+} from "../../rules/trust/pack-stamp-read.ts";
 
 /**
  * Frontmatter key carrying a staged page's content fingerprint as the

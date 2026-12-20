@@ -25,8 +25,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { createSnapshot, listSnapshots } from "../../../src/core/brain/snapshot.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { createSnapshot, listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
 import { manifestSidecarPath, readManifestSidecar } from "../../../src/core/brain/manifest.ts";
 import { readLogDay } from "../../../src/core/brain/log-jsonl.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";

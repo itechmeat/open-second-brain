@@ -23,7 +23,7 @@
  * per-channel admission floors are exported module constants, not config
  * knobs, this wave. All three sit at `RECALL_INJECT_CONFIDENCE_FLOOR`
  * (0.35) - the one bound with shipped measured behaviour - and the replay
- * suite (`src/core/bench/replay.ts`) is the instrument that re-measures
+ * suite (`src/core/search/bench/replay.ts`) is the instrument that re-measures
  * them: if a measured calibration disagrees with 0.35 before release,
  * the measurement wins and this docblock records it.
  *
@@ -34,15 +34,15 @@
  * binary decision.
  */
 
-import type { RecallChannel } from "../brain/gate-telemetry.ts";
-import { SURFACING_TIER } from "../brain/gate-telemetry.ts";
+import type { RecallChannel } from "../audit/gate-telemetry.ts";
+import { SURFACING_TIER } from "../audit/gate-telemetry.ts";
 
 export {
   SURFACING_TIER,
   SURFACING_TIERS,
   type SurfacingTier,
   isSurfacingTier,
-} from "../brain/gate-telemetry.ts";
+} from "../audit/gate-telemetry.ts";
 
 /**
  * Per-channel admission floors over absolute match quality, in [0,1].

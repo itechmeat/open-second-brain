@@ -10,7 +10,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * reads the copy its removal kept in the device-local legacy archive once
  * and stores it.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, mock, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -30,7 +30,7 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import { planMigrationDryRun } from "../../../src/core/store-migration/dry-run.ts";
 import { removeLegacy } from "./fixtures/outcome.ts";
 import { runMigration } from "./fixtures/migrate.ts";
-import { readRemovalMarker } from "../../../src/core/brain/gates/legacy-archive.ts";
+import { readRemovalMarker } from "../../../src/core/rules/gates/legacy-archive.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
 

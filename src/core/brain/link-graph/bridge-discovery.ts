@@ -23,21 +23,21 @@
 import { basename, join, relative } from "node:path";
 
 import type { LinkGraphStore } from "./graph-store.ts";
-import { linkConstraintAllows } from "../schema-pack.ts";
+import { linkConstraintAllows } from "../../claims/schema-pack.ts";
 import { assertLaneWriteAtReach } from "../../store/lane-reach-guard.ts";
 import { normalizeRelationTarget } from "../../graph/frontmatter-relations.ts";
 import { toPosix } from "../../path-safety.ts";
 import { isoSecond } from "../time.ts";
-import { matchScope, resolveVaultScope } from "../../vault-scope/index.ts";
+import { matchScope, resolveVaultScope } from "../policy/vault-scope/index.ts";
 import {
   formatFrontmatter,
   listVaultPages,
   parseFrontmatter,
   writeFrontmatterAtomic,
 } from "../../vault.ts";
-import { ENTITY_STATUS_SCOPE, vaultPageInStatusScope } from "../entities/page-scope.ts";
+import { ENTITY_STATUS_SCOPE, vaultPageInStatusScope } from "../../claims/entities/page-scope.ts";
 import { resolveNotePath } from "../note-path.ts";
-import type { SchemaPack } from "../schema-pack.ts";
+import type { SchemaPack } from "../../claims/schema-pack.ts";
 import { OPERATION, progressCounter, withProgress, type ProgressCounter } from "../progress.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 import { assertLaneWrite, readLaneText, writeLaneText } from "../../store/lane-pages.ts";
@@ -77,7 +77,7 @@ export interface DiscoverBridgesOptions {
    * Cooperative deadline (t_06784b8d): checkpointed at entry and once
    * per scanned candidate document.
    */
-  readonly safeguard?: import("../safeguard.ts").Safeguard;
+  readonly safeguard?: import("../policy/safeguard.ts").Safeguard;
   /**
    * Live progress observer (nothing-runs-unwatched, U1). Emitted at the
    * same boundaries the deadline is checked at; absence means nobody

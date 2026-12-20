@@ -14,10 +14,13 @@
  * O2B never matches a natural-language entity-type word list.
  */
 
-import { defaultConfigSnapshotGate } from "../../core/brain/snapshot-gate.ts";
+import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
-import { intakeExtraction, IntakeValidationError } from "../../core/brain/intake/extract-intake.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import {
+  intakeExtraction,
+  IntakeValidationError,
+} from "../../core/sources/intake/extract-intake.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { parseExtractionIntakeArgs } from "./intake-args.ts";

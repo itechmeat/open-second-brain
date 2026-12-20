@@ -22,9 +22,9 @@ import {
   truthDir,
   truthStatePath,
   writeTruthState,
-} from "../../../../src/core/brain/truth/store.ts";
-import { computeTruthState } from "../../../../src/core/brain/truth/fold.ts";
-import { computeTruthStateWithConflicts } from "../../../../src/core/brain/truth/conflicts.ts";
+} from "../../../../src/core/claims/truth/store.ts";
+import { computeTruthState } from "../../../../src/core/claims/truth/fold.ts";
+import { computeTruthStateWithConflicts } from "../../../../src/core/claims/truth/conflicts.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
 import { resolveDeviceId } from "../../../../src/core/config.ts";
 

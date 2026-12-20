@@ -10,11 +10,11 @@
  */
 
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
 
-import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
+import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
 import * as guard from "../../src/core/store/lane-reach-guard.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { laneStoreFold } from "../../src/core/store/lane-fold-cache.ts";

@@ -17,19 +17,19 @@
  */
 
 import { defaultConfigPath, resolveDeviceId } from "../../../core/config.ts";
-import { correct } from "../../../core/brain/lifecycle/correction.ts";
+import { correct } from "../../../core/rules/lifecycle/correction.ts";
 import { claimGraphStorePages } from "./claims.ts";
-import { curatorSlices } from "../../../core/brain/lifecycle/curator.ts";
-import { temporalReplace } from "../../../core/brain/lifecycle/temporal-replace.ts";
+import { curatorSlices } from "../../../core/rules/lifecycle/curator.ts";
+import { temporalReplace } from "../../../core/rules/lifecycle/temporal-replace.ts";
 import {
   resolveChainTipInVault,
   supersede,
   tombstone,
-} from "../../../core/brain/lifecycle/tombstone.ts";
+} from "../../../core/rules/lifecycle/tombstone.ts";
 import { normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 import { resolveAgentName } from "../../../core/config.ts";
-import { appendDecisionChangeReceipt } from "../../../core/brain/decisions/receipts.ts";
-import { retargetWikilinks } from "../../../core/brain/page-dedup.ts";
+import { appendDecisionChangeReceipt } from "../../../core/commitments/decisions/receipts.ts";
+import { retargetWikilinks } from "../../../core/upkeep/page-dedup.ts";
 
 // The host operations of the lifecycle writes (`TombstoneHost` and the
 // correction's retarget pass): the configuration's agent resolver, the

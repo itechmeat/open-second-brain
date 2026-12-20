@@ -8,7 +8,7 @@ import {
   READ_ALL_REFS,
   type NearDuplicatePoolEntry,
 } from "../../../src/core/brain/near-duplicate.ts";
-import { NEAR_DUPLICATE_JACCARD } from "../../../src/core/brain/page-lint.ts";
+import { NEAR_DUPLICATE_JACCARD } from "../../../src/core/upkeep/page-lint.ts";
 import { tokenise } from "../../../src/core/brain/similarity.ts";
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 

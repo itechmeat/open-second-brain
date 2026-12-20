@@ -25,7 +25,7 @@
  *     anticipatory context cache inline (most of an ordinary prompt's
  *     wait on a large store, and no hook reads that cache): it puts the
  *     request on the vault's device-local queue
- *     (`src/core/brain/anticipatory-queue.ts`) and starts this worker,
+ *     (`src/core/delivery/anticipatory-queue.ts`) and starts this worker,
  *     which drains the queue oldest first under the queue's worker lock
  *     and rebuilds the cache per request (`queuedRefresh`). When the
  *     queue refuses the request, the hook refreshes inline; when the
@@ -60,7 +60,7 @@ import {
 } from "../src/core/brain/session-lifecycle.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { removeStaleLockSync } from "../src/core/brain/sync-lockfile.ts";
-import { refreshAnticipatoryCache } from "../src/core/brain/anticipatory-cache.ts";
+import { refreshAnticipatoryCache } from "../src/core/delivery/anticipatory-cache.ts";
 import {
   ANTICIPATORY_WORKER_CEILING_MS,
   type AnticipatoryRefresh,
@@ -68,8 +68,8 @@ import {
   anticipatoryWorkerWanted,
   drainAnticipatoryQueue,
   enqueueAnticipatoryRefresh,
-} from "../src/core/brain/anticipatory-queue.ts";
-import { SafeguardTimeoutError, type Safeguard } from "../src/core/brain/safeguard.ts";
+} from "../src/core/delivery/anticipatory-queue.ts";
+import { SafeguardTimeoutError, type Safeguard } from "../src/core/brain/policy/safeguard.ts";
 import {
   flushVerifiedPrefixes,
   trustVerifiedPrefixes,
@@ -85,7 +85,7 @@ import { normalizeHookPayload, readHookInput } from "./lib/stdin.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { armHookLockWait, hookLockClassOf } from "./lib/lock-wait.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
 
 const DEFERRED_FLAG = "--deferred";
 const ANTICIPATE_FLAG = "--anticipate";

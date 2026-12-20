@@ -13,7 +13,7 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
-import { pendingDreamDigest } from "../../../src/core/brain/digest-brief.ts";
+import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { cmdBrainDigest } from "../../../src/cli/brain/verbs/digest.ts";
 import { cmdBrainMorningBrief } from "../../../src/cli/brain/verbs/morning-brief.ts";

@@ -4,16 +4,16 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * spec "An existing brain starts from its retained history", "A brain
  * that is not on the store is never reported as covered").
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { dream } from "../../../helpers/dream.ts";
-import { BOOTSTRAP_PAGE_SIZE } from "../../../../src/core/brain/dream-replay/bootstrap.ts";
+import { BOOTSTRAP_PAGE_SIZE } from "../../../../src/core/dream/replay/bootstrap.ts";
 import { appendLogEvent } from "../../../../src/core/brain/log.ts";
-import type { Safeguard } from "../../../../src/core/brain/safeguard.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
+import type { Safeguard } from "../../../../src/core/brain/policy/safeguard.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { appendRecords } from "../../../../src/core/store/appender.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { partitionDir } from "../../../../src/core/store/store-paths.ts";

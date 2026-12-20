@@ -19,7 +19,7 @@ import {
   isSkillMarker,
   parseBlockMarker,
   parseInlineMarker,
-} from "../../../src/core/brain/inline.ts";
+} from "../../../src/core/brain/notes/inline.ts";
 
 describe("parseInlineMarker fact", () => {
   test("parses topic, principle, a single premise and the derivation level", () => {

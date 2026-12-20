@@ -11,11 +11,11 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { tmpdir } from "node:os";
 
-import { scopedRuleKey } from "../../../src/core/brain/scoped-rule-key.ts";
+import { scopedRuleKey } from "../../../src/core/rules/scoped-rule-key.ts";
 import type { PulseCaller } from "../../../src/core/pulse/handler.ts";
 import type { PulseSnapshot } from "../../../src/core/pulse/types.ts";
-import { boardForBrowser } from "../../../src/core/pulse/web-board.ts";
-import type { PulseWebBoardBody } from "../../../src/core/pulse/web-page.ts";
+import { boardForBrowser } from "../../../src/core/pages/pulse/web-board.ts";
+import type { PulseWebBoardBody } from "../../../src/core/pages/pulse/web-page.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import type { TestStore } from "../../helpers/test-store.ts";

@@ -8,15 +8,15 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { holdBackMisfiled, classifyRules } from "../../../src/core/brain/rule-classify.ts";
+import { holdBackMisfiled, classifyRules } from "../../../src/core/rules/rule-classify.ts";
 import {
   PRIVATE_PROJECT_WORDS,
   projectKey,
   subjectPlacement,
-} from "../../../src/core/brain/rule-subject-place.ts";
-import { readRuleSubjects, rulePartition } from "../../../src/core/brain/rule-subject-store.ts";
+} from "../../../src/core/rules/rule-subject-place.ts";
+import { readRuleSubjects, rulePartition } from "../../../src/core/rules/rule-subject-store.ts";
 import { acceptBatch, closeBatch, nextBatch } from "../../../src/core/repairs/batches.ts";
-import { unclassifiedIds } from "../../../src/core/brain/rule-classify.ts";
+import { unclassifiedIds } from "../../../src/core/rules/rule-classify.ts";
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";

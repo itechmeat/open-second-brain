@@ -36,7 +36,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  *     it does is `snapshot-derived-store.test.ts`'s question.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,12 +53,12 @@ import {
   RECOVERABILITY_STATES,
   RECOVERY_COVERAGE,
   RECOVERY_COVERAGES,
-} from "../../../../src/core/brain/gates/recoverability.ts";
+} from "../../../../src/core/rules/gates/recoverability.ts";
 import { withDestructiveSnapshot } from "../../../helpers/snapshot-gate.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
-import { deleteBySource } from "../../../../src/core/brain/source-cleanup.ts";
-import { pruneEntityLabels } from "../../../../src/core/brain/entities/label-hygiene.ts";
-import { ingestSource } from "../../../../src/core/brain/ingest/ingest.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import { deleteBySource } from "../../../../src/core/sources/source-cleanup.ts";
+import { pruneEntityLabels } from "../../../../src/core/claims/entities/label-hygiene.ts";
+import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { writeFrontmatterAtomic } from "../../../../src/core/vault.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../../src/core/brain/types.ts";

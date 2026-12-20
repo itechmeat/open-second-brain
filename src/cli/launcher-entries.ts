@@ -40,7 +40,7 @@ import {
   launcherFileName,
   samePath,
 } from "../core/install/launcher-layout.ts";
-import { isWindows } from "../core/platform-dirs.ts";
+import { isWindows } from "../core/runtime/platform-dirs.ts";
 import { launcherBody } from "./install-cli-windows.ts";
 
 /** What happened, or would have had to happen, to one entry. */

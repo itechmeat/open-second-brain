@@ -33,7 +33,7 @@ import { mkdirSync, unlinkSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { appendLogEvent, type BrainLogEntry } from "../brain/log.ts";
-import { appendMetric, type AppendMetricInput } from "../brain/metrics.ts";
+import { appendMetric, type AppendMetricInput } from "../audit/metrics.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import {
   autoMigrationStatePath,

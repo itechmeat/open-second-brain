@@ -40,10 +40,10 @@ import {
   type MemoryPageKind,
   storeMemoryPage,
   storeRecordPages,
-} from "../memory-pages.ts";
+} from "../../rules/memory-pages.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { brainDirs } from "../paths.ts";
-import { pageIdToPath, readMergedInto, reportMergeChain } from "../page-meta/page-id.ts";
+import { pageIdToPath, readMergedInto, reportMergeChain } from "../notes/page-meta/page-id.ts";
 import type { DoctorCheck } from "./check.ts";
 import { readSweptDir, SWEEP_ORIGIN, type SweptPath } from "../../integrity/index.ts";
 import type { DoctorIssue } from "../types.ts";

@@ -11,19 +11,19 @@ import { join, relative } from "node:path";
 import {
   assertNoWindowsBehind,
   readConfiguredReplay,
-} from "../../../../src/core/brain/dream-replay/behind.ts";
-import { replayStatus } from "../../../../src/core/brain/dream-replay/status-view.ts";
+} from "../../../../src/core/dream/replay/behind.ts";
+import { replayStatus } from "../../../../src/core/dream/replay/status-view.ts";
 import type { DoctorFindings } from "../../../../src/core/brain/doctor/check.ts";
 import { dreamReplayCheck } from "../../../../src/core/brain/doctor/dream-replay-check.ts";
 import {
   DreamReplayUnreadableError,
   readReplayState,
-} from "../../../../src/core/brain/dream-replay/pass.ts";
+} from "../../../../src/core/dream/replay/pass.ts";
 import {
   DREAM_ADMISSION_KIND,
   DREAM_REPLAY_STREAM,
   DREAM_WINDOW_PLAN_KIND,
-} from "../../../../src/core/brain/dream-replay/records.ts";
+} from "../../../../src/core/dream/replay/records.ts";
 import { addQuarantine } from "../../../../src/core/store/shard-quarantine-write.ts";
 import { lineSha256At } from "../../../../src/core/store/shard-quarantine.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";

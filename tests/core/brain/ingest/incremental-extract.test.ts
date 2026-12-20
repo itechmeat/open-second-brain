@@ -24,7 +24,7 @@
  */
 
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import * as fsNamespace from "node:fs";
 import { mkdirSync, mkdtempSync, rmSync, appendFileSync, writeFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -71,17 +71,17 @@ mock.module("node:fs", () => ({
 }));
 
 import { runCli } from "../../../helpers/run-cli.ts";
-import { EXTRACT_CONTRACT_VERSION } from "../../../../src/core/brain/ingest/contract.ts";
+import { EXTRACT_CONTRACT_VERSION } from "../../../../src/core/sources/ingest/contract.ts";
 import {
   classifyPaths,
   hashBytes,
   hashFile,
   readManifest,
-} from "../../../../src/core/brain/ingest/content-manifest.ts";
-import { planBatches } from "../../../../src/core/brain/ingest/batch-plan.ts";
+} from "../../../../src/core/sources/ingest/content-manifest.ts";
+import { planBatches } from "../../../../src/core/sources/ingest/batch-plan.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
-import { ingestSource } from "../../../../src/core/brain/ingest/ingest.ts";
-import { PRE_EXTRACT_MAX_SOURCE_BYTES } from "../../../../src/core/brain/ingest/source-read.ts";
+import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";
+import { PRE_EXTRACT_MAX_SOURCE_BYTES } from "../../../../src/core/sources/ingest/source-read.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let tmp: string;

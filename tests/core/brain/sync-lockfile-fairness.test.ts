@@ -23,7 +23,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { manifestPath, updateManifest } from "../../../src/core/brain/ingest/content-manifest.ts";
+import { manifestPath, updateManifest } from "../../../src/core/sources/ingest/content-manifest.ts";
 import {
   acquireLockSync,
   acquireLockSyncWithRetry,

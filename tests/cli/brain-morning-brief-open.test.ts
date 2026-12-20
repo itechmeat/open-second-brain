@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runCli } from "../helpers/run-cli.ts";
-import { openDecision } from "../../src/core/brain/decisions/open-store.ts";
+import { openDecision } from "../../src/core/commitments/decisions/open-store.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.

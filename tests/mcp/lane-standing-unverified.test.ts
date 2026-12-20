@@ -23,8 +23,8 @@ import {
   addObligation,
   completeObligation,
   showObligation,
-} from "../../src/core/brain/obligations.ts";
-import { setIntention, showIntention } from "../../src/core/brain/intentions.ts";
+} from "../../src/core/commitments/obligations.ts";
+import { setIntention, showIntention } from "../../src/core/commitments/intentions.ts";
 import * as foldCache from "../../src/core/store/lane-fold-cache.ts";
 import { readLaneText, writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";

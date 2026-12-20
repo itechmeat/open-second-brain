@@ -14,8 +14,8 @@ import {
   classifyRules,
   ClassifyError,
   unclassifiedIds,
-} from "../../../src/core/brain/rule-classify.ts";
-import { readRuleSubjects } from "../../../src/core/brain/rule-subject-store.ts";
+} from "../../../src/core/rules/rule-classify.ts";
+import { readRuleSubjects } from "../../../src/core/rules/rule-subject-store.ts";
 import {
   acceptBatch,
   BREAKER_BAD_BATCHES,

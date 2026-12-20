@@ -13,50 +13,50 @@ import { dirname, join } from "node:path";
 import {
   appendDecisionChangeReceipt,
   readDecisionChangeReceipts,
-} from "../../../../src/core/brain/decisions/receipts.ts";
+} from "../../../../src/core/commitments/decisions/receipts.ts";
 import {
   appendContinuityRecords,
   listContinuityRecords,
-} from "../../../../src/core/brain/continuity/store.ts";
+} from "../../../../src/core/audit/continuity/store.ts";
 import {
   appendGitRecords,
   listGitCommits,
   listGitRepos,
   readGitState,
   writeGitState,
-} from "../../../../src/core/brain/git/store.ts";
+} from "../../../../src/core/project-history/git/store.ts";
 import { lookupKey, rememberKey } from "../../../../src/core/brain/idempotency-ledger.ts";
 import {
   lineageGapSessionIds,
   readLineageLedger,
   recordLineageObservation,
   sessionLineageGapsPath,
-} from "../../../../src/core/brain/lineage/ledger.ts";
+} from "../../../../src/core/audit/lineage/ledger.ts";
 import {
   appendJournal,
   listJournal,
   MAINTENANCE_VERDICT,
   sweepJournal,
-} from "../../../../src/core/brain/maintenance/journal.ts";
-import { appendMetric, listMetrics } from "../../../../src/core/brain/metrics.ts";
+} from "../../../../src/core/upkeep/maintenance/journal.ts";
+import { appendMetric, listMetrics } from "../../../../src/core/audit/metrics.ts";
 import {
   appendDecisionLedger,
   queryDecisionLedger,
-} from "../../../../src/core/brain/permissions/ledger.ts";
-import { appendPrefAudit, readPrefAudit } from "../../../../src/core/brain/pref-audit.ts";
-import { readQueryDemand, recordQueryDemand } from "../../../../src/core/brain/query-demand.ts";
+} from "../../../../src/core/brain/policy/permissions/ledger.ts";
+import { appendPrefAudit, readPrefAudit } from "../../../../src/core/rules/pref-audit.ts";
+import { readQueryDemand, recordQueryDemand } from "../../../../src/core/search/query-demand.ts";
 import {
   applyRecurrenceEvidence,
   listRecurrenceEntries,
-} from "../../../../src/core/brain/recurrence.ts";
+} from "../../../../src/core/commitments/recurrence.ts";
 import {
   appendClaimEvent,
   readClaimEvents,
   readTruthState,
   sweepClaimEvents,
-} from "../../../../src/core/brain/truth/store.ts";
-import { handleCaptureUpdate } from "../../../../src/core/brain/capture/telegram-capture.ts";
-import { openWorkrun, scanDanglingWorkruns } from "../../../../src/core/brain/dream-workrun.ts";
+} from "../../../../src/core/claims/truth/store.ts";
+import { handleCaptureUpdate } from "../../../../src/core/sources/capture/telegram-capture.ts";
+import { openWorkrun, scanDanglingWorkruns } from "../../../../src/core/dream/dream-workrun.ts";
 import {
   activationStatePath,
   readActivationState,

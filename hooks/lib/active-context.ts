@@ -31,28 +31,28 @@ import { defaultConfigPath } from "../../src/core/config.ts";
 import { existsSync, readFileSync } from "node:fs";
 
 import { parseFrontmatterText } from "../../src/core/vault.ts";
-import { activeDigestPathForRead } from "../../src/core/brain/active.ts";
-import { lessonsDigestPathForRead } from "../../src/core/brain/lessons.ts";
+import { activeDigestPathForRead } from "../../src/core/rules/active.ts";
+import { lessonsDigestPathForRead } from "../../src/core/rules/lessons.ts";
 import {
   budgetActiveBodyContent,
   type BudgetedBody,
   wholeBodyCut,
-} from "../../src/core/brain/active-budget.ts";
+} from "../../src/core/rules/active-budget.ts";
 import {
   neutralizeUntrustedText,
   untrustedBindingFramingHeader,
-} from "../../src/core/brain/untrusted-source.ts";
+} from "../../src/core/brain/policy/untrusted-source.ts";
 import {
   INJECT_BUDGET_CHARS_DEFAULT,
   loadBrainConfig,
   resolveScopedRulesMaxChars,
   resolveStandingRulesMaxChars,
-} from "../../src/core/brain/policy.ts";
+} from "../../src/core/brain/policy/config-exports.ts";
 import {
   readScopedRules,
   SCOPED_RULES_HEADER,
   SCOPED_RULES_NOTICE_RESERVE,
-} from "../../src/core/brain/scoped-rules.ts";
+} from "../../src/core/rules/scoped-rules.ts";
 import { projectKeyOf } from "../../src/core/brain/project-identity.ts";
 import { resolveHostScope, type HostDeviceInput } from "../../src/core/brain/scope-identity.ts";
 import { ConfigReadError, resolveDeviceId } from "../../src/core/config.ts";
@@ -73,10 +73,10 @@ import {
   RECEIPT_ITEM_ACTIVE_BODY,
   RECEIPT_ITEM_LESSONS_BODY,
   RECEIPT_ITEM_SCOPED_RULES,
-} from "../../src/core/brain/context-receipts.ts";
+} from "../../src/core/audit/context-receipts.ts";
 import type { BrainConfig } from "../../src/core/brain/types.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 /** Sub-body identifiers recorded per injection. Structural, not content-derived. */
 export const SOURCE_SCOPED_RULES = RECEIPT_ITEM_SCOPED_RULES;
@@ -524,7 +524,7 @@ function readActiveBody(
   //
   // The body carries no truncation note of its own: what the budget cut
   // is recorded on the meter, and the payload ends in ONE note for every
-  // lane it cut (src/core/agent-context/digest-cut-note.ts). The content
+  // lane it cut (src/core/delivery/agent-context/digest-cut-note.ts). The content
   // alone fits the budget, so no byte of it goes to a note, and a payload
   // sized to the host's limit is never cut a second time for one.
   //

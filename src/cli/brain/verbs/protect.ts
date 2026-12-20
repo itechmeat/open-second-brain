@@ -12,7 +12,7 @@ import {
   unprotect,
   type ProtectCompute,
   type UnprotectResult,
-} from "../../../core/brain/protect.ts";
+} from "../../../core/brain/policy/protect.ts";
 import type { LaneConsentVerdict } from "../../../core/brain/policy/signals/consent.ts";
 import { hookAuditDir } from "../../../core/state/machine-state-paths.ts";
 import { appendAuditRecord } from "../../../core/reliability/audit.ts";
@@ -27,6 +27,15 @@ import {
   readSingleLine,
   resolveBrainAgent,
 } from "../helpers.ts";
+
+const PROTECT_TARGET_CHOICES = PROTECT_TARGETS.join(", ");
+
+function unknownTargetRefusal(verb: "protect" | "unprotect", target: unknown): number {
+  const shown = JSON.stringify(target) ?? "missing";
+  return fail(
+    `brain ${verb}: unknown --target ${shown}; supported targets: ${PROTECT_TARGET_CHOICES}`,
+  );
+}
 
 /**
  * Derive the consent verdict the guarded host-write lanes record, from
@@ -53,7 +62,7 @@ export function deriveConsentVerdict(changed: boolean, yesFlag: boolean): LaneCo
  * JSON envelope on the payload stream carrying the verdict, so a headless
  * consumer reads the answer from the channel it parses instead of
  * scraping stderr prose. The reserved `headless-refused` verdict
- * (CONSENT_VERDICTS in src/core/trust.ts) finally has an emitter; the
+ * (CONSENT_VERDICTS in src/core/brain/policy/trust.ts) finally has an emitter; the
  * plain-stderr refusal keeps its wording for humans.
  */
 export function consentRefusal(json: boolean, message: string, exitCode = 1): number {
@@ -122,9 +131,7 @@ export async function cmdBrainProtect(argv: string[]): Promise<number> {
   });
   const rawTarget = typeof flags["target"] === "string" ? flags["target"] : undefined;
   if (!isProtectTarget(rawTarget)) {
-    return fail(
-      `brain protect --target='${flags["target"]}' is unknown; supported targets: ${PROTECT_TARGETS.join(", ")}`,
-    );
+    return unknownTargetRefusal("protect", rawTarget);
   }
   const target = rawTarget;
   const vault = brainVerbContext(flags).vault;
@@ -200,9 +207,7 @@ export async function cmdBrainUnprotect(argv: string[]): Promise<number> {
   });
   const rawTarget = typeof flags["target"] === "string" ? flags["target"] : undefined;
   if (!isProtectTarget(rawTarget)) {
-    return fail(
-      `brain unprotect --target='${flags["target"]}' is unknown; supported targets: ${PROTECT_TARGETS.join(", ")}`,
-    );
+    return unknownTargetRefusal("unprotect", rawTarget);
   }
   const target = rawTarget;
   const { config, vault } = brainVerbContext(flags);

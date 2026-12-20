@@ -21,14 +21,14 @@ import { join } from "node:path";
 import { MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";
 import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/registry.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;

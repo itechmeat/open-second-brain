@@ -6,8 +6,8 @@ import { join } from "node:path";
 import {
   TOKEN_WARN_THRESHOLD_DEFAULT,
   computeTokenFootprint,
-} from "../../../src/core/brain/token-footprint.ts";
-import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
+} from "../../../src/core/audit/token-footprint.ts";
+import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
 
 let vault: string;
 

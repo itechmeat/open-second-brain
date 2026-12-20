@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
+import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
 import {
   procedurePath,
   skillProposalAcceptedPath,
@@ -19,7 +19,7 @@ import {
   listPendingSkillProposals,
   previewDeclaredSkillProposal,
   rejectSkillProposal,
-} from "../../../src/core/brain/skill-proposals.ts";
+} from "../../../src/core/surface/skill-proposals.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 
 let vault: string;

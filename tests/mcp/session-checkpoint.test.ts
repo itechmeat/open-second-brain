@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { BOARD_NEEDS_PRIVATE } from "../../src/core/board/constants.ts";
 import * as boardRead from "../../src/core/board/read.ts";
 import * as boardWrite from "../../src/core/board/write.ts";
-import { fulfillPledge, listPledges } from "../../src/core/brain/pledges.ts";
+import { fulfillPledge, listPledges } from "../../src/core/commitments/pledges.ts";
 import { setBrainSetting } from "../../src/core/brain/policy/settings-write.ts";
 import { getSessionSummary } from "../../src/core/brain/session-summary.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";

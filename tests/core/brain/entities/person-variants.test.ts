@@ -19,7 +19,7 @@ import {
   PERSON_ENTITY_CATEGORIES,
   personVariantQueryForms,
   type PersonNicknameMap,
-} from "../../../../src/core/brain/entities/person-variants.ts";
+} from "../../../../src/core/claims/entities/person-variants.ts";
 import { astralLetters, ideographs } from "../../../helpers/unicode-samples.ts";
 
 /** A letter outside the Latin script above U+FFFF: two UTF-16 code units. */

@@ -9,7 +9,7 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { buildClaimGraph, rebuildClaimGraph } from "../../../src/core/brain/claim-graph.ts";
+import { buildClaimGraph, rebuildClaimGraph } from "../../../src/core/claims/claim-graph.ts";
 import { removeLegacy } from "../store-migration/fixtures/outcome.ts";
 import { runMigration } from "../store-migration/fixtures/migrate.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -21,7 +21,7 @@ import {
   makeMigrationBench,
   type MigrationBench,
 } from "../store-migration/fixtures/migration-env.ts";
-import { storeRecordPages } from "../../../src/core/brain/memory-pages.ts";
+import { storeRecordPages } from "../../../src/core/rules/memory-pages.ts";
 
 // The store pages the claim graph is built from, as the command that
 // builds it supplies them (`ClaimGraphStorePages`).

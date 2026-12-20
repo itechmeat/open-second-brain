@@ -53,7 +53,7 @@ import {
   RECALL_CHANNELS,
   summarizeRecallTelemetry,
   type RecallChannel,
-} from "../recall-telemetry.ts";
+} from "../../search/recall-telemetry.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 import { pushUncertain, sweptFailureReason } from "../../integrity/index.ts";

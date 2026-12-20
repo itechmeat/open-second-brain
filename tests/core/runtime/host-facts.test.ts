@@ -476,7 +476,7 @@ describe("the module stays a leaf that reads nothing", () => {
       // since group 1 of `cut-remaining-cycles` moved it below both this
       // module and the adapters that re-export it.
       "../paths/index.ts",
-      "../platform-dirs.ts",
+      "./platform-dirs.ts",
       // A leaf of its own: the table of released spellings imports nothing.
       "../short-name.ts",
     ]);

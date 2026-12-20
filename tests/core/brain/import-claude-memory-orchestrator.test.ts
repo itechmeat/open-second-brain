@@ -1,5 +1,5 @@
 import { defaultConfigPath } from "../../../src/core/config.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +9,7 @@ import {
   ApprovalDigestError,
   importClaudeMemory,
 } from "../../../src/core/brain/import-claude-memory.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { sha256Hex } from "../../../src/core/integrity/digest.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 

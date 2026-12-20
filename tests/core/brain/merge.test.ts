@@ -9,21 +9,21 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * back through `parsePreference`/`parseRetired`/`parseLogDay`.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { regenerateActiveQuiet } from "../../../src/core/brain/active.ts";
+import { regenerateActiveQuiet } from "../../../src/core/rules/active.ts";
 import { parseLogDay } from "../../../src/core/brain/log.ts";
-import { BrainMergeError, mergePreferences } from "../../../src/core/brain/merge.ts";
+import { BrainMergeError, mergePreferences } from "../../../src/core/rules/merge.ts";
 import {
   parsePreference,
   parseRetired,
   writePreference,
   type WritePreferenceInput,
-} from "../../../src/core/brain/preference.ts";
+} from "../../../src/core/rules/preference.ts";
 import {
   BRAIN_CONFIDENCE,
   BRAIN_LOG_EVENT_KIND,

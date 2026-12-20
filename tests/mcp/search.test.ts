@@ -15,15 +15,15 @@ import { join } from "node:path";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
-import { resolveSearchConfig } from "../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { LATEST_SCHEMA_VERSION } from "../../src/core/search/schema.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { listRecallTelemetry } from "../../src/core/brain/recall-telemetry.ts";
-import { readQueryDemand } from "../../src/core/brain/query-demand.ts";
+import { listRecallTelemetry } from "../../src/core/search/recall-telemetry.ts";
+import { readQueryDemand } from "../../src/core/search/query-demand.ts";
 import { feedbackDir } from "../../src/core/search/feedback.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
 const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });

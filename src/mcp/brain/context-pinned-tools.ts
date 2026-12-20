@@ -16,7 +16,7 @@ import {
   type PinnedBatchResult,
   type PinnedContext,
   type PinnedOperation,
-} from "../../core/brain/pinned.ts";
+} from "../../core/delivery/pinned.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextVault, type ServerContext } from "../tool-contract.ts";

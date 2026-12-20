@@ -31,7 +31,7 @@ import {
   PULSE_WATCH_SYSTEMD_UNIT,
   pulseWatchUnitInstalled,
   pulseWatchUnitPlace,
-} from "../../../src/core/pulse/watch-unit.ts";
+} from "../../../src/core/pages/pulse/watch-unit.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import {

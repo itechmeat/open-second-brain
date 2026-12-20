@@ -11,7 +11,7 @@ import { existsSync, lstatSync, readlinkSync, realpathSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 
 import { readRegularHead } from "../board/regular-file.ts";
-import { isWindows } from "../platform-dirs.ts";
+import { isWindows } from "../runtime/platform-dirs.ts";
 import { launcherFileName, realOrResolved, samePath, within } from "./launcher-layout.ts";
 import { underPluginCache } from "./origin.ts";
 

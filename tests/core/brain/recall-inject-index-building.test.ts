@@ -12,7 +12,7 @@ import {
   type RecallCandidate,
   type RecallResultSet,
   type RecallRetriever,
-} from "../../../src/core/brain/recall-inject.ts";
+} from "../../../src/core/delivery/recall-inject.ts";
 import type { RecallSliceSpec } from "../../../src/core/brain/types.ts";
 import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/retrieval-trail.ts";
 

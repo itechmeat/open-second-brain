@@ -11,14 +11,14 @@ import { statSync } from "node:fs";
 import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../paths/index.ts";
 import type { StampTokens } from "../integrity/index.ts";
 import { vaultRelative } from "../path-safety.ts";
-import { resolveSearchConfig } from "./index.ts";
+import { resolveSearchConfig } from "./search-config.ts";
 import { peekCorpusGenerationSync } from "./store.ts";
 import { brainConfigPath, brainDirs } from "../brain/paths.ts";
-import { loadIntegrityConfigSafe } from "../brain/policy.ts";
+import { loadIntegrityConfigSafe } from "../brain/policy/config-exports.ts";
 import { brainSettingsFromStore } from "../brain/policy/load.ts";
 import { readBrainSettingsFromStore } from "../brain/policy/settings-source.ts";
-import type { MemoryPage } from "../brain/memory-pages.ts";
-import { listPreferenceFiles } from "../brain/preferences-collect.ts";
+import type { MemoryPage } from "../rules/memory-pages.ts";
+import { listPreferenceFiles } from "../rules/preferences-collect.ts";
 import { formatFrontmatter } from "../vault.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import {

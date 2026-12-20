@@ -6,7 +6,7 @@
  */
 
 import { boardDeparture } from "../../src/core/board/departure.ts";
-import { digestCacheRoot } from "../../src/core/brain/compiled-digest-path.ts";
+import { digestCacheRoot } from "../../src/core/rules/compiled-digest-path.ts";
 import { VIEW_TARGET_HOST } from "../../src/core/config.ts";
 
 export const PARTITION_DEPARTURE = Object.freeze({

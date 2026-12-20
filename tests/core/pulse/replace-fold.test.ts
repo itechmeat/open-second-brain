@@ -19,7 +19,7 @@ import {
   sectionOf,
   type FoldedItem,
 } from "../../../src/core/pulse/fold.ts";
-import { boardForBrowser } from "../../../src/core/pulse/web-board.ts";
+import { boardForBrowser } from "../../../src/core/pages/pulse/web-board.ts";
 import { buildRecord } from "../../../src/core/store/envelope.ts";
 import { boardStore } from "./fixtures/board-store.ts";
 import { readPulseSnapshot230 } from "./fixtures/snapshot-230-reader.ts";

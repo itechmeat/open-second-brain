@@ -8,7 +8,7 @@
  * config), the first prompt of a session that names exactly one canonical
  * counterparty and carries a trigger token injects a small dated brief of
  * shareable facts about that person as `additionalContext`. The decision
- * core is src/core/brain/counterparty-brief.ts; this entry script only
+ * core is src/core/commitments/counterparty-brief.ts; this entry script only
  * wires the payload, the flag, the ledger and the envelope:
  *
  *   - OPT-IN and INERT-BY-DEFAULT: the flag is checked first (byte-identical
@@ -47,7 +47,7 @@ import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import {
   buildCounterpartyBrief,
   renderCounterpartyBrief,
-} from "../src/core/brain/counterparty-brief.ts";
+} from "../src/core/commitments/counterparty-brief.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import {
   isRealSessionId,

@@ -3,11 +3,11 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { emitObservedUse } from "../../../../src/core/brain/observed-use.ts";
+import { emitObservedUse } from "../../../../src/core/audit/observed-use.ts";
 import {
   CURATOR_HIGH_USE_MIN_DEFAULT,
   curatorSlices,
-} from "../../../../src/core/brain/lifecycle/curator.ts";
+} from "../../../../src/core/rules/lifecycle/curator.ts";
 
 let vault: string;
 

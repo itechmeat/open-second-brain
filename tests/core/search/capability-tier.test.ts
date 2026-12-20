@@ -48,15 +48,15 @@ import { PROVIDER_PROBE } from "../../../src/core/search/provider-probe.ts";
 import { runSemanticPhase } from "../../../src/core/search/semantic-phase.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import type { ResolvedEmbeddingConfig } from "../../../src/core/search/types.ts";
-import { probeEmbeddingProvider } from "../../../src/core/doctor-readiness.ts";
+import { probeEmbeddingProvider } from "../../../src/core/install/doctor-readiness.ts";
 import { resolveNextStep } from "../../../src/core/brain/next-step.ts";
-import { detectSemanticDedup } from "../../../src/core/brain/hygiene/detectors/dedup.ts";
+import { detectSemanticDedup } from "../../../src/core/upkeep/hygiene/detectors/dedup.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 /** An endpoint nothing listens on; used where no call may be made. */
 const REFUSED_ENDPOINT = "http://127.0.0.1:9";

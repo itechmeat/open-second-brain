@@ -16,8 +16,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { runBoardAction } from "../../../src/core/board/actions.ts";
-import * as htmlState from "../../../src/core/board/html-state.ts";
-import { publishBoardHtml, readHtmlStamp } from "../../../src/core/board/html-state.ts";
+import * as htmlState from "../../../src/core/pages/html-state.ts";
+import { publishBoardHtml, readHtmlStamp } from "../../../src/core/pages/html-state.ts";
 import * as projection from "../../../src/core/board/projection.ts";
 import * as boardRead from "../../../src/core/board/read.ts";
 import { withViewPass } from "../../../src/core/view/dream-view-step.ts";
@@ -364,9 +364,9 @@ describe("one writer (design D29 I5)", () => {
     );
     const rel = (path: string): string => relative(REPO, path).split("\\").join("/");
     expect(naming.map(rel).toSorted()).toEqual([
-      "src/core/board/html-paths.ts",
-      "src/core/board/html-state.ts",
       "src/core/install/ownership.ts",
+      "src/core/pages/html-paths.ts",
+      "src/core/pages/html-state.ts",
       "src/core/store/partition-leave.ts",
       "src/core/store/store-paths.ts",
     ]);
@@ -375,7 +375,7 @@ describe("one writer (design D29 I5)", () => {
     for (const named of [
       "src/core/store/partition-leave.ts",
       "src/core/install/ownership.ts",
-      "src/core/board/html-paths.ts",
+      "src/core/pages/html-paths.ts",
     ]) {
       expect(readFileSync(join(REPO, named), "utf8")).not.toMatch(
         /writeFileSync|writeSync|openSync|renameSync|renameWithRetry|atomicWrite|appendFileSync|copyFileSync/u,
@@ -386,8 +386,8 @@ describe("one writer (design D29 I5)", () => {
       (path) =>
         !path.endsWith("render-html.ts") && /renderBoardHtml\(/u.test(readFileSync(path, "utf8")),
     );
-    expect(callers.map(rel)).toEqual(["src/core/board/html-state.ts"]);
-    const state = readFileSync(join(REPO, "src/core/board/html-state.ts"), "utf8");
+    expect(callers.map(rel)).toEqual(["src/core/pages/html-state.ts"]);
+    const state = readFileSync(join(REPO, "src/core/pages/html-state.ts"), "utf8");
     const body = state.slice(state.indexOf("export function publishBoardHtml("));
     const end = body.indexOf("\n}\n");
     expect(state.split("renderBoardHtml(").length - 1).toBe(1);

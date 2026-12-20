@@ -4,7 +4,7 @@ import {
   assessGraphHealth,
   summarizeGraphHealth,
   type GraphHealthCode,
-} from "../../../src/core/partner/codegraph-health.ts";
+} from "../../../src/core/project-history/partner/codegraph-health.ts";
 
 function codes(input: Parameters<typeof assessGraphHealth>[0]): GraphHealthCode[] {
   return assessGraphHealth(input).warnings.map((w) => w.code);

@@ -4,7 +4,7 @@
  * fix per finding.
  */
 
-import { lintConsolidate } from "../../../core/brain/lint-consolidate.ts";
+import { lintConsolidate } from "../../../core/upkeep/lint-consolidate.ts";
 import { brainVerbContext, fail, okJson, parse } from "../helpers.ts";
 
 export async function cmdBrainLint(argv: string[]): Promise<number> {

@@ -31,9 +31,9 @@ import { GATE_HOLDER, MigrationInProgressError, migrationGateRefusal } from "../
 import { existsSync } from "node:fs";
 
 import { defaultConfigPath } from "../config.ts";
-import { appendMetric } from "../brain/metrics.ts";
+import { appendMetric } from "../audit/metrics.ts";
 import { brainConfigPath } from "../brain/paths.ts";
-import { applyUpgrade, BrainUpgradeStoreOnlyError, planUpgrade } from "../brain/upgrade.ts";
+import { applyUpgrade, BrainUpgradeStoreOnlyError, planUpgrade } from "./upgrade.ts";
 import {
   claimSelfHealUpgradeLock,
   clearSelfHealUpgradeFailure,

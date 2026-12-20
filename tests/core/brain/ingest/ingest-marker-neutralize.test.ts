@@ -11,15 +11,15 @@
  */
 
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import { ingestSource } from "../../../../src/core/brain/ingest/ingest.ts";
+import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import {
   MARKDOWN_NEUTRALIZE_MODE_ENV,
@@ -27,7 +27,7 @@ import {
   detectMarkdownStructure,
 } from "../../../../src/core/brain/text/neutralize-markdown.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
-import { MARKDOWN_MARKER_GRAMMAR } from "../../../../src/core/brain/inline.ts";
+import { MARKDOWN_MARKER_GRAMMAR } from "../../../../src/core/brain/notes/inline.ts";
 
 let vault: string;
 let configHome: string;

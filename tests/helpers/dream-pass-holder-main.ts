@@ -13,7 +13,7 @@
  */
 import { existsSync, writeSync } from "node:fs";
 
-import { withDreamPassLock } from "../../src/core/brain/dream-owner/owner.ts";
+import { withDreamPassLock } from "../../src/core/dream/owner/owner.ts";
 import { sleepSync } from "../../src/core/fs-atomic.ts";
 import type { StoreHandle } from "../../src/core/store/store-open.ts";
 

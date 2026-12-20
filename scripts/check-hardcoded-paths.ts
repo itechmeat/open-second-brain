@@ -22,8 +22,8 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { formatFinding } from "../src/core/hygiene/hardcoded-paths.ts";
-import { scanRepo } from "../src/core/hygiene/scan-repo.ts";
+import { formatFinding } from "../src/core/install/hygiene/hardcoded-paths.ts";
+import { scanRepo } from "../src/core/install/hygiene/scan-repo.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 

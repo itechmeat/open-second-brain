@@ -13,8 +13,8 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
-import { pendingDreamDigest } from "../../../src/core/brain/digest-brief.ts";
-import { renderDigest } from "../../../src/core/brain/digest.ts";
+import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
+import { renderDigest } from "../../../src/core/delivery/digest.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../../src/core/graph/transport-reach.ts";
 import { readLaneText } from "../../../src/core/store/lane-pages.ts";
 import { cmdBrainDigest } from "../../../src/cli/brain/verbs/digest.ts";
@@ -23,7 +23,7 @@ import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";
 import { DREAM_MARKER, dreamEnv, onDay, type DreamEnv } from "../board/fixtures/dream.ts";
 import { card, writeSource } from "../board/fixtures/projection.ts";
 import { verbOutput } from "./fixtures/board-briefs.ts";
-import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
+import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
 
 let env: DreamEnv | undefined;
 const savedSnapshots = process.env["OPEN_SECOND_BRAIN_REPORT_SNAPSHOTS"];

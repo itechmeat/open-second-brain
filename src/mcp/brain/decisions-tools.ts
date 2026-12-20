@@ -30,7 +30,7 @@ import {
   showDecision,
   updateRating,
   DecisionError,
-} from "../../core/brain/decisions/record.ts";
+} from "../../core/commitments/decisions/record.ts";
 import {
   discardOpenDecision,
   isOpenDecisionStatus,
@@ -41,7 +41,7 @@ import {
   openDecision,
   resolveOpenDecision,
   showOpenDecision,
-} from "../../core/brain/decisions/open-store.ts";
+} from "../../core/commitments/decisions/open-store.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import {
@@ -52,14 +52,17 @@ import {
   unknownOperationError,
 } from "../coerce.ts";
 import { contextRecordOrigin, wrapToolErrors } from "./shared.ts";
-import { DECISION_RATING_MAX, DECISION_RATING_MIN } from "../../core/brain/decisions/record.ts";
+import {
+  DECISION_RATING_MAX,
+  DECISION_RATING_MIN,
+} from "../../core/commitments/decisions/record.ts";
 import { BRAIN_COMMITMENT_TIER, type BrainCommitmentTier } from "../../core/brain/types.ts";
 import {
   queryDecisionChangeHistory,
   ReceiptError,
   DECISION_HISTORY_DEFAULT_LIMIT,
-} from "../../core/brain/decisions/receipts.ts";
-import { recallRatedDecisions } from "../../core/brain/decisions/recall.ts";
+} from "../../core/commitments/decisions/receipts.ts";
+import { recallRatedDecisions } from "../../core/commitments/decisions/recall.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";

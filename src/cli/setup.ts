@@ -3,7 +3,7 @@ import { posix, resolve, win32 } from "node:path";
 
 import { configuredVaultKey, defaultConfigPath, discoverConfig } from "../core/config.ts";
 import { configuredStore } from "../core/store/read/store-entities.ts";
-import { runDoctorSelftest } from "../core/doctor-selftest.ts";
+import { runDoctorSelftest } from "../core/install/doctor-selftest.ts";
 import { buildInstallEnv } from "../core/install/env.ts";
 import { assertNotRunnerCache, installOrigin } from "../core/install/origin.ts";
 import { HOST_KINDS } from "../core/install/host-kinds.ts";
@@ -27,7 +27,7 @@ import { CliError, parseFlags } from "./argparse.ts";
 import { INSTALL_EXIT } from "./install/install.ts";
 import { cmdInitInteractive } from "./install/init-interactive.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../core/platform-dirs.ts";
+import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 
 /**
  * The dispatcher operations the setup verbs call, handed over by the

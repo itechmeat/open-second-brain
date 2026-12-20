@@ -1,5 +1,5 @@
 /**
- * The anticipatory refresh queue (`src/core/brain/anticipatory-queue.ts`):
+ * The anticipatory refresh queue (`src/core/delivery/anticipatory-queue.ts`):
  * the hand-off between the session capture hook and its refresh worker.
  * Requests are written atomically, processed oldest first, one worker
  * per vault, and a request that arrives while the worker is finishing is
@@ -31,7 +31,7 @@ import { join, resolve } from "node:path";
 import {
   anticipatoryCachePath,
   refreshAnticipatoryCache,
-} from "../../../src/core/brain/anticipatory-cache.ts";
+} from "../../../src/core/delivery/anticipatory-cache.ts";
 import {
   ANTICIPATORY_QUEUE_MAX,
   ANTICIPATORY_REQUEST_MAX_ATTEMPTS,
@@ -42,15 +42,15 @@ import {
   enqueueAnticipatoryRefresh,
   type AnticipatoryRefresh,
   type AnticipatoryRefreshRequest,
-} from "../../../src/core/brain/anticipatory-queue.ts";
-import { recordLineageObservation } from "../../../src/core/brain/lineage/ledger.ts";
+} from "../../../src/core/delivery/anticipatory-queue.ts";
+import { recordLineageObservation } from "../../../src/core/audit/lineage/ledger.ts";
 import { brainDirs, brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
 import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
 import { makeStoreEnv, type StoreEnv } from "../../core/store/fixtures/store-env.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {

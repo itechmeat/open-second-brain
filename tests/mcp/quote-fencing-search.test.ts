@@ -25,16 +25,16 @@ import {
   setOriginChannel,
 } from "../../src/core/origin-channel.ts";
 import { LOCAL_ORIGIN } from "../../src/core/brain/portability/origins.ts";
-import { pageOriginForDelivery } from "../../src/core/brain/provenance/page-origin.ts";
+import { pageOriginForDelivery } from "../../src/core/sources/provenance/page-origin.ts";
 import { addRecallSource } from "../../src/core/brain/portability/recall-sources.ts";
-import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
+import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { UNTRUSTED_SOURCE_TAG } from "../../src/core/brain/untrusted-source.ts";
+import { UNTRUSTED_SOURCE_TAG } from "../../src/core/brain/policy/untrusted-source.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 const AGENT_LABEL = "stored text: agent-authored (origin_channel=mcp-tool)";
 const LEGACY_LABEL = "stored text: unverified provenance (no derivable stamps)";

@@ -21,7 +21,7 @@ import { join } from "node:path";
 
 import { ensureInsideVault } from "../../path-safety.ts";
 import { EXCLUDED_DIRS, extractWikilinks, listVaultPages, parseFrontmatter } from "../../vault.ts";
-import { ENTITY_STATUS_SCOPE, vaultPageInStatusScope } from "../entities/page-scope.ts";
+import { ENTITY_STATUS_SCOPE, vaultPageInStatusScope } from "../../claims/entities/page-scope.ts";
 import { canonicalCoOccurrenceKey } from "./co-occurrence.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 

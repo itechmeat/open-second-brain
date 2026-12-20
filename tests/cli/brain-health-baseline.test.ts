@@ -4,15 +4,15 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * watermark setter over `health.silence_before` in `_brain.yaml`.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runCli } from "../helpers/run-cli.ts";
-import { loadBrainConfig, resolveHealth } from "../../src/core/brain/policy.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { loadBrainConfig, resolveHealth } from "../../src/core/brain/policy/config-exports.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

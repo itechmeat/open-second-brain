@@ -13,26 +13,29 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { loadBenchFixture } from "../../../core/bench/fixture.ts";
-import { BenchRefusalError } from "../../../core/bench/guards.ts";
-import { LONGMEMEVAL_SUITE_NAME, loadLongMemEvalFixture } from "../../../core/bench/longmemeval.ts";
-import { loadLocomoFixture } from "../../../core/bench/locomo.ts";
-import { loadReplayBenchFixture } from "../../../core/bench/replay.ts";
-import { runMemoryBench } from "../../../core/bench/phases.ts";
+import { loadBenchFixture } from "../../../core/search/bench/fixture.ts";
+import { BenchRefusalError } from "../../../core/search/bench/guards.ts";
+import {
+  LONGMEMEVAL_SUITE_NAME,
+  loadLongMemEvalFixture,
+} from "../../../core/search/bench/longmemeval.ts";
+import { loadLocomoFixture } from "../../../core/search/bench/locomo.ts";
+import { loadReplayBenchFixture } from "../../../core/search/bench/replay.ts";
+import { runMemoryBench } from "../../../core/search/bench/phases.ts";
 import type {
   BenchPinnedKnobs,
   BenchReport,
   BenchSampleRequest,
   BenchSuiteLoad,
   BenchSuiteRegistration,
-} from "../../../core/bench/types.ts";
+} from "../../../core/search/bench/types.ts";
 import { defaultConfigPath, resolveBenchJudgeCmd } from "../../../core/config.ts";
 import { BENCH_RUNS_REL } from "../../../core/brain/path-constants.ts";
 import { CliError, fail, parse } from "../helpers.ts";
 import { reindexStartInput } from "../../helpers.ts";
 import { benchHost } from "../bench-host.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 const USAGE =
   "usage: o2b brain bench memory --fixture <name|path> [--suite <name>] [--pin <json>] " +

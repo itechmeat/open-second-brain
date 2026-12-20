@@ -14,13 +14,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { LANE_BUDGET_MS, neighbourDecisionWaitMs } from "../../hooks/neighbour-updates.ts";
-import { runNeighbourRelevant } from "../../src/core/agent-context/neighbour-relevant.ts";
+import { runNeighbourRelevant } from "../../src/core/delivery/agent-context/neighbour-relevant.ts";
 import { resolveDecisionModelConfig } from "../../src/core/decision-model/config.ts";
 import { MIN_REQUEST_MS } from "../../src/core/decision-model/request-floor.ts";
 import { FAKE_DECISION_KEY } from "../helpers/fake-credentials.ts";
 import { type FakeSystemOne, startFakeSystemOne } from "../helpers/fake-decision-provider.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 const dirs: string[] = [];
 let server: FakeSystemOne | null = null;

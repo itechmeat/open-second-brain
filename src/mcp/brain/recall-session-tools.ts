@@ -18,7 +18,7 @@ import {
 } from "../../core/brain/session-recall.ts";
 import { MINED_KEY_MAX_LENGTH } from "../../core/brain/link-graph/session-mining.ts";
 import { resolveTimeBounds } from "./time-bounds.ts";
-import { isPayloadRemotelyReadable } from "../../core/brain/payload-inventory.ts";
+import { isPayloadRemotelyReadable } from "../../core/upkeep/payload-inventory.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import {
   DEFAULT_PAYLOAD_PAGE_CHARS,

@@ -27,7 +27,12 @@
 import { existsSync, lstatSync, realpathSync, type Stats } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-import { APP_DIR_NAME, dataBaseDir, isWindows, type PlatformDirsEnv } from "../platform-dirs.ts";
+import {
+  APP_DIR_NAME,
+  dataBaseDir,
+  isWindows,
+  type PlatformDirsEnv,
+} from "../runtime/platform-dirs.ts";
 import { readOwnRegularFile } from "../board/regular-file.ts";
 import { readSeenFile } from "./installed-version.ts";
 import { underPluginCache } from "./origin.ts";

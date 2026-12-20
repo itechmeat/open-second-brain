@@ -6,7 +6,7 @@
  * gives way to the store identity check. Unswitched, the sidecar shard
  * and the guard stay.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,7 +15,7 @@ import {
   appendEditHistory,
   readEditHistory,
   type EditHistoryEntry,
-} from "../../../../src/core/brain/lifecycle/edit-history.ts";
+} from "../../../../src/core/rules/lifecycle/edit-history.ts";
 import { preferenceHistoryPath } from "../../../../src/core/brain/paths.ts";
 import { resolveAppendShardId } from "../../../../src/core/brain/ledger-shards.ts";
 import { resetVaultIdentityPins } from "../../../../src/core/brain/vault-identity.ts";

@@ -35,7 +35,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * different lie) and now REPORTS the collision it just created.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -44,9 +44,9 @@ import { join } from "node:path";
 import {
   collectExportRows,
   type ExportedPreferenceRow,
-} from "../../../../src/core/brain/export.ts";
+} from "../../../../src/core/brain/portability/export.ts";
 import { brainDirs, preferencePath } from "../../../../src/core/brain/paths.ts";
-import { parsePreference, writePreference } from "../../../../src/core/brain/preference.ts";
+import { parsePreference, writePreference } from "../../../../src/core/rules/preference.ts";
 import {
   PREFERENCE_RESTORE_FAILURE,
   restorePreferences,

@@ -1,5 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { loadVaultMap } from "../../../core/brain/portability/role-tokens.ts";
 import { parseFlags } from "../../argparse.ts";
 import { resolveBrainVault } from "../../brain/helpers.ts";

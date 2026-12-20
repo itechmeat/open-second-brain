@@ -5,7 +5,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * `../../core/brain/storage/report.ts`; this surface only renders it.
  */
 
-import { buildStorageReport } from "../../core/brain/storage/report.ts";
+import { buildStorageReport } from "../../core/upkeep/storage/report.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { coerceFormat } from "../coerce.ts";

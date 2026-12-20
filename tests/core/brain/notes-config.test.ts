@@ -17,7 +17,7 @@ import {
   BRAIN_NOTES_DEFAULTS,
   resolveNotes,
   validateBrainConfigDetailed,
-} from "../../../src/core/brain/policy.ts";
+} from "../../../src/core/brain/policy/config-exports.ts";
 
 function validate(yaml: string) {
   return validateBrainConfigDetailed(parseBrainYaml(yaml), "<test>");

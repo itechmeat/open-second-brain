@@ -24,29 +24,29 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { evaluateGates, runMaintenance } from "../../../src/core/brain/maintenance/lane.ts";
+import { evaluateGates, runMaintenance } from "../../../src/core/upkeep/maintenance/lane.ts";
 import { DERIVED_STORE_DIR } from "../../../src/core/brain/path-constants.ts";
 import {
   appendJournal,
   listJournal,
   MAINTENANCE_VERDICT,
   type MaintenanceJournalEntry,
-} from "../../../src/core/brain/maintenance/journal.ts";
-import { acquireLease, currentLease } from "../../../src/core/brain/maintenance/lease.ts";
+} from "../../../src/core/upkeep/maintenance/journal.ts";
+import { acquireLease, currentLease } from "../../../src/core/upkeep/maintenance/lease.ts";
 import { BRAIN_STORAGE_DEFAULTS } from "../../../src/core/brain/policy/blocks/storage.ts";
-import { MAINTENANCE_CAPACITY_REMEDY } from "../../../src/core/brain/maintenance/lane.ts";
+import { MAINTENANCE_CAPACITY_REMEDY } from "../../../src/core/upkeep/maintenance/lane.ts";
 import {
   STORAGE_FORECAST_TIER,
   STORAGE_USAGE_METRIC_SURFACE,
-} from "../../../src/core/brain/storage/forecast.ts";
-import { evaluateIngestAdmission } from "../../../src/core/brain/storage/gate.ts";
-import type { CapacityGateDecision } from "../../../src/core/brain/storage/gate.ts";
+} from "../../../src/core/upkeep/storage/forecast.ts";
+import { evaluateIngestAdmission } from "../../../src/core/upkeep/storage/gate.ts";
+import type { CapacityGateDecision } from "../../../src/core/upkeep/storage/gate.ts";
 import type { ResolvedBrainStorageConfig } from "../../../src/core/brain/types.ts";
-import { listMetrics } from "../../../src/core/brain/metrics.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { listMetrics } from "../../../src/core/audit/metrics.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/brain/recall-telemetry.ts";
+import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";

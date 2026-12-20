@@ -49,14 +49,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { indexVault, resolveSearchConfig, search } from "../../src/core/search/index.ts";
+import { indexVault, resolveSearchConfig, search } from "../../src/core/search/search-config.ts";
 import { GATE_MODE } from "../../src/core/integrity/stamp.ts";
 import { brainActivePath, brainConfigPath, brainDirs } from "../../src/core/brain/paths.ts";
-import { regenerateActive } from "../../src/core/brain/active.ts";
+import { regenerateActive } from "../../src/core/rules/active.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
-import { runHygieneScan } from "../../src/core/brain/hygiene/scan.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
+import { runHygieneScan } from "../../src/core/upkeep/hygiene/scan.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import {
   BRAIN_CONFIDENCE,
   BRAIN_LOG_EVENT_KIND,
@@ -91,7 +91,7 @@ import { buildToolTable } from "../../src/mcp/tools.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";
 import type { TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../helpers/reindex-start-input.ts";
 
 /**

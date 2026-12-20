@@ -15,7 +15,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 
 import { obligationPath, reportPagePath } from "../../src/core/brain/paths.ts";
-import { writeResearchReport } from "../../src/core/brain/research/research.ts";
+import { writeResearchReport } from "../../src/core/sources/research/research.ts";
 import { privateWithheld, withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { laneEntryInPrivate, writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { assertCreateMatchAtReach } from "../../src/core/store/lane-reach-guard.ts";

@@ -12,19 +12,22 @@ import { relative } from "node:path";
 import { toPosix } from "../../core/path-safety.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { resolveAgentName } from "../../core/config.ts";
-import { resolveSearchConfig } from "../../core/search/index.ts";
+import { resolveSearchConfig } from "../../core/search/search-config.ts";
 import { Store } from "../../core/search/store.ts";
 import {
   assignNoteLabel,
   LabelVocabularyError,
   readLabels,
   removeNoteLabel,
-} from "../../core/brain/labels.ts";
-import { LabelSuggestPrivateNoteError, suggestNoteLabels } from "../../core/brain/label-suggest.ts";
-import { StandingRulesWriteRefusedError } from "../../core/brain/standing-rules.ts";
-import { GovernedPathWriteRefusedError } from "../../core/write-binding/index.ts";
+} from "../../core/claims/labels.ts";
+import {
+  LabelSuggestPrivateNoteError,
+  suggestNoteLabels,
+} from "../../core/claims/label-suggest.ts";
+import { StandingRulesWriteRefusedError } from "../../core/rules/standing-rules.ts";
+import { GovernedPathWriteRefusedError } from "../../core/brain/policy/write-binding/index.ts";
 import { assertVaultIdentityForWrite } from "../../core/brain/vault-identity.ts";
-import { loadSchemaPack } from "../../core/brain/schema-pack.ts";
+import { loadSchemaPack } from "../../core/claims/schema-pack.ts";
 import { listSecrets } from "../../core/brain/secrets/store.ts";
 import { runWithSecret, SecretExecDeniedError } from "../../core/brain/secrets/exec.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
@@ -41,7 +44,7 @@ import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
 /**
  * `brain_labels suggest`: advisory decision-model suggestions (use

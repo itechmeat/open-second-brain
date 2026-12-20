@@ -12,7 +12,7 @@ import { createPluginRepo, createSandboxVault } from "../helpers/fixtures.ts";
 import { readToolErrorCode } from "../helpers/tool-error-envelope.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { PARTNER_CODEGRAPH_DISABLED_ENV } from "../../src/core/config.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
 import { pinHome } from "../helpers/temp-dir.ts";

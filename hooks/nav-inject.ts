@@ -27,13 +27,13 @@ import {
 } from "../src/core/config.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
-import { buildNavmap, renderNavmap } from "../src/core/brain/navmap.ts";
+import { buildNavmap, renderNavmap } from "../src/core/delivery/navmap.ts";
 import {
   decideNavInject,
   navInjectAuditDetails,
   NAV_TIER_CADENCE_MINUTES_DEFAULT,
   type NavInjectDecision,
-} from "../src/core/brain/nav-inject.ts";
+} from "../src/core/delivery/nav-inject.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { readHookStamp, writeHookStamp } from "./lib/session-state.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
@@ -42,7 +42,7 @@ import { resolveHookVault } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
 
 /** Namespaced cadence stamp key (binding D1 convention). */
 const NAV_TIER_STAMP_KEY = "o2b.nav_tier.last_injected";

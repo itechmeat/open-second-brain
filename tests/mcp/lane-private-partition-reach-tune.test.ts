@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";

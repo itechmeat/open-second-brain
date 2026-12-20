@@ -17,8 +17,8 @@ import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { writeHookStamp, hookStateFilePath } from "../../../hooks/lib/session-state.ts";
-import { generateAttestationKeypair } from "../../../src/core/brain/attestation/signing.ts";
-import { buildClaimGraph, writeClaimGraph } from "../../../src/core/brain/claim-graph.ts";
+import { generateAttestationKeypair } from "../../../src/core/audit/attestation/signing.ts";
+import { buildClaimGraph, writeClaimGraph } from "../../../src/core/claims/claim-graph.ts";
 import {
   clearExactState,
   EXACT_STATE_LANE,
@@ -27,13 +27,13 @@ import {
   writeExactState,
 } from "../../../src/core/brain/exact-state.ts";
 import { resetFreezeMarkerCache, VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
-import { freezeVault, unfreezeVault } from "../../../src/core/brain/freeze.ts";
-import { checkpointPath, recordCompleted } from "../../../src/core/brain/ingest/checkpoint.ts";
-import { acquireLease } from "../../../src/core/brain/maintenance/lease.ts";
+import { freezeVault, unfreezeVault } from "../../../src/core/brain/policy/freeze.ts";
+import { checkpointPath, recordCompleted } from "../../../src/core/sources/ingest/checkpoint.ts";
+import { acquireLease } from "../../../src/core/upkeep/maintenance/lease.ts";
 import { storeBeforeImage } from "../../../src/core/brain/notes/write-record.ts";
 import { claimGraphPath, writeImagePath } from "../../../src/core/state/machine-state-paths.ts";
 import { secretsDir, setSecret } from "../../../src/core/brain/secrets/store.ts";
-import { listSnapshots } from "../../../src/core/brain/snapshot.ts";
+import { listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
 import { takeSnapshot } from "../../helpers/snapshot-gate.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import {
@@ -54,7 +54,7 @@ import { treeEntries } from "../../helpers/vault-digest.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice as switchDeviceAt } from "./store-only/fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { storeRecordPages } from "../../../src/core/brain/memory-pages.ts";
+import { storeRecordPages } from "../../../src/core/rules/memory-pages.ts";
 
 // The store pages the claim graph is built from, as the command that
 // builds it supplies them (`ClaimGraphStorePages`).

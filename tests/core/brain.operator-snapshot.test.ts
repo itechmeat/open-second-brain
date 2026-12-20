@@ -1,5 +1,5 @@
 /**
- * Tests for src/core/brain/operator-snapshot.ts - the unified operator
+ * Tests for src/core/brain/temporal/operator-snapshot.ts - the unified operator
  * status snapshot (O3, t_9f9c5466).
  *
  * A healthy vault snapshots to an all-clear; a vault with detected issues
@@ -16,16 +16,16 @@ import { join } from "node:path";
 import {
   buildOperatorSnapshot,
   renderOperatorSnapshot,
-} from "../../src/core/brain/operator-snapshot.ts";
+} from "../../src/core/brain/temporal/operator-snapshot.ts";
 import { resolveSignal } from "../../src/core/brain/policy/signals/registry.ts";
 import { brainConfigPath, brainDirs } from "../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../src/core/brain/config-template.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { resolveSearchConfig } from "../../src/core/search/index.ts";
-import { runDoctor } from "../../src/core/brain/doctor.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
+import { runDoctor } from "../../src/core/brain/doctor/run.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;

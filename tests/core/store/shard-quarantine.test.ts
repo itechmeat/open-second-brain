@@ -8,7 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * record is still left out until the blob arrives, and the migration's
  * refusals still see it.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import {
   afterEach,
   describe,
@@ -37,9 +37,9 @@ import { dirname, join, relative } from "node:path";
 import {
   buildEntityIndex,
   __clearEntityIndexCache,
-} from "../../../src/core/brain/entities/index-builder.ts";
+} from "../../../src/core/claims/entities/index-builder.ts";
 import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
-import { buildCaptureBoundary } from "../../../src/core/brain/capture-boundary.ts";
+import { buildCaptureBoundary } from "../../../src/core/rules/capture-boundary.ts";
 import { BrainSettingsUnreadableError } from "../../../src/core/brain/policy/errors.ts";
 import { readBrainSettingsFromStore } from "../../../src/core/brain/policy/settings-source.ts";
 import { brainSettingKey } from "../../../src/core/store-migration/brain-settings.ts";
@@ -53,7 +53,7 @@ import {
   STORE_LINE_CAP_BYTES,
 } from "../../../src/core/store/constants.ts";
 import { LANE_ENTRY_KIND } from "../../../src/core/store/lane-records.ts";
-import { BRAIN_ENTITY_KIND } from "../../../src/core/brain/entities/types.ts";
+import { BRAIN_ENTITY_KIND } from "../../../src/core/claims/entities/types.ts";
 import { readEntitiesOf } from "../../../src/core/store/read/store-entities.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { readShard, shardReadGap } from "../../../src/core/store/reader.ts";

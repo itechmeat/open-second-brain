@@ -29,20 +29,20 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import {
   STORAGE_CAPACITY_CRITICAL_CODE,
   STORAGE_CAPACITY_UNMEASURED_CODE,
   STORAGE_CAPACITY_WARN_CODE,
 } from "../../src/core/brain/policy/signals/check-codes.ts";
-import { listMetrics, type MetricRecord } from "../../src/core/brain/metrics.ts";
-import { STORAGE_USAGE_METRIC_SURFACE } from "../../src/core/brain/storage/forecast.ts";
+import { listMetrics, type MetricRecord } from "../../src/core/audit/metrics.ts";
+import { STORAGE_USAGE_METRIC_SURFACE } from "../../src/core/upkeep/storage/forecast.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { HEALTH_TOOLS } from "../../src/mcp/brain/health-tools.ts";
-import { STORAGE_REACH_REASON } from "../../src/core/brain/storage/report.ts";
+import { STORAGE_REACH_REASON } from "../../src/core/upkeep/storage/report.ts";
 import { STORAGE_TOOLS } from "../../src/mcp/brain/storage-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";

@@ -6,14 +6,14 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * closed, and how far a running migration is. The rollback and the removal
  * hold the same gate as the migration, so they refuse the same writers.
  */
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { resetFreezeMarkerCache } from "../../src/core/brain/freeze-marker.ts";
-import { appendBrainNote } from "../../src/core/brain/note.ts";
+import { appendBrainNote } from "../../src/core/brain/notes/note.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import {
   assertDestinationOutsideGatedVault,

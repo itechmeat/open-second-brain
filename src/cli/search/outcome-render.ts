@@ -5,8 +5,8 @@
  */
 
 import { decisionModelSearchEnvelope } from "../../core/decision-model/answerable.ts";
-import { serializeEvidencePack, serializeSearchCard } from "../../core/search/index.ts";
-import type { SearchLaneTiming, SearchOutcome } from "../../core/search/index.ts";
+import { serializeEvidencePack, serializeSearchCard } from "../../core/search/search-config.ts";
+import type { SearchLaneTiming, SearchOutcome } from "../../core/search/search-config.ts";
 import {
   EXPLAIN_OFF,
   explainEnvelope,

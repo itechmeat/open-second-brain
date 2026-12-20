@@ -27,9 +27,9 @@ import {
   BOARD_QUIET_DIGEST_KEY,
   pendingDreamDigest,
   withQuietQuestions,
-} from "../../../src/core/brain/digest-brief.ts";
-import { renderDigest } from "../../../src/core/brain/digest.ts";
-import { buildMorningBrief } from "../../../src/core/brain/morning-brief.ts";
+} from "../../../src/core/delivery/digest-brief.ts";
+import { renderDigest } from "../../../src/core/delivery/digest.ts";
+import { buildMorningBrief } from "../../../src/core/brain/temporal/morning-brief.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { recordNoticeDelivered } from "../../../hooks/lib/board-session.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -38,7 +38,7 @@ import { gitSandbox, type GitSandbox } from "../brain/git/fixtures/layouts.ts";
 import { humanContext, ok } from "./fixtures/actions.ts";
 import { DAY, DREAM_MARKER, dreamEnv, onDay, T0, type DreamEnv } from "./fixtures/dream.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
-import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
+import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
 
 let env: DreamEnv | undefined;
 let sandbox: GitSandbox | undefined;

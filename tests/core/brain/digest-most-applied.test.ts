@@ -11,11 +11,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { renderDigest } from "../../../src/core/brain/digest.ts";
+import { renderDigest } from "../../../src/core/delivery/digest.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import { BrainConfigError } from "../../../src/core/brain/policy.ts";
+import { BrainConfigError } from "../../../src/core/brain/policy/config-exports.ts";
 import { BRAIN_APPLY_RESULT, BRAIN_LOG_EVENT_KIND } from "../../../src/core/brain/types.ts";
-import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
+import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
 
 let vault: string;
 

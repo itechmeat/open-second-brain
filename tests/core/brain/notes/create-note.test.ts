@@ -9,7 +9,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * file - every refusal is a typed `CreateNoteError`, never a silent skip.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,

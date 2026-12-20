@@ -9,19 +9,19 @@
  */
 
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import { ingestSource } from "../../../../src/core/brain/ingest/ingest.ts";
-import { planBatches } from "../../../../src/core/brain/ingest/batch-plan.ts";
-import { checkpointPath } from "../../../../src/core/brain/ingest/checkpoint.ts";
-import { reconcilePlan } from "../../../../src/core/brain/ingest/reconcile.ts";
+import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";
+import { planBatches } from "../../../../src/core/sources/ingest/batch-plan.ts";
+import { checkpointPath } from "../../../../src/core/sources/ingest/checkpoint.ts";
+import { reconcilePlan } from "../../../../src/core/sources/ingest/reconcile.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { censusIngestedPaths } from "../../../../src/core/brain/import-census.ts";
 

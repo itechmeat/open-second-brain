@@ -26,7 +26,7 @@ import {
   renderCodex,
   unprotect,
   writeManifest,
-} from "../../../src/core/brain/protect.ts";
+} from "../../../src/core/brain/policy/protect.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 
 const tmpRoots: string[] = [];

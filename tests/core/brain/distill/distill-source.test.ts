@@ -21,9 +21,9 @@ import {
   DISTILL_CLAIMS_MAX,
   distillSource,
   DistillValidationError,
-} from "../../../../src/core/brain/distill/distill-source.ts";
+} from "../../../../src/core/sources/distill/distill-source.ts";
 import { BRAIN_DISTILLATIONS_REL } from "../../../../src/core/brain/paths.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;

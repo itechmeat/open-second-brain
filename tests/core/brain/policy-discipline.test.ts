@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { loadBrainConfig } from "../../../src/core/brain/policy.ts";
+import { loadBrainConfig } from "../../../src/core/brain/policy/config-exports.ts";
 
 function vaultWith(yaml: string): string {
   const v = mkdtempSync(join(tmpdir(), "o2b-policy-"));

@@ -16,7 +16,7 @@ import { brainScopedRulesDir, brainStandingRulesPath } from "../../../src/core/b
 import {
   assertStandingRulesNotTargeted,
   StandingRulesWriteRefusedError,
-} from "../../../src/core/brain/standing-rules.ts";
+} from "../../../src/core/rules/standing-rules.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();

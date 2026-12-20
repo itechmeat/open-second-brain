@@ -11,12 +11,12 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { assertLifecycleWrite } from "../../../../src/core/brain/lifecycle/memory-target.ts";
+import { assertLifecycleWrite } from "../../../../src/core/rules/lifecycle/memory-target.ts";
 import { storeCommit } from "../../../../src/core/brain/policy/settings-store-commit.ts";
 import { resolveSettingName } from "../../../../src/core/brain/policy/settings-names.ts";
-import { applySchemaMutationsToStore } from "../../../../src/core/brain/schema-mutate-store.ts";
+import { applySchemaMutationsToStore } from "../../../../src/core/claims/schema-mutate-store.ts";
 import { resolveAgentName } from "../../../../src/core/config.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import {
   resetFreezeMarkerCache,
   VaultFrozenError,

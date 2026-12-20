@@ -10,7 +10,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { keepPulseWatchUnit, pulseWatchNeedOf } from "../../../src/cli/install/pulse-watch-unit.ts";
-import { pulseWatchUnitInstalled } from "../../../src/core/pulse/watch-unit.ts";
+import { pulseWatchUnitInstalled } from "../../../src/core/pages/pulse/watch-unit.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import { enterMachine, watchedMachine } from "../pulse/fixtures/watch.ts";

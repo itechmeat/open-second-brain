@@ -13,8 +13,8 @@ import {
   QUOTE_CHECK_OUTCOMES,
   QUOTE_UNVERIFIED_CODE,
   VERIFIED_QUOTE_OUTCOMES,
-} from "../../src/core/brain/distill/quote-verdict.ts";
-import { CAPTURE_SCOPES } from "../../src/core/brain/provenance/capture-scope.ts";
+} from "../../src/core/sources/distill/quote-verdict.ts";
+import { CAPTURE_SCOPES } from "../../src/core/sources/provenance/capture-scope.ts";
 import { DISTILL_TOOLS } from "../../src/mcp/brain/distill-tools.ts";
 
 const MCP_DOC = readFileSync(join(import.meta.dir, "..", "..", "docs", "mcp.md"), "utf8");

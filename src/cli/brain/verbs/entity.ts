@@ -5,32 +5,32 @@
  */
 
 import { resolveAgentName } from "../../../core/config.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import {
   archiveEntity,
   getEntity,
   listEntities,
   relateEntities,
   upsertEntity,
-} from "../../../core/brain/entities/registry.ts";
+} from "../../../core/claims/entities/registry.ts";
 import {
   EntityMergeError,
   applyEntityMerge,
   entityMergePlanHash,
   planEntityMerge,
   type EntityMergePlan,
-} from "../../../core/brain/entities/page-merge.ts";
+} from "../../../core/claims/entities/page-merge.ts";
 import {
   BRAIN_ENTITY_STATUS_VALUES,
   isBrainEntityStatus,
   type BrainEntity,
-} from "../../../core/brain/entities/types.ts";
-import { pruneEntityLabels } from "../../../core/brain/entities/label-hygiene.ts";
+} from "../../../core/claims/entities/types.ts";
+import { pruneEntityLabels } from "../../../core/claims/entities/label-hygiene.ts";
 import {
   deriveEntityLexicon,
   ENTITY_LEXICON_ARTIFACT_REL,
   writeEntityLexicon,
-} from "../../../core/brain/entities/lexicon.ts";
+} from "../../../core/claims/entities/lexicon.ts";
 import {
   brainVerbContext,
   CliError,
@@ -44,7 +44,7 @@ import {
   usageError,
 } from "../helpers.ts";
 import { shellWord } from "../../cron-recipe.ts";
-import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
+import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 
 function entityPayload(entity: BrainEntity): Record<string, unknown> {
   return {

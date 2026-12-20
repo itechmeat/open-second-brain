@@ -32,8 +32,8 @@ import {
 } from "../../core/config.ts";
 import { formatLocalTimestamp } from "../../core/brain/present-time.ts";
 import { isoSecond } from "../../core/brain/time.ts";
-import type { UpgradePlan } from "../../core/brain/upgrade.ts";
-import { noVaultRoot } from "../../core/platform-dirs.ts";
+import type { UpgradePlan } from "../../core/maintenance/upgrade.ts";
+import { noVaultRoot } from "../../core/runtime/platform-dirs.ts";
 import { servedVault, configuredVaultMissing } from "../../core/store/store-only.ts";
 
 import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";

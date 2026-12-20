@@ -1,6 +1,6 @@
 /**
  * The environment a detached start of the pulse watch service gets
- * (`pulseWatchSpawnEnv`, `src/core/pulse/watch.ts`): the machine config it
+ * (`pulseWatchSpawnEnv`, `src/core/pages/pulse/watch.ts`): the machine config it
  * read, and, when the service is to run as the shared MCP process, the
  * switch, the runtime's heap timer off and the stand-in mark, whatever the
  * starting shell says. `o2b update` restarts a watch a shared process ran
@@ -10,7 +10,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { pulseWatchSpawnEnv } from "../../../src/core/pulse/watch.ts";
+import { pulseWatchSpawnEnv } from "../../../src/core/pages/pulse/watch.ts";
 
 describe("the environment of a detached start of the watch service", () => {
   test("a start for the shared process carries the switch, the heap timer and the stand-in mark", () => {

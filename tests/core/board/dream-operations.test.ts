@@ -23,18 +23,18 @@ import { readLocal } from "../../../src/core/board/action-writes.ts";
 import { produceBoardItem } from "../../../src/core/board/board-item-spec.ts";
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { scanLedgerPath, writeScanLedger } from "../../../src/core/board/scan-ledger.ts";
-import { takeDreamOwner } from "../../../src/core/brain/dream-owner/owner.ts";
-import { dreamWorkOperation } from "../../../src/core/brain/dream-queue/operations.ts";
+import { takeDreamOwner } from "../../../src/core/dream/owner/owner.ts";
+import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
 import {
   approveWork,
   applyAccepted,
   cancelWork,
   dreamQueueOn,
   queueStatusAt,
-} from "../../../src/core/brain/dream-queue/queue.ts";
-import { waitingByOperation } from "../../../src/core/brain/dream-queue/status-view.ts";
-import { dreamWorkBodyRejection } from "../../../src/core/brain/dream-queue/records.ts";
-import { DREAM_WORK_ITEM_KIND } from "../../../src/core/brain/dream-queue/constants.ts";
+} from "../../../src/core/dream/queue/queue.ts";
+import { waitingByOperation } from "../../../src/core/dream/queue/status-view.ts";
+import { dreamWorkBodyRejection } from "../../../src/core/dream/queue/records.ts";
+import { DREAM_WORK_ITEM_KIND } from "../../../src/core/dream/queue/constants.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { SETTING_SET_KIND } from "../../../src/core/store/constants.ts";
@@ -63,7 +63,7 @@ import {
 import { liveRequest, readsOf } from "./fixtures/dream.ts";
 import { card, topic, topicStatus } from "./fixtures/projection.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

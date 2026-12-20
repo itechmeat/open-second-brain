@@ -3,7 +3,7 @@ import {
   getRecurrenceEntry,
   listRecurrenceEntries,
   purgeRecurrenceSource,
-} from "../../../core/brain/recurrence.ts";
+} from "../../../core/commitments/recurrence.ts";
 import { CliError, brainVerbContext, parse } from "../helpers.ts";
 
 export async function cmdBrainRecurrence(argv: string[]): Promise<number> {

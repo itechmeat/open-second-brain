@@ -36,8 +36,8 @@ import {
   resolveVault,
   setConfigValue,
 } from "../../src/core/config.ts";
-import { receiptShardPath } from "../../src/core/brain/decisions/receipts.ts";
-import { claimShardPath } from "../../src/core/brain/truth/store.ts";
+import { receiptShardPath } from "../../src/core/commitments/decisions/receipts.ts";
+import { claimShardPath } from "../../src/core/claims/truth/store.ts";
 import { CHMOD_CANNOT_DENY, homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";

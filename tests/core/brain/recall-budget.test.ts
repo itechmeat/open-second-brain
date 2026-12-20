@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { applyCharBudget } from "../../../src/core/brain/recall-budget.ts";
+import { applyCharBudget } from "../../../src/core/search/recall-budget.ts";
 
 const e = (item: string, text: string) => ({ item, text });
 

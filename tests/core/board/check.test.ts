@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
 import { checkTask, type CheckAnswer } from "../../../src/core/board/check.ts";
-import { recordLineageObservation } from "../../../src/core/brain/lineage/ledger.ts";
+import { recordLineageObservation } from "../../../src/core/audit/lineage/ledger.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import * as streamRead from "../../../src/core/store/read/stream-read.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";

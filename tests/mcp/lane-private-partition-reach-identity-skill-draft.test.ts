@@ -14,7 +14,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { listPendingSkillProposals } from "../../src/core/brain/skill-proposals.ts";
+import { listPendingSkillProposals } from "../../src/core/surface/skill-proposals.ts";
 import { LANE_ENTRY_WITHHELD_MESSAGE } from "../../src/core/store/lane-reach-guard.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {

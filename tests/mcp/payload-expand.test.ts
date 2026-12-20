@@ -15,7 +15,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { listContinuityRecords } from "../../src/core/brain/continuity/store.ts";
+import { listContinuityRecords } from "../../src/core/audit/continuity/store.ts";
 import { payloadsDir } from "../../src/core/state/machine-state-paths.ts";
 import { PayloadRegistry } from "../../src/core/brain/payload-registry.ts";
 import { importSessionRecall } from "../../src/core/brain/session-recall.ts";

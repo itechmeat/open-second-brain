@@ -27,12 +27,15 @@ import {
   PULSE_WATCH_LAUNCHD_LABEL,
   PULSE_WATCH_SYSTEMD_UNIT,
   pulseWatchUnitPlace,
-} from "../../src/core/pulse/watch-unit.ts";
+} from "../../src/core/pages/pulse/watch-unit.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import type { TestStore } from "../helpers/test-store.ts";
-import { PULSE_WATCH_STATE_SCHEMA, pulseWatchFiles } from "../../src/core/pulse/watch-state.ts";
+import {
+  PULSE_WATCH_STATE_SCHEMA,
+  pulseWatchFiles,
+} from "../../src/core/pages/pulse/watch-state.ts";
 import { processAlive } from "../../src/core/runtime/process-alive.ts";
 import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
 import { until } from "../core/pulse/fixtures/watch.ts";
@@ -42,6 +45,15 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
+const SERVICE_LOG_ENV = "O2B_TEST_SERVICE_LOG";
+const SERVICE_STOP_MARKER = "service SIGTERM";
+const SERVICE_STOP_SCRIPT = [
+  "process.on('SIGTERM', () => {",
+  `  require('node:fs').appendFileSync(process.env.${SERVICE_LOG_ENV}, '${SERVICE_STOP_MARKER}\\n');`,
+  "  process.exit(0);",
+  "});",
+  "setInterval(() => {}, 1000);",
+].join("\n");
 afterEach(() => {
   for (const s of stores.splice(0).toReversed()) s.cleanup();
 });
@@ -304,14 +316,11 @@ describe.skipIf(process.platform !== "linux" && process.platform !== "darwin")(
         0,
       );
       // A service that writes down the request to stop, then leaves.
-      const service = Bun.spawn(
-        [
-          process.execPath,
-          "-e",
-          `process.on('SIGTERM', () => { require('node:fs').appendFileSync(${JSON.stringify(u.log)}, 'service SIGTERM\\n'); process.exit(0); }); setInterval(() => {}, 1000);`,
-        ],
-        { stdout: "ignore", stderr: "ignore" },
-      );
+      const service = Bun.spawn([process.execPath, "-e", SERVICE_STOP_SCRIPT], {
+        stdout: "ignore",
+        stderr: "ignore",
+        env: { ...process.env, [SERVICE_LOG_ENV]: u.log },
+      });
       try {
         await Bun.sleep(300);
         writeServiceState(u, service.pid);
@@ -322,7 +331,7 @@ describe.skipIf(process.platform !== "linux" && process.platform !== "darwin")(
         const disable = after.findIndex(
           (line) => / disable --now /.test(line) || / bootout /.test(line),
         );
-        const term = after.indexOf("service SIGTERM");
+        const term = after.indexOf(SERVICE_STOP_MARKER);
         expect(disable).toBeGreaterThanOrEqual(0);
         expect(term).toBeGreaterThan(disable);
       } finally {

@@ -822,7 +822,7 @@ export function prefAuditDir(vault: string): string {
  * separator built out of characters `validateSlug` accepts can tell them
  * apart. One path segment per preference can never be another
  * preference's segment. See the module docblock of
- * `src/core/brain/pref-audit.ts` for the whole decision.
+ * `src/core/rules/pref-audit.ts` for the whole decision.
  */
 export function prefAuditPrefDir(vault: string, prefId: string): string {
   return ensureInsideVault(join(prefAuditDir(vault), validateSlug(prefId)), vault);

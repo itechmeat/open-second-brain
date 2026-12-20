@@ -1,7 +1,7 @@
 /**
  * Config-level input validators shared across the core library.
  *
- * Extracted from `src/core/search/index.ts` where they were private helpers
+ * Extracted from `src/core/search/search-config.ts` where they were private helpers
  * for `resolveSearchConfig`. They parse string env/config values into typed
  * scalars and validate numeric ranges — no I/O, no side effects.
  *

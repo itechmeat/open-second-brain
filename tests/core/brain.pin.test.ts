@@ -1,15 +1,15 @@
 import { defaultConfigPath } from "../../src/core/config.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { isPinned, setPinned } from "../../src/core/brain/pin.ts";
+import { isPinned, setPinned } from "../../src/core/delivery/pin.ts";
 import { parseLogDay } from "../../src/core/brain/log.ts";
-import { parsePreference, writePreference } from "../../src/core/brain/preference.ts";
-import { BrainPreferenceNotFoundError } from "../../src/core/brain/apply-evidence.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { parsePreference, writePreference } from "../../src/core/rules/preference.ts";
+import { BrainPreferenceNotFoundError } from "../../src/core/rules/apply-evidence.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import type { BrainPreference } from "../../src/core/brain/types.ts";
 import { useUnshardedLegacyLog } from "../helpers/device-id.ts";

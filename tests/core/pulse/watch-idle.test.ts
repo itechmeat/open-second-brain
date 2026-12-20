@@ -38,7 +38,7 @@ import {
   startPulseWatch,
   WATCH_RESUME_BOUND_MS,
   type PulseWatchService,
-} from "../../../src/core/pulse/watch.ts";
+} from "../../../src/core/pages/pulse/watch.ts";
 import {
   PULSE_WATCH_STATE_SCHEMA,
   pulseWatchFiles,
@@ -47,7 +47,7 @@ import {
   readPulseWatchState,
   runningPulseWatch,
   type PulseWatchState,
-} from "../../../src/core/pulse/watch-state.ts";
+} from "../../../src/core/pages/pulse/watch-state.ts";
 import { pulseWatchModule } from "../../../src/core/serving/shared/watch-module.ts";
 import { processAlive } from "../../../src/core/runtime/process-alive.ts";
 import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";

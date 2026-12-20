@@ -8,7 +8,7 @@ import {
   defaultDetectProjectPathSupport,
   findCodeProjects,
   isCodeProject,
-} from "../../../src/core/partner/codegraph.ts";
+} from "../../../src/core/project-history/partner/codegraph.ts";
 
 let tmp: string;
 

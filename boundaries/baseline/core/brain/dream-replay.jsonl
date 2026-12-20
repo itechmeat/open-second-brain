@@ -1,4 +1,0 @@
-{"rule":"R4","file":"src/core/brain/dream-replay/behind.ts","target":"src/core/brain/time.ts"}
-{"rule":"R4","file":"src/core/brain/dream-replay/bootstrap.ts","target":"src/core/brain/time.ts"}
-{"rule":"R4","file":"src/core/brain/dream-replay/loop.ts","target":"src/core/brain/time.ts"}
-{"rule":"R4","file":"src/core/brain/dream-replay/window.ts","target":"src/core/brain/time.ts"}

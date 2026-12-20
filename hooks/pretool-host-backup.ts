@@ -34,7 +34,7 @@
  *   - STDLIB-ONLY: this file imports no `src/core` behavior. The flag
  *     read, path predicate, backup executor, and receipt writer are
  *     restated here (their canonical twins live in
- *     `src/core/brain/pretool-host-backup.ts`, `src/core/trust.ts` and
+ *     `src/core/install/pretool-host-backup.ts`, `src/core/brain/policy/trust.ts` and
  *     `src/core/reliability/audit.ts`), so a broken or absent core
  *     build cannot turn a failed backup into a failed hook load. The
  *     one sanctioned exception is the two directory-name constants

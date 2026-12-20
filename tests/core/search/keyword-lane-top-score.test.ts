@@ -27,11 +27,11 @@ import {
   DEFAULT_KEYWORD_WEIGHT,
   FRESH_KEYWORD_ONLY_TOP_SCORE,
   resolveSearchConfig,
-} from "../../../src/core/search/index.ts";
+} from "../../../src/core/search/search-config.ts";
 import { DEFAULT_RECENCY } from "../../../src/core/search/recency.ts";
 import { createTempVault, writeMd, makeConfig } from "../../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 /**

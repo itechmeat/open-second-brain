@@ -655,8 +655,8 @@ page. With a notch or a home indicator, the header bar runs under the top
 edge and the page keeps its content inside the safe area.
 
 The icons are the Open Second Brain logo, the drawing of the page's tab
-icon, as PNG files in `src/core/pulse/web/icons/`. After a change of the
-logo in `src/core/pulse/web/shell.html`, regenerate them from a checkout
+icon, as PNG files in `src/core/pages/pulse/web/icons/`. After a change of the
+logo in `src/core/pages/pulse/web/shell.html`, regenerate them from a checkout
 with `bun run scripts/pulse-web-icons.ts` (it needs `resvg` and
 ImageMagick 7). An installed application takes a new name, colour or icon
 when its browser next checks the manifest.

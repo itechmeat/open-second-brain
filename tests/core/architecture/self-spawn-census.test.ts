@@ -29,15 +29,15 @@ const DEPENDENCY_TREE = "src/core/maintenance/dependency-tree.ts";
 
 /** Every self-spawn site, with what it starts. */
 const SITES: Readonly<Record<string, string>> = Object.freeze({
-  "src/core/brain/dream-queue/agent-executor.ts":
+  "src/core/dream/queue/agent-executor.ts":
     "the dream agent session's MCP server (`o2b mcp --tool-profile dream-executor`), started by the agent",
   "src/core/pulse/trigger.ts":
     "the pulse board's change command dispatcher (`o2b brain pulse trigger run`), started after a board change on a machine with a `pulse_command`",
-  "src/core/pulse/watch.ts":
+  "src/core/pages/pulse/watch.ts":
     "the pulse board's watch service (`o2b brain pulse watch`), started by `o2b brain pulse open` and by a session start when none runs for the store",
   "src/core/maintenance/detached-launcher.ts":
     "the host detached-launch port: the command prefix and the detached start its callers use",
-  "src/core/brain/dream-trigger/due.ts":
+  "src/core/dream/trigger/due.ts":
     "the dream worker (`o2b dream run --claim <token>`), started through the detached-launch port by the day check",
   "src/core/repairs/start.ts":
     "the content repair worker (`o2b brain repair run --worker`), started through the detached-launch port by a session or server start",

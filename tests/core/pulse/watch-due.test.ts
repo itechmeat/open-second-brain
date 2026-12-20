@@ -25,8 +25,8 @@ import {
   WATCH_RESUME_BOUND_MS,
   watchWaitMs,
   type PulseWatchService,
-} from "../../../src/core/pulse/watch.ts";
-import { pulseWatchFiles, readPulseWatchState } from "../../../src/core/pulse/watch-state.ts";
+} from "../../../src/core/pages/pulse/watch.ts";
+import { pulseWatchFiles, readPulseWatchState } from "../../../src/core/pages/pulse/watch-state.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import { withChangeText } from "./fixtures/change-text.ts";

@@ -32,7 +32,7 @@ import { join } from "node:path";
 
 import { listSecrets, secretsDir, setSecret } from "../../src/core/brain/secrets/store.ts";
 import { lockSecretKeyfile, unlockSecretKeyfile } from "../../src/core/brain/secrets/store.ts";
-import { SecretReferenceError } from "../../src/core/secret-ref.ts";
+import { SecretReferenceError } from "../../src/core/brain/secrets/secret-ref.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { redactErrorForCaller } from "../../src/mcp/error-redaction.ts";
 import {
@@ -40,7 +40,7 @@ import {
   resolveNamedSecret,
   resolvedSecretLiterals,
   secretProvider,
-} from "../../src/core/secret-resolver.ts";
+} from "../../src/core/brain/secrets/secret-resolver.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { deviceConfigSecretData, discoverConfig } from "../../src/core/config.ts";

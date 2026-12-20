@@ -28,7 +28,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { appendClaimEvent } from "../../src/core/brain/truth/store.ts";
+import { appendClaimEvent } from "../../src/core/claims/truth/store.ts";
 import {
   HYGIENE_DIGEST_HASH_FILENAME,
   computeHygieneDigestHash,
@@ -39,7 +39,7 @@ import {
   HYGIENE_DIGEST_SEVERITIES,
 } from "../../hooks/lib/hygiene-digest-text.ts";
 import { homeEnv } from "../helpers/platform.ts";
-import { stateRootDir } from "../../src/core/platform-dirs.ts";
+import { stateRootDir } from "../../src/core/runtime/platform-dirs.ts";
 import { CLI_CHILD_LIMIT_MS, CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { spawnWithLimit } from "../helpers/run-cli.ts";
 import { resolveDeviceId } from "../../src/core/config.ts";
@@ -64,10 +64,10 @@ const FLAG_ON = { OPEN_SECOND_BRAIN_HYGIENE_DIGEST_ENABLED: "true" };
  * come before they are imported (lazy imports after the gates).
  */
 const HEAVY_MODULE_SUFFIXES = [
-  "/brain/hygiene/scan.ts",
+  "/upkeep/hygiene/scan.ts",
   "/search/link-ratchet.ts",
-  "/search/index.ts",
-  "/brain/hygiene/detectors/conflicts.ts",
+  "/search/search-config.ts",
+  "/upkeep/hygiene/detectors/conflicts.ts",
 ];
 
 /** Preload that reports every loaded module path on stderr at exit. */
@@ -235,7 +235,7 @@ describe("hygiene-digest hook", () => {
    * deterministic `conflicts` warning.
    */
   async function fixtureEligibleFindings() {
-    const { runHygieneScan } = await import("../../src/core/brain/hygiene/scan.ts");
+    const { runHygieneScan } = await import("../../src/core/upkeep/hygiene/scan.ts");
     const findings = runHygieneScan(vault, {
       now: new Date(),
       configPath: defaultConfigPath(),

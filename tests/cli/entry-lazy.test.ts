@@ -233,7 +233,7 @@ const HEAVY: ReadonlyArray<string> = [
   "src/core/config.ts",
   "src/core/install/env.ts",
   "src/core/brain/secrets/token-store.ts",
-  "src/core/pulse/watch.ts",
+  "src/core/pages/pulse/watch.ts",
 ];
 
 function heavyLoaded(modules: ReadonlySet<string>): string[] {

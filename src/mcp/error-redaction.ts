@@ -20,7 +20,7 @@ import { homedir, tmpdir } from "node:os";
 
 import { TRANSPORT_REACH, type TransportReach } from "../core/graph/transport-reach.ts";
 import { redactRawOutput } from "../core/redactor.ts";
-import { sortedDistinctLiterals } from "../core/secret-ref.ts";
+import { sortedDistinctLiterals } from "../core/brain/secrets/secret-ref.ts";
 
 function withRealpath(path: string): string[] {
   const out = [path];

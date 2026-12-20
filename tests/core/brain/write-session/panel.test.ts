@@ -12,18 +12,18 @@ import { join } from "node:path";
 import {
   DEFAULT_PERSONAS,
   loadPersonas,
-} from "../../../../src/core/brain/write-session/personas.ts";
+} from "../../../../src/core/brain/notes/write-session/personas.ts";
 import {
   dispatchSubmit,
   openPanelSession,
   submitToPanelSession,
-} from "../../../../src/core/brain/write-session/panel.ts";
+} from "../../../../src/core/brain/notes/write-session/panel.ts";
 import {
   WriteSessionRequestError,
   approveSession,
   openArtifactSession,
-} from "../../../../src/core/brain/write-session/engine.ts";
-import { readWriteSession } from "../../../../src/core/brain/write-session/store.ts";
+} from "../../../../src/core/brain/notes/write-session/engine.ts";
+import { readWriteSession } from "../../../../src/core/brain/notes/write-session/store.ts";
 import { parseLogDay } from "../../../../src/core/brain/log.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import { useUnshardedLegacyLog } from "../../../helpers/device-id.ts";

@@ -22,7 +22,7 @@ import {
   procedurePath,
   skillProposalAcceptedPath,
 } from "../../src/core/brain/paths.ts";
-import { writeSkillAcceptJournal } from "../../src/core/brain/skill-accept-journal.ts";
+import { writeSkillAcceptJournal } from "../../src/core/surface/skill-accept-journal.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
 import {
   laneEntryInPrivate,

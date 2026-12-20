@@ -18,10 +18,10 @@ import { join } from "node:path";
 import { resolveMcpLaunch } from "../../../src/cli/dispatch.ts";
 import { SHARED_CODE_ROOT } from "../../../src/cli/mcp-shared.ts";
 import type { PulseCaller } from "../../../src/core/pulse/handler.ts";
-import { startPulseWatch, type PulseWatchService } from "../../../src/core/pulse/watch.ts";
-import { runningPulseWatch } from "../../../src/core/pulse/watch-state.ts";
-import { pulseWatchUnitPlace } from "../../../src/core/pulse/watch-unit.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { startPulseWatch, type PulseWatchService } from "../../../src/core/pages/pulse/watch.ts";
+import { runningPulseWatch } from "../../../src/core/pages/pulse/watch-state.ts";
+import { pulseWatchUnitPlace } from "../../../src/core/pages/pulse/watch-unit.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { SERVER_VERSION } from "../../../src/mcp/protocol.ts";
 import type { MCPServer } from "../../../src/mcp/server.ts";
 import {

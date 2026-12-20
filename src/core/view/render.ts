@@ -86,7 +86,7 @@ import {
 import { boardDecisions, decisionsPages } from "./decisions-page.ts";
 import { aboutMePage, rulesPage } from "./rule-pages.ts";
 import { withoutQuarantined } from "../store/repair-records.ts";
-import { foldRuleSubjects } from "../brain/rule-subject.ts";
+import { foldRuleSubjects } from "../rules/rule-subject.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { SETTING_VIEW_ABOUT_ME_LIMIT } from "../store/constants.ts";
 import {

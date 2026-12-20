@@ -7,8 +7,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { randomBytes } from "node:crypto";
 
-import { parsePulseWebShell, pulseWebCsp, cspHash } from "../../../src/core/pulse/web-page.ts";
-import { loadPulseWebApp } from "../../../src/core/pulse/web-app.ts";
+import {
+  parsePulseWebShell,
+  pulseWebCsp,
+  cspHash,
+} from "../../../src/core/pages/pulse/web-page.ts";
+import { loadPulseWebApp } from "../../../src/core/pages/pulse/web-app.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../../src/core/version.ts";
 import {
   PULSE_WEB_CHALLENGE_HEADER,
@@ -18,8 +22,8 @@ import {
   pulseStoreFingerprint,
   servePulseWeb,
   type PulseWebServeOptions,
-} from "../../../src/core/pulse/web-server.ts";
-import { startPulseWeb } from "../../../src/core/pulse/web-port.ts";
+} from "../../../src/core/pages/pulse/web-server.ts";
+import { startPulseWeb } from "../../../src/core/pages/pulse/web-port.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import {
   hostileBoard,

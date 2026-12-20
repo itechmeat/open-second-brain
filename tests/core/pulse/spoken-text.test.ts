@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { sessionKey } from "../../../src/core/agent-context/session-identity.ts";
+import { sessionKey } from "../../../src/core/delivery/agent-context/session-identity.ts";
 import {
   PULSE_CHANGE_TEXT_MAX,
   PULSE_LINES_SESSION_KIND,
@@ -132,7 +132,11 @@ const REFUSED: ReadonlyArray<RefusedRow> = [
   ["Rendez-vous sur www.example.org", "holds an address", "www.example.org"],
   ["Le site example.dev a été mis à jour", "holds a domain", "example.dev"],
   ["La fiche dev.example.org pointe vers un ancien serveur", "holds a domain", "dev.example.org"],
-  ["Erreur dans src/core/pulse/watch.ts", "holds a file path", "src/core/pulse/watch.ts"],
+  [
+    "Erreur dans src/core/pages/pulse/watch.ts",
+    "holds a file path",
+    "src/core/pages/pulse/watch.ts",
+  ],
   ["Modification dans ~/.config/example", "holds a file path", "~/.config/example"],
   ["Le script ./scripts/release.sh a échoué", "holds a file path", "./scripts/release.sh"],
   ["Branche feat/pulse-notices prête", "holds a file path", "feat/pulse-notices"],
@@ -272,7 +276,7 @@ describe("the rows of the rework", () => {
 const SECOND_REVIEW_REFUSED: ReadonlyArray<RefusedRow> = [
   // A path is known by its directory and by its extension, with no clause counting names.
   ["Erreur dans le dossier src/core/pulse", "holds a file path", "src/core/pulse"],
-  ["Erreur : core/pulse/watch.ts", "holds a file path", "core/pulse/watch.ts"],
+  ["Erreur : core/pages/pulse/watch.ts", "holds a file path", "core/pages/pulse/watch.ts"],
   // A bare domain: a last label of two letters or more.
   ["x.org", "holds a domain", "x.org"],
   ["Example.org", "holds a domain", "Example.org"],
@@ -343,8 +347,8 @@ describe("what the second review changed in the rule", () => {
     expect(refusalOf("Erreur dans le dossier src/core/pulse")).toBe(
       "change_text holds a file path (src/core/pulse): name the file in words",
     );
-    expect(refusalOf("Erreur : core/pulse/watch.ts")).toBe(
-      "change_text holds a file path (core/pulse/watch.ts): name the file in words",
+    expect(refusalOf("Erreur : core/pages/pulse/watch.ts")).toBe(
+      "change_text holds a file path (core/pages/pulse/watch.ts): name the file in words",
     );
     // A path that starts from here or home is one of any two names.
     expect(refusalOf("Corrigé dans ./notes")).toContain("holds a file path (./notes)");
@@ -401,7 +405,7 @@ describe("what the second review changed in the rule", () => {
  */
 const THIRD_REVIEW_REFUSED: ReadonlyArray<RefusedRow> = [
   // The dot that closes the sentence is no part of the path: it is named whole, without it.
-  ["Correction de core/pulse/watch.ts.", "holds a file path", "core/pulse/watch.ts"],
+  ["Correction de core/pages/pulse/watch.ts.", "holds a file path", "core/pages/pulse/watch.ts"],
   ["Erreur dans le dossier src/core/pulse.", "holds a file path", "src/core/pulse"],
   // A file is still a file: initials are single capital letters, each closed by a dot.
   ["Fichier main.c corrigé.", "holds a file name", "main.c"],
@@ -469,8 +473,8 @@ describe("what the third review changed in the rule", () => {
 
   test("the dot that closes a sentence is no part of a path: the category and the fragment are the path's", () => {
     // The dot hid the extension, so the path was reported as a file name.
-    expect(refusalOf("Correction de core/pulse/watch.ts.")).toBe(
-      "change_text holds a file path (core/pulse/watch.ts): name the file in words",
+    expect(refusalOf("Correction de core/pages/pulse/watch.ts.")).toBe(
+      "change_text holds a file path (core/pages/pulse/watch.ts): name the file in words",
     );
     expect(refusalOf("Correction de core/pulse/Node.js.")).toBe(
       "change_text holds a file path (core/pulse/Node.js): name the file in words",
@@ -531,7 +535,7 @@ describe("what the third review changed in the rule", () => {
  */
 const FOURTH_REVIEW_REFUSED: ReadonlyArray<RefusedRow> = [
   // A file path is still a path: its last name holds a file extension.
-  ["core/pulse/watch.ts.", "holds a file path", "core/pulse/watch.ts"],
+  ["core/pages/pulse/watch.ts.", "holds a file path", "core/pages/pulse/watch.ts"],
   // A product behind two names is a file in a folder: a run of three names keeps its extension for a sign.
   ["core/pulse/Node.js.", "holds a file path", "core/pulse/Node.js"],
   // A last name made of dots is the path's own: the dot of the sentence does not take it off.
@@ -600,7 +604,7 @@ describe("what the fourth review changed in the rule", () => {
     );
     // After a name that is not made of dots the dot still comes off.
     for (const [text, path] of [
-      ["Correction de core/pulse/watch.ts.", "core/pulse/watch.ts"],
+      ["Correction de core/pages/pulse/watch.ts.", "core/pages/pulse/watch.ts"],
       ["Erreur dans le dossier src/core/pulse.", "src/core/pulse"],
       ["Erreur dans src/core...", "src/core"],
     ] as const)
@@ -836,19 +840,24 @@ describe("what the review found in the rule", () => {
 
 describe("what a refusal of the ear rule says", () => {
   test("the example of the change, word for word", () => {
-    expect(changeTextProblem("Erreur dans src/core/pulse/watch.ts", NO_TOKENS)).toEqual({
+    expect(changeTextProblem("Erreur dans src/core/pages/pulse/watch.ts", NO_TOKENS)).toEqual({
       field: "change_text",
-      message: "change_text holds a file path (src/core/pulse/watch.ts): name the file in words",
+      message:
+        "change_text holds a file path (src/core/pages/pulse/watch.ts): name the file in words",
     });
   });
 
   test("it names the field it is given, so the sentence of the work lines is told apart", () => {
     expect(
-      changeTextProblem("Erreur dans src/core/pulse/watch.ts", NO_TOKENS, "lines.change_text"),
+      changeTextProblem(
+        "Erreur dans src/core/pages/pulse/watch.ts",
+        NO_TOKENS,
+        "lines.change_text",
+      ),
     ).toEqual({
       field: "lines.change_text",
       message:
-        "lines.change_text holds a file path (src/core/pulse/watch.ts): name the file in words",
+        "lines.change_text holds a file path (src/core/pages/pulse/watch.ts): name the file in words",
     });
   });
 
@@ -887,11 +896,11 @@ describe("what a refusal of the ear rule says", () => {
 
   test("one category is named: a text that breaks several rules is refused by the first of a fixed order", () => {
     const { message } = changeTextProblem(
-      "Erreur dans src/core/pulse/watch.ts, commit 3f9a2c1d, point o2b4",
+      "Erreur dans src/core/pages/pulse/watch.ts, commit 3f9a2c1d, point o2b4",
       TOKENS,
     )!;
     expect(message).toBe(
-      "change_text holds a file path (src/core/pulse/watch.ts): name the file in words",
+      "change_text holds a file path (src/core/pages/pulse/watch.ts): name the file in words",
     );
     // An address comes first, an e-mail address before the path it holds, a path before a domain.
     expect(
@@ -928,7 +937,9 @@ describe("what a refusal of the ear rule says", () => {
 
   test("with no token on the board the token rule refuses nothing, and the rest of the rule stands", () => {
     expect(changeTextProblem("Le point o2b4 est clos", NO_TOKENS)).toBeNull();
-    expect(changeTextProblem("Erreur dans src/core/pulse/watch.ts", NO_TOKENS)).not.toBeNull();
+    expect(
+      changeTextProblem("Erreur dans src/core/pages/pulse/watch.ts", NO_TOKENS),
+    ).not.toBeNull();
   });
 
   test("what reads well is not refused: product names, versions, times, fractions and words round a slash", () => {
@@ -1278,7 +1289,10 @@ describe("the writes the sentence is checked on", () => {
     test("a bad sentence is refused naming lines.change_text, whatever the lines", () => {
       expect(
         write({
-          lines: { now: "Migrating the index", change_text: "Erreur dans src/core/pulse/watch.ts" },
+          lines: {
+            now: "Migrating the index",
+            change_text: "Erreur dans src/core/pages/pulse/watch.ts",
+          },
         }),
       ).toMatchObject({
         status: "refused",

@@ -31,7 +31,7 @@ import { mkdirSync, readFileSync, realpathSync, statSync, unlinkSync } from "nod
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { atomicWriteFileSync, sleepSync } from "./fs-atomic.ts";
-import { processDirsEnv, stateRootDir, type PlatformDirsEnv } from "./platform-dirs.ts";
+import { processDirsEnv, stateRootDir, type PlatformDirsEnv } from "./runtime/platform-dirs.ts";
 import { processAlive } from "./runtime/process-alive.ts";
 import { processStartIdentity } from "./runtime/process-identity.ts";
 import {

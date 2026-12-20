@@ -9,8 +9,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { legacyPermissionsConflict } from "../../../../src/core/brain/permissions/legacy-conflict.ts";
-import { PERMISSIONS_DOCUMENT_REL } from "../../../../src/core/brain/permissions/document.ts";
+import { legacyPermissionsConflict } from "../../../../src/core/brain/policy/permissions/legacy-conflict.ts";
+import { PERMISSIONS_DOCUMENT_REL } from "../../../../src/core/brain/policy/permissions/document.ts";
 import { tempDirs } from "../../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();

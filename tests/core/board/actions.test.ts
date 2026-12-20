@@ -13,7 +13,7 @@ import { boardProjectKey } from "../../../src/core/board/project.ts";
 import { readBoardFold, type BoardRead } from "../../../src/core/board/read.ts";
 import { completeItem } from "../../../src/core/board/route-completion.ts";
 import { writeBoardRecords } from "../../../src/core/board/write.ts";
-import { addPledge } from "../../../src/core/brain/pledges.ts";
+import { addPledge } from "../../../src/core/commitments/pledges.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { appendStoreRecords } from "../../../src/core/store/dual-write.ts";
 import * as streamRead from "../../../src/core/store/read/stream-read.ts";

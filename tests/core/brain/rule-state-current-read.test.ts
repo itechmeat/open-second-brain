@@ -18,15 +18,15 @@ import { join, relative } from "node:path";
 import {
   memoryPatchRecords,
   type MemoryTarget,
-} from "../../../src/core/brain/lifecycle/memory-target.ts";
+} from "../../../src/core/rules/lifecycle/memory-target.ts";
 import { preferencePath } from "../../../src/core/brain/paths.ts";
-import { moveToRetired, preferenceStoreRecords } from "../../../src/core/brain/preference.ts";
+import { moveToRetired, preferenceStoreRecords } from "../../../src/core/rules/preference.ts";
 import {
   rewriteStorePreference,
   routePreferencePage,
   storePreferencePages,
-} from "../../../src/core/brain/preference-page-write.ts";
-import { sharedRuleState, withRuleState } from "../../../src/core/brain/rule-state-place.ts";
+} from "../../../src/core/rules/preference-page-write.ts";
+import { sharedRuleState, withRuleState } from "../../../src/core/rules/rule-state-place.ts";
 import { REPAIR_RULES } from "../../../src/core/repairs/registry.ts";
 import { runRepairs } from "../../../src/core/repairs/runner.ts";
 import {
@@ -544,8 +544,8 @@ test("a rule's state for shared is built in one module, from one read of the sto
   const building = sources
     .filter((s) => /\[STATE_ONLY_FIELD\]:\s*true|\bstate_only:\s*true/u.test(s.text))
     .map((s) => s.path);
-  expect(building).toEqual(["src/core/brain/rule-state-place.ts"]);
-  const place = sources.find((s) => s.path === "src/core/brain/rule-state-place.ts")!.text;
+  expect(building).toEqual(["src/core/rules/rule-state-place.ts"]);
+  const place = sources.find((s) => s.path === "src/core/rules/rule-state-place.ts")!.text;
   // Its builder is not exported: the only way to it is `withRuleState`,
   // through `sharedRuleState` and `decidingEntry`.
   expect(place).not.toMatch(/export function ruleStateRecords/u);

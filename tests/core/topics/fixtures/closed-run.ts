@@ -4,8 +4,8 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * fixture store, let the decision model executor answer them with an
  * injected fake provider, and plan topics on the fixture device.
  */
-import { answerWork, takeWork } from "../../../../src/core/brain/dream-queue/queue.ts";
-import { runDecisionExecutor } from "../../../../src/core/brain/dream-queue/decision-executor.ts";
+import { answerWork, takeWork } from "../../../../src/core/dream/queue/queue.ts";
+import { runDecisionExecutor } from "../../../../src/core/dream/queue/decision-executor.ts";
 import { readTopicQuestionState } from "../../../../src/core/topics/decide-operations.ts";
 import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
 import {
@@ -15,7 +15,7 @@ import {
 import type { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
 import type { ClosedFixture } from "./closed-fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 
 /** Produce every closed question and answer what the executor may, with `provider`. */
 export async function ask(

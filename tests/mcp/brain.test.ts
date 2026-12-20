@@ -13,7 +13,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * tool's own `now` argument.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -31,7 +31,7 @@ import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import {
   brainDirs,
   brainPinnedPath,
@@ -39,8 +39,8 @@ import {
   logPath,
   preferencePath,
 } from "../../src/core/brain/paths.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { vaultRelativeSafe } from "../../src/mcp/brain-tools.ts";
 import { findingRefs } from "../../src/mcp/brain/hygiene-tools.ts";

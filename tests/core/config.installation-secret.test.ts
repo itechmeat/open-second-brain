@@ -30,8 +30,8 @@ import {
   VAULT_STORE_REF_PREFIX,
 } from "../../src/core/config.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { SecretReferenceError } from "../../src/core/secret-ref.ts";
-import { resolveNamedSecret } from "../../src/core/secret-resolver.ts";
+import { SecretReferenceError } from "../../src/core/brain/secrets/secret-ref.ts";
+import { resolveNamedSecret } from "../../src/core/brain/secrets/secret-resolver.ts";
 import { installNamedSecretResolver } from "../../src/core/config.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";

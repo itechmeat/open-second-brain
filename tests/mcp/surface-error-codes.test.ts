@@ -11,17 +11,17 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * the seam keeps a thrower-supplied code untouched.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
-import { createTriggers } from "../../src/core/brain/triggers/store.ts";
-import type { InsightCandidate } from "../../src/core/brain/triggers/types.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
+import { createTriggers } from "../../src/core/commitments/triggers/store.ts";
+import type { InsightCandidate } from "../../src/core/commitments/triggers/types.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { GATE_MODE } from "../../src/core/integrity/stamp.ts";
 import { assertKnownArguments } from "../../src/mcp/argument-guard.ts";

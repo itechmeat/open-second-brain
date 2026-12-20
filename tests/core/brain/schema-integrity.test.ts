@@ -9,7 +9,7 @@ import {
   getActiveSchemaPack,
   listSchemaPacks,
   SchemaSyncUnavailableError,
-} from "../../../src/core/brain/schema-admin.ts";
+} from "../../../src/core/claims/schema-admin.ts";
 import {
   assessSchemaPackIntegrity,
   computeSchemaPackDigest,
@@ -22,13 +22,13 @@ import {
   SCHEMA_PACK_INTEGRITY_STATUSES,
   SCHEMA_PACK_UNVERIFIED_REASON,
   SCHEMA_PACK_UNVERIFIED_REASONS,
-} from "../../../src/core/brain/schema-integrity.ts";
-import { applySchemaMutations } from "../../../src/core/brain/schema-mutate.ts";
-import { parseSchemaPack, readSchemaPackSource } from "../../../src/core/brain/schema-pack.ts";
+} from "../../../src/core/claims/schema-integrity.ts";
+import { applySchemaMutations } from "../../../src/core/claims/schema-mutate.ts";
+import { parseSchemaPack, readSchemaPackSource } from "../../../src/core/claims/schema-pack.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
-import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {

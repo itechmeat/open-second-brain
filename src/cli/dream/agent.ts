@@ -24,14 +24,14 @@ import {
   parseDreamAgentCommand,
   resolveDreamAgentConfig,
   type DreamAgentCommand,
-} from "../../core/brain/dream-queue/agent-config.ts";
-import { checkDreamAgent } from "../../core/brain/dream-queue/agent-check.ts";
+} from "../../core/dream/queue/agent-config.ts";
+import { checkDreamAgent } from "../../core/dream/queue/agent-check.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
-import { dreamAgentPresetNames } from "../../core/brain/dream-queue/agent-presets.ts";
+import { dreamAgentPresetNames } from "../../core/dream/queue/agent-presets.ts";
 import {
   dreamAgentVerification,
   readDreamAgentLastRun,
-} from "../../core/brain/dream-queue/agent-verified.ts";
+} from "../../core/dream/queue/agent-verified.ts";
 import { CliError, parseFlags } from "../argparse.ts";
 import { sortedReplacer } from "../helpers.ts";
 

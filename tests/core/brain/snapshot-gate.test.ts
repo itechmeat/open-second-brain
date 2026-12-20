@@ -19,7 +19,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * than carrying a second copy of the snapshot path.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   cpSync,
@@ -40,20 +40,20 @@ import {
   takeSnapshot,
   withDestructiveSnapshot,
 } from "../../helpers/snapshot-gate.ts";
-import { oneRecoveryPointGate } from "../../../src/core/brain/snapshot-gate.ts";
+import { oneRecoveryPointGate } from "../../../src/core/snapshots/snapshot-gate.ts";
 import type { DestructiveSnapshotRun } from "../../../src/core/brain/types.ts";
 import {
   BrainSnapshotError,
   BrainSnapshotStoreError,
   listSnapshots,
-} from "../../../src/core/brain/snapshot.ts";
-import { createSnapshot } from "../../../src/core/brain/snapshot.ts";
+} from "../../../src/core/snapshots/snapshot.ts";
+import { createSnapshot } from "../../../src/core/snapshots/snapshot.ts";
 import { dream } from "../../helpers/dream.ts";
 import { isFileAlreadyExists } from "../../../src/core/fs-atomic.ts";
 import { brainDirs, validateRunId } from "../../../src/core/brain/paths.ts";
 import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { freezeVault } from "../../../src/core/brain/freeze.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { freezeVault } from "../../../src/core/brain/policy/freeze.ts";
 import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { FileAlreadyExistsError, atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";

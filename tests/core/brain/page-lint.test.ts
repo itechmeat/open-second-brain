@@ -30,16 +30,16 @@ import {
   pageLintField,
   type LintContext,
   type NearDuplicateCandidate,
-} from "../../../src/core/brain/page-lint.ts";
+} from "../../../src/core/upkeep/page-lint.ts";
 import { LINT_CONSOLIDATE_KIND } from "../../../src/core/brain/policy/signals/lint-kinds.ts";
 import {
   NEAR_DUPLICATE_MIN_TOKENS,
   NEAR_DUPLICATE_THRESHOLDS,
   READ_ALL_REFS,
 } from "../../../src/core/brain/near-duplicate.ts";
-import { loadSchemaPack } from "../../../src/core/brain/schema-pack.ts";
+import { loadSchemaPack } from "../../../src/core/claims/schema-pack.ts";
 import { tokenise } from "../../../src/core/brain/similarity.ts";
-import { ARTIFACT_MAX_BYTES } from "../../../src/core/brain/write-session/validate.ts";
+import { ARTIFACT_MAX_BYTES } from "../../../src/core/brain/notes/write-session/validate.ts";
 
 let vault: string;
 

@@ -10,19 +10,19 @@
  * control.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { LABEL_ENTITY_CATEGORY, readLabels } from "../../src/core/brain/labels.ts";
+import { LABEL_ENTITY_CATEGORY, readLabels } from "../../src/core/claims/labels.ts";
 import {
   loadSchemaPack,
   readStoreSchemaPack,
   renderSchemaBlock,
-} from "../../src/core/brain/schema-pack.ts";
-import { writeSchemaPackToStore } from "../../src/core/brain/schema-pack-store.ts";
-import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
+} from "../../src/core/claims/schema-pack.ts";
+import { writeSchemaPackToStore } from "../../src/core/claims/schema-pack-store.ts";
+import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
 import { laneEntryInPrivate } from "../../src/core/store/lane-pages.ts";
 import { parseFrontmatter } from "../../src/core/vault.ts";

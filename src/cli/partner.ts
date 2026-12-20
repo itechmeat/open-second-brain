@@ -17,9 +17,12 @@ import { CronTemplateError, parseRecipeFormat } from "./cron-recipe.ts";
 import { renderCodegraphResyncTemplate } from "./partner-codegraph-cron.ts";
 import { defaultConfigPath, resolveVault } from "../core/config.ts";
 import { isDir } from "../core/fs-utils.ts";
-import { findCodeProjects } from "../core/partner/codegraph.ts";
-import { summarizeGraphHealth } from "../core/partner/codegraph-health.ts";
-import { buildCodegraphReport, type CodegraphReport } from "../core/partner/codegraph-report.ts";
+import { findCodeProjects } from "../core/project-history/partner/codegraph.ts";
+import { summarizeGraphHealth } from "../core/project-history/partner/codegraph-health.ts";
+import {
+  buildCodegraphReport,
+  type CodegraphReport,
+} from "../core/project-history/partner/codegraph-report.ts";
 
 /** Both verbs, in one usage block so the two error paths cannot drift. */
 const PARTNER_USAGE =

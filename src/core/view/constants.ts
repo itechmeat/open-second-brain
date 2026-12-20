@@ -56,7 +56,7 @@ import {
   VIEW_PROJECTS_DIR,
   VIEW_REPORTS_DIR,
   VIEW_SOURCES_DIR,
-} from "../brain/gates/view-names.ts";
+} from "../rules/gates/view-names.ts";
 
 export {
   VIEW_ABOUT_ME_PAGE,
@@ -71,7 +71,7 @@ export {
   VIEW_PROJECTS_DIR,
   VIEW_REPORTS_DIR,
   VIEW_SOURCES_DIR,
-} from "../brain/gates/view-names.ts";
+} from "../rules/gates/view-names.ts";
 
 /** The default view folder of release 2.0.1 and before. The view writer
  * renames it to {@link VIEW_DEFAULT_DIR} on update, on the machine that

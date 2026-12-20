@@ -24,7 +24,7 @@ import {
   type HygieneDetectorId,
   type HygieneFinding,
   type HygieneSeverity,
-} from "../../src/core/brain/hygiene/types.ts";
+} from "../../src/core/upkeep/hygiene/types.ts";
 
 let seq = 0;
 

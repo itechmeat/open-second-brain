@@ -219,7 +219,7 @@ The cuts inside `core/search` SHALL keep byte-identical the ordered path and sco
 
 ### Requirement: Search cuts keep names and type-only edges
 
-The cuts inside `core/search` SHALL keep every exported name of `src/core/search/index.ts` and `src/core/search/self-heal.ts`. A type-only edge inside the search cycle that lies on no cycle once the dynamic edges are cut SHALL NOT be cut.
+The cuts inside `core/search` SHALL keep every exported name of `src/core/search/search-config.ts` and `src/core/search/self-heal.ts`. A type-only edge inside the search cycle that lies on no cycle once the dynamic edges are cut SHALL NOT be cut.
 
 #### Scenario: An importer of the self-heal file
 

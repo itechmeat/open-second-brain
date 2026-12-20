@@ -26,7 +26,7 @@ import { gitSandbox, type GitSandbox } from "../core/brain/git/fixtures/layouts.
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { SOURCE_ACTIVE_BODY } from "../../hooks/lib/active-context.ts";
 import { HOST_CONTEXT_CEILING_CHARS } from "../../hooks/lib/host-context-ceiling.ts";
-import { untrustedBindingFramingHeader } from "../../src/core/brain/untrusted-source.ts";
+import { untrustedBindingFramingHeader } from "../../src/core/brain/policy/untrusted-source.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

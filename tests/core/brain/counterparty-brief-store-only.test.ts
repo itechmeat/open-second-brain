@@ -8,14 +8,14 @@
  * The entity's reserved-token gate reads the entity's lane record there,
  * since a switched machine holds the entity as store records only.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { buildCounterpartyBrief } from "../../../src/core/brain/counterparty-brief.ts";
-import { upsertEntity } from "../../../src/core/brain/entities/registry.ts";
-import { writePreferencePageText } from "../../../src/core/brain/preference-page-write.ts";
+import { buildCounterpartyBrief } from "../../../src/core/commitments/counterparty-brief.ts";
+import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
+import { writePreferencePageText } from "../../../src/core/rules/preference-page-write.ts";
 import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { brainTreeDigest, switchDevice } from "./store-only/fixtures.ts";

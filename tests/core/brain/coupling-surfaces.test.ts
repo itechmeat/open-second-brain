@@ -22,15 +22,15 @@ import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
-import { queryByRuleTopic } from "../../../src/core/brain/query.ts";
-import { packContext } from "../../../src/core/brain/context-pack.ts";
-import { renderActive } from "../../../src/core/brain/active.ts";
-import { scanBrain } from "../../../src/core/brain/dream-scan.ts";
+import { queryByRuleTopic } from "../../../src/core/search/query.ts";
+import { packContext } from "../../../src/core/delivery/context-pack.ts";
+import { renderActive } from "../../../src/core/rules/active.ts";
+import { scanBrain } from "../../../src/core/dream/dream-scan.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;

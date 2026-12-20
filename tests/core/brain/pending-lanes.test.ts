@@ -16,24 +16,24 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * name rather than truncated into a collision.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { BrainSnapshotError } from "../../../src/core/brain/snapshot.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { BrainSnapshotError } from "../../../src/core/snapshots/snapshot.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { formatFrontmatter, parseFrontmatter } from "../../../src/core/vault.ts";
 import { atomicWriteFileSync, FileAlreadyExistsError } from "../../../src/core/fs-atomic.ts";
-import { PermissionsDocumentError } from "../../../src/core/brain/permissions/document.ts";
-import { queryDecisionLedger } from "../../../src/core/brain/permissions/ledger.ts";
-import { freezeVault } from "../../../src/core/brain/freeze.ts";
+import { PermissionsDocumentError } from "../../../src/core/brain/policy/permissions/document.ts";
+import { queryDecisionLedger } from "../../../src/core/brain/policy/permissions/ledger.ts";
+import { freezeVault } from "../../../src/core/brain/policy/freeze.ts";
 import { requireNextStep } from "../../../src/core/brain/next-step.ts";
-import { WRITE_REFUSAL_NEXT_COMMAND } from "../../../src/core/brain/write-refusal-exit.ts";
+import { WRITE_REFUSAL_NEXT_COMMAND } from "../../../src/core/brain/policy/write-refusal-exit.ts";
 import { createNote } from "../../../src/core/brain/notes/create-note.ts";
-import { applyWriteBatch } from "../../../src/core/brain/write-batch.ts";
+import { applyWriteBatch } from "../../../src/core/brain/notes/write-batch.ts";
 import {
   InvalidPendingIdError,
   PendingApplyConflictError,
@@ -51,7 +51,7 @@ import {
   resolveWriteDisposition,
   rejectPendingLane,
   stageForReview,
-} from "../../../src/core/brain/pending/pending-lanes.ts";
+} from "../../../src/core/brain/notes/pending/pending-lanes.ts";
 import { stagePendingSignal } from "../../../src/core/brain/pending.ts";
 
 let tmp: string;

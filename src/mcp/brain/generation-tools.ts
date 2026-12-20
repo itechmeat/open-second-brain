@@ -27,8 +27,8 @@ import {
   type GenerationReportFilter,
   type GenerationUsage,
 } from "../../core/brain/generation-reports.ts";
-import { isCanonicalUtcTimestamp } from "../../core/brain/continuity/store.ts";
-import type { ContinuitySourceRef } from "../../core/brain/continuity/types.ts";
+import { isCanonicalUtcTimestamp } from "../../core/audit/continuity/store.ts";
+import type { ContinuitySourceRef } from "../../core/audit/continuity/types.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";

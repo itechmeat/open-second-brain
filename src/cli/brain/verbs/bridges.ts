@@ -24,16 +24,16 @@ import {
   BRIDGE_DEFAULT_MAX_PROPOSALS,
   BRIDGE_DEFAULT_MIN_SIMILARITY,
 } from "../../../core/brain/link-graph/bridge-discovery.ts";
-import { appendMetric } from "../../../core/brain/metrics.ts";
+import { appendMetric } from "../../../core/audit/metrics.ts";
 import {
   createSafeguard,
   OPERATION,
   resolveSafeguardTimeoutMs,
   SafeguardTimeoutError,
-} from "../../../core/brain/safeguard.ts";
-import { loadSchemaPack } from "../../../core/brain/schema-pack.ts";
+} from "../../../core/brain/policy/safeguard.ts";
+import { loadSchemaPack } from "../../../core/claims/schema-pack.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
-import { resolveSearchConfig } from "../../../core/search/index.ts";
+import { resolveSearchConfig } from "../../../core/search/search-config.ts";
 import { Store } from "../../../core/search/store.ts";
 import { SearchError } from "../../../core/search/types.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
@@ -42,7 +42,7 @@ import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
 import { lanePageExists, parseLanePage } from "../../../core/store/lane-pages.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 const USAGE =
   "usage: o2b brain bridges discover [--max N] [--min-similarity X] [--progress] | list | " +

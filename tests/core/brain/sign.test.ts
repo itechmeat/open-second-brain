@@ -13,7 +13,7 @@ import {
   countSigns,
   dominantSignFromCounts,
   dominantSignOf,
-} from "../../../src/core/brain/sign.ts";
+} from "../../../src/core/audit/sign.ts";
 
 describe("countSigns", () => {
   test("counts positive and negative signs", () => {

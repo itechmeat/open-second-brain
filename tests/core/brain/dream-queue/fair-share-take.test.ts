@@ -9,9 +9,9 @@ import {
   claimDreamOwner,
   claimSettled,
   readDreamOwner,
-} from "../../../../src/core/brain/dream-owner/owner.ts";
-import { DREAM_WORK_LIFE_OVER_NOTE } from "../../../../src/core/brain/dream-queue/constants.ts";
-import { registerDreamWorkOperation } from "../../../../src/core/brain/dream-queue/operations.ts";
+} from "../../../../src/core/dream/owner/owner.ts";
+import { DREAM_WORK_LIFE_OVER_NOTE } from "../../../../src/core/dream/queue/constants.ts";
+import { registerDreamWorkOperation } from "../../../../src/core/dream/queue/operations.ts";
 import {
   dreamQueueOn,
   produceWork,
@@ -21,7 +21,7 @@ import {
   takeWorkBatch,
   type DreamQueue,
   type ProduceSpec,
-} from "../../../../src/core/brain/dream-queue/queue.ts";
+} from "../../../../src/core/dream/queue/queue.ts";
 import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
 import {
   FIXTURE_CLOSED,

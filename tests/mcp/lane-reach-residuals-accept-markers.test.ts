@@ -15,7 +15,7 @@ import { dirname } from "node:path";
 
 import { skillProposalAcceptedPath, skillProposalPendingPath } from "../../src/core/brain/paths.ts";
 import { skillAcceptJournalPath } from "../../src/core/state/machine-state-paths.ts";
-import { writeSkillAcceptJournal } from "../../src/core/brain/skill-accept-journal.ts";
+import { writeSkillAcceptJournal } from "../../src/core/surface/skill-accept-journal.ts";
 import {
   laneEntryInPrivate,
   lanePageExists,

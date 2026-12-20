@@ -38,7 +38,7 @@
  * file, no provider contact.
  */
 
-import { resolveSearchConfig } from "../../search/index.ts";
+import { resolveSearchConfig } from "../../search/search-config.ts";
 import { chunkHoldExclusion } from "../../search/embedding-spend.ts";
 import {
   heldChunkDocCensus,

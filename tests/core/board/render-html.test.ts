@@ -16,12 +16,12 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
 import { BOARD_COLUMNS } from "../../../src/core/board/constants.ts";
 import * as projection from "../../../src/core/board/projection.ts";
-import * as renderer from "../../../src/core/board/render-html.ts";
+import * as renderer from "../../../src/core/pages/render-html.ts";
 import {
   BOARD_HTML_CSP,
   BOARD_HTML_SCRIPT,
   renderBoardHtml,
-} from "../../../src/core/board/render-html.ts";
+} from "../../../src/core/pages/render-html.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { ok } from "./fixtures/actions.ts";
 import {

@@ -16,8 +16,8 @@ import { BOARD_TEXT_MAX_CHARS } from "../../../src/core/board/constants.ts";
 import { buildBoard } from "../../../src/core/board/projection.ts";
 import { readBoardFold } from "../../../src/core/board/read.ts";
 import { completeItem } from "../../../src/core/board/route-completion.ts";
-import { completeObligation, showObligation } from "../../../src/core/brain/obligations.ts";
-import { showPledge } from "../../../src/core/brain/pledges.ts";
+import { completeObligation, showObligation } from "../../../src/core/commitments/obligations.ts";
+import { showPledge } from "../../../src/core/commitments/pledges.ts";
 import { isoDate } from "../../../src/core/brain/time.ts";
 import {
   clearOriginChannel,

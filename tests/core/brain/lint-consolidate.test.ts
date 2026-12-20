@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { lintConsolidate } from "../../../src/core/brain/lint-consolidate.ts";
+import { lintConsolidate } from "../../../src/core/upkeep/lint-consolidate.ts";
 
 let vault: string;
 

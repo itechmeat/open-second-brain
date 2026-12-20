@@ -9,23 +9,23 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * Everything lives under one named temp parent, removed in teardown, with
  * its own HOME, state base and store root.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import {
   appendPinnedContext,
   clearPinnedContext,
   writePinnedContext,
-} from "../../../src/core/brain/pinned.ts";
-import { moveToRetired, writePreference } from "../../../src/core/brain/preference.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { appendClaimEvent } from "../../../src/core/brain/truth/store.ts";
+} from "../../../src/core/delivery/pinned.ts";
+import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { appendClaimEvent } from "../../../src/core/claims/truth/store.ts";
 import { appendAuditRecord } from "../../../src/core/reliability/audit.ts";
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";

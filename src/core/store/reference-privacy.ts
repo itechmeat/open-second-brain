@@ -52,7 +52,7 @@ import {
 } from "../brain/paths.ts";
 import { extractId } from "../brain/wikilink.ts";
 import { pathIsInside } from "../path-safety.ts";
-import { noVaultRoot } from "../platform-dirs.ts";
+import { noVaultRoot } from "../runtime/platform-dirs.ts";
 import { extractWikilinks } from "../vault.ts";
 import {
   ANCHORED_WIKILINK_RE,

@@ -9,10 +9,10 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 
-import { takeDreamOwner } from "../../../../src/core/brain/dream-owner/owner.ts";
-import { runDecisionExecutor } from "../../../../src/core/brain/dream-queue/decision-executor.ts";
-import * as dreamOperations from "../../../../src/core/brain/dream-queue/operations.ts";
-import { dreamQueueOn, readDreamWork } from "../../../../src/core/brain/dream-queue/queue.ts";
+import { takeDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
+import { runDecisionExecutor } from "../../../../src/core/dream/queue/decision-executor.ts";
+import * as dreamOperations from "../../../../src/core/dream/queue/operations.ts";
+import { dreamQueueOn, readDreamWork } from "../../../../src/core/dream/queue/queue.ts";
 import {
   emitDecisionModelCall,
   listDecisionModelCalls,
@@ -28,7 +28,7 @@ import { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts
 import { startFakeSystemOne } from "../../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 
 let f: ClosedFixture;
 

@@ -28,7 +28,7 @@ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { processDirsEnv, type PlatformDirsEnv } from "../platform-dirs.ts";
+import { processDirsEnv, type PlatformDirsEnv } from "../runtime/platform-dirs.ts";
 import { STORE_PARTITIONS, type StorePartition } from "./constants.ts";
 import { storesStateDir } from "./store-paths.ts";
 

@@ -1,4 +1,4 @@
-import { extractPreCompactRecords } from "../../../core/brain/pre-compact-extract.ts";
+import { extractPreCompactRecords } from "../../../core/delivery/pre-compact-extract.ts";
 import { CliError, parse } from "../helpers.ts";
 import { inspect } from "node:util";
 

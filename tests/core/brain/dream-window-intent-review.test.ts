@@ -1,14 +1,14 @@
 import { defaultConfigPath } from "../../../src/core/config.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { buildIntentReview } from "../../../src/core/brain/intent-review.ts";
-import { scanBrain } from "../../../src/core/brain/dream-scan.ts";
-import { createWindowContext } from "../../../src/core/brain/dream-replay/window.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { scanBrain } from "../../../src/core/dream/dream-scan.ts";
+import { createWindowContext } from "../../../src/core/dream/replay/window.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { buildReachLogFixture } from "../../helpers/reach-log-fixture.ts";
 
 const bases: string[] = [];

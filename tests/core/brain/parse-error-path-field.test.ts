@@ -26,7 +26,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { BrainParseError, withLocation } from "../../../src/core/brain/parse-error.ts";
 import { brainConfigPath, brainDirs } from "../../../src/core/brain/paths.ts";
@@ -34,11 +34,11 @@ import {
   BrainStatusFolderMismatchError,
   parsePreference,
   parseRetired,
-} from "../../../src/core/brain/preference.ts";
+} from "../../../src/core/rules/preference.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let tmp: string;

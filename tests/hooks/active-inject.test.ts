@@ -9,7 +9,7 @@ import { waitForSelfHealChildren } from "../helpers/self-heal-children.ts";
 import {
   UNTRUSTED_SOURCE_TAG,
   untrustedBindingFramingHeader,
-} from "../../src/core/brain/untrusted-source.ts";
+} from "../../src/core/brain/policy/untrusted-source.ts";
 import {
   renderLogDayHeader,
   renderLogEntryBlock,

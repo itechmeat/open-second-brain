@@ -3,8 +3,8 @@ import { describe, expect, test } from "bun:test";
 import {
   CONTEXT_GUARD_PLACEHOLDER,
   guardBrainContextSnippet,
-} from "../../../src/core/brain/safety/context-guard.ts";
-import { UNTRUSTED_SOURCE_TAG } from "../../../src/core/brain/untrusted-source.ts";
+} from "../../../src/core/brain/policy/safety/context-guard.ts";
+import { UNTRUSTED_SOURCE_TAG } from "../../../src/core/brain/policy/untrusted-source.ts";
 
 describe("guardBrainContextSnippet", () => {
   test("filters direct instruction-override phrases", () => {

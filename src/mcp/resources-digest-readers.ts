@@ -12,18 +12,18 @@ import {
   activeDigestPathForRead,
   readActiveForReader,
   regenerateActive,
-} from "../core/brain/active.ts";
+} from "../core/rules/active.ts";
 import {
   lessonsDigestPathForRead,
   regenerateLessons,
   renderLessonsForReader,
-} from "../core/brain/lessons.ts";
-import { renderDigest } from "../core/brain/digest.ts";
+} from "../core/rules/lessons.ts";
+import { renderDigest } from "../core/delivery/digest.ts";
 import {
   computeBrainStatus,
   MAINTENANCE_DEBT_STATUS,
   type BrainStatusSnapshot,
-} from "../core/brain/status.ts";
+} from "../core/delivery/status.ts";
 import { BRAIN_ACTIVE_FILE, BRAIN_LESSONS_FILE, BRAIN_ROOT_REL } from "../core/brain/paths.ts";
 import { TRANSPORT_REACH, resolvedTransportReach } from "../core/graph/transport-reach.ts";
 import { MCPError } from "./protocol.ts";
@@ -31,7 +31,7 @@ import { INTERNAL_ERROR } from "../core/serving/index.ts";
 import type { RequestView, ResourceContent, ResourceContext } from "./resources-shared.ts";
 import { MIME_MARKDOWN, deliveryFor, readMarkdown } from "./resources-shared.ts";
 import { withPrivateShown } from "../core/store/caller-reach.ts";
-import { storePagesIn } from "../core/brain/memory-pages.ts";
+import { storePagesIn } from "../core/rules/memory-pages.ts";
 
 /**
  * Vault-relative paths of the two generated digest files, the probes the

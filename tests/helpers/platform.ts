@@ -37,7 +37,7 @@ export const CHMOD_CANNOT_DENY = RUNNING_AS_ROOT || IS_WINDOWS;
  * (`{ PATH, HOME }`) rely on HOME to keep the child off the operator's real
  * config. That holds on POSIX only. A Windows child with no `USERPROFILE`
  * or `%LOCALAPPDATA%` resolves its home through the OS profile API, so the
- * product's per-user roots (`src/core/platform-dirs.ts`) land in the
+ * product's per-user roots (`src/core/runtime/platform-dirs.ts`) land in the
  * operator's REAL `%LOCALAPPDATA%\open-second-brain` - where a hook that
  * mints a device id then writes a config file. On win32 this also sets the
  * three Windows variables under `home`, the layout Windows itself uses.

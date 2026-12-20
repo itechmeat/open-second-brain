@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { BRAIN_TEMPORAL_DEFAULTS } from "../../../../src/core/brain/policy.ts";
+import { BRAIN_TEMPORAL_DEFAULTS } from "../../../../src/core/brain/policy/config-exports.ts";
 import { buildTimelineIndex } from "../../../../src/core/brain/temporal/build-index.ts";
 import { buildWeeklySynthesis } from "../../../../src/core/brain/temporal/weekly-brief.ts";
 import { tempDirs } from "../../../helpers/temp-dir.ts";

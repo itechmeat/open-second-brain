@@ -24,11 +24,11 @@ import {
 import {
   PERMISSIONS_DOCUMENT_SETTING,
   PermissionsDocumentError,
-} from "../../../../src/core/brain/permissions/document.ts";
+} from "../../../../src/core/brain/policy/permissions/document.ts";
 import {
   loadPermissionsDocumentFor,
   PERMISSIONS_SETTING_LABEL,
-} from "../../../../src/core/brain/permissions/document-source.ts";
+} from "../../../../src/core/brain/policy/permissions/document-source.ts";
 import {
   BrainSettingError,
   setBrainSetting,
@@ -36,7 +36,7 @@ import {
 import {
   resolveWriteDisposition,
   WriteRefusedError,
-} from "../../../../src/core/brain/write-disposition.ts";
+} from "../../../../src/core/rules/write-disposition.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { AUTHORITY_FIELD, SETTING_SET_KIND } from "../../../../src/core/store/constants.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
@@ -45,7 +45,7 @@ import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "../store-only/fixtures.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 const DENY_ALL = "version: 1\ndefault_action: deny\n";

@@ -17,7 +17,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { commitDesignNote } from "../../src/core/brain/design-note.ts";
+import { commitDesignNote } from "../../src/core/claims/design-note.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv, type LaneMode } from "../core/lanes/fixtures/lane-env.ts";

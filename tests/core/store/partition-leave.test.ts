@@ -18,9 +18,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { digestCacheRoot } from "../../../src/core/brain/compiled-digest-path.ts";
+import { digestCacheRoot } from "../../../src/core/rules/compiled-digest-path.ts";
 import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";
 import {
   isHeldPartitionMarked,

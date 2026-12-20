@@ -27,7 +27,7 @@ import {
   deadEndsDir,
   listDeadEnds,
   recordDeadEnd,
-} from "../../../src/core/brain/dead-ends.ts";
+} from "../../../src/core/claims/dead-ends.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { createTempVault, makeConfig } from "../../helpers/search-fixtures.ts";

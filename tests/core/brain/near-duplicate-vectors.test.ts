@@ -15,7 +15,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import {
   storedVectorSimilarities,
   storedVectorSimilarity,
-} from "../../../src/core/brain/near-duplicate-vectors.ts";
+} from "../../../src/core/search/near-duplicate-vectors.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import type {
@@ -236,8 +236,8 @@ describe("storedVectorSimilarity", () => {
 const REPO = resolve(import.meta.dir, "../../..");
 const EMBEDDINGS_DIR = join(REPO, "src", "core", "search", "embeddings") + sep;
 const SPEND_FREE_MODULES = [
-  "src/core/brain/near-duplicate-vectors.ts",
-  "src/core/brain/page-lint-widening.ts",
+  "src/core/search/near-duplicate-vectors.ts",
+  "src/core/upkeep/page-lint-widening.ts",
 ];
 
 function importSpecifiers(source: string): string[] {
@@ -270,9 +270,9 @@ describe("spend gates by construction", () => {
     const callers = sourceFiles(join(REPO, "src"))
       .filter((abs) => /\bdetectSemanticDedup\b/.test(stripComments(readFileSync(abs, "utf8"))))
       .map((abs) => relative(REPO, abs).split(sep).join("/"));
-    expect(callers).toEqual(["src/core/brain/hygiene/detectors/dedup.ts"]);
+    expect(callers).toEqual(["src/core/upkeep/hygiene/detectors/dedup.ts"]);
     const own = stripComments(
-      readFileSync(join(REPO, "src/core/brain/hygiene/detectors/dedup.ts"), "utf8"),
+      readFileSync(join(REPO, "src/core/upkeep/hygiene/detectors/dedup.ts"), "utf8"),
     );
     expect(own.match(/\bdetectSemanticDedup\b/g)).toEqual(["detectSemanticDedup"]);
   });

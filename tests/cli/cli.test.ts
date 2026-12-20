@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { BRAIN_INDEX_REL, BRAIN_ROOT_REL } from "../../src/core/brain/paths.ts";
-import { isReadinessStatus } from "../../src/core/doctor-readiness.ts";
+import { isReadinessStatus } from "../../src/core/install/doctor-readiness.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { createPluginRepo, createSandboxVault } from "../helpers/fixtures.ts";

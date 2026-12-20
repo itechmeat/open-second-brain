@@ -21,7 +21,7 @@ import { test, expect, describe, beforeAll, afterAll } from "bun:test";
 
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
-import { decideRecallInject } from "../../../src/core/brain/recall-inject.ts";
+import { decideRecallInject } from "../../../src/core/delivery/recall-inject.ts";
 import { buildCoverageReport, planSubQueryGroups } from "../../../src/core/search/coverage.ts";
 import { createTempVault, writeMd, makeConfig } from "../../helpers/search-fixtures.ts";
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";

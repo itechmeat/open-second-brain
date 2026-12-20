@@ -6,7 +6,7 @@
  * extracted structure or reads existing edges, and never calls an LLM.
  */
 
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import {
   appendSessionSummary,
@@ -31,7 +31,7 @@ import {
   IdeaLineageError,
   type IdeaLineageResult,
 } from "../../core/brain/idea-lineage.ts";
-import { decomposeNoteHistory } from "../../core/brain/note-history.ts";
+import { decomposeNoteHistory } from "../../core/project-history/note-history.ts";
 import { coerceStringOptional, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";

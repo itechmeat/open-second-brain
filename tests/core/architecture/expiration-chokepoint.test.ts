@@ -33,7 +33,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { EXPIRATION_DATE_FIELD } from "../../../src/core/brain/expiration.ts";
+import { EXPIRATION_DATE_FIELD } from "../../../src/core/rules/expiration.ts";
 import { lexSource } from "../../helpers/source-lexer.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
@@ -50,9 +50,9 @@ const MODULE_EXTENSIONS: ReadonlyArray<string> = Object.freeze([".ts", ".mts", "
  * matching fails loudly instead of sweeping an empty set clean.
  */
 const KNOWN_WRITERS: ReadonlyArray<string> = Object.freeze([
-  "src/core/brain/signal.ts",
-  "src/core/brain/preference.ts",
-  "src/core/brain/expiration-set.ts",
+  "src/core/rules/signal.ts",
+  "src/core/rules/preference.ts",
+  "src/core/rules/expiration-set.ts",
 ]);
 
 interface Module {

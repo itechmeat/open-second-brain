@@ -31,8 +31,8 @@ import {
   recordSubagentDeliveredId,
 } from "../../hooks/lib/injection-ledger.ts";
 import { hookStateFilePath } from "../../hooks/lib/session-state.ts";
-import { listContinuityRecords } from "../../src/core/brain/continuity/store.ts";
-import type { ContinuityRecord } from "../../src/core/brain/continuity/types.ts";
+import { listContinuityRecords } from "../../src/core/audit/continuity/store.ts";
+import type { ContinuityRecord } from "../../src/core/audit/continuity/types.ts";
 import {
   ANSWER_QUOTE_MAX_CHARS,
   ANSWER_QUOTE_MAX_FINDINGS,
@@ -43,9 +43,9 @@ import {
 import {
   checkAnswerQuotes,
   type AnswerQuoteEvidence,
-} from "../../src/core/brain/answer-quotes/check.ts";
-import { untrustedFramingHeader } from "../../src/core/brain/untrusted-source.ts";
-import { QUOTE_SPAN_PREVIEW_MAX_CHARS } from "../../src/core/brain/distill/quote-verdict.ts";
+} from "../../src/core/sources/answer-quotes/check.ts";
+import { untrustedFramingHeader } from "../../src/core/brain/policy/untrusted-source.ts";
+import { QUOTE_SPAN_PREVIEW_MAX_CHARS } from "../../src/core/sources/distill/quote-verdict.ts";
 import { stopAdvisoryHandoverDir } from "../../hooks/lib/stop-advisory-handover.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

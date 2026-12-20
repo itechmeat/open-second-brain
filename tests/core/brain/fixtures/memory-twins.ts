@@ -17,7 +17,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * writers, with the dual write off, for tests that need a switched machine
  * with no records, or an unswitched one that switches afterwards.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { existsSync, readFileSync } from "node:fs";
 
 import {
@@ -30,22 +30,22 @@ import { computeContentHash } from "../../../../src/core/integrity/index.ts";
 import {
   existingPreferencePageText,
   writePreferencePageText,
-} from "../../../../src/core/brain/preference-page-write.ts";
+} from "../../../../src/core/rules/preference-page-write.ts";
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
-import { regenerateActive } from "../../../../src/core/brain/active.ts";
-import { regenerateLessons } from "../../../../src/core/brain/lessons.ts";
-import { runHealEnrichment } from "../../../../src/core/brain/heal-run.ts";
-import { applyDreamPlan } from "../../../../src/core/brain/dream-apply.ts";
-import { emptyPlan } from "../../../../src/core/brain/dream-plan.ts";
-import { appendApplyEvidence } from "../../../../src/core/brain/apply-evidence.ts";
-import { writePinnedContext } from "../../../../src/core/brain/pinned.ts";
-import { loadBrainConfig } from "../../../../src/core/brain/policy.ts";
-import { moveToRetired, writePreference } from "../../../../src/core/brain/preference.ts";
+import { regenerateActive } from "../../../../src/core/rules/active.ts";
+import { regenerateLessons } from "../../../../src/core/rules/lessons.ts";
+import { runHealEnrichment } from "../../../../src/core/upkeep/heal-run.ts";
+import { applyDreamPlan } from "../../../../src/core/dream/dream-apply.ts";
+import { emptyPlan } from "../../../../src/core/dream/dream-plan.ts";
+import { appendApplyEvidence } from "../../../../src/core/rules/apply-evidence.ts";
+import { writePinnedContext } from "../../../../src/core/delivery/pinned.ts";
+import { loadBrainConfig } from "../../../../src/core/brain/policy/config-exports.ts";
+import { moveToRetired, writePreference } from "../../../../src/core/rules/preference.ts";
 import { preferencePath } from "../../../../src/core/brain/paths.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { deviceMintTag } from "../../../../src/core/brain/record-name.ts";
 import { isStoreOnly } from "../../../../src/core/store/store-only.ts";
-import { retireSignal } from "../../../../src/core/brain/signal-retire.ts";
+import { retireSignal } from "../../../../src/core/rules/signal-retire.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { makeTestDreamWindow } from "../../../helpers/dream-window.ts";
 import { switchDevice as switchDeviceAt } from "../store-only/fixtures.ts";

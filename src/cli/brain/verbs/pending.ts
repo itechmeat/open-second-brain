@@ -1,7 +1,7 @@
 /**
  * `o2b brain pending <list|apply|reject>` - the write-approval queue surface
  * (A3, t_e540b093; multi-lane since write-side trust Task 9). Thin CLI
- * wrapper over `src/core/brain/pending/pending-lanes.ts`.
+ * wrapper over `src/core/brain/notes/pending/pending-lanes.ts`.
  *
  * When a review lane's gate is on, writes stage into `Brain/pending/` -
  * signals flat in `Brain/pending/`, note creates under `notes/`, ingest
@@ -13,14 +13,14 @@
  * surfaced as exit 2 (not a silent no-op).
  */
 
-import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
+import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 import {
   applyPendingLane,
   listPendingLane,
   PendingSignalNotFoundError,
   rejectPendingLane,
-} from "../../../core/brain/pending/pending-lanes.ts";
-import { REVIEW_LANES, isReviewLane } from "../../../core/brain/write-gate.ts";
+} from "../../../core/brain/notes/pending/pending-lanes.ts";
+import { REVIEW_LANES, isReviewLane } from "../../../core/brain/policy/write-gate.ts";
 import {
   brainVerbContext,
   fail,

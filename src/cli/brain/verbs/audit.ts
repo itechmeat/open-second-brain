@@ -1,4 +1,4 @@
-import { readPrefAudit, renderPrefAudit } from "../../../core/brain/pref-audit.ts";
+import { readPrefAudit, renderPrefAudit } from "../../../core/rules/pref-audit.ts";
 import { stripBrainIdPrefix } from "../../../core/brain/wikilink.ts";
 import { brainVerbContext, fail, parse } from "../helpers.ts";
 

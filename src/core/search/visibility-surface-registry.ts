@@ -116,7 +116,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     category: C.covered,
     reason:
       "src/mcp/search-tools.ts's toolBrainFileContext calls fileContextRecall " +
-      "(core/brain/file-recall.ts), which calls search() with the derived query and no visibility " +
+      "(core/search/file-recall.ts), which calls search() with the derived query and no visibility " +
       "override, so it inherits the same pool-filters gate as brain_search. It is covered " +
       "transitively, not by an independent check of its own. Delivery shaping (delivery-trust, " +
       "lane A): the tool delivers path, title and score only - no stored text crosses this " +
@@ -165,7 +165,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.excluded,
     reason:
-      "packContext() (core/brain/context-pack.ts) draws candidates only from Brain/preferences " +
+      "packContext() (core/delivery/context-pack.ts) draws candidates only from Brain/preferences " +
       "and Brain/retired via collectPreferencePages, and the MCP tool hands packContext a " +
       "reachView predicate that drops a reserved candidate before ranking and budgeting - so a " +
       "page tagged visibility: private contributes nothing to items, lanes, skipped, warnings, " +
@@ -180,7 +180,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.covered,
     reason:
-      "queryByPreference / queryByRuleTopic (core/brain/query.ts) return Brain records by id, so this " +
+      "queryByPreference / queryByRuleTopic (core/search/query.ts) return Brain records by id, so this " +
       "is root C over reference-shaped rows. The topic mode carries the reach into the SELECTION, " +
       "because a topic resolves to exactly one preference and filtering afterwards would report a " +
       "topic as having no rule whenever a reserved one sorted first; the signals, the log events " +
@@ -196,7 +196,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.covered,
     reason:
-      "buildBacklinkIndex (core/brain/backlinks.ts) walks the vault itself, and every ref it " +
+      "buildBacklinkIndex (core/brain/link-graph/backlinks.ts) walks the vault itself, and every ref it " +
       "yields NAMES its source artifact - so root C is applied to the refs as well as to the " +
       "target. A withheld target answers as an absent one (the empty backlink document) rather " +
       "than refusing, because an unknown target is a legitimate zero here and a refusal would be " +
@@ -277,7 +277,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.excluded,
     reason:
-      "readPrefAudit (core/brain/pref-audit.ts) returns preference-mutation ledger records - " +
+      "readPrefAudit (core/rules/pref-audit.ts) returns preference-mutation ledger records - " +
       "timestamp, pref_id, op, agent, revision hashes - never a note body or title, and no " +
       "visibility check runs over them. Included for completeness though its disclosure is " +
       "narrower than the other entries here: no page content crosses this surface at all.",
@@ -384,7 +384,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.excluded,
     reason:
-      "the entity claim ledger (core/brain/truth/*) returns claim values, provenance wikilinks " +
+      "the entity claim ledger (core/claims/truth/*) returns claim values, provenance wikilinks " +
       "and cross-agent collision records keyed by entity, with no visibility check anywhere in " +
       "ingest, slots, conflicts, aggregate or collisions.",
   },
@@ -530,7 +530,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.covered,
     reason:
-      "queryAgentSources (core/brain/agent-source/query.ts) takes the handler's " +
+      "queryAgentSources (core/audit/agent-source/query.ts) takes the handler's " +
       "reachView(ctx.vault, contextReach(ctx)) as its view option and drops, before the roster " +
       "is folded, every contribution whose named page or event-body string the caller may not " +
       "read at its reach, so a note-write row for a withheld page is answered as one for an " +
@@ -616,7 +616,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.covered,
     reason:
-      "resolveLogEventTraces (core/brain/event-trace.ts) takes the handler's " +
+      "resolveLogEventTraces (core/audit/event-trace.ts) takes the handler's " +
       "reachView(ctx.vault, contextReach(ctx)) as its view option and drops, before the limit " +
       "and the totals, every event whose artifacts or body strings name a page the caller may " +
       "not read at its reach, and every attached trace whose handoff reference it hides; a " +
@@ -651,7 +651,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.excluded,
     reason:
-      "dispatchSubmit / listWriteSessions / readWriteSession (core/brain/write-session/*) read " +
+      "dispatchSubmit / listWriteSessions / readWriteSession (core/brain/notes/write-session/*) read " +
       "and mutate staged write-session records - Brain's own queue, not general vault notes - " +
       "with no visibility check.",
   },
@@ -711,7 +711,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.covered,
     reason:
-      "buildPreCompressPack (core/brain/pre-compress-pack.ts) is handed " +
+      "buildPreCompressPack (core/delivery/pre-compress-pack.ts) is handed " +
       "readableAtContextReach(ctx): the top-K walk skips a preference the caller cannot read, " +
       "and below local reach the active head is always the reader render of Brain/active.md.",
   },
@@ -720,7 +720,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.excluded,
     reason:
-      "extractPreCompactRecords (core/brain/pre-compact-extract.ts) extracts records from " +
+      "extractPreCompactRecords (core/delivery/pre-compact-extract.ts) extracts records from " +
       "caller-SUPPLIED conversation text, not from vault notes - included for completeness of " +
       "the file-level sweep rather than as a real vault-content disclosure.",
   },
@@ -1069,7 +1069,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.covered,
     reason:
-      "the write receipt carries the page lint (core/brain/page-lint.ts lintWrittenPages, through " +
+      "the write receipt carries the page lint (core/upkeep/page-lint.ts lintWrittenPages, through " +
       "notes-tools.ts noteWriteResult), whose near-duplicate hint names sibling pages by path and " +
       "counts the siblings it skipped or could not read; noteWriteResult binds the lint to " +
       "readableAtContextReach(ctx), so a sibling the caller may not read is dropped at the " +
@@ -1085,7 +1085,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.covered,
     reason:
-      "the write receipt carries the page lint (core/brain/page-lint.ts lintWrittenPages, through " +
+      "the write receipt carries the page lint (core/upkeep/page-lint.ts lintWrittenPages, through " +
       "notes-tools.ts noteWriteResult), whose near-duplicate hint names sibling pages by path and " +
       "counts the siblings it skipped or could not read; noteWriteResult binds the lint to " +
       "readableAtContextReach(ctx), so a sibling the caller may not read is dropped at the " +
@@ -1101,7 +1101,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.covered,
     reason:
-      "the write receipt carries the page lint (core/brain/page-lint.ts lintWrittenPages, through " +
+      "the write receipt carries the page lint (core/upkeep/page-lint.ts lintWrittenPages, through " +
       "notes-tools.ts noteWriteResult), whose near-duplicate hint names sibling pages by path and " +
       "counts the siblings it skipped or could not read; noteWriteResult binds the lint to " +
       "readableAtContextReach(ctx), so a sibling the caller may not read is dropped at the " +
@@ -1117,7 +1117,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.covered,
     reason:
-      "the write receipt carries the page lint (core/brain/page-lint.ts lintWrittenPages, through " +
+      "the write receipt carries the page lint (core/upkeep/page-lint.ts lintWrittenPages, through " +
       "notes-tools.ts noteWriteResult), whose near-duplicate hint names sibling pages by path and " +
       "counts the siblings it skipped or could not read; noteWriteResult binds the lint to " +
       "readableAtContextReach(ctx), so a sibling the caller may not read is dropped at the " +

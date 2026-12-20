@@ -10,7 +10,7 @@ import {
   computePlanId,
   readCheckpoint,
   recordCompleted,
-} from "../../../../src/core/brain/ingest/checkpoint.ts";
+} from "../../../../src/core/sources/ingest/checkpoint.ts";
 
 function setupVault(): string {
   return mkdtempSync(join(tmpdir(), "o2b-ckpt-"));

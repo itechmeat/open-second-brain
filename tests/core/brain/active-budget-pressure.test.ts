@@ -20,13 +20,13 @@ import {
   CRITICAL_THRESHOLD,
   ELEVATED_THRESHOLD,
   computeActiveBudgetPressure,
-} from "../../../src/core/brain/active-budget-pressure.ts";
-import { budgetActiveBody } from "../../../src/core/brain/active-budget.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+} from "../../../src/core/rules/active-budget-pressure.ts";
+import { budgetActiveBody } from "../../../src/core/rules/active-budget.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { brainActivePath, brainDirs } from "../../../src/core/brain/paths.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 /** A full rendered active.md body across every known section. */
@@ -125,7 +125,7 @@ describe("computeActiveBudgetPressure", () => {
 
   test("distinct term: does NOT collide with the WatermarkState cursor", () => {
     const src = readFileSync(
-      join(import.meta.dir, "../../../src/core/brain/active-budget-pressure.ts"),
+      join(import.meta.dir, "../../../src/core/rules/active-budget-pressure.ts"),
       "utf8",
     );
     // The unrelated last-processed cursor lives in skill-proposals.ts;

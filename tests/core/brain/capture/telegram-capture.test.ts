@@ -23,11 +23,11 @@ import {
   runTelegramCapture,
   type TelegramTransport,
   type TelegramUpdate,
-} from "../../../../src/core/brain/capture/telegram-capture.ts";
+} from "../../../../src/core/sources/capture/telegram-capture.ts";
 import {
   listStagedCaptures,
   readCatchupWatermark,
-} from "../../../../src/core/brain/capture/capture-note.ts";
+} from "../../../../src/core/sources/capture/capture-note.ts";
 import { captureDecisionLogPath } from "../../../../src/core/brain/paths.ts";
 import { resolveAppendShardId } from "../../../../src/core/brain/ledger-shards.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";

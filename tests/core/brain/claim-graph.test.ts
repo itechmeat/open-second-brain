@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { writeFrontmatter } from "../../../src/core/vault.ts";
-import { tombstone } from "../../../src/core/brain/lifecycle/tombstone.ts";
-import { temporalReplace } from "../../../src/core/brain/lifecycle/temporal-replace.ts";
+import { tombstone } from "../../../src/core/rules/lifecycle/tombstone.ts";
+import { temporalReplace } from "../../../src/core/rules/lifecycle/temporal-replace.ts";
 import {
   CLAIM_GRAPH_MAX_NODES,
   allClaims,
@@ -17,8 +17,8 @@ import {
   truthAt,
   whatContests,
   whatReplaced,
-} from "../../../src/core/brain/claim-graph.ts";
-import { storeRecordPages } from "../../../src/core/brain/memory-pages.ts";
+} from "../../../src/core/claims/claim-graph.ts";
+import { storeRecordPages } from "../../../src/core/rules/memory-pages.ts";
 import { LIFECYCLE_HOST } from "../../helpers/lifecycle-host.ts";
 
 // The store pages the claim graph is built from, as the command that

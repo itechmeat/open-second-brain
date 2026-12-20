@@ -19,7 +19,7 @@
  * shadow with zero regret; otherwise lower the threshold or stay in shadow.
  */
 
-import type { ContinuityRecord } from "../../brain/continuity/types.ts";
+import type { ContinuityRecord } from "../../audit/continuity/types.ts";
 import { EXTRACT_PREFILTER_DROP_BELOW } from "../questions.ts";
 import { listDecisionModelCalls, listDecisionModelExtractCommits } from "../record.ts";
 

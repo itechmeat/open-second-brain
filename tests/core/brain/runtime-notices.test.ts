@@ -14,7 +14,7 @@ import { IndexBuildRecorder } from "../../../src/core/search/build-progress.ts";
 import { acquireWriterLease } from "../../../src/core/search/store/writer-lock.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 let configPath: string;

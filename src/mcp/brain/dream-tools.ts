@@ -10,8 +10,8 @@ import { defaultConfigPath } from "../../core/config.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
 import "../../core/board/dream-operations.ts";
 import { resolveAgentName, resolveNearDuplicateRetireSiblingsEnabled } from "../../core/config.ts";
-import { dream, type DreamGateOverrides } from "../../core/brain/dream.ts";
-import { dreamPassHost } from "../../core/brain/maintenance/dream-pass-steps.ts";
+import { dream, type DreamGateOverrides } from "../../core/dream/dream.ts";
+import { dreamPassHost } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import {
@@ -25,14 +25,14 @@ import {
   DREAM_GATE_NAMES,
   DreamGateOverrideError,
   validateDreamGateOverrides,
-} from "../../core/brain/dream-gates.ts";
-import { DreamStepNotRunnableError, runDreamStep } from "../../core/brain/dream-step.ts";
-import { assertDreamOwner } from "../../core/brain/dream-owner/gate.ts";
+} from "../../core/dream/dream-gates.ts";
+import { DreamStepNotRunnableError, runDreamStep } from "../../core/dream/dream-step.ts";
+import { assertDreamOwner } from "../../core/dream/owner/gate.ts";
 import {
   holdDreamRunClaim,
   recordDreamOutcome,
   type RecordDreamOutcomeOptions,
-} from "../../core/brain/dream-trigger/outcome.ts";
+} from "../../core/dream/trigger/outcome.ts";
 import {
   applyDreamBundle,
   discardDreamBundle,
@@ -42,7 +42,7 @@ import {
   stageDream,
   validateDreamBundle,
   type DreamRetriageEntry,
-} from "../../core/brain/dream-stage.ts";
+} from "../../core/dream/dream-stage.ts";
 import { gatedOwnerScopeView, type OwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { brainArtifactSlug } from "../../core/brain/wikilink.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
@@ -52,10 +52,10 @@ import { contextVault, type ServerContext } from "../tool-contract.ts";
 import { coerceStr, coerceBool, coerceIsoDate, unknownOperationError } from "../coerce.ts";
 import { enforceCountGuard, readCountGuardArgs, toolSafeguard } from "./shared.ts";
 import { toolPath } from "./device-path.ts";
-import { OPERATION } from "../../core/brain/safeguard.ts";
+import { OPERATION } from "../../core/brain/policy/safeguard.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
 // ----- brain_dream ---------------------------------------------------------
 

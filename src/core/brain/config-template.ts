@@ -63,18 +63,18 @@ import {
   MOST_APPLIED_LIMIT_DEFAULT,
   MOST_APPLIED_WINDOW_DAYS_DEFAULT,
   STANDING_RULES_MAX_CHARS_DEFAULT,
-} from "./policy.ts";
-import { SCOPED_RULES_MAX_CHARS_DEFAULT } from "./scoped-rules.ts";
+} from "./policy/config-exports.ts";
+import { SCOPED_RULES_MAX_CHARS_DEFAULT } from "../rules/scoped-rules.ts";
 import {
   DEFAULT_ANTICIPATORY_MAX_TOKENS,
   DEFAULT_ANTICIPATORY_TTL_SECONDS,
-} from "./anticipatory-cache.ts";
+} from "../delivery/anticipatory-cache.ts";
 import {
   DEFAULT_FACT_ROLLUP_THRESHOLD,
   DEFAULT_ROLLUP_IDENTITY_THRESHOLD,
-} from "./rollup-ladder.ts";
-import { SCHEMA_VOCAB_CATEGORIES } from "./schema-vocab.ts";
-import { CONTEXT_WINDOW_TOKENS_DEFAULT } from "./policy.ts";
+} from "../dream/rollup-ladder.ts";
+import { SCHEMA_VOCAB_CATEGORIES } from "../claims/schema-vocab.ts";
+import { CONTEXT_WINDOW_TOKENS_DEFAULT } from "./policy/config-exports.ts";
 
 /**
  * How one key is emitted.

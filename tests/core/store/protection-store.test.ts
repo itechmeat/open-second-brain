@@ -5,15 +5,15 @@
  * "no store, no rules"; a machine that never switched still reads "no
  * store" plainly.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { listAttestationRecordFiles } from "../../../src/core/brain/attestation/record.ts";
-import { queryDecisionLedger } from "../../../src/core/brain/permissions/ledger.ts";
-import { removeStoreSignal } from "../../../src/core/brain/signal-state.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { listAttestationRecordFiles } from "../../../src/core/audit/attestation/record.ts";
+import { queryDecisionLedger } from "../../../src/core/brain/policy/permissions/ledger.ts";
+import { removeStoreSignal } from "../../../src/core/rules/signal-state.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { laneStoreFold } from "../../../src/core/store/lane-fold-cache.ts";
 import {
   protectionStore,

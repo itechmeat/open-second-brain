@@ -20,7 +20,7 @@ import {
   renderCatchup,
   requireTelegramToken,
   runTelegramCapture,
-} from "../../../core/brain/capture/telegram-capture.ts";
+} from "../../../core/sources/capture/telegram-capture.ts";
 import { brainVerbContext, fail, ok, parse, resolveBrainAgent, usageError } from "../helpers.ts";
 
 const ACTIONS = ["run", "catchup"] as const;

@@ -9,15 +9,15 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * re-read per receipt, and every log event and topic assignment was its own
  * synced write: on a real store the pass ran for most of an hour.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 
 import { dream } from "../../helpers/dream.ts";
 import { readStoreEntities } from "../../../src/core/store/read/store-entities.ts";
-import { SafeguardTimeoutError, type Safeguard } from "../../../src/core/brain/safeguard.ts";
+import { SafeguardTimeoutError, type Safeguard } from "../../../src/core/brain/policy/safeguard.ts";
 import * as appender from "../../../src/core/store/appender.ts";
 import * as reader from "../../../src/core/store/reader.ts";
-import * as preferenceModule from "../../../src/core/brain/preference.ts";
+import * as preferenceModule from "../../../src/core/rules/preference.ts";
 import { runMigration } from "../store-migration/fixtures/migrate.ts";
 import { catchUpSettings } from "../../../src/core/view/catch-up.ts";
 import { claimSettled, claimViewWriter } from "../../../src/core/view/writer.ts";

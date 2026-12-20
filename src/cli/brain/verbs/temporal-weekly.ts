@@ -2,7 +2,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { captureReportDelta, renderReportDelta } from "../../../core/brain/report-snapshot.ts";
 import { buildTimelineIndex } from "../../../core/brain/temporal/build-index.ts";
 import { buildWeeklySynthesis, weeklyBoard } from "../../../core/brain/temporal/weekly-brief.ts";
-import { loadTemporalConfigSafe } from "../../../core/brain/policy.ts";
+import { loadTemporalConfigSafe } from "../../../core/brain/policy/config-exports.ts";
 import { CliError, brainVerbContext, localTimeFields, parse } from "../helpers.ts";
 
 const ISO_DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;

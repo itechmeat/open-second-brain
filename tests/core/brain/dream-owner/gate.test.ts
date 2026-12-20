@@ -3,7 +3,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * The dream owner gate (design D2): unbound, the owner's device, another
  * device on a live call and on a dry run, and a brain on the legacy tree.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { rmSync, symlinkSync } from "node:fs";
 
@@ -11,15 +11,15 @@ import {
   assertDreamOwner,
   DreamNotOwnerError,
   maintainDreamOwner,
-} from "../../../../src/core/brain/dream-owner/gate.ts";
-import * as ownerModule from "../../../../src/core/brain/dream-owner/owner.ts";
+} from "../../../../src/core/dream/owner/gate.ts";
+import * as ownerModule from "../../../../src/core/dream/owner/owner.ts";
 import {
   claimDreamOwner,
   readDreamOwner,
   releaseDreamOwner,
   takeDreamOwner,
-} from "../../../../src/core/brain/dream-owner/owner.ts";
-import { recheckDreamOwner } from "../../../../src/core/brain/dream-owner/gate.ts";
+} from "../../../../src/core/dream/owner/owner.ts";
+import { recheckDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
 import { dream } from "../../../helpers/dream.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { blobPath, partitionDir } from "../../../../src/core/store/store-paths.ts";

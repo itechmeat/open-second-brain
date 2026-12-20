@@ -4,13 +4,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/brain/recall-telemetry.ts";
-import { assessRecallAdequacy } from "../../../src/core/brain/recall-adequacy.ts";
+import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
+import { assessRecallAdequacy } from "../../../src/core/search/recall-adequacy.ts";
 import {
   normalizeQueryTerms,
   readQueryDemand,
   recordRecallAdequacyDemand,
-} from "../../../src/core/brain/query-demand.ts";
+} from "../../../src/core/search/query-demand.ts";
 import {
   autoCloseRecalledGaps,
   detectRecurringGaps,
@@ -24,8 +24,8 @@ import {
   listGapTasks,
   promoteGapsToTasks,
   renderGapAgenda,
-} from "../../../src/core/brain/gaps/gap-loop.ts";
-import type { RecallRetriever, RecallResultSet } from "../../../src/core/brain/recall-inject.ts";
+} from "../../../src/core/search/gaps/gap-loop.ts";
+import type { RecallRetriever, RecallResultSet } from "../../../src/core/delivery/recall-inject.ts";
 import { parseFrontmatterText } from "../../../src/core/vault.ts";
 
 let vault: string;

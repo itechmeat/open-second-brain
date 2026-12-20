@@ -2,7 +2,7 @@
  * The search side of the retrieval trust gate's mode: the resolver the
  * search options call, which refuses an invalid mode with a
  * `SearchError`. The mode vocabulary, its keys and the legacy boolean
- * stay with the gate (`src/core/brain/trust/retrieval-gate.ts`).
+ * stay with the gate (`src/core/rules/trust/retrieval-gate.ts`).
  */
 
 import { envOrConfig } from "../validate.ts";
@@ -13,7 +13,7 @@ import {
   SEARCH_TRUST_GATE_MODE_CONFIG,
   SEARCH_TRUST_GATE_MODE_ENV,
   type SearchTrustGateMode,
-} from "../brain/trust/retrieval-gate.ts";
+} from "../rules/trust/retrieval-gate.ts";
 import { SearchError } from "./search-error.ts";
 
 /**

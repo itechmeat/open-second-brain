@@ -28,17 +28,17 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
-import { MAINTENANCE_VERDICT, appendJournal } from "../../src/core/brain/maintenance/journal.ts";
+import { MAINTENANCE_VERDICT, appendJournal } from "../../src/core/upkeep/maintenance/journal.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { resolveSearchConfig } from "../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { ADMIN_TOOLS } from "../../src/mcp/brain/admin-tools.ts";
 import { HEALTH_TOOLS } from "../../src/mcp/brain/health-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 const maintenance = ADMIN_TOOLS.find((tool) => tool.name === "brain_maintenance")!.handler;
 const brainStatus = HEALTH_TOOLS.find((tool) => tool.name === "brain_status")!.handler;

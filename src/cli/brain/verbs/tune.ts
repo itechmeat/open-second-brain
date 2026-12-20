@@ -16,9 +16,9 @@ import { readFileSync } from "node:fs";
 import { parseRecallBenchmarkDataset } from "../../../core/search/benchmark.ts";
 import { tuneRecall } from "../../../core/search/tuning.ts";
 import { loadTunedParameters, resetTuning } from "../../../core/search/tuning-store.ts";
-import { appendMetric } from "../../../core/brain/metrics.ts";
+import { appendMetric } from "../../../core/audit/metrics.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
-import { resolveSearchConfig } from "../../../core/search/index.ts";
+import { resolveSearchConfig } from "../../../core/search/search-config.ts";
 import { SearchError } from "../../../core/search/types.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
@@ -26,7 +26,7 @@ import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
 import { reindexStartInput } from "../../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 const USAGE =
   "usage: o2b brain tune run --dataset <path> [--k N] | status | reset  [--vault <path>] [--json]";

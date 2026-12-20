@@ -1117,7 +1117,7 @@ export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.fr
   },
   // The day check starts the dream worker (change dream-session-trigger)
   // through the host detached-launch port.
-  "src/core/brain/dream-trigger/due.ts": {
+  "src/core/dream/trigger/due.ts": {
     calls: 1,
     starts: ["dream worker (dream run --claim)"],
   },
@@ -1138,7 +1138,7 @@ export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.fr
   "src/core/maintenance/detached-launcher.ts": { calls: 1, starts: [] },
   // Starts the dream agent's session in a process group of its own, awaited
   // and ended at its deadline (change dream-launched-agent).
-  "src/core/process/run-program.ts": {
+  "src/core/runtime/run-program.ts": {
     calls: 1,
     starts: ["dream agent session"],
   },
@@ -1148,7 +1148,7 @@ export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.fr
   },
   // Starts the program that shows the board, detached, through a launcher
   // that exits by the deadline (change task-board, WP18).
-  "src/core/board/opener.ts": { calls: 1, starts: ["board opener program"] },
+  "src/core/pages/opener.ts": { calls: 1, starts: ["board opener program"] },
   // A board change on a machine with a change command starts its
   // dispatcher (design D7).
   "src/core/pulse/trigger.ts": {
@@ -1164,7 +1164,7 @@ export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.fr
   // `brain pulse open` and a session start (`hooks/lib/pulse-watch-start.ts`,
   // through this file's start) start the watch service detached when none
   // runs for the store (design D10.2).
-  "src/core/pulse/watch.ts": {
+  "src/core/pages/pulse/watch.ts": {
     calls: 1,
     starts: ["pulse watch service (brain pulse watch)"],
   },

@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } f
 import { join } from "node:path";
 
 import { setConfigValue } from "../../src/core/config.ts";
-import { writeDeviceSettings } from "../../src/core/store-migration/device-config.ts";
+import { writeDeviceSettings } from "../../src/core/runtime/device-config.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 

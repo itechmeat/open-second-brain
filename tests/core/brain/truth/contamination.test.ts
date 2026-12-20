@@ -6,15 +6,15 @@
  * checked against the notes they cite).
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { upsertEntity } from "../../../../src/core/brain/entities/registry.ts";
+import { upsertEntity } from "../../../../src/core/claims/entities/registry.ts";
 import { deepSynthesis } from "../../../../src/core/brain/deep-synthesis.ts";
 import {
   checkEntityContamination,
   type ContaminationEntityLike,
-} from "../../../../src/core/brain/truth/contamination.ts";
+} from "../../../../src/core/claims/truth/contamination.ts";
 import { indexVault } from "../../../../src/core/search/indexer.ts";
 import { createTempVault, makeConfig, writeMd } from "../../../helpers/search-fixtures.ts";
 import { hostReindexStartInput } from "../../../helpers/reindex-start-input.ts";

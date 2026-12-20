@@ -12,7 +12,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import {
   BRAIN_SESSION_PAYLOAD_DEFAULTS,
@@ -20,7 +20,7 @@ import {
   loadBrainConfigDetailed,
   resolveSessionPayloadPolicy,
   resolveSessions,
-} from "../../../src/core/brain/policy.ts";
+} from "../../../src/core/brain/policy/config-exports.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 
 let vault: string;

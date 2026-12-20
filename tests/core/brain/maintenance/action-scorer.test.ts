@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { scoreActions } from "../../../../src/core/brain/maintenance/action-scorer.ts";
+import { scoreActions } from "../../../../src/core/upkeep/maintenance/action-scorer.ts";
 
 describe("scoreActions", () => {
   test("empty inputs return empty list", () => {

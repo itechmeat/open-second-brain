@@ -116,15 +116,16 @@ const DESTINATION_RE = namedStringParamRe(DESTINATION_NAMES);
 
 /**
  * A composer import from the portability surface or the transcript
- * export module. The brain-export module (`src/core/brain/export.ts`)
+ * export module. The brain-export module (`src/core/brain/portability/export.ts`)
  * is handled by `importsPageComposer`, which reads the import's
  * bindings before crediting it.
  */
 const PORTABILITY_OR_TRANSCRIPTS_IMPORT_RE =
-  /from\s*"[^"]*(?:\/portability\/[^"]*|\/brain\/export-transcripts\.ts)"/;
+  /from\s*"[^"]*(?:\/portability\/(?!export\.ts")[^"]*|\/brain\/export-transcripts\.ts)"/;
 
 /** One `import { ... } from "<...>/brain/export.ts"` statement. */
-const BRAIN_EXPORT_IMPORT_RE = /import\s*\{([^}]*)\}\s*from\s*"[^"]*\/brain\/export\.ts"/g;
+const BRAIN_EXPORT_IMPORT_RE =
+  /import\s*\{([^}]*)\}\s*from\s*"[^"]*\/brain\/portability\/export\.ts"/g;
 
 /**
  * The shared denial notice and its row type. They ride the brain-export

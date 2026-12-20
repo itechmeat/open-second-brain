@@ -1,4 +1,4 @@
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { readFileSync } from "node:fs";
 
 import { importVaultGraph, type GraphImportMode } from "../../../core/brain/portability/graph.ts";

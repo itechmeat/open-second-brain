@@ -19,11 +19,11 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { DreamAgentCommand } from "../../src/core/brain/dream-queue/agent-config.ts";
-import { recordDreamAgentVerification } from "../../src/core/brain/dream-queue/agent-verified.ts";
-import { assertDreamOwner } from "../../src/core/brain/dream-owner/gate.ts";
-import { DREAM_RUN_CLAIM_FLAG } from "../../src/core/brain/dream-trigger/constants.ts";
-import { dreamWorkerLogPath } from "../../src/core/brain/dream-trigger/due.ts";
+import type { DreamAgentCommand } from "../../src/core/dream/queue/agent-config.ts";
+import { recordDreamAgentVerification } from "../../src/core/dream/queue/agent-verified.ts";
+import { assertDreamOwner } from "../../src/core/dream/owner/gate.ts";
+import { DREAM_RUN_CLAIM_FLAG } from "../../src/core/dream/trigger/constants.ts";
+import { dreamWorkerLogPath } from "../../src/core/dream/trigger/due.ts";
 import {
   dreamTriggerClaimPath,
   dreamTriggerRecordPath,
@@ -31,8 +31,8 @@ import {
   parseDreamTriggerRecord,
   readDreamTriggerRecord,
   writeDreamTriggerRecord,
-} from "../../src/core/brain/dream-trigger/record.ts";
-import { ensureBrainStore } from "../../src/core/brain/init-store.ts";
+} from "../../src/core/dream/trigger/record.ts";
+import { ensureBrainStore } from "../../src/core/upkeep/init-store.ts";
 import { isoDate } from "../../src/core/brain/time.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { SETTING_SET_KIND, STORE_VAULT_DIR } from "../../src/core/store/constants.ts";

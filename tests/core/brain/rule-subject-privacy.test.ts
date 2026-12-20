@@ -19,18 +19,18 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { classifyRules } from "../../../src/core/brain/rule-classify.ts";
+import { classifyRules } from "../../../src/core/rules/rule-classify.ts";
 import {
   PRIVATE_PROJECT_WORDS,
   subjectPlacement,
   type SubjectPlacement,
-} from "../../../src/core/brain/rule-subject-place.ts";
-import { readRuleSubjects } from "../../../src/core/brain/rule-subject-store.ts";
+} from "../../../src/core/rules/rule-subject-place.ts";
+import { readRuleSubjects } from "../../../src/core/rules/rule-subject-store.ts";
 import {
   checkSubject,
   recordSubject,
   RuleSubjectRefusedError,
-} from "../../../src/core/brain/rule-subject-write.ts";
+} from "../../../src/core/rules/rule-subject-write.ts";
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";

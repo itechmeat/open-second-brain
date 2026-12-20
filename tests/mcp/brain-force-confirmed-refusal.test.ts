@@ -17,7 +17,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "nod
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { FEEDBACK_TOOLS } from "../../src/mcp/brain/feedback-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";

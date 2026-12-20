@@ -94,9 +94,9 @@
         "docs/cli-reference.md#brain-observing-memory"
       ],
       "code": [
-        "src/core/brain/permissions/",
+        "src/core/brain/policy/permissions/",
         "src/core/brain/freeze-marker.ts",
-        "src/core/brain/protect.ts"
+        "src/core/brain/policy/protect.ts"
       ],
       "keywords": [
         "access control",
@@ -132,8 +132,8 @@
       },
       "docs": ["docs/cli-reference.md#write-path-integrity-and-store-safety-since-v1320"],
       "code": [
-        "src/core/brain/pending/pending-lanes.ts",
-        "src/core/brain/write-gate.ts",
+        "src/core/brain/notes/pending/pending-lanes.ts",
+        "src/core/brain/policy/write-gate.ts",
         "src/core/brain/pending.ts"
       ],
       "keywords": [
@@ -176,7 +176,7 @@
         "docs/cli-reference.md#brain-observing-memory",
         "docs/brain-store.md#standing-rules-and-other-brain-pages-after-the-switch"
       ],
-      "code": ["src/core/brain/attestation/"],
+      "code": ["src/core/audit/attestation/"],
       "keywords": [
         "digital signature",
         "integrity attestation",
@@ -215,7 +215,7 @@
         "docs/how-it-works.md#write-time-integrity-and-governance-since-v0440",
         "docs/cli-reference.md#write-time-integrity-and-governance-since-v0440"
       ],
-      "code": ["src/core/brain/secrets/", "src/core/secret-resolver.ts"],
+      "code": ["src/core/brain/secrets/", "src/core/brain/secrets/secret-resolver.ts"],
       "keywords": [
         "secrets management",
         "credential vault",
@@ -250,7 +250,7 @@
         "config": ["snapshots"]
       },
       "docs": ["docs/how-it-works.md#snapshots-and-rollback"],
-      "code": ["src/core/brain/snapshot.ts", "src/core/brain/snapshot-gate.ts"],
+      "code": ["src/core/snapshots/snapshot.ts", "src/core/snapshots/snapshot-gate.ts"],
       "keywords": [
         "backup",
         "restore point",
@@ -284,7 +284,7 @@
         "docs/cli-reference.md#brain-observing-memory",
         "docs/how-it-works.md#vault-portability--session-economy-v0220"
       ],
-      "code": ["src/core/brain/agent-source/", "src/core/brain/portability/sources.ts"],
+      "code": ["src/core/audit/agent-source/", "src/core/brain/portability/sources.ts"],
       "keywords": [
         "data provenance",
         "multi-agent attribution",
@@ -317,7 +317,7 @@
         "config": ["quote_check"]
       },
       "docs": ["docs/how-it-works.md#checked-quotes-and-capture-scope-since-v1670"],
-      "code": ["hooks/answer-quote-check.ts", "src/core/brain/answer-quotes/check.ts"],
+      "code": ["hooks/answer-quote-check.ts", "src/core/sources/answer-quotes/check.ts"],
       "keywords": [
         "citation verification",
         "hallucination detection",

@@ -11,7 +11,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
+import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 import {
   procedurePath,
@@ -22,7 +22,7 @@ import {
   acceptSkillProposal,
   learnSkillProposals,
   listPendingSkillProposals,
-} from "../../../src/core/brain/skill-proposals.ts";
+} from "../../../src/core/surface/skill-proposals.ts";
 
 let vault: string;
 

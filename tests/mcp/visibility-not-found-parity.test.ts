@@ -19,15 +19,15 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * marker at local reach would be a clean sweep over an empty fixture.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
@@ -37,7 +37,7 @@ import { search } from "../../src/core/search/search.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";
 import { readResource, type ResourceContext } from "../../src/mcp/resources.ts";
 import { BRAIN_TOOLS } from "../../src/mcp/brain-tools.ts";
-import { listRecallTelemetry } from "../../src/core/brain/recall-telemetry.ts";
+import { listRecallTelemetry } from "../../src/core/search/recall-telemetry.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";
 import { pinHome, tempDirs } from "../helpers/temp-dir.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";

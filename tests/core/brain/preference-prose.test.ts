@@ -6,11 +6,11 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * preference's `text` field, a page rebuilt from the fold carries it as its
  * body, and a later agent write does not replace prose a human wrote.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-import { buildBacklinkIndex } from "../../../src/core/brain/backlinks.ts";
+import { buildBacklinkIndex } from "../../../src/core/brain/link-graph/backlinks.ts";
 import { preferencePath } from "../../../src/core/brain/paths.ts";
 import {
   derivedPreferenceBody,
@@ -18,14 +18,14 @@ import {
   preferencePageBody,
   preferencePageProse,
   writePreference,
-} from "../../../src/core/brain/preference.ts";
+} from "../../../src/core/rules/preference.ts";
 import {
   existingPreferencePageText,
   writePreferencePageText,
-} from "../../../src/core/brain/preference-page-write.ts";
-import { renderPreferenceBody } from "../../../src/core/brain/preference-body.ts";
+} from "../../../src/core/rules/preference-page-write.ts";
+import { renderPreferenceBody } from "../../../src/core/rules/preference-body.ts";
 import { readPreferences } from "../../../src/core/store/read/preferences.ts";
-import { storeMemoryPage } from "../../../src/core/brain/memory-pages.ts";
+import { storeMemoryPage } from "../../../src/core/rules/memory-pages.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../../../src/core/vault.ts";
 import type { StoreEnv } from "../store/fixtures/store-env.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";

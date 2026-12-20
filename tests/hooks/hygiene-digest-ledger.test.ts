@@ -35,7 +35,7 @@ import {
 } from "../../hooks/lib/hygiene-digest-state.ts";
 import { sha256Hex } from "../../src/core/integrity/digest.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../helpers/platform.ts";
-import type { HygieneFinding } from "../../src/core/brain/hygiene/types.ts";
+import type { HygieneFinding } from "../../src/core/upkeep/hygiene/types.ts";
 
 let vault: string;
 

@@ -27,8 +27,8 @@ import {
   type ClaimGraph,
   type ClaimGraphStorePages,
   type ClaimNode,
-} from "../../../core/brain/claim-graph.ts";
-import { storeRecordPages } from "../../../core/brain/memory-pages.ts";
+} from "../../../core/claims/claim-graph.ts";
+import { storeRecordPages } from "../../../core/rules/memory-pages.ts";
 import {
   brainVaultFor,
   normalizeFlagString,

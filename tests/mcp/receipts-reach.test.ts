@@ -36,9 +36,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { continuityLogDir } from "../../src/core/brain/continuity/store.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { RECEIPT_COMPACTION_OPERATION } from "../../src/core/brain/receipts/types.ts";
+import { continuityLogDir } from "../../src/core/audit/continuity/store.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { RECEIPT_COMPACTION_OPERATION } from "../../src/core/audit/receipts/types.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";

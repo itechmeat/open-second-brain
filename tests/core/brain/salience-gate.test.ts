@@ -24,19 +24,19 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *      for the same vault, so there is no second copy of that math.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { computeConfidence } from "../../../src/core/brain/confidence.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { computeLessons } from "../../../src/core/brain/lessons.ts";
+import { computeConfidence } from "../../../src/core/rules/confidence.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { computeLessons } from "../../../src/core/rules/lessons.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import { emitObservedUse, observedReuseRates } from "../../../src/core/brain/observed-use.ts";
-import { DEFAULT_BRAIN_CONFIG } from "../../../src/core/brain/policy.ts";
-import { parsePreference, writePreference } from "../../../src/core/brain/preference.ts";
+import { emitObservedUse, observedReuseRates } from "../../../src/core/audit/observed-use.ts";
+import { DEFAULT_BRAIN_CONFIG } from "../../../src/core/brain/policy/config-exports.ts";
+import { parsePreference, writePreference } from "../../../src/core/rules/preference.ts";
 import {
   applySalienceGate,
   collectSalienceFoldSet,
@@ -50,7 +50,7 @@ import {
   SalienceGateError,
   scoreSalience,
   type SalienceFoldItem,
-} from "../../../src/core/brain/salience-gate.ts";
+} from "../../../src/core/dream/salience-gate.ts";
 import {
   BRAIN_APPLY_RESULT,
   BRAIN_LOG_EVENT_KIND,

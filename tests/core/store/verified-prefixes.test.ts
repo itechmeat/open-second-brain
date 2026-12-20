@@ -30,9 +30,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { STORE_SHARD_CORRUPT_LINE_CODE } from "../../../src/core/brain/policy/signals/check-codes.ts";
-import { buildOperatorSnapshot } from "../../../src/core/brain/operator-snapshot.ts";
+import { buildOperatorSnapshot } from "../../../src/core/brain/temporal/operator-snapshot.ts";
 import { appendRecords } from "../../../src/core/store/appender.ts";
 import { readShard } from "../../../src/core/store/reader.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
@@ -56,7 +56,7 @@ import { switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 // The concurrency case spawns processes; see tests/helpers/cli-timeout.ts.

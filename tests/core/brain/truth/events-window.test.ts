@@ -11,9 +11,9 @@ import {
   DEFAULT_EVENT_LIST_LIMIT,
   eventsWindowBounds,
   selectClaimEvents,
-} from "../../../../src/core/brain/truth/events-window.ts";
+} from "../../../../src/core/claims/truth/events-window.ts";
 import { isoSecond } from "../../../../src/core/brain/time.ts";
-import { TRUTH_SCHEMA_VERSION, type ClaimEvent } from "../../../../src/core/brain/truth/types.ts";
+import { TRUTH_SCHEMA_VERSION, type ClaimEvent } from "../../../../src/core/claims/truth/types.ts";
 
 function claimEvent(
   overrides: Partial<ClaimEvent> & Pick<ClaimEvent, "ts" | "entity">,

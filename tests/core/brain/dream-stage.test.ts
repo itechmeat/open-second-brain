@@ -9,7 +9,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * same plan byte for byte.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,8 +20,8 @@ import {
   listDreamBundles,
   stageDream,
 } from "../../helpers/dream-stage.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 
 const NOW = new Date("2026-06-05T12:00:00Z");

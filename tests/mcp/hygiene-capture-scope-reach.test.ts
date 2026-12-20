@@ -21,8 +21,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { CAPTURE_SCOPE_DETECTOR_ID } from "../../src/core/brain/hygiene/detectors/capture-scope.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { CAPTURE_SCOPE_DETECTOR_ID } from "../../src/core/upkeep/hygiene/detectors/capture-scope.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { HEALTH_TOOLS } from "../../src/mcp/brain/health-tools.ts";

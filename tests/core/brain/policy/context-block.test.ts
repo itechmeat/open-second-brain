@@ -27,7 +27,7 @@ import {
   CONTEXT_WINDOW_TOKENS_DEFAULT,
   parseContextBlock,
   parseCrossTopicBlock,
-} from "../../../../src/core/brain/policy.ts";
+} from "../../../../src/core/brain/policy/config-exports.ts";
 import { BrainConfigError } from "../../../../src/core/brain/policy/errors.ts";
 import {
   validateBrainConfig,

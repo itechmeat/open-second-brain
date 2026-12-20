@@ -21,9 +21,9 @@ import {
   mergeAnswerQuoteVerdicts,
   type AnswerQuoteEvidence,
   type AnswerQuoteVerdict,
-} from "../../../../src/core/brain/answer-quotes/check.ts";
-import { QUOTE_SPAN_PREVIEW_MAX_CHARS } from "../../../../src/core/brain/distill/quote-verdict.ts";
-import { findQuoteSpans } from "../../../../src/core/brain/distill/quote-spans.ts";
+} from "../../../../src/core/sources/answer-quotes/check.ts";
+import { QUOTE_SPAN_PREVIEW_MAX_CHARS } from "../../../../src/core/sources/distill/quote-verdict.ts";
+import { findQuoteSpans } from "../../../../src/core/sources/distill/quote-spans.ts";
 import {
   codePointsWhere,
   ideographs,

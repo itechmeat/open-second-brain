@@ -8,13 +8,13 @@
 
 import type { FrontmatterMap, FrontmatterValue } from "../../core/types.ts";
 import { NOTE_CONFIG_INVALID_CODE } from "../../core/brain/notes/create-note.ts";
-import { WriteBatchError } from "../../core/brain/write-batch.ts";
+import { WriteBatchError } from "../../core/brain/notes/write-batch.ts";
 import { nextCommandField } from "../../core/brain/next-step.ts";
 import {
   PendingStageConflictError,
   WriteRefusedError,
-} from "../../core/brain/pending/pending-lanes.ts";
-import { WRITE_BINDING_REFUSED_CODE } from "../../core/write-binding/index.ts";
+} from "../../core/brain/notes/pending/pending-lanes.ts";
+import { WRITE_BINDING_REFUSED_CODE } from "../../core/brain/policy/write-binding/index.ts";
 import { isFrontmatterKey } from "../../core/vault.ts";
 import { rethrowVaultFrozen } from "../frozen-refusal.ts";
 import { rethrowVaultUnreadable } from "../vault-unreachable.ts";

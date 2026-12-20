@@ -21,7 +21,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainManualPath } from "../../../src/core/brain/paths.ts";
 import { snapshotsDir } from "../../../src/core/state/machine-state-paths.ts";
 import {
@@ -31,8 +31,8 @@ import {
   buildSubstitutions,
   renderTemplate,
   templateRevisionOf,
-} from "../../../src/core/brain/templates.ts";
-import { planUpgrade } from "../../../src/core/brain/upgrade.ts";
+} from "../../../src/core/brain/notes/templates.ts";
+import { planUpgrade } from "../../../src/core/maintenance/upgrade.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import {
   runSelfHealUpgrade,
@@ -99,9 +99,9 @@ describe("template revision hash guard", () => {
     const actual = createHash("sha256").update(text, "utf8").digest("hex");
     if (actual !== BRAIN_MANUAL_TEMPLATE_SHA256) {
       throw new Error(
-        "src/core/brain/templates/_BRAIN.md.tpl, or a release constant it renders " +
+        "src/core/brain/notes/templates/_BRAIN.md.tpl, or a release constant it renders " +
           "(schema_version, manifest_sidecar_since), changed without a revision bump. " +
-          "Increase BRAIN_MANUAL_TEMPLATE_REVISION in src/core/brain/templates.ts by one " +
+          "Increase BRAIN_MANUAL_TEMPLATE_REVISION in src/core/brain/notes/templates.ts by one " +
           `and set BRAIN_MANUAL_TEMPLATE_SHA256 to "${actual}". ` +
           "Devices on an older revision keep a newer manual as it is, so a template change " +
           "that keeps the old revision would be fought over between releases.",

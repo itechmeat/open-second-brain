@@ -18,16 +18,16 @@ import {
   RECEIPT_ITEM_LESSONS_BODY,
   summarizeContextReceipt,
   summarizeContextReceiptSession,
-} from "../../core/brain/context-receipts.ts";
-import { verifyContextReceipt } from "../../core/brain/context-receipts-verify.ts";
-import type { ContinuityRecord } from "../../core/brain/continuity/types.ts";
+} from "../../core/audit/context-receipts.ts";
+import { verifyContextReceipt } from "../../core/audit/context-receipts-verify.ts";
+import type { ContinuityRecord } from "../../core/audit/continuity/types.ts";
 import {
   isOperatorRuleItem,
   isRuleOnlyInjection,
   itemIdIn,
-} from "../../core/brain/continuity/operator-rule-receipts.ts";
-import { observedReuseRates } from "../../core/brain/observed-use.ts";
-import { EventTraceSelectorError, resolveLogEventTraces } from "../../core/brain/event-trace.ts";
+} from "../../core/audit/continuity/operator-rule-receipts.ts";
+import { observedReuseRates } from "../../core/audit/observed-use.ts";
+import { EventTraceSelectorError, resolveLogEventTraces } from "../../core/audit/event-trace.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import { cursorOffsetArg } from "./pagination.ts";

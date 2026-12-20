@@ -46,7 +46,7 @@
  * protocol family.
  */
 
-import { fenceUntrustedContent } from "../brain/untrusted-source.ts";
+import { fenceUntrustedContent } from "../brain/policy/untrusted-source.ts";
 import { redactForEgress } from "../egress/guard.ts";
 import { sha256Hex } from "../integrity/index.ts";
 import { assertHttpEgressEndpoint } from "../egress/http-endpoint.ts";

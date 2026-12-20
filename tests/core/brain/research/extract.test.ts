@@ -10,13 +10,13 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import {
   type ExternalFetchResponse,
   type ExternalFetchTransport,
-} from "../../../../src/core/brain/research/external-fetch.ts";
-import { extractPage, findingFromExtract } from "../../../../src/core/brain/research/extract.ts";
-import { writeResearchReport } from "../../../../src/core/brain/research/research.ts";
+} from "../../../../src/core/sources/research/external-fetch.ts";
+import { extractPage, findingFromExtract } from "../../../../src/core/sources/research/extract.ts";
+import { writeResearchReport } from "../../../../src/core/sources/research/research.ts";
 
 let vault: string;
 

@@ -8,14 +8,14 @@
  * enables write approval must not stage the write.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { REVIEW_LANE } from "../../../src/core/brain/write-gate.ts";
-import { decideWriteDisposition } from "../../../src/core/brain/write-disposition.ts";
+import { REVIEW_LANE } from "../../../src/core/brain/policy/write-gate.ts";
+import { decideWriteDisposition } from "../../../src/core/rules/write-disposition.ts";
 
 let tmp: string;
 let defaultConfigPathTaken: string;

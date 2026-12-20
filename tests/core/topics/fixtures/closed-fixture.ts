@@ -12,13 +12,13 @@ import {
   claimDreamOwner,
   claimSettled,
   readDreamOwner,
-} from "../../../../src/core/brain/dream-owner/owner.ts";
+} from "../../../../src/core/dream/owner/owner.ts";
 import {
   dreamQueueOn,
   readDreamWork,
   type DreamQueue,
-} from "../../../../src/core/brain/dream-queue/queue.ts";
-import type { DreamWorkItem } from "../../../../src/core/brain/dream-queue/fold.ts";
+} from "../../../../src/core/dream/queue/queue.ts";
+import type { DreamWorkItem } from "../../../../src/core/dream/queue/fold.ts";
 import {
   decisionThresholdsPath,
   resetThresholdsStoreCache,

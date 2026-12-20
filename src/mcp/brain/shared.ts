@@ -8,7 +8,7 @@ import { recordOriginOf, type RecordOrigin } from "../../core/brain/record-origi
 import { isAbsolute, relative, resolve } from "node:path";
 import { toPosix } from "../../core/path-safety.ts";
 import { resolveTimezone, defaultConfigPath } from "../../core/config.ts";
-import { RECALL_CHANNEL, type RecallTelemetryOptions } from "../../core/brain/recall-telemetry.ts";
+import { RECALL_CHANNEL, type RecallTelemetryOptions } from "../../core/search/recall-telemetry.ts";
 import { isoSecond } from "../../core/brain/time.ts";
 import { formatLocalTimestamp } from "../../core/brain/present-time.ts";
 import { MCPError } from "../protocol.ts";
@@ -27,7 +27,7 @@ import {
   resolveSafeguardTimeoutMs,
   type Operation,
   type Safeguard,
-} from "../../core/brain/safeguard.ts";
+} from "../../core/brain/policy/safeguard.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 
 /**

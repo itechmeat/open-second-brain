@@ -14,8 +14,8 @@ import {
   loadBenchFixture,
   materializeBenchVault,
   parseBenchFixture,
-} from "../../../src/core/bench/fixture.ts";
-import { loadNormalizedContinuityRecords } from "../../../src/core/brain/continuity/read-model.ts";
+} from "../../../src/core/search/bench/fixture.ts";
+import { loadNormalizedContinuityRecords } from "../../../src/core/audit/continuity/read-model.ts";
 
 let tmp: string;
 

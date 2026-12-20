@@ -12,8 +12,8 @@
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { resolveVaultScope, walkVaultScope } from "../../vault-scope/index.ts";
-import { buildCaptureBoundary } from "../capture-boundary.ts";
+import { resolveVaultScope, walkVaultScope } from "../policy/vault-scope/index.ts";
+import { buildCaptureBoundary } from "../../rules/capture-boundary.ts";
 import { brainConfigPath } from "../paths.ts";
 import { brainSettingsFromStore } from "../policy/load.ts";
 import { STORE_SETTINGS_SOURCE } from "../policy/settings-source.ts";
@@ -21,7 +21,7 @@ import {
   BRAIN_CONFIG_SUPPORTED_VERSIONS,
   BrainConfigError,
   loadBrainConfigDetailed,
-} from "../policy.ts";
+} from "../policy/config-exports.ts";
 import type { DoctorCheck } from "./check.ts";
 import { sweptFailureReason } from "../../integrity/index.ts";
 import type { DoctorIssue } from "../types.ts";

@@ -5,7 +5,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * that file imports no note-content producer directly.
  */
 
-import { packContext } from "../../core/brain/context-pack.ts";
+import { packContext } from "../../core/delivery/context-pack.ts";
 import type { OwnerProtection } from "../../core/brain/secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../../core/paths/index.ts";
 

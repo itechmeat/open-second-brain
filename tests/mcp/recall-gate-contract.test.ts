@@ -22,7 +22,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { assessRecallAdequacy } from "../../src/core/brain/recall-adequacy.ts";
+import { assessRecallAdequacy } from "../../src/core/search/recall-adequacy.ts";
 import { MATCH_QUALITY_ARG_NAME } from "../../src/mcp/coerce.ts";
 import { assertOutputContract } from "../../src/mcp/output-contract.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";

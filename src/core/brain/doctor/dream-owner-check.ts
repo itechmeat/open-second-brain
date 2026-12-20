@@ -23,8 +23,8 @@
  * in the legacy tree, a machine with no store or no device id.
  */
 
-import { DREAM_OWNER_COMMAND, DREAM_OWNER_HERE_COMMAND } from "../dream-owner/constants.ts";
-import { configuredAgentName, dreamOwnerStatus } from "../dream-owner/status.ts";
+import { DREAM_OWNER_COMMAND, DREAM_OWNER_HERE_COMMAND } from "../../dream/owner/constants.ts";
+import { configuredAgentName, dreamOwnerStatus } from "../../dream/owner/status.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 
 export const DREAM_OWNER_UNBOUND_CODE = "dream-owner-unbound";

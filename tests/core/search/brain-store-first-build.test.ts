@@ -16,7 +16,7 @@ import { IndexBuildingError, stagingIndexPath } from "../../../src/core/search/b
 import { openReadOrSelfHeal } from "../../../src/core/search/pipeline/store-open.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/retrieval-trail.ts";
-import { fileContextRecall } from "../../../src/core/brain/file-recall.ts";
+import { fileContextRecall } from "../../../src/core/search/file-recall.ts";
 import { isWriterLockHeld } from "../../../src/core/search/store/writer-lock.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import {

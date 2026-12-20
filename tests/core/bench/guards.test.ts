@@ -31,15 +31,15 @@ import {
   countQuestionResults,
   preflightBenchRun,
   validateBenchTrace,
-} from "../../../src/core/bench/guards.ts";
-import { fixtureHash, parseBenchFixture } from "../../../src/core/bench/fixture.ts";
-import { completeBenchPhase, createBenchRun } from "../../../src/core/bench/run-store.ts";
+} from "../../../src/core/search/bench/guards.ts";
+import { fixtureHash, parseBenchFixture } from "../../../src/core/search/bench/fixture.ts";
+import { completeBenchPhase, createBenchRun } from "../../../src/core/search/bench/run-store.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import type {
   BenchFixture,
   BenchQuestionResult,
   BenchReport,
-} from "../../../src/core/bench/types.ts";
+} from "../../../src/core/search/bench/types.ts";
 
 let runsDir: string;
 

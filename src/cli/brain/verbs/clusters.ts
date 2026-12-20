@@ -10,7 +10,7 @@
  * failure, 2 on usage errors.
  */
 
-import { defaultConfigSnapshotGate } from "../../../core/brain/snapshot-gate.ts";
+import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { join } from "node:path";
 
@@ -20,27 +20,27 @@ import {
   COMMUNITY_DEFAULT_MIN_SIZE,
 } from "../../../core/brain/link-graph/communities.ts";
 import { graphStats } from "../../../core/brain/link-graph/graph-index.ts";
-import { appendMetric } from "../../../core/brain/metrics.ts";
+import { appendMetric } from "../../../core/audit/metrics.ts";
 import { brainConfigExists } from "../../../core/brain/policy/load.ts";
 import {
   createSafeguard,
   OPERATION,
   resolveSafeguardTimeoutMs,
   SafeguardTimeoutError,
-} from "../../../core/brain/safeguard.ts";
+} from "../../../core/brain/policy/safeguard.ts";
 import {
   BRAIN_HEALTH_DEFAULTS,
   loadBrainConfig,
   resolveHealth,
-} from "../../../core/brain/policy.ts";
+} from "../../../core/brain/policy/config-exports.ts";
 import {
   evaluateStaleness,
   MATERIALIZE_FRESHNESS,
   stalenessReason,
   type StalenessResult,
-} from "../../../core/brain/staleness.ts";
+} from "../../../core/upkeep/staleness.ts";
 import { isoSecond, MS_PER_DAY } from "../../../core/brain/time.ts";
-import { resolveSearchConfig } from "../../../core/search/index.ts";
+import { resolveSearchConfig } from "../../../core/search/search-config.ts";
 import { Store } from "../../../core/search/store.ts";
 import { SearchError } from "../../../core/search/types.ts";
 import { listVaultPages } from "../../../core/vault.ts";
@@ -56,7 +56,7 @@ import {
   parseLanePage,
 } from "../../../core/store/lane-pages.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 const USAGE =
   "usage: o2b brain clusters run [--min-size N] [--batch-size N] [--if-stale] [--progress] | " +

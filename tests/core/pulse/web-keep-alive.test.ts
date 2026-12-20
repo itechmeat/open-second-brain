@@ -7,13 +7,13 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { parsePulseWebShell } from "../../../src/core/pulse/web-page.ts";
+import { parsePulseWebShell } from "../../../src/core/pages/pulse/web-page.ts";
 import {
   PULSE_WEB_IDLE_TIMEOUT_S,
   PULSE_WEB_KEEP_ALIVE_MS,
   PulseWebRevision,
   servePulseWeb,
-} from "../../../src/core/pulse/web-server.ts";
+} from "../../../src/core/pages/pulse/web-server.ts";
 import { webBody } from "./fixtures/web-boards.ts";
 import { untilAsync } from "./fixtures/watch.ts";
 import { Listeners, readStream } from "./fixtures/web-http.ts";

@@ -5,7 +5,7 @@
  * index.
  */
 
-import { expandHit, SearchError } from "../../../core/search/index.ts";
+import { expandHit, SearchError } from "../../../core/search/search-config.ts";
 import {
   CliError,
   flagBoolean,

@@ -11,12 +11,12 @@
  * side: the write lands on the key the private entry holds.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
+import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
 import { laneEntryInPrivate } from "../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";

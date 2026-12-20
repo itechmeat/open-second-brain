@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { MCPServer } from "../../src/mcp/server.ts";
-import { openDecision } from "../../src/core/brain/decisions/open-store.ts";
+import { openDecision } from "../../src/core/commitments/decisions/open-store.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 
 const bases: string[] = [];

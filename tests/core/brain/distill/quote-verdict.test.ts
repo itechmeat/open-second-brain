@@ -5,8 +5,8 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { PAGE_LINT_MAX_FINDINGS } from "../../../../src/core/brain/page-lint.ts";
-import { CAPTURE_SCOPE } from "../../../../src/core/brain/provenance/capture-scope.ts";
+import { PAGE_LINT_MAX_FINDINGS } from "../../../../src/core/upkeep/page-lint.ts";
+import { CAPTURE_SCOPE } from "../../../../src/core/sources/provenance/capture-scope.ts";
 import {
   QUOTE_CHECK_OUTCOME,
   QUOTE_FINDINGS_MAX,
@@ -17,7 +17,7 @@ import {
   QuoteCheckError,
   type QuoteFinding,
   VERIFIED_QUOTE_OUTCOMES,
-} from "../../../../src/core/brain/distill/quote-verdict.ts";
+} from "../../../../src/core/sources/distill/quote-verdict.ts";
 
 describe("QUOTE_CHECK_OUTCOME vocabulary", () => {
   // Frozenness, membership and guard agreement are owned by

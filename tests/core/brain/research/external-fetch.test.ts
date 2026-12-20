@@ -16,7 +16,7 @@ import {
   normalizeRequestKey,
   type ExternalFetchResponse,
   type ExternalFetchTransport,
-} from "../../../../src/core/brain/research/external-fetch.ts";
+} from "../../../../src/core/sources/research/external-fetch.ts";
 import { fakeCredential } from "../../../helpers/fake-credentials.ts";
 
 const API_KEY = fakeCredential("sk-", "secret-abc123def456ghi789");

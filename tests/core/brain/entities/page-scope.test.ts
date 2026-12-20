@@ -19,12 +19,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import {
   ENTITY_STATUS_SCOPE,
   vaultPageInStatusScope,
-} from "../../../../src/core/brain/entities/page-scope.ts";
-import { BRAIN_ENTITY_KIND } from "../../../../src/core/brain/entities/types.ts";
+} from "../../../../src/core/claims/entities/page-scope.ts";
+import { BRAIN_ENTITY_KIND } from "../../../../src/core/claims/entities/types.ts";
 import {
   IDENTITY_STRENGTH,
   collectRepairCandidatesWithRefusals,

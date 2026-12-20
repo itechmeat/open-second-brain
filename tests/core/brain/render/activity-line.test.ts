@@ -4,7 +4,7 @@ import {
   renderActivityLine,
   renderActivityTimeline,
   type ActivityItem,
-} from "../../../../src/core/brain/render/activity-line.ts";
+} from "../../../../src/core/brain/temporal/render/activity-line.ts";
 
 const NOW = new Date("2026-05-29T12:00:00Z");
 

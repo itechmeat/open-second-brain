@@ -13,15 +13,15 @@ import {
   claimDreamOwner,
   claimSettled,
   readDreamOwner,
-} from "../../../../src/core/brain/dream-owner/owner.ts";
+} from "../../../../src/core/dream/owner/owner.ts";
 import {
   dreamQueueOn,
   produceWork,
   releaseRunWork,
   takeWork,
   type DreamQueue,
-} from "../../../../src/core/brain/dream-queue/queue.ts";
-import { withDreamRunLock } from "../../../../src/core/brain/dream-queue/run-record.ts";
+} from "../../../../src/core/dream/queue/queue.ts";
+import { withDreamRunLock } from "../../../../src/core/dream/queue/run-record.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
 import {

@@ -14,7 +14,7 @@ import {
   pulseDetailsBlocks,
   type PulseDetailsBlock,
 } from "../../../src/core/pulse/details-blocks.ts";
-import { PULSE_WEB_SHELL_PATH } from "../../../src/core/pulse/web-page.ts";
+import { PULSE_WEB_SHELL_PATH } from "../../../src/core/pages/pulse/web-page.ts";
 import { DETAILS_CASES, OWNER_SHAPE, generatedDetails } from "./fixtures/details-cases.ts";
 import { oneProject, webItem } from "./fixtures/web-boards.ts";
 import {

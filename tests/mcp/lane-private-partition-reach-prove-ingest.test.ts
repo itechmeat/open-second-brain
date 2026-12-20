@@ -16,10 +16,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { sourceIdentityHash } from "../../src/core/brain/provenance/provenance.ts";
-import { manifestPath } from "../../src/core/brain/ingest/content-manifest.ts";
+import { sourceIdentityHash } from "../../src/core/sources/provenance/provenance.ts";
+import { manifestPath } from "../../src/core/sources/ingest/content-manifest.ts";
 import { sourcePagePath } from "../../src/core/brain/paths.ts";
-import { normalizeSourceIdentity } from "../../src/core/brain/intake/source-trust.ts";
+import { normalizeSourceIdentity } from "../../src/core/sources/intake/source-trust.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
 import { laneEntryInPrivate, moveLanePage } from "../../src/core/store/lane-pages.ts";
 import { slugify, titleKeySlug } from "../../src/core/vault.ts";

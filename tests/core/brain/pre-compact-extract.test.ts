@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { listContinuityRecords } from "../../../src/core/brain/continuity/store.ts";
-import { extractPreCompactRecords } from "../../../src/core/brain/pre-compact-extract.ts";
+import { listContinuityRecords } from "../../../src/core/audit/continuity/store.ts";
+import { extractPreCompactRecords } from "../../../src/core/delivery/pre-compact-extract.ts";
 import { lexSource } from "../../helpers/source-lexer.ts";
 import {
   capitalised,
@@ -170,7 +170,7 @@ describe("the label recognizer is structural, not a natural-language word list",
 
   test("the module carries no natural-language word list", async () => {
     const source = await Bun.file(
-      fileURLToPath(new URL("../../../src/core/brain/pre-compact-extract.ts", import.meta.url)),
+      fileURLToPath(new URL("../../../src/core/delivery/pre-compact-extract.ts", import.meta.url)),
     ).text();
     // The shared census lexer. `withoutComments`, not `code`: a word list
     // would be written as string literals, and the code view would blank

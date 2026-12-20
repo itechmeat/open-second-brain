@@ -18,7 +18,7 @@
  */
 
 import { clamp01 } from "../math.ts";
-import { PAGE_TIER_DEFAULT, tierWeight, type PageTier } from "../brain/page-meta/tier.ts";
+import { PAGE_TIER_DEFAULT, tierWeight, type PageTier } from "../brain/notes/page-meta/tier.ts";
 import { usableAuthoredAtSeconds } from "./authored-at.ts";
 import { weibullDecay, DEFAULT_RECENCY, type WeibullRecencyOptions } from "./recency.ts";
 import { scoreSessionFocusTarget } from "./session-focus.ts";

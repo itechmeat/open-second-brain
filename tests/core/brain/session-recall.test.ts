@@ -9,9 +9,9 @@ import {
   importSessionRecall,
   searchSessionRecall,
 } from "../../../src/core/brain/session-recall.ts";
-import * as continuityStore from "../../../src/core/brain/continuity/store.ts";
-import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
-import type { ContinuityRecord } from "../../../src/core/brain/continuity/types.ts";
+import * as continuityStore from "../../../src/core/audit/continuity/store.ts";
+import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
+import type { ContinuityRecord } from "../../../src/core/audit/continuity/types.ts";
 import type { SessionTurn } from "../../../src/core/brain/sessions/types.ts";
 import { codePointsWhere } from "../../helpers/unicode-samples.ts";
 

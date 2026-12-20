@@ -56,7 +56,7 @@ import {
   MigrationGateBusyError,
 } from "../../../src/core/store-migration/quiesce.ts";
 import { migrationGatePath, readMigrationGate } from "../../../src/core/migration-gate.ts";
-import { readRemovalMarker } from "../../../src/core/brain/gates/legacy-archive.ts";
+import { readRemovalMarker } from "../../../src/core/rules/gates/legacy-archive.ts";
 import {
   readRemovalInProgress,
   REMOVAL_RUN_PREFIX,

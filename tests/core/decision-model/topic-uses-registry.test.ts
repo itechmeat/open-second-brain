@@ -36,7 +36,7 @@ import {
 } from "../../../src/core/decision-model/thresholds.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const BASELINE_USES = [
   "rerank",

@@ -10,9 +10,9 @@ import {
   readSessionFocus,
   writeSessionFocus,
 } from "../../../src/core/search/session-focus.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const NOW = 1_750_000_000_000;
 

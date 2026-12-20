@@ -42,8 +42,8 @@ import {
   recordLineageObservation,
   sessionLineageGapsPath,
   sessionLineageLedgerPath,
-} from "../../../src/core/brain/lineage/ledger.ts";
-import { verifyLineageLedger } from "../../../src/core/brain/lineage/verify.ts";
+} from "../../../src/core/audit/lineage/ledger.ts";
+import { verifyLineageLedger } from "../../../src/core/audit/lineage/verify.ts";
 import { acquireLockSync } from "../../../src/core/brain/sync-lockfile.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -516,7 +516,7 @@ describe("recordLineageObservation — genuinely concurrent writers", () => {
     // the read-modify-write branch runs while they overlap.
     for (let i = 0; i < 500; i++) record(`seed-${i}`, T0 + i * 1_000);
 
-    const ledgerModule = join(import.meta.dir, "../../../src/core/brain/lineage/ledger.ts");
+    const ledgerModule = join(import.meta.dir, "../../../src/core/audit/lineage/ledger.ts");
     const script = join(tmp, "writer.ts");
     writeFileSync(
       script,

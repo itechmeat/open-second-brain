@@ -22,7 +22,7 @@ import {
   sourceIdentityHash,
   PROVENANCE_LEVELS,
   type Provenance,
-} from "../../../../src/core/brain/provenance/provenance.ts";
+} from "../../../../src/core/sources/provenance/provenance.ts";
 
 describe("asProvenanceLevel", () => {
   test("accepts the three canonical levels", () => {

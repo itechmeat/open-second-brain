@@ -21,7 +21,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homeEnv } from "../helpers/platform.ts";
 import { waitForSelfHealChildren } from "../helpers/self-heal-children.ts";
-import { untrustedBindingFramingHeader } from "../../src/core/brain/untrusted-source.ts";
+import { untrustedBindingFramingHeader } from "../../src/core/brain/policy/untrusted-source.ts";
 import {
   assembleActiveContext,
   createInjectionMeter,

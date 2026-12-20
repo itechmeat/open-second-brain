@@ -24,7 +24,7 @@
  */
 
 import { PREFERENCE_REMOVE_KIND, PREFERENCE_SET_KIND } from "../../store/constants.ts";
-import { ownerWordsOf } from "../../brain/rule-classify.ts";
+import { ownerWordsOf } from "../../rules/rule-classify.ts";
 import type { StoreRecord } from "../../store/envelope.ts";
 import { foldPreferences, type PreferenceState } from "../../store/fold-preferences.ts";
 import {
@@ -34,8 +34,8 @@ import {
   personRuleProblem,
   RULE_QUARANTINE_KIND,
   RULE_SUBJECT_KIND,
-} from "../../brain/rule-subject.ts";
-import { subjectPlacement } from "../../brain/rule-subject-place.ts";
+} from "../../rules/rule-subject.ts";
+import { subjectPlacement } from "../../rules/rule-subject-place.ts";
 import { PRODUCT_AUTHORITY, REPAIR_UNDO_KIND } from "../records.ts";
 import type { PlannedRecord, RepairRule, Violation, WorkItem } from "../types.ts";
 

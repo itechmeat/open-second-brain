@@ -27,7 +27,7 @@ import { pulseV2BodyRejection } from "../../../src/core/pulse/records.ts";
 import { renderReplyContext, replyLines } from "../../../src/core/pulse/reply.ts";
 import { buildSpellingIndex, resolveSpelling } from "../../../src/core/pulse/resolver.ts";
 import { pulseReplyIndex, refreshPulse } from "../../../src/core/pulse/snapshot.ts";
-import { boardForBrowser } from "../../../src/core/pulse/web-board.ts";
+import { boardForBrowser } from "../../../src/core/pages/pulse/web-board.ts";
 import { buildRecord } from "../../../src/core/store/envelope.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";

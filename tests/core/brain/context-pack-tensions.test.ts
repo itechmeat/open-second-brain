@@ -4,15 +4,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { packContext } from "../../../src/core/brain/context-pack.ts";
+import { packContext } from "../../../src/core/delivery/context-pack.ts";
 import {
   dismissTension,
   persistTension,
   resolveTension,
-} from "../../../src/core/brain/tensions.ts";
+} from "../../../src/core/claims/tensions.ts";
 import type { NoteContradictionFinding } from "../../../src/core/brain/policy/stance.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 
 let vault: string;

@@ -1,4 +1,4 @@
-import { RECALL_CHANNEL, type RecallChannel } from "../brain/recall-telemetry.ts";
+import { RECALL_CHANNEL, type RecallChannel } from "./recall-telemetry.ts";
 import {
   assertMeasuredQuality,
   computeSurfacingKey,

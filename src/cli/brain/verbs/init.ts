@@ -1,6 +1,6 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { bootstrapBrain, type BootstrapBrainResult } from "../../../core/brain/init.ts";
-import { computeBrainStatus } from "../../../core/brain/status.ts";
+import { bootstrapBrain, type BootstrapBrainResult } from "../../../core/install/init.ts";
+import { computeBrainStatus } from "../../../core/delivery/status.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 import { parse, fail, ok, info, okJson } from "../helpers.ts";

@@ -13,11 +13,11 @@ import {
   DECISION_ANSWERABLE_OFF_WARNING,
   type DecisionAnswerableVerdict,
 } from "../core/decision-model/answerable.ts";
-import type { RecallAdequacyLevel } from "../core/brain/recall-adequacy.ts";
-import { resolveSearchConfig } from "../core/search/index.ts";
+import type { RecallAdequacyLevel } from "../core/search/recall-adequacy.ts";
+import { resolveSearchConfig } from "../core/search/search-config.ts";
 import type { ServerContext } from "./tool-contract.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../core/platform-dirs.ts";
+import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 
 export type DecisionAnswerableOutcome =
   | { readonly kind: "annotated"; readonly verdict: DecisionAnswerableVerdict }

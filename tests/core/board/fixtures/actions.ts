@@ -13,7 +13,7 @@ import {
   type BoardActionContext,
   type BoardActionRequest,
 } from "../../../../src/core/board/actions.ts";
-import { boardPages } from "../../../../src/core/board/html-state.ts";
+import { boardPages } from "../../../../src/core/pages/html-state.ts";
 import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 import { clockFilePath } from "../../../../src/core/store/clock-store.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";

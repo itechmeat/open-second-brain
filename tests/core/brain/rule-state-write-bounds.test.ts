@@ -20,9 +20,9 @@ import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 
 import { preferencePath } from "../../../src/core/brain/paths.ts";
-import { moveToRetired, preferenceStoreRecords } from "../../../src/core/brain/preference.ts";
-import { withRuleState } from "../../../src/core/brain/rule-state-place.ts";
-import { removeFile } from "../../../src/core/brain/source-cleanup.ts";
+import { moveToRetired, preferenceStoreRecords } from "../../../src/core/rules/preference.ts";
+import { withRuleState } from "../../../src/core/rules/rule-state-place.ts";
+import { removeFile } from "../../../src/core/sources/source-cleanup.ts";
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
 import type { DualWriteRecord } from "../../../src/core/store/dual-write.ts";
 import { foldPreferences } from "../../../src/core/store/fold-preferences.ts";

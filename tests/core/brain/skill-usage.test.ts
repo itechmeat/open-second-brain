@@ -6,13 +6,13 @@ import { join } from "node:path";
 import {
   appendContinuityRecord,
   appendContinuityRecords,
-} from "../../../src/core/brain/continuity/store.ts";
+} from "../../../src/core/audit/continuity/store.ts";
 import {
   deriveSkillUsage,
   skillUsageRankingWeights,
   skillUsageWeights,
   type SkillUsage,
-} from "../../../src/core/brain/skill-usage.ts";
+} from "../../../src/core/surface/skill-usage.ts";
 
 let vault: string;
 

@@ -38,7 +38,7 @@ import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { processDirsEnv, stateRootDir } from "../platform-dirs.ts";
+import { processDirsEnv, stateRootDir } from "../runtime/platform-dirs.ts";
 import { privateWithheld } from "./caller-reach.ts";
 import { STORE_PARTITIONS, type Authority, type StorePartition } from "./constants.ts";
 import type { StoreRecord } from "./envelope.ts";

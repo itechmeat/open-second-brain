@@ -10,7 +10,7 @@ import {
   indexBlocks,
   lookupBlock,
   resolveBlock,
-} from "../../../../src/core/brain/distill/block-resolve.ts";
+} from "../../../../src/core/sources/distill/block-resolve.ts";
 
 describe("resolveBlock", () => {
   test("a paragraph whose last line ends in ` ^id` resolves to the whole paragraph without the marker", () => {

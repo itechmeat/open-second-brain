@@ -18,14 +18,14 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * ones in force.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { regenerateActiveQuiet, renderActive } from "../../../src/core/brain/active.ts";
-import { renderDigest } from "../../../src/core/brain/digest.ts";
+import { regenerateActiveQuiet, renderActive } from "../../../src/core/rules/active.ts";
+import { renderDigest } from "../../../src/core/delivery/digest.ts";
 import { resolveNoteRoots } from "../../../src/core/brain/notes/note-walk.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
@@ -49,8 +49,8 @@ import {
   loadStorageConfigSafe,
   loadTemporalConfigSafe,
   BRAIN_STORAGE_DEFAULTS,
-} from "../../../src/core/brain/policy.ts";
-import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
+} from "../../../src/core/brain/policy/config-exports.ts";
+import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
 
 /**
  * Every reader that tolerates an uninitialised vault, paired with the

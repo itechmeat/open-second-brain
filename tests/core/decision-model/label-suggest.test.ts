@@ -12,8 +12,8 @@ import { join } from "node:path";
 import {
   LabelSuggestPrivateNoteError,
   suggestNoteLabels,
-} from "../../../src/core/brain/label-suggest.ts";
-import { parseSchemaPack } from "../../../src/core/brain/schema-pack.ts";
+} from "../../../src/core/claims/label-suggest.ts";
+import { parseSchemaPack } from "../../../src/core/claims/schema-pack.ts";
 import { listDecisionModelCalls } from "../../../src/core/decision-model/record.ts";
 import {
   activeDecisionConfig,
@@ -30,7 +30,7 @@ import {
   writeConfig,
 } from "../../helpers/advisory-decision-harness.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 
 let server: FakeSystemOne;

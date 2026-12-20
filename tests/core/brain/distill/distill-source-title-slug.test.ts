@@ -11,8 +11,8 @@ import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync 
 import { basename, join, posix } from "node:path";
 import { tmpdir } from "node:os";
 
-import { distillSource } from "../../../../src/core/brain/distill/distill-source.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { distillSource } from "../../../../src/core/sources/distill/distill-source.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { slugify } from "../../../../src/core/vault.ts";
 import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";

@@ -10,17 +10,17 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { collectAttestationManifest } from "../../src/core/brain/attestation/digest.ts";
+import { collectAttestationManifest } from "../../src/core/audit/attestation/digest.ts";
 import {
   attestationsDir,
   buildAttestationRecord,
   writeAttestationRecord,
-} from "../../src/core/brain/attestation/record.ts";
+} from "../../src/core/audit/attestation/record.ts";
 import {
   generateAttestationKeypair,
   signAttestationRecord,
-} from "../../src/core/brain/attestation/signing.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
+} from "../../src/core/audit/attestation/signing.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { forgetMachineStateCache, machineStatePath } from "../../src/core/state/machine-state.ts";
@@ -34,7 +34,7 @@ import { MCPServer } from "../../src/mcp/server.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 
 let env: StoreEnv | undefined;

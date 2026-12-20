@@ -6,8 +6,8 @@
  */
 
 import { resolveAgentName } from "../../src/core/config.ts";
-import { appendDecisionChangeReceipt } from "../../src/core/brain/decisions/receipts.ts";
-import { retargetWikilinks } from "../../src/core/brain/page-dedup.ts";
+import { appendDecisionChangeReceipt } from "../../src/core/commitments/decisions/receipts.ts";
+import { retargetWikilinks } from "../../src/core/upkeep/page-dedup.ts";
 
 export const LIFECYCLE_HOST = Object.freeze({
   resolveAgentName: (configPath?: string) => resolveAgentName(configPath),

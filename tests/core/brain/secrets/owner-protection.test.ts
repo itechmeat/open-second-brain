@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import * as signing from "../../../../src/core/brain/attestation/signing.ts";
+import * as signing from "../../../../src/core/audit/attestation/signing.ts";
 import * as bundle from "../../../../src/core/brain/secrets/bundle.ts";
 import * as crypto from "../../../../src/core/brain/secrets/crypto.ts";
 import * as envelope from "../../../../src/core/brain/secrets/envelope.ts";
@@ -36,8 +36,8 @@ import {
 import * as syncExposure from "../../../../src/core/brain/secrets/sync-exposure.ts";
 import * as tokenStore from "../../../../src/core/brain/secrets/token-store.ts";
 import * as config from "../../../../src/core/config.ts";
-import * as search from "../../../../src/core/search/index.ts";
-import * as resolver from "../../../../src/core/secret-resolver.ts";
+import * as search from "../../../../src/core/search/search-config.ts";
+import * as resolver from "../../../../src/core/brain/secrets/secret-resolver.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 

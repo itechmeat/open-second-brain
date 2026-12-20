@@ -18,8 +18,8 @@ import {
   appendContinuitySourceInvalidation,
   continuityLogPath,
   listContinuityRecords,
-} from "../../../src/core/brain/continuity/store.ts";
-import { CONTINUITY_SCHEMA_VERSION } from "../../../src/core/brain/continuity/types.ts";
+} from "../../../src/core/audit/continuity/store.ts";
+import { CONTINUITY_SCHEMA_VERSION } from "../../../src/core/audit/continuity/types.ts";
 
 let vault: string;
 

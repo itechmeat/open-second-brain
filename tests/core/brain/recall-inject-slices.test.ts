@@ -7,12 +7,12 @@ import {
   type RecallInjectOptions,
   type RecallResultSet,
   type RecallRetriever,
-} from "../../../src/core/brain/recall-inject.ts";
+} from "../../../src/core/delivery/recall-inject.ts";
 import type { RecallSliceSpec } from "../../../src/core/brain/types.ts";
 import {
   fenceUntrustedContent,
   UNTRUSTED_SOURCE_TAG,
-} from "../../../src/core/brain/untrusted-source.ts";
+} from "../../../src/core/brain/policy/untrusted-source.ts";
 
 function candidate(overrides: Partial<RecallCandidate> = {}): RecallCandidate {
   return {

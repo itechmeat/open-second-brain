@@ -25,9 +25,9 @@
  * no vault path reaches a log at remote reach.
  */
 
-import { BrainPreferenceNotFoundError } from "../core/brain/apply-evidence.ts";
+import { BrainPreferenceNotFoundError } from "../core/rules/apply-evidence.ts";
 import { CountGuardError } from "../core/brain/count-guard.ts";
-import { QuoteCheckError } from "../core/brain/distill/quote-verdict.ts";
+import { QuoteCheckError } from "../core/sources/distill/quote-verdict.ts";
 import type { ExactStateErrorCode } from "../core/brain/exact-state.ts";
 import { ExactStateError } from "../core/brain/exact-state.ts";
 import {
@@ -36,7 +36,7 @@ import {
   ExpirationTargetNotFoundError,
   ExpirationValueError,
   InvalidExpirationTargetError,
-} from "../core/brain/expiration-set.ts";
+} from "../core/rules/expiration-set.ts";
 import { VaultFrozenError } from "../core/brain/freeze-marker.ts";
 import { MigrationInProgressError } from "../core/migration-gate.ts";
 import type { HostMemoryWriteErrorCode } from "../core/brain/host-memory-write.ts";
@@ -53,14 +53,11 @@ import { NOTE_REVERT_ERROR, NoteRevertError } from "../core/brain/notes/revert.t
 import type { ScaffoldStubErrorCode } from "../core/brain/notes/scaffold-stub.ts";
 import { ScaffoldStubError } from "../core/brain/notes/scaffold-stub.ts";
 import { BrainParseError } from "../core/brain/parse-error.ts";
-import { DREAM_NOT_OWNER_CODE } from "../core/brain/dream-owner/constants.ts";
-import {
-  DREAM_REPLAY_BEHIND_CODE,
-  DreamReplayBehindError,
-} from "../core/brain/dream-replay/behind.ts";
-import { DreamNotOwnerError } from "../core/brain/dream-owner/gate.ts";
-import type { PinnedBatchErrorCode } from "../core/brain/pinned.ts";
-import { PinnedBatchError } from "../core/brain/pinned.ts";
+import { DREAM_NOT_OWNER_CODE } from "../core/dream/owner/constants.ts";
+import { DREAM_REPLAY_BEHIND_CODE, DreamReplayBehindError } from "../core/dream/replay/behind.ts";
+import { DreamNotOwnerError } from "../core/dream/owner/gate.ts";
+import type { PinnedBatchErrorCode } from "../core/delivery/pinned.ts";
+import { PinnedBatchError } from "../core/delivery/pinned.ts";
 import { BrainConfigError } from "../core/brain/policy/errors.ts";
 import {
   BrainSettingError,
@@ -68,16 +65,16 @@ import {
 } from "../core/brain/policy/settings-write.ts";
 import { ResponseCheckError, SEMANTIC_VIOLATION_CODES } from "../core/brain/response-checks.ts";
 import { ResponseShapeError, SHAPE_VIOLATION_CODES } from "../core/brain/response-shape.ts";
-import { SafeguardAbortError, SafeguardTimeoutError } from "../core/brain/safeguard.ts";
-import type { StorageErrorCode } from "../core/brain/storage/capacity-error.ts";
-import { StorageCapacityError } from "../core/brain/storage/capacity-error.ts";
-import type { WriteBatchErrorCode } from "../core/brain/write-batch.ts";
-import { WriteBatchError } from "../core/brain/write-batch.ts";
+import { SafeguardAbortError, SafeguardTimeoutError } from "../core/brain/policy/safeguard.ts";
+import type { StorageErrorCode } from "../core/upkeep/storage/capacity-error.ts";
+import { StorageCapacityError } from "../core/upkeep/storage/capacity-error.ts";
+import type { WriteBatchErrorCode } from "../core/brain/notes/write-batch.ts";
+import { WriteBatchError } from "../core/brain/notes/write-batch.ts";
 import { ConfigReadError } from "../core/config.ts";
 import { SEARCH_ERROR_CODES, SearchError } from "../core/search/search-error.ts";
 import { StoreWriteError, type StoreWriteFailure } from "../core/store/store-write.ts";
 import type { TopicRefusalCode } from "../core/topics/write.ts";
-import { WRITE_BINDING_REFUSED_CODE } from "../core/write-binding/index.ts";
+import { WRITE_BINDING_REFUSED_CODE } from "../core/brain/policy/write-binding/index.ts";
 import {
   VAULT_ADAPTER_REQUIRED_CODE,
   VAULT_BINDING_MISMATCH_CODE,
@@ -88,7 +85,7 @@ import {
 import {
   WRITE_REFUSAL_CODES,
   PENDING_STAGE_CONFLICT_CODE,
-} from "../core/brain/pending/pending-lanes.ts";
+} from "../core/brain/notes/pending/pending-lanes.ts";
 import { MIGRATION_IN_PROGRESS_REFUSAL, VAULT_FROZEN_REFUSAL } from "./frozen-refusal.ts";
 import { OWNER_SCOPE_REFUSALS } from "./owner-scope-refusal.ts";
 import {
@@ -331,7 +328,7 @@ const TOPIC_REFUSAL_CODES = exhaustiveMembers<TopicRefusalCode>()([
  * wire vocabulary already import from here. The canonical home stays in
  * the leaf; this only spares callers a second import path.
  */
-export { STORAGE_ERROR_CODES } from "../core/brain/storage/capacity-error.ts";
+export { STORAGE_ERROR_CODES } from "../core/upkeep/storage/capacity-error.ts";
 
 /**
  * The token a count-guard refusal is reported under on the wire. The core

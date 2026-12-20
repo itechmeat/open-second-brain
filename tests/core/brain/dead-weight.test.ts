@@ -29,9 +29,9 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/brain/recall-telemetry.ts";
-import { emitObservedUse } from "../../../src/core/brain/observed-use.ts";
-import { computeDeadWeight } from "../../../src/core/brain/dead-weight.ts";
+import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
+import { emitObservedUse } from "../../../src/core/audit/observed-use.ts";
+import { computeDeadWeight } from "../../../src/core/upkeep/dead-weight.ts";
 
 let vault: string;
 

@@ -22,7 +22,7 @@ import {
 import { join, resolve } from "node:path";
 
 import * as fsAtomic from "../../../src/core/fs-atomic.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { STORE_LOCKS_DIR, STORE_RELOCATED_FILE } from "../../../src/core/store/constants.ts";
 import * as safeFs from "../../../src/core/store/safe-fs.ts";
 import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";

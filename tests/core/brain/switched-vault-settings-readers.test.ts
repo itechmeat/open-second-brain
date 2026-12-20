@@ -18,23 +18,23 @@ import { join } from "node:path";
 import {
   readHealthBaseline,
   writeHealthBaseline,
-} from "../../../src/core/brain/health-baseline.ts";
-import { buildOperatorSnapshot } from "../../../src/core/brain/operator-snapshot.ts";
+} from "../../../src/core/upkeep/health-baseline.ts";
+import { buildOperatorSnapshot } from "../../../src/core/brain/temporal/operator-snapshot.ts";
 import {
   loadGateStorageConfig,
   StorageGateConfigError,
-} from "../../../src/core/brain/storage/gate-config.ts";
-import { runBrainWatchdog } from "../../../src/core/brain/watchdog.ts";
+} from "../../../src/core/upkeep/storage/gate-config.ts";
+import { runBrainWatchdog } from "../../../src/core/upkeep/watchdog.ts";
 import { runDisciplineReport } from "../../../src/core/discipline/report.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { SETTING_SET_KIND } from "../../../src/core/store/constants.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let env: StoreEnv | null = null;

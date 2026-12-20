@@ -25,32 +25,32 @@
  */
 
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
-import { getEntity, listEntities } from "../../../../src/core/brain/entities/registry.ts";
-import { BRAIN_ENTITY_STATUS } from "../../../../src/core/brain/entities/types.ts";
-import { hashFile } from "../../../../src/core/brain/ingest/content-manifest.ts";
+import { getEntity, listEntities } from "../../../../src/core/claims/entities/registry.ts";
+import { BRAIN_ENTITY_STATUS } from "../../../../src/core/claims/entities/types.ts";
+import { hashFile } from "../../../../src/core/sources/ingest/content-manifest.ts";
 import {
   intakeExtraction,
   IntakeValidationError,
-} from "../../../../src/core/brain/intake/extract-intake.ts";
+} from "../../../../src/core/sources/intake/extract-intake.ts";
 import {
   classifySourceOrigin,
   classifySourceTrust,
   SOURCE_HASH_MAX_BYTES,
   SourceTrustError,
-} from "../../../../src/core/brain/intake/source-trust.ts";
+} from "../../../../src/core/sources/intake/source-trust.ts";
 import {
   INTAKE_TRUST,
   SOURCE_CONTENT_HASH_FRONTMATTER_KEY,
-} from "../../../../src/core/brain/trust/untrusted-provenance.ts";
+} from "../../../../src/core/rules/trust/untrusted-provenance.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 

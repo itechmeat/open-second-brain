@@ -13,7 +13,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * validated against the file on disk, so a drift on either side fails.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   mkdirSync,
@@ -27,14 +27,14 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { buildIntentReview } from "../../../src/core/brain/intent-review.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import { buildMonthlyReview } from "../../../src/core/brain/monthly-review.ts";
+import { buildMonthlyReview } from "../../../src/core/brain/temporal/monthly-review.ts";
 import { preferencePath, processedSignalPath, signalPath } from "../../../src/core/brain/paths.ts";
-import { moveToRetired, writePreference } from "../../../src/core/brain/preference.ts";
-import { buildRetentionReview } from "../../../src/core/brain/retention.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
+import { buildRetentionReview } from "../../../src/core/rules/retention.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import {
   BRAIN_APPLY_RESULT,
   BRAIN_LOG_EVENT_KIND,

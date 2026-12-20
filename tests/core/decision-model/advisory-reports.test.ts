@@ -11,21 +11,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { NoteContradictionFinding } from "../../../src/core/brain/policy/stance.ts";
-import { assignNoteLabel } from "../../../src/core/brain/labels.ts";
-import { suggestNoteLabels } from "../../../src/core/brain/label-suggest.ts";
-import { parseSchemaPack } from "../../../src/core/brain/schema-pack.ts";
+import { assignNoteLabel } from "../../../src/core/claims/labels.ts";
+import { suggestNoteLabels } from "../../../src/core/claims/label-suggest.ts";
+import { parseSchemaPack } from "../../../src/core/claims/schema-pack.ts";
 import {
   dismissTension,
   persistTension,
   resolveTension,
-} from "../../../src/core/brain/tensions.ts";
+} from "../../../src/core/claims/tensions.ts";
 import { emitDecisionModelCall } from "../../../src/core/decision-model/record.ts";
 import { buildLabelsReport } from "../../../src/core/decision-model/reports/labels.ts";
 import { buildPairVerdictReport } from "../../../src/core/decision-model/reports/pair-verdict.ts";
 import { activeDecisionConfig } from "../../helpers/fake-decision-provider.ts";
 import { FakeChoiceProvider } from "../../helpers/fake-choice-decision.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { REPORT_READS } from "../../helpers/report-reads.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 

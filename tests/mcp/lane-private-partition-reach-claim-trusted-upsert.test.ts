@@ -4,10 +4,10 @@
  * creates its own canonical record.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { upsertEntity, type UpsertEntityInput } from "../../src/core/brain/entities/registry.ts";
+import { upsertEntity, type UpsertEntityInput } from "../../src/core/claims/entities/registry.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { laneEntryInPrivate } from "../../src/core/store/lane-pages.ts";
 import { LaneEntryWithheldError } from "../../src/core/store/lane-reach-guard.ts";

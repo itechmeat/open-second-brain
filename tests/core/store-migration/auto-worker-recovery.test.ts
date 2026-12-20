@@ -9,15 +9,15 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * between two reads is a wait, and conversion that meets an unparseable
  * item refuses the automatic switch.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import * as brainLog from "../../../src/core/brain/log.ts";
-import { listMetrics } from "../../../src/core/brain/metrics.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { listMetrics } from "../../../src/core/audit/metrics.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { readMigrationGate } from "../../../src/core/migration-gate.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";

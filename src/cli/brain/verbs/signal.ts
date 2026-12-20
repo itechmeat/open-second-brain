@@ -1,6 +1,6 @@
 /**
  * `o2b brain signal <retire>` - the fact signal lifecycle surface
- * (A5, t_66c12a67). Thin CLI wrapper over `src/core/brain/signal-retire.ts`.
+ * (A5, t_66c12a67). Thin CLI wrapper over `src/core/rules/signal-retire.ts`.
  *
  * `retire <id> --reason <text> [--superseded-by <id>]` moves an extracted
  * fact signal from `Brain/inbox/` into `Brain/retired/` with retire
@@ -14,7 +14,7 @@ import {
   retireSignal,
   SignalAlreadyRetiredError,
   SignalNotFoundError,
-} from "../../../core/brain/signal-retire.ts";
+} from "../../../core/rules/signal-retire.ts";
 import {
   brainVerbContext,
   fail,

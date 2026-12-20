@@ -32,12 +32,12 @@ import {
   generateAttestationKeypair,
   signAttestationRecord,
   verifyAttestationSignature,
-} from "../../../../src/core/brain/attestation/signing.ts";
+} from "../../../../src/core/audit/attestation/signing.ts";
 import {
   buildAttestationRecord,
   attestationSigningPayload,
-} from "../../../../src/core/brain/attestation/record.ts";
-import { collectAttestationManifest } from "../../../../src/core/brain/attestation/digest.ts";
+} from "../../../../src/core/audit/attestation/record.ts";
+import { collectAttestationManifest } from "../../../../src/core/audit/attestation/digest.ts";
 import { isEnvelopeBytes } from "../../../../src/core/brain/secrets/envelope.ts";
 import { writeVaultIdentity } from "../../../../src/core/brain/vault-identity.ts";
 import { canonicalJson } from "../../../../src/core/integrity/digest.ts";

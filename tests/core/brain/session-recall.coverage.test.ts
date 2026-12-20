@@ -18,7 +18,7 @@ import { join } from "node:path";
 import {
   appendContinuityRecord,
   listContinuityRecords,
-} from "../../../src/core/brain/continuity/store.ts";
+} from "../../../src/core/audit/continuity/store.ts";
 import type { SessionTurn } from "../../../src/core/brain/sessions/types.ts";
 import {
   coverageSessionRecall,

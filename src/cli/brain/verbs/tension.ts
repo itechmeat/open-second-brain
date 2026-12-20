@@ -29,12 +29,12 @@ import {
   resolveTension,
   showTension,
   type TensionRecord,
-} from "../../../core/brain/tensions.ts";
-import { verifyTensions } from "../../../core/brain/tension-verdicts.ts";
+} from "../../../core/claims/tensions.ts";
+import { verifyTensions } from "../../../core/claims/tension-verdicts.ts";
 import { verdictFields, verdictLine } from "../../../core/decision-model/pair-verdict.ts";
 import { normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { TENSION_NOTE_WALK } from "../../../core/brain/notes/note-walk.ts";
 
 const USAGE_ERROR_EXIT = 2;

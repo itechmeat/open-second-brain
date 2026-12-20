@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { applyRelationalRerankPin } from "../../../src/core/search/pipeline/relational-arm.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
@@ -33,7 +33,7 @@ import {
   type FakeResponseSpec,
 } from "../../helpers/fake-http.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────

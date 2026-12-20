@@ -26,14 +26,14 @@
  *     step's key order is unchanged.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { diarize } from "../../../src/core/brain/diarization.ts";
-import { upsertEntity } from "../../../src/core/brain/entities/registry.ts";
+import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import {
   buildNeedsLlmStep,
   LlmStepError,
@@ -43,8 +43,8 @@ import {
   type NeedsLlmStep,
 } from "../../../src/core/brain/llm-step.ts";
 import type { LinkCandidateManifest } from "../../../src/core/brain/notes/link-candidates.ts";
-import { planRollupLadder } from "../../../src/core/brain/rollup-ladder.ts";
-import type { WriteSessionEnvelope } from "../../../src/core/brain/write-session/types.ts";
+import { planRollupLadder } from "../../../src/core/dream/rollup-ladder.ts";
+import type { WriteSessionEnvelope } from "../../../src/core/brain/notes/write-session/types.ts";
 
 const RUN_ID = "dream-2026-07-19-100000";
 const NOW = new Date("2026-07-19T10:00:00Z");

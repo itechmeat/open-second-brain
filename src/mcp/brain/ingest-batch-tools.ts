@@ -6,10 +6,10 @@
  */
 
 import { serializeImportCensus } from "../../core/brain/import-census.ts";
-import { planBatches } from "../../core/brain/ingest/batch-plan.ts";
-import { serializeBatchPlan } from "../../core/brain/ingest/batch-plan-wire.ts";
-import { clearCheckpoint } from "../../core/brain/ingest/checkpoint.ts";
-import { reconcilePlan } from "../../core/brain/ingest/reconcile.ts";
+import { planBatches } from "../../core/sources/ingest/batch-plan.ts";
+import { serializeBatchPlan } from "../../core/sources/ingest/batch-plan-wire.ts";
+import { clearCheckpoint } from "../../core/sources/ingest/checkpoint.ts";
+import { reconcilePlan } from "../../core/sources/ingest/reconcile.ts";
 import { coerceBoolOptional, coerceInt, coerceStr, coerceStrList } from "../coerce.ts";
 import { type ServerContext } from "../tool-contract.ts";
 import { readableAtContextReach } from "./reach-readable.ts";

@@ -6,8 +6,8 @@
  *
  * argv: <root> <device> <stateHome> <queue|run> <run id>
  */
-import { dreamQueueOn, takeWork } from "../../../../../src/core/brain/dream-queue/queue.ts";
-import { withDreamRunLock } from "../../../../../src/core/brain/dream-queue/run-record.ts";
+import { dreamQueueOn, takeWork } from "../../../../../src/core/dream/queue/queue.ts";
+import { withDreamRunLock } from "../../../../../src/core/dream/queue/run-record.ts";
 import { openStore } from "../../../../../src/core/store/store-open.ts";
 import { registerFixtureOperations } from "../../../../helpers/dream-queue-fixtures.ts";
 

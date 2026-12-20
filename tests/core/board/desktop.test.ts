@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { isDesktop, noDesktopReason } from "../../../src/core/board/desktop.ts";
+import { isDesktop, noDesktopReason } from "../../../src/core/pages/desktop.ts";
 import {
   boardMachineSettings,
   claudeSessionRootsSetting,

@@ -17,21 +17,21 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
-import * as claim from "../../../../src/core/brain/dream-trigger/claim.ts";
+import * as claim from "../../../../src/core/dream/trigger/claim.ts";
 import * as config from "../../../../src/core/config.ts";
-import * as gate from "../../../../src/core/brain/dream-owner/gate.ts";
+import * as gate from "../../../../src/core/dream/owner/gate.ts";
 import { dreamDayCheck } from "../../../helpers/dream-assembly.ts";
-import { dreamWorkerLogPath } from "../../../../src/core/brain/dream-trigger/due.ts";
-import { DREAM_TRIGGER_CLAIM_GRACE_MS } from "../../../../src/core/brain/dream-trigger/constants.ts";
-import * as record from "../../../../src/core/brain/dream-trigger/record.ts";
+import { dreamWorkerLogPath } from "../../../../src/core/dream/trigger/due.ts";
+import { DREAM_TRIGGER_CLAIM_GRACE_MS } from "../../../../src/core/dream/trigger/constants.ts";
+import * as record from "../../../../src/core/dream/trigger/record.ts";
 import {
   dreamTriggerClaimPath,
   emptyDreamTriggerRecord,
   writeDreamTriggerRecord,
-} from "../../../../src/core/brain/dream-trigger/record.ts";
-import { DREAM_RUN_ENV } from "../../../../src/core/brain/dream-queue/dream-session.ts";
-import { readDreamAuto } from "../../../../src/core/brain/dream-trigger/auto.ts";
-import { holdDreamRunClaim } from "../../../../src/core/brain/dream-trigger/outcome.ts";
+} from "../../../../src/core/dream/trigger/record.ts";
+import { DREAM_RUN_ENV } from "../../../../src/core/dream/queue/dream-session.ts";
+import { readDreamAuto } from "../../../../src/core/dream/trigger/auto.ts";
+import { holdDreamRunClaim } from "../../../../src/core/dream/trigger/outcome.ts";
 import * as localLock from "../../../../src/core/store/local-lock.ts";
 import * as o2bCommand from "../../../../src/core/maintenance/o2b-command.ts";
 import * as streamRead from "../../../../src/core/store/read/stream-read.ts";

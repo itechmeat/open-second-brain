@@ -29,8 +29,8 @@ import {
   learnSkillProposals,
   type SkillProposalLearnOptions,
   type SkillProposalLearnResult,
-} from "../../core/brain/skill-proposals.ts";
-import type { ContinuityRecord } from "../../core/brain/continuity/types.ts";
+} from "../../core/surface/skill-proposals.ts";
+import type { ContinuityRecord } from "../../core/audit/continuity/types.ts";
 import { laneEntryInPrivate, lanePageExists } from "../../core/store/lane-pages.ts";
 
 /** The pages of the proposal an id names, or null for an id of another shape. */

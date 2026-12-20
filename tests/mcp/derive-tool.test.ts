@@ -5,16 +5,16 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * conclusion and premises, O2B validates and commits with provenance.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { brainConfigPath, preferencePath } from "../../src/core/brain/paths.ts";
-import { writePreference, parsePreference } from "../../src/core/brain/preference.ts";
+import { writePreference, parsePreference } from "../../src/core/rules/preference.ts";
 import { DERIVE_TOOLS } from "../../src/mcp/brain/derive-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";

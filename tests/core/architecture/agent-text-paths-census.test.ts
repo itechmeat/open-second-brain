@@ -44,7 +44,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { CANONICAL_WRITEBACK_BLOCK_BODY } from "../../../src/core/brain/writeback-contract.ts";
+import { CANONICAL_WRITEBACK_BLOCK_BODY } from "../../../src/core/brain/notes/writeback-contract.ts";
 import { buildInstructions } from "../../../src/mcp/instructions.ts";
 import { evaluateToolCapabilities } from "../../../src/mcp/capabilities.ts";
 import { listResources, listResourceTemplates } from "../../../src/mcp/resources.ts";
@@ -67,7 +67,7 @@ const AGENT_TEMPLATE_GLOBS: ReadonlyArray<readonly [string, RegExp]> = [
 ];
 
 /** Modules outside `hooks/` whose strings a hook injects verbatim. */
-const HOOK_TEMPLATE_MODULES = [join("src", "core", "brain", "active-budget.ts")];
+const HOOK_TEMPLATE_MODULES = [join("src", "core", "rules", "active-budget.ts")];
 
 interface Hit {
   /** Where: a repo-relative file, `instructions:<scope>`, `tool:<name>` or `resource:<uri>`. */

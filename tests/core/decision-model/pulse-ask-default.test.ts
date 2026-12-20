@@ -20,7 +20,7 @@ import * as thresholds from "../../../src/core/decision-model/thresholds.ts";
 import { askVerdictConfig } from "../../../src/core/pulse/ask-verdict.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const KEY_VAR = "O2B_TEST_PULSE_ASK_DEFAULT_KEY";
 const WITH_KEY = { [KEY_VAR]: FAKE_DECISION_KEY } as NodeJS.ProcessEnv;

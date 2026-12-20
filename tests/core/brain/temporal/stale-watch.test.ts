@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 import { buildTimelineIndex } from "../../../../src/core/brain/temporal/build-index.ts";
 import { findStaleEntries } from "../../../../src/core/brain/temporal/stale-watch.ts";
-import { BRAIN_TEMPORAL_DEFAULTS } from "../../../../src/core/brain/policy.ts";
+import { BRAIN_TEMPORAL_DEFAULTS } from "../../../../src/core/brain/policy/config-exports.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { tempDirs } from "../../../helpers/temp-dir.ts";
 

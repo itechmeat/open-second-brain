@@ -26,12 +26,12 @@ import {
   type SweptPath,
 } from "../../integrity/index.ts";
 
-import { memoryFromStore, storeRecordPages, UNSTAGED_STATES } from "../memory-pages.ts";
-import { storeRetiredRecords } from "../memory-page-records.ts";
+import { memoryFromStore, storeRecordPages, UNSTAGED_STATES } from "../../rules/memory-pages.ts";
+import { storeRetiredRecords } from "../../rules/memory-page-records.ts";
 import { storeLogDays } from "../log-days.ts";
 import { listLogDates, readLogDay } from "../log-jsonl.ts";
 import { brainDirs } from "../paths.ts";
-import { parseRetired } from "../preference.ts";
+import { parseRetired } from "../../rules/preference.ts";
 
 export interface RetiredRecord {
   readonly path: string;

@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { boardProjectKey, sameProject } from "../../../src/core/board/project.ts";
-import { scopedRuleKey } from "../../../src/core/brain/scoped-rule-key.ts";
+import { scopedRuleKey } from "../../../src/core/rules/scoped-rule-key.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 
@@ -66,6 +66,6 @@ describe("project module imports", () => {
     ].map((match) => match[1]!);
     expect(specifiers.length).toBeGreaterThan(0);
     expect(specifiers.filter((spec) => spec.includes("topics/"))).toEqual([]);
-    expect(specifiers).toContain("../brain/scoped-rule-key.ts");
+    expect(specifiers).toContain("../rules/scoped-rule-key.ts");
   });
 });

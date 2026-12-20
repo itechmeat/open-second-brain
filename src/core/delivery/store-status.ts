@@ -24,7 +24,7 @@
  */
 
 import { readStoreIndexSummary } from "../search/brain-store/index-summary.ts";
-import { resolveSearchConfig } from "../search/index.ts";
+import { resolveSearchConfig } from "../search/search-config.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { isDualWriteEnabled } from "../store/dual-write.ts";
 import { migrationAvailability } from "../store/migration-availability.ts";

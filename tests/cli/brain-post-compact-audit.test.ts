@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { writePinnedContext, readPinnedContext } from "../../src/core/brain/pinned.ts";
+import { writePinnedContext, readPinnedContext } from "../../src/core/delivery/pinned.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

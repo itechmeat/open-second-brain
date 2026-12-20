@@ -46,7 +46,7 @@
  *     `LANE_TASK`, so a fifth task is added in one place or not at all.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -58,14 +58,14 @@ import {
   LANE_TASKS,
   MAINTENANCE_BUSY_MINUTES_MAX,
   MAINTENANCE_BUSY_THRESHOLD_MAX,
-} from "../../src/core/brain/maintenance/lane.ts";
-import { MAINTENANCE_JOURNAL_CAP } from "../../src/core/brain/maintenance/journal.ts";
+} from "../../src/core/upkeep/maintenance/lane.ts";
+import { MAINTENANCE_JOURNAL_CAP } from "../../src/core/upkeep/maintenance/journal.ts";
 import {
   CUSTOM_TASK_MAX,
   CUSTOM_TASKS_OFF_NOTICE,
-} from "../../src/core/brain/maintenance/custom-tasks.ts";
-import { isOperation } from "../../src/core/brain/safeguard.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
+} from "../../src/core/upkeep/maintenance/custom-tasks.ts";
+import { isOperation } from "../../src/core/brain/policy/safeguard.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import { writeFrontmatterAtomic } from "../../src/core/vault.ts";
 import { ADMIN_TOOLS } from "../../src/mcp/brain/admin-tools.ts";
 // Measured caps on the tool's text: the registry keeps every description

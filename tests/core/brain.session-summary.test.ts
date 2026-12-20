@@ -20,8 +20,8 @@ import {
 import {
   listContinuityRecords,
   appendContinuityRecord,
-} from "../../src/core/brain/continuity/store.ts";
-import type { ContinuityRecord } from "../../src/core/brain/continuity/types.ts";
+} from "../../src/core/audit/continuity/store.ts";
+import type { ContinuityRecord } from "../../src/core/audit/continuity/types.ts";
 
 let vault: string;
 

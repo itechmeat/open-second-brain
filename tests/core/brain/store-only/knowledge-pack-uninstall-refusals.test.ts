@@ -10,7 +10,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * - A stamped preference the removal refused (a symlink leaving the vault)
  *   was still listed as deleted and counted in the audit record.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import {
   existsSync,
@@ -33,7 +33,7 @@ import {
   uninstallKnowledgePack,
 } from "../../../../src/core/brain/portability/knowledge-pack.ts";
 import { writeOkfBundle } from "../../../../src/core/brain/portability/okf.ts";
-import { loadPreference, writePreference } from "../../../../src/core/brain/preference.ts";
+import { loadPreference, writePreference } from "../../../../src/core/rules/preference.ts";
 import { StoreOnlyUndeterminedError } from "../../../../src/core/store/store-only.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";

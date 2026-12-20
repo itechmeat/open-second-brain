@@ -14,16 +14,16 @@ import {
   readDreamTriggerRecord,
   writeDreamTriggerRecord,
   type DreamTriggerRecord,
-} from "../../../../src/core/brain/dream-trigger/record.ts";
-import { recordDreamOutcome } from "../../../../src/core/brain/dream-trigger/outcome.ts";
-import { DREAM_COVERAGE_KIND } from "../../../../src/core/brain/dream-replay/records.ts";
+} from "../../../../src/core/dream/trigger/record.ts";
+import { recordDreamOutcome } from "../../../../src/core/dream/trigger/outcome.ts";
+import { DREAM_COVERAGE_KIND } from "../../../../src/core/dream/replay/records.ts";
 import * as o2bCommand from "../../../../src/core/maintenance/o2b-command.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { agentFixture } from "../dream-agent/fixture.ts";
 import { makeTriggerFixture, type TriggerFixture } from "./fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 
 const NOW = Date.parse("2026-11-20T09:00:00.000Z");
 const TODAY = "2026-11-20";

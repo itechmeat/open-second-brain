@@ -7,7 +7,7 @@
  */
 
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 
 /** Owner protection and the platform directories, as entry code supplies them. */

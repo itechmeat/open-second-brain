@@ -18,12 +18,12 @@ import { defaultConfigPath } from "../../core/config.ts";
  * `o2b brain dream` is unchanged; this group holds the role's own verbs.
  */
 
-import { forgetDreamOwnerCheck } from "../../core/brain/dream-trigger/forget.ts";
+import { forgetDreamOwnerCheck } from "../../core/dream/trigger/forget.ts";
 import {
   describeReplayStatus,
   replayStatus,
   replayStatusJson,
-} from "../../core/brain/dream-replay/status-view.ts";
+} from "../../core/dream/replay/status-view.ts";
 import { cmdAgent, DREAM_AGENT_USAGE } from "./agent.ts";
 import { cmdRun, DREAM_RUN_USAGE } from "./run.ts";
 import { cmdStatus, DREAM_STATUS_USAGE } from "./status.ts";
@@ -32,14 +32,14 @@ import {
   releaseDreamOwner,
   takeDreamOwner,
   type DreamOwnerTakeResult,
-} from "../../core/brain/dream-owner/owner.ts";
-import { openDreamOwnerStore } from "../../core/brain/dream-owner/gate.ts";
+} from "../../core/dream/owner/owner.ts";
+import { openDreamOwnerStore } from "../../core/dream/owner/gate.ts";
 import {
   configuredAgentName,
   describeDreamOwnerStatus,
   dreamOwnerStatus,
   type DreamOwnerStatus,
-} from "../../core/brain/dream-owner/status.ts";
+} from "../../core/dream/owner/status.ts";
 import { StoreOpenError } from "../../core/store/store-open.ts";
 import { isLockContention } from "../../core/store/local-lock.ts";
 import { CliError, parseFlags } from "../argparse.ts";
@@ -52,9 +52,9 @@ import {
   queueStatus,
   queueSummaryJson,
   waitingByOperation,
-} from "../../core/brain/dream-queue/status-view.ts";
+} from "../../core/dream/queue/status-view.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
 const USAGE = [
   "usage: o2b dream owner [--vault <path>] [--config <file>] [--json]",

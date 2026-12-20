@@ -34,11 +34,11 @@ import {
   BELIEF_VECTORS_BACKFILL_COMMAND,
   ContextPackSemanticRelevanceMissingError,
   packContext,
-} from "../../../src/core/brain/context-pack.ts";
-import { listContextReceipts } from "../../../src/core/brain/context-receipts.ts";
+} from "../../../src/core/delivery/context-pack.ts";
+import { listContextReceipts } from "../../../src/core/audit/context-receipts.ts";
 import { SearchError } from "../../../src/core/search/search-error.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 

@@ -16,7 +16,7 @@
  * holds. State checks are cheap reads and also handle interrupted
  * migrations and downgrades correctly.
  */
-import { maintainDreamOwner } from "../brain/dream-owner/gate.ts";
+import { maintainDreamOwner } from "../dream/owner/gate.ts";
 import { repairsAtStart } from "../repairs/start.ts";
 import { isPathInsideResolved } from "../store/store-paths.ts";
 import { existsSync, mkdirSync } from "node:fs";
@@ -37,7 +37,7 @@ import {
   spawnSelfDetachedChild,
 } from "./o2b-command.ts";
 import { brainConfigPath } from "../brain/paths.ts";
-import { resolveSearchConfig } from "../search/index.ts";
+import { resolveSearchConfig } from "../search/search-config.ts";
 import { healIndex, owesRepairBeyondUpgrade, planIndexRepair } from "../search/self-heal.ts";
 import { LAST_INDEXED_AT_STATE_KEY } from "../search/store/state.ts";
 import { maybeFreshenIndex, type FreshenDecision } from "../search/freshen.ts";

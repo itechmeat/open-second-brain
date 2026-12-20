@@ -29,24 +29,27 @@ import {
   requireMechanicalRepair,
   requireRepairCapability,
 } from "../../../src/core/brain/applier-capability.ts";
-import { REPAIR_FIXER_CODES, applyRepair } from "../../../src/core/brain/diagnostics.ts";
+import { REPAIR_FIXER_CODES, applyRepair } from "../../../src/core/brain/doctor/repair.ts";
 import { REPAIR_CODE } from "../../../src/core/brain/policy/signals/codes.ts";
 import { PRIVACY_MARKER_UNSTAMPED_CODE } from "../../../src/core/brain/doctor/privacy-marker-check.ts";
 import { LINT_CONSOLIDATE_KIND } from "../../../src/core/brain/policy/signals/lint-kinds.ts";
-import { applyHygienePlan } from "../../../src/core/brain/hygiene/apply.ts";
+import { applyHygienePlan } from "../../../src/core/upkeep/hygiene/apply.ts";
 import {
   UNATTENDED_EXCLUDED_ACTIONS,
   buildHygienePlan,
-} from "../../../src/core/brain/hygiene/plan.ts";
+} from "../../../src/core/upkeep/hygiene/plan.ts";
 import {
   HYGIENE_PROPOSED_ACTIONS,
   type HygieneFinding,
   type HygieneProposedAction,
   type HygieneScanReport,
-} from "../../../src/core/brain/hygiene/types.ts";
-import { applyRemediation, planRemediation } from "../../../src/core/brain/health/remediation.ts";
+} from "../../../src/core/upkeep/hygiene/types.ts";
+import {
+  applyRemediation,
+  planRemediation,
+} from "../../../src/core/brain/doctor/health/remediation.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import {
   VaultIdentityMismatchError,
   assertVaultIdentityForWrite,
@@ -55,7 +58,7 @@ import {
   writeVaultIdentity,
 } from "../../../src/core/brain/vault-identity.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 

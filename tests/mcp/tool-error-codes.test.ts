@@ -13,30 +13,33 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { Mock } from "bun:test";
 
-import { BrainPreferenceNotFoundError } from "../../src/core/brain/apply-evidence.ts";
+import { BrainPreferenceNotFoundError } from "../../src/core/rules/apply-evidence.ts";
 import { CountGuardError } from "../../src/core/brain/count-guard.ts";
 import {
   ExpirationTargetNotFoundError,
   ExpirationValueError,
   InvalidExpirationTargetError,
-} from "../../src/core/brain/expiration-set.ts";
+} from "../../src/core/rules/expiration-set.ts";
 import {
   QUOTE_CHECK_OUTCOME,
   QUOTE_UNVERIFIED_CODE,
   QuoteCheckError,
-} from "../../src/core/brain/distill/quote-verdict.ts";
+} from "../../src/core/sources/distill/quote-verdict.ts";
 import { BrainParseError } from "../../src/core/brain/parse-error.ts";
-import { BrainStatusFolderMismatchError } from "../../src/core/brain/preference.ts";
-import { PinnedBatchError } from "../../src/core/brain/pinned.ts";
+import { BrainStatusFolderMismatchError } from "../../src/core/rules/preference.ts";
+import { PinnedBatchError } from "../../src/core/delivery/pinned.ts";
 import { BrainConfigError } from "../../src/core/brain/policy/errors.ts";
 import { SHAPE_VIOLATION_CODES } from "../../src/core/brain/response-shape.ts";
 import { SEMANTIC_VIOLATION_CODES } from "../../src/core/brain/response-checks.ts";
-import { SafeguardAbortError, SafeguardTimeoutError } from "../../src/core/brain/safeguard.ts";
-import { STORAGE_ERROR_CODES } from "../../src/core/brain/storage/capacity-error.ts";
-import { WriteBatchError } from "../../src/core/brain/write-batch.ts";
+import {
+  SafeguardAbortError,
+  SafeguardTimeoutError,
+} from "../../src/core/brain/policy/safeguard.ts";
+import { STORAGE_ERROR_CODES } from "../../src/core/upkeep/storage/capacity-error.ts";
+import { WriteBatchError } from "../../src/core/brain/notes/write-batch.ts";
 import { ConfigReadError } from "../../src/core/config.ts";
 import { SEARCH_ERROR_CODES, SearchError } from "../../src/core/search/search-error.ts";
-import { WRITE_BINDING_REFUSED_CODE } from "../../src/core/write-binding/index.ts";
+import { WRITE_BINDING_REFUSED_CODE } from "../../src/core/brain/policy/write-binding/index.ts";
 import {
   VAULT_ADAPTER_REQUIRED_CODE,
   VAULT_BINDING_MISMATCH_CODE,
@@ -47,7 +50,7 @@ import {
 import {
   PENDING_STAGE_CONFLICT_CODE,
   WRITE_REFUSAL_CODES,
-} from "../../src/core/brain/pending/pending-lanes.ts";
+} from "../../src/core/brain/notes/pending/pending-lanes.ts";
 import {
   MIGRATION_IN_PROGRESS_REFUSAL,
   VAULT_FROZEN_REFUSAL,

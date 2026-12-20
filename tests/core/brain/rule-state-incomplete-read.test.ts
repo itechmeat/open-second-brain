@@ -16,8 +16,8 @@ import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { preferencePath } from "../../../src/core/brain/paths.ts";
-import { moveToRetired } from "../../../src/core/brain/preference.ts";
-import { withRuleState } from "../../../src/core/brain/rule-state-place.ts";
+import { moveToRetired } from "../../../src/core/rules/preference.ts";
+import { withRuleState } from "../../../src/core/rules/rule-state-place.ts";
 import { REPAIR_RULES } from "../../../src/core/repairs/registry.ts";
 import { runRepairs } from "../../../src/core/repairs/runner.ts";
 import { RULE_STATES_FOLLOW_RULES_RULE } from "../../../src/core/repairs/rules/rule-states-follow-rules.ts";

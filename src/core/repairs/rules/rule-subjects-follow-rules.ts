@@ -67,8 +67,8 @@ import {
   movedAuthority,
   RULE_QUARANTINE_KIND,
   RULE_SUBJECT_KIND,
-} from "../../brain/rule-subject.ts";
-import { subjectPlacement } from "../../brain/rule-subject-place.ts";
+} from "../../rules/rule-subject.ts";
+import { subjectPlacement } from "../../rules/rule-subject-place.ts";
 import {
   PRODUCT_AUTHORITY,
   repairKey,

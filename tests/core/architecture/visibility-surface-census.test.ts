@@ -206,12 +206,12 @@ const NOTE_CONTENT_PRODUCERS: ReadonlyArray<ProducerRule> = Object.freeze([
   { specifierIncludes: "/hygiene/scan.ts", identifiers: ["runHygieneScan"] },
   { specifierIncludes: "/skill-page-drafts.ts", identifiers: ["planSkillPageDrafts"] },
   { specifierIncludes: "/search/search.ts", identifiers: ["search"] },
-  { specifierIncludes: "/search/index.ts", identifiers: ["search", "expandHit"] },
+  { specifierIncludes: "/search/search-config.ts", identifiers: ["search", "expandHit"] },
   { specifierIncludes: "/search/cards.ts", identifiers: ["expandHit"] },
   { specifierIncludes: "/search/store.ts", identifiers: ["Store"] },
-  { specifierIncludes: "/brain/file-recall.ts", identifiers: ["fileContextRecall"] },
-  { specifierIncludes: "/brain/context-pack.ts", identifiers: ["packContext"] },
-  { specifierIncludes: "/brain/backlinks.ts", identifiers: ["buildBacklinkIndex"] },
+  { specifierIncludes: "/search/file-recall.ts", identifiers: ["fileContextRecall"] },
+  { specifierIncludes: "/delivery/context-pack.ts", identifiers: ["packContext"] },
+  { specifierIncludes: "/brain/link-graph/backlinks.ts", identifiers: ["buildBacklinkIndex"] },
   {
     specifierIncludes: "/brain/link-graph/unlinked-mentions.ts",
     identifiers: ["findUnlinkedMentions"],
@@ -226,8 +226,8 @@ const NOTE_CONTENT_PRODUCERS: ReadonlyArray<ProducerRule> = Object.freeze([
     identifiers: ["buildConceptCluster"],
   },
   { specifierIncludes: "/brain/portability/sources.ts", identifiers: ["aggregateSources"] },
-  { specifierIncludes: "/brain/query.ts", identifiers: ["queryByPreference", "queryByRuleTopic"] },
-  { specifierIncludes: "/brain/pref-audit.ts", identifiers: ["readPrefAudit"] },
+  { specifierIncludes: "/search/query.ts", identifiers: ["queryByPreference", "queryByRuleTopic"] },
+  { specifierIncludes: "/rules/pref-audit.ts", identifiers: ["readPrefAudit"] },
   {
     specifierIncludes: "/brain/link-graph/bridge-discovery.ts",
     identifiers: [
@@ -253,20 +253,20 @@ const NOTE_CONTENT_PRODUCERS: ReadonlyArray<ProducerRule> = Object.freeze([
   { specifierIncludes: "/brain/link-graph/moc-audit.ts", identifiers: ["auditMoc"] },
   // Record diagnostics: the doctor and the schema report name a Brain
   // record by path when it is malformed, so both hand paths to a caller.
-  { specifierIncludes: "/brain/doctor.ts", identifiers: ["runDoctor"] },
+  { specifierIncludes: "/brain/doctor/run.ts", identifiers: ["runDoctor"] },
   {
-    specifierIncludes: "/brain/schema-admin.ts",
+    specifierIncludes: "/claims/schema-admin.ts",
     identifiers: ["buildSchemaLint", "buildSchemaStats", "reviewSchemaOrphans"],
   },
-  { specifierIncludes: "/brain/dead-ends.ts", identifiers: ["listDeadEnds", "recordDeadEnd"] },
+  { specifierIncludes: "/claims/dead-ends.ts", identifiers: ["listDeadEnds", "recordDeadEnd"] },
   // The compiled digests: both render preference records by principle.
-  { specifierIncludes: "/brain/digest.ts", identifiers: ["renderDigest"] },
+  { specifierIncludes: "/delivery/digest.ts", identifiers: ["renderDigest"] },
   {
-    specifierIncludes: "/brain/lessons.ts",
+    specifierIncludes: "/rules/lessons.ts",
     identifiers: ["regenerateLessons", "renderLessonsForReader"],
   },
   {
-    specifierIncludes: "/brain/claim-graph.ts",
+    specifierIncludes: "/claims/claim-graph.ts",
     identifiers: [
       "currentTruth",
       "rebuildClaimGraph",
@@ -279,37 +279,37 @@ const NOTE_CONTENT_PRODUCERS: ReadonlyArray<ProducerRule> = Object.freeze([
   // Obligation pages are vault pages the today view already filtered by
   // reach while the tool that lists, shows and completes them did not.
   {
-    specifierIncludes: "/brain/obligations.ts",
+    specifierIncludes: "/commitments/obligations.ts",
     identifiers: ["listObligations", "showObligation"],
   },
   // Pledge pages are the one-off sibling of the obligations family: the
   // tool's list, show and add arms hand page text, titles and due dates
   // to a caller through the same primitives.
-  { specifierIncludes: "/brain/pledges.ts", identifiers: ["listPledges", "showPledge"] },
+  { specifierIncludes: "/commitments/pledges.ts", identifiers: ["listPledges", "showPledge"] },
   // The trigger scan folds semantic health and the retention review into
   // queued triggers that name the records they fired on.
-  { specifierIncludes: "/brain/triggers/scan.ts", identifiers: ["scanTriggers"] },
+  { specifierIncludes: "/commitments/triggers/scan.ts", identifiers: ["scanTriggers"] },
   // The lifecycle review readers name preferences and signals by id and
   // vault-relative path.
   { specifierIncludes: "/brain/temporal/stale-watch.ts", identifiers: ["findStaleEntries"] },
   { specifierIncludes: "/brain/review-candidates.ts", identifiers: ["buildReviewCandidates"] },
-  { specifierIncludes: "/brain/retention.ts", identifiers: ["buildRetentionReview"] },
+  { specifierIncludes: "/rules/retention.ts", identifiers: ["buildRetentionReview"] },
   // A tension page quotes the two notes it pairs, the lifecycle writes
   // and the expiration writer resolve a page or record by path or id and
   // answer with it, and the curator rows name pages by path.
   {
-    specifierIncludes: "/brain/tensions.ts",
+    specifierIncludes: "/claims/tensions.ts",
     identifiers: ["detectTensionsInVault", "listTensions", "showTension"],
   },
   {
-    specifierIncludes: "/brain/lifecycle/tombstone.ts",
+    specifierIncludes: "/rules/lifecycle/tombstone.ts",
     identifiers: ["tombstone", "supersede", "buildChainLookup", "resolveChainTipInVault"],
   },
-  { specifierIncludes: "/brain/lifecycle/temporal-replace.ts", identifiers: ["temporalReplace"] },
-  { specifierIncludes: "/brain/lifecycle/curator.ts", identifiers: ["curatorSlices"] },
-  { specifierIncludes: "/brain/expiration-set.ts", identifiers: ["setExpiration"] },
+  { specifierIncludes: "/rules/lifecycle/temporal-replace.ts", identifiers: ["temporalReplace"] },
+  { specifierIncludes: "/rules/lifecycle/curator.ts", identifiers: ["curatorSlices"] },
+  { specifierIncludes: "/rules/expiration-set.ts", identifiers: ["setExpiration"] },
   {
-    specifierIncludes: "/brain/truth/",
+    specifierIncludes: "/claims/truth/",
     identifiers: [
       "computeTruthStateWithConflicts",
       "aggregateQuantities",
@@ -325,7 +325,7 @@ const NOTE_CONTENT_PRODUCERS: ReadonlyArray<ProducerRule> = Object.freeze([
     ],
   },
   {
-    specifierIncludes: "/brain/decisions/record.ts",
+    specifierIncludes: "/commitments/decisions/record.ts",
     identifiers: [
       "showDecision",
       "listDecisions",
@@ -336,25 +336,25 @@ const NOTE_CONTENT_PRODUCERS: ReadonlyArray<ProducerRule> = Object.freeze([
       "updateRating",
     ],
   },
-  { specifierIncludes: "/brain/decisions/recall.ts", identifiers: ["recallRatedDecisions"] },
+  { specifierIncludes: "/commitments/decisions/recall.ts", identifiers: ["recallRatedDecisions"] },
   {
-    specifierIncludes: "/brain/decisions/receipts.ts",
+    specifierIncludes: "/commitments/decisions/receipts.ts",
     identifiers: ["queryDecisionChangeHistory"],
   },
-  { specifierIncludes: "/brain/labels.ts", identifiers: ["assignNoteLabel", "removeNoteLabel"] },
+  { specifierIncludes: "/claims/labels.ts", identifiers: ["assignNoteLabel", "removeNoteLabel"] },
   {
     specifierIncludes: "/brain/notes/scaffold-stub.ts",
     identifiers: ["scaffoldStub", "listDanglingTargets"],
   },
-  { specifierIncludes: "/brain/design-note.ts", identifiers: ["designNoteGrounding"] },
-  { specifierIncludes: "/brain/apply-evidence.ts", identifiers: ["appendApplyEvidence"] },
+  { specifierIncludes: "/claims/design-note.ts", identifiers: ["designNoteGrounding"] },
+  { specifierIncludes: "/rules/apply-evidence.ts", identifiers: ["appendApplyEvidence"] },
   {
-    specifierIncludes: "/brain/write-advisory.ts",
+    specifierIncludes: "/brain/notes/write-advisory.ts",
     identifiers: ["adviseIncomingFeedback", "adviseUnroutableCapture"],
   },
-  { specifierIncludes: "/brain/derived-fact.ts", identifiers: ["deriveFact"] },
+  { specifierIncludes: "/claims/derived-fact.ts", identifiers: ["deriveFact"] },
   {
-    specifierIncludes: "/brain/anticipatory-cache.ts",
+    specifierIncludes: "/delivery/anticipatory-cache.ts",
     identifiers: ["readAnticipatoryContext", "buildReaderAnticipatoryContext"],
   },
   { specifierIncludes: "/brain/diarization.ts", identifiers: ["diarize"] },
@@ -362,7 +362,7 @@ const NOTE_CONTENT_PRODUCERS: ReadonlyArray<ProducerRule> = Object.freeze([
   // The write-receipt lint names a near-duplicate sibling page by path and
   // counts the siblings it skipped, so every note-write tool that returns
   // through the shared receipt envelope hands paths to its caller.
-  { specifierIncludes: "/brain/page-lint.ts", identifiers: ["lintWrittenPages"] },
+  { specifierIncludes: "/upkeep/page-lint.ts", identifiers: ["lintWrittenPages"] },
   { specifierIncludes: "/notes-tools.ts", identifiers: ["noteWriteResult"] },
 ]);
 

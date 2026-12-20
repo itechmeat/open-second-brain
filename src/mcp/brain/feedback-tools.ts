@@ -6,9 +6,9 @@
  * BRAIN_TOOLS surface.
  */
 
-import { DREAM_GATE_NAMES } from "../../core/brain/dream-gates.ts";
-import { DREAM_STEP_RUNNABLE } from "../../core/brain/dream-step.ts";
-import { EXPIRATION_CLEAR } from "../../core/brain/expiration-set.ts";
+import { DREAM_GATE_NAMES } from "../../core/dream/dream-gates.ts";
+import { DREAM_STEP_RUNNABLE } from "../../core/dream/dream-step.ts";
+import { EXPIRATION_CLEAR } from "../../core/rules/expiration-set.ts";
 import { PULSE_NOTICE_RULE } from "../../core/pulse/notice-rule.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { type ToolDefinition } from "../tool-contract.ts";

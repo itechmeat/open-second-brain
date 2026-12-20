@@ -9,8 +9,8 @@
 
 import { watch, type FSWatcher } from "node:fs";
 
-import { SafeguardAbortError } from "../../../core/brain/safeguard.ts";
-import { indexVault } from "../../../core/search/index.ts";
+import { SafeguardAbortError } from "../../../core/brain/policy/safeguard.ts";
+import { indexVault } from "../../../core/search/search-config.ts";
 import { IndexWatchPlanner } from "../../../core/search/index-watch.ts";
 import { IndexWatchRunner } from "../../../core/search/watch-runner.ts";
 import { canonicalNotePath } from "../../../core/path-safety.ts";

@@ -1,19 +1,16 @@
 import { defaultConfigPath } from "../../../src/core/config.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { readFileSync } from "node:fs";
 
 import { describe, expect, test } from "bun:test";
 
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { dream } from "../../helpers/dream.ts";
-import {
-  createWindowContext,
-  readWindowEvidence,
-} from "../../../src/core/brain/dream-replay/window.ts";
-import { collectEvidenceForSlug } from "../../../src/core/brain/evidence-read.ts";
-import { moveToRetired, writePreference } from "../../../src/core/brain/preference.ts";
+import { createWindowContext, readWindowEvidence } from "../../../src/core/dream/replay/window.ts";
+import { collectEvidenceForSlug } from "../../../src/core/rules/evidence-read.ts";
+import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
 import { preferencePath, retiredPath } from "../../../src/core/brain/paths.ts";
-import { scanBrain } from "../../../src/core/brain/dream-scan.ts";
+import { scanBrain } from "../../../src/core/dream/dream-scan.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { makeStoreEnv } from "../../core/store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";

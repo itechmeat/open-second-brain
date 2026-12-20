@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { produceWork } from "../../../src/core/brain/dream-queue/queue.ts";
+import { produceWork } from "../../../src/core/dream/queue/queue.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { readClock } from "../../../src/core/store/clock-store.ts";
 import { compareHlc, parseHlc } from "../../../src/core/store-engine/index.ts";

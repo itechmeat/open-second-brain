@@ -5,7 +5,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * unswitched machine writes beside the retired one), and a retire stays in
  * the partition the fold holds the preference in.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { join } from "node:path";
 
@@ -13,13 +13,16 @@ import {
   moveToRetired,
   storePreferenceMeta,
   writePreference,
-} from "../../../src/core/brain/preference.ts";
+} from "../../../src/core/rules/preference.ts";
 import {
   rewriteStorePreference,
   storePreferencePages,
-} from "../../../src/core/brain/preference-page-write.ts";
+} from "../../../src/core/rules/preference-page-write.ts";
 import { buildTimelineIndex } from "../../../src/core/brain/temporal/build-index.ts";
-import { reportMergeChain, setMergedInto } from "../../../src/core/brain/page-meta/page-id.ts";
+import {
+  reportMergeChain,
+  setMergedInto,
+} from "../../../src/core/brain/notes/page-meta/page-id.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { PREFERENCE_SET_KIND } from "../../../src/core/store/constants.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";

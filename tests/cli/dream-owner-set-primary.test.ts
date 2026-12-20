@@ -13,8 +13,8 @@ import {
   claimDreamOwner,
   readDreamOwner,
   takeDreamOwner,
-} from "../../src/core/brain/dream-owner/owner.ts";
-import * as ownerModule from "../../src/core/brain/dream-owner/owner.ts";
+} from "../../src/core/dream/owner/owner.ts";
+import * as ownerModule from "../../src/core/dream/owner/owner.ts";
 import { cmdBrainSetPrimary } from "../../src/cli/brain/verbs/set-primary.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { initStore } from "../../src/core/store/store-init.ts";

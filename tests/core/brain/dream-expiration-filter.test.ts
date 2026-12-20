@@ -18,16 +18,16 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * A lapsed signal must name neither.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { dream } from "../../helpers/dream.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { buildIntentReview } from "../../../src/core/brain/intent-review.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 
 const NOW = new Date("2026-06-05T12:00:00Z");

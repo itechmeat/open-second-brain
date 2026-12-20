@@ -13,7 +13,7 @@ import {
   resolveHookVault,
 } from "../../hooks/lib/hook-vault.ts";
 import { discoverConfig } from "../../src/core/config.ts";
-import { noVaultRoot } from "../../src/core/platform-dirs.ts";
+import { noVaultRoot } from "../../src/core/runtime/platform-dirs.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 
 let env: StoreEnv | null = null;

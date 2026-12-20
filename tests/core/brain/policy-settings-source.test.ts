@@ -5,7 +5,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * of the machine config over the defaults, on a store-only machine and
  * with no vault; the legacy file on an unswitched machine.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   appendFileSync,
@@ -18,7 +18,7 @@ import {
 import { join } from "node:path";
 
 import { DEFAULT_BRAIN_CONFIG } from "../../../src/core/brain/policy/defaults.ts";
-import { buildCaptureBoundary } from "../../../src/core/brain/capture-boundary.ts";
+import { buildCaptureBoundary } from "../../../src/core/rules/capture-boundary.ts";
 import {
   BrainConfigError,
   BrainSettingsUnreadableError,

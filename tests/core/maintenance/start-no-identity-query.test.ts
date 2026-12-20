@@ -16,9 +16,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { collectRuntimeNotices } from "../../../src/core/brain/runtime-notices.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
@@ -35,7 +35,7 @@ import { runAutoStoreMigration } from "../store-migration/fixtures/auto-worker.t
 import * as processIdentity from "../../../src/core/runtime/process-identity.ts";
 import * as o2bCommand from "../../../src/core/maintenance/o2b-command.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const DEVICE = "dev-a";
 const ENV_KEYS = [

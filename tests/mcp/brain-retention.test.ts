@@ -1,12 +1,12 @@
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { processedSignalPath, signalPath } from "../../src/core/brain/paths.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import { BRAIN_TOOLS } from "../../src/mcp/brain-tools.ts";
 
 let vault: string;

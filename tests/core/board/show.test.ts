@@ -10,7 +10,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { BOARD_NEEDS_PRIVATE } from "../../../src/core/board/constants.ts";
-import { publishBoardHtml } from "../../../src/core/board/html-state.ts";
+import { publishBoardHtml } from "../../../src/core/pages/html-state.ts";
 import { obsidianLink } from "../../../src/core/board/obsidian.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { BOARD_LOCAL_REACH_ONLY } from "../../../src/mcp/brain/board-tools.ts";

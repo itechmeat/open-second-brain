@@ -20,9 +20,9 @@ import type { EmbeddingProvider } from "../../../src/core/search/embeddings/cont
 import {
   detectDedup,
   detectSemanticDedup,
-} from "../../../src/core/brain/hygiene/detectors/dedup.ts";
+} from "../../../src/core/upkeep/hygiene/detectors/dedup.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 

@@ -22,11 +22,11 @@ import {
   readSkillAcceptJournals,
   writeSkillAcceptJournal,
   type SkillAcceptPhase,
-} from "../../src/core/brain/skill-accept-journal.ts";
+} from "../../src/core/surface/skill-accept-journal.ts";
 import {
   acceptSkillProposal,
   recoverSkillProposalAccepts,
-} from "../../src/core/brain/skill-proposals.ts";
+} from "../../src/core/surface/skill-proposals.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
 import { lanePageExists, writeLanePage } from "../../src/core/store/lane-pages.ts";

@@ -434,9 +434,9 @@ it. Every use goes through `runDecision` (`run.ts`), which owns the modes
 `decision-model` (`src/core/search/rerank/decision-model.ts`, which also
 carries the advisory `answerable` question), `skills`
 (`src/core/surface/skill-attach-decision.ts`), `extract_prefilter`
-(`src/core/brain/extract-signals-prefilter.ts`), `dedup` and `tension`
-(`pair-verdict.ts`), `labels` (`src/core/brain/label-suggest.ts`) and `recall_inject`
-(`src/core/brain/recall-inject-decision.ts`); each use's evaluation report
+(`src/core/rules/extract-signals-prefilter.ts`), `dedup` and `tension`
+(`pair-verdict.ts`), `labels` (`src/core/claims/label-suggest.ts`) and `recall_inject`
+(`src/core/delivery/recall-inject-decision.ts`); each use's evaluation report
 lives in `reports/` and is registered in `reports/index.ts`. See
 [`docs/decision-models.md`](decision-models.md).
 

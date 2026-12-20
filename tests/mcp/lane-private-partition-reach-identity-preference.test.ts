@@ -12,10 +12,10 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * the control.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { readStoreEntities } from "../../src/core/store/read/store-entities.ts";
 import { LANE_ENTRY_WITHHELD_MESSAGE } from "../../src/core/store/lane-reach-guard.ts";
 import { slugify } from "../../src/core/vault.ts";

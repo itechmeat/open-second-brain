@@ -8,17 +8,17 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * processed, only how review surfaces order them.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 
 import { buildReviewCandidates } from "../../../src/core/brain/review-candidates.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { scoreSignalNovelty } from "../../../src/core/brain/surprisal.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";

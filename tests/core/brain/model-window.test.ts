@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { presetForWindowTokens } from "../../../src/core/brain/context-presets.ts";
-import { CONTEXT_WINDOW_TOKENS_DEFAULT } from "../../../src/core/brain/policy.ts";
+import { presetForWindowTokens } from "../../../src/core/delivery/context-presets.ts";
+import { CONTEXT_WINDOW_TOKENS_DEFAULT } from "../../../src/core/brain/policy/config-exports.ts";
 import {
   DEFAULT_MODEL_CONTEXT_WINDOW_TOKENS,
   declaredModelContextWindowTokens,

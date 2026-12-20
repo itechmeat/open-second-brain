@@ -14,7 +14,7 @@ import { boardBlockOf, rawReadyCard, readyCards, runBoardHook } from "./fixtures
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { gitSandbox, type GitSandbox } from "../core/brain/git/fixtures/layouts.ts";
 import { setBrainSetting } from "../../src/core/brain/policy/settings-write.ts";
-import { listContextReceipts } from "../../src/core/brain/context-receipts.ts";
+import { listContextReceipts } from "../../src/core/audit/context-receipts.ts";
 import { ok } from "../core/board/fixtures/actions.ts";
 import { cards } from "../core/board/fixtures/capture.ts";
 import { card } from "../core/board/fixtures/projection.ts";

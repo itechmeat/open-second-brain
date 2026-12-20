@@ -10,9 +10,9 @@ import {
   type RecallInjectOptions,
   type RecallResultSet,
   type RecallRetriever,
-} from "../../../src/core/brain/recall-inject.ts";
-import { RECALL_CHANNEL } from "../../../src/core/brain/recall-telemetry.ts";
-import { UNTRUSTED_SOURCE_TAG } from "../../../src/core/brain/untrusted-source.ts";
+} from "../../../src/core/delivery/recall-inject.ts";
+import { RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
+import { UNTRUSTED_SOURCE_TAG } from "../../../src/core/brain/policy/untrusted-source.ts";
 import { computeSurfacingKey } from "../../../src/core/search/surfacing-key.ts";
 
 function candidate(overrides: Partial<RecallCandidate> = {}): RecallCandidate {

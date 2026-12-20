@@ -15,7 +15,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { SafeguardAbortError } from "../../../src/core/brain/safeguard.ts";
+import { SafeguardAbortError } from "../../../src/core/brain/policy/safeguard.ts";
 import { LOCAL_DEFAULT_DIMENSION } from "../../../src/core/search/embeddings/local-provider.ts";
 import { indexVault, reindexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";

@@ -10,7 +10,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-import { PULSE_WEB_SHELL_PATH } from "../../../src/core/pulse/web-page.ts";
+import { PULSE_WEB_SHELL_PATH } from "../../../src/core/pages/pulse/web-page.ts";
 import {
   FakeDocument,
   FakeElement,

@@ -32,7 +32,7 @@
  * unfenced, provided callers shape BEFORE results are built.
  */
 
-import { fenceUntrustedContent, neutralizeSingleLine } from "./untrusted-source.ts";
+import { fenceUntrustedContent, neutralizeSingleLine } from "./policy/untrusted-source.ts";
 
 /**
  * The closed treatment vocabulary. Two members because there are

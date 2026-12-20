@@ -20,7 +20,7 @@ import {
 import { Store } from "../../../src/core/search/store.ts";
 import { runFtsQueryDetailed } from "../../../src/core/search/fts.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { pauseStateDigest } from "../../../src/core/search/decider-step.ts";
 import { probeQueryCache } from "../../../src/core/search/pipeline/cache-slot.ts";
@@ -33,7 +33,7 @@ import type {
   StructuredRecallQueryDocument,
 } from "../../../src/core/search/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;

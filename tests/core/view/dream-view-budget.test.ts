@@ -4,7 +4,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * like the session-start hook: pages the budget does not reach are
  * deferred to the next pass, and the dream summary counts them.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";

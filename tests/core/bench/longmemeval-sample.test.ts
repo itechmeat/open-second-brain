@@ -14,7 +14,7 @@ import {
   isLongMemEvalAbstention,
   sampleLongMemEvalEntries,
   type LongMemEvalSampleEntry,
-} from "../../../src/core/bench/longmemeval-sample.ts";
+} from "../../../src/core/search/bench/longmemeval-sample.ts";
 
 /** A minimal entry shaped the way the sampler reads it. */
 function sampleEntry(qId: string, questionType: string): LongMemEvalSampleEntry {

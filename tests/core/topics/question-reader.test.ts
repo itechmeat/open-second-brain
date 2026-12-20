@@ -6,9 +6,9 @@
  */
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
-import * as foldModule from "../../../src/core/brain/dream-queue/fold.ts";
-import { dreamWorkReads } from "../../../src/core/brain/dream-queue/operations.ts";
-import * as queueModule from "../../../src/core/brain/dream-queue/queue.ts";
+import * as foldModule from "../../../src/core/dream/queue/fold.ts";
+import { dreamWorkReads } from "../../../src/core/dream/queue/operations.ts";
+import * as queueModule from "../../../src/core/dream/queue/queue.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import {
   closedProduceSpec,

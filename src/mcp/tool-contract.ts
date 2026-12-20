@@ -18,7 +18,7 @@ import type { OutputSchema } from "./output-contract.ts";
 import type { ArtifactStore } from "./artifact-store.ts";
 import type { ProgressSink } from "../core/brain/progress.ts";
 import type { ToolCeilingKind } from "../core/runtime/host-facts.ts";
-import type { HarnessId } from "../core/brain/scoped-rules.ts";
+import type { HarnessId } from "../core/rules/scoped-rules.ts";
 import type { OwnerProtection } from "../core/brain/secrets/owner-protection.ts";
 import type { ReindexStartInput } from "../core/search/types.ts";
 
@@ -377,7 +377,7 @@ export function reindexStartInput(): ReindexStartInput {
       return defaultConfigPath();
     },
     resolveChildConfig: async (request) => {
-      const { resolveSearchConfig } = await import("../core/search/index.ts");
+      const { resolveSearchConfig } = await import("../core/search/search-config.ts");
       return resolveSearchConfig({
         vault: request.vault,
         configPath: request.configPath,

@@ -41,7 +41,7 @@ import {
   type ClosingCase,
 } from "../tests/hooks/fixtures/pulse-ask-closings.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
 
 function option(name: string, fallback: string): string {
   const at = process.argv.indexOf(name);

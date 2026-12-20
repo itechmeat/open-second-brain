@@ -5,19 +5,19 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * are refused while windows are behind, through the core, the verb and
  * the MCP tool, and work as before with coverage at yesterday.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { DreamReplayBehindError } from "../../../../src/core/brain/dream-replay/behind.ts";
+import { DreamReplayBehindError } from "../../../../src/core/dream/replay/behind.ts";
 import {
   applyDreamBundle,
   retriageDreamBundle,
   stageDream,
   validateDreamBundle,
 } from "../../../helpers/dream-stage.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../../../src/core/serving/index.ts";

@@ -3,8 +3,8 @@
  * in a process of its own: what the write of another session looks like
  * to a read pass of the process that started this one.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
-import { appendApplyEvidence } from "../../../../src/core/brain/apply-evidence.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { appendApplyEvidence } from "../../../../src/core/rules/apply-evidence.ts";
 
 const vault = process.argv[2]!;
 const slug = process.argv[3] ?? "one";

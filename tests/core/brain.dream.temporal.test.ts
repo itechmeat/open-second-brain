@@ -7,17 +7,17 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * promote with no temporal fields (byte-identical to pre-suite).
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { dream } from "../helpers/dream.ts";
-import { parsePreference } from "../../src/core/brain/preference.ts";
+import { parsePreference } from "../../src/core/rules/preference.ts";
 import { preferencePath } from "../../src/core/brain/paths.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 
 let vault: string;

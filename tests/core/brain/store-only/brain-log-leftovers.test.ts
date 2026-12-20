@@ -9,19 +9,19 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * `reliability-audit` ledger, and the secrets themselves to device-local
  * state. Unswitched, the same calls keep their vault files.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 import { join, relative, isAbsolute } from "node:path";
 
 import { SECRET_CUSTODY_AUDIT_DIR } from "../../../../src/core/brain/audit-dirs.ts";
-import { compiledDigestPath } from "../../../../src/core/brain/compiled-digest-path.ts";
+import { compiledDigestPath } from "../../../../src/core/rules/compiled-digest-path.ts";
 import { dream } from "../../../helpers/dream.ts";
-import { workrunDir } from "../../../../src/core/brain/dream-workrun.ts";
+import { workrunDir } from "../../../../src/core/dream/dream-workrun.ts";
 import { dreamRunsDir } from "../../../../src/core/brain/paths.ts";
 import { machineStatePath } from "../../../../src/core/state/machine-state.ts";
 import { setSecret } from "../../../../src/core/brain/secrets/store.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { resetVaultIdentityPins } from "../../../../src/core/brain/vault-identity.ts";
 import {
   feedbackDir,

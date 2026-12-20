@@ -29,7 +29,7 @@ import * as walkerModule from "../../../src/core/search/walker.ts";
 import { withIndexStale } from "../../../src/core/search/pipeline/outcome.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let vault: string;

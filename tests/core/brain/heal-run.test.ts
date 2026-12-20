@@ -10,12 +10,12 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { runHealEnrichment } from "../../../src/core/brain/heal-run.ts";
+import { runHealEnrichment } from "../../../src/core/upkeep/heal-run.ts";
 import {
   createSafeguard,
   SafeguardTimeoutError,
   type Safeguard,
-} from "../../../src/core/brain/safeguard.ts";
+} from "../../../src/core/brain/policy/safeguard.ts";
 
 let vault: string;
 

@@ -25,7 +25,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import {
   buildPayloadInventory,
   collectPayloadGarbage,
-} from "../../../core/brain/payload-inventory.ts";
+} from "../../../core/upkeep/payload-inventory.ts";
 import {
   DEFAULT_PAYLOAD_PAGE_CHARS,
   PAYLOAD_GC_GRACE_MS,

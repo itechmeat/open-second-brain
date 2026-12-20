@@ -11,16 +11,16 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     the multi-runtime retry-after-crash case.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { writeSignal, type WriteSignalInput } from "../../../src/core/brain/signal.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { writeSignal, type WriteSignalInput } from "../../../src/core/rules/signal.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { IdempotencyPayloadMismatchError } from "../../../src/core/brain/idempotency-ledger.ts";
 

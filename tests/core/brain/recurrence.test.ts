@@ -8,7 +8,7 @@ import {
   getRecurrenceEntry,
   listRecurrenceEntries,
   purgeRecurrenceSource,
-} from "../../../src/core/brain/recurrence.ts";
+} from "../../../src/core/commitments/recurrence.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 
 let vault: string;

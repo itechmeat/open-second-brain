@@ -28,12 +28,12 @@ import {
   recordDecision,
   showDecision,
   updateRating,
-} from "../../../../src/core/brain/decisions/record.ts";
+} from "../../../../src/core/commitments/decisions/record.ts";
 import {
   openDecision,
   resolveOpenDecision,
-} from "../../../../src/core/brain/decisions/open-store.ts";
-import { listObligations } from "../../../../src/core/brain/obligations.ts";
+} from "../../../../src/core/commitments/decisions/open-store.ts";
+import { listObligations } from "../../../../src/core/commitments/obligations.ts";
 import { slugify, titleSlug } from "../../../../src/core/vault.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 

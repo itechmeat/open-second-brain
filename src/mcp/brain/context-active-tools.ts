@@ -7,7 +7,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * the public CONTEXT_TOOLS surface.
  */
 
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -23,18 +23,18 @@ import {
   renderStandingRules,
   renderStandingRulesFailure,
   type StandingRules,
-} from "../../core/brain/standing-rules.ts";
+} from "../../core/rules/standing-rules.ts";
 import {
   loadBrainConfig,
   resolveScopedRulesMaxChars,
   resolveStandingRulesMaxChars,
-} from "../../core/brain/policy.ts";
+} from "../../core/brain/policy/config-exports.ts";
 import {
   readScopedRules,
   SCOPED_RULES_HEADER,
   type ScopedRuleIdentity,
   type ScopedRules,
-} from "../../core/brain/scoped-rules.ts";
+} from "../../core/rules/scoped-rules.ts";
 import { projectKeyOf } from "../../core/brain/project-identity.ts";
 import { resolveHostScope, type HostDeviceInput } from "../../core/brain/scope-identity.ts";
 import { ConfigReadError, resolveDeviceId } from "../../core/config.ts";
@@ -44,20 +44,20 @@ import {
   readerNarrowsActive,
   renderActiveForReader,
   type RegenerateActiveResult,
-} from "../../core/brain/active.ts";
+} from "../../core/rules/active.ts";
 import {
   compiledDigestPath,
   digestsRenderedOnDemand,
-} from "../../core/brain/compiled-digest-path.ts";
-import { computeMaintenanceOverdueFlag } from "../../core/brain/status.ts";
+} from "../../core/rules/compiled-digest-path.ts";
+import { computeMaintenanceOverdueFlag } from "../../core/delivery/status.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { parseFrontmatter } from "../../core/vault.ts";
 import { readVaultInstructionFile } from "../../core/brain/vault-instruction-file.ts";
-import { readPinnedContext } from "../../core/brain/pinned.ts";
+import { readPinnedContext } from "../../core/delivery/pinned.ts";
 import { VaultUnexaminableError } from "../../core/vault-unexaminable.ts";
 import { pulseSessionBlock } from "../../core/pulse/session-block.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
-import { servedPulseWebAddress } from "../../core/pulse/watch-state.ts";
+import { servedPulseWebAddress } from "../../core/pages/pulse/watch-state.ts";
 import {
   contextReach,
   contextVault,

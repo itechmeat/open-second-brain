@@ -15,13 +15,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { discoverConfig } from "../../../../src/core/config.ts";
-import { assertDreamOwner } from "../../../../src/core/brain/dream-owner/gate.ts";
-import { claimDreamOwner } from "../../../../src/core/brain/dream-owner/owner.ts";
-import { DREAM_AUTO_ENV } from "../../../../src/core/brain/dream-trigger/constants.ts";
+import { assertDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
+import { claimDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
+import { DREAM_AUTO_ENV } from "../../../../src/core/dream/trigger/constants.ts";
 import {
   dreamTriggerRecordPath,
   readDreamTriggerRecord,
-} from "../../../../src/core/brain/dream-trigger/record.ts";
+} from "../../../../src/core/dream/trigger/record.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import {
   SETTING_SET_KIND,

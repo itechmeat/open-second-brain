@@ -19,14 +19,14 @@ import {
   continuityLogDir,
   continuityLogPath,
   listContinuityRecords,
-} from "../../../../src/core/brain/continuity/store.ts";
-import { metricsDir } from "../../../../src/core/brain/metrics.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+} from "../../../../src/core/audit/continuity/store.ts";
+import { metricsDir } from "../../../../src/core/audit/metrics.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { resetVaultIdentityPins } from "../../../../src/core/brain/vault-identity.ts";
 import {
   RECEIPT_MODES,
   RECEIPT_COMPACTION_OPERATION,
-} from "../../../../src/core/brain/receipts/types.ts";
+} from "../../../../src/core/audit/receipts/types.ts";
 import { RECEIPTS_USAGE } from "../../../../src/cli/brain/verbs/receipts.ts";
 import { RECEIPT_TOOLS } from "../../../../src/mcp/brain/receipt-tools.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";

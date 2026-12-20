@@ -9,7 +9,7 @@
  */
 
 import { TRANSPORT_REACH, type TransportReach } from "../../graph/transport-reach.ts";
-import { resolveSearchConfig } from "../index.ts";
+import { resolveSearchConfig } from "../search-config.ts";
 import { brainChanges, type BrainChanges } from "./changes.ts";
 import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";

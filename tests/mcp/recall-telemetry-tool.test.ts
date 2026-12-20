@@ -1,11 +1,11 @@
 import { defaultConfigPath } from "../../src/core/config.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendContinuityRecord } from "../../src/core/brain/continuity/store.ts";
+import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import {
   emitRecallTelemetry,
@@ -13,9 +13,9 @@ import {
   RECALL_CHANNELS,
   RECALL_TELEMETRY_MODES,
   RECALL_TELEMETRY_STATUSES,
-} from "../../src/core/brain/recall-telemetry.ts";
+} from "../../src/core/search/recall-telemetry.ts";
 import { recordHostMemoryWrite } from "../../src/core/brain/host-memory-write.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";

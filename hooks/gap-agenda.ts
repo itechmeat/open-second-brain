@@ -13,7 +13,7 @@
  */
 
 import { resolveGapLoopEnabled } from "../src/core/config.ts";
-import { renderGapAgenda } from "../src/core/brain/gaps/gap-loop.ts";
+import { renderGapAgenda } from "../src/core/search/gaps/gap-loop.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { isContextEventName } from "./lib/context-events.ts";

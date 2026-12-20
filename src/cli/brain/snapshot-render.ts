@@ -23,7 +23,7 @@ import {
   type BrainSnapshotListingError,
   type RestoreDerivedStoreResult,
   type SnapshotEntrySkip,
-} from "../../core/brain/snapshot.ts";
+} from "../../core/snapshots/snapshot.ts";
 
 /**
  * What both surfaces print where a value was never recorded. Shared so

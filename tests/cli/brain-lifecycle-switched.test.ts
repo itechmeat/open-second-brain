@@ -7,12 +7,12 @@
  * target the store does not hold. `o2b brain signal retire` says the
  * signal stays searchable and names the verb that forgets it.
  */
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { writeSignal } from "../../src/core/brain/signal.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import { readSignals } from "../../src/core/store/read/signals.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";

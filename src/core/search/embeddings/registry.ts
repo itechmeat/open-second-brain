@@ -17,7 +17,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { resolveMergedValue } from "../../secret-resolver.ts";
+import { resolveMergedValue } from "../../brain/secrets/secret-resolver.ts";
 import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
 import { SearchError } from "../types.ts";
 import { BRAIN_ROOT_REL } from "../../brain/path-constants.ts";

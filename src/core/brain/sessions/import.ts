@@ -64,12 +64,12 @@ import { delegatedAgentName } from "../../agent-identity.ts";
 import { readSkillOfferId, SKILL_OFFER_ID_KEY } from "../../surface/skill-offer.ts";
 import { checkpointingEnabled } from "../checkpoint-store.ts";
 import { computeDedupHash, type DedupIndexEntry } from "../dedup-hash.ts";
-import { loadDedupIndex } from "../dedup-telemetry.ts";
+import { loadDedupIndex } from "../../audit/dedup-telemetry.ts";
 import { censusSessionSignals, type ImportCensus } from "../import-census.ts";
-import { appendContinuityRecord } from "../continuity/store.ts";
-import { discoverMarkersDetailed, isFeedbackMarker } from "../inline.ts";
-import { FACT_ROUTE_HOST, writeSignal } from "../signal.ts";
-import { stampPromptDerivedLine } from "../provenance/content-class.ts";
+import { appendContinuityRecord } from "../../audit/continuity/store.ts";
+import { discoverMarkersDetailed, isFeedbackMarker } from "../notes/inline.ts";
+import { FACT_ROUTE_HOST, writeSignal } from "../../rules/signal.ts";
+import { stampPromptDerivedLine } from "../../sources/provenance/content-class.ts";
 import { importSessionRecall } from "../session-recall.ts";
 import { isoDateAt, isoSecondAt } from "../../paths/index.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../types.ts";
@@ -95,14 +95,14 @@ import {
   type SessionTurn,
 } from "./types.ts";
 import { validateBrainFeedbackInput } from "./validate-feedback.ts";
-import { buildCaptureBoundary, type SessionCaptureDecision } from "../capture-boundary.ts";
+import { buildCaptureBoundary, type SessionCaptureDecision } from "../../rules/capture-boundary.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
-import { emitIngestDedupReport } from "../dedup-telemetry.ts";
-import { extractFacts, routeExtractedFacts } from "../fact-extract.ts";
+import { emitIngestDedupReport } from "../../audit/dedup-telemetry.ts";
+import { extractFacts, routeExtractedFacts } from "../../claims/fact-extract.ts";
 import { mineAndRecordTurn } from "../link-graph/session-mining.ts";
-import { readLineageLedger } from "../lineage/ledger.ts";
-import { resolveSessionLineage } from "../lineage/resolve.ts";
-import type { SessionLineage } from "../lineage/types.ts";
+import { readLineageLedger } from "../../audit/lineage/ledger.ts";
+import { resolveSessionLineage } from "../../audit/lineage/resolve.ts";
+import type { SessionLineage } from "../../audit/lineage/types.ts";
 
 export interface ImportSessionOptions {
   /** Agent identity stamped on signals when the turn has no own agent. */

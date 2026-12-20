@@ -18,15 +18,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
-import { queryByRuleTopic } from "../../src/core/brain/query.ts";
-import { correct } from "../../src/core/brain/lifecycle/correction.ts";
-import { appendClaimEvent, readClaimEvents } from "../../src/core/brain/truth/store.ts";
-import { computeTruthStateWithConflicts } from "../../src/core/brain/truth/conflicts.ts";
+import { queryByRuleTopic } from "../../src/core/search/query.ts";
+import { correct } from "../../src/core/rules/lifecycle/correction.ts";
+import { appendClaimEvent, readClaimEvents } from "../../src/core/claims/truth/store.ts";
+import { computeTruthStateWithConflicts } from "../../src/core/claims/truth/conflicts.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { resolveDeviceId } from "../../src/core/config.ts";
-import { storeRecordPages } from "../../src/core/brain/memory-pages.ts";
+import { storeRecordPages } from "../../src/core/rules/memory-pages.ts";
 import { LIFECYCLE_HOST } from "../helpers/lifecycle-host.ts";
 
 // The store pages the claim graph is built from, as the command that

@@ -9,7 +9,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { listScanTargets } from "../../../src/core/hygiene/scan-repo.ts";
+import { listScanTargets } from "../../../src/core/install/hygiene/scan-repo.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 
 let root: string;

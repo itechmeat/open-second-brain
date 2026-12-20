@@ -46,12 +46,12 @@ import {
   validatedTuningMark,
   writeTuningMark,
 } from "../../../src/core/decision-model/eval/mark.ts";
-import type { PlatformDirsEnv } from "../../../src/core/platform-dirs.ts";
-import { decisionModelStateDir } from "../../../src/core/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { decisionModelStateDir } from "../../../src/core/runtime/platform-dirs.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
-import { recallInjectFilterOutcome } from "../../../src/core/brain/recall-inject.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { recallInjectFilterOutcome } from "../../../src/core/delivery/recall-inject.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
 const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });

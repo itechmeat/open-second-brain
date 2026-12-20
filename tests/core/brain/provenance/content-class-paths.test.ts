@@ -18,7 +18,7 @@
  */
 
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -30,14 +30,14 @@ import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../../src/core/brain/config-template.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { importSession } from "../../../../src/core/brain/sessions/import.ts";
-import { writeResearchReport } from "../../../../src/core/brain/research/research.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { writeResearchReport } from "../../../../src/core/sources/research/research.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { createNote } from "../../../../src/core/brain/notes/create-note.ts";
-import { ingestSource } from "../../../../src/core/brain/ingest/ingest.ts";
+import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";
 import {
   CONTENT_CLASS_FIELD,
   CONTENT_CLASS,
-} from "../../../../src/core/brain/provenance/content-class.ts";
+} from "../../../../src/core/sources/provenance/content-class.ts";
 import {
   clearOriginChannel,
   ORIGIN_CHANNEL,
@@ -210,7 +210,7 @@ describe("no writer input declares the class", () => {
     // letting an in-process caller assert its own class.
     const WRITER_INPUT_TYPES: ReadonlyArray<readonly [string, string]> = Object.freeze([
       ["src/core/brain/notes/create-note.ts", "CreateNoteInput"],
-      ["src/core/brain/research/research.ts", "ResearchReportInput"],
+      ["src/core/sources/research/research.ts", "ResearchReportInput"],
       ["src/core/brain/sessions/import.ts", "ImportSessionOptions"],
     ]);
     const offenders: string[] = [];

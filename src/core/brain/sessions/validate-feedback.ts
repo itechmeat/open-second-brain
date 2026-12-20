@@ -12,7 +12,7 @@
  * envelope (`MCPError` for MCP, soft warning for import).
  */
 
-import { assessRuleQuality } from "../trust/assess-rule-quality.ts";
+import { assessRuleQuality } from "../../rules/trust/assess-rule-quality.ts";
 import { BRAIN_SIGNAL_SIGN } from "../types.ts";
 
 export interface ValidatedFeedback {

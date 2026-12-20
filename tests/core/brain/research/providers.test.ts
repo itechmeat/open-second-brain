@@ -12,22 +12,22 @@ import {
   ExternalFetchError,
   type ExternalFetchResponse,
   type ExternalFetchTransport,
-} from "../../../../src/core/brain/research/external-fetch.ts";
+} from "../../../../src/core/sources/research/external-fetch.ts";
 import {
   createBraveProvider,
   BRAVE_PROVIDER_NAME,
-} from "../../../../src/core/brain/research/providers/brave.ts";
+} from "../../../../src/core/sources/research/providers/brave.ts";
 import {
   createTavilyProvider,
   TAVILY_PROVIDER_NAME,
-} from "../../../../src/core/brain/research/providers/tavily.ts";
+} from "../../../../src/core/sources/research/providers/tavily.ts";
 import {
   BRAVE_API_KEY_ENV,
   TAVILY_API_KEY_ENV,
   buildResearchPool,
   resolveResearchPoolEnv,
   runResearchPool,
-} from "../../../../src/core/brain/research/research.ts";
+} from "../../../../src/core/sources/research/research.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 
 function jsonResponse(status: number, payload: unknown): ExternalFetchResponse {

@@ -18,7 +18,7 @@ import {
   buildAliasIndex,
   listAliasClaims,
 } from "../../../../src/core/brain/link-graph/alias-index.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 
 let vault: string;
 

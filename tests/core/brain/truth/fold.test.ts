@@ -8,8 +8,8 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { computeTruthState, SLOT_HISTORY_CAP } from "../../../../src/core/brain/truth/fold.ts";
-import type { ClaimEvent } from "../../../../src/core/brain/truth/types.ts";
+import { computeTruthState, SLOT_HISTORY_CAP } from "../../../../src/core/claims/truth/fold.ts";
+import type { ClaimEvent } from "../../../../src/core/claims/truth/types.ts";
 
 function claim(over: Partial<ClaimEvent> = {}): ClaimEvent {
   return {

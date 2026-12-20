@@ -22,7 +22,7 @@ import { join } from "node:path";
 
 import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
-import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
+import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import {
   buildReachLogFixture,
   maskVolatile,
@@ -33,7 +33,7 @@ import {
   SHARED_SLUG,
 } from "../helpers/reach-log-fixture.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 /** Relative ages ("1h ago") and durations, which tick between the two builds. */
 const AGE_RE = /\b\d+(?:ms|s|m|h|d)\b/g;

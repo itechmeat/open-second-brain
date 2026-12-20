@@ -5,11 +5,11 @@
  * jobs and shell scripts that cannot reach the MCP surface.
  */
 
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import "../../../core/board/dream-operations.ts";
 import { recordOriginOf } from "../../../core/brain/record-origin.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
-import { appendBrainNote } from "../../../core/brain/note.ts";
+import { appendBrainNote } from "../../../core/brain/notes/note.ts";
 import {
   attachNoteToTopic,
   NoteTopicError,

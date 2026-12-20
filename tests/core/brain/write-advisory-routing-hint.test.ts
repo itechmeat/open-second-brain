@@ -10,18 +10,18 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * stays silent instead of printing empty prose.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { readAllLogEntries } from "../../../src/core/brain/query.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { readAllLogEntries } from "../../../src/core/search/query.ts";
 import { NEXT_COMMAND_KEY, resolveNextStep } from "../../../src/core/brain/next-step.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import {
   BRAIN_LOG_EVENT_KIND,
   BRAIN_PREFERENCE_STATUS,
@@ -33,7 +33,7 @@ import {
   CAPTURE_ROUTING_HINT_KEY,
   captureRoutingHintField,
   ROUTING_SIGNAL_FIELD,
-} from "../../../src/core/brain/write-advisory.ts";
+} from "../../../src/core/brain/notes/write-advisory.ts";
 
 let tmp: string;
 let vault: string;
@@ -212,7 +212,7 @@ describe("the extracted-fact path is untouched", () => {
     // advisory surface attaches to the operator-facing feedback path
     // only. Asserted structurally so a future import cannot break it.
     const source = readFileSync(
-      join(import.meta.dir, "..", "..", "..", "src", "core", "brain", "fact-extract.ts"),
+      join(import.meta.dir, "..", "..", "..", "src", "core", "claims", "fact-extract.ts"),
       "utf8",
     );
     expect(source).not.toContain("adviseUnroutableCapture");

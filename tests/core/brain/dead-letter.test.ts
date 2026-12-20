@@ -27,7 +27,7 @@
  *      version still refuses.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -44,8 +44,8 @@ import {
   recordDeadLetter,
   tryRecordDeadLetter,
   type DeadLetterEnvelopeIdentity,
-} from "../../../src/core/brain/dead-letter.ts";
-import { commitExtractedSignals } from "../../../src/core/brain/extract-signals.ts";
+} from "../../../src/core/rules/dead-letter.ts";
+import { commitExtractedSignals } from "../../../src/core/rules/extract-signals.ts";
 import { computeDedupHash } from "../../../src/core/brain/dedup-hash.ts";
 import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";
 import { DERIVED_STORE_DIR } from "../../../src/core/brain/path-constants.ts";

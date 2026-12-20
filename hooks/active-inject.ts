@@ -62,7 +62,7 @@ import { defaultConfigPath } from "../src/core/config.ts";
  * and `tests/hooks/active-inject.test.ts` asserts it.
  */
 
-import { resolveAnswerQuoteCheckModes } from "../src/core/brain/quote-check-modes.ts";
+import { resolveAnswerQuoteCheckModes } from "../src/core/runtime/quote-check-modes.ts";
 import { storeMigrationHost } from "../src/cli/store-migration-host.ts";
 import {
   resolveQuoteCheckEnabled,
@@ -73,12 +73,12 @@ import {
 import { keepCliLauncher } from "../src/cli/install-cli.ts";
 import { ensureVaultCurrent } from "../src/core/maintenance/ensure-current.ts";
 import { markRepairLinesTold, repairSessionLines } from "../src/core/repairs/summary.ts";
-import { pendingDreamDigest } from "../src/core/brain/digest-brief.ts";
+import { pendingDreamDigest } from "../src/core/delivery/digest-brief.ts";
 import { sessionBoardSource } from "../src/core/board/session-block.ts";
 import { TRANSPORT_REACH } from "../src/core/graph/transport-reach.ts";
 import { renderRuntimeNotices } from "../src/core/brain/runtime-notices.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
-import { loadInjectContextFailOpen } from "../src/core/brain/inject-failopen.ts";
+import { loadInjectContextFailOpen } from "../src/core/delivery/inject-failopen.ts";
 import { armProcessCeiling, decisionWaitMs, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { asHookPayload, readHookInput, type HookPayloadBase } from "./lib/stdin.ts";
@@ -126,17 +126,17 @@ import {
   writeOutdatedLineAlone,
 } from "./lib/outdated-session.ts";
 import { detectHookRuntime } from "./lib/detect.ts";
-import { splitRegroundParts } from "../src/core/brain/reground-parts.ts";
+import { splitRegroundParts } from "../src/core/delivery/reground-parts.ts";
 import { isContextEventName } from "./lib/context-events.ts";
-import { emitContextReceipt } from "../src/core/brain/context-receipts.ts";
+import { emitContextReceipt } from "../src/core/audit/context-receipts.ts";
 import { estimateTokens } from "../src/core/brain/text/tokenizer.ts";
-import type { InjectContextSource } from "../src/core/brain/inject-failopen.ts";
+import type { InjectContextSource } from "../src/core/delivery/inject-failopen.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { withWholeLogReadPass } from "../src/core/brain/log-days.ts";
 import { trustVerifiedPrefixes } from "../src/core/store/verified-prefixes.ts";
-import { dreamDayCheck } from "../src/core/brain/dream-trigger/check.ts";
+import { dreamDayCheck } from "../src/core/dream/trigger/check.ts";
 import { hostDetachedLauncher } from "../src/core/maintenance/detached-launcher.ts";
-import { DREAM_DAY_NOTICE_CODE } from "../src/core/brain/dream-trigger/constants.ts";
+import { DREAM_DAY_NOTICE_CODE } from "../src/core/dream/trigger/constants.ts";
 import {
   fitHostContext,
   HOST_CONTEXT_CEILING_CHARS,
@@ -148,14 +148,14 @@ import {
   type DigestCut,
   parseDigestCuts,
   renderDigestCutNote,
-} from "../src/core/agent-context/digest-cut-note.ts";
+} from "../src/core/delivery/agent-context/digest-cut-note.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
-import { readRuleSummary, ruleSessionLines } from "../src/core/brain/rule-subject-summary.ts";
+import { readRuleSummary, ruleSessionLines } from "../src/core/rules/rule-subject-summary.ts";
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
 import { deviceStateDirFor } from "../src/core/store/store-paths.ts";
 import { resolveAgentName } from "../src/core/config.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
 
 /** The session notices of the rule subjects; none on any failure. */
 function ruleSubjectNotices(
@@ -400,7 +400,7 @@ async function main(): Promise<void> {
     };
     const candidateDigestBlock = renderNotices(true);
     // The payload ends in one note for every lane the budgets cut
-    // (src/core/agent-context/digest-cut-note.ts). Its room comes off the
+    // (src/core/delivery/agent-context/digest-cut-note.ts). Its room comes off the
     // ceiling before any lane is sized, so the lanes fill what is left
     // with rules and the note never pushes the payload past the ceiling:
     // nothing is cut twice, and no lane spends room on a note of its own.

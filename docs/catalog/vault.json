@@ -41,7 +41,7 @@
       ],
       "code": [
         "src/core/brain/notes/create-note.ts",
-        "src/core/brain/write-batch.ts",
+        "src/core/brain/notes/write-batch.ts",
         "src/core/brain/notes/lifecycle.ts"
       ],
       "keywords": [
@@ -81,7 +81,7 @@
         "docs/cli-reference.md#agent-write-sessions-since-v0410",
         "docs/how-it-works.md#the-agent-write-contract-since-v0410"
       ],
-      "code": ["src/core/brain/write-session/"],
+      "code": ["src/core/brain/notes/write-session/"],
       "keywords": [
         "structured output validation",
         "self-correction loop",
@@ -167,7 +167,7 @@
         "docs/cli-reference.md#vault-scope",
         "docs/cli-reference.md#index-admission-joins-the-scope-walk-since-v1460"
       ],
-      "code": ["src/core/vault-scope/", "src/core/brain/portability/role-tokens.ts"],
+      "code": ["src/core/brain/policy/vault-scope/", "src/core/brain/portability/role-tokens.ts"],
       "keywords": [
         "ignore rules",
         "include paths",

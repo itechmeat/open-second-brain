@@ -17,7 +17,7 @@ import { BRAIN_PREFERENCE_STATUS, BRAIN_SIGNAL_SIGN } from "../../../../src/core
 import {
   reconcileSemanticHealth,
   type PreferenceForHealth,
-} from "../../../../src/core/brain/health/reconcile.ts";
+} from "../../../../src/core/brain/doctor/health/reconcile.ts";
 
 const NOW = new Date("2026-05-27T00:00:00Z");
 

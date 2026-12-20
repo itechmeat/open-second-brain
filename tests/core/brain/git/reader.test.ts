@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { repoKey } from "../../../../src/core/brain/git/identity.ts";
+import { repoKey } from "../../../../src/core/project-history/git/identity.ts";
 import {
   isFullSha,
   readCommits,
@@ -17,7 +17,7 @@ import {
   readTags,
   revListRange,
   shaExists,
-} from "../../../../src/core/brain/git/reader.ts";
+} from "../../../../src/core/project-history/git/reader.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { gitSandbox, REAL_GIT, srcModule, type GitSandbox } from "./fixtures/layouts.ts";
@@ -283,7 +283,7 @@ describe("readGitRepositoryLayout", () => {
       for (const dir of [sb.path("app"), sb.path("app-feature")]) {
         writeFileSync(count, "");
         const answer = sb.child(
-          `import { readGitRepositoryLayout } from ${srcModule("core/brain/git/reader.ts")};
+          `import { readGitRepositoryLayout } from ${srcModule("core/project-history/git/reader.ts")};
 console.log(JSON.stringify(readGitRepositoryLayout(${JSON.stringify(dir)})));`,
           fake,
         ) as { topLevel: string } | null;

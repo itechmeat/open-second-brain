@@ -10,9 +10,9 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
-import { commitSkillPageDraft } from "../../../src/core/brain/skill-page-drafts.ts";
-import { acceptSkillProposal } from "../../../src/core/brain/skill-proposals.ts";
+import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
+import { commitSkillPageDraft } from "../../../src/core/surface/skill-page-drafts.ts";
+import { acceptSkillProposal } from "../../../src/core/surface/skill-proposals.ts";
 import { machineStatePath } from "../../../src/core/state/machine-state.ts";
 import { laneVaultRoot } from "../../../src/core/store/lane-pages.ts";
 import { discoverSkills, skillRoots } from "../../../src/core/surface/skills.ts";

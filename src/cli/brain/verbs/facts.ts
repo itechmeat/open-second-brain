@@ -11,12 +11,12 @@
 
 import { readFileSync } from "node:fs";
 
-import { decomposeAtomicFacts } from "../../../core/brain/atomic-facts.ts";
-import { buildEntityIndex } from "../../../core/brain/entities/index-builder.ts";
-import { resolveEntityLexicon } from "../../../core/brain/entities/lexicon.ts";
+import { decomposeAtomicFacts } from "../../../core/claims/atomic-facts.ts";
+import { buildEntityIndex } from "../../../core/claims/entities/index-builder.ts";
+import { resolveEntityLexicon } from "../../../core/claims/entities/lexicon.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
-import { claimsFromAssertion } from "../../../core/brain/truth/ingest.ts";
-import { appendClaimEvent } from "../../../core/brain/truth/store.ts";
+import { claimsFromAssertion } from "../../../core/claims/truth/ingest.ts";
+import { appendClaimEvent } from "../../../core/claims/truth/store.ts";
 import { resolveDeviceId } from "../../../core/config.ts";
 import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
 

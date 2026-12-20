@@ -31,8 +31,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { extractTarArchive } from "../../../src/core/brain/tar-extract.ts";
-import { writeTarArchive } from "../../../src/core/brain/tar-writer.ts";
+import { extractTarArchive } from "../../../src/core/snapshots/tar-extract.ts";
+import { writeTarArchive } from "../../../src/core/snapshots/tar-writer.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import {
   caselessLetters,

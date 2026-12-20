@@ -120,24 +120,24 @@ const SCOPED_RE = /entityStatusInScope|ENTITY_STATUS_SCOPE|vaultPageInStatusScop
  * would be wrong, never because scoping it was inconvenient.
  */
 const UNSCOPED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
-  "src/core/brain/entities/label-hygiene.ts":
+  "src/core/claims/entities/label-hygiene.ts":
     "runs the label validator over every stored node (its own docblock says " +
     "'any status'), and the prune pass must see every survivor or it would " +
     "strand inbound edges pointing at a removed node.",
-  "src/core/brain/entities/locked-write.ts":
+  "src/core/claims/entities/locked-write.ts":
     "re-reads, under the page's lane lock, the one entity page the registry " +
     "already resolved for an overwrite in its own lane (`resolveWriteTarget`, " +
     "or the restore's own non-canonical lookup), to build the write from what " +
     "the page holds now. The status scope was applied by that resolution; a " +
     "second filter here would refuse a restore, which re-reads an archived page.",
-  "src/core/brain/entities/upsert-reach.ts":
+  "src/core/claims/entities/upsert-reach.ts":
     "the identity decision of an upsert below local reach, moved out of the " +
     "registry: it lists every record that claims the name, the identity key or " +
     "an alias whatever its status, since an archived or quarantined claimant " +
     "refuses the write or makes it ambiguous exactly as `upsertEntity` decides, " +
     "and resolves the write target through the registry's own " +
     "`resolveWriteTarget`, which applies the lane's status scope.",
-  "src/core/brain/intake/intake-reach.ts":
+  "src/core/sources/intake/intake-reach.ts":
     "the reach pre-check of an extraction intake: it reads the whole entity " +
     "index, every status, and resolves each entity and each relation endpoint " +
     "through the registry's own `resolveWriteTarget`, as the upsert and the " +
@@ -145,7 +145,7 @@ const UNSCOPED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "(an active record for a trusted write, a quarantined one for an untrusted " +
     "write); a status filter here would hide a quarantined target and judge a " +
     "create the write does not make.",
-  "src/core/brain/hygiene/members-at-reach.ts":
+  "src/core/upkeep/hygiene/members-at-reach.ts":
     "the member list of a hygiene action below local reach: a `supersede` " +
     "appends a claim that names its entity, so every entity record whose name or " +
     "alias is that entity is a member, whatever its status (an archived or " +
@@ -155,7 +155,7 @@ const UNSCOPED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "hands the whole index to `checkEntityContamination`, which applies the " +
     "shared predicate at its own boundary. A second filter here would be a " +
     "duplicate of that decision, not an independent one.",
-  "src/core/brain/merge.ts":
+  "src/core/rules/merge.ts":
     "hands the whole index to `guardEntityMerge`, which applies the shared " +
     "predicate at its own boundary. It is also in the census under rule 2, on " +
     "a PREFERENCE status comparison - see the docblock on why that branch errs " +
@@ -333,7 +333,7 @@ describe("entity read-path census", () => {
     // Rule 2 exists for modules handed entity-shaped records by a caller;
     // they never build an index and never call the registry.
     expect(exclusiveTo(rows, RULES.decidesOnStatus)).toContain(
-      "src/core/brain/truth/contamination.ts",
+      "src/core/claims/truth/contamination.ts",
     );
   });
 
@@ -342,7 +342,7 @@ describe("entity read-path census", () => {
     // status vocabulary, and it defines the list API rule 3 watches. If the
     // census could not see the module that OWNS the decision, it is
     // measuring the wrong tree and every verdict above is meaningless.
-    const registry = census().find((row) => row.path === "src/core/brain/entities/registry.ts");
+    const registry = census().find((row) => row.path === "src/core/claims/entities/registry.ts");
     expect(registry).toBeDefined();
     expect(registry!.buildsIndex).toBe(true);
     expect(registry!.decidesOnStatus).toBe(true);

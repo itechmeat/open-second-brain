@@ -13,7 +13,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
-import { pendingDreamDigest } from "../../../src/core/brain/digest-brief.ts";
+import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
 import {
   renderLogDayHeader,
   renderLogEntryBlock,

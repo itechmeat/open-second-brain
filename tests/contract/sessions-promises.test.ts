@@ -11,7 +11,7 @@
  * read-only on both trees: the vault folder and the state root of this
  * test run, which the preload (`tests/setup.ts`) sets.
  */
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { createHash } from "node:crypto";

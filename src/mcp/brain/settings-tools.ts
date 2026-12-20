@@ -16,7 +16,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * board's local-reach line answers before anything is written.
  */
 
-import { forgetDreamOwnerCheck } from "../../core/brain/dream-trigger/forget.ts";
+import { forgetDreamOwnerCheck } from "../../core/dream/trigger/forget.ts";
 import {
   BrainSettingError,
   getBrainSetting,

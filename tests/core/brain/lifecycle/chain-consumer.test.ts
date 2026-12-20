@@ -5,10 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { writeFrontmatter } from "../../../../src/core/vault.ts";
-import { packContext } from "../../../../src/core/brain/context-pack.ts";
+import { packContext } from "../../../../src/core/delivery/context-pack.ts";
 import { deriveTrust } from "../../../../src/core/search/enrich.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 

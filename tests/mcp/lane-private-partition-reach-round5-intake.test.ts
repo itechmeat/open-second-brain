@@ -9,10 +9,10 @@
  * across its items instead of answering the first free id twice.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { assertUpsertsAtReach, upsertEntity } from "../../src/core/brain/entities/registry.ts";
+import { assertUpsertsAtReach, upsertEntity } from "../../src/core/claims/entities/registry.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { AGENT } from "./lane-private-partition-reach-writes-fixture.ts";

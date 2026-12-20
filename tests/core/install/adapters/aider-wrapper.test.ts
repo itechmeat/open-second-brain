@@ -13,8 +13,8 @@ import {
 } from "../../../../src/core/install/adapters/aider-wrapper.ts";
 import { aiderAdapter } from "../../../../src/core/install/adapters/aider.ts";
 import { buildPayload } from "../../../../src/core/install/payload.ts";
-import { extractPreCompactRecords } from "../../../../src/core/brain/pre-compact-extract.ts";
-import { listContinuityRecords } from "../../../../src/core/brain/continuity/store.ts";
+import { extractPreCompactRecords } from "../../../../src/core/delivery/pre-compact-extract.ts";
+import { listContinuityRecords } from "../../../../src/core/audit/continuity/store.ts";
 
 let vault: string;
 let home: string;

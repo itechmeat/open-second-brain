@@ -52,9 +52,9 @@ import {
   collectSharedExportRows,
   type ExportedPreferenceRow,
   type PreferenceDenial,
-} from "../export.ts";
+} from "./export.ts";
 import { isoSecond } from "../time.ts";
-import { vaultDisplayName } from "../templates.ts";
+import { vaultDisplayName } from "../notes/templates.ts";
 import {
   exportVaultGraph,
   importVaultGraph,

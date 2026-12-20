@@ -8,9 +8,9 @@
  * carries none of these signals ranks bit-identically.
  */
 
-import { PAGE_TIER_DEFAULT, readTier, type PageTier } from "../../brain/page-meta/tier.ts";
+import { PAGE_TIER_DEFAULT, readTier, type PageTier } from "../../brain/notes/page-meta/tier.ts";
 import { parseFreshnessTrend } from "../freshness-trend.ts";
-import { observedReuseRates } from "../../brain/observed-use.ts";
+import { observedReuseRates } from "../../audit/observed-use.ts";
 import { effectiveActivation, halfLifeDays, resolveActivationKind } from "../activation/decay.ts";
 import { CO_ACCESS_MIN_COUNT, readActivationState } from "../activation/store.ts";
 import type { ActivationPathState, CoAccessPair } from "../activation/types.ts";

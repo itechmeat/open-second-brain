@@ -58,17 +58,17 @@
 import { createHash } from "node:crypto";
 import { lstatSync } from "node:fs";
 
-import type { DreamWorkAnswer, DreamWorkItem } from "../brain/dream-queue/fold.ts";
+import type { DreamWorkAnswer, DreamWorkItem } from "../dream/queue/fold.ts";
 import type {
   DreamWorkContext,
   DreamWorkInput,
   DreamWorkOperation,
-} from "../brain/dream-queue/operations.ts";
-import { readDreamOwner } from "../brain/dream-owner/owner.ts";
-import { dreamQueueForPass, readDreamWork, recheckAccepted } from "../brain/dream-queue/queue.ts";
-import { dreamWorkInputHash } from "../brain/dream-queue/records.ts";
-import { readLineageLedger } from "../brain/lineage/ledger.ts";
-import { resolveSessionLineage } from "../brain/lineage/resolve.ts";
+} from "../dream/queue/operations.ts";
+import { readDreamOwner } from "../dream/owner/owner.ts";
+import { dreamQueueForPass, readDreamWork, recheckAccepted } from "../dream/queue/queue.ts";
+import { dreamWorkInputHash } from "../dream/queue/records.ts";
+import { readLineageLedger } from "../audit/lineage/ledger.ts";
+import { resolveSessionLineage } from "../audit/lineage/resolve.ts";
 import { requireBoardHost, requireSessionHost, type SessionHost } from "../paths/index.ts";
 import { realPathKeyLookup, realPathResolver } from "../runtime/host-facts.ts";
 import { privateWithheld } from "../store/caller-reach.ts";

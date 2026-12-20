@@ -9,7 +9,7 @@
  */
 
 import { discoverConfig } from "../../config.ts";
-import { resolveSearchConfig } from "../index.ts";
+import { resolveSearchConfig } from "../search-config.ts";
 import { makeProvider } from "./provider.ts";
 import { providerProducesVectors } from "./contract.ts";
 import type { EmbeddingProvider } from "./contract.ts";

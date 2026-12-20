@@ -8,8 +8,8 @@
  *
  * Arguments: `<web folder> <device state folder>`.
  */
-import { startPulseWeb } from "../../../../src/core/pulse/web-port.ts";
-import { PulseWebRevision } from "../../../../src/core/pulse/web-server.ts";
+import { startPulseWeb } from "../../../../src/core/pages/pulse/web-port.ts";
+import { PulseWebRevision } from "../../../../src/core/pages/pulse/web-server.ts";
 import { oneProject } from "./web-boards.ts";
 
 const [webDir, deviceStateDir] = process.argv.slice(2) as [string, string];

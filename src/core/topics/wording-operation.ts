@@ -8,8 +8,8 @@
  * questions (`decide-operations.ts`), which own the question state.
  */
 
-import { dreamWorkItemBody, type ProduceSpec } from "../brain/dream-queue/queue.ts";
-import { dreamWorkInputHash } from "../brain/dream-queue/records.ts";
+import { dreamWorkItemBody, type ProduceSpec } from "../dream/queue/queue.ts";
+import { dreamWorkInputHash } from "../dream/queue/records.ts";
 import type { StorePartition } from "../store/constants.ts";
 import type { PlanAskedGroup } from "./plan.ts";
 import { TOPIC_TITLE_MAX } from "./records.ts";

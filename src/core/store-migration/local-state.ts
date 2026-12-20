@@ -19,7 +19,7 @@ import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/o
 import type { CatalogueEntry } from "./catalogue.ts";
 import { DESTINATION_KIND } from "./destinations.ts";
 import { MIGRATION_LOCAL_DIR as LOCAL_DIR } from "../state/layout.ts";
-import { copyOwnerOnly, ensureOwnerOnlyRoot } from "./owner-only-copy.ts";
+import { copyOwnerOnly, ensureOwnerOnlyRoot } from "../brain/secrets/owner-only-copy.ts";
 import { realpathInsideVault } from "../path-safety.ts";
 import { SWITCHED_SKILLS_DIR } from "../surface/skills-dir.ts";
 

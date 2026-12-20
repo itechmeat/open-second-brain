@@ -13,4 +13,4 @@ export {
   CODEC_VERSION,
   compress,
   expand,
-} from "../lifecycle/session-codec.ts";
+} from "../../rules/lifecycle/session-codec.ts";

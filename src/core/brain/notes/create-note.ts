@@ -44,7 +44,7 @@
  */
 
 import { existsSync, mkdirSync } from "node:fs";
-import { loadPermissionsDocumentFor } from "../permissions/document-source.ts";
+import { loadPermissionsDocumentFor } from "../policy/permissions/document-source.ts";
 import { dirname, join, posix, sep, win32 } from "node:path";
 
 import {
@@ -72,18 +72,21 @@ import {
   resolveVaultScope,
   type InspectResult,
   type VaultScope,
-} from "../../vault-scope/index.ts";
+} from "../policy/vault-scope/index.ts";
 import { BRAIN_CONFIG_FILE, BRAIN_ROOT_REL, isUnderBrainRoot } from "../paths.ts";
-import { viewFolderRefusalWith } from "../gates/view-guard.ts";
+import { viewFolderRefusalWith } from "../../rules/gates/view-guard.ts";
 import { requireNextStep } from "../next-step.ts";
-import { BrainConfigError, loadIntegrityConfigSafe } from "../policy.ts";
-import { appendDecisionLedger } from "../permissions/ledger.ts";
-import { OWNER_SCOPE_WRITES_KEY, refuseCrossOwnerWrite } from "../trust/owner-write-gate.ts";
-import { loadSchemaPack } from "../schema-pack.ts";
+import { BrainConfigError, loadIntegrityConfigSafe } from "../policy/config-exports.ts";
+import { appendDecisionLedger } from "../policy/permissions/ledger.ts";
+import {
+  OWNER_SCOPE_WRITES_KEY,
+  refuseCrossOwnerWrite,
+} from "../../rules/trust/owner-write-gate.ts";
+import { loadSchemaPack } from "../../claims/schema-pack.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
-import { checkWriteBinding } from "../../write-binding/index.ts";
-import { validateArtifact } from "../write-session/validate.ts";
-import type { WriteSessionError } from "../write-session/types.ts";
+import { checkWriteBinding } from "../policy/write-binding/index.ts";
+import { validateArtifact } from "./write-session/validate.ts";
+import type { WriteSessionError } from "./write-session/types.ts";
 import {
   NoteTemplateError,
   renderNoteTemplate,
@@ -94,13 +97,13 @@ import type { PrivacyVerdict } from "../../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { createNotePrivacy } from "./create-note-privacy.ts";
 import { ROUTE_STAGE, timeStageSync } from "../../route-scope.ts";
-import { REVIEW_LANE } from "../write-gate.ts";
-import { assertStagedTargetsAtReach, stageForReview } from "../pending/pending-lanes.ts";
+import { REVIEW_LANE } from "../policy/write-gate.ts";
+import { assertStagedTargetsAtReach, stageForReview } from "./pending/pending-lanes.ts";
 import {
   decideWriteDisposition,
   substrateSubject,
   type WriteSubject,
-} from "../write-disposition.ts";
+} from "../../rules/write-disposition.ts";
 
 /** Machine-readable reason a {@link createNote} call was refused. */
 export type CreateNoteErrorCode =

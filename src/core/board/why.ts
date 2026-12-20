@@ -24,8 +24,8 @@
  * passes holds no other device's records, L1).
  */
 
-import { listObligations, obligationStemRel } from "../brain/obligations.ts";
-import { listPledges } from "../brain/pledges.ts";
+import { listObligations, obligationStemRel } from "../commitments/obligations.ts";
+import { listPledges } from "../commitments/pledges.ts";
 import { laneVaultRoot } from "../store/lane-pages.ts";
 import type { TopicFold } from "../topics/fold.ts";
 import type { BoardCard, BoardFold } from "./fold-types.ts";

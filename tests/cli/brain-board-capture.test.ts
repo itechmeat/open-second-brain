@@ -11,7 +11,7 @@ import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun
 import { BOARD_NEEDS_PRIVATE } from "../../src/core/board/constants.ts";
 import * as boardRead from "../../src/core/board/read.ts";
 import * as resolver from "../../src/core/board/project-resolver.ts";
-import * as gitReader from "../../src/core/brain/git/reader.ts";
+import * as gitReader from "../../src/core/project-history/git/reader.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli, type RunResult } from "../helpers/run-cli.ts";

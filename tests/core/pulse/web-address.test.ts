@@ -9,9 +9,9 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { parsePulseWebShell } from "../../../src/core/pulse/web-page.ts";
-import { PulseWebRevision, servePulseWeb } from "../../../src/core/pulse/web-server.ts";
-import { pulseBrowserAddress } from "../../../src/core/pulse/web-settings.ts";
+import { parsePulseWebShell } from "../../../src/core/pages/pulse/web-page.ts";
+import { PulseWebRevision, servePulseWeb } from "../../../src/core/pages/pulse/web-server.ts";
+import { pulseBrowserAddress } from "../../../src/core/pages/pulse/web-settings.ts";
 import { webBody } from "./fixtures/web-boards.ts";
 import { Listeners } from "./fixtures/web-http.ts";
 import { pageToken } from "./fixtures/web-token.ts";

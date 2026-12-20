@@ -11,7 +11,7 @@
  * and their instructions stay byte-identical to each other.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { TOOL_SCOPE, type ToolScope } from "../../src/core/serving/index.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -20,9 +20,9 @@ import { join } from "node:path";
 
 import { startHttp, type HttpServerHandle } from "../../src/core/serving/http.ts";
 import { serveStdioFromString } from "../../src/core/serving/stdio.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { mintAgentToken } from "../../src/core/brain/secrets/token-store.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { PROTOCOL_VERSION } from "../../src/mcp/protocol.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";

@@ -16,8 +16,11 @@ import { parseBrainYaml } from "../../../../src/core/brain/yaml-parse.ts";
 import {
   BrainConfigError,
   validateBrainConfigDetailed,
-} from "../../../../src/core/brain/policy.ts";
-import { BRAIN_TEMPORAL_DEFAULTS, resolveTemporal } from "../../../../src/core/brain/policy.ts";
+} from "../../../../src/core/brain/policy/config-exports.ts";
+import {
+  BRAIN_TEMPORAL_DEFAULTS,
+  resolveTemporal,
+} from "../../../../src/core/brain/policy/config-exports.ts";
 import type { TemporalEvent, TimelineIndex } from "../../../../src/core/brain/temporal/types.ts";
 
 function validate(yaml: string) {

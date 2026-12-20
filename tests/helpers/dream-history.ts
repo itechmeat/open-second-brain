@@ -1,9 +1,9 @@
 import { defaultConfigPath } from "../../src/core/config.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
-import { appendApplyEvidence } from "../../src/core/brain/apply-evidence.ts";
+import { appendApplyEvidence } from "../../src/core/rules/apply-evidence.ts";
 import { dream } from "./dream.ts";
 import { brainConfigPath, preferencePath } from "../../src/core/brain/paths.ts";
 import { setBrainSetting } from "../../src/core/brain/policy/settings-write.ts";
@@ -11,9 +11,9 @@ import {
   moveToRetired,
   writePreference,
   type WritePreferenceInput,
-} from "../../src/core/brain/preference.ts";
+} from "../../src/core/rules/preference.ts";
 import { BRAIN_RETIRED_REASON, type BrainRetiredReason } from "../../src/core/brain/types.ts";
-import { writeSignal, type WriteSignalInput } from "../../src/core/brain/signal.ts";
+import { writeSignal, type WriteSignalInput } from "../../src/core/rules/signal.ts";
 import { canonicalJson, sha256Hex } from "../../src/core/integrity/digest.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { makeStoreEnv } from "../core/store/fixtures/store-env.ts";

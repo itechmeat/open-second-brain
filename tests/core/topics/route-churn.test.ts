@@ -9,13 +9,13 @@
  */
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
-import * as foldModule from "../../../src/core/brain/dream-queue/fold.ts";
-import { dreamWorkReads } from "../../../src/core/brain/dream-queue/operations.ts";
+import * as foldModule from "../../../src/core/dream/queue/fold.ts";
+import { dreamWorkReads } from "../../../src/core/dream/queue/operations.ts";
 import {
   produceWork,
   takeWorkBatch,
   type DreamQueue,
-} from "../../../src/core/brain/dream-queue/queue.ts";
+} from "../../../src/core/dream/queue/queue.ts";
 import {
   closedProduceSpec,
   closedQuestion,

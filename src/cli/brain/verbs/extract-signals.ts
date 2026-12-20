@@ -30,18 +30,18 @@
  */
 
 import { readFileSync } from "node:fs";
-import { loadDedupIndex } from "../../../core/brain/dedup-telemetry.ts";
+import { loadDedupIndex } from "../../../core/audit/dedup-telemetry.ts";
 
 import {
   commitExtractedSignals,
   ExtractSignalsError,
-} from "../../../core/brain/extract-signals.ts";
+} from "../../../core/rules/extract-signals.ts";
 import {
   EXTRACT_MINING_TOMBSTONE_SKIP_REASON,
   planExtractSignalsPrefiltered,
   recordExtractPrefilterCommit,
   resolveExtractPrefilterConfig,
-} from "../../../core/brain/extract-signals-prefilter.ts";
+} from "../../../core/rules/extract-signals-prefilter.ts";
 import { resolveTokenImpactLedgerEnabled, defaultConfigPath } from "../../../core/config.ts";
 import { ResponseCheckError } from "../../../core/brain/response-checks.ts";
 import { ResponseShapeError } from "../../../core/brain/response-shape.ts";
@@ -62,7 +62,7 @@ import {
   usageError,
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 const USAGE =
   "usage: o2b brain extract-signals <session-ref> [--payload <json> | --payload-file <path>] " +

@@ -4,7 +4,7 @@
  * directly.
  */
 import type { PulseProjectIdentity } from "../../../../src/core/pulse/identity.ts";
-import { scopedRuleKey } from "../../../../src/core/brain/scoped-rule-key.ts";
+import { scopedRuleKey } from "../../../../src/core/rules/scoped-rule-key.ts";
 
 /** The project of a repository whose root folder is named `name`. */
 export function repoProject(name: string): PulseProjectIdentity {

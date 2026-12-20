@@ -8,7 +8,7 @@ import {
   presetForWindowTokens,
   suggestContextPreset,
   unrecognisedModelBudgetRefusal,
-} from "../../../src/core/brain/context-presets.ts";
+} from "../../../src/core/delivery/context-presets.ts";
 import { resolveModelContextWindowTokens } from "../../../src/core/brain/model-window.ts";
 
 describe("context budget presets", () => {

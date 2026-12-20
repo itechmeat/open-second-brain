@@ -3,14 +3,14 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { listContinuityRecords } from "../../../src/core/brain/continuity/store.ts";
+import { listContinuityRecords } from "../../../src/core/audit/continuity/store.ts";
 import {
   auditPostCompaction,
   deriveProbes,
   detectCompaction,
   REASSERT_HEADER,
-} from "../../../src/core/brain/post-compact-audit.ts";
-import { readPinnedContext, writePinnedContext } from "../../../src/core/brain/pinned.ts";
+} from "../../../src/core/delivery/post-compact-audit.ts";
+import { readPinnedContext, writePinnedContext } from "../../../src/core/delivery/pinned.ts";
 
 let vault: string;
 

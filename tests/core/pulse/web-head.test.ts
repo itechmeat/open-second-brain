@@ -11,9 +11,9 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { loadPulseWebApp } from "../../../src/core/pulse/web-app.ts";
-import { PULSE_WEB_SHELL_PATH, loadPulseWebShell } from "../../../src/core/pulse/web-page.ts";
-import { PulseWebRevision, servePulseWeb } from "../../../src/core/pulse/web-server.ts";
+import { loadPulseWebApp } from "../../../src/core/pages/pulse/web-app.ts";
+import { PULSE_WEB_SHELL_PATH, loadPulseWebShell } from "../../../src/core/pages/pulse/web-page.ts";
+import { PulseWebRevision, servePulseWeb } from "../../../src/core/pages/pulse/web-server.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../../src/core/version.ts";
 import { oneProject } from "./fixtures/web-boards.ts";
 import {

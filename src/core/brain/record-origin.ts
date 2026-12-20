@@ -32,7 +32,7 @@
  */
 
 import { projectKeyOf } from "./project-identity.ts";
-import { scopedRuleKey } from "./scoped-rule-key.ts";
+import { scopedRuleKey } from "../rules/scoped-rule-key.ts";
 
 /** The project and session a candidate record was written in. */
 export interface RecordOrigin {

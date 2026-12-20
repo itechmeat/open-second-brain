@@ -12,8 +12,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 
-import { readDecisionChangeReceipts } from "../../src/core/brain/decisions/receipts.ts";
-import { storePagesIn } from "../../src/core/brain/memory-pages.ts";
+import { readDecisionChangeReceipts } from "../../src/core/commitments/decisions/receipts.ts";
+import { storePagesIn } from "../../src/core/rules/memory-pages.ts";
 import { removeLegacy } from "../core/store-migration/fixtures/outcome.ts";
 import { runMigration } from "../core/store-migration/fixtures/migrate.ts";
 import { writeFrontmatter } from "../../src/core/vault.ts";

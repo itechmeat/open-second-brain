@@ -27,7 +27,7 @@
         "cli": ["setup", "init", "onboarding", "brain init"]
       },
       "docs": ["install.md#install-from-the-registry", "docs/cli-reference.md#core"],
-      "code": ["src/cli/setup.ts", "src/cli/onboarding.ts", "src/core/brain/init.ts"],
+      "code": ["src/cli/setup.ts", "src/cli/onboarding.ts", "src/core/install/init.ts"],
       "keywords": [
         "installation wizard",
         "first-run setup",
@@ -319,7 +319,11 @@
         "docs/cli-reference.md#o2b-doctor-selftest-since-v1640",
         "install.md#verify"
       ],
-      "code": ["src/core/doctor.ts", "src/core/doctor-readiness.ts", "src/core/doctor-selftest.ts"],
+      "code": [
+        "src/core/doctor.ts",
+        "src/core/install/doctor-readiness.ts",
+        "src/core/install/doctor-selftest.ts"
+      ],
       "keywords": [
         "health check",
         "diagnostics",

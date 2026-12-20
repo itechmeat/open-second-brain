@@ -12,11 +12,11 @@
  * real one, and the double answers the real index whenever no stale index
  * is set.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, mock, test } from "bun:test";
 
-import * as indexBuilder from "../../../../src/core/brain/entities/index-builder.ts";
-import type { EntityIndex } from "../../../../src/core/brain/entities/index-builder.ts";
+import * as indexBuilder from "../../../../src/core/claims/entities/index-builder.ts";
+import type { EntityIndex } from "../../../../src/core/claims/entities/index-builder.ts";
 import { ORIGIN_CHANNEL, setOriginChannel } from "../../../../src/core/origin-channel.ts";
 import { storeOnlyMode } from "../../../../src/core/store/store-only.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
@@ -26,13 +26,14 @@ import { switchDevice } from "../store-only/fixtures.ts";
 const real = { ...indexBuilder };
 /** The index the registry's next index reads answer with, or null for the real one. */
 let staleIndex: EntityIndex | null = null;
-mock.module("../../../../src/core/brain/entities/index-builder.ts", () => ({
+mock.module("../../../../src/core/claims/entities/index-builder.ts", () => ({
   ...real,
   buildEntityIndex: (...args: Parameters<typeof real.buildEntityIndex>) =>
     staleIndex ?? real.buildEntityIndex(...args),
 }));
 
-const { getEntity, upsertEntity } = await import("../../../../src/core/brain/entities/registry.ts");
+const { getEntity, upsertEntity } =
+  await import("../../../../src/core/claims/entities/registry.ts");
 
 const NOW = new Date("2026-06-22T09:00:00Z");
 const NAME = "Ada Lovelace";

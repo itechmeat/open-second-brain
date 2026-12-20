@@ -4,30 +4,30 @@
  * timeline's retire events, merge chains, the citing pages of a source
  * archive and the counts of status.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { retireSignal } from "../../../src/core/brain/signal-retire.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { appendClaimEvent, TRUTH_STORE_NAME } from "../../../src/core/brain/truth/store.ts";
+import { retireSignal } from "../../../src/core/rules/signal-retire.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { appendClaimEvent, TRUTH_STORE_NAME } from "../../../src/core/claims/truth/store.ts";
 import {
   appendDecisionLedger,
   queryDecisionLedger,
-} from "../../../src/core/brain/permissions/ledger.ts";
+} from "../../../src/core/brain/policy/permissions/ledger.ts";
 import {
   emitRecallTelemetry,
   listRecallTelemetry,
   RECALL_CHANNEL,
   summarizeRecallTelemetry,
-} from "../../../src/core/brain/recall-telemetry.ts";
-import { computeTokenFootprint } from "../../../src/core/brain/token-footprint.ts";
+} from "../../../src/core/search/recall-telemetry.ts";
+import { computeTokenFootprint } from "../../../src/core/audit/token-footprint.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { vaultDelta } from "../../../src/core/discipline/vault-delta.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
-import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
+import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 
 let env: StoreEnv | undefined;

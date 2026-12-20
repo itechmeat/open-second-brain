@@ -14,7 +14,7 @@
  */
 
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -28,7 +28,7 @@ import {
   DELIVERY_PROVENANCE_UNKNOWN_CODE,
   deliveryProvenanceCheck,
 } from "../../../../src/core/brain/doctor/delivery-provenance-check.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 
 const NOW = new Date("2026-06-01T00:00:00.000Z");

@@ -14,8 +14,8 @@ import { join } from "node:path";
 
 import { SHARED_CODE_ROOT } from "../../src/cli/mcp-shared.ts";
 import type { PulseCaller } from "../../src/core/pulse/handler.ts";
-import { pulseWatchFiles } from "../../src/core/pulse/watch.ts";
-import { runningPulseWatch } from "../../src/core/pulse/watch-state.ts";
+import { pulseWatchFiles } from "../../src/core/pages/pulse/watch.ts";
+import { runningPulseWatch } from "../../src/core/pages/pulse/watch-state.ts";
 import { SERVER_VERSION } from "../../src/mcp/protocol.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";

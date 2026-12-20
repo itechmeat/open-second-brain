@@ -21,7 +21,7 @@
  *     a dead letter.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import {
@@ -45,21 +45,21 @@ import {
   recordDeadLetter,
   type DeadLetterEnvelopeIdentity,
   type DeadLetterRecord,
-} from "../../../src/core/brain/dead-letter.ts";
+} from "../../../src/core/rules/dead-letter.ts";
 import {
   DEAD_LETTER_RECOVERY_CATEGORY,
   DeadLetterRecoveryError,
   applyRecovery,
   classifyDeadLetter,
   planRecovery,
-} from "../../../src/core/brain/dead-letter-recovery.ts";
+} from "../../../src/core/upkeep/dead-letter-recovery.ts";
 import {
   commitExtractedSignals,
   type ExtractedSignalItem,
-} from "../../../src/core/brain/extract-signals.ts";
+} from "../../../src/core/rules/extract-signals.ts";
 import { computeDedupHash } from "../../../src/core/brain/dedup-hash.ts";
 import { redactRawOutput } from "../../../src/core/redactor.ts";
-import { DURABILITY_DENYLIST_ENV_KEY } from "../../../src/core/brain/gates/durability.ts";
+import { DURABILITY_DENYLIST_ENV_KEY } from "../../../src/core/rules/gates/durability.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
 import { brainConfigPath, brainDirs } from "../../../src/core/brain/paths.ts";
 import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";

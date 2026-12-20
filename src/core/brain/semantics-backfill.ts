@@ -1,6 +1,6 @@
 import type { FrontmatterMap } from "../types.ts";
-import { memoryFolderPages } from "./memory-pages.ts";
-import { parsePreferenceMeta, parseRetiredMeta } from "./preference.ts";
+import { memoryFolderPages } from "../rules/memory-pages.ts";
+import { parsePreferenceMeta, parseRetiredMeta } from "../rules/preference.ts";
 import { normaliseWikilinkTarget } from "./wikilink.ts";
 import type { BrainPreference, BrainRetired } from "./types.ts";
 

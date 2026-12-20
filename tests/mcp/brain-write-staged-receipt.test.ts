@@ -24,10 +24,10 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { listPendingLane } from "../../src/core/brain/pending/pending-lanes.ts";
-import { REVIEW_LANE } from "../../src/core/brain/write-gate.ts";
+import { listPendingLane } from "../../src/core/brain/notes/pending/pending-lanes.ts";
+import { REVIEW_LANE } from "../../src/core/brain/policy/write-gate.ts";
 import { NOTES_TOOLS } from "../../src/mcp/brain/notes-tools.ts";
 import { WRITE_BATCH_TOOLS } from "../../src/mcp/brain/write-batch-tools.ts";
 import { INGEST_TOOLS } from "../../src/mcp/brain/ingest-tools.ts";

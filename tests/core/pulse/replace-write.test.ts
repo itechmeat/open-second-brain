@@ -26,7 +26,7 @@ import {
 import type { PulseChangeInput } from "../../../src/core/pulse/outcomes.ts";
 import { readPulseSnapshot } from "../../../src/core/pulse/snapshot.ts";
 import { pulseMarkSeen } from "../../../src/core/pulse/seen.ts";
-import { boardForBrowser } from "../../../src/core/pulse/web-board.ts";
+import { boardForBrowser } from "../../../src/core/pages/pulse/web-board.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import { BOARD_DEVICE, boardStore, type BoardStore } from "./fixtures/board-store.ts";

@@ -4,7 +4,7 @@
  * must not alarm on a quiet hour), status renders lease + journal.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   appendFileSync,
@@ -31,18 +31,18 @@ import {
   LANE_TASKS,
   type MaintenanceSpendReceipt,
   type MaintenanceTaskResult,
-} from "../../src/core/brain/maintenance/lane.ts";
+} from "../../src/core/upkeep/maintenance/lane.ts";
 import {
   appendJournal,
   listJournal,
   MAINTENANCE_JOURNAL_CAP,
   MAINTENANCE_SPEND_METRIC,
   MAINTENANCE_VERDICT,
-} from "../../src/core/brain/maintenance/journal.ts";
-import { listMetrics } from "../../src/core/brain/metrics.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
+} from "../../src/core/upkeep/maintenance/journal.ts";
+import { listMetrics } from "../../src/core/audit/metrics.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import { writeFrontmatterAtomic } from "../../src/core/vault.ts";
-import { currentLease, MAINTENANCE_LEASE_NAME } from "../../src/core/brain/maintenance/lease.ts";
+import { currentLease, MAINTENANCE_LEASE_NAME } from "../../src/core/upkeep/maintenance/lease.ts";
 import { MAINTENANCE_EMBEDDINGS_ENV } from "../../src/core/config.ts";
 import {
   isEmbeddingPriceSource,

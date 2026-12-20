@@ -8,7 +8,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { extractFacts, parseQuantityFact } from "../../../src/core/brain/fact-extract.ts";
+import { extractFacts, parseQuantityFact } from "../../../src/core/claims/fact-extract.ts";
 
 describe("extractFacts quantity family", () => {
   test("unit-bound amounts extract regardless of surrounding language", () => {

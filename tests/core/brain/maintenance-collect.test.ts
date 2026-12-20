@@ -15,8 +15,8 @@ import { join } from "node:path";
 import {
   collectMaintenanceActions,
   type MaintenanceCollectError,
-} from "../../../src/core/brain/maintenance/collect.ts";
-import { storePagesIn } from "../../../src/core/brain/memory-pages.ts";
+} from "../../../src/core/upkeep/maintenance/collect.ts";
+import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
 
 let tmp: string;
 let vault: string;

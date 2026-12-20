@@ -11,11 +11,11 @@ import {
   dreamAgentCommandHash,
   parseDreamAgentCommand,
   resolveDreamAgentConfig,
-} from "../../../../src/core/brain/dream-queue/agent-config.ts";
+} from "../../../../src/core/dream/queue/agent-config.ts";
 import {
   DREAM_AGENT_PRESETS,
   dreamAgentPreset,
-} from "../../../../src/core/brain/dream-queue/agent-presets.ts";
+} from "../../../../src/core/dream/queue/agent-presets.ts";
 import { discoverConfig, setConfigJsonValue } from "../../../../src/core/config.ts";
 import { SETTING_KEYS } from "../../../../src/core/store/constants.ts";
 import { tempDirs } from "../../../helpers/temp-dir.ts";

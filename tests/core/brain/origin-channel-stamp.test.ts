@@ -22,7 +22,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     point claimed the process — never a guessed channel.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -36,11 +36,11 @@ import {
   setOriginChannel,
 } from "../../../src/core/origin-channel.ts";
 import { appendLogEvent, parseLogDay } from "../../../src/core/brain/log.ts";
-import { parseSignal, writeSignal, type WriteSignalInput } from "../../../src/core/brain/signal.ts";
+import { parseSignal, writeSignal, type WriteSignalInput } from "../../../src/core/rules/signal.ts";
 import {
   appendContinuityRecord,
   buildContinuityRecord,
-} from "../../../src/core/brain/continuity/store.ts";
+} from "../../../src/core/audit/continuity/store.ts";
 import { createNote, resolveNoteTarget } from "../../../src/core/brain/notes/create-note.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 

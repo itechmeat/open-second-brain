@@ -13,12 +13,12 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../src/core/brain/recall-telemetry.ts";
-import { assessRecallAdequacy } from "../../src/core/brain/recall-adequacy.ts";
+import { emitRecallTelemetry, RECALL_CHANNEL } from "../../src/core/search/recall-telemetry.ts";
+import { assessRecallAdequacy } from "../../src/core/search/recall-adequacy.ts";
 import {
   normalizeQueryTerms,
   recordRecallAdequacyDemand,
-} from "../../src/core/brain/query-demand.ts";
+} from "../../src/core/search/query-demand.ts";
 import {
   listGapTasks,
   promoteGapsToTasks,
@@ -29,7 +29,7 @@ import {
   GAP_TASK_STATUS_CLOSED,
   GAP_TASK_STATUS_OPEN,
   GAP_TASKS_MAX_NOTES,
-} from "../../src/core/brain/gaps/gap-loop.ts";
+} from "../../src/core/search/gaps/gap-loop.ts";
 import { brainGapTasksDir } from "../../src/core/brain/paths.ts";
 import { RETRIEVAL_DEGRADATION } from "../../src/core/search/retrieval-trail.ts";
 import { writeFrontmatterAtomic } from "../../src/core/vault.ts";

@@ -22,9 +22,9 @@ import {
   SOURCE_FORMATS,
   sourceFormatOf,
   sourceFormatSpec,
-} from "../../../../src/core/brain/ingest/source-formats.ts";
+} from "../../../../src/core/sources/ingest/source-formats.ts";
 
-const MODULE_PATH = join(import.meta.dir, "../../../../src/core/brain/ingest/source-formats.ts");
+const MODULE_PATH = join(import.meta.dir, "../../../../src/core/sources/ingest/source-formats.ts");
 
 describe("SOURCE_FORMAT_SPECS", () => {
   test("names every format once, in vocabulary order, with its extractor", () => {

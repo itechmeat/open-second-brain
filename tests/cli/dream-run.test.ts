@@ -21,12 +21,12 @@ import { dirname, join } from "node:path";
 
 import { installWorkerEndings } from "../../src/cli/dream/run.ts";
 import { dreamDayCheck } from "../helpers/dream-assembly.ts";
-import { dreamWorkerLogPath } from "../../src/core/brain/dream-trigger/due.ts";
-import { dreamTriggerClaimPath } from "../../src/core/brain/dream-trigger/record.ts";
-import * as gate from "../../src/core/brain/dream-owner/gate.ts";
-import * as ownerModule from "../../src/core/brain/dream-owner/owner.ts";
-import * as outcomeModule from "../../src/core/brain/dream-trigger/outcome.ts";
-import { OPERATION, resolveSafeguardTimeoutMs } from "../../src/core/brain/safeguard.ts";
+import { dreamWorkerLogPath } from "../../src/core/dream/trigger/due.ts";
+import { dreamTriggerClaimPath } from "../../src/core/dream/trigger/record.ts";
+import * as gate from "../../src/core/dream/owner/gate.ts";
+import * as ownerModule from "../../src/core/dream/owner/owner.ts";
+import * as outcomeModule from "../../src/core/dream/trigger/outcome.ts";
+import { OPERATION, resolveSafeguardTimeoutMs } from "../../src/core/brain/policy/safeguard.ts";
 import * as o2bCommand from "../../src/core/maintenance/o2b-command.ts";
 import { WORKER_LOG_ATTEMPT_PREFIX } from "../../src/core/store-migration/worker-log.ts";
 import * as decideAuto from "../../src/core/topics/decide-auto.ts";

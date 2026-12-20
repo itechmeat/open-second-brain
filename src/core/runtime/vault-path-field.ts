@@ -35,7 +35,7 @@ import {
   SecretStoreKeyfileMissingError,
   SecretStoreLockedError,
 } from "../brain/secrets/envelope.ts";
-import { SecretReferenceError } from "../secret-ref.ts";
+import { SecretReferenceError } from "../brain/secrets/secret-ref.ts";
 import { escapeRegex } from "../strings.ts";
 import type { UnresolvedField } from "../vault-presence.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";

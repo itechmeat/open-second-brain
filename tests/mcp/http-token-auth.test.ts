@@ -11,7 +11,7 @@
  * pass unmodified.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -29,7 +29,7 @@ import type { IncomingMessage } from "node:http";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { GATE_MODE } from "../../src/core/integrity/stamp.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import {
   mintAgentToken,

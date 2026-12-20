@@ -14,16 +14,16 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import {
   buildCaptureBoundary,
   compileCaptureBoundary,
-} from "../../../src/core/brain/capture-boundary.ts";
+} from "../../../src/core/rules/capture-boundary.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;
@@ -184,7 +184,7 @@ describe("buildCaptureBoundary (vault + machine-local union)", () => {
 describe("doctor invalid-capture-pattern lint", () => {
   test("an invalid message regex in the vault policy surfaces in doctor", async () => {
     appendBrainConfig(["sessions:", "  ignore_message_patterns:", '    - "([unclosed"'].join("\n"));
-    const { runDoctor } = await import("../../../src/core/brain/doctor.ts");
+    const { runDoctor } = await import("../../../src/core/brain/doctor/run.ts");
     const hits = runDoctor(
       vault,
       {

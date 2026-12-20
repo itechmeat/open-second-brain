@@ -9,7 +9,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * No forced merge ever happens.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,8 +18,8 @@ import { join } from "node:path";
 import { dream } from "../helpers/dream.ts";
 import { readLogDay } from "../../src/core/brain/log-jsonl.ts";
 import { isoDate } from "../../src/core/brain/time.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 
 let vault: string;

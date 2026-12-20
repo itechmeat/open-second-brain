@@ -28,7 +28,7 @@ import {
 import type { PulseChangeInput } from "../../../src/core/pulse/outcomes.ts";
 import { pulseMarkSeen, type PulseSeenAnswer } from "../../../src/core/pulse/seen.ts";
 import { readPulseSnapshot } from "../../../src/core/pulse/snapshot.ts";
-import { listenPulseWake, type PulseWakeChannel } from "../../../src/core/pulse/web-wake.ts";
+import { listenPulseWake, type PulseWakeChannel } from "../../../src/core/pages/pulse/web-wake.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../../src/core/store/local-lock.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";

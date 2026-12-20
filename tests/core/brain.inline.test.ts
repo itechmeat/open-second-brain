@@ -1,5 +1,5 @@
 /**
- * Tests for `src/core/brain/inline.ts` — the `@o2b` marker parser
+ * Tests for `src/core/brain/notes/inline.ts` — the `@o2b` marker parser
  * shared by §9 (vault scan) and §16 (session-text scan).
  *
  * Three layers:
@@ -18,7 +18,7 @@ import {
   isFeedbackMarker,
   parseBlockMarker,
   parseInlineMarker,
-} from "../../src/core/brain/inline.ts";
+} from "../../src/core/brain/notes/inline.ts";
 
 // ── Inline form ─────────────────────────────────────────────────────────────
 

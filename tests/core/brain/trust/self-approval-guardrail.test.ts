@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { BRAIN_GUARDRAIL_DEFAULTS } from "../../../../src/core/brain/policy.ts";
-import { applySelfApprovalGuardrail } from "../../../../src/core/brain/trust/self-approval-guardrail.ts";
+import { BRAIN_GUARDRAIL_DEFAULTS } from "../../../../src/core/brain/policy/config-exports.ts";
+import { applySelfApprovalGuardrail } from "../../../../src/core/rules/trust/self-approval-guardrail.ts";
 
 describe("applySelfApprovalGuardrail - default config", () => {
   const cfg = BRAIN_GUARDRAIL_DEFAULTS;

@@ -24,12 +24,12 @@
  */
 
 import { brainDirs } from "../paths.ts";
-import { scanInboxForArchive } from "../dream-scan.ts";
-import { archiveEnabled, selectArchivableSignals } from "../signal-archive.ts";
+import { scanInboxForArchive } from "../../dream/dream-scan.ts";
+import { archiveEnabled, selectArchivableSignals } from "../../rules/signal-archive.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
-import { daysBehind, readConfiguredReplay } from "../dream-replay/behind.ts";
-import { windowBounds } from "../dream-replay/records.ts";
+import { daysBehind, readConfiguredReplay } from "../../dream/replay/behind.ts";
+import { windowBounds } from "../../dream/replay/records.ts";
 
 /** The instant the next dream window is judged at: the end of the first day behind, or now. */
 function nextWindowInstant(vault: string, now: Date, configPath?: string): Date {

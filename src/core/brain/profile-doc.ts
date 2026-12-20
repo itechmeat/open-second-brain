@@ -17,7 +17,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { buildMorningBrief } from "./morning-brief.ts";
+import { buildMorningBrief } from "./temporal/morning-brief.ts";
 import { fileAgeMs } from "./time.ts";
 import {
   assertLaneWrite,
@@ -26,7 +26,7 @@ import {
   writeLaneText,
 } from "../store/lane-pages.ts";
 import { storeLogDays } from "./log-days.ts";
-import { storeRecordPages } from "./memory-pages.ts";
+import { storeRecordPages } from "../rules/memory-pages.ts";
 import { brainDirs } from "./paths.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";

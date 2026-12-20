@@ -2,21 +2,21 @@ import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * CLI tests for `o2b brain merge`.
  *
- * The verb wraps `mergePreferences` from `src/core/brain/merge.ts`,
+ * The verb wraps `mergePreferences` from `src/core/rules/merge.ts`,
  * which has its own end-to-end unit coverage. Here we lock the CLI
  * surface: argument shape, interactive prompt, `--force` / `--dry-run`,
  * `--json`, and the exact exit codes for the most-common guard
  * failures.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { writePreference } from "../../src/core/brain/preference.ts";
-import { regenerateActive } from "../../src/core/brain/active.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
+import { regenerateActive } from "../../src/core/rules/active.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

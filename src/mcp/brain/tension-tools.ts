@@ -27,8 +27,8 @@ import {
   showTension,
   TensionError,
   type TensionRecord,
-} from "../../core/brain/tensions.ts";
-import { verifyTensions } from "../../core/brain/tension-verdicts.ts";
+} from "../../core/claims/tensions.ts";
+import { verifyTensions } from "../../core/claims/tension-verdicts.ts";
 import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
 import { vaultRelative } from "../../core/path-safety.ts";
 import { MCPError } from "../protocol.ts";
@@ -40,7 +40,7 @@ import { readableAtContextReachOrUndefined, type ReadablePredicate } from "./rea
 import { wrapToolErrors } from "./shared.ts";
 import { laneVault, vaultForNoteAction } from "./lane-vault.ts";
 import { defaultConfigPath, resolveAgentName } from "../../core/config.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { TENSION_NOTE_WALK } from "../../core/brain/notes/note-walk.ts";
 
 const TOOL = "brain_tension";

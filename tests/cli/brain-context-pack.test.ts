@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runCli } from "../helpers/run-cli.ts";
-import { listContextReceipts } from "../../src/core/brain/context-receipts.ts";
-import { listRecallTelemetry } from "../../src/core/brain/recall-telemetry.ts";
+import { listContextReceipts } from "../../src/core/audit/context-receipts.ts";
+import { listRecallTelemetry } from "../../src/core/search/recall-telemetry.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.

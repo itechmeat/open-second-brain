@@ -9,7 +9,7 @@ import ts from "typescript";
 
 import type { BoardActionAnswer } from "../../../src/core/board/actions.ts";
 import { EXPORT_NOTE, exportSlice } from "../../../src/core/board/export.ts";
-import { addPledge } from "../../../src/core/brain/pledges.ts";
+import { addPledge } from "../../../src/core/commitments/pledges.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { appendStoreRecords } from "../../../src/core/store/dual-write.ts";
 import * as streamRead from "../../../src/core/store/read/stream-read.ts";

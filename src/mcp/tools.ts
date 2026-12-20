@@ -26,16 +26,19 @@ import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { ConfigReadError, discoverConfig } from "../core/config.ts";
 import { deviceConfigSecretData, installNamedSecretResolver } from "../core/config.ts";
 import { redactConfigMapping } from "../core/egress/guard.ts";
-import { resolveNamedSecret, resolvedSecretLiterals } from "../core/secret-resolver.ts";
+import {
+  resolveNamedSecret,
+  resolvedSecretLiterals,
+} from "../core/brain/secrets/secret-resolver.ts";
 import type { ConfigDiscovery } from "../core/types.ts";
 import { REMOVED_TOOLS } from "../core/removed-surfaces.ts";
-import { computeBrainStatus } from "../core/brain/status.ts";
+import { computeBrainStatus } from "../core/delivery/status.ts";
 import { TRANSPORT_REACH } from "../core/graph/transport-reach.ts";
 import { doctor } from "../core/doctor.ts";
 import { nextCommandField } from "../core/brain/next-step.ts";
 import { collectRuntimeNotices } from "../core/brain/runtime-notices.ts";
 import { probeVaultDirectory, type UnresolvedField } from "../core/vault-presence.ts";
-import { resolveVaultScope, walkVaultScope } from "../core/vault-scope/index.ts";
+import { resolveVaultScope, walkVaultScope } from "../core/brain/policy/vault-scope/index.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./brain/pagination.ts";
 import { pageSlice } from "../core/brain/offset-cursor.ts";
 import { buildSearchStatusBlock } from "./search-tools.ts";
@@ -77,7 +80,7 @@ import {
   type ToolCapabilityReport,
   type ToolDefinition,
 } from "./tool-contract.ts";
-import { processDirsEnv } from "../core/platform-dirs.ts";
+import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 
 // Entry code wires the named-secret resolver before any configuration use.
 installNamedSecretResolver({ resolveNamedSecret });

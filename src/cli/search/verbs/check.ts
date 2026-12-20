@@ -83,7 +83,7 @@ import {
   serializePendingVectorCensus,
   serializeStampMismatches,
   serializeVisibilityHonestyFinding,
-} from "../../../core/search/index.ts";
+} from "../../../core/search/search-config.ts";
 import type {
   CredentialSourceReport,
   EmbedderRecordCensus,
@@ -91,7 +91,7 @@ import type {
   PendingVectorCensus,
   ResolvedSearchConfig,
   VisibilityHonestyFinding,
-} from "../../../core/search/index.ts";
+} from "../../../core/search/search-config.ts";
 import { PROVIDER_PROBE } from "../../../core/search/provider-probe.ts";
 import { acquireWriterLock } from "../../../core/search/store.ts";
 import {

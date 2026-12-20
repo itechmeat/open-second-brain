@@ -7,13 +7,13 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * summary's board line says so in fixed words, while the deterministic
  * parts (expiry, the quiet question, the relayed-quote check) still run.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { readBoardFold } from "../../../src/core/board/read.ts";
-import { readDreamWork } from "../../../src/core/brain/dream-queue/queue.ts";
+import { readDreamWork } from "../../../src/core/dream/queue/queue.ts";
 import { dream } from "../../helpers/dream.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { setBrainSetting } from "../../../src/core/brain/policy/settings-write.ts";

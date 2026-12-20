@@ -18,8 +18,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 import { checkPageFreshness } from "../../../src/core/brain/freshness.ts";
-import { freezeVault } from "../../../src/core/brain/freeze.ts";
-import { writeHandoffNote } from "../../../src/core/brain/handoff.ts";
+import { freezeVault } from "../../../src/core/brain/policy/freeze.ts";
+import { writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
 import { executeRecompile, planRecompile } from "../../../src/core/brain/recompile.ts";
 
 let vault: string;

@@ -6,8 +6,8 @@
  * calls these after `planUpgrade()` returns.
  */
 
-import { describeManualRevisionAhead } from "../../core/brain/templates.ts";
-import type { UpgradeFilePlan, UpgradePlan } from "../../core/brain/upgrade.ts";
+import { describeManualRevisionAhead } from "../../core/brain/notes/templates.ts";
+import type { UpgradeFilePlan, UpgradePlan } from "../../core/maintenance/upgrade.ts";
 import { info, ok } from "../output.ts";
 
 // The moved implementation keeps a local binding (printUpgradePlanText

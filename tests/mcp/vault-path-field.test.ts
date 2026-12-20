@@ -21,7 +21,7 @@ import { loadOrCreateKey } from "../../src/core/brain/secrets/crypto.ts";
 import { clearHeldKey, wrapKeyfile } from "../../src/core/brain/secrets/envelope.ts";
 import { secretsDir, setSecret } from "../../src/core/brain/secrets/store.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
-import { resolveNamedSecret } from "../../src/core/secret-resolver.ts";
+import { resolveNamedSecret } from "../../src/core/brain/secrets/secret-resolver.ts";
 import { installNamedSecretResolver } from "../../src/core/config.ts";
 import {
   hostPathReference,

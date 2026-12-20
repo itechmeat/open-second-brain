@@ -14,14 +14,14 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * then all read `note-unavailable`; each is now judged against the bullet
  * text the session start delivered for it, which the ledger keeps.
  */
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { listContinuityRecords } from "../../src/core/brain/continuity/store.ts";
-import { readAllLogEntries } from "../../src/core/brain/query.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { listContinuityRecords } from "../../src/core/audit/continuity/store.ts";
+import { readAllLogEntries } from "../../src/core/search/query.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { readActiveDelivered, readActiveEmittedPaths } from "../../hooks/lib/injection-ledger.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";

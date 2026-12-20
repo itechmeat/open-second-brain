@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { emitContextReceipt } from "../../../src/core/brain/context-receipts.ts";
+import { emitContextReceipt } from "../../../src/core/audit/context-receipts.ts";
 import {
   CONTEXT_PACK_EVIDENCE_BASIS,
   CONTEXT_PACK_EVIDENCE_FIELD,
@@ -12,14 +12,14 @@ import {
   judgeContextPackEvidence,
   listContextPackEvidence,
   resolveContextPackEvidence,
-} from "../../../src/core/brain/context-pack-evidence.ts";
+} from "../../../src/core/delivery/context-pack-evidence.ts";
 import {
   emitContextPackOutcome,
   listContextPackOutcomes,
   postContextPackOutcome,
-} from "../../../src/core/brain/context-pack-outcome.ts";
-import { listTokenImpactOutcomes } from "../../../src/core/brain/token-impact.ts";
-import { CONTINUITY_AGENT_ID_KEY } from "../../../src/core/brain/continuity/types.ts";
+} from "../../../src/core/delivery/context-pack-outcome.ts";
+import { listTokenImpactOutcomes } from "../../../src/core/audit/token-impact.ts";
+import { CONTINUITY_AGENT_ID_KEY } from "../../../src/core/audit/continuity/types.ts";
 
 let tmp: string;
 let vault: string;

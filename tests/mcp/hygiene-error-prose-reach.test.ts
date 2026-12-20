@@ -24,8 +24,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { manifestPath } from "../../src/core/brain/ingest/content-manifest.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { manifestPath } from "../../src/core/sources/ingest/content-manifest.ts";
 import { HYGIENE_TOOLS } from "../../src/mcp/brain/hygiene-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";

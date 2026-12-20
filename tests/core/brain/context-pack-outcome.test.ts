@@ -9,8 +9,8 @@ import {
   listContextPackOutcomes,
   SampleCarrier,
   summarizeContextPackOutcomes,
-} from "../../../src/core/brain/context-pack-outcome.ts";
-import { listTokenImpactOutcomes } from "../../../src/core/brain/token-impact.ts";
+} from "../../../src/core/delivery/context-pack-outcome.ts";
+import { listTokenImpactOutcomes } from "../../../src/core/audit/token-impact.ts";
 
 let tmp: string;
 let vault: string;

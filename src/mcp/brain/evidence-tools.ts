@@ -7,7 +7,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * registry, which preserves the public FEEDBACK_TOOLS surface.
  */
 
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import "../../core/board/dream-operations.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import {
@@ -22,11 +22,11 @@ import {
   appendApplyEvidence,
   BrainPreferenceNotFoundError,
   type AppendApplyEvidenceInput,
-} from "../../core/brain/apply-evidence.ts";
-import { BRAIN_ROLES } from "../../core/brain/trust/role.ts";
+} from "../../core/rules/apply-evidence.ts";
+import { BRAIN_ROLES } from "../../core/rules/trust/role.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
 import { BRAIN_APPLY_RESULT, type BrainApplyResult } from "../../core/brain/types.ts";
-import { appendBrainNote } from "../../core/brain/note.ts";
+import { appendBrainNote } from "../../core/brain/notes/note.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextVault, type ServerContext } from "../tool-contract.ts";
@@ -35,7 +35,7 @@ import {
   emitObservedUse,
   isObservedUseVerdict,
   type ObservedUseEntry,
-} from "../../core/brain/observed-use.ts";
+} from "../../core/audit/observed-use.ts";
 import { coerceStr } from "../coerce.ts";
 import { toolPath } from "./device-path.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";

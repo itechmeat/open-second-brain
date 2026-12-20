@@ -45,7 +45,7 @@
  * refusals are reported verbatim and never written.
  */
 
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import {
   REPAIR_CONFIRM_PHRASE,
   RepairConfirmationError,

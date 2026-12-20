@@ -12,8 +12,8 @@ import {
   classifyClaimSuccessions,
   isSuccessionPair,
   valuesSuccessionSeparated,
-} from "../../../../src/core/brain/truth/succession.ts";
-import type { ClaimEvent } from "../../../../src/core/brain/truth/types.ts";
+} from "../../../../src/core/claims/truth/succession.ts";
+import type { ClaimEvent } from "../../../../src/core/claims/truth/types.ts";
 
 function claim(over: Partial<ClaimEvent> = {}): ClaimEvent {
   return {

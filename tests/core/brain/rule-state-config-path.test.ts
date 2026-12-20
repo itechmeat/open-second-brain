@@ -10,13 +10,13 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { memoryPatchRecords } from "../../../src/core/brain/lifecycle/memory-target.ts";
-import type { MemoryTarget } from "../../../src/core/brain/lifecycle/memory-target.ts";
+import { memoryPatchRecords } from "../../../src/core/rules/lifecycle/memory-target.ts";
+import type { MemoryTarget } from "../../../src/core/rules/lifecycle/memory-target.ts";
 import {
   rewriteStorePreference,
   routePreferencePage,
   storePreferencePages,
-} from "../../../src/core/brain/preference-page-write.ts";
+} from "../../../src/core/rules/preference-page-write.ts";
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";

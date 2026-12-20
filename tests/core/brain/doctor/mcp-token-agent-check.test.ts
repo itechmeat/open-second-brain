@@ -15,7 +15,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { runDoctor } from "../../../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
 import { runStoreSideDoctor } from "../../../../src/core/brain/doctor/store-side-pass.ts";
 import { deviceTokenStorePath } from "../../../../src/core/brain/secrets/device-token-path.ts";
 import {
@@ -27,7 +27,7 @@ import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import { plantAgentToken } from "../../../helpers/mcp-tokens.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;

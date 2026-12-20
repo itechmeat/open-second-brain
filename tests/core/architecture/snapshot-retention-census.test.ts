@@ -2,7 +2,7 @@
  * Every Brain snapshot obeys `snapshots.retention_count`.
  *
  * Retention is enforced in exactly one place: `takeSnapshot` in
- * `src/core/brain/snapshot-gate.ts` writes the archive and prunes around
+ * `src/core/snapshots/snapshot-gate.ts` writes the archive and prunes around
  * it. A module that calls `createSnapshot` directly writes an archive no
  * prune ever follows, which is how upgrade archives once grew to 911
  * copies on a live install and how promote-host-memory archives escaped
@@ -32,8 +32,8 @@ const DEFINITION_RE = /function\s+createSnapshot\s*\(/g;
 
 /** Modules allowed to call `createSnapshot` directly, with the reason. */
 const ALLOWED: Readonly<Record<string, string>> = Object.freeze({
-  "src/core/brain/snapshot.ts": "defines createSnapshot",
-  "src/core/brain/snapshot-gate.ts": "takeSnapshot: the archive and the prune around it",
+  "src/core/snapshots/snapshot.ts": "defines createSnapshot",
+  "src/core/snapshots/snapshot-gate.ts": "takeSnapshot: the archive and the prune around it",
 });
 
 function sourceFiles(dir: string): string[] {
@@ -68,7 +68,7 @@ describe("snapshot retention census", () => {
   });
 
   test("the census finds the gate's own call, so its pattern still matches", () => {
-    expect(callers.map((f) => f.rel)).toContain("src/core/brain/snapshot-gate.ts");
+    expect(callers.map((f) => f.rel)).toContain("src/core/snapshots/snapshot-gate.ts");
   });
 
   test("a call in a comment or string is not counted, a real one is", () => {

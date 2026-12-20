@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { rankResults } from "../../../src/core/search/ranker.ts";
-import { resolveSearchConfig, SearchError } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig, SearchError } from "../../../src/core/search/search-config.ts";
 import type { KeywordHit, SemanticHit, HydratedChunk } from "../../../src/core/search/store.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const NOW = 1_750_000_000_000;
 const OLD = NOW / 1000 - 365 * 24 * 3600; // no recency boost

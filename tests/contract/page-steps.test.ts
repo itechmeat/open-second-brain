@@ -12,8 +12,8 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import { join } from "node:path";
 
 import { main } from "../../src/cli/main.ts";
-import { publishBoardHtml } from "../../src/core/board/html-state.ts";
-import { renderBoardHtml } from "../../src/core/board/render-html.ts";
+import { publishBoardHtml } from "../../src/core/pages/html-state.ts";
+import { renderBoardHtml } from "../../src/core/pages/render-html.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import type { PulseCaller } from "../../src/core/pulse/handler.ts";
 import { pulseSessionBlock } from "../../src/core/pulse/session-block.ts";
@@ -23,7 +23,7 @@ import {
   PULSE_WATCH_STATE_SCHEMA,
   pulseWatchFiles,
   unmarkPulseWatchRunningHere,
-} from "../../src/core/pulse/watch-state.ts";
+} from "../../src/core/pages/pulse/watch-state.ts";
 import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
 import { runAutoViewPass } from "../../src/core/view/auto-render.ts";
 import { refreshPulsePage } from "../../src/core/view/pulse-page.ts";

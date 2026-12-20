@@ -85,7 +85,7 @@
  * bound.
  */
 
-import { processDirsEnv } from "../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
 import { writeSync } from "node:fs";
 import { posix } from "node:path";
 
@@ -115,10 +115,10 @@ import {
   BRAIN_ROOT_REL,
   BRAIN_STANDING_RULES_FILE,
 } from "../src/core/brain/path-constants.ts";
-import { readScopedRules } from "../src/core/brain/scoped-rules.ts";
+import { readScopedRules } from "../src/core/rules/scoped-rules.ts";
 import { projectKeyOf } from "../src/core/brain/project-identity.ts";
 import { resolveHostScope, type HostDeviceInput } from "../src/core/brain/scope-identity.ts";
-import { readStandingRules } from "../src/core/brain/standing-rules.ts";
+import { readStandingRules } from "../src/core/rules/standing-rules.ts";
 import { ConfigReadError, readDeviceId, resolveDeviceId } from "../src/core/config.ts";
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
@@ -132,7 +132,7 @@ import {
 import {
   DIGEST_CUT_NOTE_RESERVE,
   renderDigestCutNote,
-} from "../src/core/agent-context/digest-cut-note.ts";
+} from "../src/core/delivery/agent-context/digest-cut-note.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /**
@@ -302,7 +302,7 @@ function composeCarrierPayload(
   // rules lanes leave of it, and the joined block is cut to it as a last
   // guard when the operator's rules alone run past it.
   // The payload ends in one note for every body the budget cut
-  // (src/core/agent-context/digest-cut-note.ts); its room comes off the
+  // (src/core/delivery/agent-context/digest-cut-note.ts); its room comes off the
   // ceiling first, so the note never pushes the payload past it. The
   // pulse line leads, so the last guard never cuts it, and its room
   // comes off the ceiling with the rules lanes.

@@ -7,24 +7,24 @@ import { tmpdir } from "node:os";
 import {
   appendContinuityRecord,
   listContinuityRecords,
-} from "../../../src/core/brain/continuity/store.ts";
-import type { ContinuityRecord } from "../../../src/core/brain/continuity/types.ts";
-import { packContext } from "../../../src/core/brain/context-pack.ts";
+} from "../../../src/core/audit/continuity/store.ts";
+import type { ContinuityRecord } from "../../../src/core/audit/continuity/types.ts";
+import { packContext } from "../../../src/core/delivery/context-pack.ts";
 import {
   CONTEXT_RECEIPT_TRIGGERS,
   emitContextReceipt,
   isContextReceiptTrigger,
   lookupReceiptReplyPresence,
   summarizeContextReceipt,
-} from "../../../src/core/brain/context-receipts.ts";
+} from "../../../src/core/audit/context-receipts.ts";
 import { reachView } from "../../../src/core/brain/reach-view.ts";
 import { brainActivePath } from "../../../src/core/brain/paths.ts";
-import { buildPreCompressPack } from "../../../src/core/brain/pre-compress-pack.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { buildPreCompressPack } from "../../../src/core/delivery/pre-compress-pack.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 

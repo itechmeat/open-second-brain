@@ -9,7 +9,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { writeTarArchive } from "../../../../src/core/brain/tar-writer.ts";
+import { writeTarArchive } from "../../../../src/core/snapshots/tar-writer.ts";
 
 /** A member: a directory (`body` null) or a file with its body, by its path in the archive. */
 export type TarFixtureMember = readonly [name: string, body: string | null];

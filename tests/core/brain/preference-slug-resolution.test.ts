@@ -9,14 +9,14 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * all answer as an absent rule.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import {
   moveToRetired,
   resolvePreferenceSlug,
   writePreference,
-} from "../../../src/core/brain/preference.ts";
+} from "../../../src/core/rules/preference.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";

@@ -16,7 +16,7 @@ import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const ROOT = join(import.meta.dir, "../../../..");
-const OPERATIONS = join(ROOT, "src/core/brain/dream-queue/operations.ts");
+const OPERATIONS = join(ROOT, "src/core/dream/queue/operations.ts");
 /** A topic operation `decide-operations.ts` registers. */
 const TOPIC_OPERATION = "topic-route";
 

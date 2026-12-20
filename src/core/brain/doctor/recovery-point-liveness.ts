@@ -52,7 +52,7 @@
  *
  * ## Not the durability gate
  *
- * `src/core/brain/gates/durability.ts` is unrelated despite the name: it
+ * `src/core/rules/gates/durability.ts` is unrelated despite the name: it
  * classifies extracted-fact TEXT as worth keeping versus transient noise,
  * has no I/O and no notion of storage at all. Two meanings of "durable"
  * sharing one module would be a namespace, not an abstraction, so this
@@ -68,7 +68,7 @@ import {
   listSnapshots,
   type SnapshotEntrySkip,
   type SnapshotInfo,
-} from "../snapshot.ts";
+} from "../../snapshots/snapshot.ts";
 import { snapshotsDir } from "../../state/machine-state-paths.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";

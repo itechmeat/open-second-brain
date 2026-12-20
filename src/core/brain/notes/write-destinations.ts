@@ -29,7 +29,7 @@
  */
 
 import type { BrainLogEntry, BrainLogParseWarning } from "../log.ts";
-import type { WriteSessionStatus } from "../write-session/types.ts";
+import type { WriteSessionStatus } from "./write-session/types.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
 import {
   DATE_LENGTH,
@@ -143,8 +143,8 @@ const DAY_MS = 86_400_000;
 /**
  * The only write-session audit status that records a write. The audit
  * lane emits one row per TERMINAL transition (`auditTerminal` in
- * `src/core/brain/write-session/engine.ts`, statuses spelled by
- * `WriteSessionStatus` in `src/core/brain/write-session/types.ts`), and
+ * `src/core/brain/notes/write-session/engine.ts`, statuses spelled by
+ * `WriteSessionStatus` in `src/core/brain/notes/write-session/types.ts`), and
  * the `failed` terminal - abandon, retry cap, TTL expiry - is a session
  * that died before anything landed. Counting it would claim a write
  * that never happened; separating a failed session from a committed one

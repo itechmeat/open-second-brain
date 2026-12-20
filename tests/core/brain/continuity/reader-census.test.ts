@@ -25,7 +25,7 @@
  * has already shipped once.
  *
  * The classifier reads FILE BYTES, not `grep` output, and that is
- * load-bearing: `src/core/brain/dedup-telemetry.ts` contains a literal NUL
+ * load-bearing: `src/core/audit/dedup-telemetry.ts` contains a literal NUL
  * in a template literal (a key separator), which makes `grep` treat the
  * whole file as binary and print nothing for it. A grep-built census would
  * silently miss a real reader, so that file's presence is asserted below
@@ -53,8 +53,8 @@ const READ_MODEL_READ_RE = /\b(?:loadNormalizedContinuityRecords|normalizeContin
  * existence is asserted below, so this exclusion cannot outlive them.
  */
 const CONTINUITY_LAYER: ReadonlyArray<string> = Object.freeze([
-  "src/core/brain/continuity/read-model.ts",
-  "src/core/brain/continuity/store.ts",
+  "src/core/audit/continuity/read-model.ts",
+  "src/core/audit/continuity/store.ts",
 ]);
 
 /**
@@ -66,15 +66,16 @@ const READ_MODEL_READERS: Readonly<Record<string, string>> = Object.freeze({
   "src/cli/brain/verbs/continuity.ts":
     "`o2b brain continuity export|list` - ATOF/ATIF trajectory export and the " +
     "usage-decay-ranked listing.",
-  "src/core/bench/phases.ts": "memory bench harness; replays `session_turn` records per question.",
-  "src/core/brain/continuity/promote-host-memory.ts":
+  "src/core/search/bench/phases.ts":
+    "memory bench harness; replays `session_turn` records per question.",
+  "src/core/audit/continuity/promote-host-memory.ts":
     "`o2b brain continuity promote` (issue #277) - the host-memory readback; the " +
     "read-model door is the promotion payload, with `private` records dropped and " +
     "redacted text never un-masked.",
-  "src/core/brain/event-trace.ts":
+  "src/core/audit/event-trace.ts":
     "joins Brain-log events to their continuity records; passes `keepPrivate` " +
     "through from the caller rather than deciding it.",
-  "src/core/brain/skill-usage.ts": "aggregates `skill_invoked` records into per-skill usage.",
+  "src/core/surface/skill-usage.ts": "aggregates `skill_invoked` records into per-skill usage.",
 });
 
 /**
@@ -84,31 +85,32 @@ const READ_MODEL_READERS: Readonly<Record<string, string>> = Object.freeze({
  * a per-reader judgement and a separate task.
  */
 const DIRECT_STORE_READERS: Readonly<Record<string, string>> = Object.freeze({
-  "src/core/brain/continuity/session-turns.ts":
+  "src/core/audit/continuity/session-turns.ts":
     "reads the WHOLE store for `session_turn` / `session_summary_node` to build " +
     "the session turn index that session recall and session mining share.",
-  "src/core/brain/context-pack-evidence.ts":
+  "src/core/delivery/context-pack-evidence.ts":
     "reads `context_pack_evidence` for the kernel-recomputed evidence ledger.",
-  "src/core/brain/dead-weight.ts":
+  "src/core/upkeep/dead-weight.ts":
     "reads `recall_telemetry` and `recall_observed_use` for the never-surfaced " +
     "complement the two recorded sets fold against.",
-  "src/core/brain/context-pack-outcome.ts": "reads `context_pack_outcome` for the outcome ledger.",
-  "src/core/brain/context-receipts.ts": "reads `context_receipt` for list, summary and show.",
-  "src/core/brain/continuity/telemetry-facts.ts": "reads `recall_telemetry` for list and summary.",
-  "src/core/brain/continuity/promote-host-memory.ts":
+  "src/core/delivery/context-pack-outcome.ts":
+    "reads `context_pack_outcome` for the outcome ledger.",
+  "src/core/audit/context-receipts.ts": "reads `context_receipt` for list, summary and show.",
+  "src/core/audit/continuity/telemetry-facts.ts": "reads `recall_telemetry` for list and summary.",
+  "src/core/audit/continuity/promote-host-memory.ts":
     "counts the `private` `host_memory_write` rows the read-model drops, so the " +
     "promote report states how many records it did not see instead of silently " +
     "shortening the run.",
-  "src/core/brain/dedup-telemetry.ts":
+  "src/core/audit/dedup-telemetry.ts":
     "reads `ingest_dedup` rollups. Carries a literal NUL byte, so text tools " +
     "that classify by content type do not see it at all.",
   "src/core/brain/explorer-console.ts":
     "reads EVERY kind inside the rendered window for the console's written-per-day " +
     "histogram - a write is a write whatever its kind, so only `createdAt` is read " +
     "and the count never depends on any record's content.",
-  "src/core/brain/gate-telemetry.ts": "reads `gate_telemetry` for recall-gate summaries.",
+  "src/core/audit/gate-telemetry.ts": "reads `gate_telemetry` for recall-gate summaries.",
   "src/core/brain/generation-reports.ts": "reads `generation_report` for list, summary and show.",
-  "src/core/brain/hygiene/session-recall-search.ts":
+  "src/core/upkeep/hygiene/session-recall-search.ts":
     "reads the WHOLE store for `session_turn` / `session_summary_node` to run " +
     "the session recall keyword search outside the host-owned recall module.",
   "src/core/brain/idea-lineage.ts":
@@ -132,24 +134,24 @@ const DIRECT_STORE_READERS: Readonly<Record<string, string>> = Object.freeze({
     "reads `session_entity_mention` for the mined-mention ledger the hallways " +
     "fold turns into incidence and pairwise PMI.",
   "src/core/brain/mcp-route-metrics.ts": "reads `mcp_route_latency` for per-route rollups.",
-  "src/core/brain/memory-cost-meter.ts": "reads `host_memory_write` for the write-vs-read ratio.",
-  "src/core/brain/observed-use.ts": "reads `recall_observed_use` for observed-use aggregation.",
-  "src/core/brain/post-compact-audit.ts":
+  "src/core/audit/memory-cost-meter.ts": "reads `host_memory_write` for the write-vs-read ratio.",
+  "src/core/audit/observed-use.ts": "reads `recall_observed_use` for observed-use aggregation.",
+  "src/core/delivery/post-compact-audit.ts":
     "reads `post_compact_audit` for the append-time dedupe-key lookup.",
-  "src/core/brain/pre-compact-extract.ts":
+  "src/core/delivery/pre-compact-extract.ts":
     "reads `pre_compact_extract` for the append-time dedupe-key lookup.",
   "src/core/brain/recent-turns.ts": "reads `recent_turn` for the sequence counter and the window.",
   "src/core/brain/session-recall.ts":
     "reads the WHOLE store for `session_turn` / `session_summary_node`, plus a " +
     "dedupe-key lookup.",
   "src/core/brain/session-summary.ts": "reads `session_summary_digest` for listing and dedupe.",
-  "src/core/brain/stale-dependency.ts":
+  "src/core/upkeep/stale-dependency.ts":
     "reads `context_receipt` to find which consumers cited a state that has since changed.",
-  "src/core/brain/skill-proposals.ts":
+  "src/core/surface/skill-proposals.ts":
     "reads the WHOLE store forward from a watermark to derive skill proposals.",
   "src/core/brain/temporal/foresight.ts":
     "reads `pre_compact_extract` since a horizon for foresight items.",
-  "src/core/brain/token-impact.ts": "reads `token_impact` and `token_impact_outcome` samples.",
+  "src/core/audit/token-impact.ts": "reads `token_impact` and `token_impact_outcome` samples.",
   "src/core/decision-model/record.ts":
     "reads `decision_model_call` records (numbers and identifiers only) for the cost gate and report.",
 });

@@ -6,7 +6,7 @@ import { defaultConfigPath } from "../src/core/config.ts";
  * `neighbour_updates_enabled: "false"` turns it off. Before each turn it
  * reads the records appended to the store's `topics` shards since this
  * session's last prompt, straight from the shards past the session's
- * cursor (`src/core/agent-context/topic-tail.ts`: no lock, no index
+ * cursor (`src/core/delivery/agent-context/topic-tail.ts`: no lock, no index
  * catch-up, no other stream), drops this session's own, keeps those on
  * topics this session works on or in its project scope, gates them
  * deterministically (topic this session works on and kind `decision`),
@@ -15,7 +15,7 @@ import { defaultConfigPath } from "../src/core/config.ts";
  * it, their texts cut to share 800 characters.
  *
  * Own records are never returned: a record stamped with this session
- * (`src/core/agent-context/session-identity.ts`), or an unstamped one of
+ * (`src/core/delivery/agent-context/session-identity.ts`), or an unstamped one of
  * this device and resolved agent name, as `log-catchup` resolves "me"; a
  * model-derived item counts as its source's. Another session of the same
  * agent name, on this device or another, is a neighbour. The first prompt
@@ -42,7 +42,7 @@ import { basename } from "node:path";
 import { readDeviceId, resolveAgentName } from "../src/core/config.ts";
 import { resolveDecisionModelConfig } from "../src/core/decision-model/config.ts";
 import { discoverConfig } from "../src/core/config.ts";
-import { runNeighbourRelevant } from "../src/core/agent-context/neighbour-relevant.ts";
+import { runNeighbourRelevant } from "../src/core/delivery/agent-context/neighbour-relevant.ts";
 import {
   capNeighbourCandidates,
   deterministicNeighbourGate,
@@ -51,23 +51,23 @@ import {
   selectNeighbourCandidates,
   type NeighbourCandidate,
   type NeighbourRecordRow,
-} from "../src/core/agent-context/neighbours.ts";
-import { budgetCutLine } from "../src/core/agent-context/budget-line.ts";
-import { resolveNeighbourUpdatesEnabled } from "../src/core/agent-context/config.ts";
-import { isOwnRecord, sessionStamp } from "../src/core/agent-context/session-identity.ts";
+} from "../src/core/delivery/agent-context/neighbours.ts";
+import { budgetCutLine } from "../src/core/delivery/agent-context/budget-line.ts";
+import { resolveNeighbourUpdatesEnabled } from "../src/core/delivery/agent-context/config.ts";
+import { isOwnRecord, sessionStamp } from "../src/core/delivery/agent-context/session-identity.ts";
 import {
   readTopicTail,
   type TopicCursor,
   type TopicTailRecord,
-} from "../src/core/agent-context/topic-tail.ts";
+} from "../src/core/delivery/agent-context/topic-tail.ts";
 import { STORE_INDEX_GENERATION_KEY } from "../src/core/search/brain-store/constants.ts";
 import { getRecord, headSeq, ownRecordsTail } from "../src/core/search/store/brain-records.ts";
 import { getState } from "../src/core/search/store/state.ts";
 import { recordAuthority } from "../src/core/store/fold.ts";
 import { readStreamRecords } from "../src/core/store/read/stream-read.ts";
-import { resolveSearchConfig } from "../src/core/search/index.ts";
-import { scopedRuleKey } from "../src/core/brain/scoped-rules.ts";
-import { fenceUntrustedContent } from "../src/core/brain/untrusted-source.ts";
+import { resolveSearchConfig } from "../src/core/search/search-config.ts";
+import { scopedRuleKey } from "../src/core/rules/scoped-rules.ts";
+import { fenceUntrustedContent } from "../src/core/brain/policy/untrusted-source.ts";
 import { inspectStore } from "../src/core/store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../src/core/store/store-paths.ts";
 import { Database } from "bun:sqlite";
@@ -80,7 +80,7 @@ import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
 
 /** The whole lane's budget: the decision request gets the rest of it. */
 export const LANE_BUDGET_MS = 1500;

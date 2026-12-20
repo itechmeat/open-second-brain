@@ -16,8 +16,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { listMetrics } from "../../../src/core/brain/metrics.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { listMetrics } from "../../../src/core/audit/metrics.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { ensureVaultCurrent } from "../../helpers/ensure-current.ts";
 import {
@@ -30,7 +30,7 @@ import {
   SELF_HEAL_SPAWN,
 } from "../../../src/core/maintenance/self-heal-reindex.ts";
 import { cmdSearchReindex } from "../../../src/cli/search/verbs/indexing.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { acquireWriterLock } from "../../../src/core/search/store/writer-lock.ts";
 import { waitForSelfHealUpgradeWorker } from "../../helpers/self-heal-children.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
@@ -41,7 +41,7 @@ import { rewindToPreV14Schema } from "../../helpers/schema-rewind.ts";
 import { makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 let configHome: string;

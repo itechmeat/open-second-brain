@@ -19,18 +19,18 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { writeCaptureNote } from "../../src/core/brain/capture/capture-note.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { writeCaptureNote } from "../../src/core/sources/capture/capture-note.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { NEXT_COMMAND_KEY, resolveNextStep } from "../../src/core/brain/next-step.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
-import { resolveSearchConfig } from "../../src/core/search/index.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

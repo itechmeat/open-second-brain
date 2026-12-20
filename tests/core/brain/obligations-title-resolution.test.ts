@@ -27,7 +27,7 @@ import {
   removeObligation,
   resolveObligationTarget,
   showObligation,
-} from "../../../src/core/brain/obligations.ts";
+} from "../../../src/core/commitments/obligations.ts";
 import { slugify, titleSlug } from "../../../src/core/vault.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 

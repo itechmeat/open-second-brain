@@ -20,9 +20,9 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { classifyRules } from "../../../src/core/brain/rule-classify.ts";
-import { readRuleSubjects } from "../../../src/core/brain/rule-subject-store.ts";
-import { checkSubject, recordSubject } from "../../../src/core/brain/rule-subject-write.ts";
+import { classifyRules } from "../../../src/core/rules/rule-classify.ts";
+import { readRuleSubjects } from "../../../src/core/rules/rule-subject-store.ts";
+import { checkSubject, recordSubject } from "../../../src/core/rules/rule-subject-write.ts";
 import { repairKey } from "../../../src/core/repairs/records.ts";
 import { REPAIR_RULES } from "../../../src/core/repairs/registry.ts";
 import { MAX_TARGETS_PER_PASS, runRepairs } from "../../../src/core/repairs/runner.ts";

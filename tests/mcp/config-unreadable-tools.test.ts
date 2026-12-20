@@ -24,7 +24,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
-import { brainConfigUnreadableReport } from "../../src/core/brain/policy.ts";
+import { brainConfigUnreadableReport } from "../../src/core/brain/policy/config-exports.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";

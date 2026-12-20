@@ -1,14 +1,14 @@
 import { defaultConfigPath } from "../../src/core/config.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { regenerateActive } from "../../src/core/brain/active.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { regenerateActive } from "../../src/core/rules/active.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { brainActivePath, preferencePath } from "../../src/core/brain/paths.ts";
-import { moveToRetired, writePreference } from "../../src/core/brain/preference.ts";
+import { moveToRetired, writePreference } from "../../src/core/rules/preference.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 
 let vault: string;

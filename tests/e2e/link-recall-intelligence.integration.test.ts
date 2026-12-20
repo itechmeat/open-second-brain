@@ -27,7 +27,7 @@ import {
   detectCommunities,
   materializeClusterNotes,
 } from "../../src/core/brain/link-graph/communities.ts";
-import { appendMetric, listMetrics } from "../../src/core/brain/metrics.ts";
+import { appendMetric, listMetrics } from "../../src/core/audit/metrics.ts";
 import { isoSecond } from "../../src/core/brain/time.ts";
 import {
   parseRecallBenchmarkDataset,

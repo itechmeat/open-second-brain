@@ -10,7 +10,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import {
   appendContinuityRecords,
   listContinuityRecords,
-} from "../../../../src/core/brain/continuity/store.ts";
+} from "../../../../src/core/audit/continuity/store.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { ledgerRows, partitionRecords, switchDevice } from "./fixtures.ts";
 

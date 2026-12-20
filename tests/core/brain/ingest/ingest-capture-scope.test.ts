@@ -8,7 +8,7 @@
  */
 
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -24,20 +24,20 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import { ingestSource } from "../../../../src/core/brain/ingest/ingest.ts";
+import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";
 import {
   ARCHIVE_MAX_BYTES,
   ARCHIVE_VERIFICATION,
   SOURCE_ARCHIVE_BYTES_KEY,
   SOURCE_ARCHIVE_HASH_KEY,
   verifySourceArchive,
-} from "../../../../src/core/brain/provenance/source-archive.ts";
+} from "../../../../src/core/sources/provenance/source-archive.ts";
 import {
   CAPTURE_SCOPE,
   CAPTURE_SCOPE_KEY,
-} from "../../../../src/core/brain/provenance/capture-scope.ts";
+} from "../../../../src/core/sources/provenance/capture-scope.ts";
 import { redactRawOutput } from "../../../../src/core/redactor.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";

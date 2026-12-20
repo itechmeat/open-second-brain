@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { join } from "node:path";
 
 import * as projection from "../../../src/core/board/projection.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { BOARD_NAME_TAKEN_CODE } from "../../../src/core/brain/doctor/board-check.ts";
 import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/registry.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
@@ -27,7 +27,7 @@ import { isFamilyFile, makeBoardBed, type BoardBed } from "./fixtures/board-fami
 import { seedSetting } from "./fixtures/seed.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let bed: BoardBed | undefined;

@@ -49,7 +49,7 @@ import {
 import { newUlid } from "../core/store/ulid.ts";
 import { claimViewWriter } from "../core/view/writer.ts";
 import { isStoreOnly } from "../core/store/store-only.ts";
-import { claimDreamOwnerOnCreate } from "../core/brain/dream-owner/create.ts";
+import { claimDreamOwnerOnCreate } from "../core/dream/owner/create.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
 import { cmdStoreDevice, STORE_DEVICE_USAGE } from "./store-device.ts";

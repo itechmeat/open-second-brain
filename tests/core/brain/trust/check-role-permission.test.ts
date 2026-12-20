@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { BRAIN_OPERATIONS, BRAIN_ROLES } from "../../../../src/core/brain/trust/role.ts";
-import { checkRolePermission } from "../../../../src/core/brain/trust/check-role-permission.ts";
+import { BRAIN_OPERATIONS, BRAIN_ROLES } from "../../../../src/core/rules/trust/role.ts";
+import { checkRolePermission } from "../../../../src/core/rules/trust/check-role-permission.ts";
 
 describe("checkRolePermission - allowed paths", () => {
   test("writer may write inbox feedback", () => {

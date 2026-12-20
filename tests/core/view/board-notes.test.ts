@@ -15,9 +15,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 
 import { BOARD_RECORD_KINDS } from "../../../src/core/board/constants.ts";
-import { buildBacklinkIndex } from "../../../src/core/brain/backlinks.ts";
+import { buildBacklinkIndex } from "../../../src/core/brain/link-graph/backlinks.ts";
 import { noteLifecycle } from "../../../src/core/brain/notes/lifecycle.ts";
-import { findDuplicateCandidates } from "../../../src/core/brain/page-dedup.ts";
+import { findDuplicateCandidates } from "../../../src/core/upkeep/page-dedup.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { parseFrontmatterText } from "../../../src/core/vault.ts";
 import { boardItemKey } from "../../../src/core/view/board-names.ts";
@@ -31,7 +31,7 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { DAY_MS, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
 import { seedLaneEntry, seedSetting } from "./fixtures/seed.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../helpers/destructive-effects.ts";
 
 let bed: BoardBed | undefined;

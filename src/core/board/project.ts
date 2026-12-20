@@ -9,7 +9,7 @@
  * the topic scope rules does not reach it.
  */
 
-import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
+import { scopedRuleKey } from "../rules/scoped-rule-key.ts";
 import { BOARD_PROJECT_NAME_MAX_CHARS } from "./constants.ts";
 
 /**

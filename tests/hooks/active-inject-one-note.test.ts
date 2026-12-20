@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import { HOST_CONTEXT_CEILING_CHARS, utf8Bytes } from "../../hooks/lib/host-context-ceiling.ts";
 import { detectHookRuntime } from "../../hooks/lib/detect.ts";
 import { readActiveEmittedPaths } from "../../hooks/lib/injection-ledger.ts";
-import { readInjectCache, writeInjectCache } from "../../src/core/brain/inject-failopen.ts";
+import { readInjectCache, writeInjectCache } from "../../src/core/delivery/inject-failopen.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { waitForSelfHealChildren } from "../helpers/self-heal-children.ts";
 import { lingerGuardEnv } from "../helpers/hook-linger.ts";

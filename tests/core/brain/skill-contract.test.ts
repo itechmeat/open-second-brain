@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
+import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 import {
   procedurePath,
@@ -32,16 +32,16 @@ import {
   listPendingSkillProposals,
   recoverSkillProposalAccepts,
   resolveSkillProposalEvidence,
-} from "../../../src/core/brain/skill-proposals.ts";
+} from "../../../src/core/surface/skill-proposals.ts";
 import {
   listSkillAcceptJournals,
   writeSkillAcceptJournal,
-} from "../../../src/core/brain/skill-accept-journal.ts";
+} from "../../../src/core/surface/skill-accept-journal.ts";
 import {
   listProceduralMemory,
   proceduralEntryId,
   recordProceduralOutcome,
-} from "../../../src/core/brain/procedural-memory.ts";
+} from "../../../src/core/surface/procedural-memory.ts";
 
 let vault: string;
 

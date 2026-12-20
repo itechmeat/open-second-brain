@@ -22,17 +22,17 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * of both partitions; each case has a local control on its own store.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
-import { applyHygienePlan, type HygieneApplyResult } from "../../src/core/brain/hygiene/apply.ts";
-import type { HygieneFinding } from "../../src/core/brain/hygiene/types.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
+import { applyHygienePlan, type HygieneApplyResult } from "../../src/core/upkeep/hygiene/apply.ts";
+import type { HygieneFinding } from "../../src/core/upkeep/hygiene/types.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import * as recompile from "../../src/core/brain/recompile.ts";
-import { storePreferenceEntry } from "../../src/core/brain/preference-store.ts";
+import { storePreferenceEntry } from "../../src/core/rules/preference-store.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { laneEntryInPrivate, writeLaneText } from "../../src/core/store/lane-pages.ts";

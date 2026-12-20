@@ -14,7 +14,7 @@ import {
   acquireLease,
   currentLease,
   releaseLease,
-} from "../../../../src/core/brain/maintenance/lease.ts";
+} from "../../../../src/core/upkeep/maintenance/lease.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../../../src/core/migration-gate.ts";
 
 let tmp: string;

@@ -20,7 +20,7 @@ import {
   loadBenchFixture,
   materializeBenchVault,
   parseBenchFixture,
-} from "../../../src/core/bench/fixture.ts";
+} from "../../../src/core/search/bench/fixture.ts";
 import {
   benchRecallRetriever,
   classifyRecallDecision,
@@ -28,19 +28,19 @@ import {
   RECALL_FAILURE,
   scoreProactiveRecall,
   type RecallFailure,
-} from "../../../src/core/bench/failure-modes.ts";
-import { benchSearchConfig, runMemoryBench } from "../../../src/core/bench/phases.ts";
-import type { BenchFixture } from "../../../src/core/bench/types.ts";
+} from "../../../src/core/search/bench/failure-modes.ts";
+import { benchSearchConfig, runMemoryBench } from "../../../src/core/search/bench/phases.ts";
+import type { BenchFixture } from "../../../src/core/search/bench/types.ts";
 import {
   decideRecallInject,
   RECALL_INJECT_CONFIDENCE_FLOOR,
   type RecallResultSet,
-} from "../../../src/core/brain/recall-inject.ts";
-import { resolveSearchConfig, search } from "../../../src/core/search/index.ts";
+} from "../../../src/core/delivery/recall-inject.ts";
+import { resolveSearchConfig, search } from "../../../src/core/search/search-config.ts";
 import { lexSource } from "../../helpers/source-lexer.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
-import { DEFAULT_BENCH_KNOB_PIN } from "../../../src/core/bench/types.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { DEFAULT_BENCH_KNOB_PIN } from "../../../src/core/search/bench/types.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { benchHost } from "../../../src/cli/brain/bench-host.ts";
 
@@ -377,7 +377,7 @@ describe("metric 3: cross-source isolation gates at zero, non-vacuously", () => 
 });
 
 describe("metric 4: exactly one token estimator is reachable from the bench", () => {
-  const BENCH_DIR = join("src", "core", "bench");
+  const BENCH_DIR = join("src", "core", "search", "bench");
 
   function benchSources(): ReadonlyArray<{ file: string; code: string }> {
     return readdirSync(BENCH_DIR)
@@ -394,7 +394,7 @@ describe("metric 4: exactly one token estimator is reachable from the bench", ()
   test("the one estimator is imported once, from the shared tokenizer", () => {
     const importers = benchSources().filter(({ code }) => code.includes("estimateTokens"));
     expect(importers.map(({ file }) => file)).toEqual(["failure-modes.ts"]);
-    expect(importers[0]!.code).toContain('from "../brain/text/tokenizer.ts"');
+    expect(importers[0]!.code).toContain('from "../../brain/text/tokenizer.ts"');
   });
 
   test("no second estimator survives anywhere in the bench", () => {

@@ -12,8 +12,8 @@ import {
   recallInjectAuditDetails,
   recallInjectTelemetryMetadata,
   type RecallInjectDecision,
-} from "../../src/core/brain/recall-inject.ts";
-import { listRecallTelemetry, RECALL_CHANNEL } from "../../src/core/brain/recall-telemetry.ts";
+} from "../../src/core/delivery/recall-inject.ts";
+import { listRecallTelemetry, RECALL_CHANNEL } from "../../src/core/search/recall-telemetry.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

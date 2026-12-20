@@ -14,7 +14,7 @@ import {
   fulfillPledge,
   PledgeAlreadyFulfilledError,
   PledgeError,
-} from "../../../src/core/brain/pledges.ts";
+} from "../../../src/core/commitments/pledges.ts";
 
 const NOW = new Date("2026-06-19T12:00:00Z");
 const SOURCE_REL = "notes/call.md";

@@ -7,12 +7,12 @@
  * result explains the canonical hop in its reasons.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { indexVault, search } from "../../../src/core/search/index.ts";
+import { indexVault, search } from "../../../src/core/search/search-config.ts";
 import { makeConfig, createTempVault } from "../../helpers/search-fixtures.ts";
 import {
   DERIVED_PERSON_AMBIGUITY_CODE,
@@ -20,7 +20,7 @@ import {
   PERSON_NICKNAMES_ARTIFACT_REL,
 } from "../../../src/core/search/entity-alias.ts";
 import { RETRIEVAL_DETAIL_IDENTIFIER } from "../../../src/core/search/retrieval-trail.ts";
-import { archiveEntity, upsertEntity } from "../../../src/core/brain/entities/registry.ts";
+import { archiveEntity, upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 let tmp: ReturnType<typeof createTempVault>;

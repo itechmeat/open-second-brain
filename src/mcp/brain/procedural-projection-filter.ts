@@ -38,8 +38,8 @@ import { BRAIN_ROOT_REL } from "../../core/brain/path-constants.ts";
 import type {
   ProceduralGraphNode,
   ProceduralGraphProjection,
-} from "../../core/brain/procedural-graph.ts";
-import type { ProceduralHintsProjection } from "../../core/brain/procedural-hints.ts";
+} from "../../core/surface/procedural-graph.ts";
+import type { ProceduralHintsProjection } from "../../core/surface/procedural-hints.ts";
 import { lanePlaceOf } from "../../core/store/lane-paths.ts";
 import { lanePagesInStore, readLanePage } from "../../core/store/lane-pages.ts";
 

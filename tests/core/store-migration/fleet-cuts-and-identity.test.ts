@@ -15,13 +15,13 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *    released by a person's retirement, and waited on again once it writes;
  *  - the cut such a device publishes, whatever its own removal setting.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { ensureBrainStore } from "../../../src/core/brain/init-store.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { ensureBrainStore } from "../../../src/core/upkeep/init-store.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { legacyLogSeed } from "../../../src/core/brain/vault-seed.ts";
 import { AUTO_LEGACY_REMOVAL_ENV } from "../../../src/core/config.ts";

@@ -36,7 +36,7 @@ import {
   recordDecision,
   showDecision,
   updateRating,
-} from "../../../core/brain/decisions/record.ts";
+} from "../../../core/commitments/decisions/record.ts";
 import type { BrainCommitmentTier } from "../../../core/brain/types.ts";
 import {
   discardOpenDecision,
@@ -46,9 +46,9 @@ import {
   openDecision,
   resolveOpenDecision,
   showOpenDecision,
-} from "../../../core/brain/decisions/open-store.ts";
-import { queryDecisionChangeHistory } from "../../../core/brain/decisions/receipts.ts";
-import { recallRatedDecisions } from "../../../core/brain/decisions/recall.ts";
+} from "../../../core/commitments/decisions/open-store.ts";
+import { queryDecisionChangeHistory } from "../../../core/commitments/decisions/receipts.ts";
+import { recallRatedDecisions } from "../../../core/commitments/decisions/recall.ts";
 import { normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 
 const USAGE_ERROR_EXIT = 2;

@@ -12,8 +12,8 @@
  */
 import { expect, test } from "bun:test";
 
-import { subjectPlacement } from "../../../src/core/brain/rule-subject-place.ts";
-import { foldRuleSubjects } from "../../../src/core/brain/rule-subject.ts";
+import { subjectPlacement } from "../../../src/core/rules/rule-subject-place.ts";
+import { foldRuleSubjects } from "../../../src/core/rules/rule-subject.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { authored, rec } from "../store/fixtures/fold-records.ts";
 

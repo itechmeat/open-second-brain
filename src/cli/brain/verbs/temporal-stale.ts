@@ -1,7 +1,7 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { buildTimelineIndex } from "../../../core/brain/temporal/build-index.ts";
 import { findStaleEntries } from "../../../core/brain/temporal/stale-watch.ts";
-import { loadTemporalConfigSafe } from "../../../core/brain/policy.ts";
+import { loadTemporalConfigSafe } from "../../../core/brain/policy/config-exports.ts";
 import { brainVerbContext, parse } from "../helpers.ts";
 
 /**

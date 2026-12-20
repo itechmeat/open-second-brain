@@ -9,7 +9,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { assessRuleQuality } from "../../../../src/core/brain/trust/assess-rule-quality.ts";
+import { assessRuleQuality } from "../../../../src/core/rules/trust/assess-rule-quality.ts";
 import { wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
 describe("assessRuleQuality - reject conditions", () => {

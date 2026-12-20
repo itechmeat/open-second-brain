@@ -1,16 +1,16 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveTriggerCooldownDays } from "../../../core/config.ts";
-import { buildMorningBrief } from "../../../core/brain/morning-brief.ts";
+import { buildMorningBrief } from "../../../core/brain/temporal/morning-brief.ts";
 import {
   deliverBriefTriggers,
   renderTriggerBriefSection,
-} from "../../../core/brain/triggers/brief.ts";
+} from "../../../core/commitments/triggers/brief.ts";
 import {
   readTriggerQueueFailures,
   renderTriggerQueueFailures,
   unreadableTriggerJson,
-} from "../../../core/brain/triggers/store.ts";
-import { renderOpenDecisionsBriefSection } from "../../../core/brain/decisions/brief.ts";
+} from "../../../core/commitments/triggers/store.ts";
+import { renderOpenDecisionsBriefSection } from "../../../core/commitments/decisions/brief.ts";
 import { parseOptionalNumberFlag } from "../../coerce.ts";
 import { brainVerbContext, fail, localTimeFields, parse } from "../helpers.ts";
 

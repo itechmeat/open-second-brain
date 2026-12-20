@@ -12,7 +12,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     manifest sidecar records is the order that matters.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   mkdirSync,
@@ -26,27 +26,31 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { manifestSidecarPath } from "../../../src/core/brain/manifest.ts";
 import { brainConfigPath, brainManualPath } from "../../../src/core/brain/paths.ts";
 import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
-import { createSnapshot, listSnapshots, pruneSnapshots } from "../../../src/core/brain/snapshot.ts";
+import {
+  createSnapshot,
+  listSnapshots,
+  pruneSnapshots,
+} from "../../../src/core/snapshots/snapshot.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { importClaudeMemory } from "../../../src/core/brain/import-claude-memory.ts";
-import { promoteHostMemory } from "../../../src/core/brain/continuity/promote-host-memory.ts";
+import { promoteHostMemory } from "../../../src/core/audit/continuity/promote-host-memory.ts";
 import { recordHostMemoryWrite } from "../../../src/core/brain/host-memory-write.ts";
-import { applyUpgrade } from "../../../src/core/brain/upgrade.ts";
+import { applyUpgrade } from "../../../src/core/maintenance/upgrade.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import {
   loadPromotionsManifest,
   savePromotionsManifest,
 } from "../../../src/core/brain/host-memory-promotions.ts";
-import { preferencesStoreOnly } from "../../../src/core/brain/preference-store.ts";
-import { preferencePresence, resolvedOwnerFor } from "../../../src/core/brain/preference.ts";
+import { preferencesStoreOnly } from "../../../src/core/rules/preference-store.ts";
+import { preferencePresence, resolvedOwnerFor } from "../../../src/core/rules/preference.ts";
 import {
   existingPreferencePageText,
   writePreferencePageText,
-} from "../../../src/core/brain/preference-page-write.ts";
+} from "../../../src/core/rules/preference-page-write.ts";
 import { takeSnapshot } from "../../helpers/snapshot-gate.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 

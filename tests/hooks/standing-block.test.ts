@@ -20,8 +20,8 @@ import {
   renderStandingBlock,
   type InjectionMeter,
 } from "../../hooks/lib/standing-block.ts";
-import { RECEIPT_ITEM_STANDING_RULES } from "../../src/core/brain/context-receipts.ts";
-import { STANDING_RULES_HEADER } from "../../src/core/brain/standing-rules.ts";
+import { RECEIPT_ITEM_STANDING_RULES } from "../../src/core/audit/context-receipts.ts";
+import { STANDING_RULES_HEADER } from "../../src/core/rules/standing-rules.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 
 let vault: string;

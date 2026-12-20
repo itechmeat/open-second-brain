@@ -34,10 +34,10 @@ import { join } from "node:path";
 
 import { resolveAgentName } from "../../src/core/config.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { listContextPackEvidence } from "../../src/core/brain/context-pack-evidence.ts";
-import { emitContextReceipt } from "../../src/core/brain/context-receipts.ts";
-import { listTokenImpactOutcomes } from "../../src/core/brain/token-impact.ts";
-import { CONTINUITY_AGENT_ID_KEY } from "../../src/core/brain/continuity/types.ts";
+import { listContextPackEvidence } from "../../src/core/delivery/context-pack-evidence.ts";
+import { emitContextReceipt } from "../../src/core/audit/context-receipts.ts";
+import { listTokenImpactOutcomes } from "../../src/core/audit/token-impact.ts";
+import { CONTINUITY_AGENT_ID_KEY } from "../../src/core/audit/continuity/types.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 

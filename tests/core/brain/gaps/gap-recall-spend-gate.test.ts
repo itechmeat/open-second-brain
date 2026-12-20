@@ -20,12 +20,12 @@ import {
   GAP_TASK_KIND,
   GAP_TASK_STATUS_OPEN,
   type GapRecallRetriever,
-} from "../../../../src/core/brain/gaps/gap-loop.ts";
-import { gapScopedRecallRetriever } from "../../../../src/core/brain/gaps/gap-recall.ts";
+} from "../../../../src/core/search/gaps/gap-loop.ts";
+import { gapScopedRecallRetriever } from "../../../../src/core/search/gaps/gap-recall.ts";
 import { brainGapTasksDir } from "../../../../src/core/brain/paths.ts";
-import type { RecallResultSet } from "../../../../src/core/brain/recall-inject.ts";
+import type { RecallResultSet } from "../../../../src/core/delivery/recall-inject.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import { indexVault, resolveSearchConfig } from "../../../../src/core/search/index.ts";
+import { indexVault, resolveSearchConfig } from "../../../../src/core/search/search-config.ts";
 import {
   RETRIEVAL_DEGRADATION,
   type RetrievalDegradationCode,
@@ -35,7 +35,7 @@ import { FAKE_PROVIDER_KEY } from "../../../helpers/fake-credentials.ts";
 import { startFakeHttp, type FakeHttp } from "../../../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../../../helpers/sqlite-vec.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../../helpers/reindex-start-input.ts";
 
 let tmp: string;

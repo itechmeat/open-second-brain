@@ -16,7 +16,7 @@
  *    summary, an environment envelope) keeps the mark.
  *  - **Spans.** {@link locateQuote} checks a quote with the pledge intake's
  *    normalised match (`normalizeForQuoteComparison` and the word-boundary
- *    rule of `src/core/brain/distill/quote-spans.ts`) and gives its offsets
+ *    rule of `src/core/sources/distill/quote-spans.ts`) and gives its offsets
  *    in the normalised turn: one contiguous span, the quote itself. An
  *    ellipsis is matched as written, never as a gap between fragments
  *    (review of WP8, finding 3). A quote that differs from the turn only in
@@ -46,7 +46,7 @@
 import { realpathSync } from "node:fs";
 import { join, posix, relative } from "node:path";
 
-import { normalizeForQuoteComparison, quoteHaystack } from "../brain/distill/quote-spans.ts";
+import { normalizeForQuoteComparison, quoteHaystack } from "../sources/distill/quote-spans.ts";
 import {
   requireSessionHost,
   requireViewTargetHost,
@@ -56,7 +56,7 @@ import {
 } from "../paths/index.ts";
 import { isPathInside, isPathInsideResolved } from "../store/store-paths.ts";
 import { isBoardFamilyPath } from "./board-names.ts";
-import { inVault } from "../brain/gates/view-guard.ts";
+import { inVault } from "../rules/gates/view-guard.ts";
 import { BOARD_STREAM } from "./constants.ts";
 import { readRegularHead, readSessionDetectHead } from "./regular-file.ts";
 

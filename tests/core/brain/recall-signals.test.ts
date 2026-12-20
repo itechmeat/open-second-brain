@@ -27,8 +27,8 @@ import {
   RECALL_SIGNALS_DIVERSITY_MAX_ROWS,
   RECALL_SIGNALS_UNMEASURED_CARDS,
   RECALL_CHANNEL,
-} from "../../../src/core/brain/recall-telemetry.ts";
-import { clipPayloadToBudget } from "../../../src/core/brain/continuity/store.ts";
+} from "../../../src/core/search/recall-telemetry.ts";
+import { clipPayloadToBudget } from "../../../src/core/audit/continuity/store.ts";
 import type { BrainSearchResult } from "../../../src/core/search/search-result.ts";
 
 const CREATED_AT = "2026-08-07T12:00:00.000Z";
@@ -277,7 +277,7 @@ describe("refused recall signals census", () => {
     // And the walk really reaches the module the signals live in, so a
     // count alone cannot stand in for coverage of the relevant tree.
     expect(
-      offenders.length === 0 && existsSync(join(root, "core", "brain", "recall-telemetry.ts")),
+      offenders.length === 0 && existsSync(join(root, "core", "search", "recall-telemetry.ts")),
     ).toBe(true);
     expect(offenders).toEqual([]);
   });

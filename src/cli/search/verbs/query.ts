@@ -11,9 +11,9 @@ import {
   structuredRecallQueryText,
   SEARCH_LIMIT_MIN,
   SEARCH_LIMIT_MAX,
-} from "../../../core/search/index.ts";
+} from "../../../core/search/search-config.ts";
 import { searchAcrossVaults } from "../../../core/search/cross-vault.ts";
-import type { SearchLaneTiming } from "../../../core/search/index.ts";
+import type { SearchLaneTiming } from "../../../core/search/search-config.ts";
 import { SEARCH_OPTION_ROWS } from "../../../core/search/search-options-descriptor.ts";
 import {
   parseDegreePredicate,
@@ -42,7 +42,7 @@ import {
   isDisclosureMode,
 } from "../../../core/search/disclosure-mode.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 /** Both malformed `--property` shapes report the same way. */
 function propertyFormatError(entry: string): CliError {

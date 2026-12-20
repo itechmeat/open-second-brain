@@ -23,7 +23,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { indexVault, resolveSearchConfig } from "../../src/core/search/index.ts";
+import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { writeBridgeProposals } from "../../src/core/brain/link-graph/bridge-discovery.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
@@ -32,7 +32,7 @@ import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts
 import { BRAIN_TOOLS } from "../../src/mcp/brain-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 const RESERVED = "beta-deploy.md";
 const OPEN = "alpha-deploy.md";

@@ -61,7 +61,7 @@ import {
   processDirsEnv,
   userBinDir,
   type PlatformDirsEnv,
-} from "../core/platform-dirs.ts";
+} from "../core/runtime/platform-dirs.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import {
   entriesReachLauncher,

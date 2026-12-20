@@ -9,21 +9,21 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * cleared after each test, so an operator-channel test cannot leak into
  * the next one.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import { mergePreferences } from "../../../src/core/brain/merge.ts";
+import { mergePreferences } from "../../../src/core/rules/merge.ts";
 import { stagePendingSignal } from "../../../src/core/brain/pending.ts";
-import { setPinned } from "../../../src/core/brain/pin.ts";
-import { moveToRetired, writePreference } from "../../../src/core/brain/preference.ts";
-import { writePreferenceTxn } from "../../../src/core/brain/preference-txn.ts";
-import { appendClaimEvent } from "../../../src/core/brain/truth/store.ts";
+import { setPinned } from "../../../src/core/delivery/pin.ts";
+import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
+import { writePreferenceTxn } from "../../../src/core/rules/preference-txn.ts";
+import { appendClaimEvent } from "../../../src/core/claims/truth/store.ts";
 import { clearOriginChannel, setOriginChannel } from "../../../src/core/origin-channel.ts";
 import { appendAuditRecord } from "../../../src/core/reliability/audit.ts";
 import {

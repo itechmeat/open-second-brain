@@ -12,13 +12,13 @@
  */
 
 import { defaultConfigPath, resolveVault } from "../../core/config.ts";
-import { resolveSearchConfig, type ResolvedSearchConfig } from "../../core/search/index.ts";
+import { resolveSearchConfig, type ResolvedSearchConfig } from "../../core/search/search-config.ts";
 import type { ParkedIndexTarget } from "../../core/search/parked-index.ts";
 import { CliError, type FlagsSchema } from "../argparse.ts";
 import { NoVaultConfiguredError, requireVaultFor, resolveOptionalVault } from "../helpers.ts";
 import type { AdvisoryStream } from "../advisory-rail.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
 /** Parsed flags shape every search verb receives from `parseFlags`. */
 export type SearchVerbFlags = Record<string, string | boolean | string[] | undefined>;

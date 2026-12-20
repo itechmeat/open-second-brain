@@ -9,17 +9,17 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * gates the write and never appears when the vault has no scope corpus.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { resolveNextStep } from "../../src/core/brain/next-step.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
-import { CAPTURE_ROUTING_HINT_CODE } from "../../src/core/brain/write-advisory.ts";
+import { CAPTURE_ROUTING_HINT_CODE } from "../../src/core/brain/notes/write-advisory.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 

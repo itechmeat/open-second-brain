@@ -21,7 +21,7 @@
 export type RepairConsent = "yes-flag" | "interactive-yes" | "caller-apply" | "unchanged";
 
 /**
- * The two reserved refusal verdicts (CONSENT_VERDICTS in src/core/trust.ts):
+ * The two reserved refusal verdicts (CONSENT_VERDICTS in src/core/brain/policy/trust.ts):
  * an interactive operator answered no (`refused`), and a `--json`/non-TTY
  * run was refused fail-closed for want of `--yes` (`headless-refused`).
  * Under `--json` the guarded CLI lanes emit their refusal as a JSON

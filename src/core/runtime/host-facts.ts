@@ -48,7 +48,7 @@ import {
   dataBaseDir,
   windowsRoamingAppData,
   type PlatformDirsEnv,
-} from "../platform-dirs.ts";
+} from "./platform-dirs.ts";
 import { envValue } from "../short-name.ts";
 
 // ---------- The target vocabulary ----------

@@ -36,7 +36,7 @@ import {
 } from "../../../src/core/search/indexer.ts";
 import { planEmbeddingSpend } from "../../../src/core/search/embedding-spend.ts";
 import { planVectorBackfill } from "../../../src/core/search/vector-backfill.ts";
-import { indexVault, resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { indexVault, resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import {
   resolveEmbeddingPrice,
@@ -52,7 +52,7 @@ import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 /** The builtin quote of the table model the gate fixtures price against. */
 const TABLE_QUOTE: KnownPriceQuote = (() => {

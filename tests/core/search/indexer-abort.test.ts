@@ -11,7 +11,7 @@
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
 
-import { SafeguardAbortError } from "../../../src/core/brain/safeguard.ts";
+import { SafeguardAbortError } from "../../../src/core/brain/policy/safeguard.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";

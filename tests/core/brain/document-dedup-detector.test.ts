@@ -23,18 +23,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { EmbeddingProvider } from "../../../src/core/search/embeddings/contract.ts";
-import { DEFAULT_SCAN_IDS, HYGIENE_DETECTOR_IDS } from "../../../src/core/brain/hygiene/types.ts";
-import { applyHygienePlan } from "../../../src/core/brain/hygiene/apply.ts";
-import { buildHygienePlan } from "../../../src/core/brain/hygiene/plan.ts";
-import { runHygieneScan } from "../../../src/core/brain/hygiene/scan.ts";
+import { DEFAULT_SCAN_IDS, HYGIENE_DETECTOR_IDS } from "../../../src/core/upkeep/hygiene/types.ts";
+import { applyHygienePlan } from "../../../src/core/upkeep/hygiene/apply.ts";
+import { buildHygienePlan } from "../../../src/core/upkeep/hygiene/plan.ts";
+import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
 import {
   DOCUMENT_DEDUP_LEXICAL_THRESHOLD,
   detectDocumentDedup,
   detectSemanticDocumentDedup,
-} from "../../../src/core/brain/hygiene/detectors/document-dedup.ts";
-import { hygieneFindingId } from "../../../src/core/brain/hygiene/detectors/id.ts";
+} from "../../../src/core/upkeep/hygiene/detectors/document-dedup.ts";
+import { hygieneFindingId } from "../../../src/core/upkeep/hygiene/detectors/id.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 
 let vault: string;

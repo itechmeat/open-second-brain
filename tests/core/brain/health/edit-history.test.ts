@@ -8,7 +8,7 @@
  * malformed lines; rendering is deterministic.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { existsSync, mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,7 +19,7 @@ import {
   readEditHistory,
   renderEditHistory,
   type EditHistoryEntry,
-} from "../../../../src/core/brain/lifecycle/edit-history.ts";
+} from "../../../../src/core/rules/lifecycle/edit-history.ts";
 import { preferenceHistoryPath } from "../../../../src/core/brain/paths.ts";
 import { resolveAppendShardId } from "../../../../src/core/brain/ledger-shards.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";

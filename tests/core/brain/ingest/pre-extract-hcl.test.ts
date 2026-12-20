@@ -14,9 +14,9 @@ import {
   preExtractCodeStructure,
   type PreExtractResult,
   type PreExtractSuccess,
-} from "../../../../src/core/brain/ingest/pre-extract.ts";
-import { HCL_BLOCK_KIND } from "../../../../src/core/brain/ingest/pre-extract-hcl.ts";
-import { SPECIFIER_MAX_CHARS } from "../../../../src/core/brain/ingest/pre-extract-seeds.ts";
+} from "../../../../src/core/sources/ingest/pre-extract.ts";
+import { HCL_BLOCK_KIND } from "../../../../src/core/sources/ingest/pre-extract-hcl.ts";
+import { SPECIFIER_MAX_CHARS } from "../../../../src/core/sources/ingest/pre-extract-seeds.ts";
 import {
   REDACTION_PLACEHOLDER,
   redactSpecifierCredentials,

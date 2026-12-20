@@ -19,8 +19,8 @@ import type {
   ExtractionIntake,
   IntakeEntity,
   IntakeRelation,
-} from "../../core/brain/intake/extract-intake.ts";
-import type { Provenance } from "../../core/brain/provenance/provenance.ts";
+} from "../../core/sources/intake/extract-intake.ts";
+import type { Provenance } from "../../core/sources/provenance/provenance.ts";
 
 /**
  * Whether a `source` argument is part of the calling tool's contract.

@@ -25,13 +25,13 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import {
   STORAGE_FORECAST_TIER,
   type StorageForecast,
-} from "../../../core/brain/storage/forecast.ts";
+} from "../../../core/upkeep/storage/forecast.ts";
 import { TRANSPORT_REACH } from "../../../core/graph/transport-reach.ts";
 import {
   buildStorageReport,
   type StorageReport,
   type StorageReportRefusal,
-} from "../../../core/brain/storage/report.ts";
+} from "../../../core/upkeep/storage/report.ts";
 import { brainVerbContext, failWith, parse, writeJson } from "../helpers.ts";
 
 /** Column widths of the per-surface listing; padded for scanability. */

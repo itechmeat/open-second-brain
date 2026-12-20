@@ -13,14 +13,14 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { buildMorningBrief, type MorningBriefOpenQuestion } from "./morning-brief.ts";
+import { buildMorningBrief, type MorningBriefOpenQuestion } from "./temporal/morning-brief.ts";
 import { extractWikilinkRichBodies, parseWikilinkRich } from "./link-graph/parse-wikilink.ts";
 import { fileAgeMs, msToWholeDays } from "./time.ts";
 import { parseFrontmatter } from "../vault.ts";
-import type { InsightCandidate, TriggerKind } from "./triggers/types.ts";
+import type { InsightCandidate, TriggerKind } from "../commitments/triggers/types.ts";
 import { laneEntryClockMs, listLaneTree, readLaneText } from "../store/lane-pages.ts";
 import { isStoreOnly } from "../store/store-only.ts";
-import { storeRecordPages } from "./memory-pages.ts";
+import { storeRecordPages } from "../rules/memory-pages.ts";
 import { BRAIN_ROOT_REL } from "./path-constants.ts";
 import { vaultRelative } from "../path-safety.ts";
 import type { FrontmatterMap } from "../types.ts";

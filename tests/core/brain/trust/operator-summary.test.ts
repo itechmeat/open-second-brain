@@ -5,18 +5,18 @@ import { join } from "node:path";
 
 import type { DreamRunSummary } from "../../../helpers/dream.ts";
 import { tempDirs } from "../../../helpers/temp-dir.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import {
   buildOperatorSummary,
   renderOperatorSummaryMarkdown,
-} from "../../../../src/core/brain/trust/operator-summary.ts";
-import { runDoctor } from "../../../../src/core/brain/doctor.ts";
+} from "../../../../src/core/rules/trust/operator-summary.ts";
+import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
-import { storePagesIn } from "../../../../src/core/brain/memory-pages.ts";
-import { OPERATOR_SUMMARY_MAINTENANCE } from "../../../../src/core/brain/maintenance/collect.ts";
+import { storePagesIn } from "../../../../src/core/rules/memory-pages.ts";
+import { OPERATOR_SUMMARY_MAINTENANCE } from "../../../../src/core/upkeep/maintenance/collect.ts";
 
 const mkTemp = tempDirs();
 /**

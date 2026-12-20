@@ -13,7 +13,7 @@ import {
   misfiledPersonRules,
   personRuleProblem,
   type RuleSubject,
-} from "../../../src/core/brain/rule-subject.ts";
+} from "../../../src/core/rules/rule-subject.ts";
 
 const PROJECTS = ["Beta Shop", "open-second-brain", "ui", "Go"];
 

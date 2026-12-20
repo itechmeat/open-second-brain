@@ -14,7 +14,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { compiledDigestPath } from "../../src/core/brain/compiled-digest-path.ts";
+import { compiledDigestPath } from "../../src/core/rules/compiled-digest-path.ts";
 import { laneEntryInPrivate, writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {

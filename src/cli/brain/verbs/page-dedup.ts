@@ -11,12 +11,12 @@
  * run exits 1 when any failure was collected.
  */
 
-import type { DedupCandidate } from "../../../core/brain/page-dedup.ts";
+import type { DedupCandidate } from "../../../core/upkeep/page-dedup.ts";
 import {
   findDuplicateCandidates,
   mergePage,
   PatchWikilinksError,
-} from "../../../core/brain/page-dedup.ts";
+} from "../../../core/upkeep/page-dedup.ts";
 import { brainVerbContext, fail, okJson, parse } from "../helpers.ts";
 
 /**

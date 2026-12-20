@@ -6,17 +6,17 @@
 
 import { describe, expect, spyOn, test } from "bun:test";
 
-import type { DistillClaim } from "../../../../src/core/brain/distill/distill-source.ts";
+import type { DistillClaim } from "../../../../src/core/sources/distill/distill-source.ts";
 import {
   checkClaimQuotes,
   type QuoteEvidence,
-} from "../../../../src/core/brain/distill/quote-check.ts";
+} from "../../../../src/core/sources/distill/quote-check.ts";
 import {
   QUOTE_CHECK_OUTCOME,
   QUOTE_FINDINGS_MAX,
   QUOTE_SPAN_PREVIEW_MAX_CHARS,
-} from "../../../../src/core/brain/distill/quote-verdict.ts";
-import * as blockResolve from "../../../../src/core/brain/distill/block-resolve.ts";
+} from "../../../../src/core/sources/distill/quote-verdict.ts";
+import * as blockResolve from "../../../../src/core/sources/distill/block-resolve.ts";
 import { astralLetters, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
 const SOURCE = [

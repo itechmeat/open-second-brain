@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { runDoctor } from "../../../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
 import {
   GITIGNORE_GUARD_IGNORE_LINE,
   gitTrackedStateCheck,
@@ -28,7 +28,7 @@ import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.

@@ -16,7 +16,7 @@ import {
   signalPageRaw,
   type StoreMemoryPage,
   storeRecordPages,
-} from "../memory-pages.ts";
+} from "../../rules/memory-pages.ts";
 import { extractWikilinks } from "../../vault.ts";
 import { BrainParseError } from "../parse-error.ts";
 import { brainDirs } from "../paths.ts";
@@ -26,8 +26,8 @@ import {
   parsePreferenceMeta,
   parseRetired,
   parseRetiredMeta,
-} from "../preference.ts";
-import { parseSignal, parseStoreSignal } from "../signal.ts";
+} from "../../rules/preference.ts";
+import { parseSignal, parseStoreSignal } from "../../rules/signal.ts";
 import { principleNeedsRepair } from "../text/sanitize-principle.ts";
 import type { DoctorIssue } from "../types.ts";
 import { normaliseWikilinkTarget } from "../wikilink.ts";

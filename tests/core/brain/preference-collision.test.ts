@@ -6,7 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * acquire itself and is exercised in `preference-txn.test.ts`.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 import { computeContentHash } from "../../../src/core/integrity/index.ts";
 import { brainDirs, preferencePath } from "../../../src/core/brain/paths.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import {
   BRAIN_COLLISION_KIND,
   BrainCollisionError,
@@ -22,7 +22,7 @@ import {
   noDuplicateWriteWithin,
   noUnsafeShrink,
   writePreferenceTxn,
-} from "../../../src/core/brain/preference-txn.ts";
+} from "../../../src/core/rules/preference-txn.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 
 let vault: string;

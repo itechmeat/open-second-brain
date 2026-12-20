@@ -23,8 +23,8 @@ import {
   showObligation,
   ObligationError,
   ObligationOccurrenceDone,
-} from "../../../src/core/brain/obligations.ts";
-import { BrainSnapshotError, listSnapshots } from "../../../src/core/brain/snapshot.ts";
+} from "../../../src/core/commitments/obligations.ts";
+import { BrainSnapshotError, listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import {
   clearOriginChannel,
@@ -518,7 +518,7 @@ test("a page written without last_due reads with lastDue null", () => {
 test("two completions of one occurrence started together through a barrier complete it once", async () => {
   const slug = dailyDueTomorrow();
   const script = join(vault, "complete-occurrence.ts");
-  const modulePath = join(import.meta.dir, "../../../src/core/brain/obligations.ts");
+  const modulePath = join(import.meta.dir, "../../../src/core/commitments/obligations.ts");
   writeFileSync(
     script,
     [

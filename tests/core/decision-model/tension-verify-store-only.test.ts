@@ -11,14 +11,14 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { NoteContradictionFinding } from "../../../src/core/brain/policy/stance.ts";
-import { listTensions, persistTension } from "../../../src/core/brain/tensions.ts";
-import { verifyTensions } from "../../../src/core/brain/tension-verdicts.ts";
+import { listTensions, persistTension } from "../../../src/core/claims/tensions.ts";
+import { verifyTensions } from "../../../src/core/claims/tension-verdicts.ts";
 import { activeDecisionConfig } from "../../helpers/fake-decision-provider.ts";
 import { FakeChoiceProvider } from "../../helpers/fake-choice-decision.ts";
 import { switchDevice } from "../brain/fixtures/memory-twins.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { TENSION_NOTE_WALK } from "../../../src/core/brain/notes/note-walk.ts";
 

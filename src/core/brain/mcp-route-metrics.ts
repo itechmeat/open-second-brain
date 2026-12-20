@@ -27,9 +27,9 @@
  * `safeContinuityPayload` redaction.
  */
 
-import { emitGatedTelemetry } from "./continuity/emit.ts";
-import { appendContinuityRecord, listContinuityRecords } from "./continuity/store.ts";
-import type { ContinuityRecord } from "./continuity/types.ts";
+import { emitGatedTelemetry } from "../audit/continuity/emit.ts";
+import { appendContinuityRecord, listContinuityRecords } from "../audit/continuity/store.ts";
+import type { ContinuityRecord } from "../audit/continuity/types.ts";
 import {
   isRouteStageName,
   ROUTE_STAGE_NAMES,

@@ -25,7 +25,7 @@
 
 import { existsSync } from "node:fs";
 
-import { BRAVE_API_KEY_ENV, TAVILY_API_KEY_ENV } from "../brain/research/research.ts";
+import { BRAVE_API_KEY_ENV, TAVILY_API_KEY_ENV } from "../sources/research/research.ts";
 import { keyPath, listSecrets, storeLockedForThisProcess } from "../brain/secrets/store.ts";
 import { resolveTelegramBotToken } from "../config.ts";
 import { pathIsInside, realpathInsideVault } from "../path-safety.ts";
@@ -34,8 +34,8 @@ import {
   isSecretReferenceValue,
   parseSecretReference,
   storeSecretName,
-} from "../secret-ref.ts";
-import { resolveSearchConfig } from "../search/index.ts";
+} from "../brain/secrets/secret-ref.ts";
+import { resolveSearchConfig } from "../search/search-config.ts";
 import type { ResolvedSearchConfig } from "../search/types.ts";
 import {
   buildDataOwnership,

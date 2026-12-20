@@ -27,8 +27,8 @@ import {
   canonicalizeGitRemote,
   type GitWorkspaceIdentity,
   readGitWorkspaceIdentity,
-} from "../../../src/core/brain/git/reader.ts";
-import { CRUTCH_ABSTENTION, resolveCrutchLineage } from "../../../src/core/brain/lineage/crutch.ts";
+} from "../../../src/core/project-history/git/reader.ts";
+import { CRUTCH_ABSTENTION, resolveCrutchLineage } from "../../../src/core/audit/lineage/crutch.ts";
 import {
   CRUTCH_LINK_WINDOW_MS,
   LINEAGE_RECORD_STATUS,
@@ -36,18 +36,18 @@ import {
   readLineageLedger,
   recordLineageObservation,
   sessionLineageLedgerPath,
-} from "../../../src/core/brain/lineage/ledger.ts";
+} from "../../../src/core/audit/lineage/ledger.ts";
 import { acquireLockSync } from "../../../src/core/brain/sync-lockfile.ts";
 import {
   resolveSessionLineage,
   resolveSessionLineageDetailed,
-} from "../../../src/core/brain/lineage/resolve.ts";
+} from "../../../src/core/audit/lineage/resolve.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

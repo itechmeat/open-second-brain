@@ -47,7 +47,7 @@
  * instead of silently disarming the watchdog again.
  */
 
-import { createSafeguard, type Safeguard } from "../../src/core/brain/safeguard.ts";
+import { createSafeguard, type Safeguard } from "../../src/core/brain/policy/safeguard.ts";
 
 /**
  * The per-hook timeout every entry in `hooks/hooks.json` declares, in

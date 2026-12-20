@@ -19,15 +19,15 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * control on the same kind of store.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
-import { ingestSource } from "../../src/core/brain/ingest/ingest.ts";
-import { queryDecisionLedger } from "../../src/core/brain/permissions/ledger.ts";
-import { PERMISSIONS_DOCUMENT_SETTING } from "../../src/core/brain/permissions/document.ts";
+import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
+import { ingestSource } from "../../src/core/sources/ingest/ingest.ts";
+import { queryDecisionLedger } from "../../src/core/brain/policy/permissions/ledger.ts";
+import { PERMISSIONS_DOCUMENT_SETTING } from "../../src/core/brain/policy/permissions/document.ts";
 import { setBrainSetting } from "../../src/core/brain/policy/settings-write.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";

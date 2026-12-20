@@ -8,7 +8,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { storeOnlyMode } from "../../../src/core/store/store-only.ts";
 import { withLocalLock } from "../../../src/core/store/local-lock.ts";
 import { storesStateDir } from "../../../src/core/store/store-paths.ts";

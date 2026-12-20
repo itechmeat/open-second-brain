@@ -6,23 +6,23 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * guarded anchors or overlapping anchors merge exactly as today.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { upsertEntity } from "../../../../src/core/brain/entities/registry.ts";
-import { BrainMergeError, mergePreferences } from "../../../../src/core/brain/merge.ts";
+import { upsertEntity } from "../../../../src/core/claims/entities/registry.ts";
+import { BrainMergeError, mergePreferences } from "../../../../src/core/rules/merge.ts";
 import {
   writePreference,
   type WritePreferenceInput,
-} from "../../../../src/core/brain/preference.ts";
+} from "../../../../src/core/rules/preference.ts";
 import {
   GUARDED_ENTITY_CATEGORIES,
   guardEntityMerge,
   type GuardEntityLike,
-} from "../../../../src/core/brain/truth/merge-guard.ts";
+} from "../../../../src/core/claims/truth/merge-guard.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../../src/core/brain/types.ts";
 import { wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 

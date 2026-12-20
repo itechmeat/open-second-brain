@@ -8,16 +8,16 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * an injected clock; character-bounded via the shared recall budget.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buildMorningBrief } from "../../../src/core/brain/morning-brief.ts";
+import { buildMorningBrief } from "../../../src/core/brain/temporal/morning-brief.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 
 let vault: string;

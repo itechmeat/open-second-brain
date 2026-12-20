@@ -3,27 +3,27 @@ import {
   resolveAgentName,
   resolveNearDuplicateRetireSiblingsEnabled,
 } from "../../../core/config.ts";
-import { scanBrain } from "../../../core/brain/dream-scan.ts";
-import { regenerateActiveQuiet } from "../../../core/brain/active.ts";
+import { scanBrain } from "../../../core/dream/dream-scan.ts";
+import { regenerateActiveQuiet } from "../../../core/rules/active.ts";
 import { READ_ALL_REFS } from "../../../core/brain/near-duplicate.ts";
 import {
   loadPreference,
   moveToRetired,
   parsePreference,
   preferencePresence,
-} from "../../../core/brain/preference.ts";
+} from "../../../core/rules/preference.ts";
 import {
   planRetireSiblings,
   retireSiblingPool,
   type RetireSibling,
-} from "../../../core/brain/retire-siblings.ts";
+} from "../../../core/rules/retire-siblings.ts";
 import { preferencePath } from "../../../core/brain/paths.ts";
 import { isoDate, isoSecond } from "../../../core/brain/time.ts";
 import { renderPrefLink } from "../../../core/brain/wikilink.ts";
 import { appendLogEvent, logShardWikilink } from "../../../core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_RETIRED_REASON } from "../../../core/brain/types.ts";
 import { isStoreOnly } from "../../../core/store/store-only.ts";
-import { memoryIdOfStoreRef } from "../../../core/brain/lifecycle/memory-target.ts";
+import { memoryIdOfStoreRef } from "../../../core/rules/lifecycle/memory-target.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
 
 export async function cmdBrainReject(argv: string[]): Promise<number> {

@@ -13,14 +13,14 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { hashBytes, hashFile } from "../../../../src/core/brain/ingest/content-manifest.ts";
+import { hashBytes, hashFile } from "../../../../src/core/sources/ingest/content-manifest.ts";
 import {
   classifySourceOrigin,
   readSourceOrigin,
   SOURCE_HASH_MAX_BYTES,
   SourceTrustError,
-} from "../../../../src/core/brain/intake/source-trust.ts";
-import { INTAKE_TRUST } from "../../../../src/core/brain/trust/untrusted-provenance.ts";
+} from "../../../../src/core/sources/intake/source-trust.ts";
+import { INTAKE_TRUST } from "../../../../src/core/rules/trust/untrusted-provenance.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 
 const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");

@@ -16,10 +16,10 @@ import {
   approveSession,
   openArtifactSession,
   sessionEnvelope,
-} from "../../core/brain/write-session/engine.ts";
-import { dispatchSubmit, openPanelSession } from "../../core/brain/write-session/panel.ts";
-import { listWriteSessions, readWriteSession } from "../../core/brain/write-session/store.ts";
-import type { WriteSessionEnvelope } from "../../core/brain/write-session/types.ts";
+} from "../../core/brain/notes/write-session/engine.ts";
+import { dispatchSubmit, openPanelSession } from "../../core/brain/notes/write-session/panel.ts";
+import { listWriteSessions, readWriteSession } from "../../core/brain/notes/write-session/store.ts";
+import type { WriteSessionEnvelope } from "../../core/brain/notes/write-session/types.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import { cursorOffsetArg } from "./pagination.ts";
 import { MCPError } from "../protocol.ts";

@@ -11,20 +11,20 @@ import {
   EXTRA_BODY_KEY,
   RESERVED_EMBEDDING_BODY_KEYS,
   resolveSearchConfig,
-} from "../../../src/core/search/index.ts";
+} from "../../../src/core/search/search-config.ts";
 import { indexStatus, indexVault, reindexVault } from "../../../src/core/search/indexer.ts";
 import { SearchError } from "../../../src/core/search/search-error.ts";
 import type {
   ResolvedEmbeddingConfig,
   ResolvedSearchConfig,
 } from "../../../src/core/search/types.ts";
-import { SafeguardAbortError } from "../../../src/core/brain/safeguard.ts";
+import { SafeguardAbortError } from "../../../src/core/brain/policy/safeguard.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let server: FakeHttp;
 let tmp: string;

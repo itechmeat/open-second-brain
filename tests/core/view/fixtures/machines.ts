@@ -17,7 +17,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 
-import type { PlatformDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { STORE_PARTITIONS } from "../../../../src/core/store/constants.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
 import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";

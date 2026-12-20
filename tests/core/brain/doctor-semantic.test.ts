@@ -13,10 +13,10 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { computeSemanticHealth, runDoctor } from "../../../src/core/brain/doctor.ts";
+import { computeSemanticHealth, runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import {
   BRAIN_PREFERENCE_STATUS,
   BRAIN_SIGNAL_SIGN,
@@ -24,7 +24,7 @@ import {
 } from "../../../src/core/brain/types.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const NOW = new Date("2026-05-27T00:00:00Z");

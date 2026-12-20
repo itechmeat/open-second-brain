@@ -13,15 +13,15 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { packContext } from "../../src/core/brain/context-pack.ts";
-import { CONTINUITY_SCHEMA_VERSION } from "../../src/core/brain/continuity/types.ts";
-import { appendContinuityRecord } from "../../src/core/brain/continuity/store.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { packContext } from "../../src/core/delivery/context-pack.ts";
+import { CONTINUITY_SCHEMA_VERSION } from "../../src/core/audit/continuity/types.ts";
+import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import { runCli } from "../helpers/run-cli.ts";
-import { RECALL_CHANNEL } from "../../src/core/brain/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../src/core/search/recall-telemetry.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

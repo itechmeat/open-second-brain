@@ -7,7 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * Every test runs against its own temp HOME, state base, vault and store
  * root under one named parent, removed in teardown.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import {
   chmodSync,
@@ -22,8 +22,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { readLogDay } from "../../../src/core/brain/log-jsonl.ts";
 import {
@@ -31,23 +31,23 @@ import {
   clearPinnedContext,
   readPinnedContext,
   writePinnedContext,
-} from "../../../src/core/brain/pinned.ts";
+} from "../../../src/core/delivery/pinned.ts";
 import {
   moveToRetired,
   normalizeDerivedKeys,
   preferencePrivacy,
   writePreference,
-} from "../../../src/core/brain/preference.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+} from "../../../src/core/rules/preference.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { clearOriginChannel, setOriginChannel } from "../../../src/core/origin-channel.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 import {
   appendContinuityRecord,
   appendContinuitySourceInvalidation,
-} from "../../../src/core/brain/continuity/store.ts";
-import { appendDecisionChangeReceipt } from "../../../src/core/brain/decisions/receipts.ts";
-import { appendDecisionLedger } from "../../../src/core/brain/permissions/ledger.ts";
-import { recordQueryDemand } from "../../../src/core/brain/query-demand.ts";
+} from "../../../src/core/audit/continuity/store.ts";
+import { appendDecisionChangeReceipt } from "../../../src/core/commitments/decisions/receipts.ts";
+import { appendDecisionLedger } from "../../../src/core/brain/policy/permissions/ledger.ts";
+import { recordQueryDemand } from "../../../src/core/search/query-demand.ts";
 import { readVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { brainPinnedPath } from "../../../src/core/brain/paths.ts";
 import {
@@ -59,7 +59,7 @@ import {
 } from "../../../src/core/store/constants.ts";
 import { readDualWriteStatus } from "../../../src/core/store/dual-write.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
-import { appendClaimEvent } from "../../../src/core/brain/truth/store.ts";
+import { appendClaimEvent } from "../../../src/core/claims/truth/store.ts";
 import {
   preferenceFields,
   isPrivateFrontmatter,

@@ -6,7 +6,7 @@
  * references buried in body prose and in the log.
  */
 
-import { buildBacklinkIndex } from "../backlinks.ts";
+import { buildBacklinkIndex } from "../link-graph/backlinks.ts";
 import { brainDirs } from "../paths.ts";
 import { isBrainArtifactId } from "../wikilink.ts";
 import type { DoctorCheck } from "./check.ts";

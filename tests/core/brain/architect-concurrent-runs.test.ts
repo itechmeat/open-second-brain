@@ -34,8 +34,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { generateArchDocs } from "../../../src/core/brain/architect/generate.ts";
-import { repoKey } from "../../../src/core/brain/git/identity.ts";
+import { generateArchDocs } from "../../../src/core/project-history/architect/generate.ts";
+import { repoKey } from "../../../src/core/project-history/git/identity.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -65,7 +65,7 @@ const BARRIER_LEAD_MS = 1_500;
  */
 const MAX_REFUSALS = 5;
 
-const GENERATE = join(import.meta.dir, "../../../src/core/brain/architect/generate.ts");
+const GENERATE = join(import.meta.dir, "../../../src/core/project-history/architect/generate.ts");
 
 let tmp: string;
 let project: string;

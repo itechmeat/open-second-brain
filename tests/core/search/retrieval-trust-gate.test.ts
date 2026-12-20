@@ -22,8 +22,8 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import type { BrainSearchResult, ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
-import { UNTRUSTED_SOURCE_TAG } from "../../../src/core/brain/untrusted-source.ts";
-import { ENTITY_CONTAMINATION_FRONTMATTER_KEY } from "../../../src/core/brain/truth/contamination.ts";
+import { UNTRUSTED_SOURCE_TAG } from "../../../src/core/brain/policy/untrusted-source.ts";
+import { ENTITY_CONTAMINATION_FRONTMATTER_KEY } from "../../../src/core/claims/truth/contamination.ts";
 import {
   EXPLAIN_OFF,
   explainEnvelope,

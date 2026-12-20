@@ -123,7 +123,7 @@ import { replacesHintDue, type ReplacesHintResult } from "./replace-plan.ts";
 import { planName } from "./name-change.ts";
 import { callerProjectLetters, ownerAdoptCommand } from "./owner-command.ts";
 import { pulseNamesWriteLocked, type PulseNameContext } from "./project-names.ts";
-import { forgetDreamOwnerCheck } from "../brain/dream-trigger/forget.ts";
+import { forgetDreamOwnerCheck } from "../dream/trigger/forget.ts";
 import { pulseProjectNamesOf } from "./project-name-read.ts";
 import { parseSpelling } from "./resolver.ts";
 import { requirePulseViewOperations, type PulseViewOperations } from "./view-operations.ts";

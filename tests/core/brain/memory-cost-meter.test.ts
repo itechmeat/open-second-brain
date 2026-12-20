@@ -5,11 +5,11 @@ import { join } from "node:path";
 
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { recordHostMemoryWrite } from "../../../src/core/brain/host-memory-write.ts";
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/brain/recall-telemetry.ts";
+import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
 import {
   computeMemoryCostMeter,
   summarizeMemoryWrites,
-} from "../../../src/core/brain/memory-cost-meter.ts";
+} from "../../../src/core/audit/memory-cost-meter.ts";
 
 let vault: string;
 

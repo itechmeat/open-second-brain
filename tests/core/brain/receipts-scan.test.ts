@@ -21,23 +21,23 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { continuityLogDir } from "../../../src/core/brain/continuity/store.ts";
-import type { ContinuityRecordKind } from "../../../src/core/brain/continuity/types.ts";
-import { CONTINUITY_RECORD_KINDS } from "../../../src/core/brain/continuity/types.ts";
+import { continuityLogDir } from "../../../src/core/audit/continuity/store.ts";
+import type { ContinuityRecordKind } from "../../../src/core/audit/continuity/types.ts";
+import { CONTINUITY_RECORD_KINDS } from "../../../src/core/audit/continuity/types.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
-import { metricsDir } from "../../../src/core/brain/metrics.ts";
+import { metricsDir } from "../../../src/core/audit/metrics.ts";
 import {
   classifyContinuityRecord,
   RECEIPT_SHARD_UNREADABLE,
   scanReceiptLedgers,
-} from "../../../src/core/brain/receipts/scan.ts";
+} from "../../../src/core/audit/receipts/scan.ts";
 import {
   FOLDABLE_CONTINUITY_KINDS,
   KEPT_CONTINUITY_KINDS,
   RECEIPT_FOLD_DEFAULT_AGE_DAYS,
   RECEIPT_LEDGER_FAMILY,
   type ReceiptScanReport,
-} from "../../../src/core/brain/receipts/types.ts";
+} from "../../../src/core/audit/receipts/types.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 

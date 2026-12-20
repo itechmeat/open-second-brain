@@ -30,7 +30,7 @@ import { dirname, join } from "node:path";
 import { resolveDeviceId } from "../config.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { spendingLockWait, withLockWaitReserve } from "../lock-wait-allowance.ts";
-import { processDirsEnv } from "../platform-dirs.ts";
+import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { PartitionUnavailableError, type AppendResult } from "./appender.ts";
 import {
   appendStoreRecords,
@@ -47,7 +47,7 @@ import { assertStoreIdentityForWrite, StoreIdentityMismatchError } from "./store
 import { storeOnlyMode, type StoreOnlyOptions } from "./store-only.ts";
 import { NoStoreError } from "./store-open.ts";
 import { StoreRootInsideVaultError, storesStateDir } from "./store-paths.ts";
-import { noVaultRoot } from "../platform-dirs.ts";
+import { noVaultRoot } from "../runtime/platform-dirs.ts";
 import { foreignVaultProblem } from "./vault-of-store.ts";
 
 /** Why a store-only write failed. */

@@ -8,6 +8,26 @@
       "until": "core/paths claims this file and the import uses its door"
     },
     {
+      "imports": "core/audit/continuity/store.ts",
+      "until": "core/audit claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/audit/dedup-telemetry.ts",
+      "until": "core/audit claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/audit/lineage/ledger.ts",
+      "until": "core/audit claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/audit/lineage/resolve.ts",
+      "until": "core/audit claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/audit/lineage/types.ts",
+      "until": "core/audit claims this file and the import uses its door"
+    },
+    {
       "imports": "core/board/machine-settings.ts",
       "until": "core/board claims this file and the import uses its door"
     },
@@ -16,100 +36,44 @@
       "until": "core/board claims this file and the import uses its door"
     },
     {
-      "imports": "core/brain/capture-boundary.ts",
-      "until": "core/rules claims this file and the import uses its door"
-    },
-    {
       "imports": "core/brain/checkpoint-store.ts",
       "until": "a module claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/continuity/store.ts",
-      "until": "core/audit claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/dedup-hash.ts",
       "until": "core/integrity claims this file and the import uses its door"
     },
     {
-      "imports": "core/brain/dedup-telemetry.ts",
-      "until": "core/audit claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/dream-queue/dream-session.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/extract-signals.ts",
-      "until": "core/rules claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/fact-extract.ts",
-      "until": "core/claims claims this file and the import uses its door"
-    },
-    {
       "imports": "core/brain/import-census.ts",
       "until": "this file is claimed into this module"
-    },
-    {
-      "imports": "core/brain/ingest/content-manifest.ts",
-      "until": "core/sources claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/inline.ts",
-      "until": "core/brain/notes claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/lineage/ledger.ts",
-      "until": "core/audit claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/lineage/resolve.ts",
-      "until": "core/audit claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/lineage/types.ts",
-      "until": "core/audit claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/link-graph/session-mining.ts",
       "until": "core/brain/link-graph claims this file and the import uses its door"
     },
     {
+      "imports": "core/brain/notes/inline.ts",
+      "until": "core/brain/notes claims this file and the import uses its door"
+    },
+    {
       "imports": "core/brain/path-constants.ts",
       "until": "core/paths claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/policy/safeguard.ts",
+      "until": "core/brain/policy claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/progress.ts",
       "until": "a module claims this file and the import uses its door"
     },
     {
-      "imports": "core/brain/provenance/content-class.ts",
-      "until": "core/sources claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/safeguard.ts",
-      "until": "core/brain/policy claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/session-mining-ledger.ts",
-      "until": "core/rules claims this file and the import uses its door"
-    },
-    {
       "imports": "core/brain/session-recall.ts",
       "until": "this file is claimed into this module"
     },
     {
-      "imports": "core/brain/signal.ts",
-      "until": "core/rules claims this file and the import uses its door"
-    },
-    {
       "imports": "core/brain/sync-lockfile.ts",
       "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/trust/assess-rule-quality.ts",
-      "until": "core/rules claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/types.ts",
@@ -120,6 +84,14 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
+      "imports": "core/claims/fact-extract.ts",
+      "until": "core/claims claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/dream/queue/dream-session.ts",
+      "until": "core/dream claims this file and the import uses its door"
+    },
+    {
       "imports": "core/fs-atomic.ts",
       "until": "core/fs claims this file and the import uses its door"
     },
@@ -128,8 +100,36 @@
       "until": "core/fs claims this file and the import uses its door"
     },
     {
+      "imports": "core/rules/capture-boundary.ts",
+      "until": "core/rules claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/rules/extract-signals.ts",
+      "until": "core/rules claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/rules/session-mining-ledger.ts",
+      "until": "core/rules claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/rules/signal.ts",
+      "until": "core/rules claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/rules/trust/assess-rule-quality.ts",
+      "until": "core/rules claims this file and the import uses its door"
+    },
+    {
       "imports": "core/runtime/host-facts.ts",
-      "until": "core/machine claims this file and the import uses its door"
+      "until": "core/runtime claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/sources/ingest/content-manifest.ts",
+      "until": "core/sources claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/sources/provenance/content-class.ts",
+      "until": "core/sources claims this file and the import uses its door"
     },
     {
       "imports": "core/state/machine-state.ts",

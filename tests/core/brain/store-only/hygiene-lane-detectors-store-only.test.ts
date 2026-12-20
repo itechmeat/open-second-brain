@@ -9,8 +9,8 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { detectCaptureScope } from "../../../../src/core/brain/hygiene/detectors/capture-scope.ts";
-import { detectDocumentDedup } from "../../../../src/core/brain/hygiene/detectors/document-dedup.ts";
+import { detectCaptureScope } from "../../../../src/core/upkeep/hygiene/detectors/capture-scope.ts";
+import { detectDocumentDedup } from "../../../../src/core/upkeep/hygiene/detectors/document-dedup.ts";
 import { writeLanePage } from "../../../../src/core/store/lane-pages.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 

@@ -39,7 +39,7 @@ import { WRITE_LANE } from "../brain/freeze-marker.ts";
 import { asMigrationGateHolder } from "../migration-gate.ts";
 import { sleepSync } from "../fs-atomic.ts";
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
-import { takeSnapshot } from "../brain/snapshot-gate.ts";
+import { takeSnapshot } from "../snapshots/snapshot-gate.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
 import type { CatalogueEntry } from "./catalogue.ts";
@@ -52,7 +52,7 @@ import {
 } from "../state/layout.ts";
 import { rawLines } from "./legacy-scan.ts";
 import type { SyncCopyKept } from "./sync-leftovers.ts";
-import { copyOwnerOnly, ensureOwnerOnlyRoot } from "./owner-only-copy.ts";
+import { copyOwnerOnly, ensureOwnerOnlyRoot } from "../brain/secrets/owner-only-copy.ts";
 
 /** A backup that could not be taken or did not verify. */
 export class MigrationBackupError extends Error {

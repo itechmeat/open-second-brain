@@ -10,11 +10,11 @@
  * spawns nothing itself.
  */
 
-import { planBatches } from "../../../core/brain/ingest/batch-plan.ts";
+import { planBatches } from "../../../core/sources/ingest/batch-plan.ts";
 import { serializeImportCensus } from "../../../core/brain/import-census.ts";
-import { reconcilePlan } from "../../../core/brain/ingest/reconcile.ts";
+import { reconcilePlan } from "../../../core/sources/ingest/reconcile.ts";
 import { formatIgnoreWarning } from "../../../core/fs/index.ts";
-import { serializeBatchPlan } from "../../../core/brain/ingest/batch-plan-wire.ts";
+import { serializeBatchPlan } from "../../../core/sources/ingest/batch-plan-wire.ts";
 import { brainVerbContext, fail, info, ok, okJson, parse, usageError } from "../helpers.ts";
 import { censusIngestedPaths } from "../../../core/brain/import-census.ts";
 

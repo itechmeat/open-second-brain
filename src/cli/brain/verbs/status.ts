@@ -3,11 +3,11 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/m
 import {
   buildOperatorSnapshot,
   renderOperatorSnapshot,
-} from "../../../core/brain/operator-snapshot.ts";
+} from "../../../core/brain/temporal/operator-snapshot.ts";
 import { brainVerbContext, fail, parse } from "../helpers.ts";
-import { runDoctor } from "../../../core/brain/doctor.ts";
+import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
 
 /**

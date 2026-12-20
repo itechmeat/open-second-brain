@@ -19,7 +19,7 @@ import { randomUUID } from "node:crypto";
 import { linkSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { appendMetric } from "../brain/metrics.ts";
+import { appendMetric } from "../audit/metrics.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { type LockCreateOutcome, tryCreateLockFile } from "../fs-lock.ts";
 import { isWriterLockHeld } from "./store/writer-lock.ts";

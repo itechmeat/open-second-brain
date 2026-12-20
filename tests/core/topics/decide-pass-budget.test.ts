@@ -14,14 +14,14 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   RELEASE_SHADOW,
   runDecisionExecutor,
-} from "../../../src/core/brain/dream-queue/decision-executor.ts";
+} from "../../../src/core/dream/queue/decision-executor.ts";
 import { MIN_REQUEST_MS } from "../../../src/core/decision-model/request-floor.ts";
 import { readTopicQuestionState } from "../../../src/core/topics/decide-operations.ts";
 import { produceTopicQuestions } from "../../../src/core/topics/decide-produce.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, T0, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let f: ClosedFixture;
 

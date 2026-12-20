@@ -10,19 +10,19 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * (never deletes).
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { appendClaimEvent, readTruthState } from "../../../src/core/brain/truth/store.ts";
-import { runHygieneScan } from "../../../src/core/brain/hygiene/scan.ts";
-import { buildHygienePlan } from "../../../src/core/brain/hygiene/plan.ts";
-import { applyHygienePlan } from "../../../src/core/brain/hygiene/apply.ts";
-import { resolveConflictFindings } from "../../../src/core/brain/hygiene/resolve-conflicts.ts";
-import type { HygieneFinding } from "../../../src/core/brain/hygiene/types.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { appendClaimEvent, readTruthState } from "../../../src/core/claims/truth/store.ts";
+import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
+import { buildHygienePlan } from "../../../src/core/upkeep/hygiene/plan.ts";
+import { applyHygienePlan } from "../../../src/core/upkeep/hygiene/apply.ts";
+import { resolveConflictFindings } from "../../../src/core/upkeep/hygiene/resolve-conflicts.ts";
+import type { HygieneFinding } from "../../../src/core/upkeep/hygiene/types.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 
 let vault: string;

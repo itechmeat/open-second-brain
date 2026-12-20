@@ -303,8 +303,8 @@
       ],
       "code": [
         "src/core/search/benchmark.ts",
-        "src/core/bench",
-        "src/core/brain/recall-telemetry.ts"
+        "src/core/search/bench",
+        "src/core/search/recall-telemetry.ts"
       ],
       "keywords": [
         "retrieval evaluation",

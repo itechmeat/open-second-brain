@@ -5,11 +5,11 @@ import { join } from "node:path";
 
 import { activeEmbeddingModel } from "../../../src/core/search/embedding-spend.ts";
 import { embeddingSignature } from "../../../src/core/search/embeddings/signature.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { SearchError } from "../../../src/core/search/search-error.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 // ── config parsing ───────────────────────────────────────────────────────────
 

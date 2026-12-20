@@ -14,7 +14,7 @@ import {
   SafeguardAbortError,
   SafeguardTimeoutError,
   throwIfAborted,
-} from "../../../src/core/brain/safeguard.ts";
+} from "../../../src/core/brain/policy/safeguard.ts";
 
 describe("createSafeguard with an AbortSignal", () => {
   test("an aborted signal trips checkpoint() with SafeguardAbortError", () => {

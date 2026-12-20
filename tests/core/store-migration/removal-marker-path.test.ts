@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { MIGRATION_STATE_DIR } from "../../../src/core/state/layout.ts";
 import { inspectStore } from "../../../src/core/store/store-inspect.ts";
 import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";
@@ -15,9 +15,9 @@ import {
   readRemovalMarker,
   removalMarkerPath,
   type LegacyRemovalMarker,
-} from "../../../src/core/brain/gates/legacy-archive.ts";
-import { writeRemovalMarker } from "../../../src/core/store-migration/removal-marker.ts";
-import { legacyArchivePath as keptLegacyArchivePath } from "../../../src/core/store-migration/legacy-kept.ts";
+} from "../../../src/core/rules/gates/legacy-archive.ts";
+import { writeRemovalMarker } from "../../../src/core/store/removal-marker.ts";
+import { legacyArchivePath as keptLegacyArchivePath } from "../../../src/core/store/legacy-kept.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 
 let env: StoreEnv | null = null;

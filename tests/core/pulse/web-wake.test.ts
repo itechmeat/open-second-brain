@@ -19,7 +19,7 @@ import {
   listenPulseWake,
   pokePulseWake,
   type PulseWakeChannel,
-} from "../../../src/core/pulse/web-wake.ts";
+} from "../../../src/core/pages/pulse/web-wake.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";

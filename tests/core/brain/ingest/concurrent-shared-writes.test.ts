@@ -5,7 +5,7 @@
  * `updateManifest`, `recordCompleted` and `appendGitRecords` each read a
  * shared file, merge one source's result into it, and write the whole thing
  * back. The batch planner exists so a caller dispatches each batch as a
- * PARALLEL SUBAGENT (`src/core/brain/ingest/batch-plan.ts:9-11`), so those
+ * PARALLEL SUBAGENT (`src/core/sources/ingest/batch-plan.ts:9-11`), so those
  * read-modify-writes overlap across processes by design.
  *
  * Atomicity is not exclusivity: `atomicWriteFileSync` renames a temp file into
@@ -26,13 +26,16 @@ import {
   checkpointPath,
   readCheckpoint,
   recordCompleted,
-} from "../../../../src/core/brain/ingest/checkpoint.ts";
+} from "../../../../src/core/sources/ingest/checkpoint.ts";
 import {
   manifestPath,
   readManifest,
   writeManifestAtomic,
-} from "../../../../src/core/brain/ingest/content-manifest.ts";
-import { appendGitRecords, listGitCommits } from "../../../../src/core/brain/git/store.ts";
+} from "../../../../src/core/sources/ingest/content-manifest.ts";
+import {
+  appendGitRecords,
+  listGitCommits,
+} from "../../../../src/core/project-history/git/store.ts";
 import {
   acquireLockSync,
   acquireLockSyncWithRetry,
@@ -137,7 +140,7 @@ describe("updateManifest — concurrent writers", () => {
       }
 
       await runWriters("manifest-writer.ts", [
-        `import { updateManifest } from ${JSON.stringify(srcModule("core/brain/ingest/content-manifest.ts"))};`,
+        `import { updateManifest } from ${JSON.stringify(srcModule("core/sources/ingest/content-manifest.ts"))};`,
         "for (let i = 0; i < Number(count); i++) {",
         "  updateManifest(vault, [`sources/${tag}-${i}.md`]);",
         "}",
@@ -171,7 +174,7 @@ describe("recordCompleted — concurrent writers", () => {
       }
 
       await runWriters("checkpoint-writer.ts", [
-        `import { recordCompleted } from ${JSON.stringify(srcModule("core/brain/ingest/checkpoint.ts"))};`,
+        `import { recordCompleted } from ${JSON.stringify(srcModule("core/sources/ingest/checkpoint.ts"))};`,
         "for (let i = 0; i < Number(count); i++) {",
         `  recordCompleted(vault, ${JSON.stringify(PLAN_ID)}, "sources", [\`sources/\${tag}-\${i}.md\`], new Date());`,
         "}",
@@ -219,7 +222,7 @@ describe("appendGitRecords — concurrent writers", () => {
       appendGitRecords(vault, REPO_KEY, seeded);
 
       await runWriters("git-writer.ts", [
-        `import { appendGitRecords } from ${JSON.stringify(srcModule("core/brain/git/store.ts"))};`,
+        `import { appendGitRecords } from ${JSON.stringify(srcModule("core/project-history/git/store.ts"))};`,
         `const shaFor = (t, i) => \`\${t}\${i}\`.padEnd(40, "0").slice(0, 40).replace(/[^0-9a-f]/g, "a");`,
         "for (let i = 0; i < Number(count); i++) {",
         `  appendGitRecords(vault, ${JSON.stringify(REPO_KEY)}, [`,

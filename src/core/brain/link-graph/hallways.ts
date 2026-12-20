@@ -52,9 +52,9 @@ import {
 } from "../derived-artifact.ts";
 import { formatFrontmatter } from "../../vault.ts";
 import { isoSecond } from "../time.ts";
-import { OPERATION, type Safeguard } from "../safeguard.ts";
+import { OPERATION, type Safeguard } from "../policy/safeguard.ts";
 import { progressCounter, withProgress, type ProgressSink } from "../progress.ts";
-import { listContinuityRecords } from "../continuity/store.ts";
+import { listContinuityRecords } from "../../audit/continuity/store.ts";
 import { SESSION_ENTITY_MENTION_KIND } from "./session-mining.ts";
 import {
   acquireLaneLock,

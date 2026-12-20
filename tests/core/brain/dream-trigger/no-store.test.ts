@@ -17,15 +17,12 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  DREAM_AUTO_ENV,
-  DREAM_TRIGGER_DIR,
-} from "../../../../src/core/brain/dream-trigger/constants.ts";
-import { forgetDreamOwnerCheck } from "../../../../src/core/brain/dream-trigger/forget.ts";
+import { DREAM_AUTO_ENV, DREAM_TRIGGER_DIR } from "../../../../src/core/dream/trigger/constants.ts";
+import { forgetDreamOwnerCheck } from "../../../../src/core/dream/trigger/forget.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
 import * as o2bCommand from "../../../../src/core/maintenance/o2b-command.ts";
-import { APP_DIR_NAME } from "../../../../src/core/platform-dirs.ts";
+import { APP_DIR_NAME } from "../../../../src/core/runtime/platform-dirs.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../../../src/core/serving/index.ts";
 import { runCli } from "../../../helpers/run-cli.ts";

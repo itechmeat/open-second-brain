@@ -98,7 +98,7 @@ import {
   sharedUpdateStep,
   type SharedUpdateReport,
 } from "./shared-update.ts";
-import { isWindows, type PlatformDirsEnv } from "../core/platform-dirs.ts";
+import { isWindows, type PlatformDirsEnv } from "../core/runtime/platform-dirs.ts";
 
 interface ParsedUpdateArgs {
   readonly target: string | null;
@@ -285,7 +285,7 @@ async function cliLinksStep(): Promise<CliLinksReport> {
 async function startWatchAgain(configPath: string): Promise<number | null> {
   try {
     const { openPulseStore } = await import("../core/pulse/handler.ts");
-    const { spawnPulseWatch } = await import("../core/pulse/watch.ts");
+    const { spawnPulseWatch } = await import("../core/pages/pulse/watch.ts");
     const { PULSE_VIEW_OPERATIONS } = await import("../core/maintenance/pulse-operations.ts");
     const opened = openPulseStore(configPath);
     if (opened.store === null) return null;

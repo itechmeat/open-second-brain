@@ -22,21 +22,21 @@
  */
 
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import { ingestSource } from "../../../../src/core/brain/ingest/ingest.ts";
-import { listIngestedSources } from "../../../../src/core/brain/ingest/sources-registry.ts";
+import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";
+import { listIngestedSources } from "../../../../src/core/sources/ingest/sources-registry.ts";
 import {
   classifySourceOrigin,
   normalizeSourceIdentity,
-} from "../../../../src/core/brain/intake/source-trust.ts";
-import { INTAKE_TRUST } from "../../../../src/core/brain/trust/untrusted-provenance.ts";
+} from "../../../../src/core/sources/intake/source-trust.ts";
+import { INTAKE_TRUST } from "../../../../src/core/rules/trust/untrusted-provenance.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;

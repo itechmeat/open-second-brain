@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { pulseWatchFiles, readPulseWatchState } from "../../../src/core/pulse/watch.ts";
+import { pulseWatchFiles, readPulseWatchState } from "../../../src/core/pages/pulse/watch.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { processAlive } from "../../../src/core/runtime/process-alive.ts";
 import type { TestStore } from "../../helpers/test-store.ts";

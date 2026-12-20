@@ -15,8 +15,8 @@ import {
   AttributeVocabularyError,
   readAttributes,
   removeNoteAttribute,
-} from "../../../core/brain/attributes.ts";
-import { loadSchemaPack } from "../../../core/brain/schema-pack.ts";
+} from "../../../core/claims/attributes.ts";
+import { loadSchemaPack } from "../../../core/claims/schema-pack.ts";
 import { resolveNotePath } from "../../../core/brain/note-path.ts";
 import { parseFrontmatter } from "../../../core/vault.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";

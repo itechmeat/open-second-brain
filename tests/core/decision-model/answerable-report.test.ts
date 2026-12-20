@@ -9,13 +9,13 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { postContextPackOutcome } from "../../../src/core/brain/context-pack-outcome.ts";
-import { emitContextReceipt } from "../../../src/core/brain/context-receipts.ts";
-import { emitGateTelemetry } from "../../../src/core/brain/gate-telemetry.ts";
+import { postContextPackOutcome } from "../../../src/core/delivery/context-pack-outcome.ts";
+import { emitContextReceipt } from "../../../src/core/audit/context-receipts.ts";
+import { emitGateTelemetry } from "../../../src/core/audit/gate-telemetry.ts";
 import {
   assessRecallAdequacy,
   type RecallAdequacyVerdict,
-} from "../../../src/core/brain/recall-adequacy.ts";
+} from "../../../src/core/search/recall-adequacy.ts";
 import { assessDecisionAnswerable } from "../../../src/core/decision-model/answerable.ts";
 import { emitDecisionModelCall } from "../../../src/core/decision-model/record.ts";
 import {

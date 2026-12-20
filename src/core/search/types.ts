@@ -21,7 +21,7 @@ import type { TransportReach } from "../graph/transport-reach.ts";
 import type { DegradationNotice } from "../integrity/index.ts";
 import type { StampMismatch } from "../integrity/index.ts";
 import type { ReconciliationOutcome, ReconciliationReport } from "../reconciliation-report.ts";
-import type { VaultPathRule, VaultScopeRules } from "../vault-scope/defaults.ts";
+import type { VaultPathRule, VaultScopeRules } from "../brain/policy/vault-scope/defaults.ts";
 import type { NeedsLlmStep } from "../brain/llm-step.ts";
 import type { MaintenanceSpendReceipt } from "./maintenance-spend-receipt.ts";
 import type { EmbeddingPriceOverride, EmbeddingPriceSource } from "./embeddings/pricing.ts";
@@ -35,8 +35,8 @@ import type { BrainSearchResult, ScoreBreakdown, TrustMetadata } from "./search-
 import type {
   MemoryTrustAssessment,
   RetrievalDecisionTrace,
-} from "../brain/trust/retrieval-receipts.ts";
-import type { SearchTrustGateMode } from "../brain/trust/retrieval-gate.ts";
+} from "../rules/trust/retrieval-receipts.ts";
+import type { SearchTrustGateMode } from "../rules/trust/retrieval-gate.ts";
 import type { RetrievalTrail } from "./retrieval-trail.ts";
 import type { ProviderProbeState } from "./provider-probe.ts";
 import type { KeptParkedIndex } from "./parked-index.ts";
@@ -1599,7 +1599,7 @@ export interface SearchOutcome {
    * never duplicate result bodies. `retrievalDecisionTrace` records what
    * the gate excluded and why; `memoryTrustAssessment` summarizes the
    * pack's trust posture. Their concrete shapes live in
-   * src/core/brain/trust/retrieval-receipts.ts.
+   * src/core/rules/trust/retrieval-receipts.ts.
    */
   readonly retrievalDecisionTrace?: RetrievalDecisionTrace;
   readonly memoryTrustAssessment?: MemoryTrustAssessment;

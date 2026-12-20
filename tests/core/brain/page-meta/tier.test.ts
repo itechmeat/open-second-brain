@@ -6,7 +6,7 @@ import {
   isPageTier,
   readTier,
   tierWeight,
-} from "../../../../src/core/brain/page-meta/tier.ts";
+} from "../../../../src/core/brain/notes/page-meta/tier.ts";
 
 describe("PAGE_TIER", () => {
   test("exposes exactly three tiers", () => {

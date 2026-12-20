@@ -12,28 +12,28 @@
  */
 
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import { getEntity, listEntities } from "../../../../src/core/brain/entities/registry.ts";
+import { getEntity, listEntities } from "../../../../src/core/claims/entities/registry.ts";
 import {
   intakeExtraction,
   IntakeValidationError,
   type ExtractionIntake,
   type IntakeOptions,
-} from "../../../../src/core/brain/intake/extract-intake.ts";
+} from "../../../../src/core/sources/intake/extract-intake.ts";
 import { planPlantedRows } from "../../../../src/core/brain/planted-rows.ts";
 import { parseFrontmatter, extractWikilinks } from "../../../../src/core/vault.ts";
 import {
   MARKDOWN_NEUTRALIZE_MODE_ENV,
   MarkdownNeutralizeModeError,
 } from "../../../../src/core/brain/text/neutralize-markdown.ts";
-import type { Provenance } from "../../../../src/core/brain/provenance/provenance.ts";
+import type { Provenance } from "../../../../src/core/sources/provenance/provenance.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;

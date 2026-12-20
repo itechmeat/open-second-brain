@@ -12,9 +12,9 @@ import {
   resolveRollupThresholds,
   ROLLUP_TIER,
   type RollupThresholds,
-} from "../../../src/core/brain/rollup-ladder.ts";
+} from "../../../src/core/dream/rollup-ladder.ts";
 import type { LinkCandidateManifest } from "../../../src/core/brain/notes/link-candidates.ts";
-import { DEFAULT_BRAIN_CONFIG } from "../../../src/core/brain/policy.ts";
+import { DEFAULT_BRAIN_CONFIG } from "../../../src/core/brain/policy/config-exports.ts";
 
 const THRESHOLDS: RollupThresholds = { fact: 5, identity: 2 };
 const RUN_ID = "dream-2026-07-19-100000";

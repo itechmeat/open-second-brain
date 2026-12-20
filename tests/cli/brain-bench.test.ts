@@ -20,8 +20,8 @@ import {
   parseSampleSeedFlag,
   registerBenchSuite,
 } from "../../src/cli/brain/verbs/bench.ts";
-import { parseBenchFixture } from "../../src/core/bench/fixture.ts";
-import type { BenchSuiteLoadOptions } from "../../src/core/bench/types.ts";
+import { parseBenchFixture } from "../../src/core/search/bench/fixture.ts";
+import type { BenchSuiteLoadOptions } from "../../src/core/search/bench/types.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

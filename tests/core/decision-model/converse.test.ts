@@ -27,7 +27,7 @@ import { startFakeSystemOne, type FakeSystemOne } from "../../helpers/fake-decis
 import { createTempVault } from "../../helpers/search-fixtures.ts";
 import { REDACTION_PLACEHOLDER } from "../../../src/core/redactor.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const KEY_VAR = "O2B_TEST_CONVERSE_KEY";
 

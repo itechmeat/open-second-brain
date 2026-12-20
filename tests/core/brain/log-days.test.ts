@@ -10,13 +10,13 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * capture appends beside the hook, and chasing it read the whole log a
  * second time.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { dream } from "../../helpers/dream.ts";
-import { collectEvidenceForSlug } from "../../../src/core/brain/evidence-read.ts";
+import { collectEvidenceForSlug } from "../../../src/core/rules/evidence-read.ts";
 import {
   logDayReader,
   logReadStats,
@@ -25,7 +25,7 @@ import {
 } from "../../../src/core/brain/log-days.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/brain/types.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./fixtures/memory-twins.ts";

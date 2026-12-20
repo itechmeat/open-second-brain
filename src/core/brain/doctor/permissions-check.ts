@@ -38,15 +38,15 @@ import {
   loadPermissionsDocumentFor,
   PERMISSIONS_SETTING_LABEL,
   storedPermissionsText,
-} from "../permissions/document-source.ts";
+} from "../policy/permissions/document-source.ts";
 import {
   loadPermissionsDocument,
   PERMISSIONS_DOCUMENT_REL,
   PermissionsDocumentError,
   type PermissionsDocument,
-} from "../permissions/document.ts";
-import { resolvePermission } from "../permissions/resolve.ts";
-import { denyRulesOutside } from "../permissions/legacy-conflict.ts";
+} from "../policy/permissions/document.ts";
+import { resolvePermission } from "../policy/permissions/resolve.ts";
+import { denyRulesOutside } from "../policy/permissions/legacy-conflict.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 

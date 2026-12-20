@@ -8,7 +8,7 @@
  *   - `brain_doctor` scans vault-side text surfaces (Brain notes,
  *     root instruction files, installed skills) for stale references
  *     and warns with the same replacement
- *     (src/core/brain/doctor.ts).
+ *     (src/core/brain/doctor/run.ts).
  *
  * Lives in core (not src/mcp/) so the doctor never imports the MCP
  * layer.

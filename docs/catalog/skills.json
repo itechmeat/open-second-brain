@@ -77,9 +77,9 @@
         "docs/mcp.md#tool-highlights"
       ],
       "code": [
-        "src/core/brain/skill-proposals.ts",
-        "src/core/brain/skill-page-drafts.ts",
-        "src/core/brain/skill-rewrite.ts"
+        "src/core/surface/skill-proposals.ts",
+        "src/core/surface/skill-page-drafts.ts",
+        "src/core/surface/skill-rewrite.ts"
       ],
       "keywords": [
         "skill learning",
@@ -119,9 +119,9 @@
         "docs/mcp.md#tool-highlights"
       ],
       "code": [
-        "src/core/brain/procedural-memory.ts",
-        "src/core/brain/procedural-graph.ts",
-        "src/core/brain/recurrence.ts"
+        "src/core/surface/procedural-memory.ts",
+        "src/core/surface/procedural-graph.ts",
+        "src/core/commitments/recurrence.ts"
       ],
       "keywords": [
         "procedural memory",

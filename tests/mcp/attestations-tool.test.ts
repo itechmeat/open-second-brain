@@ -21,15 +21,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { collectAttestationManifest } from "../../src/core/brain/attestation/digest.ts";
+import { collectAttestationManifest } from "../../src/core/audit/attestation/digest.ts";
 import {
   buildAttestationRecord,
   writeAttestationRecord,
-} from "../../src/core/brain/attestation/record.ts";
+} from "../../src/core/audit/attestation/record.ts";
 import {
   generateAttestationKeypair,
   signAttestationRecord,
-} from "../../src/core/brain/attestation/signing.ts";
+} from "../../src/core/audit/attestation/signing.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { writeVaultIdentity } from "../../src/core/brain/vault-identity.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
@@ -40,7 +40,7 @@ import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import { useUnshardedLegacyLog } from "../helpers/device-id.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.

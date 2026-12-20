@@ -74,10 +74,10 @@ const APPEND_ALLOW_LIST: Readonly<Record<string, string>> = Object.freeze({
   "src/core/repairs/local-state.ts":
     "the content repairs' journal lives in the device-local state of the store, which is never " +
     "synced, and only this machine's repair runner appends to it",
-  "src/core/brain/dream-queue/run-record.ts":
+  "src/core/dream/queue/run-record.ts":
     "a dream run's call log is one file per run, in the store's device-local state, never synced; " +
     "only that run's own server appends to it",
-  "src/core/process/run-program.ts":
+  "src/core/runtime/run-program.ts":
     "a started program's output log is a file the caller names for one run, in this machine's " +
     "device-local state, never in a vault or a store, so only that one program writes to it",
   "src/core/maintenance/o2b-command.ts":
@@ -92,10 +92,10 @@ const APPEND_ALLOW_LIST: Readonly<Record<string, string>> = Object.freeze({
   "src/core/store-migration/journal.ts":
     "the migration journal lives in the device-local state of the store, which is never synced, " +
     "so only this device ever appends to it",
-  "src/core/brain/dream-workrun.ts":
+  "src/core/dream/dream-workrun.ts":
     "each dream run appends to its own dream-runs/<run-id>.jsonl, a name unique to one run on one " +
     "device, so no second device ever appends to the same file",
-  "src/core/brain/diagnostics.ts":
+  "src/core/brain/doctor/repair.ts":
     "the doctor repair appends the terminal interrupted marker to a dangling per-run dream workrun " +
     "file, under a lock, and that file is unique to the run that created it",
   "src/core/brain/log-append-io.ts":

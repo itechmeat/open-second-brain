@@ -3,14 +3,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { listContinuityRecords } from "../../../src/core/brain/continuity/store.ts";
+import { listContinuityRecords } from "../../../src/core/audit/continuity/store.ts";
 import {
   emitGenerationReport,
   listGenerationReports,
   summarizeGenerationReports,
 } from "../../../src/core/brain/generation-reports.ts";
 import { estimateTokens } from "../../../src/core/brain/text/tokenizer.ts";
-import { continuityLogPath } from "../../../src/core/brain/continuity/store.ts";
+import { continuityLogPath } from "../../../src/core/audit/continuity/store.ts";
 
 let vault: string;
 

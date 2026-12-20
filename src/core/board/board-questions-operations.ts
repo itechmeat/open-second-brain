@@ -39,14 +39,14 @@
  *    item of another device ends `rejected:other-device`.
  */
 
-import type { DreamWorkAnswer, DreamWorkItem } from "../brain/dream-queue/fold.ts";
+import type { DreamWorkAnswer, DreamWorkItem } from "../dream/queue/fold.ts";
 import type {
   DreamWorkContext,
   DreamWorkInput,
   DreamWorkOperation,
-} from "../brain/dream-queue/operations.ts";
-import { readDreamWork } from "../brain/dream-queue/queue.ts";
-import { dreamWorkInputHash } from "../brain/dream-queue/records.ts";
+} from "../dream/queue/operations.ts";
+import { readDreamWork } from "../dream/queue/queue.ts";
+import { dreamWorkInputHash } from "../dream/queue/records.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readTopicsOf } from "../topics/read.ts";

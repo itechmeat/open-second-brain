@@ -25,16 +25,16 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { hookAuditDir } from "../../src/core/state/machine-state-paths.ts";
-import { listRecallTelemetry, RECALL_CHANNEL } from "../../src/core/brain/recall-telemetry.ts";
+import { listRecallTelemetry, RECALL_CHANNEL } from "../../src/core/search/recall-telemetry.ts";
 import { listDecisionModelCalls } from "../../src/core/decision-model/record.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
-import { resolveSearchConfig } from "../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { FAKE_DECISION_KEY } from "../helpers/fake-credentials.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { createTempVault, writeMd } from "../helpers/search-fixtures.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

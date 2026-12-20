@@ -9,7 +9,7 @@ import {
   runsPulseWrite,
   summarizeTurn,
 } from "../../hooks/lib/detect.ts";
-import { PULSE_WEB_PORT, PULSE_WEB_PORT_MOVES } from "../../src/core/pulse/web-port.ts";
+import { PULSE_WEB_PORT, PULSE_WEB_PORT_MOVES } from "../../src/core/pages/pulse/web-port.ts";
 import { caseText, stringOnly, type ShellCase } from "../helpers/shell-case.ts";
 import { ORDINARY_COMMANDS } from "./fixtures/ordinary-commands.ts";
 

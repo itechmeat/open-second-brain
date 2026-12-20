@@ -5,7 +5,7 @@
  * shared evidence-identity type from deep-synthesis (t_40fa4e8d).
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 import { hasEvidenceIdentity } from "../../../src/core/brain/deep-synthesis.ts";
 import { diarize, DiarizationError } from "../../../src/core/brain/diarization.ts";
-import { upsertEntity } from "../../../src/core/brain/entities/registry.ts";
+import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 
 let vault: string;
 const NOW = new Date("2026-07-19T10:00:00Z");

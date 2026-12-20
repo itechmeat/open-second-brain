@@ -15,7 +15,7 @@ import {
   readMiningSurvey,
   recordMiningSurvey,
   sessionMiningSurveysPath,
-} from "../../../src/core/brain/session-mining-surveys.ts";
+} from "../../../src/core/rules/session-mining-surveys.ts";
 
 const NOW = new Date("2026-10-16T08:00:00Z");
 const HASH_A = "a".repeat(64);

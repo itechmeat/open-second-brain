@@ -85,7 +85,7 @@ import {
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import {
   BASENAME_REWRITE,
   INDEX_EVIDENCE,
@@ -94,13 +94,13 @@ import {
   noteLifecycle,
   NoteLifecycleError,
 } from "../../../../src/core/brain/notes/lifecycle.ts";
-import { RECOVERABILITY_STATE } from "../../../../src/core/brain/gates/recoverability.ts";
+import { RECOVERABILITY_STATE } from "../../../../src/core/rules/gates/recoverability.ts";
 import { CountGuardError } from "../../../../src/core/brain/count-guard.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { writeFreshenState } from "../../../../src/core/search/freshen.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../../helpers/destructive-effects.ts";
 
 let vault: string;
@@ -427,7 +427,7 @@ describe("the bare-basename guard (5)", () => {
 describe("the refresh claim beside the index evidence (7)", () => {
   test("a claimed refresh does not pretend the index has already caught up", async () => {
     note("Projects/Old.md", "x\n");
-    const { resolveSearchConfig } = await import("../../../../src/core/search/index.ts");
+    const { resolveSearchConfig } = await import("../../../../src/core/search/search-config.ts");
     const { LAST_INDEXED_AT_STATE_KEY, Store } =
       await import("../../../../src/core/search/store.ts");
     const store = await Store.open(
@@ -478,7 +478,7 @@ describe("the refresh claim beside the index evidence (7)", () => {
 describe("the refresh claim decision on the injected clock", () => {
   test("a backoff ahead of input.now is honoured even though the wall clock has passed it", async () => {
     note("Projects/Old.md", "x\n");
-    const { resolveSearchConfig } = await import("../../../../src/core/search/index.ts");
+    const { resolveSearchConfig } = await import("../../../../src/core/search/search-config.ts");
     const { LAST_INDEXED_AT_STATE_KEY, Store } =
       await import("../../../../src/core/search/store.ts");
     const config = resolveSearchConfig({
@@ -565,7 +565,7 @@ describe("a refresh claim whose machinery raises", () => {
       },
     }));
     note("Projects/Old.md", "x\n");
-    const { resolveSearchConfig } = await import("../../../../src/core/search/index.ts");
+    const { resolveSearchConfig } = await import("../../../../src/core/search/search-config.ts");
     const { LAST_INDEXED_AT_STATE_KEY, Store } =
       await import("../../../../src/core/search/store.ts");
     const store = await Store.open(
@@ -611,7 +611,7 @@ describe("a refresh claim whose machinery raises", () => {
       maybeFreshenIndex: () => "spawn_failed",
     }));
     note("Projects/Old.md", "x\n");
-    const { resolveSearchConfig } = await import("../../../../src/core/search/index.ts");
+    const { resolveSearchConfig } = await import("../../../../src/core/search/search-config.ts");
     const { LAST_INDEXED_AT_STATE_KEY, Store } =
       await import("../../../../src/core/search/store.ts");
     const stampIndex = async (): Promise<void> => {
@@ -682,7 +682,7 @@ describe("a refresh claim whose machinery raises", () => {
 describe("index evidence on a plan-only run (7)", () => {
   test("an existing index is reported unchanged, not stale", async () => {
     note("Projects/Old.md", "x\n");
-    const { resolveSearchConfig } = await import("../../../../src/core/search/index.ts");
+    const { resolveSearchConfig } = await import("../../../../src/core/search/search-config.ts");
     const { LAST_INDEXED_AT_STATE_KEY, Store } =
       await import("../../../../src/core/search/store.ts");
     const config = resolveSearchConfig({
@@ -879,7 +879,7 @@ describe("the plan's blast radius covers the repair pass (17)", () => {
 describe("the forced refresh against the write's own instant (18)", () => {
   test("an index stamped after the write began still claims this write's run", async () => {
     note("Projects/Old.md", "x\n");
-    const { resolveSearchConfig } = await import("../../../../src/core/search/index.ts");
+    const { resolveSearchConfig } = await import("../../../../src/core/search/search-config.ts");
     const { LAST_INDEXED_AT_STATE_KEY, Store } =
       await import("../../../../src/core/search/store.ts");
     const store = await Store.open(
@@ -933,7 +933,7 @@ describe("the forced refresh against the write's own instant (18)", () => {
 
   test("a write that began after the last stamp still claims its refresh", async () => {
     note("Projects/Old.md", "x\n");
-    const { resolveSearchConfig } = await import("../../../../src/core/search/index.ts");
+    const { resolveSearchConfig } = await import("../../../../src/core/search/search-config.ts");
     const { LAST_INDEXED_AT_STATE_KEY, Store } =
       await import("../../../../src/core/search/store.ts");
     const store = await Store.open(

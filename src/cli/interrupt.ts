@@ -84,7 +84,7 @@
 // that opens a handle here.
 import "proper-lockfile";
 
-import { OPERATION, type Operation } from "../core/brain/safeguard.ts";
+import { OPERATION, type Operation } from "../core/brain/policy/safeguard.ts";
 
 import { okJson } from "./output.ts";
 

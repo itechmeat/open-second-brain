@@ -1,11 +1,11 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
-import { scanInline } from "../../../core/brain/inline-scan.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { scanInline } from "../../../core/brain/notes/inline-scan.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { brainVerbContext, fail, info, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
-import { DECLARED_SKILL_PROPOSALS } from "../../../core/brain/skill-proposals.ts";
+import { DECLARED_SKILL_PROPOSALS } from "../../../core/surface/skill-proposals.ts";
 
 export async function cmdBrainScanInline(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {

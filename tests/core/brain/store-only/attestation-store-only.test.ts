@@ -19,7 +19,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { collectAttestationManifest } from "../../../../src/core/brain/attestation/digest.ts";
+import { collectAttestationManifest } from "../../../../src/core/audit/attestation/digest.ts";
 import {
   ATTESTATION_KIND,
   attestationsDir,
@@ -28,13 +28,13 @@ import {
   readAttestationEntry,
   writeAttestationRecord,
   type AttestationRecord,
-} from "../../../../src/core/brain/attestation/record.ts";
+} from "../../../../src/core/audit/attestation/record.ts";
 import {
   attestationKeyPaths,
   generateAttestationKeypair,
   signAttestationRecord,
   verifyAttestationSignature,
-} from "../../../../src/core/brain/attestation/signing.ts";
+} from "../../../../src/core/audit/attestation/signing.ts";
 import { attestationCheck } from "../../../../src/core/brain/doctor/attestation-check.ts";
 import type { DoctorFindings } from "../../../../src/core/brain/doctor/check.ts";
 import { appendLogEvent } from "../../../../src/core/brain/log.ts";
@@ -48,7 +48,7 @@ import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "./fixtures.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 let env: StoreEnv | undefined;

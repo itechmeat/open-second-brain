@@ -22,17 +22,17 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { refreshAnticipatoryCache } from "../../../src/core/brain/anticipatory-cache.ts";
+import { refreshAnticipatoryCache } from "../../../src/core/delivery/anticipatory-cache.ts";
 import {
   ANTICIPATORY_CACHE_MAX_ENTRIES,
   ANTICIPATORY_CACHE_RETENTION_MS,
   ANTICIPATORY_PRUNE_INTERVAL_MS,
   pruneAnticipatoryCache,
-} from "../../../src/core/brain/anticipatory-prune.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+} from "../../../src/core/delivery/anticipatory-prune.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { BRAIN_ANTICIPATORY_REL } from "../../../src/core/brain/path-constants.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 let cacheDir: string;

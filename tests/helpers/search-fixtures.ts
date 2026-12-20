@@ -10,7 +10,7 @@ import {
   classifyVaultPathRule,
   DEFAULT_VAULT_IGNORE_PATHS,
   type VaultScopeRules,
-} from "../../src/core/vault-scope/defaults.ts";
+} from "../../src/core/brain/policy/vault-scope/defaults.ts";
 import type {
   ResolvedSearchConfig,
   ResolvedEmbeddingConfig,
@@ -18,7 +18,7 @@ import type {
 } from "../../src/core/search/types.ts";
 import { DEFAULT_FTS_TOKENIZE } from "../../src/core/search/schema.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 
 export function createTempVault(prefix: string): {

@@ -10,7 +10,7 @@
  * word list - the triggers are the operator's own.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,10 +27,10 @@ import {
   renderCounterpartyBrief,
   type CounterpartyBrief,
   type CounterpartyBriefAbstention,
-} from "../../../src/core/brain/counterparty-brief.ts";
-import { addPledge, fulfillPledge } from "../../../src/core/brain/pledges.ts";
-import { upsertEntity } from "../../../src/core/brain/entities/registry.ts";
-import { buildEntityIndex } from "../../../src/core/brain/entities/index-builder.ts";
+} from "../../../src/core/commitments/counterparty-brief.ts";
+import { addPledge, fulfillPledge } from "../../../src/core/commitments/pledges.ts";
+import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
+import { buildEntityIndex } from "../../../src/core/claims/entities/index-builder.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/graph/visibility.ts";
 import * as lanePages from "../../../src/core/store/lane-pages.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";

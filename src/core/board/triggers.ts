@@ -43,8 +43,8 @@ import {
   createTriggers,
   readTriggers,
   type CreateTriggersResult,
-} from "../brain/triggers/store.ts";
-import type { InsightCandidate, TriggerUrgency } from "../brain/triggers/types.ts";
+} from "../commitments/triggers/store.ts";
+import type { InsightCandidate, TriggerUrgency } from "../commitments/triggers/types.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";

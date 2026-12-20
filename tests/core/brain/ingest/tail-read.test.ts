@@ -24,7 +24,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { readTail } from "../../../../src/core/brain/ingest/tail-read.ts";
+import { readTail } from "../../../../src/core/sources/ingest/tail-read.ts";
 
 let tmp: string;
 

@@ -10,7 +10,7 @@ import { describe, expect, test } from "bun:test";
 import {
   tableNote,
   TABLE_NOTE_GROUP_MAX_TOKENS,
-} from "../../../../src/core/brain/ingest/table-note.ts";
+} from "../../../../src/core/sources/ingest/table-note.ts";
 import {
   chunkMarkdown,
   countChunkTokens,

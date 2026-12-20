@@ -34,11 +34,11 @@ import {
 import * as provenance from "../../../src/core/board/provenance.ts";
 import * as sessionLogs from "../../../src/core/board/session-logs.ts";
 import { buildLaneTasks, prepareClosedQuestions } from "../../helpers/dream-assembly.ts";
-import { LANE_TASK } from "../../../src/core/brain/maintenance/lane.ts";
-import * as dreamModule from "../../../src/core/brain/dream.ts";
-import type { DreamRunSummary } from "../../../src/core/brain/dream-types.ts";
+import { LANE_TASK } from "../../../src/core/upkeep/maintenance/lane.ts";
+import * as dreamModule from "../../../src/core/dream/dream.ts";
+import type { DreamRunSummary } from "../../../src/core/dream/dream-types.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../../src/core/graph/transport-reach.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -54,7 +54,7 @@ import {
 } from "./fixtures/dream.ts";
 import { writeSource } from "./fixtures/projection.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

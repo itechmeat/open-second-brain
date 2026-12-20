@@ -23,7 +23,7 @@ import {
   queryByRuleTopic,
   BrainNotFoundError,
   type QueryByTopicOptions,
-} from "../../../core/brain/query.ts";
+} from "../../../core/search/query.ts";
 import { parseIsoUtc } from "../../../core/text/index.ts";
 import {
   brainVerbContext,

@@ -1,6 +1,6 @@
 /**
  * A minimal in-process stand-in for the browser, enough to run the pulse
- * page shell's script (`src/core/pulse/web/shell.html`) without a real
+ * page shell's script (`src/core/pages/pulse/web/shell.html`) without a real
  * browser: a sealed fake `document` whose elements accept only the DOM
  * calls the script is allowed to make, and fakes of `fetch`,
  * `EventSource`, `Notification`, the clipboard and storage that record
@@ -715,7 +715,7 @@ function abortable<T>(signal: AbortSignal | undefined, answer: Promise<T>): Prom
 
 /** The text of the shell's one script element. */
 export function scriptOf(shellHtml: string): string {
-  const m = /<script>([\s\S]*?)<\/script>/.exec(shellHtml);
+  const m = /<script>([\s\S]*?)<\/script>/i.exec(shellHtml);
   if (m?.[1] === undefined) throw new Error("the shell has no script");
   return m[1];
 }

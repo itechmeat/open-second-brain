@@ -23,7 +23,7 @@ import { join } from "node:path";
 
 import * as health from "../../../../src/core/board/capture-health.ts";
 import { BOARD_STREAM } from "../../../../src/core/board/constants.ts";
-import { runDoctor } from "../../../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
 import { BOARD_CAPTURE_SILENT_CODE } from "../../../../src/core/brain/doctor/board-check.ts";
 import { DIAGNOSTIC_SIGNALS } from "../../../../src/core/brain/policy/signals/registry.ts";
 import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
@@ -41,7 +41,7 @@ import { makeFleet, type Fleet } from "../../store-migration/fixtures/fleet.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 // The archived-tree case runs a migration and a doctor pass.

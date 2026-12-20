@@ -3,7 +3,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * The ledgers the pass keeps between windows, in the brain store (dream
  * replay task 4.1; spec "Coverage belongs to the brain").
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -15,17 +15,17 @@ import {
   foldReplayLedgers,
   LEDGER_IMPORT_WINDOW,
   rollupLedgerOf,
-} from "../../../../src/core/brain/dream-replay/ledgers.ts";
+} from "../../../../src/core/dream/replay/ledgers.ts";
 import {
   DREAM_CROSS_TOPIC_SPENT_KIND,
   DREAM_ROLLUP_BASELINE_KIND,
-} from "../../../../src/core/brain/dream-replay/records.ts";
+} from "../../../../src/core/dream/replay/records.ts";
 import {
   crossTopicLedgerPath,
   rollupLedgerPath,
 } from "../../../../src/core/state/machine-state-paths.ts";
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
-import { writePreference } from "../../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../../src/core/rules/preference.ts";
 import {
   makeDreamReplayFixture,
   type DreamReplayFixture,

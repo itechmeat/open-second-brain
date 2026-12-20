@@ -15,14 +15,17 @@
  * control of each case.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 
-import { assertUpsertsAtReach, upsertEntity } from "../../src/core/brain/entities/registry.ts";
+import { assertUpsertsAtReach, upsertEntity } from "../../src/core/claims/entities/registry.ts";
 import { entityPath } from "../../src/core/brain/paths.ts";
-import { pendingLaneDir, stageForReview } from "../../src/core/brain/pending/pending-lanes.ts";
+import {
+  pendingLaneDir,
+  stageForReview,
+} from "../../src/core/brain/notes/pending/pending-lanes.ts";
 import { canonicalNotePath } from "../../src/core/path-safety.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { laneEntryInPrivate } from "../../src/core/store/lane-pages.ts";

@@ -9,27 +9,27 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { writeFrontmatterAtomic } from "../../../src/core/vault.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
-import { __clearEntityIndexCache } from "../../../src/core/brain/entities/index-builder.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
+import { __clearEntityIndexCache } from "../../../src/core/claims/entities/index-builder.ts";
 import {
   deriveEntityLexicon,
   writeEntityLexicon,
   __clearEntityLexiconCache,
-} from "../../../src/core/brain/entities/lexicon.ts";
+} from "../../../src/core/claims/entities/lexicon.ts";
 import {
   ENTITY_LABEL_DENYLIST_ENV_KEY,
   findMalformedEntityLabels,
   pruneEntityLabels,
   resolveEntityLabelDenylist,
-} from "../../../src/core/brain/entities/label-hygiene.ts";
-import { listSnapshots } from "../../../src/core/brain/snapshot.ts";
+} from "../../../src/core/claims/entities/label-hygiene.ts";
+import { listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 import { withDestructiveSnapshot } from "../../helpers/snapshot-gate.ts";
 

@@ -20,13 +20,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { listContinuityRecords } from "../../../src/core/brain/continuity/store.ts";
+import { listContinuityRecords } from "../../../src/core/audit/continuity/store.ts";
 import {
   emitContextReceipt,
   RECEIPT_ITEM_ACTIVE_BODY,
   RECEIPT_ITEM_STANDING_RULES,
-} from "../../../src/core/brain/context-receipts.ts";
-import { dedupReplacementText } from "../../../src/core/brain/context-transforms.ts";
+} from "../../../src/core/audit/context-receipts.ts";
+import { dedupReplacementText } from "../../../src/core/delivery/context-transforms.ts";
 import {
   isReceiptVerifyUnavailableReason,
   isReceiptVerifyVerdict,
@@ -36,16 +36,16 @@ import {
   RECEIPT_VERIFY_VERDICT,
   RECEIPT_VERIFY_VERDICTS,
   verifyContextReceipt,
-} from "../../../src/core/brain/context-receipts-verify.ts";
-import type { ContinuityRecord } from "../../../src/core/brain/continuity/types.ts";
+} from "../../../src/core/audit/context-receipts-verify.ts";
+import type { ContinuityRecord } from "../../../src/core/audit/continuity/types.ts";
 import { sha256Hex } from "../../../src/core/integrity/digest.ts";
 import { brainActivePath } from "../../../src/core/brain/paths.ts";
-import { applyCharBudget } from "../../../src/core/brain/recall-budget.ts";
-import { guardBrainContextSnippet } from "../../../src/core/brain/safety/context-guard.ts";
+import { applyCharBudget } from "../../../src/core/search/recall-budget.ts";
+import { guardBrainContextSnippet } from "../../../src/core/brain/policy/safety/context-guard.ts";
 import {
   neutralizeStoredText,
   wrapUntrustedSource,
-} from "../../../src/core/brain/untrusted-source.ts";
+} from "../../../src/core/brain/policy/untrusted-source.ts";
 
 let vault: string;
 

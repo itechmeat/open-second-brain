@@ -8,9 +8,9 @@ import {
   governDecisionRecall,
   matchRatedDecisions,
   type DecisionRecallState,
-} from "../../../../src/core/brain/inject-governor.ts";
-import { recallRatedDecisions } from "../../../../src/core/brain/decisions/recall.ts";
-import { recordDecision } from "../../../../src/core/brain/decisions/record.ts";
+} from "../../../../src/core/delivery/inject-governor.ts";
+import { recallRatedDecisions } from "../../../../src/core/commitments/decisions/recall.ts";
+import { recordDecision } from "../../../../src/core/commitments/decisions/record.ts";
 
 describe("matchRatedDecisions (deterministic, language-agnostic)", () => {
   const candidates = [

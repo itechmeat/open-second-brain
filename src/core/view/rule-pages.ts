@@ -31,7 +31,7 @@ import {
   PERSON_FACETS,
   type PersonFacet,
   type RuleSubject,
-} from "../brain/rule-subject.ts";
+} from "../rules/rule-subject.ts";
 import { VIEW_ABOUT_ME_PAGE, VIEW_RULES_PAGE } from "./constants.ts";
 import type { ViewStrings } from "./i18n.ts";
 import { idLine, plainText, type PageLine, type PageModel } from "./pages.ts";

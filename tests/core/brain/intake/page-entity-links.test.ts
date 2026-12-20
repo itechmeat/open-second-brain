@@ -13,7 +13,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { writeFrontmatterAtomic } from "../../../../src/core/vault.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
@@ -21,8 +21,8 @@ import {
   entityLinkResolver,
   pageEntityLinks,
   type EntityLinkAccessor,
-} from "../../../../src/core/brain/intake/page-entity-links.ts";
-import { __clearEntityIndexCache } from "../../../../src/core/brain/entities/index-builder.ts";
+} from "../../../../src/core/sources/intake/page-entity-links.ts";
+import { __clearEntityIndexCache } from "../../../../src/core/claims/entities/index-builder.ts";
 
 let vault: string;
 let configHome: string;

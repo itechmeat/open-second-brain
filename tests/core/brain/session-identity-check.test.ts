@@ -44,28 +44,28 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 
 import { lexSource } from "../../helpers/source-lexer.ts";
-import { emitGateTelemetry } from "../../../src/core/brain/gate-telemetry.ts";
+import { emitGateTelemetry } from "../../../src/core/audit/gate-telemetry.ts";
 import {
   appendContinuityRecord,
   appendContinuitySourceInvalidation,
-} from "../../../src/core/brain/continuity/store.ts";
+} from "../../../src/core/audit/continuity/store.ts";
 import type {
   AppendContinuityRecordInput,
   ContinuityRecordKind,
-} from "../../../src/core/brain/continuity/types.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+} from "../../../src/core/audit/continuity/types.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import {
   SESSION_IDENTITY_CHECK_CODE,
   SESSION_IDENTITY_CHECKED_KINDS,
   sessionIdentityCheck,
 } from "../../../src/core/brain/doctor/session-identity-check.ts";
 import type { DoctorUncertainEntry } from "../../../src/core/brain/doctor/report.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
 import { SOURCE_SCAN_BUDGET_MS } from "../../helpers/source-scan-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 // A test here reads the whole source tree; see tests/helpers/source-scan-timeout.ts.
@@ -342,18 +342,18 @@ const KIND_WRITERS: ReadonlyArray<{
   readonly sessionScoped: boolean;
   readonly writers: ReadonlyArray<string>;
 }> = Object.freeze([
-  { kind: "context_receipt", sessionScoped: false, writers: ["core/brain/context-receipts.ts"] },
-  { kind: "recall_telemetry", sessionScoped: false, writers: ["core/brain/recall-telemetry.ts"] },
-  { kind: "gate_telemetry", sessionScoped: false, writers: ["core/brain/gate-telemetry.ts"] },
+  { kind: "context_receipt", sessionScoped: false, writers: ["core/audit/context-receipts.ts"] },
+  { kind: "recall_telemetry", sessionScoped: false, writers: ["core/search/recall-telemetry.ts"] },
+  { kind: "gate_telemetry", sessionScoped: false, writers: ["core/audit/gate-telemetry.ts"] },
   {
     kind: "pre_compact_extract",
     sessionScoped: true,
-    writers: ["core/brain/pre-compact-extract.ts"],
+    writers: ["core/delivery/pre-compact-extract.ts"],
   },
   {
     kind: "post_compact_audit",
     sessionScoped: true,
-    writers: ["core/brain/post-compact-audit.ts"],
+    writers: ["core/delivery/post-compact-audit.ts"],
   },
   {
     kind: "session_turn",
@@ -376,38 +376,38 @@ const KIND_WRITERS: ReadonlyArray<{
     sessionScoped: false,
     writers: ["core/brain/generation-reports.ts"],
   },
-  { kind: "ingest_dedup", sessionScoped: false, writers: ["core/brain/dedup-telemetry.ts"] },
+  { kind: "ingest_dedup", sessionScoped: false, writers: ["core/audit/dedup-telemetry.ts"] },
   { kind: "mcp_route_latency", sessionScoped: false, writers: ["core/brain/mcp-route-metrics.ts"] },
-  { kind: "token_impact", sessionScoped: false, writers: ["core/brain/token-impact.ts"] },
+  { kind: "token_impact", sessionScoped: false, writers: ["core/audit/token-impact.ts"] },
   {
     kind: "token_impact_outcome",
     sessionScoped: false,
-    writers: ["core/brain/token-impact.ts"],
+    writers: ["core/audit/token-impact.ts"],
   },
   {
     kind: "context_pack_outcome",
     sessionScoped: false,
-    writers: ["core/brain/context-pack-outcome.ts"],
+    writers: ["core/delivery/context-pack-outcome.ts"],
   },
   {
     kind: "context_pack_evidence",
     sessionScoped: false,
-    writers: ["core/brain/context-pack-evidence.ts"],
+    writers: ["core/delivery/context-pack-evidence.ts"],
   },
   { kind: "host_memory_write", sessionScoped: false, writers: ["core/brain/host-memory-write.ts"] },
-  { kind: "recall_observed_use", sessionScoped: false, writers: ["core/brain/observed-use.ts"] },
+  { kind: "recall_observed_use", sessionScoped: false, writers: ["core/audit/observed-use.ts"] },
   { kind: "skill_invoked", sessionScoped: false, writers: ["core/brain/sessions/import.ts"] },
   {
     kind: "source_invalidation",
     sessionScoped: false,
     writers: [
-      "core/brain/continuity/store.ts",
+      "core/audit/continuity/store.ts",
       "core/brain/document-retire.ts",
-      "core/brain/source-cleanup.ts",
+      "core/sources/source-cleanup.ts",
       "core/brain/portability/knowledge-pack.ts",
     ],
   },
-  { kind: "negative_recall", sessionScoped: false, writers: ["core/brain/gate-telemetry.ts"] },
+  { kind: "negative_recall", sessionScoped: false, writers: ["core/audit/gate-telemetry.ts"] },
   { kind: "decision_model_call", sessionScoped: false, writers: ["core/decision-model/record.ts"] },
   {
     // Cycle 20261020: the preregistered eval's grade cache. Machine-side
@@ -425,12 +425,12 @@ const KIND_WRITERS: ReadonlyArray<{
     // sessionless exactly like the decision-model eval grade beside it.
     kind: "skill_rewrite_eval_grade",
     sessionScoped: false,
-    writers: ["core/brain/skill-proposals.ts"],
+    writers: ["core/surface/skill-proposals.ts"],
   },
   {
     kind: "decision_model_extract_commit",
     sessionScoped: true,
-    writers: ["core/brain/extract-signals-prefilter.ts"],
+    writers: ["core/rules/extract-signals-prefilter.ts"],
   },
   {
     kind: "session_entity_mention",
@@ -440,7 +440,7 @@ const KIND_WRITERS: ReadonlyArray<{
   {
     kind: "receipt_compaction",
     sessionScoped: false,
-    writers: ["core/brain/receipts/compact.ts"],
+    writers: ["core/audit/receipts/compact.ts"],
   },
   {
     // The verified-delivery wave's additive kind (t_f8510c55): the
@@ -462,7 +462,7 @@ const KIND_WRITERS: ReadonlyArray<{
  * vault a doctor pass will ever examine. Named here so the writer
  * population below accounts for it by name rather than by silence.
  */
-const FIXTURE_WRITER = "core/bench/fixture.ts";
+const FIXTURE_WRITER = "core/search/bench/fixture.ts";
 
 /** Every .ts file under src, as POSIX paths relative to it, sorted. */
 function srcModulePaths(): ReadonlyArray<string> {
@@ -484,7 +484,7 @@ function srcModulePaths(): ReadonlyArray<string> {
 /** The `ContinuityRecordKind` union, read out of `types.ts` at census time. */
 function declaredKinds(): ReadonlyArray<string> {
   const view = lexSource(
-    readFileSync(join(SRC_ROOT, "core", "brain", "continuity", "types.ts"), "utf8"),
+    readFileSync(join(SRC_ROOT, "core", "audit", "continuity", "types.ts"), "utf8"),
   );
   const start = view.withoutComments.indexOf("export type ContinuityRecordKind");
   const end = view.withoutComments.indexOf(";", start);
@@ -508,7 +508,7 @@ describe("blank-session-identity classification census", () => {
     // population's scale and a load-bearing member's presence.
     const paths = srcModulePaths();
     expect(paths.length).toBeGreaterThan(100);
-    expect(paths).toContain("core/brain/continuity/types.ts");
+    expect(paths).toContain("core/audit/continuity/types.ts");
   });
 
   test("the check's allowlist is exactly the session-scoped classification", () => {

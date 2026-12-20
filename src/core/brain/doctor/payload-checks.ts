@@ -26,8 +26,14 @@
 
 import { join } from "node:path";
 
-import { BRAIN_SESSION_PAYLOAD_DEFAULTS, resolveSessionPayloadPolicy } from "../policy.ts";
-import { buildPayloadInventory, findOversizedContinuityRows } from "../payload-inventory.ts";
+import {
+  BRAIN_SESSION_PAYLOAD_DEFAULTS,
+  resolveSessionPayloadPolicy,
+} from "../policy/config-exports.ts";
+import {
+  buildPayloadInventory,
+  findOversizedContinuityRows,
+} from "../../upkeep/payload-inventory.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 

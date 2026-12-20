@@ -12,7 +12,7 @@
  */
 
 import { boardDeparture } from "../core/board/departure.ts";
-import { digestCacheRoot } from "../core/brain/compiled-digest-path.ts";
+import { digestCacheRoot } from "../core/rules/compiled-digest-path.ts";
 import { ConfigReadError, resolveVault, VIEW_TARGET_HOST } from "../core/config.ts";
 import { join } from "node:path";
 import {

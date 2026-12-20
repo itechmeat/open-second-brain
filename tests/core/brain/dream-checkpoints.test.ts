@@ -14,7 +14,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *      touches the stored configuration.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -32,22 +32,22 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 
 import { dream } from "../../helpers/dream.ts";
-import { runHealEnrichment } from "../../../src/core/brain/heal-run.ts";
-import { applyDreamPlan } from "../../../src/core/brain/dream-apply.ts";
-import { scanBrain } from "../../../src/core/brain/dream-scan.ts";
+import { runHealEnrichment } from "../../../src/core/upkeep/heal-run.ts";
+import { applyDreamPlan } from "../../../src/core/dream/dream-apply.ts";
+import { scanBrain } from "../../../src/core/dream/dream-scan.ts";
 import { logDayReader } from "../../../src/core/brain/log-days.ts";
-import type { PlanState } from "../../../src/core/brain/dream-plan.ts";
-import type { RefreshResult } from "../../../src/core/brain/dream-refresh.ts";
-import { loadBrainConfig } from "../../../src/core/brain/policy.ts";
+import type { PlanState } from "../../../src/core/dream/dream-plan.ts";
+import type { RefreshResult } from "../../../src/core/dream/dream-refresh.ts";
+import { loadBrainConfig } from "../../../src/core/brain/policy/config-exports.ts";
 import { brainDirs, dreamRunsDir } from "../../../src/core/brain/paths.ts";
 import {
   createSafeguard,
   SafeguardAbortError,
   SafeguardTimeoutError,
   type Safeguard,
-} from "../../../src/core/brain/safeguard.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+} from "../../../src/core/brain/policy/safeguard.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { maskLogChainDigests } from "../../helpers/vault-digest.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";

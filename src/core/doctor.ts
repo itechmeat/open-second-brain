@@ -8,7 +8,7 @@
 
 import { callerCwd } from "./runtime/connection-context.ts";
 import { checkLauncher, runningRoot } from "./install/launcher-check.ts";
-import type { PlatformDirsEnv } from "./platform-dirs.ts";
+import type { PlatformDirsEnv } from "./runtime/platform-dirs.ts";
 import {
   chmodSync,
   existsSync,
@@ -29,7 +29,7 @@ import { resolvePartnerCodegraphDisabled } from "./config.ts";
 import { statOrAbsent } from "./fs-utils.ts";
 import { BRAIN_ROOT_REL } from "./brain/path-constants.ts";
 import { lookAtDirectory, unexaminablePath } from "./vault-unexaminable.ts";
-import { checkCodegraph } from "./partner/codegraph.ts";
+import { checkCodegraph } from "./project-history/partner/codegraph.ts";
 import type { CheckResult } from "./types.ts";
 
 /**

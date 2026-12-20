@@ -24,10 +24,10 @@ import {
   recallInjectTelemetryMetadata,
   type RecallCandidate,
   type RecallRetriever,
-} from "../../../src/core/brain/recall-inject.ts";
+} from "../../../src/core/delivery/recall-inject.ts";
 import type { RecallSliceSpec } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { indexVault, resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { indexVault, resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import {
   RETRIEVAL_DEGRADATION,
   type RetrievalDegradationCode,
@@ -36,7 +36,7 @@ import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 
 const UNPRICED = RETRIEVAL_DEGRADATION.semanticCostUnpriced;

@@ -10,8 +10,8 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { DREAM_WORK_LIFE_OVER_NOTE } from "../../../src/core/brain/dream-queue/constants.ts";
-import { foldDreamWork } from "../../../src/core/brain/dream-queue/fold.ts";
+import { DREAM_WORK_LIFE_OVER_NOTE } from "../../../src/core/dream/queue/constants.ts";
+import { foldDreamWork } from "../../../src/core/dream/queue/fold.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
@@ -23,7 +23,7 @@ import {
   standingAsVerdicts,
   standingVerdicts,
 } from "../../../src/core/topics/decide-operations.ts";
-import { dreamWorkReceipt } from "../../../src/core/brain/dream-queue/records.ts";
+import { dreamWorkReceipt } from "../../../src/core/dream/queue/records.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { planTopics } from "../../../src/core/topics/plan.ts";
 import { claim, closed, item, rec, T0, work } from "../brain/dream-queue/records-fixture.ts";

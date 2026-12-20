@@ -18,7 +18,7 @@ import {
   appendPrefAudit,
   readPrefAudit,
   renderPrefAuditLine,
-} from "../../../src/core/brain/pref-audit.ts";
+} from "../../../src/core/rules/pref-audit.ts";
 import { prefAuditPath } from "../../../src/core/brain/paths.ts";
 import { resolveAppendShardId } from "../../../src/core/brain/ledger-shards.ts";
 import { PREF_AUDIT_OP } from "../../../src/core/brain/types.ts";

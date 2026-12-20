@@ -35,10 +35,10 @@
 import { createHash } from "node:crypto";
 
 import { compositeScopeKey } from "../scope-key.ts";
-import { appendContinuityRecord, listContinuityRecords } from "./continuity/store.ts";
-import type { ContinuityRecord, ContinuitySourceRef } from "./continuity/types.ts";
+import { appendContinuityRecord, listContinuityRecords } from "../audit/continuity/store.ts";
+import type { ContinuityRecord, ContinuitySourceRef } from "../audit/continuity/types.ts";
 import { sessionIdOf } from "./session-recall.ts";
-import { scopedRuleKey } from "./scoped-rule-key.ts";
+import { scopedRuleKey } from "../rules/scoped-rule-key.ts";
 import { resolveSessionScope, SessionScopeError } from "./session-scope.ts";
 
 export class SessionSummaryError extends Error {

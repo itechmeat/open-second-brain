@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { indexVault } from "../../src/core/search/indexer.ts";
-import { OPERATION } from "../../src/core/brain/safeguard.ts";
+import { OPERATION } from "../../src/core/brain/policy/safeguard.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";
 import { progressRecords, STAGE_IDENTIFIER } from "../helpers/progress-records.ts";
 import { runCli } from "../helpers/run-cli.ts";

@@ -16,7 +16,7 @@ import { spyOn } from "bun:test";
 import { existsSync, mkdirSync, rmSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 
-import type { HtmlStamp, BoardHtmlPublish } from "../../../../src/core/board/html-state.ts";
+import type { HtmlStamp, BoardHtmlPublish } from "../../../../src/core/pages/html-state.ts";
 import * as projection from "../../../../src/core/board/projection.ts";
 import * as fsAtomic from "../../../../src/core/fs-atomic.ts";
 import * as storeOpen from "../../../../src/core/store/store-open.ts";

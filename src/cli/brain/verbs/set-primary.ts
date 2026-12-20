@@ -1,14 +1,14 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { forgetDreamOwnerCheck } from "../../../core/brain/dream-trigger/forget.ts";
+import { forgetDreamOwnerCheck } from "../../../core/dream/trigger/forget.ts";
 import { brainSettingsFromStore } from "../../../core/brain/policy/load.ts";
 import { setBrainSetting, unsetBrainSetting } from "../../../core/brain/policy/settings-write.ts";
 import { setPrimaryAgent, type SetPrimaryAgentResult } from "../../../core/brain/set-primary.ts";
-import { DreamNotOwnerError, openDreamOwnerStore } from "../../../core/brain/dream-owner/gate.ts";
+import { DreamNotOwnerError, openDreamOwnerStore } from "../../../core/dream/owner/gate.ts";
 import {
   readDreamOwner,
   takeDreamOwner,
   withDreamPassLock,
-} from "../../../core/brain/dream-owner/owner.ts";
+} from "../../../core/dream/owner/owner.ts";
 import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
 
 /**

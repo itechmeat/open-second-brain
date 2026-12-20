@@ -12,7 +12,7 @@ import {
   storeIndexPath,
 } from "../../../../src/core/search/brain-store/location.ts";
 import type { ResolvedSearchConfig } from "../../../../src/core/search/types.ts";
-import type { PlatformDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
 import { ensureStore } from "../../store/fixtures/temp-store.ts";
 import { makeConfig } from "../../../helpers/search-fixtures.ts";

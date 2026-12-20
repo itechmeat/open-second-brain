@@ -12,18 +12,18 @@
  */
 
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { distillSource } from "../../src/core/brain/distill/distill-source.ts";
-import { intakeExtraction } from "../../src/core/brain/intake/extract-intake.ts";
-import { SOURCE_HASH_MAX_BYTES } from "../../src/core/brain/intake/source-trust.ts";
-import { resolveCaptureScope } from "../../src/core/brain/provenance/capture-scope.ts";
-import { INTAKE_TRUST } from "../../src/core/brain/trust/untrusted-provenance.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { distillSource } from "../../src/core/sources/distill/distill-source.ts";
+import { intakeExtraction } from "../../src/core/sources/intake/extract-intake.ts";
+import { SOURCE_HASH_MAX_BYTES } from "../../src/core/sources/intake/source-trust.ts";
+import { resolveCaptureScope } from "../../src/core/sources/provenance/capture-scope.ts";
+import { INTAKE_TRUST } from "../../src/core/rules/trust/untrusted-provenance.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { DISTILL_TOOLS } from "../../src/mcp/brain/distill-tools.ts";

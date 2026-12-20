@@ -21,34 +21,34 @@ import {
   type UpdateNoteOperation,
   type NoteWriteAudit,
   type WriteBatchOpResult,
-} from "../../core/brain/write-batch.ts";
+} from "../../core/brain/notes/write-batch.ts";
 import type { ReadableRef } from "../../core/brain/near-duplicate.ts";
 import { nextCommandField } from "../../core/brain/next-step.ts";
 import {
   PENDING_STAGED_DIAGNOSTIC_CODE,
   PendingStageConflictError,
   WriteRefusedError,
-} from "../../core/brain/pending/pending-lanes.ts";
+} from "../../core/brain/notes/pending/pending-lanes.ts";
 import {
   lintWrittenPages,
   pageLintField,
   type LintWrittenPagesOptions,
   type PageLintField,
-} from "../../core/brain/page-lint.ts";
+} from "../../core/upkeep/page-lint.ts";
 import {
   collectWideningCandidates,
   wideningUnavailable,
   type WideningResult,
-} from "../../core/brain/page-lint-widening.ts";
+} from "../../core/upkeep/page-lint-widening.ts";
 import { resolveNearDuplicateWriteWideningEnabled } from "../../core/config.ts";
 import { ROUTE_STAGE, timeStage, timeStageSync } from "../../core/route-scope.ts";
-import { resolveSearchConfig } from "../../core/search/index.ts";
+import { resolveSearchConfig } from "../../core/search/search-config.ts";
 import type { ResolvedSearchConfig } from "../../core/search/types.ts";
 import { type PostWriteRefreshClaim } from "../../core/brain/notes/index-refresh.ts";
 import {
   WRITE_PATH_ADVISORY_KEY,
   type WritePathAdvisoryField,
-} from "../../core/brain/write-path-advisory.ts";
+} from "../../core/brain/notes/write-path-advisory.ts";
 import { rethrowVaultFrozen } from "../frozen-refusal.ts";
 import { rethrowVaultUnreadable } from "../vault-unreachable.ts";
 import { MCPError } from "../protocol.ts";
@@ -65,7 +65,7 @@ import {
   writeBatchErrorToMcp,
 } from "./notes-shared.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
 /** Starts the detached stale-index refresh through the host launch module. */
 async function spawnFreshen(args: string[]): Promise<void> {

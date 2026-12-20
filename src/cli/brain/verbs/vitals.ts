@@ -9,11 +9,11 @@
  * errors.
  */
 
-import { computeVaultVitals } from "../../../core/brain/vitals.ts";
-import { appendMetric } from "../../../core/brain/metrics.ts";
+import { computeVaultVitals } from "../../../core/upkeep/vitals.ts";
+import { appendMetric } from "../../../core/audit/metrics.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
-import { computeSemanticHealth } from "../../../core/brain/doctor.ts";
+import { computeSemanticHealth } from "../../../core/brain/doctor/run.ts";
 
 const USAGE = "usage: o2b brain vitals [--orphan-threshold N] [--vault <path>] [--json]";
 

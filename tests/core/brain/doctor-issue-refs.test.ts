@@ -10,7 +10,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { doctorIssueRefs } from "../../../src/core/brain/render/finding-refs.ts";
+import { doctorIssueRefs } from "../../../src/core/brain/temporal/render/finding-refs.ts";
 
 const VAULT = "vault-root";
 const LIVE_ID = "pref-bygone";

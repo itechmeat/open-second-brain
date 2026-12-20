@@ -41,15 +41,15 @@
 
 import { basename } from "node:path";
 
-import { selectMinedTurns } from "../extract-signals.ts";
-import { buildCaptureBoundary, type CaptureBoundary } from "../capture-boundary.ts";
+import { selectMinedTurns } from "../../rules/extract-signals.ts";
+import { buildCaptureBoundary, type CaptureBoundary } from "../../rules/capture-boundary.ts";
 import {
   minedTurnsHash,
   readSessionMiningLedger,
   type MinedTurnMaterial,
   type SessionMiningEntry,
-} from "../session-mining-ledger.ts";
-import type { Safeguard } from "../safeguard.ts";
+} from "../../rules/session-mining-ledger.ts";
+import type { Safeguard } from "../policy/safeguard.ts";
 import { buildSessionTurnIndex, type SessionTurnIndex } from "../session-recall.ts";
 import { readSessionLedger } from "./discover.ts";
 import type { SessionRuntimeId } from "../../runtime/host-facts.ts";

@@ -20,20 +20,24 @@ import {
   fulfillPledge,
   removePledge,
   showPledge,
-} from "../../../../src/core/brain/pledges.ts";
-import { closeThesis, recordThesis, showThesis } from "../../../../src/core/brain/health/thesis.ts";
+} from "../../../../src/core/commitments/pledges.ts";
+import {
+  closeThesis,
+  recordThesis,
+  showThesis,
+} from "../../../../src/core/brain/doctor/health/thesis.ts";
 import {
   backfillOutcome,
   recordDecision,
   showDecision,
-} from "../../../../src/core/brain/decisions/record.ts";
+} from "../../../../src/core/commitments/decisions/record.ts";
 import {
   addObligation,
   completeObligation,
   removeObligation,
   resolveObligationTarget,
   showObligation,
-} from "../../../../src/core/brain/obligations.ts";
+} from "../../../../src/core/commitments/obligations.ts";
 
 export const NOW = new Date("2026-07-18T12:00:00Z");
 const SOURCE_REL = "notes/meeting.md";

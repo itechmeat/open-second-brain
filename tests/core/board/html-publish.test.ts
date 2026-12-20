@@ -19,17 +19,17 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import * as htmlState from "../../../src/core/board/html-state.ts";
+import * as htmlState from "../../../src/core/pages/html-state.ts";
 import {
   publishBoardHtml,
   readHtmlStamp,
   REFUSAL_HTML_REFUSED,
   refreshBoardHtml,
-} from "../../../src/core/board/html-state.ts";
+} from "../../../src/core/pages/html-state.ts";
 import * as projection from "../../../src/core/board/projection.ts";
 import * as boardRead from "../../../src/core/board/read.ts";
-import * as renderHtml from "../../../src/core/board/render-html.ts";
-import { renderBoardHtml } from "../../../src/core/board/render-html.ts";
+import * as renderHtml from "../../../src/core/pages/render-html.ts";
+import { renderBoardHtml } from "../../../src/core/pages/render-html.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import * as fsAtomic from "../../../src/core/fs-atomic.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";

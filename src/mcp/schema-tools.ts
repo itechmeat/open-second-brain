@@ -9,33 +9,33 @@ import {
   getActiveSchemaPack,
   listSchemaPacks,
   reviewSchemaOrphans,
-} from "../core/brain/schema-admin.ts";
-import { previewSchemaMutations, type SchemaMutation } from "../core/brain/schema-mutate.ts";
-import { WriteRefusedError } from "../core/brain/write-disposition.ts";
-import { buildSchemaReport, type SchemaReportFinding } from "../core/brain/schema-report.ts";
+} from "../core/claims/schema-admin.ts";
+import { previewSchemaMutations, type SchemaMutation } from "../core/claims/schema-mutate.ts";
+import { WriteRefusedError } from "../core/rules/write-disposition.ts";
+import { buildSchemaReport, type SchemaReportFinding } from "../core/claims/schema-report.ts";
 import { reachView } from "../core/brain/reach-view.ts";
 import { TRANSPORT_REACH } from "../core/graph/transport-reach.ts";
-import { resolveSearchConfig } from "../core/search/index.ts";
+import { resolveSearchConfig } from "../core/search/search-config.ts";
 import { MCPError } from "./protocol.ts";
 import { INVALID_PARAMS } from "../core/serving/index.ts";
 import { coerceBool, coerceStr } from "./coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "./preview-budget.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "./tool-contract.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../core/platform-dirs.ts";
+import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 import { readBlockedRelationRows } from "../core/search/link-constraints.ts";
-import type { SchemaMutationHost } from "../core/brain/schema-mutate.ts";
-import { refuseDocumentDeny } from "../core/brain/write-disposition.ts";
+import type { SchemaMutationHost } from "../core/claims/schema-mutate.ts";
+import { refuseDocumentDeny } from "../core/rules/write-disposition.ts";
 import { resolveAgentName } from "../core/config.ts";
-import type { SchemaReportReads } from "../core/brain/schema-report.ts";
-import { signalPageRaw, storePagesIn } from "../core/brain/memory-pages.ts";
+import type { SchemaReportReads } from "../core/claims/schema-report.ts";
+import { signalPageRaw, storePagesIn } from "../core/rules/memory-pages.ts";
 import {
   parsePreference,
   parsePreferenceMeta,
   parseRetired,
   parseRetiredMeta,
-} from "../core/brain/preference.ts";
-import { parseSignal, parseStoreSignal } from "../core/brain/signal.ts";
+} from "../core/rules/preference.ts";
+import { parseSignal, parseStoreSignal } from "../core/rules/signal.ts";
 
 /**
  * The memory page reads and parsers the schema report counts types

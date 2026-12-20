@@ -6,17 +6,17 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * unswitched machine reads; the store side is what the same machine reads
  * once switched (injected here so the fixture stays identical).
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, copyFileSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import { writePinnedContext, appendPinnedContext } from "../../../src/core/brain/pinned.ts";
-import { moveToRetired, writePreference } from "../../../src/core/brain/preference.ts";
-import { readQueryDemand, recordQueryDemand } from "../../../src/core/brain/query-demand.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { writePinnedContext, appendPinnedContext } from "../../../src/core/delivery/pinned.ts";
+import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
+import { readQueryDemand, recordQueryDemand } from "../../../src/core/search/query-demand.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { readLedgerRows } from "../../../src/core/store/read/ledger-rows.ts";
 import { readLogEvents, readLogEventsReport } from "../../../src/core/store/read/log-events.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -24,7 +24,7 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { readPinned } from "../../../src/core/store/read/pinned.ts";
 import { readPreferences, readRetired } from "../../../src/core/store/read/preferences.ts";
-import { preferencePageProse } from "../../../src/core/brain/preference-body.ts";
+import { preferencePageProse } from "../../../src/core/rules/preference-body.ts";
 import { readSource, type ReadContext } from "../../../src/core/store/read/read-context.ts";
 import { readSignals, signalPagePath } from "../../../src/core/store/read/signals.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";

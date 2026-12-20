@@ -15,15 +15,15 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { emitContextReceipt } from "../../../../src/core/brain/context-receipts.ts";
+import { emitContextReceipt } from "../../../../src/core/audit/context-receipts.ts";
 import {
   appendDecisionChangeReceipt,
   readDecisionChangeReceipts,
   receiptsDir,
   ReceiptError,
-} from "../../../../src/core/brain/decisions/receipts.ts";
+} from "../../../../src/core/commitments/decisions/receipts.ts";
 import { DIAGNOSTIC_SIGNALS } from "../../../../src/core/brain/policy/signals/registry.ts";
-import { runDoctor } from "../../../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
 import type { DoctorCheckContext } from "../../../../src/core/brain/doctor/check.ts";
 import type { DoctorUncertainEntry } from "../../../../src/core/brain/doctor/report.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
@@ -37,18 +37,18 @@ import {
   STALE_DEPENDENCY_STATE,
   type StaleDependencyCitation,
   type StaleDependencyState,
-} from "../../../../src/core/brain/hygiene/stale-dependency-join.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+} from "../../../../src/core/upkeep/hygiene/stale-dependency-join.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { appendLogEvent } from "../../../../src/core/brain/log.ts";
 import { brainDirs, preferencePath, retiredPath } from "../../../../src/core/brain/paths.ts";
-import { moveToRetired, writePreference } from "../../../../src/core/brain/preference.ts";
-import { auditStaleDependencies } from "../../../../src/core/brain/stale-dependency.ts";
+import { moveToRetired, writePreference } from "../../../../src/core/rules/preference.ts";
+import { auditStaleDependencies } from "../../../../src/core/upkeep/stale-dependency.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 let vault: string;

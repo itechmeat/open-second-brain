@@ -32,34 +32,34 @@ const mkTemp = tempDirs();
 
 /** The five board page files the combined relocation moves. */
 const BOARD_PAGE_FILES: ReadonlyArray<string> = [
-  "src/core/board/desktop.ts",
-  "src/core/board/html-paths.ts",
-  "src/core/board/html-state.ts",
-  "src/core/board/opener.ts",
-  "src/core/board/render-html.ts",
+  "src/core/pages/desktop.ts",
+  "src/core/pages/html-paths.ts",
+  "src/core/pages/html-state.ts",
+  "src/core/pages/opener.ts",
+  "src/core/pages/render-html.ts",
 ];
 
 /** The thirteen pulse page service files the combined relocation moves. */
 const PULSE_PAGE_FILES: ReadonlyArray<string> = [
-  "src/core/pulse/watch.ts",
-  "src/core/pulse/watch-state.ts",
-  "src/core/pulse/watch-unit.ts",
-  "src/core/pulse/web-app.ts",
-  "src/core/pulse/web-board.ts",
-  "src/core/pulse/web-notify.ts",
-  "src/core/pulse/web-page.ts",
-  "src/core/pulse/web-port.ts",
-  "src/core/pulse/web-seen-body.ts",
-  "src/core/pulse/web-server.ts",
-  "src/core/pulse/web-settings.ts",
-  "src/core/pulse/web-wake.ts",
-  "src/core/pulse/web-write-gate.ts",
+  "src/core/pages/pulse/watch.ts",
+  "src/core/pages/pulse/watch-state.ts",
+  "src/core/pages/pulse/watch-unit.ts",
+  "src/core/pages/pulse/web-app.ts",
+  "src/core/pages/pulse/web-board.ts",
+  "src/core/pages/pulse/web-notify.ts",
+  "src/core/pages/pulse/web-page.ts",
+  "src/core/pages/pulse/web-port.ts",
+  "src/core/pages/pulse/web-seen-body.ts",
+  "src/core/pages/pulse/web-server.ts",
+  "src/core/pages/pulse/web-settings.ts",
+  "src/core/pages/pulse/web-wake.ts",
+  "src/core/pages/pulse/web-write-gate.ts",
 ];
 
-const REMOVAL_MARKER = "src/core/store-migration/removal-marker.ts";
-const LEGACY_KEPT = "src/core/store-migration/legacy-kept.ts";
-const OWNER_ONLY_COPY = "src/core/store-migration/owner-only-copy.ts";
-const DEVICE_CONFIG = "src/core/store-migration/device-config.ts";
+const REMOVAL_MARKER = "src/core/store/removal-marker.ts";
+const LEGACY_KEPT = "src/core/store/legacy-kept.ts";
+const OWNER_ONLY_COPY = "src/core/brain/secrets/owner-only-copy.ts";
+const DEVICE_CONFIG = "src/core/runtime/device-config.ts";
 
 /** The one list of the twenty-two paths the combined relocation moves. */
 const MOVING: ReadonlyArray<string> = [
@@ -306,7 +306,7 @@ describe("the relocation seams on the source tree", () => {
       })),
     };
     const moduleOf = new Map(REAL_PLANNED.moduleOf);
-    moduleOf.set(moved, "core/machine");
+    moduleOf.set(moved, "core/runtime");
     const before = new Set(
       proposals(REAL.graph, REAL_PLANNED.moduleOf, REAL_PLANNED.order).map((proposal) =>
         JSON.stringify([

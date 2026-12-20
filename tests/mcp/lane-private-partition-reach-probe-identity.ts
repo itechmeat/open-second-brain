@@ -18,14 +18,14 @@
  */
 
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { join } from "node:path";
 
 import { expect } from "bun:test";
 
-import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
+import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
 import { pledgePath } from "../../src/core/brain/paths.ts";
-import { pledgeSlugCandidates } from "../../src/core/brain/pledges.ts";
+import { pledgeSlugCandidates } from "../../src/core/commitments/pledges.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
 import { laneEntryInPrivate, removeLanePage } from "../../src/core/store/lane-pages.ts";
 import type { MCPServer } from "../../src/mcp/server.ts";

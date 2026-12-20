@@ -6,8 +6,8 @@
  */
 
 import { withDestructiveSnapshot } from "./snapshot-gate.ts";
-import { traceNoteDerivations } from "../../src/core/brain/source-cleanup.ts";
-import { storeUnreachable } from "../../src/core/brain/governance/store-unreachable.ts";
+import { traceNoteDerivations } from "../../src/core/sources/source-cleanup.ts";
+import { storeUnreachable } from "../../src/core/upkeep/governance/store-unreachable.ts";
 import type {
   DestructiveSnapshotGate,
   NoteLifecycleEffects,

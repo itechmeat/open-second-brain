@@ -15,7 +15,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { temporalReplace } from "../../src/core/brain/lifecycle/temporal-replace.ts";
+import { temporalReplace } from "../../src/core/rules/lifecycle/temporal-replace.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { LANE_ENTRY_WITHHELD_MESSAGE } from "../../src/core/store/lane-reach-guard.ts";
 import { laneEntryInPrivate, writeLaneText } from "../../src/core/store/lane-pages.ts";

@@ -48,7 +48,7 @@ import { BOOTSTRAP_TARGETS } from "../src/cli/bootstrap/targets.ts";
 import {
   DREAM_EXECUTOR_SERVER_NAME,
   DREAM_EXECUTOR_TOOLS,
-} from "../src/core/brain/dream-queue/dream-session.ts";
+} from "../src/core/dream/queue/dream-session.ts";
 import { BRAIN_YAML_KEYS } from "../src/core/brain/policy/settings-keys.ts";
 import { parseFrontmatterText } from "../src/core/vault.ts";
 import { STORE_NATIVE_SETTINGS } from "../src/core/brain/policy/settings-names.ts";
@@ -470,7 +470,7 @@ function collectMcp() {
   const hiddenAnywhere = tools.filter((t) => t.hidden_on_profiles.length > 0).length;
   return {
     source:
-      "src/mcp/tools.ts (buildToolTable), src/mcp/profiles.ts (TOOL_SURFACE_PROFILES), src/mcp/capabilities.ts (evaluateToolCapabilities), src/core/brain/dream-queue/dream-session.ts (DREAM_EXECUTOR_TOOLS)",
+      "src/mcp/tools.ts (buildToolTable), src/mcp/profiles.ts (TOOL_SURFACE_PROFILES), src/mcp/capabilities.ts (evaluateToolCapabilities), src/core/dream/queue/dream-session.ts (DREAM_EXECUTOR_TOOLS)",
     method: "import",
     tool_server_files: scanToolServerFiles(),
     counts: {

@@ -30,7 +30,7 @@ import {
   CODEGRAPH_PARTNER_TIMEOUT_MS,
   defaultDetectProjectPathSupport,
   defaultRunStatusJson,
-} from "../../../src/core/partner/codegraph.ts";
+} from "../../../src/core/project-history/partner/codegraph.ts";
 
 let tmp: string;
 let repo: string;

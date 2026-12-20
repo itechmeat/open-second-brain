@@ -24,10 +24,10 @@ import {
   restoreSnapshot,
   SNAPSHOT_ENTRY_SKIP_REASON,
   tarPathArg,
-} from "../../src/core/brain/snapshot.ts";
+} from "../../src/core/snapshots/snapshot.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
 import { snapshotPath } from "../../src/core/state/machine-state-paths.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import {
   BRAIN_MANIFEST_SCHEMA_VERSION,

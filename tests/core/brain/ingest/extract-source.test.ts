@@ -13,10 +13,10 @@ import { join } from "node:path";
 import {
   deriveSourceSection,
   extractSource,
-} from "../../../../src/core/brain/ingest/extract-source.ts";
+} from "../../../../src/core/sources/ingest/extract-source.ts";
 import { LINEAR_CEILING_MS } from "../../../helpers/linear-time.ts";
-import { SOURCE_HASH_MAX_BYTES } from "../../../../src/core/brain/intake/source-trust.ts";
-import { INTAKE_TRUST } from "../../../../src/core/brain/trust/untrusted-provenance.ts";
+import { SOURCE_HASH_MAX_BYTES } from "../../../../src/core/sources/intake/source-trust.ts";
+import { INTAKE_TRUST } from "../../../../src/core/rules/trust/untrusted-provenance.ts";
 
 const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
 

@@ -50,7 +50,7 @@ import { dirname, join } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { canonicalJson, sha256Hex } from "../../integrity/index.ts";
-import type { RecoverabilityVerdict } from "../gates/recoverability.ts";
+import type { RecoverabilityVerdict } from "../../rules/gates/recoverability.ts";
 import type { BrainLogParseWarning } from "../log.ts";
 import { BRAIN_ROOT_REL, ensureInsideVault } from "../paths.ts";
 import { writeImagePath } from "../../state/machine-state-paths.ts";

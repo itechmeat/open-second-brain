@@ -2,7 +2,7 @@
  * Shared note-space walker.
  *
  * The single home for the "walk the configured note folders" logic that
- * `scanInline` (src/core/brain/inline-scan.ts) and the open-loop /
+ * `scanInline` (src/core/brain/notes/inline-scan.ts) and the open-loop /
  * note-title scanners all need. Before this module the rules were
  * duplicated: `inline-scan.ts` owned the canonical copy and
  * `note-title-resolver.ts` carried a private mirror because the walker
@@ -37,11 +37,11 @@ import { readdirSync, statSync, type Dirent } from "node:fs";
 import { join, sep } from "node:path";
 
 import { BRAIN_ROOT_REL } from "../paths.ts";
-import { loadNotesConfigSafe } from "../policy.ts";
-import { loadVaultMap, resolveTokens } from "../gates/role-tokens.ts";
-import { matchScope, mayDescend, resolveVaultScope } from "../../vault-scope/index.ts";
-import { pathCovers, type VaultScopeRules } from "../../vault-scope/defaults.ts";
-import type { TensionNoteWalk } from "../tensions.ts";
+import { loadNotesConfigSafe } from "../policy/config-exports.ts";
+import { loadVaultMap, resolveTokens } from "../../rules/gates/role-tokens.ts";
+import { matchScope, mayDescend, resolveVaultScope } from "../policy/vault-scope/index.ts";
+import { pathCovers, type VaultScopeRules } from "../policy/vault-scope/defaults.ts";
+import type { TensionNoteWalk } from "../../claims/tensions.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /** One markdown file discovered by {@link walkMarkdownFiles}. */

@@ -5,7 +5,7 @@ import {
   ORIENT_DENY_MESSAGE,
   ORIENT_NUDGE_MESSAGE,
   type OrientInput,
-} from "../../../src/core/brain/pretool-orient.ts";
+} from "../../../src/core/install/pretool-orient.ts";
 
 const VAULT = "/home/dev/vault";
 

@@ -15,7 +15,7 @@
 import { join } from "node:path";
 
 import { IDEMPOTENCY_GRAMMAR } from "../brain/idempotency-ledger.ts";
-import { COMMITS_GRAMMAR, gitStoreRootDir } from "../brain/git/store.ts";
+import { COMMITS_GRAMMAR, gitStoreRootDir } from "../project-history/git/store.ts";
 import { jsonlLedgerGrammar } from "../brain/ledger-shards.ts";
 import { LOG_GRAMMAR } from "../brain/log-jsonl.ts";
 import { VAULT_MAP_REL } from "../brain/portability/vault-map-document.ts";
@@ -40,7 +40,7 @@ import {
   BRAIN_STANDING_RULES_FILE,
   VERIFIER_REJECTION_LEDGER_STEM,
 } from "../brain/path-constants.ts";
-import { CLAIMS_GRAMMAR, truthDir } from "../brain/truth/store.ts";
+import { CLAIMS_GRAMMAR, truthDir } from "../claims/truth/store.ts";
 import { VAULT_IDENTITY_FILE } from "../brain/vault-identity.ts";
 import { AUDIT_WEEK_SHARD_GRAMMAR } from "../reliability/audit.ts";
 import {

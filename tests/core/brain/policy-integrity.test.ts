@@ -25,7 +25,7 @@ import {
   PACK_VALIDITY_SECONDS_DEFAULT,
   resolveIntegrity,
   validateBrainConfigDetailed,
-} from "../../../src/core/brain/policy.ts";
+} from "../../../src/core/brain/policy/config-exports.ts";
 import {
   BRAIN_INTEGRITY_DEFAULTS as BARREL_DEFAULTS,
   resolveIntegrity as barrelResolveIntegrity,

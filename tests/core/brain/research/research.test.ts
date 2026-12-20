@@ -10,10 +10,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:f
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { setSecret } from "../../../../src/core/brain/secrets/store.ts";
-import { SecretReferenceError } from "../../../../src/core/secret-ref.ts";
+import { SecretReferenceError } from "../../../../src/core/brain/secrets/secret-ref.ts";
 import {
   writeResearchReport,
   reportSlotLockTarget,
@@ -21,7 +21,7 @@ import {
   resolveResearchPoolEnv,
   BRAVE_API_KEY_ENV,
   TAVILY_API_KEY_ENV,
-} from "../../../../src/core/brain/research/research.ts";
+} from "../../../../src/core/sources/research/research.ts";
 import { fakeCredential } from "../../../helpers/fake-credentials.ts";
 import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../../../src/core/store/local-lock.ts";

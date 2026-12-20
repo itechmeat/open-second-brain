@@ -13,8 +13,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { QUOTE_UNVERIFIED_CODE } from "../../src/core/brain/distill/quote-verdict.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { QUOTE_UNVERIFIED_CODE } from "../../src/core/sources/distill/quote-verdict.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { BRAIN_DISTILLATIONS_REL } from "../../src/core/brain/path-constants.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";

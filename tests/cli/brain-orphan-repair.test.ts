@@ -9,7 +9,7 @@
  * by an operator typing the command.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,9 +17,9 @@ import { join } from "node:path";
 
 import { runCli } from "../helpers/run-cli.ts";
 import { ORPHAN_SESSION_REPAIR_COMMAND } from "../../src/core/brain/doctor/orphan-session-check.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { signalPath as brainSignalPath } from "../../src/core/brain/paths.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -147,7 +147,7 @@ test("the repair is not wired into the doctor pass", () => {
   // A source-level boundary: no doctor module may import the repair or
   // reach the verb, so a future refactor cannot make `runDoctor` mutate.
   const doctorDir = join(import.meta.dir, "..", "..", "src", "core", "brain", "doctor");
-  const modules = [join(doctorDir, "..", "doctor.ts")];
+  const modules = [join(doctorDir, "..", "doctor", "run.ts")];
   for (const entry of readdirSync(doctorDir)) {
     if (entry.endsWith(".ts")) modules.push(join(doctorDir, entry));
   }

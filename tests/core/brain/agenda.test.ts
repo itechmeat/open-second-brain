@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 
-import { synthesizeAgenda, AgendaError } from "../../../src/core/brain/agenda.ts";
+import { synthesizeAgenda, AgendaError } from "../../../src/core/commitments/agenda.ts";
 
 const EVENTS = [
   { id: "a", title: "Standup", start: "2026-06-19T09:00:00Z", end: "2026-06-19T09:30:00Z" },

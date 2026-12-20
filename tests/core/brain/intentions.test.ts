@@ -9,7 +9,7 @@ import {
   moveIntentionToHistory,
   setIntention,
   showIntention,
-} from "../../../src/core/brain/intentions.ts";
+} from "../../../src/core/commitments/intentions.ts";
 
 const NOW = new Date("2026-06-03T12:00:00Z");
 const LATER = new Date("2026-06-03T13:30:00Z");

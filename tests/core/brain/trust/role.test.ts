@@ -5,7 +5,7 @@ import {
   BRAIN_ROLES,
   isBrainOperation,
   isBrainRole,
-} from "../../../../src/core/brain/trust/role.ts";
+} from "../../../../src/core/rules/trust/role.ts";
 
 describe("BRAIN_ROLES", () => {
   test("enumerates exactly the four documented roles", () => {

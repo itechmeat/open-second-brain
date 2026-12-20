@@ -26,7 +26,7 @@ import {
   listPledges,
   removePledge,
   showPledge,
-} from "../../../src/core/brain/pledges.ts";
+} from "../../../src/core/commitments/pledges.ts";
 import { slugify } from "../../../src/core/vault.ts";
 import { ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 

@@ -17,8 +17,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { lintConsolidate } from "../../../src/core/brain/lint-consolidate.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { lintConsolidate } from "../../../src/core/upkeep/lint-consolidate.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import {
   VaultIdentityMismatchError,

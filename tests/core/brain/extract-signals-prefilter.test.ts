@@ -25,20 +25,20 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { listContinuityRecords } from "../../../src/core/brain/continuity/store.ts";
-import { planExtractSignals } from "../../../src/core/brain/extract-signals.ts";
+import { listContinuityRecords } from "../../../src/core/audit/continuity/store.ts";
+import { planExtractSignals } from "../../../src/core/rules/extract-signals.ts";
 import {
   EXTRACT_MINING_TOMBSTONE_SKIP_REASON,
   EXTRACT_PREFILTER_SKIP_REASON,
   EXTRACT_PREFILTER_TOKEN_SOURCE,
   planExtractSignalsPrefiltered,
   resolveExtractPrefilterConfig,
-} from "../../../src/core/brain/extract-signals-prefilter.ts";
+} from "../../../src/core/rules/extract-signals-prefilter.ts";
 import {
   minedTurnsHash,
   recordSessionMiningOutcome,
   sessionMiningLedgerPath,
-} from "../../../src/core/brain/session-mining-ledger.ts";
+} from "../../../src/core/rules/session-mining-ledger.ts";
 import {
   importSessionRecall,
   listSessionRawTurns,
@@ -62,7 +62,7 @@ import {
   type ScriptedAnswer,
 } from "../../helpers/fake-decision-provider.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 const NOW = new Date("2026-09-20T10:00:00Z");
 const SESSION = "sess-prefilter";

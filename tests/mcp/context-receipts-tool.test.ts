@@ -3,9 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { emitContextReceipt } from "../../src/core/brain/context-receipts.ts";
-import { appendContinuityRecord } from "../../src/core/brain/continuity/store.ts";
-import { emitObservedUse } from "../../src/core/brain/observed-use.ts";
+import { emitContextReceipt } from "../../src/core/audit/context-receipts.ts";
+import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
+import { emitObservedUse } from "../../src/core/audit/observed-use.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";

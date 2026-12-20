@@ -1,5 +1,5 @@
 /**
- * Tests for src/core/brain/pretool-host-backup.ts - the pure decision
+ * Tests for src/core/install/pretool-host-backup.ts - the pure decision
  * core and fail-closed backup executor behind the opt-in PreToolUse
  * host-settings backup hook (t_f4555087).
  *
@@ -34,7 +34,7 @@ import {
   HOST_BACKUP_ALLOC_MAX_ATTEMPTS,
   PROTECTED_SETTINGS_NAMES,
   WRITE_TOOL_NAMES,
-} from "../../../src/core/brain/pretool-host-backup.ts";
+} from "../../../src/core/install/pretool-host-backup.ts";
 import { hookAuditDir } from "../../../src/core/state/machine-state-paths.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 

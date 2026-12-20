@@ -16,14 +16,14 @@
  * order, indentation or trailing newline fails here.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { writeSignal, type WriteSignalInput } from "../../src/core/brain/signal.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { writeSignal, type WriteSignalInput } from "../../src/core/rules/signal.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

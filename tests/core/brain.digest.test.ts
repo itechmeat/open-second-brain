@@ -1,6 +1,6 @@
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
- * Tests for src/core/brain/digest.ts.
+ * Tests for src/core/delivery/digest.ts.
  *
  * The digest is a deterministic renderer over Brain state. We exercise
  * each section in isolation, the empty-window collapse, the markdown-vs-JSON
@@ -10,21 +10,21 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * makes a vault root with Brain/ subdirs ready for writes.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { renderDigest, type DigestJson } from "../../src/core/brain/digest.ts";
+import { renderDigest, type DigestJson } from "../../src/core/delivery/digest.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
 import {
   moveToRetired,
   writePreference,
   type WritePreferenceInput,
-} from "../../src/core/brain/preference.ts";
-import { storePagesIn } from "../../src/core/brain/memory-pages.ts";
+} from "../../src/core/rules/preference.ts";
+import { storePagesIn } from "../../src/core/rules/memory-pages.ts";
 
 let tmp: string;
 

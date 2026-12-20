@@ -18,8 +18,8 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { resolveVault } from "../../core/config.ts";
-import { DreamNotOwnerError, openDreamOwnerStore } from "../../core/brain/dream-owner/gate.ts";
-import { DREAM_WORK_STATES } from "../../core/brain/dream-queue/constants.ts";
+import { DreamNotOwnerError, openDreamOwnerStore } from "../../core/dream/owner/gate.ts";
+import { DREAM_WORK_STATES } from "../../core/dream/queue/constants.ts";
 import {
   approveWork,
   cancelWork,
@@ -28,12 +28,12 @@ import {
   DreamQueueUnboundError,
   dreamQueueOn,
   retryWork,
-} from "../../core/brain/dream-queue/queue.ts";
+} from "../../core/dream/queue/queue.ts";
 import {
   describeQueueStatus,
   queueStatus,
   waitingByOperation,
-} from "../../core/brain/dream-queue/status-view.ts";
+} from "../../core/dream/queue/status-view.ts";
 // The topic and board operations register at module load; the queue view
 // reads from the registry who answers each item.
 import "../../core/topics/decide-operations.ts";
@@ -41,7 +41,7 @@ import "../../core/board/dream-operations.ts";
 import { CliError, parseFlags } from "../argparse.ts";
 import { sortedReplacer } from "../helpers.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
 export const DREAM_QUEUE_USAGE = [
   "usage: o2b dream queue [--state <state>] [--vault <path>] [--config <file>] [--json]",

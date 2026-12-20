@@ -31,7 +31,7 @@ import { fileURLToPath } from "node:url";
 import type {
   PreCompactExtractInput,
   PreCompactExtractResult,
-} from "../../brain/pre-compact-extract.ts";
+} from "../../delivery/pre-compact-extract.ts";
 import type { InstallEnv, McpPayload } from "../types.ts";
 
 // ── Shared snapshot logic (single source of truth for the sidecar) ───────────

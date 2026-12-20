@@ -18,7 +18,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { sessionKey } from "../../src/core/agent-context/session-identity.ts";
+import { sessionKey } from "../../src/core/delivery/agent-context/session-identity.ts";
 import {
   PULSE_REFRESH_LOCK,
   PULSE_SESSION_END_KIND,

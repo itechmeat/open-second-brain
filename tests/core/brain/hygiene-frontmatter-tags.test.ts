@@ -19,13 +19,13 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
 import { isObsidianTagValue } from "../../../src/core/tags.ts";
-import { runHygieneScan } from "../../../src/core/brain/hygiene/scan.ts";
-import { hygieneFindingId } from "../../../src/core/brain/hygiene/detectors/id.ts";
+import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
+import { hygieneFindingId } from "../../../src/core/upkeep/hygiene/detectors/id.ts";
 import {
   MALFORMED_REASON,
   detectFrontmatterTags,
-} from "../../../src/core/brain/hygiene/detectors/frontmatter-tags.ts";
-import type { HygieneFinding } from "../../../src/core/brain/hygiene/types.ts";
+} from "../../../src/core/upkeep/hygiene/detectors/frontmatter-tags.ts";
+import type { HygieneFinding } from "../../../src/core/upkeep/hygiene/types.ts";
 import { treeEntries } from "../../helpers/vault-digest.ts";
 
 let vault: string;
@@ -155,7 +155,7 @@ describe("frontmatter-tags detector - read-only and shared rule", () => {
 
   test("the detector consumes the ONE shared predicate, never a local copy", () => {
     const source = readFileSync(
-      join(import.meta.dir, "../../../src/core/brain/hygiene/detectors/frontmatter-tags.ts"),
+      join(import.meta.dir, "../../../src/core/upkeep/hygiene/detectors/frontmatter-tags.ts"),
       "utf8",
     );
     expect(source).toMatch(/from "\.\.\/\.\.\/\.\.\/tags\.ts"/);

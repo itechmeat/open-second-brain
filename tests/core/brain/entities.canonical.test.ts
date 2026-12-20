@@ -14,11 +14,11 @@ import {
   sanitizeEntityLabel,
   validateEntityCategory,
   validateEntityLabel,
-} from "../../../src/core/brain/entities/canonical.ts";
+} from "../../../src/core/claims/entities/canonical.ts";
 import type {
   EntityLabelValidation,
   EntityLexiconHandle,
-} from "../../../src/core/brain/entities/canonical.ts";
+} from "../../../src/core/claims/entities/canonical.ts";
 import {
   caselessLetters,
   capitalised,

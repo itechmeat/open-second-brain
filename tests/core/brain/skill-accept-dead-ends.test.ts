@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { appendContinuityRecord } from "../../../src/core/brain/continuity/store.ts";
+import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
 import { skillProposalAcceptedPath } from "../../../src/core/brain/paths.ts";
 import { skillAcceptJournalPath } from "../../../src/core/state/machine-state-paths.ts";
 import {
@@ -34,12 +34,12 @@ import {
   recoverSkillProposalAccepts,
   skillAcceptLockPath,
   SkillAcceptLockedError,
-} from "../../../src/core/brain/skill-proposals.ts";
+} from "../../../src/core/surface/skill-proposals.ts";
 import {
   readSkillAcceptJournals,
   SkillAcceptJournalUnreadableError,
   writeSkillAcceptJournal,
-} from "../../../src/core/brain/skill-accept-journal.ts";
+} from "../../../src/core/surface/skill-accept-journal.ts";
 import { _resetHeldLocksForTests } from "../../../src/core/brain/sync-lockfile.ts";
 
 let vault: string;

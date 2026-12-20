@@ -16,7 +16,7 @@ import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.t
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { runTopicAction, TopicActionError } from "../../../src/core/topics/actions.ts";
 import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
-import { removeStoreSignal } from "../../../src/core/brain/signal-state.ts";
+import { removeStoreSignal } from "../../../src/core/rules/signal-state.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { chmodSync, readdirSync, rmSync } from "node:fs";

@@ -15,7 +15,7 @@
  * the read-side (`readBiTemporal`) already parses.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -31,7 +31,7 @@ import {
   parseSignal,
   writeSignal,
   type WriteSignalInput,
-} from "../../../../src/core/brain/signal.ts";
+} from "../../../../src/core/rules/signal.ts";
 import { isoSecond } from "../../../../src/core/brain/time.ts";
 import type { BrainSignal } from "../../../../src/core/brain/types.ts";
 

@@ -18,7 +18,7 @@
  *     much, in lines and characters, and where the whole text lives.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,7 +35,7 @@ import {
   readStandingRules,
   renderStandingRules,
   renderStandingRulesFailure,
-} from "../../../src/core/brain/standing-rules.ts";
+} from "../../../src/core/rules/standing-rules.ts";
 
 let vault: string;
 

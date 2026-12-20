@@ -8,7 +8,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 
-import { SOURCE_HASH_MAX_BYTES } from "../../../../src/core/brain/intake/source-trust.ts";
+import { SOURCE_HASH_MAX_BYTES } from "../../../../src/core/sources/intake/source-trust.ts";
 import {
   extractHtml,
   HTML_EXTRACT_MAX_SOURCE_BYTES,
@@ -16,8 +16,8 @@ import {
   HTML_PARTS_MAX,
   type HtmlExtraction,
   renderPartsSection,
-} from "../../../../src/core/brain/ingest/extract-html.ts";
-import { SOURCE_EXTRACT_SKIP_REASON } from "../../../../src/core/brain/ingest/source-formats.ts";
+} from "../../../../src/core/sources/ingest/extract-html.ts";
+import { SOURCE_EXTRACT_SKIP_REASON } from "../../../../src/core/sources/ingest/source-formats.ts";
 import {
   PRIVATE_REGION_PLACEHOLDER,
   REDACTION_PLACEHOLDER,
@@ -42,7 +42,7 @@ const OMITTED_HEADINGS = 400_000;
 const SCAN_MEMORY_BOUND_BYTES = 256 * 1024 * 1024;
 /** The extractor as a module URL a probe in a fresh process imports (a URL, so a Windows path works). */
 const EXTRACT_HTML_MODULE = new URL(
-  "../../../../src/core/brain/ingest/extract-html.ts",
+  "../../../../src/core/sources/ingest/extract-html.ts",
   import.meta.url,
 ).href;
 /**

@@ -6,17 +6,17 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * records, and those go to `private` the way every other writer's
  * private-derived records do.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { dream } from "../../../helpers/dream.ts";
-import type { DreamRunSummary } from "../../../../src/core/brain/dream-types.ts";
-import { replayWindows } from "../../../../src/core/brain/dream-replay/loop.ts";
-import * as passModule from "../../../../src/core/brain/dream-replay/pass.ts";
-import { openReplayPass } from "../../../../src/core/brain/dream-replay/pass.ts";
-import type { FrozenWindow } from "../../../../src/core/brain/dream-replay/plan.ts";
+import type { DreamRunSummary } from "../../../../src/core/dream/dream-types.ts";
+import { replayWindows } from "../../../../src/core/dream/replay/loop.ts";
+import * as passModule from "../../../../src/core/dream/replay/pass.ts";
+import { openReplayPass } from "../../../../src/core/dream/replay/pass.ts";
+import type { FrozenWindow } from "../../../../src/core/dream/replay/plan.ts";
 import { loadBrainConfig } from "../../../../src/core/brain/policy/load.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
@@ -28,8 +28,8 @@ import {
   DREAM_REPLAY_RECORD_KINDS,
   DREAM_REPLAY_STREAM,
   DREAM_WINDOW_PLAN_KIND,
-} from "../../../../src/core/brain/dream-replay/records.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
+} from "../../../../src/core/dream/replay/records.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { STORE_ROOT_CONFIG_KEY, STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import {
   makeDreamReplayFixture,

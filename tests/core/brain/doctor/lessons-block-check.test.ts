@@ -33,26 +33,26 @@ import {
   lessonsApprovalsPath,
   planLessonsBlock,
   recordLessonApproval,
-} from "../../../../src/core/brain/lessons-promotion.ts";
+} from "../../../../src/core/rules/lessons-promotion.ts";
 import {
   LESSONS_BLOCK_MANAGED_FILES,
   LESSONS_BLOCK_STATE,
   lessonsBlockCheck,
   lessonsBlockStates,
 } from "../../../../src/core/brain/doctor/lessons-block-check.ts";
-import { AGENT_INSTRUCTION_FILES } from "../../../../src/core/brain/writeback-contract.ts";
+import { AGENT_INSTRUCTION_FILES } from "../../../../src/core/brain/notes/writeback-contract.ts";
 import type {
   DoctorCheckContext,
   DoctorFindings,
 } from "../../../../src/core/brain/doctor/check.ts";
 import { appendLogEvent } from "../../../../src/core/brain/log.ts";
-import { writePreference } from "../../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../../src/core/rules/preference.ts";
 import { writeVaultIdentity } from "../../../../src/core/brain/vault-identity.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
 import { RULES_BLOCK_ID, writeRulesBlock } from "../../../../src/core/install/rules-block.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 const PRINCIPLE = "Always run the full test suite before merging";

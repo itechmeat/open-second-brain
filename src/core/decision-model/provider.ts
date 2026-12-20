@@ -24,7 +24,7 @@
  * than silently reading as no key (the same refusal `research.ts` makes).
  */
 
-import { resolveNamedSecret } from "../secret-resolver.ts";
+import { resolveNamedSecret } from "../brain/secrets/secret-resolver.ts";
 import type { DecisionProvider } from "./contract.ts";
 import { resolvedProviderEntries, type ResolvedDecisionModelConfig } from "./config.ts";
 import type { ResolvedDecisionProvider } from "./config-types.ts";

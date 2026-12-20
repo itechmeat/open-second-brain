@@ -20,26 +20,26 @@ import { posix } from "node:path";
 import { resolveNearDuplicateRetireSiblingsEnabled } from "../config.ts";
 import { SearchError } from "../search/search-error.ts";
 import type { ResolvedSearchConfig } from "../search/types.ts";
-import { dream, shouldGateRetireFromConfirmed } from "./dream.ts";
-import type { PreferenceRecord } from "./dream-plan.ts";
-import type { DreamOptions, DreamRunSummary } from "./dream-types.ts";
+import { dream, shouldGateRetireFromConfirmed } from "../dream/dream.ts";
+import type { PreferenceRecord } from "../dream/dream-plan.ts";
+import type { DreamOptions, DreamRunSummary } from "../dream/dream-types.ts";
 import type { BrainIntentReviewEntry } from "./intent-review.ts";
 import { NEAR_DUPLICATE_THRESHOLDS, READ_ALL_REFS, roundScore } from "./near-duplicate.ts";
 import {
   storedVectorSimilarities,
   type StoredVectorSimilarity,
   type StoredVectorStatus,
-} from "./near-duplicate-vectors.ts";
-import { failureCode } from "./page-lint.ts";
-import { memoryFolderPages } from "./memory-pages.ts";
+} from "../search/near-duplicate-vectors.ts";
+import { failureCode } from "../upkeep/page-lint.ts";
+import { memoryFolderPages } from "../rules/memory-pages.ts";
 import { brainDirsOf } from "./paths.ts";
-import { loadBrainConfig } from "./policy.ts";
+import { loadBrainConfig } from "./policy/config-exports.ts";
 import {
   compareRetireSiblings,
   RETIRE_SIBLING_TRIGGER_REASONS,
   retireSiblingPool,
   type RetireSibling,
-} from "./retire-siblings.ts";
+} from "../rules/retire-siblings.ts";
 import { scoreSignalNovelty, sortByNovelty, type SignalNoveltyEntry } from "./surprisal.ts";
 import { BRAIN_RETIRED_REASON, type BrainRetiredReason } from "./types.ts";
 

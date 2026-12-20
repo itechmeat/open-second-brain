@@ -27,11 +27,14 @@ import type {
   ResolvedSearchConfig,
 } from "../search/types.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
-import { buildEntityIndex } from "./entities/index-builder.ts";
+import { buildEntityIndex } from "../claims/entities/index-builder.ts";
 import { extractWikilinkRichBodies, parseWikilinkRich } from "./link-graph/parse-wikilink.ts";
 import { fileAgeMs, msToWholeDays } from "./time.ts";
-import type { InsightCandidate } from "./triggers/types.ts";
-import { checkEntityContamination, type ContaminationEntityLike } from "./truth/contamination.ts";
+import type { InsightCandidate } from "../commitments/triggers/types.ts";
+import {
+  checkEntityContamination,
+  type ContaminationEntityLike,
+} from "../claims/truth/contamination.ts";
 
 const POSITIVE_RELATIONS: ReadonlySet<string> = new Set(["related", "extends", "supports"]);
 

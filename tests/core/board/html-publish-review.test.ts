@@ -35,9 +35,9 @@ import {
   refreshBoardHtml,
   REFUSAL_HTML_REFUSED,
   showWithPage,
-} from "../../../src/core/board/html-state.ts";
+} from "../../../src/core/pages/html-state.ts";
 import * as projection from "../../../src/core/board/projection.ts";
-import * as renderHtml from "../../../src/core/board/render-html.ts";
+import * as renderHtml from "../../../src/core/pages/render-html.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";
 import { BOARD_HTML_LOCK_MARK } from "../../../src/core/store/partition-leave.ts";
 import { runAutoViewPass } from "../../../src/core/view/auto-render.ts";

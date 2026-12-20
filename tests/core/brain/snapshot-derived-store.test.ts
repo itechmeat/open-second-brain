@@ -33,7 +33,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import {
   BrainSnapshotError,
   BrainSnapshotStoreError,
@@ -41,7 +41,7 @@ import {
   listSnapshots,
   pruneSnapshots,
   restoreSnapshot,
-} from "../../../src/core/brain/snapshot.ts";
+} from "../../../src/core/snapshots/snapshot.ts";
 import {
   manifestSidecarPath,
   readManifestSidecar,

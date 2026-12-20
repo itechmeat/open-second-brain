@@ -18,7 +18,7 @@ import {
   detectCommunities,
   materializeClusterNotes,
 } from "../../../src/core/brain/link-graph/communities.ts";
-import { DEFAULT_TIER_MAP } from "../../../src/core/brain/frontmatter-tiers.ts";
+import { DEFAULT_TIER_MAP } from "../../../src/core/brain/notes/frontmatter-tiers.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";

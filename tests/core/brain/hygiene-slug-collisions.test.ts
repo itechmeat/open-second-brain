@@ -17,11 +17,11 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { runHygieneScan } from "../../../src/core/brain/hygiene/scan.ts";
-import { HYGIENE_DETECTOR_IDS } from "../../../src/core/brain/hygiene/types.ts";
-import type { HygieneFinding } from "../../../src/core/brain/hygiene/types.ts";
-import { hygieneFindingId } from "../../../src/core/brain/hygiene/detectors/id.ts";
-import { detectSlugCollisions } from "../../../src/core/brain/hygiene/detectors/slug-collisions.ts";
+import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
+import { HYGIENE_DETECTOR_IDS } from "../../../src/core/upkeep/hygiene/types.ts";
+import type { HygieneFinding } from "../../../src/core/upkeep/hygiene/types.ts";
+import { hygieneFindingId } from "../../../src/core/upkeep/hygiene/detectors/id.ts";
+import { detectSlugCollisions } from "../../../src/core/upkeep/hygiene/detectors/slug-collisions.ts";
 import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 let vault: string;

@@ -22,16 +22,16 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * position a reader below local reach is already in.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
-import { renderDigest } from "../../src/core/brain/digest.ts";
+import { renderDigest } from "../../src/core/delivery/digest.ts";
 import { brainConfigPath, brainDirs } from "../../src/core/brain/paths.ts";
-import { writePreference } from "../../src/core/brain/preference.ts";
+import { writePreference } from "../../src/core/rules/preference.ts";
 import {
   BRAIN_CONFIDENCE,
   BRAIN_LOG_EVENT_KIND,
@@ -42,7 +42,7 @@ import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { readResource } from "../../src/mcp/resources.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";
-import { storePagesIn } from "../../src/core/brain/memory-pages.ts";
+import { storePagesIn } from "../../src/core/rules/memory-pages.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const OWNER_A = "agent-a";

@@ -65,7 +65,7 @@
  * form the language offers - several statements in one file, a renamed
  * binding, a namespace import, either quote style - because the detector
  * previously read only a file's FIRST `node:fs` statement and the live
- * vault append in `src/core/brain/git/store.ts` sat on the second one.
+ * vault append in `src/core/project-history/git/store.ts` sat on the second one.
  * Runtime writers that need no import (`Bun.write`) are matched on the
  * receiver instead.
  *
@@ -103,12 +103,36 @@ const VAULT_WRITE_ROOTS: ReadonlyArray<string> = Object.freeze([
   // by the change `relocate-serving-and-migration`: the population follows
   // them, so their direct writes stay recorded.
   "src/core/serving/",
+  "src/core/dream/",
+  "src/core/project-history/",
+  "src/core/delivery/",
+  "src/core/snapshots/",
+  "src/core/audit/",
+  "src/core/claims/",
+  "src/core/commitments/",
+  "src/core/rules/",
+  "src/core/sources/",
+  "src/core/upkeep/",
 ]);
 
 /** Vault writers that live outside those trees, named individually. */
 const VAULT_WRITER_FILES: ReadonlyArray<string> = Object.freeze([
   "src/core/vault.ts",
   "src/core/fs-atomic.ts",
+  "src/core/audit/attestation/signing.ts",
+  "src/core/audit/receipts/compact.ts",
+  "src/core/rules/lifecycle/temporal-replace.ts",
+  "src/core/rules/lifecycle/tombstone.ts",
+  "src/core/rules/rule-subject-summary.ts",
+  "src/core/install/pretool-orient.ts",
+  "src/core/surface/procedural-hints.ts",
+  "src/core/surface/skill-accept-reach.ts",
+  "src/core/surface/skill-learn-reach.ts",
+  "src/core/surface/skill-proposal-verifier.ts",
+  "src/core/surface/skill-rewrite-spec.ts",
+  "src/core/surface/skill-rewrite-tasks.ts",
+  "src/core/surface/skill-rewrite.ts",
+  "src/core/surface/skill-usage.ts",
 ]);
 
 /**
@@ -127,7 +151,7 @@ const VAULT_WRITER_FILES: ReadonlyArray<string> = Object.freeze([
  * modules that no other clause enrols - seven install adapters reaching
  * `../session-paths.ts` (`generic.ts`, `codex.ts`, `pi.ts`, `grok.ts`,
  * `aider.ts`, `_json-mcp.ts`, `copilot-cli.ts`), every one of which
- * writes, plus `src/core/hygiene/scan-repo.ts` on
+ * writes, plus `src/core/install/hygiene/scan-repo.ts` on
  * `./hardcoded-paths.ts`, which does not. Seven writers leaving a
  * write-site census sounds like a loss and is not: they write into the
  * runtimes' own config directories, never into a vault, and the
@@ -265,7 +289,7 @@ const SHARED_WRITE_RE = callRe(SHARED_WRITE_CALLS);
  *
  * GLOBAL on purpose. It used to be non-global and read with `.exec()`, so
  * only a module's FIRST `node:fs` statement counted - and the live vault
- * append in `src/core/brain/git/store.ts`, whose `appendFileSync` arrives
+ * append in `src/core/project-history/git/store.ts`, whose `appendFileSync` arrives
  * on the second statement, was invisible to a census that reported a clean
  * sweep. `import type { … }` does not match, because a type cannot be
  * called.
@@ -439,7 +463,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
 
   // --- Append-only ledgers ----------------------------------------------
-  "src/core/brain/capture/telegram-capture.ts": {
+  "src/core/sources/capture/telegram-capture.ts": {
     categories: [C.appendOnlyLedger],
     calls: ["appendFileSync"],
     reason:
@@ -448,7 +472,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "read the log back first - and this log is the only record that a rejected capture arrived " +
       "at all, which is precisely what a read-modify-rewrite race loses.",
   },
-  "src/core/brain/continuity/store.ts": {
+  "src/core/audit/continuity/store.ts": {
     categories: [C.appendOnlyLedger],
     calls: ["writeFileSync"],
     reason:
@@ -456,7 +480,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "not a rewrite. Continuity appends are deliberately unfsynced and fail-open so " +
       "telemetry can never fail the operation it observes.",
   },
-  "src/core/brain/decisions/receipts.ts": {
+  "src/core/commitments/decisions/receipts.ts": {
     categories: [C.appendOnlyLedger],
     calls: ["appendFileSync"],
     reason:
@@ -465,21 +489,21 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "after it is fail-soft precisely because the receipt is already durable, and a whole-file " +
       "rewrite would put that ordering the other way round.",
   },
-  "src/core/brain/diagnostics.ts": {
+  "src/core/brain/doctor/repair.ts": {
     categories: [C.appendOnlyLedger],
     calls: ["appendFileSync"],
     reason:
       "the WAL-gap fixer appends the missing terminal phase line to a dream workrun " +
       "log. Additive by contract: the forensic content before the gap is preserved.",
   },
-  "src/core/brain/dream-workrun.ts": {
+  "src/core/dream/dream-workrun.ts": {
     categories: [C.appendOnlyLedger],
     calls: ["appendFileSync"],
     reason:
       "the write-ahead phase log itself. Rewriting it would destroy the very record " +
       "that lets an interrupted run be detected.",
   },
-  "src/core/brain/git/store.ts": {
+  "src/core/project-history/git/store.ts": {
     categories: [C.appendOnlyLedger],
     calls: ["appendFileSync"],
     reason:
@@ -491,7 +515,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "import arrives on the module's SECOND `node:fs` statement, and a non-global " +
       "regex read only the first.",
   },
-  "src/core/brain/lifecycle/edit-history.ts": {
+  "src/core/rules/lifecycle/edit-history.ts": {
     categories: [C.appendOnlyLedger],
     calls: ["appendFileSync"],
     reason:
@@ -507,7 +531,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "`writeFileSync(..., { flag: 'a' })` inside the shard lock: one record line per " +
       "remembered key, appended.",
   },
-  "src/core/brain/lineage/ledger.ts": {
+  "src/core/audit/lineage/ledger.ts": {
     categories: [C.appendOnlyLedger, C.lockPrimitive],
     calls: ["appendFileSync"],
     reason:
@@ -516,7 +540,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "appending. The trim lock it proves stale by its own mtime is broken through " +
       "`removeStaleLockSync` in `sync-lockfile.ts`, with exactly one retry.",
   },
-  "src/core/brain/freeze.ts": {
+  "src/core/brain/policy/freeze.ts": {
     categories: [C.lockPrimitive, C.retentionDelete],
     calls: ["unlinkSync"],
     reason:
@@ -525,7 +549,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "removes it, and the `unfreeze` log event records who did so and what the marker " +
       "said. There is nothing for a shared note writer to write.",
   },
-  "src/core/brain/maintenance/journal.ts": {
+  "src/core/upkeep/maintenance/journal.ts": {
     categories: [C.appendOnlyLedger],
     calls: ["appendFileSync", "renameSync", "writeFileSync"],
     reason:
@@ -533,7 +557,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "held - interleave instead of racing a read-modify-rewrite. The tmp-plus-rename " +
       "sweep is the one safe rewrite point and runs only while the lease is held.",
   },
-  "src/core/brain/metrics.ts": {
+  "src/core/audit/metrics.ts": {
     categories: [C.appendOnlyLedger],
     calls: ["appendFileSync"],
     reason:
@@ -542,7 +566,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "ever grows; a shared writer would turn every measurement into a full rewrite of the " +
       "history it is being added to.",
   },
-  "src/core/brain/pref-audit.ts": {
+  "src/core/rules/pref-audit.ts": {
     categories: [C.appendOnlyLedger],
     calls: ["appendFileSync"],
     reason:
@@ -551,7 +575,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "file it describes, so losing an interleaved line to a rewrite would lose the only copy of " +
       "a promotion, an edit or a retirement.",
   },
-  "src/core/brain/query-demand.ts": {
+  "src/core/search/query-demand.ts": {
     categories: [C.appendOnlyLedger],
     calls: ["appendFileSync"],
     reason:
@@ -560,7 +584,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "compaction are deliberately different operations, and the second already goes through " +
       "`atomicWriteFileSync` - a rewrite is a rewrite and an append is not.",
   },
-  "src/core/brain/recurrence.ts": {
+  "src/core/commitments/recurrence.ts": {
     categories: [C.appendOnlyLedger],
     calls: ["appendFileSync"],
     reason:
@@ -571,7 +595,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
 
   // --- Lifecycle moves: an existing artifact changes location ------------
-  "src/core/brain/capture/capture-note.ts": {
+  "src/core/sources/capture/capture-note.ts": {
     categories: [C.lifecycleMove],
     calls: ["renameSync", "rmSync"],
     reason:
@@ -579,7 +603,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "the cross-device copy-then-remove fallback taken when `rename(2)` cannot span " +
       "filesystems.",
   },
-  "src/core/brain/dream-apply.ts": {
+  "src/core/dream/dream-apply.ts": {
     categories: [C.lifecycleMove],
     calls: ["renameSync"],
     reason:
@@ -588,14 +612,14 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "deliberately best-effort per signal, because a source already moved by an earlier run is " +
       "benign on a rerun while a real I/O failure is still surfaced.",
   },
-  "src/core/brain/intentions.ts": {
+  "src/core/commitments/intentions.ts": {
     categories: [C.lifecycleMove],
     calls: ["renameSync", "rmSync"],
     reason:
       "archives an active intention into `history/` under a collision-suffixed name, " +
       "with the same cross-device copy-then-remove fallback.",
   },
-  "src/core/brain/pending/pending-lanes.ts": {
+  "src/core/brain/notes/pending/pending-lanes.ts": {
     categories: [C.lifecycleMove],
     calls: ["unlinkSync"],
     reason:
@@ -607,7 +631,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "is the shared writer class (`atomicWriteFileSync`, `atomicCreateFileSyncExclusive`); " +
       "the unlink is the only direct call.",
   },
-  "src/core/brain/permissions/ledger.ts": {
+  "src/core/brain/policy/permissions/ledger.ts": {
     categories: [C.appendOnlyLedger, C.lockPrimitive],
     calls: ["writeFileSync"],
     reason:
@@ -616,7 +640,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "Append-only on the idempotency-ledger model - nothing is ever rewritten, so " +
       "the shared writer class has no rewrite to route.",
   },
-  "src/core/brain/preference.ts": {
+  "src/core/rules/preference.ts": {
     categories: [C.lifecycleMove],
     calls: ["unlinkSync"],
     reason:
@@ -669,7 +693,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "copy, then the source's removal; a page a store-only machine holds as a lane record is " +
       "written out with an exclusive create (`wx`) under the same free name.",
   },
-  "src/core/brain/skill-accept-journal.ts": {
+  "src/core/surface/skill-accept-journal.ts": {
     categories: [C.machineArtifact, C.retentionDelete],
     calls: ["rmSync"],
     reason:
@@ -678,7 +702,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "switched), written as plain files so they never become synced lane records; clearing one " +
       "is the end of the transaction it recorded.",
   },
-  "src/core/brain/signal-retire.ts": {
+  "src/core/rules/signal-retire.ts": {
     categories: [C.lifecycleMove],
     calls: ["unlinkSync"],
     reason:
@@ -695,7 +719,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "state on this lane - there is no empty-file representation to write instead - so no shared " +
       "writer has a form for this operation.",
   },
-  "src/core/brain/git/ingest.ts": {
+  "src/core/project-history/git/ingest.ts": {
     categories: [C.retentionDelete],
     calls: ["rmSync"],
     reason:
@@ -712,7 +736,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "starts from the beginning, which is the same thing a checkpoint rewritten to empty would " +
       "have to mean.",
   },
-  "src/core/brain/lineage/identity.ts": {
+  "src/core/audit/lineage/identity.ts": {
     categories: [C.retentionDelete],
     calls: ["unlinkSync"],
     reason:
@@ -730,7 +754,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "destructive-site census holds it rather than an exclusion of its own, and the bytes it " +
       "removes are kept as a before-image first, which is what makes the delete revertible.",
   },
-  "src/core/brain/payload-inventory.ts": {
+  "src/core/upkeep/payload-inventory.ts": {
     categories: [C.retentionDelete],
     calls: ["rmSync"],
     reason:
@@ -749,7 +773,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "The socket lives in the user's runtime folder, never in a vault, and is no content a " +
       "shared writer could author.",
   },
-  "src/core/brain/anticipatory-queue.ts": {
+  "src/core/delivery/anticipatory-queue.ts": {
     categories: [C.machineArtifact, C.lockPrimitive],
     calls: ["renameSync", "unlinkSync", "writeFileSync"],
     reason:
@@ -764,7 +788,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "through that module, no lock file of its own. Nothing here is vault " +
       "content a shared writer could author.",
   },
-  "src/core/brain/anticipatory-prune.ts": {
+  "src/core/delivery/anticipatory-prune.ts": {
     categories: [C.retentionDelete],
     calls: ["unlinkSync"],
     reason:
@@ -782,7 +806,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "the way out, and the write half of the same module already goes through " +
       "`atomicWriteFileSync`.",
   },
-  "src/core/brain/source-cleanup.ts": {
+  "src/core/sources/source-cleanup.ts": {
     categories: [C.retentionDelete],
     calls: ["rmSync"],
     reason: "deletes pages belonging to a removed source, each re-checked by `ensureInsideVault`.",
@@ -794,7 +818,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "`knowledge-pack uninstall --confirm` removes the entries one pack stamped, each " +
       "re-checked by `ensureInsideVault`, inside the destructive-snapshot gate.",
   },
-  "src/core/brain/watchdog.ts": {
+  "src/core/upkeep/watchdog.ts": {
     categories: [C.retentionDelete],
     calls: ["rmSync"],
     reason:
@@ -905,7 +929,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "The unlink clears the tmp when the rename is refused; `chmodSync` " +
       "re-asserts the 0600 on the envelope the keyfile it replaced carried.",
   },
-  "src/core/brain/truth/store.ts": {
+  "src/core/claims/truth/store.ts": {
     categories: [C.appendOnlyLedger, C.machineArtifact, C.retentionDelete],
     calls: ["appendFileSync", "rmSync", "writeFileSync"],
     reason:
@@ -995,7 +1019,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
 
   // --- Bulk subtree transfer ---------------------------------------------
-  "src/core/brain/init.ts": {
+  "src/core/install/init.ts": {
     categories: [C.archiveTransfer],
     calls: ["cpSync", "renameSync"],
     reason:
@@ -1005,7 +1029,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "starter bundle's own log filenames immediately after that copy, inside the same " +
       "proven-empty destination.",
   },
-  "src/core/brain/snapshot.ts": {
+  "src/core/snapshots/snapshot.ts": {
     categories: [C.archiveTransfer, C.retentionDelete],
     calls: [
       "cpSync",
@@ -1031,7 +1055,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "final name by an exclusive hard link (`linkSync`, or a checked rename where the " +
       "filesystem has no links), so a killed compression never leaves a torn archive.",
   },
-  "src/core/brain/tar-extract.ts": {
+  "src/core/snapshots/tar-extract.ts": {
     categories: [C.archiveTransfer],
     calls: ["chmodSync", "copyFileSync", "rmSync", "symlinkSync", "utimesSync", "writeSync"],
     reason:
@@ -1040,7 +1064,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "that would leave it is refused and links are created last. The restore copies the " +
       "checked tree into `Brain/` itself; no vault page is written here.",
   },
-  "src/core/brain/tar-writer.ts": {
+  "src/core/snapshots/tar-writer.ts": {
     categories: [C.archiveTransfer],
     calls: ["writeSync"],
     reason:
@@ -1049,7 +1073,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "compressor reads that file and `snapshot.ts` publishes the archive. No vault page " +
       "is written and no Markdown parser reads the stream.",
   },
-  "src/core/brain/dream-queue/run-record.ts": {
+  "src/core/dream/queue/run-record.ts": {
     categories: [C.machineArtifact, C.appendOnlyLedger, C.metadataOnly, C.retentionDelete],
     calls: ["appendFileSync", "chmodSync", "rmSync", "writeFileSync"],
     reason:
@@ -1057,7 +1081,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "device-local state directory, and removes both when the run ends or expired; never " +
       "synced, never in a vault, and no Markdown parser reads them.",
   },
-  "src/core/brain/dream-queue/agent-executor.ts": {
+  "src/core/dream/queue/agent-executor.ts": {
     categories: [C.machineArtifact, C.lifecycleMove, C.retentionDelete],
     calls: ["renameSync", "rmSync", "writeFileSync"],
     reason:
@@ -1065,7 +1089,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "state directory, removes it when the session ends and renames the session's output log " +
       "to the last-session log there; never synced, never in a vault.",
   },
-  "src/core/brain/dream-queue/agent-verified.ts": {
+  "src/core/dream/queue/agent-verified.ts": {
     categories: [C.machineArtifact],
     calls: ["writeFileSync"],
     reason:
@@ -1073,7 +1097,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "the machine's state directory; never synced, never in a vault, and no Markdown parser " +
       "reads it.",
   },
-  "src/core/brain/dream-queue/agent-check.ts": {
+  "src/core/dream/queue/agent-check.ts": {
     categories: [C.machineArtifact, C.retentionDelete],
     calls: ["rmSync", "writeFileSync"],
     reason:
@@ -1081,7 +1105,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "machine's state directory and removes that store and its device state by their exact " +
       "paths when the check ends; nothing the user wrote is in them.",
   },
-  "src/core/brain/dream-trigger/claim.ts": {
+  "src/core/dream/trigger/claim.ts": {
     categories: [C.lockPrimitive, C.retentionDelete],
     calls: ["unlinkSync", "writeSync"],
     reason:
@@ -1091,7 +1115,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "check that found it lost or abandoned; never synced, never in a vault, and no Markdown " +
       "parser reads it.",
   },
-  "src/core/brain/dream-trigger/record.ts": {
+  "src/core/dream/trigger/record.ts": {
     categories: [C.retentionDelete],
     calls: ["rmSync"],
     reason:
@@ -1100,7 +1124,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "record already stood there); never synced, never in a vault, and no Markdown parser " +
       "reads it.",
   },
-  "src/core/brain/dream-owner/owner.ts": {
+  "src/core/dream/owner/owner.ts": {
     categories: [C.machineArtifact],
     calls: ["writeFileSync"],
     reason:
@@ -1190,7 +1214,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
 
   // --- Metadata only -----------------------------------------------------
-  "src/core/brain/health/remediation.ts": {
+  "src/core/brain/doctor/health/remediation.ts": {
     categories: [C.metadataOnly],
     calls: ["chmodSync"],
     reason:
@@ -1228,7 +1252,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
 
   // --- Fixture materialisation: a vault-shaped disposable directory ------
-  "src/core/doctor-selftest.ts": {
+  "src/core/install/doctor-selftest.ts": {
     categories: [C.fixtureMaterialisation, C.retentionDelete],
     calls: ["rmSync", "writeFileSync"],
     reason:
@@ -1237,7 +1261,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "same tree when the run ends, on success and on failure alike. Nothing is written beside " +
       "the operator's vault, so there is no durability guarantee for an atomic writer to add.",
   },
-  "src/core/bench/fixture.ts": {
+  "src/core/search/bench/fixture.ts": {
     categories: [C.fixtureMaterialisation],
     calls: ["writeFileSync"],
     reason:
@@ -1250,7 +1274,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
 
   // --- Mixed: an accept protocol that moves, appends and rolls back ------
-  "src/core/brain/skill-proposals.ts": {
+  "src/core/surface/skill-proposals.ts": {
     categories: [C.appendOnlyLedger, C.retentionDelete],
     calls: ["appendFileSync", "rmdirSync"],
     reason:
@@ -1259,6 +1283,38 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "rolled back, removes the now-empty skill directory with `rmdirSync`, which refuses a " +
       "non-empty directory, so the empty shell goes and a directory holding anything else " +
       "stays. The page moves and removals go through the lane page store.",
+  },
+  "src/core/brain/policy/trust.ts": {
+    categories: [C.metadataOnly],
+    calls: ["writeFileSync"],
+    reason:
+      "drops the fixed ignore marker into the backup root that owns a guarded host write, " +
+      "creating that root when needed and writing the marker only when it is absent; it " +
+      "never writes note content and never overwrites a file it did not create.",
+  },
+  "src/core/search/bench/embedding-cache.ts": {
+    categories: [C.machineArtifact],
+    calls: ["renameSync", "writeFileSync"],
+    reason:
+      "the shared vector cache of the bench suites, one file under the caller-supplied runs " +
+      "directory and never in a vault: written to a temporary name and renamed into place so " +
+      "a concurrent run never reads a partial cache.",
+  },
+  "src/core/search/bench/phases.ts": {
+    categories: [C.machineArtifact],
+    calls: ["writeFileSync"],
+    reason:
+      "the bench phase pipeline persists the raw results of each question under the run " +
+      "directory of the caller-supplied runs directory, never in a vault, so the evaluate " +
+      "phase reads only those files.",
+  },
+  "src/core/search/bench/run-store.ts": {
+    categories: [C.machineArtifact],
+    calls: ["renameSync", "rmSync", "writeFileSync"],
+    reason:
+      "the bench run store writes the checkpoint, the results and the report of a run under " +
+      "the caller-supplied runs directory, never in a vault, through a temporary name that is " +
+      "renamed into place and removed when the rename fails.",
   },
 });
 
@@ -1448,7 +1504,7 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * rule could not see rather than a write site that appeared: the widened
  * rule enrolled `src/core/store-migration/state-migrate.ts` (the state-tree move),
  * `src/core/doctor.ts` (the vault and config write probes) and
- * `src/core/bench/fixture.ts` (fixture materialisation into a
+ * `src/core/search/bench/fixture.ts` (fixture materialisation into a
  * vault-shaped disposable directory). Each is now carrying a written
  * exclusion above.
  *
@@ -1464,7 +1520,7 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * entries one pack stamped (`knowledge-pack uninstall --confirm`); its
  * install half writes through the OKF import and the preference txn.
  *
- * 72 -> 73: `src/core/brain/payload-inventory.ts` removes unreferenced
+ * 72 -> 73: `src/core/upkeep/payload-inventory.ts` removes unreferenced
  * payload files for `o2b brain payload gc --apply`, inside the
  * destructive gate.
  *
@@ -1492,7 +1548,7 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * decision-ledger warn row.
  *
  * 80 -> 81: the intake's stage disposition
- * (`src/core/brain/intake/extract-intake.ts`) moves each created entity
+ * (`src/core/sources/intake/extract-intake.ts`) moves each created entity
  * page into the review queue - stage, then unlink the canonical copy. A
  * lifecycle move authors no content; the unlink is the site's only
  * direct call.
@@ -1503,22 +1559,22 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * only direct call is the rmSync; its write half routes through the
  * shared atomic writer.
  *
- * 82 -> 83: the entity page-merge (`src/core/brain/entities/page-merge.ts`)
+ * 82 -> 83: the entity page-merge (`src/core/claims/entities/page-merge.ts`)
  * archives the dropped entity page inside `withDestructiveSnapshot` - a
  * retention delete whose every rewrite in the same block routes through
  * the shared frontmatter writer.
  *
  * 83 -> 84: the pledge family's remove archives its page
- * (`src/core/brain/pledges.ts`) - the obligations move one family over,
+ * (`src/core/commitments/pledges.ts`) - the obligations move one family over,
  * `renameWithRetry` read as its renameSync shape plus the fallback rmSync;
  * every byte it writes routes through the shared writers.
  *
  * 84 -> 85: the pledge intake's mid-batch rollback
- * (`src/core/brain/pledge-intake.ts`) - one rmSync that resets the vault to
+ * (`src/core/commitments/pledge-intake.ts`) - one rmSync that resets the vault to
  * the pre-intake state, its re-anchor rewrite still on the shared writer.
  *
  * 86 -> 87: the anticipatory cache prune
- * (`src/core/brain/anticipatory-prune.ts`) - a retention delete by age and
+ * (`src/core/delivery/anticipatory-prune.ts`) - a retention delete by age and
  * count whose marker write routes through the shared atomic writer.
  *
  * 87 -> 88: the Brain log's append writer
@@ -1551,19 +1607,19 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * 82 -> 83: `src/core/store-migration/auto-state.ts` claims and releases the automatic store migration worker lock (an exclusive create) and removes its state and notice files once moot.
  * 83 -> 82: that module keeps its files in the device-local folder of all stores, never in a vault, so it leaves the in-vault census.
  * 82 -> 83: `src/core/search/build-progress.ts` removes a running rebuild's progress file beside the search index when the rebuild ends.
- * 83 -> 84: `src/core/brain/tar-writer.ts` writes a Windows snapshot's tar stream into a temp file outside the vault.
- * 84 -> 85: `src/core/brain/tar-extract.ts` extracts a snapshot's tar stream into a temp directory outside the vault.
+ * 83 -> 84: `src/core/snapshots/tar-writer.ts` writes a Windows snapshot's tar stream into a temp file outside the vault.
+ * 84 -> 85: `src/core/snapshots/tar-extract.ts` extracts a snapshot's tar stream into a temp directory outside the vault.
  * 85 -> 84: `src/core/search/store/lifecycle.ts` moves the index's database set through `src/core/sqlite-file-set.ts` (fs-atomic retries) instead of calling `fs` itself.
  * 84 -> 85: `src/core/search/store/lifecycle.ts` removes the park record a swap writes beside the search index once a live index is back in place.
- * 85 -> 86: `src/core/brain/dream-owner/owner.ts` notes the dream owner claim this device has caught up on, in device-local state.
+ * 85 -> 86: `src/core/dream/owner/owner.ts` notes the dream owner claim this device has caught up on, in device-local state.
  * 86 -> 90: the dream agent's run record, session files, verifications and check store (change dream-launched-agent), all device-local.
- * 90 -> 91: `src/core/brain/dream-trigger/claim.ts` creates and removes the dream trigger's claim beside the day record, machine state.
- * 91 -> 92: `src/core/brain/dream-trigger/record.ts` removes the day record 2.0.5 wrote under the old key once carried over, machine state.
+ * 90 -> 91: `src/core/dream/trigger/claim.ts` creates and removes the dream trigger's claim beside the day record, machine state.
+ * 91 -> 92: `src/core/dream/trigger/record.ts` removes the day record 2.0.5 wrote under the old key once carried over, machine state.
  * 92 -> 93: machine-config directory mode metadata in `src/core/config.ts` is the only newly counted direct call.
- * 93 -> 94: the anticipatory refresh queue (`src/core/brain/anticipatory-queue.ts`), the session capture hook's hand-off to its refresh worker: request files written to a `.tmp` and renamed, taken by an `unlinkSync`, all device-local state under the store state directory, never in a vault.
+ * 93 -> 94: the anticipatory refresh queue (`src/core/delivery/anticipatory-queue.ts`), the session capture hook's hand-off to its refresh worker: request files written to a `.tmp` and renamed, taken by an `unlinkSync`, all device-local state under the store state directory, never in a vault.
  * 94 -> 95: the shared MCP process (`src/core/serving/shared/server.ts`) removes its own socket in the user's runtime folder when it stops.
  */
-const DIRECT_WRITE_ROWS = 96;
+const DIRECT_WRITE_ROWS = 100;
 
 /**
  * Measured modules reaching a write through a shared helper. An equality.
@@ -1576,16 +1632,16 @@ const DIRECT_WRITE_ROWS = 96;
  * half of this census that needs no exclusion, so a module arriving here
  * is the outcome the record wants.
  *
- * 97 -> 98: `src/core/brain/expiration-set.ts`, the post-creation
+ * 97 -> 98: `src/core/rules/expiration-set.ts`, the post-creation
  * expiration mutation, rewrites a signal's or preference's frontmatter
  * through `writeFrontmatterAtomic` - a new module in the shared class,
  * which is where a new writer belongs.
  *
- * 98 -> 99: `src/core/brain/design-note.ts` commits its note through
+ * 98 -> 99: `src/core/claims/design-note.ts` commits its note through
  * `writeFrontmatterAtomic`, exclusively, so it needs no exclusion either -
  * it arrives in the class the record wants modules to arrive in.
  *
- * 99 -> 100: `src/core/brain/dead-letter.ts` writes one record per failed
+ * 99 -> 100: `src/core/rules/dead-letter.ts` writes one record per failed
  * multi-artifact commit through `atomicWriteFileSync`, and removes
  * nothing - deleting the only evidence of a partial write is exactly what
  * that module declines to do - so it too arrives with no exclusion owed.
@@ -1630,7 +1686,7 @@ const DIRECT_WRITE_ROWS = 96;
  * 109 -> 110: `src/core/search/freshen.ts` writes the freshen-on-read state
  * file through `atomicWriteFileSync`.
  *
- * 110 -> 111: `src/core/brain/lifecycle/correction.ts` retires the corrected
+ * 110 -> 111: `src/core/rules/lifecycle/correction.ts` retires the corrected
  * record through `writeFrontmatterAtomic`.
  *
  * 111 -> 112: `src/cli/brain/verbs/secret.ts` writes the exported
@@ -1656,32 +1712,32 @@ const DIRECT_WRITE_ROWS = 96;
  * same helper class.
  *
  * 117 -> 119, from the answer-trust wave and nothing else: the source
- * archive (`src/core/brain/provenance/source-archive.ts`) persists its
+ * archive (`src/core/sources/provenance/source-archive.ts`) persists its
  * redacted entries through `atomicWriteFileSync`, and `src/core/config.ts`
  * joins the population through its new `path-constants.ts` import (the
  * quote_check resolvers) carrying the config write it already made
  * through the same shared writer.
  *
  * 119 -> 120, from the storage-lifecycle wave and nothing else: the
- * receipt fold engine (`src/core/brain/receipts/compact.ts`) rewrites
+ * receipt fold engine (`src/core/audit/receipts/compact.ts`) rewrites
  * each folded receipt-ledger shard through `atomicWriteFileSync` with
  * the `expectBefore` compare-and-swap, under the shard's own lock - a
  * machine JSONL rewrite that carries no note content, so it arrives in
  * the shared class needing no exclusion.
  *
  * 120 -> 121, from the session-mining-economy wave and nothing else: the
- * session mining ledger (`src/core/brain/session-mining-ledger.ts`)
+ * session mining ledger (`src/core/rules/session-mining-ledger.ts`)
  * writes its tombstone JSON through `atomicWriteFileSync` under the
  * ledger file's own lock - derived-store machine state, not a note, so
  * it arrives in the shared class needing no exclusion.
  *
  * 121 -> 122, from the v1.86.1 review fixes and nothing else: the pending
- * mining surveys (`src/core/brain/session-mining-surveys.ts`) write their
+ * mining surveys (`src/core/rules/session-mining-surveys.ts`) write their
  * JSON through `atomicWriteFileSync` under the file's own lock - derived-
  * store machine state, not a note, needing no exclusion.
  *
  * 122 -> 123, from the guarded-host-writes wave and nothing else: the
- * protect consent gate (`src/core/brain/protect.ts`) persists the applied
+ * protect consent gate (`src/core/brain/policy/protect.ts`) persists the applied
  * settings through `atomicWriteFileSync` - machine state written only
  * after an explicit consent receipt, not a note, needing no exclusion.
  *
@@ -1691,7 +1747,7 @@ const DIRECT_WRITE_ROWS = 96;
  * frontmatter pages, written through the shared writer by design.
  *
  * 124 -> 125: the maintenance lane's anchor-relink pass
- * (`src/core/brain/maintenance/relink-anchors-task.ts`) rewrites a
+ * (`src/core/upkeep/maintenance/relink-anchors-task.ts`) rewrites a
  * signal page's `entities:` line in place through the shared atomic
  * writer on the apply arm - a dry-run-by-default repair pass over
  * existing signal pages, writing no note of its own.
@@ -1703,14 +1759,14 @@ const DIRECT_WRITE_ROWS = 96;
  * changed path, needing no exclusion.
  *
  * 126 -> 128: the dated-commitments wave's two page writers -
- * `src/core/brain/pledge-intake.ts` and `src/core/brain/pledges.ts` -
+ * `src/core/commitments/pledge-intake.ts` and `src/core/commitments/pledges.ts` -
  * commit `Brain/pledges/` pages through the shared atomic writer
  * (note-shaped pages by design; pledges.ts also carries the archive move
  * the direct-fs record excused, needing no exclusion for its write half).
  *
  * 128 -> 130, from the write-honesty wave and nothing else: the
  * content-class stamp's line insert
- * (`src/core/brain/provenance/content-class.ts`, commit dca029dd) rewrites
+ * (`src/core/sources/provenance/content-class.ts`, commit dca029dd) rewrites
  * a just-written page through `atomicWriteFileSync` so the stamp cannot
  * lose the rest of the document, and the privacy-marker restamp verb
  * (`src/core/brain/privacy-marker-restamp.ts`, commit 571081ff) rewrites a
@@ -1719,7 +1775,7 @@ const DIRECT_WRITE_ROWS = 96;
  * its own.
  *
  * 130 -> 132, from the host-memory readback wave and nothing else: the
- * continuity promote verb (`src/core/brain/continuity/promote-host-memory.ts`)
+ * continuity promote verb (`src/core/audit/continuity/promote-host-memory.ts`)
  * lands its rendered preference pages through the shared atomic writer,
  * and its manifest sidecar (`src/core/brain/host-memory-promotions.ts`)
  * commits `Brain/.imports/host-memory-promotions.json` through the same
@@ -1732,15 +1788,15 @@ const DIRECT_WRITE_ROWS = 96;
  * `Brain/`.
  *
  * 133 -> 135, from the delivery-trust wave: the attestation kernel's record
- * writer (`src/core/brain/attestation/record.ts`) lands one attestation JSON
+ * writer (`src/core/audit/attestation/record.ts`) lands one attestation JSON
  * through the shared atomic writer and the signing kernel
- * (`src/core/brain/attestation/signing.ts`) writes the keypair halves the
+ * (`src/core/audit/attestation/signing.ts`) writes the keypair halves the
  * same way - both committed through the shared writer, so both join the
  * shared-helper population.
  *
  * 135 -> 136, from the operator-approved lesson promotion lane
  * (t_1e952e43) and nothing else: the approvals ledger writer
- * (`src/core/brain/lessons-promotion.ts`) commits
+ * (`src/core/rules/lessons-promotion.ts`) commits
  * `.open-second-brain/lessons-approvals.json` through the shared atomic
  * writer under the file's own lock - derived-store machine state, not a
  * note, so it joins the shared class needing no exclusion. The lane's
@@ -1756,7 +1812,7 @@ const DIRECT_WRITE_ROWS = 96;
  * joins the shared class needing no exclusion.
  *
  * 137 -> 138: the anticipatory cache prune
- * (`src/core/brain/anticipatory-prune.ts`) commits its rate-limit marker
+ * (`src/core/delivery/anticipatory-prune.ts`) commits its rate-limit marker
  * through the shared atomic writer - cache machine state, not a note.
  *
  * 138 -> 139: the Brain log's append writer
@@ -1781,7 +1837,7 @@ const DIRECT_WRITE_ROWS = 96;
  * 142 -> 141: the two memory importers (`import-claude-memory.ts`,
  * `continuity/promote-host-memory.ts`) no longer write preference pages
  * themselves; both hand the text to the one preference page write path
- * (`src/core/brain/preference-page-write.ts`), which writes the page
+ * (`src/core/rules/preference-page-write.ts`), which writes the page
  * through the shared atomic writer on an unswitched machine and the
  * store records only once switched (task 2.10). Two rows leave, one
  * arrives.
@@ -1830,15 +1886,15 @@ const DIRECT_WRITE_ROWS = 96;
  * swap leaves beside the search index with the shared atomic writer.
  * 118 -> 119: the dream digest delivery ledger writes device-local state.
  * 119 -> 120: the discipline verdict cache writes device-local state.
- * 120 -> 121: `src/core/brain/dream-queue/rollup-work.ts` writes the rollup
+ * 120 -> 121: `src/core/dream/queue/rollup-work.ts` writes the rollup
  * summary note the dream agent wrote with the shared atomic writer.
- * 121 -> 122: `src/core/brain/dream-queue/run-record.ts` rewrites a dream
+ * 121 -> 122: `src/core/dream/queue/run-record.ts` rewrites a dream
  * run's record (its lease tokens) with the shared atomic writer, in the
  * store's device-local state directory.
- * 122 -> 123: `src/core/brain/dream-trigger/record.ts` writes the dream day
+ * 122 -> 123: `src/core/dream/trigger/record.ts` writes the dream day
  * record with the shared atomic writer, in the machine's state directory
  * (change dream-session-trigger).
- * 123 -> 124: `src/core/brain/dream-trigger/claim.ts` rewrites the dream
+ * 123 -> 124: `src/core/dream/trigger/claim.ts` rewrites the dream
  * trigger's claim with the worker's pid through the shared atomic writer,
  * in the machine's state directory.
  * 124 -> 125: `src/core/brain/runtime-notices.ts` stamps when the session
@@ -1847,11 +1903,11 @@ const DIRECT_WRITE_ROWS = 96;
  * 125 -> 126: `src/cli/brain/verbs/board.ts` writes the board's export to
  * the path the operator names with `--out` through the shared atomic writer
  * (change task-board, design D9.7), after the shared egress guard.
- * 126 -> 127: `src/core/brain/rule-subject-summary.ts` keeps the counts of
+ * 126 -> 127: `src/core/rules/rule-subject-summary.ts` keeps the counts of
  * the rule subjects (change about-me) through the shared atomic writer in
  * the store's device-local state.
  */
-const SHARED_HELPER_ROWS = 127;
+const SHARED_HELPER_ROWS = 129;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -1868,7 +1924,7 @@ const SHARED_HELPER_ROWS = 127;
  * in this file. A prose claim of uniformity would be the exact
  * dishonesty the wave removes.
  *
- * Against the write-binding taxonomy (`src/core/write-binding/index.ts`)
+ * Against the write-binding taxonomy (`src/core/brain/policy/write-binding/index.ts`)
  * the four are one CALLER-NAMED envelope (the note target resolver), one
  * SLUG-DERIVED writer (signals), and two FULLY-DERIVED writers (the log
  * pair and the continuity ledger). The rest of the fully-derived class -
@@ -1876,15 +1932,15 @@ const SHARED_HELPER_ROWS = 127;
  * ledger - is inside the uncovered counts below and stays there.
  */
 const ORIGIN_CHANNEL_STAMPED: ReadonlyArray<string> = Object.freeze([
-  "src/core/brain/continuity/store.ts",
-  "src/core/brain/ingest/ingest.ts",
+  "src/core/audit/continuity/store.ts",
   "src/core/brain/log.ts",
   "src/core/brain/notes/create-note.ts",
-  "src/core/brain/signal.ts",
   // The shared mutation seam: every MCP note update and append stamps the
   // writing process's channel there, so an agent-authored body can never
   // ride an inherited operator stamp.
-  "src/core/brain/write-batch.ts",
+  "src/core/brain/notes/write-batch.ts",
+  "src/core/rules/signal.ts",
+  "src/core/sources/ingest/ingest.ts",
 ]);
 
 /** Import specifier of the resolver, in either quote style. */
@@ -1932,7 +1988,7 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * 77 -> 78: the per-agent MCP token store's custody swap (hash-at-rest
  *   state, not notes).
  * 78 -> 79: the decision ledger's lock-scoped append
- *   (`src/core/brain/permissions/ledger.ts`): one row per gate verdict,
+ *   (`src/core/brain/policy/permissions/ledger.ts`): one row per gate verdict,
  *   written with `writeFileSync` flag 'a' inside the per-shard lock -
  *   append-only on the idempotency-ledger model, so there is no rewrite
  *   for the shared writer to route. (Both write-side-trust steps moved
@@ -1943,15 +1999,15 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * content-addressed evidence prune whose last citing page the same
  * confirmed delete-by-source removed; no origin stamp on archive cleanup.
  * 81 -> 82: the entity page-merge's archive removal
- * (`src/core/brain/entities/page-merge.ts`) - a delete stamps nothing.
+ * (`src/core/claims/entities/page-merge.ts`) - a delete stamps nothing.
  * 82 -> 83: the pledge family's archive move
- * (`src/core/brain/pledges.ts`) - a lifecycle move stamps no channel,
+ * (`src/core/commitments/pledges.ts`) - a lifecycle move stamps no channel,
  * the obligations entry one family over.
  * 83 -> 84: the pledge intake's mid-batch rollback
- * (`src/core/brain/pledge-intake.ts`) - a reset to the pre-intake state
+ * (`src/core/commitments/pledge-intake.ts`) - a reset to the pre-intake state
  * stamps no channel either.
  * 85 -> 86: the anticipatory cache prune
- * (`src/core/brain/anticipatory-prune.ts`) - a retention delete of derived
+ * (`src/core/delivery/anticipatory-prune.ts`) - a retention delete of derived
  * cache entries stamps nothing.
  * 86 -> 87: the Brain log's append writer
  * (`src/core/brain/log-append-io.ts`) - the stamp is applied by its caller,
@@ -1987,12 +2043,12 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * 89 -> 90: the dream trigger's claim file beside the day record (machine state, no note).
  * 90 -> 91: the dream day record 2.0.5 left under the old key, removed once carried over (machine state, no note).
  * 91 -> 92: machine-config directory mode metadata in `src/core/config.ts` is the only newly counted direct call.
- * 92 -> 93: the anticipatory refresh queue's request files and worker lock (`src/core/brain/anticipatory-queue.ts`), device-local machine state, no note.
+ * 92 -> 93: the anticipatory refresh queue's request files and worker lock (`src/core/delivery/anticipatory-queue.ts`), device-local machine state, no note.
  * 93 -> 94: the shared MCP process's socket in the user's runtime folder (`src/core/serving/shared/server.ts`), machine state, no note.
  * 94 -> 95: the owner-only copy helper (`src/core/brain/secrets/owner-copy.ts`, cut-remaining-cycles
  * group 2) copies custody files with permission-restoring direct calls, custody state and no note.
  */
-const UNSTAMPED_DIRECT_ROWS = 95;
+const UNSTAMPED_DIRECT_ROWS = 99;
 
 /**
  * Shared-helper write sites the stamp does not reach, measured the same
@@ -2025,21 +2081,21 @@ const UNSTAMPED_DIRECT_ROWS = 95;
  * archive put), and the config writer joins the population through its new
  * path-constants import carrying the config write it already made (module
  * state, not notes). 116 -> 117: the receipt fold engine
- * (`src/core/brain/receipts/compact.ts`) rewrites its named shards through
+ * (`src/core/audit/receipts/compact.ts`) rewrites its named shards through
  * the shared atomic writer (machine JSONL ledger rows, not notes; no
  * origin stamp on a fold rewrite). 117 -> 118: the session mining ledger
- * (`src/core/brain/session-mining-ledger.ts`) writes its tombstone JSON
+ * (`src/core/rules/session-mining-ledger.ts`) writes its tombstone JSON
  * through the shared atomic writer (derived-store machine state, not
  * notes; no origin stamp on machine state). 118 -> 119: the pending mining
- * surveys (`src/core/brain/session-mining-surveys.ts`) write their JSON
+ * surveys (`src/core/rules/session-mining-surveys.ts`) write their JSON
  * the same way (derived-store machine state; no origin stamp). 119 -> 120:
- * the protect consent gate (`src/core/brain/protect.ts`) persists the
+ * the protect consent gate (`src/core/brain/policy/protect.ts`) persists the
  * applied settings through the shared atomic writer (consent-gated machine
  * state; no origin stamp). 120 -> 121: the entity page-merge
- * (`src/core/brain/entities/page-merge.ts`) rewrites entity pages through
+ * (`src/core/claims/entities/page-merge.ts`) rewrites entity pages through
  * the shared frontmatter writer (a lifecycle merge of two pages; no origin
  * stamp on the merge lane). 121 -> 122: the maintenance lane's
- * anchor-relink pass (`src/core/brain/maintenance/relink-anchors-task.ts`)
+ * anchor-relink pass (`src/core/upkeep/maintenance/relink-anchors-task.ts`)
  * rewrites a signal page's `entities:` line through the shared atomic
  * writer on the apply arm - a dry-run-by-default repair pass over
  * existing signal pages; no origin stamp on a maintenance repair.
@@ -2048,12 +2104,12 @@ const UNSTAMPED_DIRECT_ROWS = 95;
  * daily-budget ledger through the shared atomic writer when a promotion
  * fires (machine state beside the rollup ledger; no origin stamp).
  * 123 -> 125: the dated-commitments wave's two page writers -
- * `src/core/brain/pledge-intake.ts` and `src/core/brain/pledges.ts` both
+ * `src/core/commitments/pledge-intake.ts` and `src/core/commitments/pledges.ts` both
  * commit pledge pages through the shared atomic writer (vault note pages,
  * and no origin stamp on the pledge lane).
  * 125 -> 127, from the write-honesty wave and nothing else: the
  * content-class stamp's line insert
- * (`src/core/brain/provenance/content-class.ts`, commit dca029dd) and the
+ * (`src/core/sources/provenance/content-class.ts`, commit dca029dd) and the
  * privacy-marker restamp verb
  * (`src/core/brain/privacy-marker-restamp.ts`, commit 571081ff) both
  * rewrite existing pages through the shared atomic writer, and neither
@@ -2076,7 +2132,7 @@ const UNSTAMPED_DIRECT_ROWS = 95;
  * when note mutations began stamping the writing process's channel.
  * 130 -> 131, from the operator-approved lesson promotion lane
  * (t_1e952e43) and nothing else: the approvals ledger writer
- * (`src/core/brain/lessons-promotion.ts`) commits the
+ * (`src/core/rules/lessons-promotion.ts`) commits the
  * `lessons-approvals.json` state table through the shared atomic writer -
  * machine state in the derived store, carrying no origin channel.
  * 131 -> 132, from the agent-presence wave (t_ba41a78a) and nothing
@@ -2087,7 +2143,7 @@ const UNSTAMPED_DIRECT_ROWS = 95;
  * atomic writer - both under the apply arm only, the plan and the dry
  * run write nothing, and neither write stamps an origin channel.
  * 132 -> 133: the anticipatory cache prune's rate-limit marker
- * (`src/core/brain/anticipatory-prune.ts`), written through the shared
+ * (`src/core/delivery/anticipatory-prune.ts`), written through the shared
  * atomic writer, carries no origin channel.
  * 133 -> 134: the Brain log's append writer
  * (`src/core/brain/log-append-io.ts`) is a shared row by its own
@@ -2103,7 +2159,7 @@ const UNSTAMPED_DIRECT_ROWS = 95;
  * bundled templates, not notes, and carry no origin channel.
  *
  * 137 -> 136: the memory importers' page writes moved into the one
- * preference page write path (`src/core/brain/preference-page-write.ts`,
+ * preference page write path (`src/core/rules/preference-page-write.ts`,
  * task 2.10); a preference page is not a note and carries no origin
  * channel, so two unstamped rows leave and one arrives.
  * 136 -> 137: the lane page store (`src/core/store/lane-pages.ts`) writes
@@ -2160,7 +2216,7 @@ const UNSTAMPED_DIRECT_ROWS = 95;
  * 122 -> 123: the summary of the rule subjects (change about-me), counts in
  * device-local state and no note.
  */
-const UNSTAMPED_SHARED_ROWS = 123;
+const UNSTAMPED_SHARED_ROWS = 125;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {
@@ -2220,7 +2276,7 @@ describe("in-vault write-site census", () => {
     // hand-rolled frontmatter, one a truncating rewrite of notes the
     // operator edits concurrently. Their absence here is the assertion.
     const direct = new Set(DIRECT_ROWS.map((row) => row.path));
-    expect(direct.has("src/core/brain/handoff.ts")).toBe(false);
+    expect(direct.has("src/core/delivery/handoff.ts")).toBe(false);
     expect(direct.has("src/cli/brain/verbs/links.ts")).toBe(false);
   });
 });
@@ -2236,7 +2292,7 @@ describe("origin-channel coverage boundary", () => {
     const stampedDirect = DIRECT_ROWS.filter((row) => STAMPED_PATHS.has(row.path)).map(
       (row) => row.path,
     );
-    expect(stampedDirect.toSorted()).toEqual(["src/core/brain/continuity/store.ts"]);
+    expect(stampedDirect.toSorted()).toEqual(["src/core/audit/continuity/store.ts"]);
     // The measured remainder, counted off the sweep rather than
     // subtracted from a pin. This is the honest sizing of the unit: the
     // stamp lands on four writers, and this many swept direct-`fs`
@@ -2257,8 +2313,8 @@ describe("origin-channel coverage boundary", () => {
     expect(stampedShared.toSorted()).toEqual([
       "src/core/brain/log.ts",
       "src/core/brain/notes/create-note.ts",
-      "src/core/brain/signal.ts",
-      "src/core/brain/write-batch.ts",
+      "src/core/brain/notes/write-batch.ts",
+      "src/core/rules/signal.ts",
     ]);
     const unstampedShared = sharedRows.filter((row) => !STAMPED_PATHS.has(row.path));
     expect(unstampedShared.length).toBe(UNSTAMPED_SHARED_ROWS);
@@ -2356,7 +2412,9 @@ describe("the census can fail", () => {
     // vault append in the git record store arrives through the module's
     // SECOND `node:fs` statement. A regression to a single-statement read
     // makes this row vanish and the sweep read as clean.
-    const row = DIRECT_ROWS.find((candidate) => candidate.path === "src/core/brain/git/store.ts");
+    const row = DIRECT_ROWS.find(
+      (candidate) => candidate.path === "src/core/project-history/git/store.ts",
+    );
     expect(row?.directCalls).toEqual(["appendFileSync"]);
   });
 

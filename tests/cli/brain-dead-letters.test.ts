@@ -21,7 +21,7 @@
  *     diagnostic entry resolves to the verb.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import {
@@ -42,20 +42,20 @@ import {
   listDeadLetters,
   recordDeadLetter,
   type DeadLetterEnvelopeIdentity,
-} from "../../src/core/brain/dead-letter.ts";
-import { DEAD_LETTER_ITEM_VERDICT } from "../../src/core/brain/dead-letter-recovery.ts";
+} from "../../src/core/rules/dead-letter.ts";
+import { DEAD_LETTER_ITEM_VERDICT } from "../../src/core/upkeep/dead-letter-recovery.ts";
 import { verdictText } from "../../src/cli/brain/verbs/dead-letters.ts";
 import { resolveNextStep } from "../../src/core/brain/next-step.ts";
-import { freezeVault } from "../../src/core/brain/freeze.ts";
+import { freezeVault } from "../../src/core/brain/policy/freeze.ts";
 import { resetFreezeMarkerCache } from "../../src/core/brain/freeze-marker.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { importSessionRecall } from "../../src/core/brain/session-recall.ts";
 import {
   commitExtractedSignals,
   type ExtractedSignalItem,
-} from "../../src/core/brain/extract-signals.ts";
+} from "../../src/core/rules/extract-signals.ts";
 import { buildReconciliationReport } from "../../src/core/reconciliation-report.ts";
-import { sessionMiningLedgerPath } from "../../src/core/brain/session-mining-ledger.ts";
+import { sessionMiningLedgerPath } from "../../src/core/rules/session-mining-ledger.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

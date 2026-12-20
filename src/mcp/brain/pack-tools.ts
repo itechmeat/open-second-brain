@@ -8,9 +8,9 @@
  * BRAIN_TOOLS surface.
  */
 
-import { CONTEXT_PACK_QUERY_MODES } from "../../core/brain/context-pack.ts";
-import { PACKING_POLICIES } from "../../core/brain/recall-budget.ts";
-import { CONTEXT_RECEIPT_TRIGGERS } from "../../core/brain/context-receipts.ts";
+import { CONTEXT_PACK_QUERY_MODES } from "../../core/delivery/context-pack.ts";
+import { PACKING_POLICIES } from "../../core/search/recall-budget.ts";
+import { CONTEXT_RECEIPT_TRIGGERS } from "../../core/audit/context-receipts.ts";
 import { CURSOR_SCHEMA } from "./pagination.ts";
 import type { ToolDefinition } from "../tool-contract.ts";
 import { MCP_QUERY_MAX_CHARS } from "../search-tools.ts";

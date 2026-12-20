@@ -1,14 +1,14 @@
 import { defaultConfigPath } from "../../src/core/config.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { appendApplyEvidence } from "../../src/core/brain/apply-evidence.ts";
+import { appendApplyEvidence } from "../../src/core/rules/apply-evidence.ts";
 import { dream } from "../helpers/dream.ts";
 import { parseLogDay } from "../../src/core/brain/log.ts";
-import { mergePreferences } from "../../src/core/brain/merge.ts";
+import { mergePreferences } from "../../src/core/rules/merge.ts";
 import {
   brainConfigPath,
   brainDirs,
@@ -20,9 +20,9 @@ import {
   parsePreference,
   parseRetired,
   writePreference,
-} from "../../src/core/brain/preference.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+} from "../../src/core/rules/preference.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { useUnshardedLegacyLog } from "../helpers/device-id.ts";
 

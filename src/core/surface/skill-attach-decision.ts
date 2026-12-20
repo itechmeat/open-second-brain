@@ -42,7 +42,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-import { emitTokenImpact, TOKEN_COUNT_METHOD } from "../brain/token-impact.ts";
+import { emitTokenImpact, TOKEN_COUNT_METHOD } from "../audit/token-impact.ts";
 import { estimateTokens } from "../brain/text/tokenizer.ts";
 import {
   decisionModelModeFor,

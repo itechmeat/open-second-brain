@@ -5,23 +5,23 @@
  * runs them.
  */
 
-import { listContextPackOutcomes } from "../../src/core/brain/context-pack-outcome.ts";
-import { parsePreferenceMeta, parseRetiredMeta } from "../../src/core/brain/preference.ts";
-import { memoryFolderPages } from "../../src/core/brain/memory-pages.ts";
-import { preferenceOwner } from "../../src/core/brain/owner-scoped-facts.ts";
-import { readAllLogEntries } from "../../src/core/brain/query.ts";
-import { parseSignalPage } from "../../src/core/brain/signal.ts";
-import { normalizeEntityName } from "../../src/core/brain/entities/canonical.ts";
-import { buildEntityIndex } from "../../src/core/brain/entities/index-builder.ts";
+import { listContextPackOutcomes } from "../../src/core/delivery/context-pack-outcome.ts";
+import { parsePreferenceMeta, parseRetiredMeta } from "../../src/core/rules/preference.ts";
+import { memoryFolderPages } from "../../src/core/rules/memory-pages.ts";
+import { preferenceOwner } from "../../src/core/claims/owner-scoped-facts.ts";
+import { readAllLogEntries } from "../../src/core/search/query.ts";
+import { parseSignalPage } from "../../src/core/rules/signal.ts";
+import { normalizeEntityName } from "../../src/core/claims/entities/canonical.ts";
+import { buildEntityIndex } from "../../src/core/claims/entities/index-builder.ts";
 import {
   ENTITY_STATUS_SCOPE,
   entityStatusInScope,
-} from "../../src/core/brain/entities/status-scope.ts";
-import { preferencePresence } from "../../src/core/brain/preference.ts";
-import { joinSkillInvocationsToOffers } from "../../src/core/brain/skill-usage.ts";
-import { showTension } from "../../src/core/brain/tensions.ts";
+} from "../../src/core/claims/entities/status-scope.ts";
+import { preferencePresence } from "../../src/core/rules/preference.ts";
+import { joinSkillInvocationsToOffers } from "../../src/core/surface/skill-usage.ts";
+import { showTension } from "../../src/core/claims/tensions.ts";
 import type { ReportReads } from "../../src/core/decision-model/reports/index.ts";
-import type { VaultProviderDeps } from "../../src/core/brain/agent-source/vault-provider.ts";
+import type { VaultProviderDeps } from "../../src/core/audit/agent-source/vault-provider.ts";
 
 export const REPORT_READS: ReportReads = {
   pair: {

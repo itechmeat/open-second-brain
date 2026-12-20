@@ -8,32 +8,32 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * same record is dual-written, so a peer that switched already sees it.
  * A target the store does not hold is refused and nothing is written.
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { queryByRuleTopic } from "../../../../src/core/brain/query.ts";
+import { queryByRuleTopic } from "../../../../src/core/search/query.ts";
 import {
   supersede,
   tombstone,
   TombstoneError,
-} from "../../../../src/core/brain/lifecycle/tombstone.ts";
-import { temporalReplace } from "../../../../src/core/brain/lifecycle/temporal-replace.ts";
-import { correct } from "../../../../src/core/brain/lifecycle/correction.ts";
-import { preferenceStoreRecords } from "../../../../src/core/brain/preference.ts";
+} from "../../../../src/core/rules/lifecycle/tombstone.ts";
+import { temporalReplace } from "../../../../src/core/rules/lifecycle/temporal-replace.ts";
+import { correct } from "../../../../src/core/rules/lifecycle/correction.ts";
+import { preferenceStoreRecords } from "../../../../src/core/rules/preference.ts";
 import { storeWrite } from "../../../../src/core/store/store-write.ts";
-import { retireSignal } from "../../../../src/core/brain/signal-retire.ts";
-import { setExpiration } from "../../../../src/core/brain/expiration-set.ts";
-import { writePreference, loadPreference } from "../../../../src/core/brain/preference.ts";
-import { writeSignal } from "../../../../src/core/brain/signal.ts";
-import { renderActive } from "../../../../src/core/brain/active.ts";
+import { retireSignal } from "../../../../src/core/rules/signal-retire.ts";
+import { setExpiration } from "../../../../src/core/rules/expiration-set.ts";
+import { writePreference, loadPreference } from "../../../../src/core/rules/preference.ts";
+import { writeSignal } from "../../../../src/core/rules/signal.ts";
+import { renderActive } from "../../../../src/core/rules/active.ts";
 import { readSignals } from "../../../../src/core/store/read/signals.ts";
 import { readLanePage, writeLanePage } from "../../../../src/core/store/lane-pages.ts";
 import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { brainOutsideLog, partitionRecords, switchDevice } from "../store-only/fixtures.ts";
-import { storeRecordPages } from "../../../../src/core/brain/memory-pages.ts";
+import { storeRecordPages } from "../../../../src/core/rules/memory-pages.ts";
 import { resolveDeviceId } from "../../../../src/core/config.ts";
 import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
 

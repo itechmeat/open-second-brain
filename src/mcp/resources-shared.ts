@@ -8,7 +8,7 @@ import { defaultConfigPath } from "../core/config.ts";
 
 import { isUlid } from "../core/store/ulid.ts";
 import { readFileSync } from "node:fs";
-import { BrainNotFoundError } from "../core/brain/query.ts";
+import { BrainNotFoundError } from "../core/search/query.ts";
 import { gatedOwnerScopeView } from "../core/brain/owner-scope-view.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../core/brain/artifact-ref-view.ts";
 import { reachView } from "../core/brain/reach-view.ts";

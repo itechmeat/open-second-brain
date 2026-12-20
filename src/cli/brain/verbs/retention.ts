@@ -1,4 +1,4 @@
-import { buildRetentionReview } from "../../../core/brain/retention.ts";
+import { buildRetentionReview } from "../../../core/rules/retention.ts";
 import { CliError, brainVerbContext, parse } from "../helpers.ts";
 
 /**

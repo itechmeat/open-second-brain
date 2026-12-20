@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { traceIdeaLineage, IdeaLineageError } from "../../src/core/brain/idea-lineage.ts";
-import { appendContinuityRecord } from "../../src/core/brain/continuity/store.ts";
+import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import { appendSessionSummary } from "../../src/core/brain/session-summary.ts";
 
 let vault: string;

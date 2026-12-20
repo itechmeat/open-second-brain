@@ -9,24 +9,24 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { brainDirs } from "../../../src/core/brain/paths.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 import {
   candidatesFromHealth,
   candidatesFromRetention,
-} from "../../../src/core/brain/triggers/adapters.ts";
-import { scanTriggers } from "../../../src/core/brain/triggers/scan.ts";
+} from "../../../src/core/commitments/triggers/adapters.ts";
+import { scanTriggers } from "../../../src/core/commitments/triggers/scan.ts";
 import {
   listTriggers,
   transitionTrigger,
   triggersDir,
-} from "../../../src/core/brain/triggers/store.ts";
-import type { SemanticHealthReport } from "../../../src/core/brain/health/reconcile.ts";
-import type { RetentionReviewReport } from "../../../src/core/brain/retention.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+} from "../../../src/core/commitments/triggers/store.ts";
+import type { SemanticHealthReport } from "../../../src/core/brain/doctor/health/reconcile.ts";
+import type { RetentionReviewReport } from "../../../src/core/rules/retention.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const NOW = new Date("2026-06-03T10:00:00Z");

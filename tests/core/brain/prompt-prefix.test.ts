@@ -18,8 +18,8 @@ import {
   emitPromptPrefixMetric,
   isStable,
   summarizePrefixPass,
-} from "../../../src/core/brain/prompt-prefix.ts";
-import { METRICS_SCHEMA_VERSION, listMetrics } from "../../../src/core/brain/metrics.ts";
+} from "../../../src/core/brain/notes/prompt-prefix.ts";
+import { METRICS_SCHEMA_VERSION, listMetrics } from "../../../src/core/audit/metrics.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.

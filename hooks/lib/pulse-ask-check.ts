@@ -126,7 +126,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * most once (`stop_hook_active`). Never throws.
  */
 
-import { sessionStamp } from "../../src/core/agent-context/session-identity.ts";
+import { sessionStamp } from "../../src/core/delivery/agent-context/session-identity.ts";
 import { resolvePulseAskCheckEnabled } from "../../src/core/config.ts";
 import { decisionModelModeFor } from "../../src/core/decision-model/config.ts";
 import {
@@ -145,7 +145,7 @@ import type { HookPayloadBase } from "./stdin.ts";
 import type { DecisionProvider } from "../../src/core/decision-model/contract.ts";
 import type { ToolResult, TurnSignal } from "./transcript.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 /** The item kind whose token covers no question: a notice asks the owner nothing. */
 const NOTICE_KIND = "notice";

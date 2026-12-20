@@ -35,8 +35,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createGunzip } from "node:zlib";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { createSnapshot, extractSnapshotToTemp } from "../../../src/core/brain/snapshot.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { createSnapshot, extractSnapshotToTemp } from "../../../src/core/snapshots/snapshot.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

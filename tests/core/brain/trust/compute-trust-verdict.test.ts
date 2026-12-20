@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 
 import type { DreamWarning } from "../../../helpers/dream.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
-import { computeTrustVerdict } from "../../../../src/core/brain/trust/compute-trust-verdict.ts";
-import type { VerificationDeltaSummaryCounts } from "../../../../src/core/brain/trust/compute-verification-delta.ts";
+import { computeTrustVerdict } from "../../../../src/core/rules/trust/compute-trust-verdict.ts";
+import type { VerificationDeltaSummaryCounts } from "../../../../src/core/rules/trust/compute-verification-delta.ts";
 
 const ZERO_DELTA: VerificationDeltaSummaryCounts = {
   confirmed: 0,

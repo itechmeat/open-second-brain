@@ -21,7 +21,7 @@ import { join } from "node:path";
 
 import { DOCTOR_EXIT, doctorExitCode } from "../../src/cli/dispatch.ts";
 import { SEARCH_CHECK_EXIT } from "../../src/cli/search/verbs/check.ts";
-import { READINESS_STATUS, type ReadinessReport } from "../../src/core/doctor-readiness.ts";
+import { READINESS_STATUS, type ReadinessReport } from "../../src/core/install/doctor-readiness.ts";
 import { manifestPath } from "../../src/core/install/manifest.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";

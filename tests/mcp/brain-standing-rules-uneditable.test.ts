@@ -22,7 +22,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * refuses, which is how an agent learns to keep trying.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -44,7 +44,7 @@ import { CreateNoteError, resolveNoteTarget } from "../../src/core/brain/notes/c
 import {
   assertStandingRulesNotTargeted,
   StandingRulesWriteRefusedError,
-} from "../../src/core/brain/standing-rules.ts";
+} from "../../src/core/rules/standing-rules.ts";
 import {
   BRAIN_SCOPED_RULES_DIR,
   BRAIN_STANDING_RULES_FILE,

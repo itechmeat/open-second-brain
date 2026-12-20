@@ -52,7 +52,7 @@ import { acquireLockSync } from "./sync-lockfile.ts";
 import { isoSecond } from "./time.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { receiptMatchAtReach } from "./idempotency-reach.ts";
-import { processDirsEnv } from "../platform-dirs.ts";
+import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { dualWrite, type DualWriteRecord } from "../store/dual-write.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";

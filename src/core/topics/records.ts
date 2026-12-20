@@ -12,7 +12,7 @@
  * tombstone.
  */
 
-import { scopedRuleKey } from "../brain/scoped-rule-key.ts";
+import { scopedRuleKey } from "../rules/scoped-rule-key.ts";
 import { isAuthority } from "../store/fold.ts";
 import { isUlid } from "../store/ulid.ts";
 import {

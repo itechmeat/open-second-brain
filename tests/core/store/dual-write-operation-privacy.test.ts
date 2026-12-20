@@ -25,20 +25,20 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * HOME, state base, vault and store root under one named parent, removed
  * in teardown.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { appendBrainNote } from "../../../src/core/brain/note.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { appendBrainNote } from "../../../src/core/brain/notes/note.ts";
 import { logShardPath } from "../../../src/core/brain/paths.ts";
-import { setPinned } from "../../../src/core/brain/pin.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
-import { applyWriteBatch, WriteBatchError } from "../../../src/core/brain/write-batch.ts";
+import { setPinned } from "../../../src/core/delivery/pin.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { applyWriteBatch, WriteBatchError } from "../../../src/core/brain/notes/write-batch.ts";
 import { createNote } from "../../../src/core/brain/notes/create-note.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";

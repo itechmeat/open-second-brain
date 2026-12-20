@@ -11,7 +11,7 @@
  */
 
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -27,14 +27,14 @@ import {
   recallChannelCoverageCheck,
 } from "../../../../src/core/brain/doctor/recall-channel-coverage.ts";
 import type { DoctorUncertainEntry } from "../../../../src/core/brain/doctor/report.ts";
-import { DOCTOR_EXIT_EXCLUSIONS } from "../../../../src/core/brain/doctor-exits.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { DOCTOR_EXIT_EXCLUSIONS } from "../../../../src/core/brain/doctor/exits.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { hookAuditDir } from "../../../../src/core/state/machine-state-paths.ts";
 import {
   emitRecallTelemetry,
   RECALL_CHANNEL,
   type RecallChannel,
-} from "../../../../src/core/brain/recall-telemetry.ts";
+} from "../../../../src/core/search/recall-telemetry.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";

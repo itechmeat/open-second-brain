@@ -11,11 +11,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { annotateDedupFindings } from "../../../src/core/brain/hygiene/dedup-verdicts.ts";
-import { runHygieneScan } from "../../../src/core/brain/hygiene/scan.ts";
+import { annotateDedupFindings } from "../../../src/core/upkeep/hygiene/dedup-verdicts.ts";
+import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
 import { annotateEntityAliasIssues } from "../../../src/core/brain/doctor/entity-alias-verdicts.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
-import { upsertEntity } from "../../../src/core/brain/entities/registry.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
+import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import { listDecisionModelCalls } from "../../../src/core/decision-model/record.ts";
 import {
   activeDecisionConfig,
@@ -34,7 +34,7 @@ import {
 import { treeEntries } from "../../helpers/vault-digest.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 let server: FakeSystemOne;

@@ -12,7 +12,7 @@ import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { activeDigestPathForRead, renderActive } from "../../../src/core/brain/active.ts";
+import { activeDigestPathForRead, renderActive } from "../../../src/core/rules/active.ts";
 import { appendRecords } from "../../../src/core/store/appender.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { toolBrainFeedback } from "../../../src/mcp/brain/feedback-tool.ts";

@@ -21,16 +21,16 @@ import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import {
   STORAGE_FORECAST_TIER,
   sampleStorageUsage,
-} from "../../../src/core/brain/storage/forecast.ts";
-import { evaluateCapacityGate } from "../../../src/core/brain/storage/gate.ts";
-import { measureStorageUsage } from "../../../src/core/brain/storage/usage.ts";
-import { resolveStorage } from "../../../src/core/brain/policy.ts";
-import { loadBrainConfig } from "../../../src/core/brain/policy.ts";
+} from "../../../src/core/upkeep/storage/forecast.ts";
+import { evaluateCapacityGate } from "../../../src/core/upkeep/storage/gate.ts";
+import { measureStorageUsage } from "../../../src/core/upkeep/storage/usage.ts";
+import { resolveStorage } from "../../../src/core/brain/policy/config-exports.ts";
+import { loadBrainConfig } from "../../../src/core/brain/policy/config-exports.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 
 let vault: string;

@@ -15,7 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { EXPORT_FORMAT, EXPORT_FORMATS } from "../../src/core/brain/export.ts";
+import { EXPORT_FORMAT, EXPORT_FORMATS } from "../../src/core/brain/portability/export.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

@@ -19,17 +19,17 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainConfigPath, brainManualPath } from "../../../src/core/brain/paths.ts";
-import * as snapshotModule from "../../../src/core/brain/snapshot.ts";
-import { listSnapshots } from "../../../src/core/brain/snapshot.ts";
+import * as snapshotModule from "../../../src/core/snapshots/snapshot.ts";
+import { listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
 import {
   BrainUpgradeError,
   applyUpgrade,
   planUpgrade,
   type UpgradeFilePlan,
   type UpgradePlan,
-} from "../../../src/core/brain/upgrade.ts";
+} from "../../../src/core/maintenance/upgrade.ts";
 import { sealWithDigest } from "../../../src/core/integrity/digest.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";

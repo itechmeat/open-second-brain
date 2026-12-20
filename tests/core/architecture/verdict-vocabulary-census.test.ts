@@ -114,7 +114,7 @@ import {
   SCHEMA_PACK_INTEGRITY_STATUSES,
   SCHEMA_PACK_UNVERIFIED_REASON,
   SCHEMA_PACK_UNVERIFIED_REASONS,
-} from "../../../src/core/brain/schema-integrity.ts";
+} from "../../../src/core/claims/schema-integrity.ts";
 import {
   isSkillBenchCheck,
   isSkillBenchTaskKind,
@@ -125,7 +125,7 @@ import {
   SKILL_BENCH_TASK_KINDS,
   SKILL_BENCH_VALUE_CLASS,
   SKILL_BENCH_VALUE_CLASSES,
-} from "../../../src/core/brain/skill-rewrite-tasks.ts";
+} from "../../../src/core/surface/skill-rewrite-tasks.ts";
 import {
   isSkillRewriteMode,
   isSkillRewriteRoundArm,
@@ -136,7 +136,7 @@ import {
   SKILL_REWRITE_ROUND_ARMS,
   SKILL_REWRITE_VERDICT,
   SKILL_REWRITE_VERDICTS,
-} from "../../../src/core/brain/skill-rewrite.ts";
+} from "../../../src/core/surface/skill-rewrite.ts";
 import {
   isLessonsBlockState,
   LESSONS_BLOCK_STATE,
@@ -152,7 +152,7 @@ import {
   NEGATIVE_RECALL_UNKNOWN_REASONS,
   RETRACTION_EVIDENCE_KIND,
   RETRACTION_EVIDENCE_KINDS,
-} from "../../../src/core/brain/negative-recall.ts";
+} from "../../../src/core/search/negative-recall.ts";
 import {
   isStaleDependencyConsumerKind,
   isStaleDependencyStateKind,
@@ -160,7 +160,7 @@ import {
   STALE_DEPENDENCY_CONSUMERS,
   STALE_DEPENDENCY_STATE,
   STALE_DEPENDENCY_STATES,
-} from "../../../src/core/brain/hygiene/stale-dependency-join.ts";
+} from "../../../src/core/upkeep/hygiene/stale-dependency-join.ts";
 import {
   isSnapshotStoreExclusionReason,
   SNAPSHOT_STORE_EXCLUSION,
@@ -173,9 +173,13 @@ import {
   SNAPSHOT_ENTRY_SKIP_REASONS,
   SNAPSHOT_PRUNE_REFUSAL,
   SNAPSHOT_PRUNE_REFUSALS,
-} from "../../../src/core/brain/snapshot.ts";
+} from "../../../src/core/snapshots/snapshot.ts";
 import { GATE_MODE, GATE_MODES, isGateMode } from "../../../src/core/integrity/stamp.ts";
-import { REVIEW_LANE, REVIEW_LANES, isReviewLane } from "../../../src/core/brain/write-gate.ts";
+import {
+  REVIEW_LANE,
+  REVIEW_LANES,
+  isReviewLane,
+} from "../../../src/core/brain/policy/write-gate.ts";
 import {
   isRuntimeTarget,
   KNOWN_RUNTIME_TARGETS,
@@ -185,17 +189,17 @@ import {
   isTriggerStatus,
   TRIGGER_STATUS,
   TRIGGER_STATUSES,
-} from "../../../src/core/brain/triggers/types.ts";
+} from "../../../src/core/commitments/triggers/types.ts";
 import {
   isOpenDecisionStatus,
   OPEN_DECISION_STATUS,
   OPEN_DECISION_STATUSES,
-} from "../../../src/core/brain/decisions/open-store.ts";
+} from "../../../src/core/commitments/decisions/open-store.ts";
 import {
   isLessonPromotionBlocked,
   LESSON_PROMOTION_BLOCKED,
   LESSON_PROMOTION_BLOCKED_MEMBERS,
-} from "../../../src/core/brain/lessons-promotion.ts";
+} from "../../../src/core/rules/lessons-promotion.ts";
 import {
   BRAIN_SNAPSHOT_REASON,
   BRAIN_SNAPSHOT_REASONS,
@@ -205,12 +209,12 @@ import {
   GRAPH_HEALTH_CODE_LIST,
   GRAPH_HEALTH_CODES,
   isGraphHealthCode,
-} from "../../../src/core/partner/codegraph-health.ts";
+} from "../../../src/core/project-history/partner/codegraph-health.ts";
 import {
   isRecallInjectFault,
   RECALL_INJECT_FAULT,
   RECALL_INJECT_FAULTS,
-} from "../../../src/core/brain/recall-inject.ts";
+} from "../../../src/core/delivery/recall-inject.ts";
 import {
   isRecallChannel,
   isRecallTelemetryMode,
@@ -221,7 +225,7 @@ import {
   RECALL_TELEMETRY_MODES,
   RECALL_TELEMETRY_STATUS,
   RECALL_TELEMETRY_STATUSES,
-} from "../../../src/core/brain/recall-telemetry.ts";
+} from "../../../src/core/search/recall-telemetry.ts";
 import {
   isMaterializeFreshness,
   isMaterializeStaleReason,
@@ -232,12 +236,12 @@ import {
   MATERIALIZE_STALE_REASONS,
   MATERIALIZE_UNKNOWN_REASON,
   MATERIALIZE_UNKNOWN_REASONS,
-} from "../../../src/core/brain/staleness.ts";
+} from "../../../src/core/upkeep/staleness.ts";
 import {
   isReadinessStatus,
   READINESS_STATUS,
   READINESS_STATUSES,
-} from "../../../src/core/doctor-readiness.ts";
+} from "../../../src/core/install/doctor-readiness.ts";
 import {
   EMBEDDING_GATE_REASON,
   EMBEDDING_GATE_REASONS,
@@ -267,12 +271,12 @@ import {
   isPageLintSkipReason,
   PAGE_LINT_SKIP_REASON,
   PAGE_LINT_SKIP_REASONS,
-} from "../../../src/core/brain/page-lint.ts";
+} from "../../../src/core/upkeep/page-lint.ts";
 import {
   isSkippedPageReason,
   SKIPPED_PAGE_REASON,
   SKIPPED_PAGE_REASONS,
-} from "../../../src/core/brain/ingest/extractable-gate.ts";
+} from "../../../src/core/sources/ingest/extractable-gate.ts";
 import {
   isSourceExtractSkipReason,
   isSourceFormat,
@@ -280,7 +284,7 @@ import {
   SOURCE_EXTRACT_SKIP_REASONS,
   SOURCE_FORMAT,
   SOURCE_FORMATS,
-} from "../../../src/core/brain/ingest/source-formats.ts";
+} from "../../../src/core/sources/ingest/source-formats.ts";
 import {
   isTableNoteSkipReason,
   isTableTruncation,
@@ -288,7 +292,7 @@ import {
   TABLE_NOTE_SKIP_REASONS,
   TABLE_TRUNCATION,
   TABLE_TRUNCATIONS,
-} from "../../../src/core/brain/ingest/table-note.ts";
+} from "../../../src/core/sources/ingest/table-note.ts";
 import {
   EGRESS_REDACTION,
   EGRESS_REDACTION_STATUSES,
@@ -327,7 +331,7 @@ import {
   RECOVERABILITY_STATES,
   RECOVERY_COVERAGE,
   RECOVERY_COVERAGES,
-} from "../../../src/core/brain/gates/recoverability.ts";
+} from "../../../src/core/rules/gates/recoverability.ts";
 import {
   BASENAME_REWRITE,
   BASENAME_REWRITES,
@@ -405,22 +409,22 @@ import {
   PROGRESS_REASON,
   PROGRESS_REASONS,
 } from "../../../src/core/brain/progress.ts";
-import { isOperation, OPERATION, OPERATIONS } from "../../../src/core/brain/safeguard.ts";
+import { isOperation, OPERATION, OPERATIONS } from "../../../src/core/brain/policy/safeguard.ts";
 import {
   isTokenCountMethod,
   TOKEN_COUNT_METHOD,
   TOKEN_COUNT_METHODS,
-} from "../../../src/core/brain/token-impact.ts";
+} from "../../../src/core/audit/token-impact.ts";
 import {
   isRecallFailure,
   RECALL_FAILURE,
   RECALL_FAILURES,
-} from "../../../src/core/bench/failure-modes.ts";
+} from "../../../src/core/search/bench/failure-modes.ts";
 import {
   isMaintenanceVerdict,
   MAINTENANCE_VERDICT,
   MAINTENANCE_VERDICTS,
-} from "../../../src/core/brain/maintenance/journal.ts";
+} from "../../../src/core/upkeep/maintenance/journal.ts";
 import {
   isProgressOutcome,
   PROGRESS_OUTCOME,
@@ -433,7 +437,7 @@ import {
   HOST_PRESSURE_UNMEASURABLE_REASONS,
   isHostPressureState,
   isHostPressureUnmeasurableReason,
-} from "../../../src/core/brain/maintenance/host-pressure.ts";
+} from "../../../src/core/upkeep/maintenance/host-pressure.ts";
 import {
   isOwnerScopeRefusal,
   OWNER_SCOPE_REFUSAL,
@@ -443,7 +447,7 @@ import {
   isWriteRefusalCode,
   WRITE_REFUSAL_CODES,
   WRITE_REFUSAL_CODE_LIST,
-} from "../../../src/core/brain/pending/pending-lanes.ts";
+} from "../../../src/core/brain/notes/pending/pending-lanes.ts";
 import {
   isOriginReach,
   isOriginReachReason,
@@ -456,7 +460,7 @@ import {
   isMirrorOutcome,
   MIRROR_OUTCOME,
   MIRROR_OUTCOMES,
-} from "../../../src/core/brain/shared-namespace.ts";
+} from "../../../src/core/rules/shared-namespace.ts";
 import {
   INSTALL_TARGET_ID,
   INSTALL_TARGET_IDS,
@@ -476,8 +480,12 @@ import {
   isScopedRuleAxis,
   SCOPED_RULE_AXES,
   SCOPED_RULE_AXIS,
-} from "../../../src/core/brain/scoped-rules.ts";
-import { EXPORT_FORMAT, EXPORT_FORMATS, isExportFormat } from "../../../src/core/brain/export.ts";
+} from "../../../src/core/rules/scoped-rules.ts";
+import {
+  EXPORT_FORMAT,
+  EXPORT_FORMATS,
+  isExportFormat,
+} from "../../../src/core/brain/portability/export.ts";
 import {
   isStateReachability,
   isStateSurfaceId,
@@ -524,22 +532,22 @@ import {
   CAPTURE_SCOPE,
   CAPTURE_SCOPES,
   isCaptureScope,
-} from "../../../src/core/brain/provenance/capture-scope.ts";
+} from "../../../src/core/sources/provenance/capture-scope.ts";
 import {
   isQuoteCheckOutcome,
   QUOTE_CHECK_OUTCOME,
   QUOTE_CHECK_OUTCOMES,
-} from "../../../src/core/brain/distill/quote-verdict.ts";
+} from "../../../src/core/sources/distill/quote-verdict.ts";
 import {
   isManifestStatus,
   MANIFEST_STATUS,
   MANIFEST_STATUSES,
-} from "../../../src/core/brain/architect/manifests.ts";
+} from "../../../src/core/project-history/architect/manifests.ts";
 import {
   ANSWER_QUOTE_VERDICT,
   ANSWER_QUOTE_VERDICTS,
   isAnswerQuoteVerdict,
-} from "../../../src/core/brain/answer-quotes/check.ts";
+} from "../../../src/core/sources/answer-quotes/check.ts";
 import {
   DELIVERY_TREATMENT,
   DELIVERY_TREATMENTS,
@@ -552,17 +560,17 @@ import {
   RECEIPT_VERIFY_UNAVAILABLE_REASONS,
   RECEIPT_VERIFY_VERDICT,
   RECEIPT_VERIFY_VERDICTS,
-} from "../../../src/core/brain/context-receipts-verify.ts";
+} from "../../../src/core/audit/context-receipts-verify.ts";
 import {
   ARCHIVE_VERIFICATION,
   ARCHIVE_VERIFICATIONS,
   isArchiveVerification,
-} from "../../../src/core/brain/provenance/source-archive.ts";
+} from "../../../src/core/sources/provenance/source-archive.ts";
 import {
   REPLAY_EXPECTATION,
   REPLAY_EXPECTATIONS,
   isReplayExpectation,
-} from "../../../src/core/bench/replay-fixture.ts";
+} from "../../../src/core/search/bench/replay-fixture.ts";
 import {
   SURFACING_TIER,
   SURFACING_TIERS,
@@ -572,7 +580,7 @@ import {
   isStorageForecastTier,
   STORAGE_FORECAST_TIER,
   STORAGE_FORECAST_TIERS,
-} from "../../../src/core/brain/storage/forecast.ts";
+} from "../../../src/core/upkeep/storage/forecast.ts";
 import {
   isReceiptLedgerFamily,
   isReceiptMode,
@@ -580,17 +588,17 @@ import {
   RECEIPT_LEDGER_FAMILIES,
   RECEIPT_MODE,
   RECEIPT_MODES,
-} from "../../../src/core/brain/receipts/types.ts";
+} from "../../../src/core/audit/receipts/types.ts";
 import {
   BENCH_REFUSAL,
   BENCH_REFUSAL_KINDS,
   isBenchRefusalKind,
-} from "../../../src/core/bench/guards.ts";
+} from "../../../src/core/search/bench/guards.ts";
 import {
   CONTENT_CLASSES,
   CONTENT_CLASS,
   isContentClass,
-} from "../../../src/core/brain/provenance/content-class.ts";
+} from "../../../src/core/sources/provenance/content-class.ts";
 
 interface VocabularyUnderCensus {
   /** Identifies the vocabulary in a failure message. */

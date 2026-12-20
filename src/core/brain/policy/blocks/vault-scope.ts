@@ -43,7 +43,7 @@ import type { BrainVaultConfig } from "../../types.ts";
 import { BrainConfigError } from "../errors.ts";
 import { assertNoYamlUnsafeChars, describe, requireArrayField } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
-import { classifyVaultPathRule } from "../../../vault-scope/defaults.ts";
+import { classifyVaultPathRule } from "../vault-scope/defaults.ts";
 
 const BLOCK = "vault";
 const IGNORE_KEY = "ignore_paths";

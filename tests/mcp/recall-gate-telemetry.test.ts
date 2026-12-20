@@ -8,8 +8,8 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { listContinuityRecords } from "../../src/core/brain/continuity/store.ts";
-import { listGateTelemetry } from "../../src/core/brain/gate-telemetry.ts";
+import { listContinuityRecords } from "../../src/core/audit/continuity/store.ts";
+import { listGateTelemetry } from "../../src/core/audit/gate-telemetry.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";

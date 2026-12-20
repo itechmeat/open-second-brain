@@ -7,10 +7,14 @@
  * answers work even when the repo is gone.
  */
 
-import { mineCommitDecisions } from "../../../core/brain/git/decisions.ts";
-import { GitIngestError, ingestGitHistory } from "../../../core/brain/git/ingest.ts";
-import { listGitCommits, listGitRepos, listGitTags } from "../../../core/brain/git/store.ts";
-import type { GitCommitFilter, GitCommitRecord } from "../../../core/brain/git/store.ts";
+import { mineCommitDecisions } from "../../../core/project-history/git/decisions.ts";
+import { GitIngestError, ingestGitHistory } from "../../../core/project-history/git/ingest.ts";
+import {
+  listGitCommits,
+  listGitRepos,
+  listGitTags,
+} from "../../../core/project-history/git/store.ts";
+import type { GitCommitFilter, GitCommitRecord } from "../../../core/project-history/git/store.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";

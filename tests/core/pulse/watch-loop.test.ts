@@ -28,7 +28,7 @@ import {
   startPulseWatch,
   WATCH_RESUME_BOUND_MS,
   type PulseWatchService,
-} from "../../../src/core/pulse/watch.ts";
+} from "../../../src/core/pages/pulse/watch.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
@@ -59,7 +59,7 @@ import {
   outdatedServersDir,
   writeOutdatedServerMark,
 } from "../../../src/core/pulse/outdated-marks.ts";
-import type { PulseWebBoard } from "../../../src/core/pulse/web-page.ts";
+import type { PulseWebBoard } from "../../../src/core/pages/pulse/web-page.ts";
 import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 

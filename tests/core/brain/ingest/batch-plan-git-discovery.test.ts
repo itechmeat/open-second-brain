@@ -13,10 +13,10 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
-import { planBatches } from "../../../../src/core/brain/ingest/batch-plan.ts";
-import { computePlanId } from "../../../../src/core/brain/ingest/checkpoint.ts";
-import { computeExtractionContractFingerprint } from "../../../../src/core/brain/ingest/contract.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import { planBatches } from "../../../../src/core/sources/ingest/batch-plan.ts";
+import { computePlanId } from "../../../../src/core/sources/ingest/checkpoint.ts";
+import { computeExtractionContractFingerprint } from "../../../../src/core/sources/ingest/contract.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 

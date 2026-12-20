@@ -18,7 +18,7 @@ import {
   partitionExtractable,
   SKIPPED_PAGE_REASON,
   SKIPPED_PAGE_REASONS,
-} from "../../../../src/core/brain/ingest/extractable-gate.ts";
+} from "../../../../src/core/sources/ingest/extractable-gate.ts";
 
 let vault: string;
 

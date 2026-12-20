@@ -30,9 +30,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { interruptIsObservable, onInterrupt } from "../../src/cli/interrupt.ts";
-import { OPERATION, type Operation } from "../../src/core/brain/safeguard.ts";
+import { OPERATION, type Operation } from "../../src/core/brain/policy/safeguard.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -99,7 +99,7 @@ describe("the platform fact the rules rest on", () => {
       // pending for most of it, and records what the checkpoint saw.
       const result = await runDriver(`
       import { onInterrupt } from ${JSON.stringify(join(SRC, "cli", "interrupt.ts"))};
-      import { createSafeguard, SafeguardAbortError, OPERATION } from ${JSON.stringify(join(SRC, "core", "brain", "safeguard.ts"))};
+      import { createSafeguard, SafeguardAbortError, OPERATION } from ${JSON.stringify(join(SRC, "core", "brain", "policy", "safeguard.ts"))};
 
       const interrupt = onInterrupt(OPERATION.reindex);
       const safeguard = createSafeguard({ operation: "dream", signal: interrupt.signal });
@@ -228,7 +228,7 @@ describe("an interrupt nobody acted on still ends the run", () => {
       // aborted, nobody read it, and the verb returned 0.
       const result = await runDriver(`
       import { onInterrupt } from ${JSON.stringify(join(SRC, "cli", "interrupt.ts"))};
-      import { OPERATION } from ${JSON.stringify(join(SRC, "core", "brain", "safeguard.ts"))};
+      import { OPERATION } from ${JSON.stringify(join(SRC, "core", "brain", "policy", "safeguard.ts"))};
 
       const interrupt = onInterrupt(OPERATION.reindex);
       try {
@@ -261,7 +261,7 @@ describe("an interrupt nobody acted on still ends the run", () => {
     async () => {
       const result = await runDriver(`
       import { onInterrupt, reportInterrupted, EXIT_INTERRUPTED } from ${JSON.stringify(join(SRC, "cli", "interrupt.ts"))};
-      import { OPERATION, SafeguardAbortError } from ${JSON.stringify(join(SRC, "core", "brain", "safeguard.ts"))};
+      import { OPERATION, SafeguardAbortError } from ${JSON.stringify(join(SRC, "core", "brain", "policy", "safeguard.ts"))};
 
       const interrupt = onInterrupt(OPERATION.reindex);
       let code;
@@ -290,7 +290,7 @@ describe("an interrupt nobody acted on still ends the run", () => {
   test("a run nobody interrupted releases silently and exits 0", async () => {
     const result = await runDriver(`
       import { onInterrupt } from ${JSON.stringify(join(SRC, "cli", "interrupt.ts"))};
-      import { OPERATION } from ${JSON.stringify(join(SRC, "core", "brain", "safeguard.ts"))};
+      import { OPERATION } from ${JSON.stringify(join(SRC, "core", "brain", "policy", "safeguard.ts"))};
 
       const interrupt = onInterrupt(OPERATION.reindex);
       try { await new Promise((r) => setTimeout(r, 20)); } finally { interrupt.release(); }

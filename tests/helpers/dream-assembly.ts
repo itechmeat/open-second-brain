@@ -3,37 +3,37 @@
  * each wrapper supplies the production host operation the caller would.
  */
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
-import * as check from "../../src/core/brain/dream-trigger/check.ts";
-import type { DreamDayCheckOptions } from "../../src/core/brain/dream-trigger/check.ts";
-import * as lane from "../../src/core/brain/maintenance/lane-tasks.ts";
+import * as check from "../../src/core/dream/trigger/check.ts";
+import type { DreamDayCheckOptions } from "../../src/core/dream/trigger/check.ts";
+import * as lane from "../../src/core/upkeep/maintenance/lane-tasks.ts";
 import * as decide from "../../src/core/topics/decide-auto.ts";
-import * as executor from "../../src/core/brain/dream-queue/agent-executor.ts";
-import * as agentCheck from "../../src/core/brain/dream-queue/agent-check.ts";
-import * as step from "../../src/core/brain/dream-step.ts";
-import { dreamPassHost } from "../../src/core/brain/maintenance/dream-pass-steps.ts";
+import * as executor from "../../src/core/dream/queue/agent-executor.ts";
+import * as agentCheck from "../../src/core/dream/queue/agent-check.ts";
+import * as step from "../../src/core/dream/dream-step.ts";
+import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { hostDetachedLauncher } from "../../src/core/maintenance/detached-launcher.ts";
 import { o2bCommand } from "../../src/core/maintenance/o2b-command.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
-import { runHealEnrichment } from "../../src/core/brain/heal-run.ts";
-import type { DreamHealEnrichment } from "../../src/core/brain/dream-types.ts";
+import { runHealEnrichment } from "../../src/core/upkeep/heal-run.ts";
+import type { DreamHealEnrichment } from "../../src/core/dream/dream-types.ts";
 
 export const { DREAM_MODEL_BUDGET_MS, decideBudgetWithin } = decide;
 export const { DREAM_AGENT_MIN_MS, agentOperations } = executor;
 export const { DREAM_STEP, DREAM_STEP_RUNNABLE } = step;
-export { DreamStepNotRunnableError } from "../../src/core/brain/dream-step.ts";
+export { DreamStepNotRunnableError } from "../../src/core/dream/dream-step.ts";
 export type { PrepareClosedQuestionsOptions } from "../../src/core/topics/decide-auto.ts";
 export type {
   AgentExecutorOptions,
   AgentExecutorResult,
-} from "../../src/core/brain/dream-queue/agent-executor.ts";
-export type { AgentCheckResult } from "../../src/core/brain/dream-queue/agent-check.ts";
-export type { DreamStepOptions } from "../../src/core/brain/dream-step.ts";
+} from "../../src/core/dream/queue/agent-executor.ts";
+export type { AgentCheckResult } from "../../src/core/dream/queue/agent-check.ts";
+export type { DreamStepOptions } from "../../src/core/dream/dream-step.ts";
 export type {
   LaneTaskBuildOptions,
   LaneTaskSet,
-} from "../../src/core/brain/maintenance/lane-tasks.ts";
-export type { DreamDayCheckResult } from "../../src/core/brain/dream-trigger/due.ts";
+} from "../../src/core/upkeep/maintenance/lane-tasks.ts";
+export type { DreamDayCheckResult } from "../../src/core/dream/trigger/due.ts";
 
 export function dreamDayCheck(
   config: Parameters<typeof check.dreamDayCheck>[0],

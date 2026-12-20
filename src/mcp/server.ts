@@ -27,7 +27,7 @@ import {
   dreamDayCheck,
   dreamDayRecordStamp,
   dreamOwnerCheckForgotten,
-} from "../core/brain/dream-trigger/check.ts";
+} from "../core/dream/trigger/check.ts";
 import type { ConfigDiscovery } from "../core/types.ts";
 import { emitMcpRouteLatency, type McpRouteStatus } from "../core/brain/mcp-route-metrics.ts";
 import { createRouteScope } from "../core/route-scope.ts";
@@ -91,15 +91,18 @@ import {
   type ToolDefinition,
   type VaultMissing,
 } from "./tool-contract.ts";
-import { noVaultRoot } from "../core/platform-dirs.ts";
+import { noVaultRoot } from "../core/runtime/platform-dirs.ts";
 import { assertOutputContract } from "./output-contract.ts";
 import { ArtifactStore } from "./artifact-store.ts";
 import { applyPreviewBudget } from "./preview-budget.ts";
 import { pathsForCaller } from "./brain/device-path.ts";
 import { redactErrorForCaller } from "./error-redaction.ts";
-import { resolveNamedSecret, resolvedSecretLiterals } from "../core/secret-resolver.ts";
+import {
+  resolveNamedSecret,
+  resolvedSecretLiterals,
+} from "../core/brain/secrets/secret-resolver.ts";
 import type { InstallTargetId } from "../core/runtime/host-facts.ts";
-import type { HarnessId } from "../core/brain/scoped-rules.ts";
+import type { HarnessId } from "../core/rules/scoped-rules.ts";
 import { resolveHarnessScope } from "../core/brain/scope-identity.ts";
 import {
   resolvedTransportReach,

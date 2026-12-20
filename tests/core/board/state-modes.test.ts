@@ -11,7 +11,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { publishBoardHtml } from "../../../src/core/board/html-state.ts";
+import { publishBoardHtml } from "../../../src/core/pages/html-state.ts";
 import { quietNoticeDayPath } from "../../../src/core/board/quiet-notice-day.ts";
 import { scanLedgerPath, writeScanLedger } from "../../../src/core/board/scan-ledger.ts";
 import * as showAnswer from "../../../src/core/board/show-answer.ts";

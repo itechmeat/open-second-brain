@@ -12,7 +12,7 @@ import {
   extractWikilinkRichBodies,
   parseWikilinkRich,
 } from "../../../../src/core/brain/link-graph/parse-wikilink.ts";
-import { renderExcerptSection } from "../../../../src/core/brain/provenance/capture-scope.ts";
+import { renderExcerptSection } from "../../../../src/core/sources/provenance/capture-scope.ts";
 
 describe("parseWikilinkRich - bare target", () => {
   test("bare target inside brackets", () => {

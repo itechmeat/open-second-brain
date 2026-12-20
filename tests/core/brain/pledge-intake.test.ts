@@ -16,7 +16,7 @@
  */
 
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import { createHash } from "node:crypto";
 import {
@@ -38,7 +38,7 @@ import {
   pledgeExists,
   removePledge,
   showPledge,
-} from "../../../src/core/brain/pledges.ts";
+} from "../../../src/core/commitments/pledges.ts";
 import {
   intakePledges,
   MAX_INTAKE_COUNTERPARTIES,
@@ -46,8 +46,8 @@ import {
   MAX_INTAKE_PLEDGES,
   PledgeIntakeError,
   type PledgeIntakeItem,
-} from "../../../src/core/brain/pledge-intake.ts";
-import { archiveEntity, upsertEntity } from "../../../src/core/brain/entities/registry.ts";
+} from "../../../src/core/commitments/pledge-intake.ts";
+import { archiveEntity, upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import { acquireLockSync, LOCK_WAIT_BUDGET_ENV } from "../../../src/core/brain/sync-lockfile.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/graph/visibility.ts";
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";

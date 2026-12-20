@@ -14,27 +14,27 @@ import { join } from "node:path";
 import {
   benchEmbeddingSignature,
   benchVectorCacheKey,
-} from "../../../src/core/bench/embedding-cache.ts";
-import { parseBenchFixture } from "../../../src/core/bench/fixture.ts";
-import { countQuestionResults } from "../../../src/core/bench/guards.ts";
-import { loadLongMemEvalFixture } from "../../../src/core/bench/longmemeval.ts";
+} from "../../../src/core/search/bench/embedding-cache.ts";
+import { parseBenchFixture } from "../../../src/core/search/bench/fixture.ts";
+import { countQuestionResults } from "../../../src/core/search/bench/guards.ts";
+import { loadLongMemEvalFixture } from "../../../src/core/search/bench/longmemeval.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import {
   benchMachineConfigPath,
   benchSearchConfig,
   runMemoryBench,
-} from "../../../src/core/bench/phases.ts";
-import { completeBenchPhase, createBenchRun } from "../../../src/core/bench/run-store.ts";
+} from "../../../src/core/search/bench/phases.ts";
+import { completeBenchPhase, createBenchRun } from "../../../src/core/search/bench/run-store.ts";
 import {
   BENCH_REPORT_SCHEMA,
   DEFAULT_BENCH_KNOB_PIN,
   type BenchPinnedKnobs,
-} from "../../../src/core/bench/types.ts";
+} from "../../../src/core/search/bench/types.ts";
 import { cmdBrainBench } from "../../../src/cli/brain/verbs/bench.ts";
 import { LOCAL_DEFAULT_DIMENSION } from "../../../src/core/search/embeddings/local-provider.ts";
 import { LOCAL_EMBEDDING_MODEL } from "../../../src/core/search/embeddings/signature.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { benchHost } from "../../../src/cli/brain/bench-host.ts";
 
@@ -834,7 +834,8 @@ describe("the integrity guards wired in", () => {
       expect(stderr.join("")).toContain("refused (runs_dir_unusable)");
       // Deterministic refusal #2: resuming a run whose checkpoint is corrupt.
       const brokenDir = join(runsDir, "broken-runs");
-      const { createBenchRun: create } = await import("../../../src/core/bench/run-store.ts");
+      const { createBenchRun: create } =
+        await import("../../../src/core/search/bench/run-store.ts");
       const broken = create(
         brokenDir,
         parseBenchFixture(JSON.parse(readFileSync(fixturePath, "utf8"))),

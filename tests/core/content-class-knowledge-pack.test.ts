@@ -24,7 +24,7 @@ import {
   CONTENT_CLASS,
   CONTENT_CLASS_FIELD,
   stampPromptDerivedLine,
-} from "../../src/core/brain/provenance/content-class.ts";
+} from "../../src/core/sources/provenance/content-class.ts";
 import {
   BLOCKED_PAGE_CITATION_WARNING,
   selectKnowledgePack,

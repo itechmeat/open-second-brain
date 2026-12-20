@@ -10,7 +10,7 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { listAttestationRecordFiles } from "../../src/core/brain/attestation/record.ts";
+import { listAttestationRecordFiles } from "../../src/core/audit/attestation/record.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";

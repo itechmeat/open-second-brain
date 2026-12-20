@@ -7,7 +7,7 @@
  */
 
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -16,32 +16,32 @@ import { tmpdir } from "node:os";
 
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import {
   getEntity,
   listEntities,
   upsertEntity,
-} from "../../../../src/core/brain/entities/registry.ts";
+} from "../../../../src/core/claims/entities/registry.ts";
 import {
   ingestSource,
   PRE_EXTRACT_MAX_SOURCE_BYTES,
   readSourceBounded,
-} from "../../../../src/core/brain/ingest/ingest.ts";
-import { manifestPath, hashBytes } from "../../../../src/core/brain/ingest/content-manifest.ts";
-import { computeExtractionContractFingerprint } from "../../../../src/core/brain/ingest/contract.ts";
-import { computePlanId, readCheckpoint } from "../../../../src/core/brain/ingest/checkpoint.ts";
+} from "../../../../src/core/sources/ingest/ingest.ts";
+import { manifestPath, hashBytes } from "../../../../src/core/sources/ingest/content-manifest.ts";
+import { computeExtractionContractFingerprint } from "../../../../src/core/sources/ingest/contract.ts";
+import { computePlanId, readCheckpoint } from "../../../../src/core/sources/ingest/checkpoint.ts";
 import {
   applyPendingLane,
   listPendingLane,
   WriteRefusedError,
-} from "../../../../src/core/brain/pending/pending-lanes.ts";
-import { REVIEW_LANE } from "../../../../src/core/brain/write-gate.ts";
+} from "../../../../src/core/brain/notes/pending/pending-lanes.ts";
+import { REVIEW_LANE } from "../../../../src/core/brain/policy/write-gate.ts";
 import { entityPath } from "../../../../src/core/brain/paths.ts";
 import { canonicalNotePath } from "../../../../src/core/path-safety.ts";
-import { queryDecisionLedger } from "../../../../src/core/brain/permissions/ledger.ts";
-import { deleteBySource } from "../../../../src/core/brain/source-cleanup.ts";
-import { readManifest } from "../../../../src/core/brain/ingest/content-manifest.ts";
+import { queryDecisionLedger } from "../../../../src/core/brain/policy/permissions/ledger.ts";
+import { deleteBySource } from "../../../../src/core/sources/source-cleanup.ts";
+import { readManifest } from "../../../../src/core/sources/ingest/content-manifest.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { SOURCE_CLEANUP_EFFECTS } from "../../../helpers/destructive-effects.ts";

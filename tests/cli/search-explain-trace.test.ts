@@ -24,7 +24,7 @@ import {
 import {
   RETRIEVAL_TRUST_REFUSAL_LANE,
   type RetrievalTrustRefusal,
-} from "../../src/core/brain/trust/retrieval-receipts.ts";
+} from "../../src/core/rules/trust/retrieval-receipts.ts";
 import type { BrainSearchResult, SearchOutcome } from "../../src/core/search/types.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

@@ -84,7 +84,7 @@ import {
   SELF_HEAL_UPGRADE_MAX_COOLDOWN_MS,
   selfHealUpgradeCooldownMs,
 } from "./upgrade-state.ts";
-import { processDirsEnv } from "../platform-dirs.ts";
+import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { vaultKey } from "../state/layout.ts";
 import { isLockContention, withLocalLock } from "../store/local-lock.ts";
 import { storesStateDir } from "../store/store-paths.ts";

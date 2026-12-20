@@ -66,13 +66,13 @@ import { readLogEventsReport } from "../../store/read/log-events.ts";
 import { memoryFoldGap, memorySource } from "../../store/read/memory-ids.ts";
 import type { StoreEntities } from "../../store/read/store-entities.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
-import { continuityLogDir, listContinuityRecords } from "../continuity/store.ts";
-import { CONTINUITY_SESSION_ID_KEY } from "../continuity/types.ts";
+import { continuityLogDir, listContinuityRecords } from "../../audit/continuity/store.ts";
+import { CONTINUITY_SESSION_ID_KEY } from "../../audit/continuity/types.ts";
 import type { BrainLogEntry } from "../log.ts";
-import { storeMemoryRead } from "../memory-pages.ts";
+import { storeMemoryRead } from "../../rules/memory-pages.ts";
 import { readLogSnapshot, type UnreadableLogDay } from "../notes/record-reads.ts";
 import { brainDirs } from "../paths.ts";
-import { parseSignal } from "../signal.ts";
+import { parseSignal } from "../../rules/signal.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
 
 /** Subsystem name the resolution sweeps report an unreadable path under. */

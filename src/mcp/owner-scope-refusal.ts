@@ -46,7 +46,7 @@ import { defaultConfigPath } from "../core/config.ts";
  */
 
 import { normalizeAgentArgument } from "../core/agent-identity.ts";
-import { loadIntegrityConfigSafe } from "../core/brain/policy.ts";
+import { loadIntegrityConfigSafe } from "../core/brain/policy/config-exports.ts";
 import { normalizeAgentScope } from "../core/graph/agent-scope.ts";
 import { GATE_MODE } from "../core/integrity/index.ts";
 

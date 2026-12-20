@@ -22,8 +22,8 @@
  * silent empty chain.
  */
 
-import { listContinuityRecords } from "./continuity/store.ts";
-import type { ContinuityRecord } from "./continuity/types.ts";
+import { listContinuityRecords } from "../audit/continuity/store.ts";
+import type { ContinuityRecord } from "../audit/continuity/types.ts";
 import { sessionIdOf } from "./session-recall.ts";
 import { buildTimelineIndex } from "./temporal/build-index.ts";
 import { buildBeliefEvolution } from "./temporal/belief-evolution.ts";

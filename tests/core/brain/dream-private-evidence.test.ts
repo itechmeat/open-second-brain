@@ -6,16 +6,16 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * status or confidence, which every machine reads from `shared`; it does
  * move a preference that is itself private.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { dream } from "../../helpers/dream.ts";
-import { mergePreferences } from "../../../src/core/brain/merge.ts";
+import { mergePreferences } from "../../../src/core/rules/merge.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
 import { foldPreferences } from "../../../src/core/store/fold-preferences.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";

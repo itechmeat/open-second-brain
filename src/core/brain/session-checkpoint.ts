@@ -36,7 +36,7 @@ import type { RecordOrigin } from "./record-origin.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { vaultRelative } from "../path-safety.ts";
 
-import { appendBrainNote } from "./note.ts";
+import { appendBrainNote } from "./notes/note.ts";
 import {
   computePayloadHash,
   IdempotencyPayloadMismatchError,
@@ -44,7 +44,7 @@ import {
   rememberKey,
 } from "./idempotency-ledger.ts";
 import { appendSessionSummary, type SessionSummaryDigest } from "./session-summary.ts";
-import { writeSignal, type WriteSignalOptions } from "./signal.ts";
+import { writeSignal, type WriteSignalOptions } from "../rules/signal.ts";
 import { isoDate, isoSecond } from "./time.ts";
 import { titleSlug } from "../vault.ts";
 import type { BrainSignalSign } from "./types.ts";

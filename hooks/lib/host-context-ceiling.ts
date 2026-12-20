@@ -33,7 +33,7 @@
  * applies, so no future block can push a payload past the cap unseen.
  */
 
-import { UNTRUSTED_SOURCE_TAG } from "../../src/core/brain/untrusted-source.ts";
+import { UNTRUSTED_SOURCE_TAG } from "../../src/core/brain/policy/untrusted-source.ts";
 import { detectHookRuntime } from "./detect.ts";
 
 /** How a host measures the context a hook hands it. */

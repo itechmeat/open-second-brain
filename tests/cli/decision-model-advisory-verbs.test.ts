@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { NoteContradictionFinding } from "../../src/core/brain/policy/stance.ts";
-import { persistTension } from "../../src/core/brain/tensions.ts";
+import { persistTension } from "../../src/core/claims/tensions.ts";
 import { FAKE_DECISION_KEY } from "../helpers/fake-credentials.ts";
 import { choiceReply } from "../helpers/fake-choice-decision.ts";
 import { startFakeSystemOne, type FakeSystemOne } from "../helpers/fake-decision-provider.ts";

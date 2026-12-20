@@ -38,7 +38,7 @@ import {
   CONTENT_CLASS,
   CONTENT_CLASS_FIELD,
   treeCarriesPromptDerived,
-} from "../../src/core/brain/provenance/content-class.ts";
+} from "../../src/core/sources/provenance/content-class.ts";
 import { spoolTranscriptCorpus, type SpoolOutcome } from "../../src/cli/brain/verbs/export.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

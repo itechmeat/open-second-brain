@@ -14,7 +14,7 @@
  *    holding one folder per target file, each backup a stamp-named FILE
  *    inside it, stamp in UTC compact `YYYY-MM-DD-HHMMSS` form.
  *
- * The conventions live in src/core/trust.ts so the CLI lanes import
+ * The conventions live in src/core/brain/policy/trust.ts so the CLI lanes import
  * them directly. The hook wrapper imports no src/core behavior - only
  * the two directory-name constants from the path-constants leaf - and
  * re-states the receipt shape; its compliance is pinned by its own
@@ -34,7 +34,7 @@ import {
   type ConsentVerdict,
   formatTrustReceiptLine,
   type TrustReceipt,
-} from "../../src/core/trust.ts";
+} from "../../src/core/brain/policy/trust.ts";
 
 const HEAD_FIELDS = ["actor", "pid", "before_hash", "summary"] as const;
 

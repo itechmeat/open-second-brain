@@ -33,7 +33,7 @@ import { join } from "node:path";
 
 import { lexSource } from "../../helpers/source-lexer.ts";
 
-const TRUTH_DIR = join(import.meta.dir, "..", "..", "..", "src", "core", "brain", "truth");
+const TRUTH_DIR = join(import.meta.dir, "..", "..", "..", "src", "core", "claims", "truth");
 const CONTINUITY_TYPES_PATH = join(
   import.meta.dir,
   "..",
@@ -41,7 +41,7 @@ const CONTINUITY_TYPES_PATH = join(
   "..",
   "src",
   "core",
-  "brain",
+  "audit",
   "continuity",
   "types.ts",
 );

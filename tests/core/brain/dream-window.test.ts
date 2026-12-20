@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { createWindowContext } from "../../../src/core/brain/dream-replay/window.ts";
-import type { ScanResult } from "../../../src/core/brain/dream-plan.ts";
+import { createWindowContext } from "../../../src/core/dream/replay/window.ts";
+import type { ScanResult } from "../../../src/core/dream/dream-plan.ts";
 
 const scan: ScanResult = { signals: [], preferences: [], retired: [], corrupted: [] };
 const signalScan: ScanResult = {

@@ -8,17 +8,17 @@ import { defaultConfigPath } from "../../core/config.ts";
  * surface.
  */
 
-import { buildBacklinkIndex } from "../../core/brain/backlinks.ts";
+import { buildBacklinkIndex } from "../../core/brain/link-graph/backlinks.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
-import { readPrefAudit } from "../../core/brain/pref-audit.ts";
+import { readPrefAudit } from "../../core/rules/pref-audit.ts";
 import { aggregateSources } from "../../core/brain/portability/sources.ts";
 import { brainArtifactSlug, normaliseWikilinkTarget } from "../../core/brain/wikilink.ts";
-import { diffAgentSources, type AgentSourceDiffMode } from "../../core/brain/agent-source/diff.ts";
+import { diffAgentSources, type AgentSourceDiffMode } from "../../core/audit/agent-source/diff.ts";
 import {
   AGENT_SOURCE_CONTRIBUTION_KINDS,
   isAgentSourceContributionKind,
   type AgentSourceContributionKind,
-} from "../../core/brain/agent-source/types.ts";
+} from "../../core/audit/agent-source/types.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach } from "../tool-contract.ts";
@@ -31,11 +31,11 @@ import { deliveryView, recordReadable, requestRefView } from "./reach-events.ts"
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { cursorOffsetArg } from "./pagination.ts";
 import { shapeContribution } from "./query-serialize.ts";
-import { readAllLogEntries } from "../../core/brain/query.ts";
-import { memoryFolderPages } from "../../core/brain/memory-pages.ts";
-import { parseSignalPage } from "../../core/brain/signal.ts";
-import { parsePreferenceMeta, parseRetiredMeta } from "../../core/brain/preference.ts";
-import { preferenceOwner } from "../../core/brain/owner-scoped-facts.ts";
+import { readAllLogEntries } from "../../core/search/query.ts";
+import { memoryFolderPages } from "../../core/rules/memory-pages.ts";
+import { parseSignalPage } from "../../core/rules/signal.ts";
+import { parsePreferenceMeta, parseRetiredMeta } from "../../core/rules/preference.ts";
+import { preferenceOwner } from "../../core/claims/owner-scoped-facts.ts";
 
 export async function toolBrainAgentDiff(
   ctx: ServerContext,

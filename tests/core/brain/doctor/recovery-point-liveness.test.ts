@@ -20,7 +20,7 @@
  */
 
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -45,8 +45,8 @@ import {
   recoveryPointLivenessCheck,
   SCHEDULE_UNOBSERVABLE_CLAUSE,
 } from "../../../../src/core/brain/doctor/recovery-point-liveness.ts";
-import { DOCTOR_EXIT_EXCLUSIONS } from "../../../../src/core/brain/doctor-exits.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { DOCTOR_EXIT_EXCLUSIONS } from "../../../../src/core/brain/doctor/exits.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { SNAPSHOT_ARCHIVE_SUFFIX } from "../../../../src/core/brain/paths.ts";
 import { snapshotsDir } from "../../../../src/core/state/machine-state-paths.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";

@@ -2,7 +2,7 @@ import {
   HealthBaselineError,
   readHealthBaseline,
   writeHealthBaseline,
-} from "../../../core/brain/health-baseline.ts";
+} from "../../../core/upkeep/health-baseline.ts";
 import { isValidIsoInstant } from "../../../core/text/index.ts";
 import {
   brainVerbContext,

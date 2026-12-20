@@ -11,7 +11,7 @@ import {
   beginsWithDreamSessionLine,
   dreamSessionLine,
   insideDreamSession,
-} from "../../../../src/core/brain/dream-queue/dream-session.ts";
+} from "../../../../src/core/dream/queue/dream-session.ts";
 import {
   appendDreamRunCall,
   checkDreamRun,
@@ -21,7 +21,7 @@ import {
   readDreamRunCalls,
   removeDreamRun,
   sweepStaleDreamRuns,
-} from "../../../../src/core/brain/dream-queue/run-record.ts";
+} from "../../../../src/core/dream/queue/run-record.ts";
 import { tempDirs } from "../../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();

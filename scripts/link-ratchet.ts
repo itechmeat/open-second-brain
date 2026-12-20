@@ -51,7 +51,7 @@ import {
   type LinkRatchetVerdict,
 } from "../src/core/search/link-ratchet.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 

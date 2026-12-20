@@ -3,7 +3,7 @@
  *
  * This is the single shared helper for the MCP list tools that page by
  * numeric offset: `encodeOffsetCursor`/`decodeOffsetCursor` are lifted
- * verbatim from the decisions history (`src/core/brain/decisions/receipts.ts`),
+ * verbatim from the decisions history (`src/core/commitments/decisions/receipts.ts`),
  * the oldest live encoding and the one already validated by malformed-cursor
  * tests, so every new cursor surface speaks one opaque form.
  *

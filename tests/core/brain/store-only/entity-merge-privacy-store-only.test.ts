@@ -9,7 +9,7 @@
  * merge raises to `private`), so a machine holding only `shared` stops
  * showing it (design D14 item 18).
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
@@ -17,10 +17,10 @@ import {
   applyEntityMerge,
   entityMergePlanHash,
   planEntityMerge,
-} from "../../../../src/core/brain/entities/page-merge.ts";
-import { __clearEntityIndexCache } from "../../../../src/core/brain/entities/index-builder.ts";
-import { pruneEntityLabels } from "../../../../src/core/brain/entities/label-hygiene.ts";
-import { relateEntities, upsertEntity } from "../../../../src/core/brain/entities/registry.ts";
+} from "../../../../src/core/claims/entities/page-merge.ts";
+import { __clearEntityIndexCache } from "../../../../src/core/claims/entities/index-builder.ts";
+import { pruneEntityLabels } from "../../../../src/core/claims/entities/label-hygiene.ts";
+import { relateEntities, upsertEntity } from "../../../../src/core/claims/entities/registry.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { writeLanePage } from "../../../../src/core/store/lane-pages.ts";
 import { withOperationPrivacy } from "../../../../src/core/store/operation-scope.ts";

@@ -4,7 +4,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * ladder's model step is queued", "The queue needs the brain store",
  * "Accepted is not finished" scenario "A dry run").
  */
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,33 +12,33 @@ import { join } from "node:path";
 
 import { dream } from "../../../helpers/dream.ts";
 import { stageDream, validateDreamBundle } from "../../../helpers/dream-stage.ts";
-import { assertDreamOwner } from "../../../../src/core/brain/dream-owner/gate.ts";
-import { claimDreamOwner } from "../../../../src/core/brain/dream-owner/owner.ts";
+import { assertDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
+import { claimDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { LANE_ENTRY_KIND } from "../../../../src/core/store/lane-records.ts";
 import {
   DREAM_WORK_CLOSED_KIND,
   DREAM_WORK_EVIDENCE_MAX,
   DREAM_WORK_STREAM,
-} from "../../../../src/core/brain/dream-queue/constants.ts";
-import * as queueModule from "../../../../src/core/brain/dream-queue/queue.ts";
+} from "../../../../src/core/dream/queue/constants.ts";
+import * as queueModule from "../../../../src/core/dream/queue/queue.ts";
 import {
   dreamQueueOn,
   readDreamWork,
   releaseWork,
   takeWork,
-} from "../../../../src/core/brain/dream-queue/queue.ts";
-import { dreamWorkOperation } from "../../../../src/core/brain/dream-queue/operations.ts";
-import { dreamWorkInputHash } from "../../../../src/core/brain/dream-queue/records.ts";
+} from "../../../../src/core/dream/queue/queue.ts";
+import { dreamWorkOperation } from "../../../../src/core/dream/queue/operations.ts";
+import { dreamWorkInputHash } from "../../../../src/core/dream/queue/records.ts";
 import {
   produceRollupWork,
   ROLLUP_SUMMARY_OPERATION,
-} from "../../../../src/core/brain/dream-queue/rollup-work.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+} from "../../../../src/core/dream/queue/rollup-work.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
-import { writePreference } from "../../../../src/core/brain/preference.ts";
-import { applySalienceGate, gateSalience } from "../../../../src/core/brain/salience-gate.ts";
-import type { RollupLadderPlan } from "../../../../src/core/brain/rollup-ladder.ts";
+import { writePreference } from "../../../../src/core/rules/preference.ts";
+import { applySalienceGate, gateSalience } from "../../../../src/core/dream/salience-gate.ts";
+import type { RollupLadderPlan } from "../../../../src/core/dream/rollup-ladder.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { readStreamRecords } from "../../../../src/core/store/read/stream-read.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";

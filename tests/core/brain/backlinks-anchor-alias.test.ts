@@ -13,8 +13,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buildBacklinkIndex, type BacklinkRef } from "../../../src/core/brain/backlinks.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import {
+  buildBacklinkIndex,
+  type BacklinkRef,
+} from "../../../src/core/brain/link-graph/backlinks.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 
 describe("BacklinkRef atom shape (additive)", () => {
   test("accepts ref with only legacy fields populated", () => {

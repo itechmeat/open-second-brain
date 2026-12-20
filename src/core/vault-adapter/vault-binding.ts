@@ -34,7 +34,7 @@ import { dirname, join, resolve } from "node:path";
 
 import { readDeviceId } from "../config.ts";
 import { atomicWriteFileSync, sleepSync } from "../fs-atomic.ts";
-import { processDirsEnv } from "../platform-dirs.ts";
+import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { inspectStore } from "../store/store-open.ts";
 import { resolveConfiguredStoreRoot, storesStateDir } from "../store/store-paths.ts";

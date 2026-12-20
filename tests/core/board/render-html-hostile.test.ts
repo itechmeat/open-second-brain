@@ -14,7 +14,7 @@ import {
   BOARD_HTML_CSP,
   BOARD_HTML_SCRIPT,
   renderBoardHtml,
-} from "../../../src/core/board/render-html.ts";
+} from "../../../src/core/pages/render-html.ts";
 import {
   attr,
   byClass,

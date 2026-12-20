@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { discoverConfig } from "../../../src/core/config.ts";
 
 import { dream } from "../../helpers/dream.ts";
-import { readPinnedContext } from "../../../src/core/brain/pinned.ts";
+import { readPinnedContext } from "../../../src/core/delivery/pinned.ts";
 import {
   resolveDecisionModelConfig,
   decisionModelModeFor,
@@ -47,7 +47,7 @@ import {
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { startFakeSystemOne, type FakeSystemOne } from "../../helpers/fake-decision-provider.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 describe("folds never call a model", () => {
   describe("runtime: every fold over an armed store sends nothing", () => {

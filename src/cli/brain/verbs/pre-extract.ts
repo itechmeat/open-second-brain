@@ -13,8 +13,8 @@
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 
-import { oneLine } from "../../../core/brain/architect/manifests.ts";
-import { preExtractCodeStructure } from "../../../core/brain/ingest/pre-extract.ts";
+import { oneLine } from "../../../core/project-history/architect/manifests.ts";
+import { preExtractCodeStructure } from "../../../core/sources/ingest/pre-extract.ts";
 import { fail, info, ok, okJson, parse, usageError } from "../helpers.ts";
 
 export async function cmdBrainPreExtract(argv: string[]): Promise<number> {

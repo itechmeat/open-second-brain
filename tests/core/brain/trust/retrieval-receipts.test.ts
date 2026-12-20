@@ -12,7 +12,7 @@ import {
   buildRetrievalDecisionTrace,
   RETRIEVAL_TRUST_REFUSAL_LANE,
   type RetrievalTrustRefusal,
-} from "../../../../src/core/brain/trust/retrieval-receipts.ts";
+} from "../../../../src/core/rules/trust/retrieval-receipts.ts";
 import type { RankAdjustExclusion } from "../../../../src/core/search/rank-adjust.ts";
 
 const exclusions: ReadonlyArray<RankAdjustExclusion> = Object.freeze([

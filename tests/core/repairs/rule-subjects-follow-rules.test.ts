@@ -19,8 +19,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { cpSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { classifyRules } from "../../../src/core/brain/rule-classify.ts";
-import { readRuleSubjects } from "../../../src/core/brain/rule-subject-store.ts";
+import { classifyRules } from "../../../src/core/rules/rule-classify.ts";
+import { readRuleSubjects } from "../../../src/core/rules/rule-subject-store.ts";
 import { repairKey } from "../../../src/core/repairs/records.ts";
 import { REPAIR_RULES } from "../../../src/core/repairs/registry.ts";
 import { runRepairs } from "../../../src/core/repairs/runner.ts";

@@ -1,6 +1,6 @@
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
- * Tests for src/core/brain/query.ts.
+ * Tests for src/core/search/query.ts.
  *
  * The query helpers are read-only aggregators over Brain state. We
  * exercise them against a hand-built vault that combines:
@@ -11,7 +11,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * Each test creates a fresh tmpdir so cleanup is hermetic.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,14 +19,14 @@ import { join } from "node:path";
 
 import { brainDirs } from "../../src/core/brain/paths.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
-import { moveToRetired, writePreference } from "../../src/core/brain/preference.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
+import { moveToRetired, writePreference } from "../../src/core/rules/preference.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import {
   BrainNotFoundError,
   queryByLogSince,
   queryByPreference,
   queryByRuleTopic,
-} from "../../src/core/brain/query.ts";
+} from "../../src/core/search/query.ts";
 
 let tmp: string;
 

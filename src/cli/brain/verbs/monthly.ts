@@ -1,7 +1,7 @@
 import {
   buildMonthlyReview,
   normalizeMonthlyReviewMonth,
-} from "../../../core/brain/monthly-review.ts";
+} from "../../../core/brain/temporal/monthly-review.ts";
 import { CliError, brainVerbContext, localTimeFields, parse } from "../helpers.ts";
 
 const MONTH_RE = /^\d{4}-\d{2}$/;

@@ -16,8 +16,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { PulseCaller } from "../../src/core/pulse/handler.ts";
-import { pulseWatchFiles } from "../../src/core/pulse/watch.ts";
-import { PULSE_WATCH_CONFIG_EXIT } from "../../src/core/pulse/watch-unit.ts";
+import { pulseWatchFiles } from "../../src/core/pages/pulse/watch.ts";
+import { PULSE_WATCH_CONFIG_EXIT } from "../../src/core/pages/pulse/watch-unit.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";

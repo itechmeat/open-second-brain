@@ -20,9 +20,9 @@ import { produceTopicQuestions } from "../../../src/core/topics/decide-produce.t
 import { readTopicReview } from "../../../src/core/topics/review.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import { runTopicPlanning } from "../../../src/core/topics/planning.ts";
-import { takeDreamOwner } from "../../../src/core/brain/dream-owner/owner.ts";
+import { takeDreamOwner } from "../../../src/core/dream/owner/owner.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import * as dreamQueue from "../../../src/core/brain/dream-queue/queue.ts";
+import * as dreamQueue from "../../../src/core/dream/queue/queue.ts";
 import {
   claimSettled as claimViewSettled,
   claimViewWriter,
@@ -32,7 +32,7 @@ import {
   claimDreamOwner,
   claimSettled,
   readDreamOwner,
-} from "../../../src/core/brain/dream-owner/owner.ts";
+} from "../../../src/core/dream/owner/owner.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask, plan, word } from "./fixtures/closed-run.ts";

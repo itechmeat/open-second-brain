@@ -14,19 +14,19 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { packContext } from "../../../src/core/brain/context-pack.ts";
+import { packContext } from "../../../src/core/delivery/context-pack.ts";
 import {
   CORPUS_GENERATION_UNREADABLE,
   PACK_STAMP_FIELD,
   packStampRefusal,
 } from "../../../src/core/brain/pack-stamp.ts";
 import { buildPackStamp, packStampTokens } from "../../../src/core/search/pack-stamp.ts";
-import { PACK_VALIDITY_SECONDS_DEFAULT } from "../../../src/core/brain/policy.ts";
+import { PACK_VALIDITY_SECONDS_DEFAULT } from "../../../src/core/brain/policy/config-exports.ts";
 import { compareStamps, formatStampMismatch } from "../../../src/core/integrity/stamp.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 

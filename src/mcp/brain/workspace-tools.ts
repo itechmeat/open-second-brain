@@ -6,20 +6,20 @@
  * BRAIN_TOOLS surface.
  */
 
-import { defaultConfigSnapshotGate } from "../../core/brain/snapshot-gate.ts";
+import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import {
   resolveAgentName,
   resolveTriggerCooldownDays,
   defaultConfigPath,
 } from "../../core/config.ts";
-import { scanTriggers } from "../../core/brain/triggers/scan.ts";
+import { scanTriggers } from "../../core/commitments/triggers/scan.ts";
 import {
   readTriggers,
   transitionTrigger,
   unreadableTriggerJson,
   type TriggerAction,
-} from "../../core/brain/triggers/store.ts";
+} from "../../core/commitments/triggers/store.ts";
 import {
   extractWikilinkRichBodies,
   parseWikilinkRich,
@@ -32,7 +32,7 @@ import {
   TRIGGER_STATUSES,
   TRIGGER_TERMINAL_STATUSES,
   type TriggerRecord,
-} from "../../core/brain/triggers/types.ts";
+} from "../../core/commitments/triggers/types.ts";
 import {
   intentionRel,
   intentionStemRel,
@@ -41,7 +41,7 @@ import {
   noActiveIntentionError,
   setIntention,
   showIntention,
-} from "../../core/brain/intentions.ts";
+} from "../../core/commitments/intentions.ts";
 import { isAlreadyRecorded } from "../../core/brain/repeat-call.ts";
 import { resolveSessionScope } from "../../core/brain/session-scope.ts";
 import { MCPError } from "../protocol.ts";
@@ -52,10 +52,10 @@ import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { lanePath, laneVault } from "./lane-vault.ts";
-import { runDoctor } from "../../core/brain/doctor.ts";
+import { runDoctor } from "../../core/brain/doctor/run.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../core/search/attestation-index-stamp.ts";
 
 function toolBrainIntention(

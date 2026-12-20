@@ -24,7 +24,7 @@ import { NEEDS_LLM_STEP } from "../../../src/core/brain/llm-step.ts";
 import {
   SKILL_BENCH_CHECK,
   type SkillBenchmarkTask,
-} from "../../../src/core/brain/skill-rewrite-tasks.ts";
+} from "../../../src/core/surface/skill-rewrite-tasks.ts";
 import {
   SKILL_REWRITE_ROUND_ARM,
   SKILL_REWRITE_STEP,
@@ -39,13 +39,13 @@ import {
   selectRewriteCandidate,
   type RewriteSubmission,
   type RewriteTaskScore,
-} from "../../../src/core/brain/skill-rewrite.ts";
+} from "../../../src/core/surface/skill-rewrite.ts";
 import {
   buildSkillRewriteSpec,
   SKILL_REWRITE_METRIC,
   type SkillRewriteSpec,
-} from "../../../src/core/brain/skill-rewrite-spec.ts";
-import { parseSkillBenchmarkTasks } from "../../../src/core/brain/skill-rewrite-tasks.ts";
+} from "../../../src/core/surface/skill-rewrite-spec.ts";
+import { parseSkillBenchmarkTasks } from "../../../src/core/surface/skill-rewrite-tasks.ts";
 import { sha256Hex } from "../../../src/core/integrity/digest.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");

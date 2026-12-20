@@ -39,9 +39,9 @@
         "docs/cli-reference.md#source-pipeline-integrity-and-operator-tooling-since-v1340"
       ],
       "code": [
-        "src/core/brain/ingest/ingest.ts",
-        "src/core/brain/ingest/batch-plan.ts",
-        "src/core/brain/source-cleanup.ts"
+        "src/core/sources/ingest/ingest.ts",
+        "src/core/sources/ingest/batch-plan.ts",
+        "src/core/sources/source-cleanup.ts"
       ],
       "keywords": [
         "document ingestion",
@@ -80,7 +80,10 @@
         "docs/how-it-works.md#checked-quotes-and-capture-scope-since-v1670",
         "docs/cli-reference.md#source-distillation"
       ],
-      "code": ["src/core/brain/distill/distill-source.ts", "src/core/brain/distill/quote-check.ts"],
+      "code": [
+        "src/core/sources/distill/distill-source.ts",
+        "src/core/sources/distill/quote-check.ts"
+      ],
       "keywords": [
         "atomic notes",
         "claim extraction",
@@ -125,9 +128,9 @@
         "docs/cli-reference.md#project-history-since-v0400"
       ],
       "code": [
-        "src/core/brain/git",
-        "src/core/brain/architect",
-        "src/core/brain/ingest/pre-extract.ts"
+        "src/core/project-history/git",
+        "src/core/project-history/architect",
+        "src/core/sources/ingest/pre-extract.ts"
       ],
       "keywords": [
         "git history mining",
@@ -166,7 +169,11 @@
         "docs/cli-reference.md#partner-read-only-since-v1120",
         "skills/codegraph-partner/SKILL.md"
       ],
-      "code": ["src/core/partner", "src/cli/partner.ts", "src/cli/partner-codegraph-cron.ts"],
+      "code": [
+        "src/core/project-history/partner",
+        "src/cli/partner.ts",
+        "src/cli/partner-codegraph-cron.ts"
+      ],
       "keywords": [
         "code graph",
         "code intelligence",
@@ -215,7 +222,7 @@
       ],
       "code": [
         "src/core/brain/portability",
-        "src/core/brain/export.ts",
+        "src/core/brain/portability/export.ts",
         "src/cli/brain/verbs/knowledge-pack.ts"
       ],
       "keywords": [

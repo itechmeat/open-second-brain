@@ -10,8 +10,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { listMetrics } from "../../src/core/brain/metrics.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { listMetrics } from "../../src/core/audit/metrics.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";

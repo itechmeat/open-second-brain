@@ -20,9 +20,9 @@
 import {
   listAttestationRecordFiles,
   readAttestationEntry,
-} from "../../core/brain/attestation/record.ts";
-import { attestationKeyPaths } from "../../core/brain/attestation/signing.ts";
-import { verifyAttestation } from "../../core/brain/attestation/verify.ts";
+} from "../../core/audit/attestation/record.ts";
+import { attestationKeyPaths } from "../../core/audit/attestation/signing.ts";
+import { verifyAttestation } from "../../core/audit/attestation/verify.ts";
 import { attestationIndexStamp } from "../../core/search/attestation-index-stamp.ts";
 import { unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";

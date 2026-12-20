@@ -1,5 +1,5 @@
 import { defaultConfigPath } from "../../../src/core/config.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,12 +11,12 @@ import {
   isCommitmentTier,
   readCommitmentTier,
   validateCommitmentTier,
-} from "../../../src/core/brain/commitment.ts";
-import { regenerateActive } from "../../../src/core/brain/active.ts";
+} from "../../../src/core/rules/commitment.ts";
+import { regenerateActive } from "../../../src/core/rules/active.ts";
 import { brainActivePath } from "../../../src/core/brain/paths.ts";
-import { parsePreference, writePreference } from "../../../src/core/brain/preference.ts";
-import { recordThesis, showThesis } from "../../../src/core/brain/health/thesis.ts";
-import { recordDecision, showDecision } from "../../../src/core/brain/decisions/record.ts";
+import { parsePreference, writePreference } from "../../../src/core/rules/preference.ts";
+import { recordThesis, showThesis } from "../../../src/core/brain/doctor/health/thesis.ts";
+import { recordDecision, showDecision } from "../../../src/core/commitments/decisions/record.ts";
 
 let vault: string;
 

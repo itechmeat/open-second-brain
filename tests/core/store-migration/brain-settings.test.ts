@@ -6,7 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { PERMISSIONS_DOCUMENT_SETTING } from "../../../src/core/brain/permissions/document.ts";
+import { PERMISSIONS_DOCUMENT_SETTING } from "../../../src/core/brain/policy/permissions/document.ts";
 import { brainConfigKnownKeys } from "../../../src/core/brain/policy/validate.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import {

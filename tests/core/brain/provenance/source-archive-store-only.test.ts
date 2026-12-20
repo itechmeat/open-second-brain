@@ -18,7 +18,7 @@ import {
   sourceArchiveCitingPages,
   sourceArchiveStats,
   verifySourceArchive,
-} from "../../../../src/core/brain/provenance/source-archive.ts";
+} from "../../../../src/core/sources/provenance/source-archive.ts";
 import { writeLanePage } from "../../../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv } from "../../lanes/fixtures/lane-env.ts";
 

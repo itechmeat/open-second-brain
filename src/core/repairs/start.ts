@@ -72,7 +72,7 @@ import {
 } from "./requirements.ts";
 import { runRepairs, type RunReport } from "./runner.ts";
 import { writeRepairSummary } from "./summary.ts";
-import { writeRuleSummary } from "../brain/rule-subject-summary.ts";
+import { writeRuleSummary } from "../rules/rule-subject-summary.ts";
 import type { RepairCost, RepairRule } from "./types.ts";
 
 /** The worker's flag on `o2b brain repair run`. */

@@ -23,7 +23,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { runDoctor } from "../../../../src/core/brain/doctor.ts";
+import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
 import { SECRETS_SYNC_EXPOSED_CODE } from "../../../../src/core/brain/doctor/secrets-sync-check.ts";
 import { loadOrCreateKey } from "../../../../src/core/brain/secrets/crypto.ts";
 import {
@@ -32,14 +32,14 @@ import {
   formatWrappedKeyfileExposure,
   secretsSyncExposure,
 } from "../../../../src/core/brain/secrets/sync-exposure.ts";
-import { generateAttestationKeypair } from "../../../../src/core/brain/attestation/signing.ts";
+import { generateAttestationKeypair } from "../../../../src/core/audit/attestation/signing.ts";
 import { secretsDir } from "../../../../src/core/brain/secrets/store.ts";
 import { fakeCredential } from "../../../helpers/fake-credentials.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.

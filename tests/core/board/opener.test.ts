@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { obsidianLink } from "../../../src/core/board/obsidian.ts";
-import { OPENER_DEADLINE_MS, openerProgram, openTarget } from "../../../src/core/board/opener.ts";
+import { OPENER_DEADLINE_MS, openerProgram, openTarget } from "../../../src/core/pages/opener.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 
 const roots: string[] = [];

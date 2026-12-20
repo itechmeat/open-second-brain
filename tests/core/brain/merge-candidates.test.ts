@@ -6,7 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * so the on-disk shape stays in lockstep with production output.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,9 +16,9 @@ import {
   findMergeCandidates,
   JACCARD_MERGE_SUGGEST_THRESHOLD,
   MERGE_SUGGESTION_LIMIT,
-} from "../../../src/core/brain/merge-candidates.ts";
-import { setMergedInto } from "../../../src/core/brain/page-meta/page-id.ts";
-import { parsePreference, writePreference } from "../../../src/core/brain/preference.ts";
+} from "../../../src/core/rules/merge-candidates.ts";
+import { setMergedInto } from "../../../src/core/brain/notes/page-meta/page-id.ts";
+import { parsePreference, writePreference } from "../../../src/core/rules/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 
 let vault: string;

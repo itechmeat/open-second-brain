@@ -10,8 +10,8 @@ import { describe, expect, test } from "bun:test";
 import {
   computeConfidence,
   type ConfidenceComputeResult,
-} from "../../src/core/brain/confidence.ts";
-import { DEFAULT_BRAIN_CONFIG } from "../../src/core/brain/policy.ts";
+} from "../../src/core/rules/confidence.ts";
+import { DEFAULT_BRAIN_CONFIG } from "../../src/core/brain/policy/config-exports.ts";
 
 const cfg = DEFAULT_BRAIN_CONFIG;
 const NOW = new Date("2026-05-15T00:00:00Z");

@@ -29,7 +29,7 @@ import { ORIGIN_REACH, ORIGIN_REACH_REASON } from "../brain/portability/origin-r
 import { listSearchOrigins } from "../brain/portability/origins.ts";
 import { isStoreRecordPath } from "./brain-store/constants.ts";
 import { storeIndexPath } from "./brain-store/location.ts";
-import { resolveSearchConfig } from "./index.ts";
+import { resolveSearchConfig } from "./search-config.ts";
 import { resolveIndexPath } from "./paths.ts";
 import { RETRIEVAL_DEGRADATION, buildRetrievalTrail, noteDegradation } from "./retrieval-trail.ts";
 import { search } from "./search.ts";

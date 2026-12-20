@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 import { IS_WINDOWS } from "../helpers/platform.ts";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { HYGIENE_AUDIT_DIR } from "../../src/core/brain/audit-dirs.ts";
 import { VERB_HELP } from "../../src/cli/brain/help-text.ts";
 import { runCli } from "../helpers/run-cli.ts";

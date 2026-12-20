@@ -21,7 +21,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * failing wholesale, on a condition unrelated to the data being carried.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,9 +31,9 @@ import {
   PreferenceParseError,
   collectExportRows,
   collectPreferenceRows,
-} from "../../../src/core/brain/export.ts";
+} from "../../../src/core/brain/portability/export.ts";
 import { brainDirs, preferencePath } from "../../../src/core/brain/paths.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import { restorePreferences } from "../../../src/core/brain/portability/preference-restore.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 

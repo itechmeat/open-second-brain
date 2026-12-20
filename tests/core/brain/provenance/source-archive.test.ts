@@ -38,8 +38,8 @@ import {
   sourceArchiveStats,
   sourceArchivesDir,
   verifySourceArchive,
-} from "../../../../src/core/brain/provenance/source-archive.ts";
-import { admitToIndex } from "../../../../src/core/vault-scope/index-admission.ts";
+} from "../../../../src/core/sources/provenance/source-archive.ts";
+import { admitToIndex } from "../../../../src/core/brain/policy/vault-scope/index-admission.ts";
 import { REDACTION_PLACEHOLDER, redactRawOutput } from "../../../../src/core/redactor.ts";
 import { createHash } from "node:crypto";
 

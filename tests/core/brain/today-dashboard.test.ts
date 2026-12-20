@@ -10,26 +10,26 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * day files (per `tests/core/brain/temporal/activity-timeline.test.ts`).
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { addObligation } from "../../../src/core/brain/obligations.ts";
-import { addPledge, fulfillPledge } from "../../../src/core/brain/pledges.ts";
+import { addObligation } from "../../../src/core/commitments/obligations.ts";
+import { addPledge, fulfillPledge } from "../../../src/core/commitments/pledges.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import {
   BOARD_NO_REMINDER_LINE,
   buildTodayDashboard,
-} from "../../../src/core/brain/today-dashboard.ts";
+} from "../../../src/core/brain/temporal/today-dashboard.ts";
 import { weeklyBoard } from "../../../src/core/brain/temporal/weekly-brief.ts";
 import * as boardRead from "../../../src/core/board/read.ts";
 import * as projection from "../../../src/core/board/projection.ts";
 import { raiseDueTriggers } from "../../../src/core/board/triggers.ts";
-import { readTriggers } from "../../../src/core/brain/triggers/store.ts";
+import { readTriggers } from "../../../src/core/commitments/triggers/store.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";

@@ -10,7 +10,7 @@ import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { discoverIdeas } from "../../../src/core/brain/idea-discovery.ts";
-import { buildMorningBrief } from "../../../src/core/brain/morning-brief.ts";
+import { buildMorningBrief } from "../../../src/core/brain/temporal/morning-brief.ts";
 import { buildProfileDoc } from "../../../src/core/brain/profile-doc.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { cmdBrainMorningBrief } from "../../../src/cli/brain/verbs/morning-brief.ts";

@@ -1,5 +1,5 @@
 import { defaultConfigPath } from "../core/config.ts";
-import { runBrainWatchdog } from "../core/brain/watchdog.ts";
+import { runBrainWatchdog } from "../core/upkeep/watchdog.ts";
 import { coerceBool, coerceInt, coerceStr } from "./coerce.ts";
 import type { ToolDefinition } from "./tool-contract.ts";
 

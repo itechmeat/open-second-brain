@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import {
   appendContinuityRecord,
   listContinuityRecords,
-} from "../../src/core/brain/continuity/store.ts";
+} from "../../src/core/audit/continuity/store.ts";
 import { switchDevice } from "../core/brain/fixtures/memory-twins.ts";
 import { recordRecallInjected } from "../../hooks/lib/injection-ledger.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

@@ -8,21 +8,21 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * declares no standing_query is byte-identical to today.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { attentionFlowsDir } from "../../../src/core/brain/paths.ts";
 import { writeFrontmatterAtomic } from "../../../src/core/vault.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import {
   evaluateAttentionFlow,
   listAttentionFlows,
-} from "../../../src/core/brain/attention-flows.ts";
+} from "../../../src/core/delivery/attention-flows.ts";
 
 let vault: string;
 let configHome: string;

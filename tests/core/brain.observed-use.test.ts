@@ -7,7 +7,7 @@ import {
   classifyObservedUse,
   emitObservedUse,
   observedReuseRates,
-} from "../../src/core/brain/observed-use.ts";
+} from "../../src/core/audit/observed-use.ts";
 
 let vault: string;
 

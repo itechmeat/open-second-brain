@@ -1,5 +1,5 @@
 /**
- * Tests for `src/core/brain/snapshot-diff.ts` and its renderer.
+ * Tests for `src/core/snapshots/snapshot-diff.ts` and its renderer.
  *
  * Fixture-driven: each test builds two on-disk Brain/ subtrees from
  * scratch (no real snapshot archive needed — the differ takes any
@@ -13,8 +13,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { diffBrainTrees } from "../../src/core/brain/snapshot-diff.ts";
-import { renderDiffJson, renderDiffMarkdown } from "../../src/core/brain/snapshot-diff-render.ts";
+import { diffBrainTrees } from "../../src/core/snapshots/snapshot-diff.ts";
+import {
+  renderDiffJson,
+  renderDiffMarkdown,
+} from "../../src/core/snapshots/snapshot-diff-render.ts";
 
 let scratch: string;
 

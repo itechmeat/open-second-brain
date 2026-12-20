@@ -11,7 +11,7 @@ import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { readLocal } from "../../../src/core/board/action-writes.ts";
 import { withBoardApplyReads } from "../../../src/core/board/board-candidates-operation.ts";
 import type { BoardCard } from "../../../src/core/board/fold-types.ts";
-import { dreamWorkOperation } from "../../../src/core/brain/dream-queue/operations.ts";
+import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { liveRequest, readsOf } from "./fixtures/dream.ts";
 import {

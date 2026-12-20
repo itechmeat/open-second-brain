@@ -13,13 +13,13 @@ import {
   synthesisCandidates,
   synthesisFindingsJson,
 } from "../../../core/brain/deep-synthesis.ts";
-import { createTriggers } from "../../../core/brain/triggers/store.ts";
-import { resolveSearchConfig, SearchError } from "../../../core/search/index.ts";
+import { createTriggers } from "../../../core/commitments/triggers/store.ts";
+import { resolveSearchConfig, SearchError } from "../../../core/search/search-config.ts";
 import { fail, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 import { reindexStartInput } from "../../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 export async function cmdBrainDeepSynthesis(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {

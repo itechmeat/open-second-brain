@@ -15,14 +15,14 @@
  */
 
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { upsertEntity } from "../../src/core/brain/entities/registry.ts";
+import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
 import {
   intakeExtraction,
   type IntakeOptions,
-} from "../../src/core/brain/intake/extract-intake.ts";
+} from "../../src/core/sources/intake/extract-intake.ts";
 import {
   MARKDOWN_NEUTRALIZE_MODE_ENV,
   neutralizeMarkdown,
@@ -34,7 +34,7 @@ import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { AGENT, REGION } from "./lane-private-partition-reach-writes-fixture.ts";
 import { rawRecords } from "./lane-reach-residuals-owed-fixture.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
-import { MARKDOWN_MARKER_GRAMMAR } from "../../src/core/brain/inline.ts";
+import { MARKDOWN_MARKER_GRAMMAR } from "../../src/core/brain/notes/inline.ts";
 
 const NOW = new Date("2026-11-20T10:00:00Z");
 const RAW = "# Zqneutral";

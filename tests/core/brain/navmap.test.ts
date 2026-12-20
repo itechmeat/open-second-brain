@@ -8,9 +8,9 @@ import {
   deriveNavmap,
   renderNavmap,
   type Navmap,
-} from "../../../src/core/brain/navmap.ts";
+} from "../../../src/core/delivery/navmap.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let vault: string;
 

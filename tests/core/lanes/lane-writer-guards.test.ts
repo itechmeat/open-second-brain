@@ -6,17 +6,17 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * guard, and a writer whose records belong together writes them as one
  * operation in one partition.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { addPledge, listPledges } from "../../../src/core/brain/pledges.ts";
+import { addPledge, listPledges } from "../../../src/core/commitments/pledges.ts";
 import {
   listPendingLane,
   rejectPendingLane,
   stageForReview,
-} from "../../../src/core/brain/pending/pending-lanes.ts";
+} from "../../../src/core/brain/notes/pending/pending-lanes.ts";
 import { rejectPending, stagePendingSignal } from "../../../src/core/brain/pending.ts";
 import { readSignals } from "../../../src/core/store/read/signals.ts";
 import {
@@ -26,16 +26,16 @@ import {
   writeLaneText,
 } from "../../../src/core/store/lane-pages.ts";
 import { archivePage } from "../../../src/core/brain/recompile.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import { PROFILE_STORE_NAME, writeProfileDoc } from "../../../src/core/brain/profile-doc.ts";
-import { confirmTension, persistTension } from "../../../src/core/brain/tensions.ts";
+import { confirmTension, persistTension } from "../../../src/core/claims/tensions.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import {
   listProceduralMemory,
   reconcileProceduralMemory,
-} from "../../../src/core/brain/procedural-memory.ts";
+} from "../../../src/core/surface/procedural-memory.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/graph/visibility.ts";
-import { intakePledges } from "../../../src/core/brain/pledge-intake.ts";
+import { intakePledges } from "../../../src/core/commitments/pledge-intake.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../../src/core/migration-gate.ts";
 import { LANE_MODES, makeLaneEnv, type LaneEnv } from "./fixtures/lane-env.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";

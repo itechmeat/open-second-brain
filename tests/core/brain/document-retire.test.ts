@@ -19,7 +19,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * re-records the entry without the marker.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -34,13 +34,13 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import { planBatches } from "../../../src/core/brain/ingest/batch-plan.ts";
+import { planBatches } from "../../../src/core/sources/ingest/batch-plan.ts";
 import {
   classifyPaths,
   readManifest,
   updateManifest,
-} from "../../../src/core/brain/ingest/content-manifest.ts";
-import { listContinuityRecords } from "../../../src/core/brain/continuity/store.ts";
+} from "../../../src/core/sources/ingest/content-manifest.ts";
+import { listContinuityRecords } from "../../../src/core/audit/continuity/store.ts";
 import {
   RETIRE_BASENAME_COLLISION_REFUSAL,
   retireDocumentCopies,

@@ -44,12 +44,12 @@ import {
   type BoardActionRequest,
 } from "../../../core/board/actions.ts";
 import { CAPTURE_MANUAL } from "../../../core/board/capture.ts";
-import { boardPages } from "../../../core/board/html-state.ts";
+import { boardPages } from "../../../core/pages/html-state.ts";
 import { COLUMN_WAITING, REFUSAL_LOCAL_ONLY } from "../../../core/board/constants.ts";
 import { exportSlice, type ExportFormat } from "../../../core/board/export.ts";
 import { resolveBoardProject } from "../../../core/board/project-resolver.ts";
 import { BOARD_FENCE_ORIGIN } from "../../../core/board/render-text.ts";
-import { fenceUntrustedContent } from "../../../core/brain/untrusted-source.ts";
+import { fenceUntrustedContent } from "../../../core/brain/policy/untrusted-source.ts";
 import { privateWithheld } from "../../../core/store/caller-reach.ts";
 import {
   EGRESS_OUTCOME,

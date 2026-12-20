@@ -31,15 +31,15 @@ import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import {
   GAP_RECALL_MAX_ROWS,
   gapScopedRecallRetriever,
-} from "../src/core/brain/gaps/gap-recall.ts";
-import { autoCloseRecalledGaps, promoteGapsToTasks } from "../src/core/brain/gaps/gap-loop.ts";
-import { defaultConfigSnapshotGate } from "../src/core/brain/snapshot-gate.ts";
+} from "../src/core/search/gaps/gap-recall.ts";
+import { autoCloseRecalledGaps, promoteGapsToTasks } from "../src/core/search/gaps/gap-loop.ts";
+import { defaultConfigSnapshotGate } from "../src/core/snapshots/snapshot-gate.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { reindexStartInput, resolveHookTarget } from "./lib/hook-vault.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
 
 /**
  * The vault this run resolved, remembered for the failure path.

@@ -20,14 +20,14 @@ import {
   listPendingSkillProposals,
   recordSkillRewriteGrade,
   stageScoredRewriteProposal,
-} from "../../src/core/brain/skill-proposals.ts";
-import { appendContinuityRecord } from "../../src/core/brain/continuity/store.ts";
+} from "../../src/core/surface/skill-proposals.ts";
+import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import {
   buildSkillRewriteSpec,
   skillRewriteSpecHash,
   SKILL_REWRITE_VERDICT,
-} from "../../src/core/brain/skill-rewrite-spec.ts";
-import { parseSkillBenchmarkTasks } from "../../src/core/brain/skill-rewrite-tasks.ts";
+} from "../../src/core/surface/skill-rewrite-spec.ts";
+import { parseSkillBenchmarkTasks } from "../../src/core/surface/skill-rewrite-tasks.ts";
 import { skillBenchmarkSpecPath, skillBenchmarkTasksPath } from "../../src/core/brain/paths.ts";
 import { PROCEDURE_TOOLS } from "../../src/mcp/brain/procedure-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";

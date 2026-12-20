@@ -20,7 +20,7 @@ import {
   PERMISSIONS_DOCUMENT_REL,
   PERMISSIONS_SCHEMA_VERSION,
   PermissionsDocumentError,
-} from "../../../../src/core/brain/permissions/document.ts";
+} from "../../../../src/core/brain/policy/permissions/document.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 
 let vault: string;

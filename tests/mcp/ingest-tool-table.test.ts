@@ -14,8 +14,8 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { hashBytes } from "../../src/core/brain/ingest/content-manifest.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { hashBytes } from "../../src/core/sources/ingest/content-manifest.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { MCPServer } from "../../src/mcp/server.ts";

@@ -6,13 +6,13 @@
  * two reports read their subjects the same way.
  */
 
-import { listContextPackOutcomes } from "../core/brain/context-pack-outcome.ts";
-import { normalizeEntityName } from "../core/brain/entities/canonical.ts";
-import { buildEntityIndex } from "../core/brain/entities/index-builder.ts";
-import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../core/brain/entities/status-scope.ts";
-import { preferencePresence } from "../core/brain/preference.ts";
-import { joinSkillInvocationsToOffers } from "../core/brain/skill-usage.ts";
-import { showTension } from "../core/brain/tensions.ts";
+import { listContextPackOutcomes } from "../core/delivery/context-pack-outcome.ts";
+import { normalizeEntityName } from "../core/claims/entities/canonical.ts";
+import { buildEntityIndex } from "../core/claims/entities/index-builder.ts";
+import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../core/claims/entities/status-scope.ts";
+import { preferencePresence } from "../core/rules/preference.ts";
+import { joinSkillInvocationsToOffers } from "../core/surface/skill-usage.ts";
+import { showTension } from "../core/claims/tensions.ts";
 import type { ReportReads } from "../core/decision-model/reports/index.ts";
 
 export const REPORT_READS: ReportReads = {

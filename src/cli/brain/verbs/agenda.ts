@@ -12,7 +12,7 @@ import {
   synthesizeAgenda,
   type AgendaEventInput,
   type AgendaSnapshot,
-} from "../../../core/brain/agenda.ts";
+} from "../../../core/commitments/agenda.ts";
 import { fail, normalizeFlagString, ok, okJson, parse } from "../helpers.ts";
 
 const USAGE =

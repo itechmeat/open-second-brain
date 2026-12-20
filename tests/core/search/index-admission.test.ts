@@ -1,7 +1,7 @@
 import { test, expect } from "bun:test";
 import { join } from "node:path";
 
-import { admitToIndex } from "../../../src/core/vault-scope/index-admission.ts";
+import { admitToIndex } from "../../../src/core/brain/policy/vault-scope/index-admission.ts";
 import { walkVault } from "../../../src/core/search/walker.ts";
 import { createTempVault, writeMd, makeConfig } from "../../helpers/search-fixtures.ts";
 

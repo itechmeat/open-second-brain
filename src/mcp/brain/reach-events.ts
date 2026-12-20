@@ -13,7 +13,7 @@
 
 import { posix } from "node:path";
 
-import { memoryPageExists } from "../../core/brain/memory-pages.ts";
+import { memoryPageExists } from "../../core/rules/memory-pages.ts";
 import { memoryFromStore, storeMemoryRel } from "../../core/store/read/memory-ids.ts";
 
 import { readerRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
@@ -32,7 +32,7 @@ import {
   deliveryOriginLabel,
   pageOriginForDelivery,
   storedTextTreatment,
-} from "../../core/brain/provenance/page-origin.ts";
+} from "../../core/sources/provenance/page-origin.ts";
 import { shapeStoredTextForDelivery } from "../../core/brain/delivery-shaping.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../core/graph/transport-reach.ts";
 import type { TemporalEvent } from "../../core/brain/temporal/types.ts";

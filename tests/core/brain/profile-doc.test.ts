@@ -5,7 +5,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * shell wrappers can detect a Brain root without MCP.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   existsSync,
@@ -26,7 +26,7 @@ import {
   PROFILE_DOC_REL,
   writeProfileDoc,
 } from "../../../src/core/brain/profile-doc.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 
 let vault: string;
 const NOW = new Date("2026-06-03T10:00:00Z");

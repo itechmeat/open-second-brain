@@ -3,7 +3,7 @@
  * (one-command recovery, t_50794f57, task C3).
  *
  * A dead letter is the durable record of a multi-artifact write that
- * failed part way (`src/core/brain/dead-letter.ts`). Until now it was a
+ * failed part way (`src/core/rules/dead-letter.ts`). Until now it was a
  * fact without an exit: the file sat in
  * `<vault>/.open-second-brain/dead-letters/` and every reader worked out
  * alone what to do. This verb is the exit. `list` (the default) renders
@@ -43,7 +43,7 @@
  */
 
 import { defaultConfigPath } from "../../../core/config.ts";
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { existsSync } from "node:fs";
 
 import {
@@ -52,7 +52,7 @@ import {
   deadLetterPath,
   listDeadLetters,
   readDeadLetter,
-} from "../../../core/brain/dead-letter.ts";
+} from "../../../core/rules/dead-letter.ts";
 import {
   DEAD_LETTER_ITEM_VERDICT,
   type DeadLetterRecoveryItemVerdict,
@@ -60,7 +60,7 @@ import {
   applyRecovery,
   classifyDeadLetter,
   planRecovery,
-} from "../../../core/brain/dead-letter-recovery.ts";
+} from "../../../core/upkeep/dead-letter-recovery.ts";
 import { VaultFrozenError } from "../../../core/brain/freeze-marker.ts";
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
 import {

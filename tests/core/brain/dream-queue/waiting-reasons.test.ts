@@ -15,24 +15,20 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { dreamQueueCheck } from "../../../../src/core/brain/doctor/dream-queue-check.ts";
 import type { DoctorFindings } from "../../../../src/core/brain/doctor/check.ts";
-import {
-  queueStatusAt,
-  releaseWork,
-  takeWork,
-} from "../../../../src/core/brain/dream-queue/queue.ts";
-import { RELEASE_COST_GATE } from "../../../../src/core/brain/dream-queue/decision-executor.ts";
+import { queueStatusAt, releaseWork, takeWork } from "../../../../src/core/dream/queue/queue.ts";
+import { RELEASE_COST_GATE } from "../../../../src/core/dream/queue/decision-executor.ts";
 import {
   describeQueueStatus,
   waitingByOperation,
-} from "../../../../src/core/brain/dream-queue/status-view.ts";
-import { dayCompletion, readQueueFacts } from "../../../../src/core/brain/dream-trigger/outcome.ts";
-import { resolveDreamAgentConfig } from "../../../../src/core/brain/dream-queue/agent-config.ts";
-import { recordDreamAgentVerification } from "../../../../src/core/brain/dream-queue/agent-verified.ts";
+} from "../../../../src/core/dream/queue/status-view.ts";
+import { dayCompletion, readQueueFacts } from "../../../../src/core/dream/trigger/outcome.ts";
+import { resolveDreamAgentConfig } from "../../../../src/core/dream/queue/agent-config.ts";
+import { recordDreamAgentVerification } from "../../../../src/core/dream/queue/agent-verified.ts";
 import { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { ask } from "../../topics/fixtures/closed-run.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 
 let f: ClosedFixture;
 

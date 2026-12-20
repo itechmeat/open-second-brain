@@ -31,7 +31,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *      maintenance from an empty file.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,12 +41,12 @@ import {
   computeBrainStatus,
   computeMaintenanceOverdueFlag,
   MAINTENANCE_DEBT_STATUS,
-} from "../../../src/core/brain/status.ts";
+} from "../../../src/core/delivery/status.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { dream } from "../../helpers/dream.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import { writeSignal } from "../../../src/core/brain/signal.ts";
+import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/brain/types.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";

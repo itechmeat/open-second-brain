@@ -10,7 +10,7 @@ import {
   takeStopAdvisories,
   writeStopAdvisoryHandover,
 } from "../../hooks/lib/stop-advisory-handover.ts";
-import { stateRootDir } from "../../src/core/platform-dirs.ts";
+import { stateRootDir } from "../../src/core/runtime/platform-dirs.ts";
 
 afterEach(() => rmSync(stopAdvisoryHandoverDir(), { recursive: true, force: true }));
 

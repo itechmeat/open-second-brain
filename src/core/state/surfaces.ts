@@ -498,7 +498,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
     reason:
       "Per-path content digests deciding what an ingest run treats as new, modified, unchanged " +
       "or missing. Deleting it makes the next run re-ingest everything it can still see.",
-    sources: ["src/core/brain/ingest/content-manifest.ts"],
+    sources: ["src/core/sources/ingest/content-manifest.ts"],
   },
   {
     id: STATE_SURFACE_ID.ingestCheckpoints,
@@ -512,7 +512,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
     reason:
       "One resume point per ingest plan, so an interrupted batch continues rather than restarts. " +
       "`O2B_INGEST_NO_CHECKPOINT` suppresses writing them; it does not move them.",
-    sources: ["src/core/brain/ingest/checkpoint.ts", "src/core/brain/checkpoint-store.ts"],
+    sources: ["src/core/sources/ingest/checkpoint.ts", "src/core/brain/checkpoint-store.ts"],
   },
   {
     id: STATE_SURFACE_ID.sessionImportCheckpoints,
@@ -548,9 +548,9 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "scratch: a signature made in the past cannot be recomputed, so deleting the file " +
       "discards that point in history forever - the store it described is untouched.",
     sources: [
-      "src/core/brain/attestation/record.ts",
-      "src/core/brain/attestation/digest.ts",
-      "src/core/brain/attestation/store-facts.ts",
+      "src/core/audit/attestation/record.ts",
+      "src/core/audit/attestation/digest.ts",
+      "src/core/audit/attestation/store-facts.ts",
     ],
   },
   {
@@ -569,7 +569,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "it leaves every past attestation unverifiable, and rotation never re-signs old " +
       "records.",
     sources: [
-      "src/core/brain/attestation/signing.ts",
+      "src/core/audit/attestation/signing.ts",
       "src/core/brain/secrets/attestation-paths.ts",
     ],
   },
@@ -588,7 +588,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "nothing in this tool removes it: it is the only evidence that a partial write happened " +
       "once the response carrying the error is gone, so a sweep would delete exactly what an " +
       "operator has not read yet. Deleting one is a deliberate act after the payload is re-run.",
-    sources: ["src/core/brain/dead-letter.ts"],
+    sources: ["src/core/rules/dead-letter.ts"],
   },
   {
     id: STATE_SURFACE_ID.sessionImportLedger,
@@ -621,7 +621,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "mined zero-yield session instead of re-offering it to the model on every re-scan. " +
       "Deleting it reports no gap and loses nothing the vault holds; it only re-opens every " +
       "barren session, paying the full model spend again on the next scan.",
-    sources: ["src/core/brain/session-mining-ledger.ts"],
+    sources: ["src/core/rules/session-mining-ledger.ts"],
   },
   {
     id: STATE_SURFACE_ID.sessionMiningSurveys,
@@ -637,7 +637,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "answered yet, so a barren commit that relays no hash tombstones only the turns a model was " +
       "shown. Deleting it loses nothing the vault holds; the next barren commit of a pending " +
       "session records no tombstone until the session is planned again.",
-    sources: ["src/core/brain/session-mining-surveys.ts"],
+    sources: ["src/core/rules/session-mining-surveys.ts"],
   },
   {
     id: STATE_SURFACE_ID.installManifest,
@@ -667,7 +667,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "The managed instruction fences `o2b brain protect` owns, per target. Same shape as the " +
       "install manifest and the same cost: without it `brain unprotect` cannot tell a fence it " +
       "wrote from one an operator typed.",
-    sources: ["src/core/brain/protect.ts"],
+    sources: ["src/core/brain/policy/protect.ts"],
   },
   {
     id: STATE_SURFACE_ID.bootstrapReceipt,
@@ -697,7 +697,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
     reason:
       "A second SQLite file holding the lease that keeps two maintenance runs off the same vault. " +
       "Deleting it while a run is live removes that guarantee for the length of that run.",
-    sources: ["src/core/brain/maintenance/lease.ts"],
+    sources: ["src/core/upkeep/maintenance/lease.ts"],
   },
   {
     id: STATE_SURFACE_ID.maintenanceJournal,
@@ -712,7 +712,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
     reason:
       "The last few hundred maintenance verdicts, capped and rolled. It is the only record of " +
       "why a lane skipped, so deleting it costs the explanation rather than the work.",
-    sources: ["src/core/brain/maintenance/journal.ts"],
+    sources: ["src/core/upkeep/maintenance/journal.ts"],
   },
   {
     id: STATE_SURFACE_ID.hookAudit,
@@ -809,7 +809,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "Where a watchdog record lands when its configured audit directory refuses the write. It " +
       "exists precisely so a failed audit is still audited; its presence is a signal that the " +
       "primary location could not be written.",
-    sources: ["src/core/brain/watchdog.ts", "src/core/brain/attestation/store-facts.ts"],
+    sources: ["src/core/upkeep/watchdog.ts", "src/core/audit/attestation/store-facts.ts"],
   },
   {
     id: STATE_SURFACE_ID.injectFailopenCache,
@@ -824,7 +824,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "The last body each session-start injection successfully rendered, replayed when a live " +
       "render fails. It is a copy of injected vault text, so it holds memory content even " +
       "though nothing is lost by deleting it.",
-    sources: ["src/core/brain/inject-failopen.ts"],
+    sources: ["src/core/delivery/inject-failopen.ts"],
   },
   {
     id: STATE_SURFACE_ID.aiderContext,
@@ -868,7 +868,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "One JSONL file per month per device (`<month>.<device-id>.jsonl`) recording session " +
       "handovers, so a new session can pick up what the previous one left unfinished and two " +
       "machines never write one file. Nothing recomputes a handover that was never written.",
-    sources: ["src/core/brain/continuity/store.ts"],
+    sources: ["src/core/audit/continuity/store.ts"],
   },
   {
     id: STATE_SURFACE_ID.dreamRuns,
@@ -962,7 +962,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "Per-device JSONL shards recording every change to a decision, beside the truth ledger " +
       "they belong to. The device id names this machine's shard, and the resolver refuses " +
       "rather than falling back when it cannot be read.",
-    sources: ["src/core/brain/decisions/receipts.ts"],
+    sources: ["src/core/commitments/decisions/receipts.ts"],
   },
   {
     id: STATE_SURFACE_ID.lineageLedger,
@@ -980,7 +980,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "gaps rather than closing them. The name above is the shard with the EMPTY device id; " +
       "a machine with a device id writes `session-lineage.<device-id>.jsonl` beside it, one " +
       "hash chain per file, and a reader merges every shard it finds.",
-    sources: ["src/core/brain/lineage/ledger.ts"],
+    sources: ["src/core/audit/lineage/ledger.ts"],
   },
   {
     id: STATE_SURFACE_ID.freezeMarker,
@@ -1042,7 +1042,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "Pre-rendered context packs keyed by root and agent scope. Inside the Markdown tree and " +
       "still derived: deleting it costs one recomputation, and every byte in it came from the " +
       "vault it sits in.",
-    sources: ["src/core/brain/anticipatory-cache.ts", "src/core/brain/anticipatory-prune.ts"],
+    sources: ["src/core/delivery/anticipatory-cache.ts", "src/core/delivery/anticipatory-prune.ts"],
   },
   {
     id: STATE_SURFACE_ID.exactState,
@@ -1172,7 +1172,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "Archives of the Markdown tree taken before a destructive pass, and the only thing a " +
       "rollback restores from. They ARE vault content, copied: deleting them removes the " +
       "recovery point, not the current vault.",
-    sources: ["src/core/state/machine-state-paths.ts", "src/core/brain/snapshot.ts"],
+    sources: ["src/core/state/machine-state-paths.ts", "src/core/snapshots/snapshot.ts"],
   },
   {
     id: STATE_SURFACE_ID.mcpArtifacts,
@@ -1202,7 +1202,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "One append-only JSONL per instrumented surface per device " +
       "(`<surface>.<device-id>.jsonl`), timestamped per run and merged across devices at read. " +
       "They are observations of runs that already finished, so nothing regenerates them.",
-    sources: ["src/core/brain/metrics.ts"],
+    sources: ["src/core/audit/metrics.ts"],
   },
   {
     id: STATE_SURFACE_ID.skillAcceptJournal,
@@ -1365,7 +1365,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "The device id names THIS machine's shard; the reader merges every shard it finds. It is " +
       "the only queryable record of why a write was refused, so nothing regenerates a row that " +
       "was never appended.",
-    sources: ["src/core/brain/permissions/ledger.ts"],
+    sources: ["src/core/brain/policy/permissions/ledger.ts"],
   },
   {
     id: STATE_SURFACE_ID.sourceArchives,
@@ -1382,7 +1382,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "destroys the ability to re-verify the page against its source - the current vault content " +
       "is untouched, which is exactly what separates it from a rebuildable derived store, and " +
       "there is no TTL to bring it back.",
-    sources: ["src/core/brain/provenance/source-archive.ts"],
+    sources: ["src/core/sources/provenance/source-archive.ts"],
   },
   {
     // K5 append-only placement: this row joins at the end of the
@@ -1423,7 +1423,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "Nothing rebuilds it: deleting it lifts every approval and refusal at once - the " +
       "fail-closed direction, since a lifted approval blocks a lesson rather than promoting it.",
     sources: [
-      "src/core/brain/lessons-promotion.ts",
+      "src/core/rules/lessons-promotion.ts",
       "src/core/brain/doctor/lessons-block-check.ts",
     ],
   },
@@ -1444,9 +1444,9 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "they gated on. Operator-authored content in the same sense the skills tree is - the " +
       "vault is the primary home so the receipt travels with the skills it gates.",
     sources: [
-      "src/core/brain/skill-rewrite-tasks.ts",
-      "src/core/brain/skill-rewrite.ts",
-      "src/core/brain/skill-proposals.ts",
+      "src/core/surface/skill-rewrite-tasks.ts",
+      "src/core/surface/skill-rewrite.ts",
+      "src/core/surface/skill-proposals.ts",
       "src/core/brain/paths.ts",
       "src/core/paths/skill-benchmark-path.ts",
     ],
@@ -1488,7 +1488,7 @@ export const STATE_SURFACE_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new M
       "marker of that copy there. The surfaces themselves are the rows above",
   ],
   [
-    "src/core/doctor-selftest.ts",
+    "src/core/install/doctor-selftest.ts",
     "the doctor self-test drives a THROWAWAY store end to end: it pins its database inside the " +
       "temp vault it creates and always removes, so the derived-store name resolves against " +
       "scratch storage only and the operator's store is never opened by it",
@@ -1519,7 +1519,7 @@ export const STATE_SURFACE_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new M
       "declines to read a directory creates nothing in it",
   ],
   [
-    "src/core/vault-scope/defaults.ts",
+    "src/core/brain/policy/vault-scope/defaults.ts",
     "same shape as the discovery skip list: the directory is a member of " +
       "`DEFAULT_VAULT_IGNORE_PATHS`, so the vault walker never indexes derived state as though " +
       "it were a note. It builds no path and writes nothing anywhere",
@@ -1531,7 +1531,7 @@ export const STATE_SURFACE_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new M
       "not a surface this module owns",
   ],
   [
-    "src/core/brain/storage/usage.ts",
+    "src/core/upkeep/storage/usage.ts",
     "the capacity meter: it joins the store directory to MEASURE the store and the state beside " +
       "it (the derived_store and derived_store_dir surfaces of the storage census), never to " +
       "write one. It is the meter every row in this catalogue is charged by, and it creates " +

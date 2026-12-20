@@ -3,10 +3,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { parseBrainYaml } from "../../src/core/brain/yaml-parse.ts";
-import { BrainConfigError, validateBrainConfig } from "../../src/core/brain/policy.ts";
+import {
+  BrainConfigError,
+  validateBrainConfig,
+} from "../../src/core/brain/policy/config-exports.ts";
 import { setPrimaryAgent } from "../../src/core/brain/set-primary.ts";
 
 let vault: string;

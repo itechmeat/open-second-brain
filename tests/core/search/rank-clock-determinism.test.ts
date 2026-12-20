@@ -43,7 +43,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { utimesSync } from "node:fs";
 import { join } from "node:path";
 
-import { indexVault, search } from "../../../src/core/search/index.ts";
+import { indexVault, search } from "../../../src/core/search/search-config.ts";
 import { assembleRankedResults } from "../../../src/core/search/pipeline/assemble.ts";
 import { collectCandidateSignals } from "../../../src/core/search/pipeline/candidate-signals.ts";
 import { Store } from "../../../src/core/search/store.ts";

@@ -158,7 +158,7 @@ import { dirname, join, posix } from "node:path";
 
 import { isFileAlreadyExists, renameWithRetry } from "../../fs-atomic.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
-import { pathCovers } from "../../vault-scope/defaults.ts";
+import { pathCovers } from "../policy/vault-scope/defaults.ts";
 import { assertExpectedCount } from "../count-guard.ts";
 import {
   DERIVATION_SCAN_SCOPE,
@@ -166,7 +166,10 @@ import {
   type TraceNoteDerivations,
 } from "./destructive-effects.ts";
 import { BRAIN_LOG_REL, BRAIN_ROOT_REL } from "../path-constants.ts";
-import { classifyRecoverability, type RecoverabilityVerdict } from "../gates/recoverability.ts";
+import {
+  classifyRecoverability,
+  type RecoverabilityVerdict,
+} from "../../rules/gates/recoverability.ts";
 import { retargetWikilinks, type WikilinkRetarget } from "./wikilink-retarget.ts";
 import { minimalSpellingFor } from "./minimal-spelling.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";

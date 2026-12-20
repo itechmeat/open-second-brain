@@ -15,12 +15,12 @@
  * consumption over that list. Clock resolved at the CLI boundary.
  */
 
-import { processDirsEnv } from "../../../core/platform-dirs.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import {
   applyMarkerWritebacks,
   MarkerWritebackGuardrailError,
   type MarkerWritebackEntry,
-} from "../../../core/brain/marker-writeback.ts";
+} from "../../../core/brain/notes/marker-writeback.ts";
 import {
   buildNoteWalkRules,
   resolveNoteRoots,

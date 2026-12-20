@@ -11,7 +11,7 @@ import {
   claimDreamOwner,
   claimSettled,
   readDreamOwner,
-} from "../../../../src/core/brain/dream-owner/owner.ts";
+} from "../../../../src/core/dream/owner/owner.ts";
 import {
   answerWork,
   applyAccepted,
@@ -27,8 +27,8 @@ import {
   takeWork,
   type DreamQueue,
   type ProduceSpec,
-} from "../../../../src/core/brain/dream-queue/queue.ts";
-import { registerDreamWorkOperation } from "../../../../src/core/brain/dream-queue/operations.ts";
+} from "../../../../src/core/dream/queue/queue.ts";
+import { registerDreamWorkOperation } from "../../../../src/core/dream/queue/operations.ts";
 import * as streamRead from "../../../../src/core/store/read/stream-read.ts";
 import * as appender from "../../../../src/core/store/appender.ts";
 import * as processLock from "../../../../src/core/store/process-lock.ts";

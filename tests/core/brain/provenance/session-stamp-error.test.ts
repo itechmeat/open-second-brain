@@ -17,7 +17,7 @@
  * its own, and the accounting, not the stamp, is what is under test.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,9 +26,9 @@ import { join, resolve } from "node:path";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../../src/core/brain/config-template.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 
-const CONTENT_CLASS_MODULE = "../../../../src/core/brain/provenance/content-class.ts";
+const CONTENT_CLASS_MODULE = "../../../../src/core/sources/provenance/content-class.ts";
 const IMPORT_MODULE = "../../../../src/core/brain/sessions/import.ts";
 const CLAUDE = resolve("tests/fixtures/sessions/claude-minimal.jsonl");
 

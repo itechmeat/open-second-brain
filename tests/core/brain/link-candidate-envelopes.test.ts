@@ -20,24 +20,27 @@
  *      rather than being walked from a vault inside the planner.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { diarize } from "../../../src/core/brain/diarization.ts";
-import { planDesignNote } from "../../../src/core/brain/design-note.ts";
-import { upsertEntity } from "../../../src/core/brain/entities/registry.ts";
+import { planDesignNote } from "../../../src/core/claims/design-note.ts";
+import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import { NEEDS_LLM_STEP_KEYS } from "../../../src/core/brain/llm-step.ts";
 import {
   buildLinkCandidateManifest,
   linkCandidateSchemaHint,
   type LinkCandidateManifest,
 } from "../../../src/core/brain/notes/link-candidates.ts";
-import { planRollupLadder } from "../../../src/core/brain/rollup-ladder.ts";
+import { planRollupLadder } from "../../../src/core/dream/rollup-ladder.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
-import { findSimilarDecisions, listDecisions } from "../../../src/core/brain/decisions/record.ts";
-import type { DesignNoteReads } from "../../../src/core/brain/design-note.ts";
+import {
+  findSimilarDecisions,
+  listDecisions,
+} from "../../../src/core/commitments/decisions/record.ts";
+import type { DesignNoteReads } from "../../../src/core/claims/design-note.ts";
 
 // The decision and link-candidate reads the planning command supplies (`DesignNoteReads`).
 const DESIGN_NOTE_READS: DesignNoteReads = {
@@ -57,9 +60,9 @@ const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 
 /** The three envelope lanes whose artifact carries no wikilink. */
 const NON_NOTE_LANES: ReadonlyArray<string> = Object.freeze([
-  "src/core/brain/skill-page-drafts.ts",
-  "src/core/brain/extract-signals.ts",
-  "src/core/brain/write-session/types.ts",
+  "src/core/surface/skill-page-drafts.ts",
+  "src/core/rules/extract-signals.ts",
+  "src/core/brain/notes/write-session/types.ts",
 ]);
 
 let vault: string;

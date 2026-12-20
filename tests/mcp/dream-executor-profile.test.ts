@@ -9,15 +9,15 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { DREAM_RUN_ENV, DREAM_TOKEN_ENV } from "../../src/core/brain/dream-queue/dream-session.ts";
-import { produceWork, type ProduceSpec } from "../../src/core/brain/dream-queue/queue.ts";
-import { readDreamOwner } from "../../src/core/brain/dream-owner/owner.ts";
+import { DREAM_RUN_ENV, DREAM_TOKEN_ENV } from "../../src/core/dream/queue/dream-session.ts";
+import { produceWork, type ProduceSpec } from "../../src/core/dream/queue/queue.ts";
+import { readDreamOwner } from "../../src/core/dream/owner/owner.ts";
 import {
   createDreamRun,
   dreamRunsDir,
   readDreamRun,
   readDreamRunCalls,
-} from "../../src/core/brain/dream-queue/run-record.ts";
+} from "../../src/core/dream/queue/run-record.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { INSTALL_TOOL_PROFILE_NAMES } from "../../src/core/brain/policy/blocks/install.ts";
 import {

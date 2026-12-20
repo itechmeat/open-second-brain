@@ -7,7 +7,7 @@
  */
 
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
-import { BrainSnapshotError } from "../../../src/core/brain/snapshot.ts";
+import { BrainSnapshotError } from "../../../src/core/snapshots/snapshot.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import {
@@ -31,7 +31,7 @@ import {
   removePledge,
   showPledge,
   PledgeError,
-} from "../../../src/core/brain/pledges.ts";
+} from "../../../src/core/commitments/pledges.ts";
 import { formatFrontmatter, parseFrontmatter } from "../../../src/core/vault.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/graph/visibility.ts";
 import { acquireLockSync, LOCK_WAIT_BUDGET_ENV } from "../../../src/core/brain/sync-lockfile.ts";
@@ -552,7 +552,7 @@ test("removePledge names the absent pledge when the page vanishes under the lock
   writeFileSync(
     child,
     [
-      `import { removePledge } from ${JSON.stringify(join(import.meta.dir, "../../../src/core/brain/pledges.ts"))};`,
+      `import { removePledge } from ${JSON.stringify(join(import.meta.dir, "../../../src/core/commitments/pledges.ts"))};`,
       "const [vault, slug] = process.argv.slice(2);",
       "try {",
       "  removePledge(vault, { slug });",

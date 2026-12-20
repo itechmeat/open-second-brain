@@ -10,7 +10,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * are driven directly on temp vaults.
  */
 
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -47,9 +47,9 @@ import {
   parsePreference,
   writePreference,
   type WritePreferenceInput,
-} from "../../../../src/core/brain/preference.ts";
-import { queryByPreference } from "../../../../src/core/brain/query.ts";
-import { listSnapshots } from "../../../../src/core/brain/snapshot.ts";
+} from "../../../../src/core/rules/preference.ts";
+import { queryByPreference } from "../../../../src/core/search/query.ts";
+import { listSnapshots } from "../../../../src/core/snapshots/snapshot.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../../../src/core/brain/types.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import { SHORT_NAME_SPELLINGS } from "../../../../src/core/short-name.ts";

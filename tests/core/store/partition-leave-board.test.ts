@@ -7,13 +7,13 @@
  * 5).
  */
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { publishBoardHtml, refreshBoardHtml } from "../../../src/core/board/html-state.ts";
+import { publishBoardHtml, refreshBoardHtml } from "../../../src/core/pages/html-state.ts";
 import { boardHeld, boardStillHeld } from "../../../src/core/board/read.ts";
 import {
   recordSessionTranscriptPath,

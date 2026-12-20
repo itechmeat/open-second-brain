@@ -16,7 +16,7 @@ import {
   resolveContradiction,
   RECONCILE_DOMAIN,
   type ContradictionInput,
-} from "../../../src/core/brain/reconcile-domains.ts";
+} from "../../../src/core/dream/reconcile-domains.ts";
 
 const now = new Date("2026-05-29T12:00:00Z");
 

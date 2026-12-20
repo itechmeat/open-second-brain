@@ -12,7 +12,7 @@ import {
   readPulseWebSettings,
   webAddress,
   webAuthority,
-} from "../../../src/core/pulse/web-settings.ts";
+} from "../../../src/core/pages/pulse/web-settings.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { writeWebConfig } from "./fixtures/web-http.ts";
 import { pageToken } from "./fixtures/web-token.ts";

@@ -19,12 +19,12 @@ import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { DestructiveSnapshotGate } from "./types.ts";
 import type { CreateNoteInput, CreateNoteResult } from "./notes/create-note.ts";
 import { createNote } from "./notes/create-note.ts";
-import type { ExportedPreferencesJson, LlmsTxtExport } from "./export.ts";
+import type { ExportedPreferencesJson, LlmsTxtExport } from "./portability/export.ts";
 import {
   exportPreferencesJson,
   exportPreferencesLlmsTxt,
   exportPreferencesLlmsTxtDetailed,
-} from "./export.ts";
+} from "./portability/export.ts";
 import {
   type BankBundle,
   type BankImportResult,
@@ -52,14 +52,14 @@ import type {
   IngestSourceInput,
   IngestSourceOptions,
   IngestSourceResult,
-} from "./ingest/ingest.ts";
-import { ingestSource } from "./ingest/ingest.ts";
-import type { IngestedSource, IngestedSourceDetail } from "./ingest/sources-registry.ts";
+} from "../sources/ingest/ingest.ts";
+import { ingestSource } from "../sources/ingest/ingest.ts";
+import type { IngestedSource, IngestedSourceDetail } from "../sources/ingest/sources-registry.ts";
 import {
   deleteIngestedSource,
   getIngestedSource,
   listIngestedSources,
-} from "./ingest/sources-registry.ts";
+} from "../sources/ingest/sources-registry.ts";
 
 export interface BrainSdk {
   /** The vault every method is bound to. */

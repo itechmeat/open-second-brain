@@ -13,7 +13,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { dreamAnswered } from "../../helpers/closed-answers.ts";
-import { removeStoreSignal } from "../../../src/core/brain/signal-state.ts";
+import { removeStoreSignal } from "../../../src/core/rules/signal-state.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { addQuarantine } from "../../../src/core/store/shard-quarantine-write.ts";

@@ -12,4 +12,4 @@ export {
   loadVaultMap,
   resolveRoleToken,
   resolveTokens,
-} from "../gates/role-tokens.ts";
+} from "../../rules/gates/role-tokens.ts";

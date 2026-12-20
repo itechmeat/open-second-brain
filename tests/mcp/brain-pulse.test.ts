@@ -23,7 +23,7 @@ import {
   PULSE_STREAM,
   SESSION_ROLE_ENV,
 } from "../../src/core/pulse/constants.ts";
-import { sessionKey, SESSION_ENV } from "../../src/core/agent-context/session-identity.ts";
+import { sessionKey, SESSION_ENV } from "../../src/core/delivery/agent-context/session-identity.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
@@ -896,7 +896,7 @@ describe("the sentence of a write that changes the work lines (change pulse-spok
   test("a sentence the ear rule refuses is refused through the tool, naming lines.change_text", async () => {
     const answer = await writeLines({
       ...LINES,
-      change_text: "Erreur dans src/core/pulse/watch.ts",
+      change_text: "Erreur dans src/core/pages/pulse/watch.ts",
     });
     expect(answer).toMatchObject({
       status: "refused",

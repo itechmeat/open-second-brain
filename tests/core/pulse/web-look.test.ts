@@ -9,7 +9,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-import { PULSE_WEB_SHELL_PATH, loadPulseWebShell } from "../../../src/core/pulse/web-page.ts";
+import { PULSE_WEB_SHELL_PATH, loadPulseWebShell } from "../../../src/core/pages/pulse/web-page.ts";
 import { tagsOf, withoutIconData } from "./fixtures/web-head.ts";
 import { webBoard, webGroup } from "./fixtures/web-boards.ts";
 import { elementsOf, runShell } from "./fixtures/web-dom.ts";

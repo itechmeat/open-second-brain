@@ -30,7 +30,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     assert a rule was exercised against work that never happened.
  */
 
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,12 +38,12 @@ import { join } from "node:path";
 
 import { MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
-import { buildMorningBrief } from "../../../src/core/brain/morning-brief.ts";
-import { buildPreCompressPack } from "../../../src/core/brain/pre-compress-pack.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { buildMorningBrief } from "../../../src/core/brain/temporal/morning-brief.ts";
+import { buildPreCompressPack } from "../../../src/core/delivery/pre-compress-pack.ts";
 import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/registry.ts";
 import { listLogDates, readLogDay } from "../../../src/core/brain/log-jsonl.ts";
-import { parsePreference, writePreference } from "../../../src/core/brain/preference.ts";
+import { parsePreference, writePreference } from "../../../src/core/rules/preference.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/brain/types.ts";
 import { runCli } from "../../helpers/run-cli.ts";

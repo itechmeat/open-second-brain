@@ -1,18 +1,18 @@
 import {
   queryAgentSources,
   type AgentSourceQueryResult,
-} from "../../../core/brain/agent-source/query.ts";
+} from "../../../core/audit/agent-source/query.ts";
 import {
   AGENT_SOURCE_CONTRIBUTION_KINDS,
   isAgentSourceContributionKind,
   type AgentSourceContributionKind,
-} from "../../../core/brain/agent-source/types.ts";
+} from "../../../core/audit/agent-source/types.ts";
 import { brainVerbContext, fail, parse } from "../helpers.ts";
-import { readAllLogEntries } from "../../../core/brain/query.ts";
-import { memoryFolderPages } from "../../../core/brain/memory-pages.ts";
-import { parseSignalPage } from "../../../core/brain/signal.ts";
-import { parsePreferenceMeta, parseRetiredMeta } from "../../../core/brain/preference.ts";
-import { preferenceOwner } from "../../../core/brain/owner-scoped-facts.ts";
+import { readAllLogEntries } from "../../../core/search/query.ts";
+import { memoryFolderPages } from "../../../core/rules/memory-pages.ts";
+import { parseSignalPage } from "../../../core/rules/signal.ts";
+import { parsePreferenceMeta, parseRetiredMeta } from "../../../core/rules/preference.ts";
+import { preferenceOwner } from "../../../core/claims/owner-scoped-facts.ts";
 
 export async function cmdBrainAgentQuery(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {

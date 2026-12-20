@@ -70,7 +70,7 @@ import {
 } from "../../store/fold-preferences.ts";
 import { isPrivateFrontmatter } from "../../store/private-page.ts";
 import { valueCarriesPrivateRegion } from "../../store/private-region.ts";
-import { isShownVersion, ruleStateFields, shownNow } from "../../brain/rule-state-place.ts";
+import { isShownVersion, ruleStateFields, shownNow } from "../../rules/rule-state-place.ts";
 import { PRODUCT_AUTHORITY, REPAIR_UNDO_KIND } from "../records.ts";
 import type { PlannedRecord, RepairRule, Violation, WorkItem } from "../types.ts";
 import { prefTarget } from "./rules-without-subject.ts";

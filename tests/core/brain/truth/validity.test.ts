@@ -22,9 +22,9 @@ import {
   isValidityPoint,
   resolveIngestWindow,
   windowsIntersect,
-} from "../../../../src/core/brain/truth/validity.ts";
-import type { ClaimEvent } from "../../../../src/core/brain/truth/types.ts";
-import { appendClaimEvent } from "../../../../src/core/brain/truth/store.ts";
+} from "../../../../src/core/claims/truth/validity.ts";
+import type { ClaimEvent } from "../../../../src/core/claims/truth/types.ts";
+import { appendClaimEvent } from "../../../../src/core/claims/truth/store.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
 import { resolveDeviceId } from "../../../../src/core/config.ts";
 

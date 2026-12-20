@@ -7,23 +7,23 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * and a restricted reader's render leaves out what it cannot see. The
  * unswitched cases live in `lessons-promotion.test.ts`.
  */
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-import { appendApplyEvidence } from "../../../src/core/brain/apply-evidence.ts";
+import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { computeContentHash } from "../../../src/core/integrity/index.ts";
 import {
   lessonsApprovalsPath,
   readLessonApprovals,
   recordLessonApproval,
   type LessonApprovalRow,
-} from "../../../src/core/brain/lessons-promotion.ts";
+} from "../../../src/core/rules/lessons-promotion.ts";
 import {
   lessonsDigestPathForRead,
   renderLessonsForReader,
-} from "../../../src/core/brain/lessons.ts";
-import { writePreference } from "../../../src/core/brain/preference.ts";
+} from "../../../src/core/rules/lessons.ts";
+import { writePreference } from "../../../src/core/rules/preference.ts";
 import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
 import { RULES_BLOCK_ID } from "../../../src/core/install/rules-block.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";

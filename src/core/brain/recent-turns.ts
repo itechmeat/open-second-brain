@@ -24,8 +24,8 @@
  * unchanged install's context is byte-identical.
  */
 
-import { appendContinuityRecord, listContinuityRecords } from "./continuity/store.ts";
-import type { ContinuityRecord, ContinuitySourceRef } from "./continuity/types.ts";
+import { appendContinuityRecord, listContinuityRecords } from "../audit/continuity/store.ts";
+import type { ContinuityRecord, ContinuitySourceRef } from "../audit/continuity/types.ts";
 
 /**
  * Hard cap on the observable buffer size (N). The last N turns are kept; a

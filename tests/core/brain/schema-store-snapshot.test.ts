@@ -16,19 +16,19 @@ import {
   BrainSettingError,
   setBrainSetting,
 } from "../../../src/core/brain/policy/settings-write.ts";
-import { applySchemaAdminMutations } from "../../../src/core/brain/schema-admin.ts";
+import { applySchemaAdminMutations } from "../../../src/core/claims/schema-admin.ts";
 import {
   assessSchemaPackIntegrity,
   computeSchemaPackDigest,
-} from "../../../src/core/brain/schema-integrity.ts";
-import { applySchemaMutationsToStore } from "../../../src/core/brain/schema-mutate-store.ts";
-import type { SchemaMutation } from "../../../src/core/brain/schema-mutate.ts";
+} from "../../../src/core/claims/schema-integrity.ts";
+import { applySchemaMutationsToStore } from "../../../src/core/claims/schema-mutate-store.ts";
+import type { SchemaMutation } from "../../../src/core/claims/schema-mutate.ts";
 import {
   loadSchemaPack,
   parseSchemaPack,
   readStoreSchemaPack,
   renderSchemaBlock,
-} from "../../../src/core/brain/schema-pack.ts";
+} from "../../../src/core/claims/schema-pack.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { SETTING_ENTRY_KIND, SETTING_SET_KIND } from "../../../src/core/store/constants.ts";
 import { foldSettings } from "../../../src/core/store/fold-settings.ts";
@@ -41,9 +41,9 @@ import { runCli } from "../../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "./store-only/fixtures.ts";
-import { refuseDocumentDeny } from "../../../src/core/brain/write-disposition.ts";
+import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {

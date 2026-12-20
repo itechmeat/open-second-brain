@@ -7,7 +7,7 @@ import {
   isLowRecallSupersededAncestor,
   isSuperseded,
   preferChainTips,
-} from "../../../src/core/brain/inject-governor.ts";
+} from "../../../src/core/delivery/inject-governor.ts";
 
 test("preferChainTips keeps only chain tips by default", () => {
   const cands = [

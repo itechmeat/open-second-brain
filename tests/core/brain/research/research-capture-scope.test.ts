@@ -11,13 +11,13 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import { writeResearchReport } from "../../../../src/core/brain/research/research.ts";
+import { writeResearchReport } from "../../../../src/core/sources/research/research.ts";
 import {
   CAPTURE_SCOPE,
   CAPTURE_SCOPES_KEY,
-} from "../../../../src/core/brain/provenance/capture-scope.ts";
+} from "../../../../src/core/sources/provenance/capture-scope.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 

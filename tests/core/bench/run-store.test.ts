@@ -10,7 +10,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { parseBenchFixture } from "../../../src/core/bench/fixture.ts";
+import { parseBenchFixture } from "../../../src/core/search/bench/fixture.ts";
 import {
   benchRunDirPath,
   benchRunIdentityHash,
@@ -20,8 +20,11 @@ import {
   loadBenchRun,
   nextBenchRunId,
   readBenchCheckpoint,
-} from "../../../src/core/bench/run-store.ts";
-import { DEFAULT_BENCH_KNOB_PIN, type BenchPinnedKnobs } from "../../../src/core/bench/types.ts";
+} from "../../../src/core/search/bench/run-store.ts";
+import {
+  DEFAULT_BENCH_KNOB_PIN,
+  type BenchPinnedKnobs,
+} from "../../../src/core/search/bench/types.ts";
 
 let runsDir: string;
 

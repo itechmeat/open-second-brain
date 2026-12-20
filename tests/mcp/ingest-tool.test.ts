@@ -18,15 +18,15 @@ import { tmpdir } from "node:os";
 
 import { mkdirSync, writeFileSync } from "node:fs";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
-import { CAPTURE_SCOPE } from "../../src/core/brain/provenance/capture-scope.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { CAPTURE_SCOPE } from "../../src/core/sources/provenance/capture-scope.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { listEntities } from "../../src/core/brain/entities/registry.ts";
-import { readManifest } from "../../src/core/brain/ingest/content-manifest.ts";
+import { listEntities } from "../../src/core/claims/entities/registry.ts";
+import { readManifest } from "../../src/core/sources/ingest/content-manifest.ts";
 import {
   SOURCE_CONTENT_HASH_FRONTMATTER_KEY,
   UNTRUSTED_SOURCE_FRONTMATTER_KEY,
-} from "../../src/core/brain/trust/untrusted-provenance.ts";
+} from "../../src/core/rules/trust/untrusted-provenance.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { INGEST_TOOLS } from "../../src/mcp/brain/ingest-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";

@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { renderExcerptSection } from "../../../src/core/brain/provenance/capture-scope.ts";
+import { renderExcerptSection } from "../../../src/core/sources/provenance/capture-scope.ts";
 import { extractLinks } from "../../../src/core/search/links.ts";
 import { LINEAR_CEILING_MS } from "../../helpers/linear-time.ts";
 

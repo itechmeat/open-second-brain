@@ -8,7 +8,7 @@
  * idempotency key still dedupes against the staged original.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   appendFileSync,
@@ -24,10 +24,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
-import { moveToRetired } from "../../src/core/brain/preference.ts";
-import { deleteBySource } from "../../src/core/brain/source-cleanup.ts";
+import { moveToRetired } from "../../src/core/rules/preference.ts";
+import { deleteBySource } from "../../src/core/sources/source-cleanup.ts";
 import { sha256Hex } from "../../src/core/integrity/digest.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { PREFERENCE_MARKER_NAMESPACE } from "../../src/mcp/brain/feedback-tool.ts";

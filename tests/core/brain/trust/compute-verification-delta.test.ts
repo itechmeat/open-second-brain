@@ -1,14 +1,14 @@
 import { defaultConfigPath } from "../../../../src/core/config.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { DreamRunSummary } from "../../../helpers/dream.ts";
-import { bootstrapBrain } from "../../../../src/core/brain/init.ts";
-import { writePreference } from "../../../../src/core/brain/preference.ts";
-import { computeVerificationDelta } from "../../../../src/core/brain/trust/compute-verification-delta.ts";
+import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import { writePreference } from "../../../../src/core/rules/preference.ts";
+import { computeVerificationDelta } from "../../../../src/core/rules/trust/compute-verification-delta.ts";
 
 let vault: string;
 

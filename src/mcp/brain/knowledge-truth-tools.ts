@@ -1,4 +1,4 @@
-import { defaultConfigSnapshotGate } from "../../core/brain/snapshot-gate.ts";
+import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The truth tools of the knowledge family (task 3.19):
@@ -10,29 +10,32 @@ import { defaultConfigPath } from "../../core/config.ts";
 
 import { callerCwd } from "../../core/runtime/connection-context.ts";
 import { resolveAgentName, resolveDeviceId } from "../../core/config.ts";
-import { listContextPackEvidence } from "../../core/brain/context-pack-evidence.ts";
-import { listContextPackOutcomes } from "../../core/brain/context-pack-outcome.ts";
+import { listContextPackEvidence } from "../../core/delivery/context-pack-evidence.ts";
+import { listContextPackOutcomes } from "../../core/delivery/context-pack-outcome.ts";
 import { isoSecond } from "../../core/brain/time.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
-import { normalizeEntityName } from "../../core/brain/entities/canonical.ts";
+import { normalizeEntityName } from "../../core/claims/entities/canonical.ts";
 import {
   appendStatedClaims,
   StatedClaimsRefusal,
   type StatedClaim,
-} from "../../core/brain/truth/stated-claims.ts";
-import { listDeadEnds, recordDeadEnd } from "../../core/brain/dead-ends.ts";
+} from "../../core/claims/truth/stated-claims.ts";
+import { listDeadEnds, recordDeadEnd } from "../../core/claims/dead-ends.ts";
 import { lanePath, laneVault } from "./lane-vault.ts";
-import { buildCodegraphReport, type CodegraphReport } from "../../core/partner/codegraph-report.ts";
+import {
+  buildCodegraphReport,
+  type CodegraphReport,
+} from "../../core/project-history/partner/codegraph-report.ts";
 import { toolPath } from "./device-path.ts";
-import { aggregateQuantities } from "../../core/brain/truth/aggregate.ts";
-import { detectAgentCollisions } from "../../core/brain/truth/collision.ts";
-import { computeTruthStateWithConflicts } from "../../core/brain/truth/conflicts.ts";
+import { aggregateQuantities } from "../../core/claims/truth/aggregate.ts";
+import { detectAgentCollisions } from "../../core/claims/truth/collision.ts";
+import { computeTruthStateWithConflicts } from "../../core/claims/truth/conflicts.ts";
 import {
   appendClaimEvent,
   ClaimWindowRefusal,
   readClaimEvents,
-} from "../../core/brain/truth/store.ts";
-import { claimEventLimit } from "../../core/brain/truth/events-window.ts";
+} from "../../core/claims/truth/store.ts";
+import { claimEventLimit } from "../../core/claims/truth/events-window.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
@@ -47,7 +50,7 @@ import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import {
   claimEventsReport,
   statedClaimEntities,
-} from "../../core/brain/truth/claim-events-report.ts";
+} from "../../core/claims/truth/claim-events-report.ts";
 
 // ----- brain_context_pack (v0.10.15) ---------------------------------------
 

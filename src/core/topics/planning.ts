@@ -102,15 +102,15 @@ import {
   writeVerdictRecords,
   type VerdictWriteCounts,
 } from "./verdict-writes.ts";
-import { readDreamOwner } from "../brain/dream-owner/owner.ts";
-import type { DreamWorkState } from "../brain/dream-queue/fold.ts";
+import { readDreamOwner } from "../dream/owner/owner.ts";
+import type { DreamWorkState } from "../dream/queue/fold.ts";
 import {
   dreamQueueOn,
   markAppliedByPlanning,
   readDreamWork,
   recheckAccepted,
   type DreamQueue,
-} from "../brain/dream-queue/queue.ts";
+} from "../dream/queue/queue.ts";
 import { BUILTIN_USE_THRESHOLDS } from "../decision-model/questions.ts";
 import {
   ABSTAINED,

@@ -25,11 +25,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { rankResults } from "../../../src/core/search/ranker.ts";
-import { resolveSearchConfig } from "../../../src/core/search/index.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import type { HydratedChunk, SemanticHit } from "../../../src/core/search/store.ts";
 import type { RankerInputs, RankerOptions } from "../../../src/core/search/ranker.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Ranker layer

@@ -24,18 +24,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { dream } from "../../helpers/dream.ts";
-import { bootstrapBrain } from "../../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { logShardWikilink } from "../../../src/core/brain/log.ts";
 import { resolveAppendShardId } from "../../../src/core/brain/ledger-shards.ts";
-import { mergePreferences } from "../../../src/core/brain/merge.ts";
+import { mergePreferences } from "../../../src/core/rules/merge.ts";
 import { brainDirs, retiredPath } from "../../../src/core/brain/paths.ts";
-import { parseRetired, writePreference } from "../../../src/core/brain/preference.ts";
-import { runDoctor } from "../../../src/core/brain/doctor.ts";
+import { parseRetired, writePreference } from "../../../src/core/rules/preference.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { normaliseWikilinkTarget } from "../../../src/core/brain/wikilink.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 
 const DEVICE_ID = "fixturedev";

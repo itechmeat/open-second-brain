@@ -14,7 +14,7 @@ import {
   programInvocation,
   runProgram,
   treeKillInvocation,
-} from "../../../src/core/process/run-program.ts";
+} from "../../../src/core/runtime/run-program.ts";
 import { homeEnv } from "../../helpers/platform.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 

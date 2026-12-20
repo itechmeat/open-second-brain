@@ -20,17 +20,14 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
 import { agentOperations } from "../../../helpers/dream-assembly.ts";
-import { resolveDreamAgentConfig } from "../../../../src/core/brain/dream-queue/agent-config.ts";
-import { recordDreamAgentVerification } from "../../../../src/core/brain/dream-queue/agent-verified.ts";
-import { runDecisionExecutor } from "../../../../src/core/brain/dream-queue/decision-executor.ts";
-import * as dreamSession from "../../../../src/core/brain/dream-queue/dream-session.ts";
-import { queueStatusAt } from "../../../../src/core/brain/dream-queue/queue.ts";
-import { createDreamRun } from "../../../../src/core/brain/dream-queue/run-record.ts";
-import {
-  executorFor,
-  waitingByOperation,
-} from "../../../../src/core/brain/dream-queue/status-view.ts";
-import { readDreamOwner } from "../../../../src/core/brain/dream-owner/owner.ts";
+import { resolveDreamAgentConfig } from "../../../../src/core/dream/queue/agent-config.ts";
+import { recordDreamAgentVerification } from "../../../../src/core/dream/queue/agent-verified.ts";
+import { runDecisionExecutor } from "../../../../src/core/dream/queue/decision-executor.ts";
+import * as dreamSession from "../../../../src/core/dream/queue/dream-session.ts";
+import { queueStatusAt } from "../../../../src/core/dream/queue/queue.ts";
+import { createDreamRun } from "../../../../src/core/dream/queue/run-record.ts";
+import { executorFor, waitingByOperation } from "../../../../src/core/dream/queue/status-view.ts";
+import { readDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
 import {
   TOPIC_MILESTONE_KIND,
   TOPIC_QUESTION_KIND,
@@ -41,7 +38,7 @@ import { openDreamExecutor } from "../../../../src/mcp/dream-executor.ts";
 import { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 
 const SEVEN = [
   "topic-route",

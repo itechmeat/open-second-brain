@@ -15,17 +15,17 @@
  *      does; Ctrl-C keeps its default meaning and kills the process.
  */
 
-import { processDirsEnv } from "../../src/core/platform-dirs.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../src/core/brain/init.ts";
+import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { EXIT_INTERRUPTED, interruptIsObservable } from "../../src/cli/interrupt.ts";
 import { PROGRESS_KIND } from "../../src/core/brain/progress.ts";
-import { OPERATION } from "../../src/core/brain/safeguard.ts";
-import { writeSignal } from "../../src/core/brain/signal.ts";
+import { OPERATION } from "../../src/core/brain/policy/safeguard.ts";
+import { writeSignal } from "../../src/core/rules/signal.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { progressRecords } from "../helpers/progress-records.ts";

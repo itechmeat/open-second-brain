@@ -8,7 +8,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { detectBatchInflation } from "../../../../src/core/brain/health/batch-inflation.ts";
+import { detectBatchInflation } from "../../../../src/core/brain/doctor/health/batch-inflation.ts";
 import {
   BRAIN_PREFERENCE_STATUS,
   type BrainPreferenceStatus,
