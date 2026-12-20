@@ -13,7 +13,7 @@ The planned modules of Open Second Brain are fed by files that lie elsewhere: in
 - The move list is not written by hand. `openspec/changes/combined-relocation/destinations.json` fixes the destination rules per catalogue row, and `bun scripts/relocate.ts derive` computes `moves.json` on the merged base at the start of the work.
 - Rename the catalogue row `core/machine` to `core/runtime`, the root its files take, with every `allow`, `intended` and `until` that names it and the two registration files named after it. Give the catalogue rows their new units, and give the 33 files that move to another row than the one that plans them today the owner of their new root (11 under the fallback). No file that stays changes its planned owner.
 - Regenerate, by commands only, the boundary baseline and the cut list, the page form of the catalogue, the package list, the feature catalogue index and the OpenClaw bundle.
-- Commit the equivalence report of `bun scripts/relocate.ts verify` with zero findings.
+- Produce the equivalence report of `bun scripts/relocate.ts verify` with zero findings, and state its summary and the command that reproduces it in the pull request. The report is not committed: an installation of the product clones the whole repository and scans it, and the report quotes the diffs of the hand-edited files.
 
 Nothing else changes: no door, no declaration, no context, no cut, no behaviour. The command, tool and plugin surfaces, stored bytes, supported upgrades and the load set of every load point are equal before and after.
 

@@ -193,7 +193,7 @@ A long-lived server of a checkout install that started before the relocation, fr
 
 ### Requirement: The path map is kept
 
-The move list of the combined relocation and its equivalence report SHALL be kept in the archived change, and a later move plan SHALL NOT move a file the list already moved.
+The move list of the combined relocation SHALL be kept in the archived change, its equivalence report SHALL NOT be committed, the pull request SHALL state the summary of that report and the command that reproduces it, and a later move plan SHALL NOT move a file the list already moved.
 
 #### Scenario: A later change looks up a file
 

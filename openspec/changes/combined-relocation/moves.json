@@ -2581,6 +2581,10 @@
       "reason": "its test checks every owner against the live catalogue and every predicate `unit-declared:<row>` against the owner, so the ten rows that name the owner `core/machine` (five of them with the predicate `unit-declared:core/machine`) are renamed to `core/runtime` in owner and predicate, by the rename of Decision 11 item 7; the rows of one path are re-sorted by owner after the rename, which moves the `core/runtime` row of `src/core/store/constants.ts` and of `src/core/store/read/store-entities.ts`; the inventory of the storage unit also gains a row for each of the two files that enter it, verbatim: `| src/core/store/legacy-kept.ts | compatibility | * | core/store-engine | file-gone | Re-export of the archive path of a kept legacy file, so its existing callers keep their path |` and `| src/core/store/removal-marker.ts | portable | * | core/store-engine | file-gone | Device-local marker of a legacy-tree removal and the archive path of a kept legacy file, computed from the device state directory |`; under the fallback rules of Decision 8 both are held, no row is added and only the rename applies"
     },
     {
+      "file": "docs/pulse-web.md",
+      "reason": "its section on the installed application names the vacated directory `src/core/pulse/web/icons/`, which the tool does not rewrite: it becomes `src/core/pages/pulse/web/icons/`, the directory the four icons move to; the whole path `src/core/pulse/web/shell.html` on the next line is rewritten by the tool"
+    },
+    {
       "file": "scripts/pulse-web-icons.ts",
       "reason": "it assembles the paths of the shell page and the icon directory from segments"
     },
@@ -2698,7 +2702,7 @@
     },
     {
       "file": "tests/core/brain/doctor-exit-census.test.ts",
-      "reason": "the path of the doctor registry is assembled from segments and the tool cannot rewrite it: `join(BRAIN_DIR, \"doctor.ts\")` becomes `join(BRAIN_DIR, \"doctor\", \"run.ts\")`; nothing else changes, because the census selects the check modules it reads by an explicit rule (admission 11), so the ten files that enter `src/core/brain/doctor/` do not change what it reads"
+      "reason": "the path of the doctor registry is assembled from segments and the tool cannot rewrite it: `join(BRAIN_DIR, \"doctor.ts\")` becomes `join(BRAIN_DIR, \"doctor\", \"run.ts\")`, the one hand edit; the tool rewrites the import of the exit table and the repository paths of `NON_CHECK_PARTS`. The census selects its check modules as every `.ts` file under `src/core/brain/doctor/` except those parts (admission 11), so the ten files that enter the directory are named parts and its population does not change with the move: 64 check files, 65 distinct source files counting the followed constant sources, 173 codes and 155 distinct code sites, on the base and on a moved copy. The registry then also lies under the directory, so the list of check paths names it twice and holds 65 entries for 64 files, and the scan reads 220 code sites against 215 on the base; every assertion reads a set, so none changes"
     },
     {
       "file": "tests/core/brain/dream-queue/executor-contract.test.ts",
