@@ -190,18 +190,14 @@ const MASK = " ";
 const TEMPLATE_KINDS: ReadonlySet<ts.SyntaxKind> = new Set([
   ts.SyntaxKind.NoSubstitutionTemplateLiteral,
   ts.SyntaxKind.TemplateHead,
-  ts.SyntaxKind.TemplateMiddle,
-  ts.SyntaxKind.TemplateTail,
 ]);
 
 /** The text a template token holds, without the backticks or braces that delimit it. */
 function templateText(token: string): string {
-  const start = token.startsWith("`") || token.startsWith("}") ? 1 : 0;
-  const end = token.endsWith("${")
-    ? token.length - 2
-    : token.endsWith("`")
-      ? token.length - 1
-      : token.length;
+  const start = token.startsWith("`") ? 1 : 0;
+  let end = token.length;
+  if (token.endsWith("${")) end -= 2;
+  else if (token.endsWith("`")) end -= 1;
   return token.slice(start, end);
 }
 
@@ -229,6 +225,7 @@ function jsonReferenceTexts(text: string): string[] {
     }
     if (TEMPLATE_KINDS.has(kind)) {
       texts.push(...jsonReferenceTexts(templateText(scanner.getTokenText())));
+      strings.push({ start: scanner.getTokenStart(), end: scanner.getTokenEnd() });
       continue;
     }
     if (

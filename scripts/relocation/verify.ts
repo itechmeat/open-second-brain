@@ -174,6 +174,9 @@ function readBytes(root: string, path: string): Uint8Array | null {
   }
 }
 
+/** The note a changed binary manual file reads in its diff. */
+export const BINARY_DIFF_NOTE = "Binary files differ";
+
 /** One side of a manual diff: its bytes and, when they are text, the decoded text. */
 interface ManualSide {
   readonly bytes: Uint8Array | null;
@@ -217,9 +220,6 @@ function standsAt(root: string, path: string): boolean {
     return false;
   }
 }
-
-/** The note a changed binary manual file reads in its diff. */
-const BINARY_DIFF_NOTE = "Binary files differ";
 
 /**
  * Whether a directory is gone or stands with no entry other than a
@@ -740,18 +740,12 @@ function compareTrees(
     }
     if (path === CATALOGUE_PATH) {
       count("catalogue", path);
-      const baseText = baseBytes === null ? null : textOf(baseBytes);
-      const headText = headBytes === null ? null : textOf(headBytes);
+      const base = manualSide(baseBytes);
+      const head = manualSide(headBytes);
+      const baseText = base.text;
+      const headText = head.text;
       // A catalogue listed as manual has its diff printed beside its class.
-      if (isManual(path)) {
-        manualDiffs.push(
-          manualDiff(
-            path,
-            { bytes: baseBytes, text: baseText },
-            { bytes: headBytes, text: headText },
-          ),
-        );
-      }
+      if (isManual(path)) manualDiffs.push(manualDiff(path, base, head));
       if (
         baseText === null ||
         headText === null ||

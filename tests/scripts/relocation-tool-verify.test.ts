@@ -9,6 +9,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { relocate } from "../../scripts/relocate.ts";
+import { BINARY_DIFF_NOTE } from "../../scripts/relocation/verify.ts";
 import { lineDiff } from "../../scripts/relocation/verify-tokens.ts";
 import type { DirectPlan } from "../../scripts/relocation/types.ts";
 import { relocationFixtures, writeTreeFile } from "../helpers/relocation-tree.ts";
@@ -1698,7 +1699,7 @@ describe("the diff of a manual file", () => {
     writeTreeFile(root, moved, "\u0000head");
     const result = verify(root, manual);
     expect(result.report.refusals).toEqual([]);
-    expect(result.report.manualDiffs).toEqual([`${lineDiff(moved, "", "")}\nBinary files differ`]);
+    expect(result.report.manualDiffs).toEqual([`${lineDiff(moved, "", "")}\n${BINARY_DIFF_NOTE}`]);
   });
 
   test("an unchanged binary manual resource reports no binary difference", () => {

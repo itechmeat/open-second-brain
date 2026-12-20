@@ -1385,6 +1385,10 @@ describe("a reference file that names a directory the move empties", () => {
   const LOOK_ALIKES: ReadonlyArray<readonly [string, string]> = [
     ["a path below it", `${JSON.stringify({ code: [`${VACATED}/notes.md`] })}\n`],
     ["a path below it with an escaped separator", `{"code":["${VACATED}\\u002fnotes.md"]}\n`],
+    [
+      "a path below it with an escaped separator after a stray backtick",
+      `\` stray\n{"code":["${VACATED}\\u002fnotes.md"]}\n`,
+    ],
     ["a longer directory name", `${JSON.stringify({ code: [`${VACATED}er`] })}\n`],
     ["a hyphen and a name after it", `${JSON.stringify({ code: [`${VACATED}-x`] })}\n`],
     ["another extension after it", `${JSON.stringify({ code: [`${VACATED}.bak`] })}\n`],
