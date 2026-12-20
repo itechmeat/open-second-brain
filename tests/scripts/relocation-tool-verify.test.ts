@@ -9,6 +9,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { relocate } from "../../scripts/relocate.ts";
+import { BINARY_DIFF_NOTE } from "../../scripts/relocation/verify.ts";
 import { lineDiff } from "../../scripts/relocation/verify-tokens.ts";
 import type { DirectPlan } from "../../scripts/relocation/types.ts";
 import { relocationFixtures, writeTreeFile } from "../helpers/relocation-tree.ts";
@@ -1683,5 +1684,36 @@ describe("the diff of a manual file", () => {
     ]);
     expect(shown).not.toContain(" line 60");
     expect(shown).toHaveLength(16);
+  });
+
+  test("a changed binary manual resource reports the binary difference", () => {
+    const resource = "src/core/old/data.bin";
+    const moved = "src/core/new/data.bin";
+    const manual: DirectPlan = {
+      ...MOVES,
+      resources: [{ from: resource, to: moved }],
+      manual: [{ file: resource, reason: "the bytes are edited by hand" }],
+    };
+    const root = repo({ ...baseTree(), [resource]: "\u0000base" });
+    direct(root, manual);
+    writeTreeFile(root, moved, "\u0000head");
+    const result = verify(root, manual);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.report.manualDiffs).toEqual([`${lineDiff(moved, "", "")}\n${BINARY_DIFF_NOTE}`]);
+  });
+
+  test("an unchanged binary manual resource reports no binary difference", () => {
+    const resource = "src/core/old/data.bin";
+    const moved = "src/core/new/data.bin";
+    const manual: DirectPlan = {
+      ...MOVES,
+      resources: [{ from: resource, to: moved }],
+      manual: [{ file: resource, reason: "the bytes are edited by hand" }],
+    };
+    const root = repo({ ...baseTree(), [resource]: "\u0000same" });
+    direct(root, manual);
+    const result = verify(root, manual);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.report.manualDiffs).toEqual([lineDiff(moved, "", "")]);
   });
 });

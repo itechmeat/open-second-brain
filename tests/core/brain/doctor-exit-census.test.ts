@@ -58,8 +58,10 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+
+import { tempDirs } from "../../helpers/temp-dir.ts";
 
 import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/registry.ts";
 import { PRIVACY_MARKER_UNSTAMPED_CODE } from "../../../src/core/brain/doctor/privacy-marker-check.ts";
@@ -70,21 +72,58 @@ import {
   noExitReasons,
 } from "../../../src/core/brain/doctor-exits.ts";
 
-const BRAIN_DIR = join(import.meta.dir, "..", "..", "..", "src", "core", "brain");
+const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
+const BRAIN_DIR = join(REPO_ROOT, "src", "core", "brain");
 const CHECKS_DIR = join(BRAIN_DIR, "doctor");
 
-/** Every `.ts` file under `dir`, at any depth, in a stable order. */
-function checkModules(dir: string): string[] {
+/** The role of every file of the semantic health feeder. */
+const HEALTH_FEEDER_ROLE =
+  "a file of the semantic health feeder: it computes the health report the doctor reads as data, " +
+  "and its remediation codes belong to that report, not to the doctor's findings";
+
+/**
+ * The files of the doctor that run no check, each with its role. A check
+ * module is every `.ts` file under `doctor/`, at any depth, that is none
+ * of these: the population is the directory minus the parts named here,
+ * so a check module added anywhere below it is swept the moment it
+ * exists, while a part with another role is left out wherever it lies.
+ * Each path is written from the repository root and must stand, so a
+ * renamed part fails here instead of entering the population unseen.
+ */
+const NON_CHECK_PARTS: Readonly<Record<string, string>> = Object.freeze({
+  "src/core/brain/doctor-exits.ts":
+    "the exit table: it holds the written reason of every code that has no command, and the census " +
+    "asks it to account for the population, so reading it as a source would make it vouch for itself",
+  "src/core/brain/diagnostics.ts":
+    "the guarded repair driver: it spells the codes of the repair pipeline, which the repair command " +
+    "reports, and runs after the doctor, never as one of its checks",
+  "src/core/brain/health/batch-inflation.ts": HEALTH_FEEDER_ROLE,
+  "src/core/brain/health/concept-gap.ts": HEALTH_FEEDER_ROLE,
+  "src/core/brain/health/contradiction.ts": HEALTH_FEEDER_ROLE,
+  "src/core/brain/health/iso-time.ts": HEALTH_FEEDER_ROLE,
+  "src/core/brain/health/reconcile.ts": HEALTH_FEEDER_ROLE,
+  "src/core/brain/health/remediation.ts": HEALTH_FEEDER_ROLE,
+  "src/core/brain/health/stale-claim.ts": HEALTH_FEEDER_ROLE,
+  "src/core/brain/health/thesis.ts": HEALTH_FEEDER_ROLE,
+});
+
+/** Every `.ts` file under `dir`, at any depth, that `excluded` does not hold, in a stable order. */
+function checkModules(dir: string, excluded: ReadonlySet<string>): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true }).toSorted((a, b) =>
     a.name.localeCompare(b.name),
   )) {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...checkModules(path));
-    else if (entry.name.endsWith(".ts")) out.push(path);
+    if (entry.isDirectory()) out.push(...checkModules(path, excluded));
+    else if (entry.name.endsWith(".ts") && !excluded.has(path)) out.push(path);
   }
   return out;
 }
+
+/** The absolute path of every part named in {@link NON_CHECK_PARTS}. */
+const NON_CHECK_PATHS: ReadonlySet<string> = new Set(
+  Object.keys(NON_CHECK_PARTS).map((path) => join(REPO_ROOT, ...path.split("/"))),
+);
 
 /**
  * An import statement that pulls a `*_CODE` identifier in from another
@@ -115,7 +154,7 @@ function codeConstantSources(paths: ReadonlyArray<string>): ReadonlyArray<string
 /** The registry plus every check module it runs, enumerated from disk. */
 const DOCTOR_CHECK_PATHS: ReadonlyArray<string> = [
   join(BRAIN_DIR, "doctor.ts"),
-  ...checkModules(CHECKS_DIR),
+  ...checkModules(CHECKS_DIR, NON_CHECK_PATHS),
 ];
 
 const DOCTOR_SOURCE_PATHS: ReadonlyArray<string> = [
@@ -286,6 +325,40 @@ function codeSiteValues(): ReadonlyArray<string> {
     .filter((m) => isCodeSite(m[0]!))
     .map((m) => m[1]!.trim());
 }
+
+describe("the population is the check modules", () => {
+  const mkTemp = tempDirs();
+
+  test("every part with another role stands, so a renamed part cannot enter unseen", () => {
+    const missing = Object.keys(NON_CHECK_PARTS).filter(
+      (path) => !existsSync(join(REPO_ROOT, ...path.split("/"))),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  test("every role is written out", () => {
+    for (const [path, role] of Object.entries(NON_CHECK_PARTS)) {
+      expect(`${path} role is specific: ${role.trim().length >= MIN_REASON_LENGTH}`).toBe(
+        `${path} role is specific: true`,
+      );
+    }
+  });
+
+  test("a check module added anywhere below the directory is swept, and a named part is not", () => {
+    const dir = mkTemp("o2b-doctor-census-");
+    const write = (path: string): string => {
+      const target = join(dir, ...path.split("/"));
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, 'export const NEW_CHECK_CODE = "new-check";\n');
+      return target;
+    };
+    const top = write("new-check.ts");
+    const nested = write("family/nested-check.ts");
+    const part = write("family/feeder.ts");
+    write("family/notes.md");
+    expect(checkModules(dir, new Set([part]))).toEqual([nested, top]);
+  });
+});
 
 describe("every doctor code is classified", () => {
   test("no code is left without either a command or a written reason", () => {

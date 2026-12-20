@@ -4,6 +4,8 @@
  * relative literal, and `posix.join` or `join` relative to `src/`.
  */
 import { describe, expect, test } from "bun:test";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 
 import { relocate } from "../../scripts/relocate.ts";
 import { namedWholePathSpans, wholePathSpans } from "../../scripts/relocation/references.ts";
@@ -1149,6 +1151,480 @@ describe("direct refuses a moved path that a literal holds with more than the pa
     expect(result.report.refusals).toEqual([]);
     expect(result.exitCode).toBe(0);
     expect(readTree(root, GUIDE)).toBe(`Read ${COPY} and ${COPY}.\n`);
+  });
+});
+
+describe("a relative specifier of a sibling that spells the tail of a moved path", () => {
+  const OWNERS = "src/cli/fixture-registrations/owners.ts";
+  const SIBLING = "src/cli/fixture-registrations/core/old/a.ts";
+  const SIBLING_NEW = "src/cli/fixture-registrations/core/new/a.ts";
+  const LONE = "src/cli/lone/probe.ts";
+  const SIBLING_IMPORT = `import { x } from "./core/old/a.ts";\nexport const y = x;\n`;
+  const MOVED_IMPORT = `import { x as z } from "../../core/old/a.ts";\nexport const w = z;\n`;
+
+  test("an import of the sibling is neither refused nor rewritten", () => {
+    const root = tree({ [A]: BODY, [SIBLING]: BODY, [OWNERS]: SIBLING_IMPORT });
+    const result = runDirect(root, plan(false));
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, OWNERS)).toBe(SIBLING_IMPORT);
+    expect(readTree(root, SIBLING)).toBe(BODY);
+  });
+
+  test("verify finds no stale name in the import of the sibling", () => {
+    const root = repo({
+      [A]: BODY,
+      [SIBLING]: BODY,
+      [OWNERS]: SIBLING_IMPORT,
+      "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
+    });
+    const file = planFile(plan(false));
+    const directResult = relocate(["direct", "--plan", file, "--root", root], root);
+    expect(directResult.report.refusals).toEqual([]);
+    expect(directResult.exitCode).toBe(0);
+    const verified = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
+    expect(verified.report.refusals).toEqual([]);
+    expect(verified.exitCode).toBe(0);
+  });
+
+  /** A load of the sibling through each alternate loading form of rule L1. */
+  const SIBLING_LOADS: ReadonlyArray<readonly [string, string]> = [
+    ["require", `export const y = require("./core/old/a.ts");\n`],
+    ["module.require", `export const y = module.require("./core/old/a.ts");\n`],
+    ["import.meta.require", `export const y = import.meta.require("./core/old/a.ts");\n`],
+    [
+      "a function createRequire returns",
+      `import { createRequire } from "node:module";\nexport const y = createRequire(import.meta.url)("./core/old/a.ts");\n`,
+    ],
+    [
+      "createRequire over fileURLToPath",
+      `import { createRequire } from "node:module";\nimport { fileURLToPath } from "node:url";\nexport const y = createRequire(fileURLToPath(import.meta.url))("./core/old/a.ts");\n`,
+    ],
+    [
+      "createRequire over pathToFileURL",
+      `import { createRequire } from "node:module";\nimport { pathToFileURL } from "node:url";\nexport const y = createRequire(pathToFileURL(__filename))("./core/old/a.ts");\n`,
+    ],
+    [
+      "createRequire over a URL of the file location",
+      `import { createRequire } from "node:module";\nexport const y = createRequire(new URL(import.meta.url))("./core/old/a.ts");\n`,
+    ],
+  ];
+
+  test.each(SIBLING_LOADS)(
+    "a load of the sibling through %s passes direct and verify unchanged",
+    (_, text) => {
+      const root = repo({
+        [A]: BODY,
+        [SIBLING]: BODY,
+        [OWNERS]: text,
+        "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
+      });
+      const file = planFile(plan(false));
+      const directResult = relocate(["direct", "--plan", file, "--root", root], root);
+      expect(directResult.report.refusals).toEqual([]);
+      expect(directResult.exitCode).toBe(0);
+      expect(readTree(root, OWNERS)).toBe(text);
+      const verified = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
+      expect(verified.report.refusals).toEqual([]);
+      expect(verified.exitCode).toBe(0);
+    },
+  );
+
+  test("a createRequire base other than the importing file does not suppress the moved path", () => {
+    const text = `import { createRequire } from "node:module";\nexport const y = createRequire(new URL("../../entry.ts", import.meta.url))("./core/old/a.ts");\n`;
+    const root = tree({ [A]: BODY, [SIBLING]: BODY, [OWNERS]: text });
+    const before = snapshotTree(root);
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      {
+        from: OWNERS,
+        code: "unresolved-reference",
+        detail: `${OWNERS} names ${A} relative to src/ and is not listed as manual`,
+      },
+    ]);
+    expect(snapshotTree(root)).toEqual(before);
+  });
+
+  /** A genuine name of the moved path relative to src, beside the sibling import or apart from it. */
+  const GENUINE: ReadonlyArray<readonly [string, string, string]> = [
+    [
+      "a longer literal beside the sibling import",
+      OWNERS,
+      `${SIBLING_IMPORT}export const p = "see core/old/a.ts#fn";\n`,
+    ],
+    [
+      "a literal after ./ that is no import specifier, beside the sibling import",
+      OWNERS,
+      `${SIBLING_IMPORT}export const p = "./core/old/a.ts";\n`,
+    ],
+    ["a literal after ./ in a directory without the sibling", LONE, literalFile("./core/old/a.ts")],
+    [
+      "a longer literal after ./ in a directory without the sibling",
+      LONE,
+      literalFile("see ./core/old/a.ts:12"),
+    ],
+  ];
+
+  test.each(GENUINE)("%s is still refused without a manual entry", (_, path, text) => {
+    const root = tree({ [A]: BODY, [SIBLING]: BODY, [OWNERS]: SIBLING_IMPORT, [path]: text });
+    const before = snapshotTree(root);
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      {
+        from: path,
+        code: "unresolved-reference",
+        detail: `${path} names ${A} relative to src/ and is not listed as manual`,
+      },
+    ]);
+    expect(snapshotTree(root)).toEqual(before);
+  });
+
+  test("an import of the moved file beside the sibling import is rewritten", () => {
+    const text = `${SIBLING_IMPORT}${MOVED_IMPORT}`;
+    const root = tree({ [A]: BODY, [SIBLING]: BODY, [OWNERS]: text });
+    const result = runDirect(root, plan(false));
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, OWNERS)).toBe(
+      `${SIBLING_IMPORT}${MOVED_IMPORT.replace("core/old/a.ts", "core/new/a.ts")}`,
+    );
+  });
+
+  test("the same relative specifier is rewritten when the sibling moves too", () => {
+    const value: DirectPlan = {
+      moves: [
+        { from: SIBLING, to: SIBLING_NEW },
+        { from: A, to: A_NEW },
+      ],
+      resources: [],
+      located: [],
+      manual: [],
+    };
+    const root = tree({ [A]: BODY, [SIBLING]: BODY, [OWNERS]: SIBLING_IMPORT });
+    const result = runDirect(root, value);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, OWNERS)).toBe(
+      SIBLING_IMPORT.replace("./core/old/a.ts", "./core/new/a.ts"),
+    );
+    expect(readTree(root, SIBLING_NEW)).toBe(BODY);
+  });
+});
+
+/** The plan with `file` listed as edited by hand. */
+const manualPlan = (file: string): DirectPlan => ({
+  ...plan(false),
+  manual: [{ file, reason: "names the vacated directory, edited by hand" }],
+});
+
+describe("a reference file that names a directory the move empties", () => {
+  const VACATED = "src/core/old";
+  const AREA = "docs/area.json";
+  const GUIDE = "docs/guide.md";
+  const STAYING = "src/core/old/b.ts";
+  const CATALOGUE = "docs/module-catalogue.json";
+  const EMPTY_CATALOGUE = `${JSON.stringify({ modules: [] })}\n`;
+
+  /** A reference file that names the directory, in each spelling a reference file uses. */
+  const ESCAPED_VACATED = VACATED.replaceAll("/", "\\/");
+  const NAMING: ReadonlyArray<readonly [string, string, string]> = [
+    ["a JSON string", AREA, `${JSON.stringify({ code: [VACATED] })}\n`],
+    ["a JSON string with a trailing slash", AREA, `${JSON.stringify({ code: [`${VACATED}/`] })}\n`],
+    ["a JSON string with escaped separators", AREA, `{"code":["${ESCAPED_VACATED}"]}\n`],
+    ["a JSON comment", AREA, `// see ${VACATED}\n{"code":[]}\n`],
+    ["a JSON comment with no space", AREA, `//${VACATED}\n{"code":[]}\n`],
+    ["a JSON block comment with no space", AREA, `/*${VACATED}*/{"code":[]}\n`],
+    ["a JSON5 unquoted value", AREA, `{code: ${VACATED}}\n`],
+    ["a JSON file after a stray backtick", AREA, "` stray\n" + `{"code":["${VACATED}"]}\n`],
+    ["a JSON comment after a stray backtick", AREA, "` stray\n//" + `${VACATED}\n`],
+    [
+      "an escaped JSON string after a stray backtick",
+      AREA,
+      `\` stray\n{"code":["${ESCAPED_VACATED}"]}\n`,
+    ],
+    ["a Markdown sentence", GUIDE, `The code lives in ${VACATED} for now.\n`],
+    ["a Markdown path after ./", GUIDE, `Read ./${VACATED}/ first.\n`],
+  ];
+
+  test.each(NAMING)("%s is refused without a manual entry", (_, path, text) => {
+    const root = tree({ [A]: BODY, [path]: text });
+    const before = snapshotTree(root);
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      {
+        from: path,
+        code: "unresolved-reference",
+        detail: `${path} names the vacated directory ${VACATED} and is not listed as manual`,
+      },
+    ]);
+    expect(snapshotTree(root)).toEqual(before);
+  });
+
+  test.each(NAMING)("%s lets the run pass with a manual entry", (_, path, text) => {
+    const root = tree({ [A]: BODY, [path]: text });
+    const result = runDirect(root, manualPlan(path));
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, path)).toBe(text);
+    expect(result.report.removedDirectories).toEqual([VACATED]);
+  });
+
+  test.each(NAMING)("%s is no reference while the directory keeps a file", (_, path, text) => {
+    const root = tree({ [A]: BODY, [STAYING]: BODY, [path]: text });
+    const result = runDirect(root, plan(false));
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, path)).toBe(text);
+    expect(result.report.removedDirectories).toEqual([]);
+  });
+
+  /** Text that only looks like the directory: a longer name, another suffix, or a path below it. */
+  const LOOK_ALIKES: ReadonlyArray<readonly [string, string]> = [
+    ["a path below it", `${JSON.stringify({ code: [`${VACATED}/notes.md`] })}\n`],
+    ["a path below it with an escaped separator", `{"code":["${VACATED}\\u002fnotes.md"]}\n`],
+    [
+      "a path below it with an escaped separator after a stray backtick",
+      `\` stray\n{"code":["${VACATED}\\u002fnotes.md"]}\n`,
+    ],
+    ["a longer directory name", `${JSON.stringify({ code: [`${VACATED}er`] })}\n`],
+    ["a hyphen and a name after it", `${JSON.stringify({ code: [`${VACATED}-x`] })}\n`],
+    ["another extension after it", `${JSON.stringify({ code: [`${VACATED}.bak`] })}\n`],
+  ];
+
+  test.each(LOOK_ALIKES)("%s is no reference", (_, text) => {
+    const root = tree({ [A]: BODY, [AREA]: text });
+    const result = runDirect(root, plan(false));
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, AREA)).toBe(text);
+  });
+
+  test("verify reports an unchanged reference file that names the vacated directory", () => {
+    const text = `${JSON.stringify({ code: [VACATED] })}\n`;
+    const root = repo({ [A]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const withManual = planFile(manualPlan(AREA));
+    expect(relocate(["direct", "--plan", withManual, "--root", root], root).exitCode).toBe(0);
+    const plain = planFile(plan(false));
+    const result = relocate(["verify", "--plan", plain, "--base", "HEAD", "--root", root], root);
+    expect(result.report.refusals).toEqual([
+      {
+        from: AREA,
+        code: "reference",
+        detail: `${AREA} still names the vacated directory ${VACATED}`,
+      },
+    ]);
+    expect(result.exitCode).toBe(1);
+    const listed = relocate(
+      ["verify", "--plan", withManual, "--base", "HEAD", "--root", root],
+      root,
+    );
+    expect(listed.report.refusals).toEqual([]);
+    expect(listed.exitCode).toBe(0);
+  });
+
+  test("verify reports a rewritten reference file that still names the vacated directory", () => {
+    const text = `${JSON.stringify({ code: [`${VACATED}/`, A] })}\n`;
+    const root = repo({ [A]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const withManual = planFile(manualPlan(AREA));
+    expect(relocate(["direct", "--plan", withManual, "--root", root], root).exitCode).toBe(0);
+    expect(readTree(root, AREA)).toBe(`${JSON.stringify({ code: [`${VACATED}/`, A_NEW] })}\n`);
+    const plain = planFile(plan(false));
+    const result = relocate(["verify", "--plan", plain, "--base", "HEAD", "--root", root], root);
+    expect(result.report.refusals).toEqual([
+      {
+        from: AREA,
+        code: "reference",
+        detail: `${AREA} still names the vacated directory ${VACATED}`,
+      },
+    ]);
+    expect(result.exitCode).toBe(1);
+  });
+
+  test("verify passes a reference file once it names the new directory", () => {
+    const text = `${JSON.stringify({ code: [VACATED] })}\n`;
+    const root = repo({ [A]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const withManual = planFile(manualPlan(AREA));
+    expect(relocate(["direct", "--plan", withManual, "--root", root], root).exitCode).toBe(0);
+    writeTreeFile(root, AREA, `${JSON.stringify({ code: ["src/core/new"] })}\n`);
+    const result = relocate(
+      ["verify", "--plan", withManual, "--base", "HEAD", "--root", root],
+      root,
+    );
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+
+  test("verify passes a code file that names the vacated directory, as direct does with a prefix line", () => {
+    const walker = "tests/walk.test.ts";
+    const text = `export const dir = "${VACATED}";\n`;
+    const root = repo({ [A]: BODY, [walker]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const file = planFile(plan(false));
+    const directResult = relocate(["direct", "--plan", file, "--root", root], root);
+    expect(directResult.report.refusals).toEqual([]);
+    expect(directResult.exitCode).toBe(0);
+    expect(directResult.report.prefixes).toContain(`${walker} ${VACATED}`);
+    const verified = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
+    expect(verified.report.refusals).toEqual([]);
+    expect(verified.exitCode).toBe(0);
+  });
+
+  test("verify passes a reference file whose directory keeps a file", () => {
+    const text = `${JSON.stringify({ code: [VACATED] })}\n`;
+    const root = repo({
+      [A]: BODY,
+      [STAYING]: BODY,
+      [AREA]: text,
+      [CATALOGUE]: EMPTY_CATALOGUE,
+    });
+    const plain = planFile(plan(false));
+    expect(relocate(["direct", "--plan", plain, "--root", root], root).exitCode).toBe(0);
+    const result = relocate(["verify", "--plan", plain, "--base", "HEAD", "--root", root], root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+
+  test("verify treats a surviving empty directory as vacated", () => {
+    const text = `${JSON.stringify({ code: [VACATED] })}\n`;
+    const root = repo({ [A]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const withManual = planFile(manualPlan(AREA));
+    expect(relocate(["direct", "--plan", withManual, "--root", root], root).exitCode).toBe(0);
+    mkdirSync(join(root, ...VACATED.split("/")), { recursive: true });
+    const result = relocate(
+      ["verify", "--plan", planFile(plan(false)), "--base", "HEAD", "--root", root],
+      root,
+    );
+    expect(result.report.refusals).toEqual([
+      {
+        from: AREA,
+        code: "reference",
+        detail: `${AREA} still names the vacated directory ${VACATED}`,
+      },
+    ]);
+    expect(result.report.classes?.find((entry) => entry.name === "reference")?.count).toBe(1);
+    expect(result.exitCode).toBe(1);
+  });
+
+  test("verify treats a surviving hierarchy of vacated subdirectories as vacated", () => {
+    const DEEP = "src/core/old/nested/a.ts";
+    const text = `${JSON.stringify({ code: [VACATED] })}\n`;
+    const root = repo({ [DEEP]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const deepPlan: DirectPlan = {
+      ...plan(false),
+      moves: [{ from: DEEP, to: A_NEW }],
+    };
+    const withManual = planFile({ ...deepPlan, manual: manualPlan(AREA).manual });
+    expect(relocate(["direct", "--plan", withManual, "--root", root], root).exitCode).toBe(0);
+    mkdirSync(join(root, ...VACATED.split("/"), "nested"), { recursive: true });
+    const result = relocate(
+      ["verify", "--plan", planFile(deepPlan), "--base", "HEAD", "--root", root],
+      root,
+    );
+    expect(result.report.refusals).toEqual([
+      {
+        from: AREA,
+        code: "reference",
+        detail: `${AREA} still names the vacated directory ${VACATED}`,
+      },
+    ]);
+    expect(result.exitCode).toBe(1);
+  });
+
+  test("verify keeps a directory that holds a subdirectory the plan never vacated", () => {
+    const DEEP = "src/core/old/nested/a.ts";
+    const text = `${JSON.stringify({ code: [VACATED] })}\n`;
+    const root = repo({ [DEEP]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const deepPlan: DirectPlan = {
+      ...plan(false),
+      moves: [{ from: DEEP, to: A_NEW }],
+      manual: manualPlan(AREA).manual,
+    };
+    expect(relocate(["direct", "--plan", planFile(deepPlan), "--root", root], root).exitCode).toBe(
+      0,
+    );
+    mkdirSync(join(root, ...VACATED.split("/"), "nested"), { recursive: true });
+    mkdirSync(join(root, ...VACATED.split("/"), "other"), { recursive: true });
+    const plain: DirectPlan = { ...deepPlan, manual: [] };
+    const result = relocate(
+      ["verify", "--plan", planFile(plain), "--base", "HEAD", "--root", root],
+      root,
+    );
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+
+  test("a moved resource listed as manual by its old path lets the run pass", () => {
+    const resource = "src/core/old/data.txt";
+    const movedResource = "src/core/new/data.txt";
+    const text = `See ${VACATED}.\n`;
+    const edited = `See src/core/new.\n`;
+    const value: DirectPlan = {
+      ...plan(false),
+      resources: [{ from: resource, to: movedResource }],
+      manual: [{ file: resource, reason: "names the vacated directory" }],
+    };
+    const root = repo({ [A]: BODY, [resource]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const file = planFile(value);
+    const directResult = relocate(["direct", "--plan", file, "--root", root], root);
+    expect(directResult.report.refusals).toEqual([]);
+    expect(directResult.exitCode).toBe(0);
+    expect(readTree(root, movedResource)).toBe(text);
+    writeTreeFile(root, movedResource, edited);
+    const verified = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
+    expect(verified.report.refusals).toEqual([]);
+    expect(verified.exitCode).toBe(0);
+    expect(verified.report.classes?.find((entry) => entry.name === "manual")?.count).toBe(1);
+    expect(verified.report.manualDiffs?.join("\n") ?? "").toContain(movedResource);
+  });
+
+  test("verify reports an escaped JSON directory reference", () => {
+    const text = `{"code":["${ESCAPED_VACATED}"]}\n`;
+    const root = repo({ [A]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const withManual = planFile(manualPlan(AREA));
+    expect(relocate(["direct", "--plan", withManual, "--root", root], root).exitCode).toBe(0);
+    const result = relocate(
+      ["verify", "--plan", planFile(plan(false)), "--base", "HEAD", "--root", root],
+      root,
+    );
+    expect(result.report.refusals).toEqual([
+      {
+        from: AREA,
+        code: "reference",
+        detail: `${AREA} still names the vacated directory ${VACATED}`,
+      },
+    ]);
+    expect(result.exitCode).toBe(1);
+  });
+
+  test("verify reports a vacated directory named only in a JSON comment", () => {
+    const text = `//${VACATED}\n{"code":[]}\n`;
+    const root = repo({ [A]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const withManual = planFile(manualPlan(AREA));
+    expect(relocate(["direct", "--plan", withManual, "--root", root], root).exitCode).toBe(0);
+    const result = relocate(
+      ["verify", "--plan", planFile(plan(false)), "--base", "HEAD", "--root", root],
+      root,
+    );
+    expect(result.report.refusals).toEqual([
+      {
+        from: AREA,
+        code: "reference",
+        detail: `${AREA} still names the vacated directory ${VACATED}`,
+      },
+    ]);
+    expect(result.exitCode).toBe(1);
+  });
+
+  test("verify passes a JSON path below the vacated directory with an escaped separator", () => {
+    const text = `{"code":["${VACATED}\\u002fnotes.md"]}\n`;
+    const root = repo({ [A]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const plain = planFile(plan(false));
+    expect(relocate(["direct", "--plan", plain, "--root", root], root).exitCode).toBe(0);
+    const result = relocate(["verify", "--plan", plain, "--base", "HEAD", "--root", root], root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
   });
 });
 

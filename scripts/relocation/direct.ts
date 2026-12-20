@@ -46,6 +46,7 @@ import {
   isTestSource,
   mappedText,
   mockEdits,
+  namedDirectories,
   namesWholePath,
   patchHeaderEdits,
   referenceFiles,
@@ -693,7 +694,9 @@ function computeDirect(
     const resourceDestinations = new Set(resourceTargets.values());
     // The plan names a moved file by its old path; its staged copy stands
     // at the new one.
-    const planPathOf = new Map(plan.moves.map((move) => [move.to, move.from]));
+    const planPathOf = new Map(
+      [...plan.moves, ...plan.resources].map((move) => [move.to, move.from] as const),
+    );
     const isManual = (path: string): boolean => manualSet.has(planPathOf.get(path) ?? path);
     for (const path of referenceFiles(workspace, facts.referenceCandidates())) {
       if (resourceDestinations.has(path) || targetsAll.has(path)) continue;
@@ -753,7 +756,8 @@ function computeDirect(
               );
             }
           }
-          for (const named of sourceRelativeNames(stagedSource, targetsAll)) {
+          const isFile = (candidate: string): boolean => workspace.kind(candidate) === "file";
+          for (const named of sourceRelativeNames(path, stagedSource, targetsAll, isFile)) {
             if (!unresolved.has(named)) {
               unresolved.set(
                 named,
@@ -770,6 +774,25 @@ function computeDirect(
     rekeyDeclarations(root, facts, workspace, targetsAll, resourceEnds, log, refusals);
     for (const move of freshMoves) workspace.delete(move.from);
     for (const resource of freshResources) workspace.delete(resource.from);
+    // A directory the run empties has no destination to be rewritten to: a
+    // reference file outside the code that names it is edited by hand. A
+    // code file that names one gets a `prefix` line instead.
+    const emptied = workspace.emptiedDirectories();
+    if (emptied.length > 0) {
+      for (const path of referenceFiles(workspace, facts.referenceCandidates())) {
+        if (path.endsWith(".ts") || isManual(path)) continue;
+        const bytes = workspace.read(path);
+        const text = bytes === null ? null : textOf(bytes);
+        if (text === null) continue;
+        for (const directory of namedDirectories(text, emptied, path)) {
+          refusals.push({
+            from: path,
+            code: "unresolved-reference",
+            detail: `${path} names the vacated directory ${directory} and is not listed as manual`,
+          });
+        }
+      }
+    }
   }
   const prefixes =
     refusals.length === 0 ? prefixLines(root, workspace, facts, plan, targetsAll) : [];

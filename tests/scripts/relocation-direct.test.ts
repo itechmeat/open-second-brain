@@ -214,29 +214,39 @@ describe("direct carries resources and refuses by their rules", () => {
 
   test("a located bundle moves byte for byte with its file", () => {
     const root = tree({
-      "src/core/pulse/web-page.ts": page("web"),
-      "src/core/pulse/web/shell.html": "<html>shell</html>\n",
-      "src/core/pulse/web/icon.svg": "<svg/>\n",
+      "src/core/fixture-pulse/web-page.ts": page("web"),
+      "src/core/fixture-pulse/web/shell.html": "<html>shell</html>\n",
+      "src/core/fixture-pulse/web/icon.svg": "<svg/>\n",
     });
     const result = runDirect(
       root,
-      dplan([["src/core/pulse/web-page.ts", "src/core/pages/pulse/web-page.ts"]], {
+      dplan([["src/core/fixture-pulse/web-page.ts", "src/core/fixture-pages/web-page.ts"]], {
         resources: [
-          { from: "src/core/pulse/web/icon.svg", to: "src/core/pages/pulse/web/icon.svg" },
-          { from: "src/core/pulse/web/shell.html", to: "src/core/pages/pulse/web/shell.html" },
+          {
+            from: "src/core/fixture-pulse/web/icon.svg",
+            to: "src/core/fixture-pages/web/icon.svg",
+          },
+          {
+            from: "src/core/fixture-pulse/web/shell.html",
+            to: "src/core/fixture-pages/web/shell.html",
+          },
         ],
         located: [
-          { file: "src/core/pulse/web-page.ts", reads: ["src/core/pulse/web"], adjusts: false },
+          {
+            file: "src/core/fixture-pulse/web-page.ts",
+            reads: ["src/core/fixture-pulse/web"],
+            adjusts: false,
+          },
         ],
       }),
     );
     expect(result.exitCode).toBe(0);
-    expect(readTree(root, "src/core/pages/pulse/web/icon.svg")).toBe("<svg/>\n");
-    expect(readTree(root, "src/core/pages/pulse/web/shell.html")).toBe("<html>shell</html>\n");
-    expect(readTree(root, "src/core/pulse/web/icon.svg")).toBeNull();
+    expect(readTree(root, "src/core/fixture-pages/web/icon.svg")).toBe("<svg/>\n");
+    expect(readTree(root, "src/core/fixture-pages/web/shell.html")).toBe("<html>shell</html>\n");
+    expect(readTree(root, "src/core/fixture-pulse/web/icon.svg")).toBeNull();
     expect(result.report.resources).toEqual([
-      "src/core/pulse/web/icon.svg -> src/core/pages/pulse/web/icon.svg",
-      "src/core/pulse/web/shell.html -> src/core/pages/pulse/web/shell.html",
+      "src/core/fixture-pulse/web/icon.svg -> src/core/fixture-pages/web/icon.svg",
+      "src/core/fixture-pulse/web/shell.html -> src/core/fixture-pages/web/shell.html",
     ]);
   });
 
@@ -263,18 +273,28 @@ describe("direct carries resources and refuses by their rules", () => {
 
   test("a file that reads its location without a listing is path-sensitive", () => {
     refused(
-      { "src/core/pulse/web-page.ts": page("web"), "src/core/pulse/web/shell.html": "x\n" },
-      dplan([["src/core/pulse/web-page.ts", "src/core/pages/pulse/web-page.ts"]]),
+      {
+        "src/core/fixture-pulse/web-page.ts": page("web"),
+        "src/core/fixture-pulse/web/shell.html": "x\n",
+      },
+      dplan([["src/core/fixture-pulse/web-page.ts", "src/core/fixture-pages/web-page.ts"]]),
       "path-sensitive",
     );
   });
 
   test("a located move that changes the relative path to a staying read is path-sensitive", () => {
     refused(
-      { "src/core/pulse/web-page.ts": page("web"), "src/core/pulse/web/shell.html": "x\n" },
-      dplan([["src/core/pulse/web-page.ts", "src/core/pages/pulse/web-page.ts"]], {
+      {
+        "src/core/fixture-pulse/web-page.ts": page("web"),
+        "src/core/fixture-pulse/web/shell.html": "x\n",
+      },
+      dplan([["src/core/fixture-pulse/web-page.ts", "src/core/fixture-pages/web-page.ts"]], {
         located: [
-          { file: "src/core/pulse/web-page.ts", reads: ["src/core/pulse/web"], adjusts: false },
+          {
+            file: "src/core/fixture-pulse/web-page.ts",
+            reads: ["src/core/fixture-pulse/web"],
+            adjusts: false,
+          },
         ],
       }),
       "path-sensitive",
@@ -284,14 +304,14 @@ describe("direct carries resources and refuses by their rules", () => {
   test("a listed read that exists neither on disk nor as a resource is resource", () => {
     refused(
       {
-        "src/core/pulse/sub/page.ts": page("../web/missing.svg"),
-        "src/core/pulse/web/shell.html": "x\n",
+        "src/core/fixture-pulse/sub/page.ts": page("../web/missing.svg"),
+        "src/core/fixture-pulse/web/shell.html": "x\n",
       },
-      dplan([["src/core/pulse/sub/page.ts", "src/core/pulse/other/page.ts"]], {
+      dplan([["src/core/fixture-pulse/sub/page.ts", "src/core/fixture-pulse/other/page.ts"]], {
         located: [
           {
-            file: "src/core/pulse/sub/page.ts",
-            reads: ["src/core/pulse/web/missing.svg"],
+            file: "src/core/fixture-pulse/sub/page.ts",
+            reads: ["src/core/fixture-pulse/web/missing.svg"],
             adjusts: false,
           },
         ],
@@ -823,21 +843,24 @@ describe("direct previews and repeats", () => {
   test("prefix lines name the files that walk a vacated directory", () => {
     const root = tree({
       "src/core/brain/x.ts": BODY,
-      "src/core/pulse/web/icon.svg": "<svg/>\n",
+      "src/core/fixture-pulse/web/icon.svg": "<svg/>\n",
       "tests/walk.test.ts": `import { join } from "node:path";\nexport const dir = join("src", "core", "brain");\nexport const again = "src/core/brain/x.ts";\n`,
-      "scripts/icons.ts": `import { join } from "node:path";\nexport const dir = join("src", "core", "pulse", "web");\n`,
+      "scripts/icons.ts": `import { join } from "node:path";\nexport const dir = join("src", "core", "fixture-pulse", "web");\n`,
     });
     const result = runDirect(
       root,
       dplan([["src/core/brain/x.ts", "src/core/claims/x.ts"]], {
         resources: [
-          { from: "src/core/pulse/web/icon.svg", to: "src/core/pages/pulse/web/icon.svg" },
+          {
+            from: "src/core/fixture-pulse/web/icon.svg",
+            to: "src/core/fixture-pages/web/icon.svg",
+          },
         ],
       }),
     );
     expect(result.exitCode).toBe(0);
     expect(result.report.prefixes).toContain("tests/walk.test.ts src/core/brain");
-    expect(result.report.prefixes).toContain("scripts/icons.ts src/core/pulse/web");
+    expect(result.report.prefixes).toContain("scripts/icons.ts src/core/fixture-pulse/web");
     const lines = formatReport(result.report).split("\n");
     expect(lines).toContain("prefix tests/walk.test.ts src/core/brain");
     expect(lines.some((line) => line.startsWith("prefix prefix"))).toBe(false);
