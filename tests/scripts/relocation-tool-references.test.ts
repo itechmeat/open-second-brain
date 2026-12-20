@@ -1192,6 +1192,11 @@ describe("a relative specifier of a sibling that spells the tail of a moved path
       OWNERS,
       `${SIBLING_IMPORT}export const p = "see core/old/a.ts#fn";\n`,
     ],
+    [
+      "a literal after ./ that is no import specifier, beside the sibling import",
+      OWNERS,
+      `${SIBLING_IMPORT}export const p = "./core/old/a.ts";\n`,
+    ],
     ["a literal after ./ in a directory without the sibling", LONE, literalFile("./core/old/a.ts")],
     [
       "a longer literal after ./ in a directory without the sibling",

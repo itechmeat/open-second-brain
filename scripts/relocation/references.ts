@@ -20,6 +20,7 @@ import {
   parseSource,
   relativeSpecifier,
   loadedCandidate,
+  specifierSites,
   stringLiteralSpan,
   type TextEdit,
 } from "./syntax.ts";
@@ -328,9 +329,10 @@ export function wholePathHeads(text: string): string[] {
  * reads, because the root it is joined to is not literal. The path is
  * read as a whole path, as a reference file reads it, so a fragment, a
  * line number, a query, more text after it or other text before it does
- * not hide it. A path after `./` that names, relative to the file at
- * `path`, a file `isFile` holds and the plan does not move is that file:
- * a relative specifier of a sibling, not a name relative to `src/`.
+ * not hide it. An import specifier after `./` that names, relative to
+ * the file at `path`, a file `isFile` holds and the plan does not move is
+ * that file: a relative specifier of a sibling, not a name relative to
+ * `src/`. Any other literal is read relative to `src/`.
  */
 export function sourceRelativeNames(
   path: string,
@@ -355,7 +357,14 @@ export function sourceRelativeNames(
   }
   const named = new Set<string>();
   const directory = posix.dirname(path);
-  const unmovedSibling = (text: string, start: number, end: number): boolean => {
+  const specifierStarts = new Set(specifierSites(sourceFile).map((site) => site.start));
+  const unmovedSibling = (
+    node: ts.StringLiteralLike,
+    text: string,
+    start: number,
+    end: number,
+  ): boolean => {
+    if (!specifierStarts.has(node.getStart(sourceFile) + 1)) return false;
     if (start < 2 || text.slice(start - 2, start) !== "./") return false;
     const sibling = posix.join(directory, text.slice(start, end));
     return !sources.has(sibling) && isFile(sibling);
@@ -364,7 +373,7 @@ export function sourceRelativeNames(
     if (ts.isStringLiteralLike(node)) {
       const text = node.text;
       for (const { start, end } of namedWholePathSpans(text, longest, names, complete)) {
-        if (unmovedSibling(text, start, end)) continue;
+        if (unmovedSibling(node, text, start, end)) continue;
         named.add(`${SOURCE_PREFIX}${text.slice(start, end)}`);
       }
     }
