@@ -10,6 +10,7 @@ import { join, posix } from "node:path";
 import ts from "typescript";
 
 import { BASELINE_DIR } from "../boundaries/entries.ts";
+import { createRequireNames, loadsFirstArgument } from "../boundaries/imports.ts";
 import { isRelativeSpecifier } from "../boundaries/resolve.ts";
 import { SOURCE_PREFIX } from "../boundaries/units.ts";
 import {
@@ -329,10 +330,11 @@ export function wholePathHeads(text: string): string[] {
  * reads, because the root it is joined to is not literal. The path is
  * read as a whole path, as a reference file reads it, so a fragment, a
  * line number, a query, more text after it or other text before it does
- * not hide it. An import specifier after `./` that names, relative to
- * the file at `path`, a file `isFile` holds and the plan does not move is
- * that file: a relative specifier of a sibling, not a name relative to
- * `src/`. Any other literal is read relative to `src/`.
+ * not hide it. A specifier of an import edge or of an alternate loading
+ * form after `./` that names, relative to the file at `path`, a file
+ * `isFile` holds and the plan does not move is that file: a relative
+ * specifier of a sibling, not a name relative to `src/`. Any other
+ * literal is read relative to `src/`.
  */
 export function sourceRelativeNames(
   path: string,
@@ -358,13 +360,24 @@ export function sourceRelativeNames(
   const named = new Set<string>();
   const directory = posix.dirname(path);
   const specifierStarts = new Set(specifierSites(sourceFile).map((site) => site.start));
+  const creators = createRequireNames(sourceFile);
+  const isSpecifier = (node: ts.StringLiteralLike): boolean => {
+    if (specifierStarts.has(node.getStart(sourceFile) + 1)) return true;
+    const call = node.parent;
+    return (
+      ts.isStringLiteral(node) &&
+      ts.isCallExpression(call) &&
+      call.arguments[0] === node &&
+      loadsFirstArgument(call, creators)
+    );
+  };
   const unmovedSibling = (
     node: ts.StringLiteralLike,
     text: string,
     start: number,
     end: number,
   ): boolean => {
-    if (!specifierStarts.has(node.getStart(sourceFile) + 1)) return false;
+    if (!isSpecifier(node)) return false;
     if (start < 2 || text.slice(start - 2, start) !== "./") return false;
     const sibling = posix.join(directory, text.slice(start, end));
     return !sources.has(sibling) && isFile(sibling);

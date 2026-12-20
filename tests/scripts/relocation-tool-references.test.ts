@@ -1185,6 +1185,37 @@ describe("a relative specifier of a sibling that spells the tail of a moved path
     expect(verified.exitCode).toBe(0);
   });
 
+  /** A load of the sibling through each alternate loading form of rule L1. */
+  const SIBLING_LOADS: ReadonlyArray<readonly [string, string]> = [
+    ["require", `export const y = require("./core/old/a.ts");\n`],
+    ["module.require", `export const y = module.require("./core/old/a.ts");\n`],
+    ["import.meta.require", `export const y = import.meta.require("./core/old/a.ts");\n`],
+    [
+      "a function createRequire returns",
+      `import { createRequire } from "node:module";\nexport const y = createRequire(import.meta.url)("./core/old/a.ts");\n`,
+    ],
+  ];
+
+  test.each(SIBLING_LOADS)(
+    "a load of the sibling through %s passes direct and verify unchanged",
+    (_, text) => {
+      const root = repo({
+        [A]: BODY,
+        [SIBLING]: BODY,
+        [OWNERS]: text,
+        "docs/module-catalogue.json": `${JSON.stringify({ modules: [] })}\n`,
+      });
+      const file = planFile(plan(false));
+      const directResult = relocate(["direct", "--plan", file, "--root", root], root);
+      expect(directResult.report.refusals).toEqual([]);
+      expect(directResult.exitCode).toBe(0);
+      expect(readTree(root, OWNERS)).toBe(text);
+      const verified = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
+      expect(verified.report.refusals).toEqual([]);
+      expect(verified.exitCode).toBe(0);
+    },
+  );
+
   /** A genuine name of the moved path relative to src, beside the sibling import or apart from it. */
   const GENUINE: ReadonlyArray<readonly [string, string, string]> = [
     [
