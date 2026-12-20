@@ -3,6 +3,8 @@ import { defaultConfigPath } from "../core/config.ts";
  * Shared CLI utilities used across subcommand modules.
  */
 
+import { isAbsolute, resolve } from "node:path";
+
 import { resolveVault } from "../core/config.ts";
 import {
   EMBEDDING_KEY_CONFIG,
@@ -33,6 +35,17 @@ export function vaultRequiredMessage(command: string): string {
     "set VAULT_DIR in the environment, or run `o2b init --vault <path> ...` to persist one; " +
     "commands that work on the brain store alone run without a vault."
   );
+}
+
+/**
+ * The vault root a command hands on: a relative `--vault` or `VAULT_DIR`
+ * resolved against the working directory, an absolute one unchanged. The
+ * claims door takes absolute vault roots only, so the command line, which
+ * owns the working directory, makes the root absolute before any verb
+ * reaches it.
+ */
+export function absoluteVaultRoot(vault: string): string {
+  return isAbsolute(vault) ? vault : resolve(vault);
 }
 
 /**
@@ -70,7 +83,8 @@ export function resolveOptionalVault(
   if (flagVal !== undefined && explicit === null) {
     throw new NoVaultConfiguredError();
   }
-  return explicit ?? resolveVault(configPath ?? undefined) ?? null;
+  const vault = explicit ?? resolveVault(configPath ?? undefined) ?? null;
+  return vault === null ? null : absoluteVaultRoot(vault);
 }
 
 /** `vault`, or the {@link vaultRequiredMessage} refusal for `command` when there is none. */
@@ -92,7 +106,7 @@ export function requireVault(flagVal: string | undefined, configPath: string | n
   if (vault === null || vault === undefined) {
     throw new NoVaultConfiguredError();
   }
-  return vault;
+  return absoluteVaultRoot(vault);
 }
 
 // The replacer lives in `sorted-replacer.ts`, a module with no import, so

@@ -42,6 +42,7 @@
  */
 
 import { readFileSync } from "node:fs";
+import { isAbsolute, resolve } from "node:path";
 
 import { CliError, parseFlags } from "./argparse.ts";
 import { defaultConfigPath, discoverConfig, resolveVault } from "../core/config.ts";
@@ -78,7 +79,11 @@ function resolveTargets(flags: Record<string, unknown>): {
   const configPath = (flags["config"] as string | undefined) ?? defaultConfigPath();
   const config = discoverConfig(configPath).data;
   const vault = (flags["vault"] as string | undefined) ?? resolveVault(configPath) ?? null;
-  return { configPath, config, vault };
+  // The reports read notes through the claims door, which takes absolute
+  // vault roots: a relative one resolves against the working directory, as
+  // `absoluteVaultRoot` of `./helpers.ts` does, without loading that file.
+  const root = vault === null || isAbsolute(vault) ? vault : resolve(vault);
+  return { configPath, config, vault: root };
 }
 
 async function checkVerb(
