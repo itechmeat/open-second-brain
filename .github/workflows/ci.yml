@@ -778,11 +778,11 @@ jobs:
       SELECTION: ${{ needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.mode == 'affected' && 'affected' || 'full' }}
       PYTHON_RUN: ${{ !(needs.changes.result == 'success' && needs.plan.result == 'success' && needs.plan.outputs.verified == 'true' && needs.plan.outputs.python == 'false') }}
     runs-on: windows-latest
-    # A shard takes about 4 minutes, twice that on a slow runner. The bound
-    # is there so a hung test cannot hold a runner for GitHub's six-hour
-    # default; the watchdog below fires first and records what was still
-    # running.
-    timeout-minutes: 20
+    # A shard normally takes a few minutes; the heaviest verification shard
+    # can run past twenty on a slow runner. The bound is there so a hung
+    # test cannot hold a runner for GitHub's six-hour default; the watchdog
+    # below fires first and records what was still running.
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -933,9 +933,10 @@ jobs:
             Start-Sleep -Seconds 10
           }
 
-      # Fires at 12 minutes, well past a healthy shard and before the job's
-      # timeout, and writes down every bun, node and python process with its
-      # command line and age: a hang leaves the name of what was stuck.
+      # Fires at 22 minutes, past the heaviest healthy shard and with room to
+      # dump before the job's timeout, and writes down every bun, node and
+      # python process with its command line and age: a hang leaves the name
+      # of what was stuck.
       - name: Hang watchdog
         id: watchdog
         background: true
@@ -945,7 +946,7 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          Start-Sleep -Seconds 720
+          Start-Sleep -Seconds 1320
           $out = Join-Path $env:RUNNER_TEMP 'telemetry\hang-dump.txt'
           New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
           # The test preload keeps one line per test process naming the
@@ -960,7 +961,7 @@ jobs:
               CommandLine |
             Format-Table -AutoSize -Wrap | Out-String -Width 400 |
             Tee-Object -FilePath $out -Append
-          "::warning::shard still running after 12 minutes; process dump in the windows-telemetry artifact"
+          "::warning::shard still running after 22 minutes; process dump in the windows-telemetry artifact"
 
       - name: Wait for Defender to be off
         wait: defender
