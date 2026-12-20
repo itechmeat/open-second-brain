@@ -72,7 +72,7 @@ export function readTemplate(path: string): string {
     throw new Error(
       `Failed to load Brain template at ${path}: ${message}. ` +
         "This indicates a broken open-second-brain install — the " +
-        "src/core/brain/templates/ directory must ship alongside templates.ts.",
+        "src/core/brain/notes/templates/ directory must ship alongside templates.ts.",
       { cause: err },
     );
   }

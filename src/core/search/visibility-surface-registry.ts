@@ -384,7 +384,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.excluded,
     reason:
-      "the entity claim ledger (core/brain/truth/*) returns claim values, provenance wikilinks " +
+      "the entity claim ledger (core/claims/truth/*) returns claim values, provenance wikilinks " +
       "and cross-agent collision records keyed by entity, with no visibility check anywhere in " +
       "ingest, slots, conflicts, aggregate or collisions.",
   },
@@ -651,7 +651,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.excluded,
     reason:
-      "dispatchSubmit / listWriteSessions / readWriteSession (core/brain/write-session/*) read " +
+      "dispatchSubmit / listWriteSessions / readWriteSession (core/brain/notes/write-session/*) read " +
       "and mutate staged write-session records - Brain's own queue, not general vault notes - " +
       "with no visibility check.",
   },

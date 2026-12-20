@@ -206,7 +206,7 @@ const NOTE_CONTENT_PRODUCERS: ReadonlyArray<ProducerRule> = Object.freeze([
   { specifierIncludes: "/hygiene/scan.ts", identifiers: ["runHygieneScan"] },
   { specifierIncludes: "/skill-page-drafts.ts", identifiers: ["planSkillPageDrafts"] },
   { specifierIncludes: "/search/search.ts", identifiers: ["search"] },
-  { specifierIncludes: "/search/index.ts", identifiers: ["search", "expandHit"] },
+  { specifierIncludes: "/search/search-config.ts", identifiers: ["search", "expandHit"] },
   { specifierIncludes: "/search/cards.ts", identifiers: ["expandHit"] },
   { specifierIncludes: "/search/store.ts", identifiers: ["Store"] },
   { specifierIncludes: "/search/file-recall.ts", identifiers: ["fileContextRecall"] },

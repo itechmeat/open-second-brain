@@ -64,10 +64,10 @@ const FLAG_ON = { OPEN_SECOND_BRAIN_HYGIENE_DIGEST_ENABLED: "true" };
  * come before they are imported (lazy imports after the gates).
  */
 const HEAVY_MODULE_SUFFIXES = [
-  "/brain/hygiene/scan.ts",
+  "/upkeep/hygiene/scan.ts",
   "/search/link-ratchet.ts",
-  "/search/index.ts",
-  "/brain/hygiene/detectors/conflicts.ts",
+  "/search/search-config.ts",
+  "/upkeep/hygiene/detectors/conflicts.ts",
 ];
 
 /** Preload that reports every loaded module path on stderr at exit. */

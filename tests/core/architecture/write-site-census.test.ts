@@ -107,6 +107,12 @@ const VAULT_WRITE_ROOTS: ReadonlyArray<string> = Object.freeze([
   "src/core/project-history/",
   "src/core/delivery/",
   "src/core/snapshots/",
+  "src/core/audit/",
+  "src/core/claims/",
+  "src/core/commitments/",
+  "src/core/rules/",
+  "src/core/sources/",
+  "src/core/upkeep/",
 ]);
 
 /** Vault writers that live outside those trees, named individually. */
@@ -118,6 +124,15 @@ const VAULT_WRITER_FILES: ReadonlyArray<string> = Object.freeze([
   "src/core/rules/lifecycle/temporal-replace.ts",
   "src/core/rules/lifecycle/tombstone.ts",
   "src/core/rules/rule-subject-summary.ts",
+  "src/core/install/pretool-orient.ts",
+  "src/core/surface/procedural-hints.ts",
+  "src/core/surface/skill-accept-reach.ts",
+  "src/core/surface/skill-learn-reach.ts",
+  "src/core/surface/skill-proposal-verifier.ts",
+  "src/core/surface/skill-rewrite-spec.ts",
+  "src/core/surface/skill-rewrite-tasks.ts",
+  "src/core/surface/skill-rewrite.ts",
+  "src/core/surface/skill-usage.ts",
 ]);
 
 /**
