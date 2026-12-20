@@ -268,7 +268,7 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
         return {
           loadPermissionsDocumentFor: guard(() => {
             const sink = requireWarn(ctx, "loadPermissionsDocumentFor");
-            const configPath = ctx.configPath;
+            const configPath = requireConfigPath(ctx, "loadPermissionsDocumentFor");
             return source.loadPermissionsDocumentFor(ctx.vault, configPath, sink);
           }),
           resolvePermission: guard(resolve.resolvePermission),
@@ -350,7 +350,7 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
           return {
             resolveVaultScope: guard(() => {
               const configPath = requireConfigPath(ctx, "resolveVaultScope");
-              return scope.resolveVaultScope(ctx.vault, configPath);
+              return scope.resolveVaultScope(ctx.vault, configPath, memo);
             }),
             walkVaultScope: guard((rules) => {
               const vault = requireVault(ctx, "walkVaultScope");

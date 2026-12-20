@@ -3,8 +3,9 @@
  * `core/brain/policy` only: the explicit takeover of a seeded setting and
  * a destination that changes between the read a setting write is decided
  * from and its append (promise 4), a freeze the vault identity check
- * refuses (promise 5), and a quarantine change that a warmed handle memo
- * must see (promise 7).
+ * refuses (promise 5), a permissions read of a handle with no config path
+ * (promise 1), and the vault scope reads that share a handle memo and a
+ * quarantine change that a warmed handle memo must see (promise 7).
  */
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { appendFileSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
@@ -27,7 +28,7 @@ import { addQuarantine, releaseQuarantine } from "../../src/core/store/shard-qua
 import { lineSha256At } from "../../src/core/store/shard-quarantine.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
-import { installReadCounter, RACY_WINDOW_PASSED_MS } from "../helpers/read-counter.ts";
+import { countReads, installReadCounter, RACY_WINDOW_PASSED_MS } from "../helpers/read-counter.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 
@@ -149,7 +150,54 @@ describe("promise 5: freeze and path decisions keep their boundaries", () => {
   });
 });
 
+describe("promise 1: the permissions source distinguishes absence from failure", () => {
+  test("a handle with no config path refuses the permissions read before it reads", async () => {
+    const e = storeOnly("o2b-promise1-no-config-");
+    const policy = openPolicy({ vault: e.vault, configPath: "", warn: silent });
+    try {
+      const permissions = await policy.permissions();
+      const reads = countReads();
+      try {
+        expect(() => permissions.loadPermissionsDocumentFor()).toThrow(
+          "loadPermissionsDocumentFor requires a config path in the policy context",
+        );
+      } finally {
+        reads.stop();
+      }
+      expect(reads.counts.settingsShards).toBe(0);
+    } finally {
+      policy.close();
+    }
+  });
+});
+
 describe("promise 7: vaults do not affect each other", () => {
+  test("the vault scope reads of one handle share its settings memo", async () => {
+    const e = storeOnly("o2b-promise7-scope-memo-");
+    setSystemTime(Date.now() + RACY_WINDOW_PASSED_MS);
+    const policy = openPolicy({ vault: e.vault, configPath: e.configPath, warn: silent });
+    try {
+      const scope = await policy.scope();
+      const first = countReads();
+      try {
+        scope.resolveVaultScope();
+      } finally {
+        first.stop();
+      }
+      const second = countReads();
+      try {
+        scope.resolveVaultScope();
+      } finally {
+        second.stop();
+      }
+      expect(first.counts.settingsShards).toBeGreaterThan(0);
+      expect(second.counts.settingsShards).toBe(0);
+    } finally {
+      setSystemTime();
+      policy.close();
+    }
+  });
+
   test("a quarantine change invalidates the settings a warmed handle remembers", async () => {
     const e = storeOnly("o2b-promise7-quarantine-");
     const appended = appendRecord(openStore({ root: e.storeRoot, device: "dev-a" }), {
