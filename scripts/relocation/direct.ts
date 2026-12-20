@@ -694,7 +694,9 @@ function computeDirect(
     const resourceDestinations = new Set(resourceTargets.values());
     // The plan names a moved file by its old path; its staged copy stands
     // at the new one.
-    const planPathOf = new Map(plan.moves.map((move) => [move.to, move.from]));
+    const planPathOf = new Map(
+      [...plan.moves, ...plan.resources].map((move) => [move.to, move.from] as const),
+    );
     const isManual = (path: string): boolean => manualSet.has(planPathOf.get(path) ?? path);
     for (const path of referenceFiles(workspace, facts.referenceCandidates())) {
       if (resourceDestinations.has(path) || targetsAll.has(path)) continue;
@@ -782,7 +784,7 @@ function computeDirect(
         const bytes = workspace.read(path);
         const text = bytes === null ? null : textOf(bytes);
         if (text === null) continue;
-        for (const directory of namedDirectories(text, emptied)) {
+        for (const directory of namedDirectories(text, emptied, path)) {
           refusals.push({
             from: path,
             code: "unresolved-reference",

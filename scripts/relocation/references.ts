@@ -10,7 +10,12 @@ import { join, posix } from "node:path";
 import ts from "typescript";
 
 import { BASELINE_DIR } from "../boundaries/entries.ts";
-import { createRequireNames, loadsFirstArgument } from "../boundaries/imports.ts";
+import {
+  createRequireNames,
+  loadsFirstArgument,
+  memberAccess,
+  skipParentheses,
+} from "../boundaries/imports.ts";
 import { isRelativeSpecifier } from "../boundaries/resolve.ts";
 import { SOURCE_PREFIX } from "../boundaries/units.ts";
 import {
@@ -172,12 +177,27 @@ export function wholePathPattern(path: string): RegExp {
   );
 }
 
+/** The decoded values of the double-quoted JSON strings of a text. */
+function decodedJsonStrings(text: string): string[] {
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, text);
+  const values: string[] = [];
+  for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken; kind = scanner.scan()) {
+    if (kind === ts.SyntaxKind.StringLiteral) values.push(scanner.getTokenValue());
+  }
+  return values;
+}
+
 /**
  * The directories of `directories` that `text` names as a whole path, by
  * the rule of the whole-path pattern, with or without one trailing `/`;
- * a path below one of them does not name it.
+ * a path below one of them does not name it. A `.json` file also tests
+ * the decoded values of its strings, so an escaped separator is read.
  */
-export function namedDirectories(text: string, directories: ReadonlyArray<string>): string[] {
+export function namedDirectories(
+  text: string,
+  directories: ReadonlyArray<string>,
+  path: string,
+): string[] {
   if (directories.length === 0) return [];
   const alternatives = directories
     .toSorted((a, b) => b.length - a.length || compareCodeUnits(a, b))
@@ -188,7 +208,13 @@ export function namedDirectories(text: string, directories: ReadonlyArray<string
     "g",
   );
   const named = new Set<string>();
-  for (const match of text.matchAll(pattern)) named.add(match[1]!);
+  const scan = (source: string): void => {
+    for (const match of source.matchAll(pattern)) named.add(match[1]!);
+  };
+  scan(text);
+  if (path.endsWith(".json")) {
+    for (const value of decodedJsonStrings(text)) scan(value);
+  }
   return [...named].toSorted(compareCodeUnits);
 }
 
@@ -324,6 +350,26 @@ export function wholePathHeads(text: string): string[] {
   return heads;
 }
 
+/** The members of `import.meta` that hold the importing file's location. */
+const FILE_LOCATION_MEMBERS: ReadonlySet<string> = new Set(["url", "filename", "path"]);
+
+/** The global that holds the path of the importing file. */
+const FILE_PATH_GLOBAL = "__filename";
+
+/** Whether an expression, parentheses looked through, is the importing file's location. */
+function isImportingFileLocation(node: ts.Expression): boolean {
+  const expression = skipParentheses(node);
+  if (ts.isIdentifier(expression)) return expression.text === FILE_PATH_GLOBAL;
+  const member = memberAccess(expression);
+  return (
+    member !== null &&
+    FILE_LOCATION_MEMBERS.has(member.name) &&
+    ts.isMetaProperty(member.object) &&
+    member.object.keywordToken === ts.SyntaxKind.ImportKeyword &&
+    member.object.name.text === "meta"
+  );
+}
+
 /**
  * The plan sources under `src/` that a parsed file names by a string
  * literal holding the path relative to `src/`: a spelling no rewrite
@@ -364,12 +410,18 @@ export function sourceRelativeNames(
   const isSpecifier = (node: ts.StringLiteralLike): boolean => {
     if (specifierStarts.has(node.getStart(sourceFile) + 1)) return true;
     const call = node.parent;
-    return (
-      ts.isStringLiteral(node) &&
-      ts.isCallExpression(call) &&
-      call.arguments[0] === node &&
-      loadsFirstArgument(call, creators)
-    );
+    if (
+      !ts.isStringLiteral(node) ||
+      !ts.isCallExpression(call) ||
+      call.arguments[0] !== node ||
+      !loadsFirstArgument(call, creators)
+    ) {
+      return false;
+    }
+    const callee = skipParentheses(call.expression);
+    if (!ts.isCallExpression(callee)) return true;
+    const base = callee.arguments[0];
+    return base !== undefined && isImportingFileLocation(base);
   };
   const unmovedSibling = (
     node: ts.StringLiteralLike,

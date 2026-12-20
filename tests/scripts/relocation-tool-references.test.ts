@@ -4,6 +4,8 @@
  * relative literal, and `posix.join` or `join` relative to `src/`.
  */
 import { describe, expect, test } from "bun:test";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 
 import { relocate } from "../../scripts/relocate.ts";
 import { namedWholePathSpans, wholePathSpans } from "../../scripts/relocation/references.ts";
@@ -1216,6 +1218,22 @@ describe("a relative specifier of a sibling that spells the tail of a moved path
     },
   );
 
+  test("a createRequire base other than the importing file does not suppress the moved path", () => {
+    const text = `import { createRequire } from "node:module";\nexport const y = createRequire(new URL("../../entry.ts", import.meta.url))("./core/old/a.ts");\n`;
+    const root = tree({ [A]: BODY, [SIBLING]: BODY, [OWNERS]: text });
+    const before = snapshotTree(root);
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      {
+        from: OWNERS,
+        code: "unresolved-reference",
+        detail: `${OWNERS} names ${A} relative to src/ and is not listed as manual`,
+      },
+    ]);
+    expect(snapshotTree(root)).toEqual(before);
+  });
+
   /** A genuine name of the moved path relative to src, beside the sibling import or apart from it. */
   const GENUINE: ReadonlyArray<readonly [string, string, string]> = [
     [
@@ -1298,9 +1316,11 @@ describe("a reference file that names a directory the move empties", () => {
   const EMPTY_CATALOGUE = `${JSON.stringify({ modules: [] })}\n`;
 
   /** A reference file that names the directory, in each spelling a reference file uses. */
+  const ESCAPED_VACATED = VACATED.replaceAll("/", "\\/");
   const NAMING: ReadonlyArray<readonly [string, string, string]> = [
     ["a JSON string", AREA, `${JSON.stringify({ code: [VACATED] })}\n`],
     ["a JSON string with a trailing slash", AREA, `${JSON.stringify({ code: [`${VACATED}/`] })}\n`],
+    ["a JSON string with escaped separators", AREA, `{"code":["${ESCAPED_VACATED}"]}\n`],
     ["a Markdown sentence", GUIDE, `The code lives in ${VACATED} for now.\n`],
     ["a Markdown path after ./", GUIDE, `Read ./${VACATED}/ first.\n`],
   ];
@@ -1436,6 +1456,66 @@ describe("a reference file that names a directory the move empties", () => {
     const result = relocate(["verify", "--plan", plain, "--base", "HEAD", "--root", root], root);
     expect(result.report.refusals).toEqual([]);
     expect(result.exitCode).toBe(0);
+  });
+
+  test("verify treats a surviving empty directory as vacated", () => {
+    const text = `${JSON.stringify({ code: [VACATED] })}\n`;
+    const root = repo({ [A]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const withManual = planFile(manualPlan(AREA));
+    expect(relocate(["direct", "--plan", withManual, "--root", root], root).exitCode).toBe(0);
+    mkdirSync(join(root, ...VACATED.split("/")), { recursive: true });
+    const result = relocate(
+      ["verify", "--plan", planFile(plan(false)), "--base", "HEAD", "--root", root],
+      root,
+    );
+    expect(result.report.refusals).toEqual([
+      {
+        from: AREA,
+        code: "reference",
+        detail: `${AREA} still names the vacated directory ${VACATED}`,
+      },
+    ]);
+    expect(result.report.classes?.find((entry) => entry.name === "reference")?.count).toBe(1);
+    expect(result.exitCode).toBe(1);
+  });
+
+  test("a moved resource listed as manual by its old path lets the run pass", () => {
+    const resource = "src/core/old/data.txt";
+    const movedResource = "src/core/new/data.txt";
+    const text = `See ${VACATED}.\n`;
+    const value: DirectPlan = {
+      ...plan(false),
+      resources: [{ from: resource, to: movedResource }],
+      manual: [{ file: resource, reason: "names the vacated directory" }],
+    };
+    const root = repo({ [A]: BODY, [resource]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const file = planFile(value);
+    const directResult = relocate(["direct", "--plan", file, "--root", root], root);
+    expect(directResult.report.refusals).toEqual([]);
+    expect(directResult.exitCode).toBe(0);
+    expect(readTree(root, movedResource)).toBe(text);
+    const verified = relocate(["verify", "--plan", file, "--base", "HEAD", "--root", root], root);
+    expect(verified.report.refusals).toEqual([]);
+    expect(verified.exitCode).toBe(0);
+  });
+
+  test("verify reports an escaped JSON directory reference", () => {
+    const text = `{"code":["${ESCAPED_VACATED}"]}\n`;
+    const root = repo({ [A]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const withManual = planFile(manualPlan(AREA));
+    expect(relocate(["direct", "--plan", withManual, "--root", root], root).exitCode).toBe(0);
+    const result = relocate(
+      ["verify", "--plan", planFile(plan(false)), "--base", "HEAD", "--root", root],
+      root,
+    );
+    expect(result.report.refusals).toEqual([
+      {
+        from: AREA,
+        code: "reference",
+        detail: `${AREA} still names the vacated directory ${VACATED}`,
+      },
+    ]);
+    expect(result.exitCode).toBe(1);
   });
 });
 

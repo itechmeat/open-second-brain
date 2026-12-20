@@ -8,7 +8,14 @@
  * with one, 2 on bad input.
  */
 
-import { existsSync, lstatSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 
@@ -182,6 +189,21 @@ function standsAt(root: string, path: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Whether a directory is gone or stands empty at a path. */
+function directoryVacated(root: string, path: string): boolean {
+  const full = join(root, ...path.split("/"));
+  let stats;
+  try {
+    stats = lstatSync(full);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? "";
+    if (code === "ENOENT" || code === "ENOTDIR") return true;
+    throw error;
+  }
+  if (!stats.isDirectory()) return false;
+  return readdirSync(full).length === 0;
 }
 
 /**
@@ -502,12 +524,18 @@ function compareTrees(
   ]);
   const headValues = new Set(targetsAll.values());
   const manualSet = new Set(plan.manual.map((entry) => entry.file));
+  const planPathOf = new Map(
+    [...plan.moves, ...plan.resources].map((move) => [move.to, move.from] as const),
+  );
+  const isManual = (path: string): boolean => manualSet.has(planPathOf.get(path) ?? path);
   const baseInventory = new Set(walkAll(baseDir));
   const headInventory = new Set(presentFiles(headRoot));
   const trees = { base: baseInventory, head: headInventory };
   const counts = new Map<ClassName, number>();
-  const count = (name: ClassName): void => {
+  const counted = new Set<string>();
+  const count = (name: ClassName, path?: string): void => {
     counts.set(name, (counts.get(name) ?? 0) + 1);
+    if (path !== undefined) counted.add(path);
   };
   const findings: Refusal[] = [];
   const manualDiffs: string[] = [];
@@ -533,7 +561,7 @@ function compareTrees(
   };
   for (const move of plan.moves) {
     const manual = manualSet.has(move.from) || manualSet.has(move.to);
-    count(manual ? "manual" : "moved");
+    count(manual ? "manual" : "moved", move.to);
     handled.add(move.from);
     handled.add(move.to);
     leftAtOldPath("moved", move);
@@ -560,7 +588,7 @@ function compareTrees(
     }
   }
   for (const resource of plan.resources) {
-    count("resource");
+    count("resource", resource.to);
     handled.add(resource.from);
     handled.add(resource.to);
     leftAtOldPath("resource", resource);
@@ -607,7 +635,7 @@ function compareTrees(
       // A Codex mirror is regenerated from its source: changed or not, it
       // holds what the sync writes from the head's source.
       const unchanged = baseBytes !== null && headBytes !== null && sameBytes(baseBytes, headBytes);
-      if (!unchanged) count("record");
+      if (!unchanged) count("record", path);
       const expected = mirrorBytes(headRoot, mirror);
       const synced =
         expected === null
@@ -634,12 +662,12 @@ function compareTrees(
           baseCatalogue,
         );
         if (problem !== null) {
-          count("declared");
+          count("declared", path);
           finding("declared", path, problem);
         }
         continue;
       }
-      if (manualSet.has(path)) continue;
+      if (isManual(path)) continue;
       if (!path.endsWith(".ts") && isReferenceLocation(path)) {
         // A reference maps to itself only when no token names a moved path,
         // which the same comparison reports as a mismatch.
@@ -647,22 +675,22 @@ function compareTrees(
           ? !jsonReferenceMatches(unchangedText, unchangedText, targetsAll)
           : mappedText(unchangedText, targetsAll) !== unchangedText;
         if (stale) {
-          count("reference");
+          count("reference", path);
           finding("reference", path, `${path} still names a moved path`);
         }
       }
       continue;
     }
     if (isRecordPath(path)) {
-      count("record");
+      count("record", path);
       continue;
     }
     if (path === CATALOGUE_PATH) {
-      count("catalogue");
+      count("catalogue", path);
       const baseText = baseBytes === null ? null : textOf(baseBytes);
       const headText = headBytes === null ? null : textOf(headBytes);
       // A catalogue listed as manual has its diff printed beside its class.
-      if (manualSet.has(path)) manualDiffs.push(lineDiff(path, baseText ?? "", headText ?? ""));
+      if (isManual(path)) manualDiffs.push(lineDiff(path, baseText ?? "", headText ?? ""));
       if (
         baseText === null ||
         headText === null ||
@@ -673,7 +701,7 @@ function compareTrees(
       continue;
     }
     if (isDeclarationPath(path)) {
-      count("declared");
+      count("declared", path);
       const baseText = baseBytes === null ? null : textOf(baseBytes);
       const headText = headBytes === null ? null : textOf(headBytes);
       if (baseText === null || headText === null) {
@@ -694,8 +722,8 @@ function compareTrees(
       if (problem !== null) finding("declared", path, problem);
       continue;
     }
-    if (manualSet.has(path)) {
-      count("manual");
+    if (isManual(path)) {
+      count("manual", path);
       const baseText = baseBytes === null ? "" : (textOf(baseBytes) ?? "");
       const headText = headBytes === null ? "" : (textOf(headBytes) ?? "");
       manualDiffs.push(lineDiff(path, baseText, headText));
@@ -710,37 +738,37 @@ function compareTrees(
       }
       if (path.endsWith(".ts")) {
         if (tokensEqual(path, baseText, path, headText, targetsAll, headValues, trees)) {
-          count("importer");
+          count("importer", path);
         } else if (mappedText(baseText, targetsAll) === headText) {
-          count("reference");
+          count("reference", path);
         } else if (registryEqual(path, mappedText(baseText, targetsAll), headText)) {
-          count("registry");
+          count("registry", path);
         } else {
-          count("importer");
+          count("importer", path);
           finding("importer", path, `${path} differs beyond specifiers and mapped references`);
         }
         continue;
       }
       if (isReferenceLocation(path)) {
         if (path.endsWith(".json")) {
-          count("reference");
+          count("reference", path);
           if (!jsonReferenceMatches(baseText, headText, targetsAll)) {
             finding("reference", path, `${path} differs beyond the mapped paths`);
           }
           continue;
         }
         const mapped = mappedText(baseText, targetsAll);
-        if (mapped === headText) count("reference");
-        else if (registryEqual(path, mapped, headText)) count("registry");
+        if (mapped === headText) count("reference", path);
+        else if (registryEqual(path, mapped, headText)) count("registry", path);
         else if (isSubMultiset(mapped, headText) || isSubMultiset(headText, mapped)) {
-          count("registry");
+          count("registry", path);
           const reordered = isSubMultiset(mapped, headText) && isSubMultiset(headText, mapped);
           const detail = reordered
             ? "moved a line out of its order by path"
             : "lost or gained a line";
           finding("registry", path, `${path} ${detail}`);
         } else {
-          count("reference");
+          count("reference", path);
           finding("reference", path, `${path} differs beyond the mapped paths`);
         }
         continue;
@@ -764,17 +792,19 @@ function compareTrees(
   const vacated = new Set<string>();
   for (const from of targetsAll.keys()) {
     for (let dir = posix.dirname(from); dir.includes("/"); dir = posix.dirname(dir)) {
-      if (!standsAt(headRoot, dir)) vacated.add(dir);
+      if (directoryVacated(headRoot, dir)) vacated.add(dir);
     }
   }
   if (vacated.size > 0) {
     for (const path of [...headInventory].toSorted(compareCodeUnits)) {
-      if (path === selfPath || isChangePath(path, change) || manualSet.has(path)) continue;
+      if (path === selfPath || isChangePath(path, change) || isManual(path)) continue;
       if (path.endsWith(".ts") || !isReferenceLocation(path)) continue;
       const bytes = readBytes(headRoot, path);
       const text = bytes === null ? null : textOf(bytes);
       if (text === null) continue;
-      for (const directory of namedDirectories(text, [...vacated])) {
+      const directories = namedDirectories(text, [...vacated], path);
+      if (directories.length > 0 && !counted.has(path)) count("reference", path);
+      for (const directory of directories) {
         finding("reference", path, `${path} still names the vacated directory ${directory}`);
       }
     }
