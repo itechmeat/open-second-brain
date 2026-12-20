@@ -512,7 +512,7 @@ export class ConformanceSession {
       entryPresent: before[vault]!.entry,
       rawKind: raw,
       rawSecret,
-      protectedKind: !rawSecret ? "clean" : leaked ? "leaked" : "redacted",
+      protectedKind: leaked ? "leaked" : rawSecret ? "redacted" : "clean",
       at: this.clock,
     });
   }
