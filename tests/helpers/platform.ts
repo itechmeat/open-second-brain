@@ -31,6 +31,25 @@ export const IS_WINDOWS = process.platform === "win32";
 export const CHMOD_CANNOT_DENY = RUNNING_AS_ROOT || IS_WINDOWS;
 
 /**
+ * The baseline environment names the production secret invocation is
+ * expected to supply. Kept test-owned so a change to the host's list is
+ * caught instead of followed; the binding suite asserts the production
+ * list against this one.
+ */
+export const EXPECTED_SECRET_CHILD_ENV: ReadonlyArray<string> = [
+  "PATH",
+  "HOME",
+  "SHELL",
+  "USER",
+  "LANG",
+  "LC_ALL",
+  "TZ",
+  "TMPDIR",
+  "TEMP",
+  "TMP",
+];
+
+/**
  * Environment names a Windows child process carries in addition to the
  * caller's baseline. The process API fills the system variables a Windows
  * program needs to start even when the caller passes a minimal environment.

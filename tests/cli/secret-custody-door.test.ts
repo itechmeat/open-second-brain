@@ -18,9 +18,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { SAFE_BASE_ENV } from "../../src/core/runtime/secret-invocation.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
-import { allowedChildEnvironmentNames } from "../helpers/platform.ts";
+import { EXPECTED_SECRET_CHILD_ENV, allowedChildEnvironmentNames } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 
 const VALUE = fakeCredential("Custody", "Canary", "7042");
@@ -29,7 +28,7 @@ const VALUE = fakeCredential("Custody", "Canary", "7042");
 // taint every command path in the security analysis.
 const SECOND = ["password", "=", "SecondCanary7043"].join("");
 const PASSPHRASE = fakeCredential("route-pass", "-phrase-", "21");
-const ALLOWED_CHILD_ENV = allowedChildEnvironmentNames(SAFE_BASE_ENV, "CUSTODY_CANARY");
+const ALLOWED_CHILD_ENV = allowedChildEnvironmentNames(EXPECTED_SECRET_CHILD_ENV, "CUSTODY_CANARY");
 
 let tmp: string;
 let vault: string;

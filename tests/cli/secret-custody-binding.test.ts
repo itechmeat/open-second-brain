@@ -42,25 +42,14 @@ import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import {
   CHMOD_CANNOT_DENY,
+  EXPECTED_SECRET_CHILD_ENV,
   IS_WINDOWS,
   allowedChildEnvironmentNames,
 } from "../helpers/platform.ts";
 
 const VALUE = fakeCredential("Custody", "Canary", "7042");
 const NOW = new Date("2026-06-05T10:00:00Z");
-const BASELINE_NAMES = [
-  "PATH",
-  "HOME",
-  "SHELL",
-  "USER",
-  "LANG",
-  "LC_ALL",
-  "TZ",
-  "TMPDIR",
-  "TEMP",
-  "TMP",
-];
-const ALLOWED_CHILD_ENV = allowedChildEnvironmentNames(BASELINE_NAMES, "CUSTODY_CANARY");
+const ALLOWED_CHILD_ENV = allowedChildEnvironmentNames(EXPECTED_SECRET_CHILD_ENV, "CUSTODY_CANARY");
 
 const mkTemp = (): string => mkdtempSync(join(tmpdir(), "o2b-custody-binding-"));
 
@@ -110,7 +99,7 @@ describe("the production secret invocation", () => {
   });
 
   test("the baseline is the ten names, and the child environment adds exactly the injection", () => {
-    expect<string[]>([...SAFE_BASE_ENV]).toEqual(BASELINE_NAMES);
+    expect<string[]>([...SAFE_BASE_ENV]).toEqual([...EXPECTED_SECRET_CHILD_ENV]);
     const env = secretChildEnvironment(
       {
         PATH: "/bin",

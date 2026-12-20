@@ -10,10 +10,9 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { SAFE_BASE_ENV } from "../../src/core/runtime/secret-invocation.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { mcpHarness } from "../helpers/in-process-mcp.ts";
-import { allowedChildEnvironmentNames } from "../helpers/platform.ts";
+import { EXPECTED_SECRET_CHILD_ENV, allowedChildEnvironmentNames } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 const REPO = resolve(import.meta.dir, "..", "..");
@@ -22,7 +21,7 @@ const VALUE = fakeCredential("Custody", "Canary", "7042");
 const SECOND = fakeCredential("password", "=", "SecondCanary7043");
 const PASSPHRASE = fakeCredential("process-pass", "-phrase-", "31");
 const OFFER_ENV = "OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE";
-const ALLOWED_CHILD_ENV = allowedChildEnvironmentNames(SAFE_BASE_ENV, "CUSTODY_CANARY");
+const ALLOWED_CHILD_ENV = allowedChildEnvironmentNames(EXPECTED_SECRET_CHILD_ENV, "CUSTODY_CANARY");
 const REPO_SRC = JSON.stringify(join(REPO, "src"));
 
 const mkTemp = tempDirs();
