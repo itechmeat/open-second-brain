@@ -1220,7 +1220,8 @@ jobs:
     runs-on: windows-latest
     env:
       O2B_REQUIRE_REGISTRY_INSTALL: "1"
-    timeout-minutes: 20
+    # The same bound as the primary shard, since this pass runs the same suite.
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
