@@ -1247,6 +1247,147 @@ describe("a relative specifier of a sibling that spells the tail of a moved path
   });
 });
 
+/** The plan with `file` listed as edited by hand. */
+const manualPlan = (file: string): DirectPlan => ({
+  ...plan(false),
+  manual: [{ file, reason: "names the vacated directory, edited by hand" }],
+});
+
+describe("a reference file that names a directory the move empties", () => {
+  const VACATED = "src/core/old";
+  const AREA = "docs/area.json";
+  const GUIDE = "docs/guide.md";
+  const STAYING = "src/core/old/b.ts";
+  const CATALOGUE = "docs/module-catalogue.json";
+  const EMPTY_CATALOGUE = `${JSON.stringify({ modules: [] })}\n`;
+
+  /** A reference file that names the directory, in each spelling a reference file uses. */
+  const NAMING: ReadonlyArray<readonly [string, string, string]> = [
+    ["a JSON string", AREA, `${JSON.stringify({ code: [VACATED] })}\n`],
+    ["a JSON string with a trailing slash", AREA, `${JSON.stringify({ code: [`${VACATED}/`] })}\n`],
+    ["a Markdown sentence", GUIDE, `The code lives in ${VACATED} for now.\n`],
+    ["a Markdown path after ./", GUIDE, `Read ./${VACATED}/ first.\n`],
+  ];
+
+  test.each(NAMING)("%s is refused without a manual entry", (_, path, text) => {
+    const root = tree({ [A]: BODY, [path]: text });
+    const before = snapshotTree(root);
+    const result = runDirect(root, plan(false));
+    expect(result.exitCode).toBe(1);
+    expect(result.report.refusals).toEqual([
+      {
+        from: path,
+        code: "unresolved-reference",
+        detail: `${path} names the vacated directory ${VACATED} and is not listed as manual`,
+      },
+    ]);
+    expect(snapshotTree(root)).toEqual(before);
+  });
+
+  test.each(NAMING)("%s lets the run pass with a manual entry", (_, path, text) => {
+    const root = tree({ [A]: BODY, [path]: text });
+    const result = runDirect(root, manualPlan(path));
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, path)).toBe(text);
+    expect(result.report.removedDirectories).toEqual([VACATED]);
+  });
+
+  test.each(NAMING)("%s is no reference while the directory keeps a file", (_, path, text) => {
+    const root = tree({ [A]: BODY, [STAYING]: BODY, [path]: text });
+    const result = runDirect(root, plan(false));
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, path)).toBe(text);
+    expect(result.report.removedDirectories).toEqual([]);
+  });
+
+  /** Text that only looks like the directory: a longer name, or a file below it that stays. */
+  const LOOK_ALIKES: ReadonlyArray<readonly [string, string]> = [
+    ["a longer directory name", `${JSON.stringify({ code: [`${VACATED}er`] })}\n`],
+    ["a hyphen and a name after it", `${JSON.stringify({ code: [`${VACATED}-x`] })}\n`],
+    ["another extension after it", `${JSON.stringify({ code: [`${VACATED}.bak`] })}\n`],
+  ];
+
+  test.each(LOOK_ALIKES)("%s is no reference", (_, text) => {
+    const root = tree({ [A]: BODY, [AREA]: text });
+    const result = runDirect(root, plan(false));
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+    expect(readTree(root, AREA)).toBe(text);
+  });
+
+  test("verify reports an unchanged reference file that names the vacated directory", () => {
+    const text = `${JSON.stringify({ code: [VACATED] })}\n`;
+    const root = repo({ [A]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const withManual = planFile(manualPlan(AREA));
+    expect(relocate(["direct", "--plan", withManual, "--root", root], root).exitCode).toBe(0);
+    const plain = planFile(plan(false));
+    const result = relocate(["verify", "--plan", plain, "--base", "HEAD", "--root", root], root);
+    expect(result.report.refusals).toEqual([
+      {
+        from: AREA,
+        code: "reference",
+        detail: `${AREA} still names the vacated directory ${VACATED}`,
+      },
+    ]);
+    expect(result.exitCode).toBe(1);
+    const listed = relocate(
+      ["verify", "--plan", withManual, "--base", "HEAD", "--root", root],
+      root,
+    );
+    expect(listed.report.refusals).toEqual([]);
+    expect(listed.exitCode).toBe(0);
+  });
+
+  test("verify reports a rewritten reference file that still names the vacated directory", () => {
+    const text = `${JSON.stringify({ code: [`${VACATED}/`, A] })}\n`;
+    const root = repo({ [A]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const withManual = planFile(manualPlan(AREA));
+    expect(relocate(["direct", "--plan", withManual, "--root", root], root).exitCode).toBe(0);
+    expect(readTree(root, AREA)).toBe(`${JSON.stringify({ code: [`${VACATED}/`, A_NEW] })}\n`);
+    const plain = planFile(plan(false));
+    const result = relocate(["verify", "--plan", plain, "--base", "HEAD", "--root", root], root);
+    expect(result.report.refusals).toEqual([
+      {
+        from: AREA,
+        code: "reference",
+        detail: `${AREA} still names the vacated directory ${VACATED}`,
+      },
+    ]);
+    expect(result.exitCode).toBe(1);
+  });
+
+  test("verify passes a reference file once it names the new directory", () => {
+    const text = `${JSON.stringify({ code: [VACATED] })}\n`;
+    const root = repo({ [A]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const withManual = planFile(manualPlan(AREA));
+    expect(relocate(["direct", "--plan", withManual, "--root", root], root).exitCode).toBe(0);
+    writeTreeFile(root, AREA, `${JSON.stringify({ code: ["src/core/new"] })}\n`);
+    const result = relocate(
+      ["verify", "--plan", withManual, "--base", "HEAD", "--root", root],
+      root,
+    );
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+
+  test("verify passes a reference file whose directory keeps a file", () => {
+    const text = `${JSON.stringify({ code: [VACATED] })}\n`;
+    const root = repo({
+      [A]: BODY,
+      [STAYING]: BODY,
+      [AREA]: text,
+      [CATALOGUE]: EMPTY_CATALOGUE,
+    });
+    const plain = planFile(plan(false));
+    expect(relocate(["direct", "--plan", plain, "--root", root], root).exitCode).toBe(0);
+    const result = relocate(["verify", "--plan", plain, "--base", "HEAD", "--root", root], root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+});
+
 describe("whole-path spans", () => {
   test("the end-position scan stays inside the longest path", () => {
     const text = " ".repeat(50_000);

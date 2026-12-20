@@ -46,6 +46,7 @@ import {
   isTestSource,
   mappedText,
   mockEdits,
+  namedDirectories,
   namesWholePath,
   patchHeaderEdits,
   referenceFiles,
@@ -771,6 +772,25 @@ function computeDirect(
     rekeyDeclarations(root, facts, workspace, targetsAll, resourceEnds, log, refusals);
     for (const move of freshMoves) workspace.delete(move.from);
     for (const resource of freshResources) workspace.delete(resource.from);
+    // A directory the run empties has no destination to be rewritten to: a
+    // reference file outside the code that names it is edited by hand. A
+    // code file that names one gets a `prefix` line instead.
+    const emptied = workspace.emptiedDirectories();
+    if (emptied.length > 0) {
+      for (const path of referenceFiles(workspace, facts.referenceCandidates())) {
+        if (path.endsWith(".ts") || isManual(path)) continue;
+        const bytes = workspace.read(path);
+        const text = bytes === null ? null : textOf(bytes);
+        if (text === null) continue;
+        for (const directory of namedDirectories(text, emptied)) {
+          refusals.push({
+            from: path,
+            code: "unresolved-reference",
+            detail: `${path} names the vacated directory ${directory} and is not listed as manual`,
+          });
+        }
+      }
+    }
   }
   const prefixes =
     refusals.length === 0 ? prefixLines(root, workspace, facts, plan, targetsAll) : [];

@@ -170,6 +170,26 @@ export function wholePathPattern(path: string): RegExp {
   );
 }
 
+/**
+ * The directories of `directories` that `text` names as a whole path, by
+ * the rule of the whole-path pattern, with or without one trailing `/`;
+ * a path below one of them does not name it.
+ */
+export function namedDirectories(text: string, directories: ReadonlyArray<string>): string[] {
+  if (directories.length === 0) return [];
+  const alternatives = directories
+    .toSorted((a, b) => b.length - a.length || compareCodeUnits(a, b))
+    .map(escapeRegExp)
+    .join("|");
+  const pattern = new RegExp(
+    `(?:(?<!${PATH_BEFORE})|(?<=(?<!${PATH_BEFORE})\\./))(${alternatives})/?(?!${PATH_AFTER})`,
+    "g",
+  );
+  const named = new Set<string>();
+  for (const match of text.matchAll(pattern)) named.add(match[1]!);
+  return [...named].toSorted(compareCodeUnits);
+}
+
 /** Whether the character at `index` of `text` continues a path that stands before it. */
 function continuesBefore(text: string, index: number): boolean {
   CHARACTER_BEFORE.lastIndex = index;

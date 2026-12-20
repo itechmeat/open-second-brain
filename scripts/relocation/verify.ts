@@ -9,7 +9,7 @@
  */
 
 import { existsSync, lstatSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 
 import { readCatalogue, CATALOGUE_PATH } from "../boundaries/catalogue.ts";
@@ -30,6 +30,7 @@ import { readDirectPlan } from "./plan.ts";
 import {
   isReferenceLocation,
   mappedText,
+  namedDirectories,
   namedWholePathSpans,
   sourceRelativeNames,
 } from "./references.ts";
@@ -757,6 +758,27 @@ function compareTrees(
   }
   if (selfPath !== null && isChangePath(selfPath, change)) changeSeen = true;
   if (changeSeen) count("change");
+  // A directory the move emptied has no destination a mapped path could
+  // name: a reference file outside the code that still names it is a
+  // finding, as `direct` refuses it, unless the plan lists it as manual.
+  const vacated = new Set<string>();
+  for (const from of targetsAll.keys()) {
+    for (let dir = posix.dirname(from); dir.includes("/"); dir = posix.dirname(dir)) {
+      if (!standsAt(headRoot, dir)) vacated.add(dir);
+    }
+  }
+  if (vacated.size > 0) {
+    for (const path of [...headInventory].toSorted(compareCodeUnits)) {
+      if (path === selfPath || isChangePath(path, change) || manualSet.has(path)) continue;
+      if (path.endsWith(".ts") || !isReferenceLocation(path)) continue;
+      const bytes = readBytes(headRoot, path);
+      const text = bytes === null ? null : textOf(bytes);
+      if (text === null) continue;
+      for (const directory of namedDirectories(text, [...vacated])) {
+        finding("reference", path, `${path} still names the vacated directory ${directory}`);
+      }
+    }
+  }
   findings.push(...graphFindings(baseDir, headRoot, targetsAll));
   findings.push(...loadFindings(baseDir, headRoot, targetsAll));
   findings.push(...directionFindings(baseDir, headRoot, targetsAll));
