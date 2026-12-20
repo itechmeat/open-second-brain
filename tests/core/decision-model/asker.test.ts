@@ -281,6 +281,15 @@ describe("the asker through the door", () => {
         timeLeftMs: undefined,
       } as unknown as DecisionAskRequest),
     ).rejects.toThrow(/timeLeftMs/);
+    await expect(
+      asker.ask({
+        ...requestOf("topic_route", "route_0"),
+        use: "not_a_use",
+      } as unknown as DecisionAskRequest),
+    ).rejects.toThrow(/use/);
+    await expect(asker.ask({ ...requestOf("topic_route", "route_0"), id: "" })).rejects.toThrow(
+      /id/,
+    );
     expect(provider.requests).toHaveLength(0);
     expect(listDecisionModelCalls(dir.vault)).toHaveLength(0);
     asker.close();

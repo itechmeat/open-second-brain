@@ -8,13 +8,14 @@
 
 import { decisionModelModeFor, resolveDecisionModelConfig } from "./config.ts";
 import type { ResolveDecisionSecret, ResolvedDecisionModelConfig } from "./config-types.ts";
-import type {
-  DecisionAnswer,
-  DecisionDegradeReason,
-  DecisionModelUse,
-  DecisionProvider,
-  DecisionQuestion,
-  DecisionState,
+import {
+  isDecisionModelUse,
+  type DecisionAnswer,
+  type DecisionDegradeReason,
+  type DecisionModelUse,
+  type DecisionProvider,
+  type DecisionQuestion,
+  type DecisionState,
 } from "./contract.ts";
 import { mayShareRecord } from "./egress-guard.ts";
 import { mayStartRequest } from "./request-floor.ts";
@@ -166,6 +167,12 @@ export function openDecisionAsker(context: DecisionModelContext): DecisionAsker 
     const current = open();
     if (request === null || typeof request !== "object") {
       throw new TypeError("ask requires a request from the caller");
+    }
+    if (!isDecisionModelUse(request.use)) {
+      throw new TypeError("ask requires use to be a decision-model use");
+    }
+    if (typeof request.id !== "string" || request.id === "") {
+      throw new TypeError("ask requires id to be a non-empty string");
     }
     if (typeof request.privateRecord !== "boolean") {
       throw new TypeError("ask requires privateRecord to be a boolean");
