@@ -126,7 +126,7 @@ describe("feedback event store", () => {
   });
 
   test("the audit lane keeps feedback events and learned weights writable while frozen", () => {
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     recordRecallFeedback(vault, event({ ts: 1_700_000_000_020 }));
     expect(loadFeedbackEvents(vault)).toHaveLength(1);
     writeLearnedWeights(vault, computeLearnedWeights([]));

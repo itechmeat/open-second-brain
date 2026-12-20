@@ -39,6 +39,7 @@
  * inline too (the pre-1.58.1 behaviour).
  */
 
+import { permissionWarningSinkFor } from "../src/core/runtime/permission-warnings.ts";
 import { createHash, randomBytes } from "node:crypto";
 import {
   closeSync,
@@ -69,7 +70,7 @@ import {
   drainAnticipatoryQueue,
   enqueueAnticipatoryRefresh,
 } from "../src/core/delivery/anticipatory-queue.ts";
-import { SafeguardTimeoutError, type Safeguard } from "../src/core/brain/policy/safeguard.ts";
+import { SafeguardTimeoutError, type Safeguard } from "../src/core/brain/policy/index.ts";
 import {
   flushVerifiedPrefixes,
   trustVerifiedPrefixes,
@@ -248,6 +249,7 @@ async function capture(
   try {
     await captureSessionLifecycleEvent(vault, normalizeHookPayload(payload), {
       platformDirsEnv: processDirsEnv(),
+      warn: permissionWarningSinkFor(vault),
       protectToOwner: restrictToOwner,
       agent: resolveAgentName(),
       configPath: defaultConfigPath(),

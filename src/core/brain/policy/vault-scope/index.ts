@@ -45,6 +45,7 @@ import { join, sep } from "node:path";
 
 import { loadBrainConfig } from "../config-exports.ts";
 import { brainSettingsFromStore } from "../load.ts";
+import type { PolicyReadMemo } from "../read-memo.ts";
 import { brainConfigPath } from "../../paths.ts";
 import { toPosix } from "../../../path-safety.ts";
 import {
@@ -286,18 +287,22 @@ const DEFAULT_SCOPE: VaultScope = buildScope(DEFAULT_VAULT_IGNORE_PATHS, null, "
  * so walkers do not silently index or scan paths the operator meant to
  * exclude.
  */
-export function resolveVaultScope(vault: string | null, configPath: string): VaultScope {
+export function resolveVaultScope(
+  vault: string | null,
+  configPath: string,
+  memo?: PolicyReadMemo,
+): VaultScope {
   // On a store-only machine the `vault:` block is a shared setting
   // (design D14 item 3); the store reader answers the defaults when no
   // record sets it.
   if (
     vault !== null &&
-    !brainSettingsFromStore(vault, configPath) &&
+    !brainSettingsFromStore(vault, configPath, memo) &&
     !existsSync(brainConfigPath(vault))
   ) {
     return DEFAULT_SCOPE;
   }
-  const cfg = loadBrainConfig(vault, configPath);
+  const cfg = loadBrainConfig(vault, configPath, memo);
   const ignore = cfg.vault?.ignore_paths;
   const include = cfg.vault?.include_paths ?? null;
   if (ignore === undefined && include === null) return DEFAULT_SCOPE;

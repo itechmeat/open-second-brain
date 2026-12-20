@@ -109,6 +109,8 @@ export interface DrainReport {
 export interface DrainOptions {
   /** Platform directories of the host, forwarded to every source ingest. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   readonly apply: boolean;
   readonly agent: string;
   readonly now: Date;
@@ -293,6 +295,7 @@ function planSource(
           now: opts.now,
           readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
           platformDirsEnv: opts.platformDirsEnv,
+          warn: opts.warn,
         },
       ).summaryPath,
   };

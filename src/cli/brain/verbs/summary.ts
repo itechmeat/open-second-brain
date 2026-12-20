@@ -7,6 +7,7 @@
  * their notes; `--json` returns the structured envelope for tooling.
  */
 
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { dream } from "../../../core/dream/dream.ts";
@@ -48,6 +49,7 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
       dreamSummary = dream(vault, {
         configPath: defaultConfigPath(),
         platformDirsEnv: processDirsEnv(),
+        warn: permissionWarningSinkFor(vault),
         dryRun: true,
       });
     } catch (err) {

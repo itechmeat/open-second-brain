@@ -1,5 +1,10 @@
+{"rule":"D1","file":"src/core/sources/answer-quotes/check.ts","target":"src/core/brain/policy/untrusted-source.ts"}
+{"rule":"D1","file":"src/core/sources/ingest/ingest.ts","target":"src/core/brain/policy/write-gate.ts"}
+{"rule":"D1","file":"src/core/sources/intake/extract-intake.ts","target":"src/core/brain/policy/write-gate.ts"}
+{"rule":"D1","file":"src/core/sources/intake/intake-reach.ts","target":"src/core/brain/policy/write-gate.ts"}
 {"rule":"D1","file":"src/core/sources/research/research.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/sources/research/research.ts","target":"src/core/brain/secrets/secret-resolver.ts"}
+{"rule":"D1","file":"src/core/sources/source-cleanup.ts","target":"src/core/brain/policy/write-gate.ts"}
 {"rule":"R4","file":"src/core/sources/capture/inbox-drain.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/sources/capture/telegram-capture.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/sources/distill/distill-source.ts","target":"src/core/brain/time.ts"}

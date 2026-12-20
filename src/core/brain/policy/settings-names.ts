@@ -39,6 +39,7 @@ import {
 import {
   parsePermissionsDocumentText,
   PERMISSIONS_DOCUMENT_SETTING,
+  type PermissionWarningSink,
 } from "./permissions/document.ts";
 import { invalidVaultMapValue, VAULT_MAP_SETTING } from "./vault-map-document.ts";
 import { DEFAULT_BRAIN_CONFIG } from "./defaults.ts";
@@ -86,7 +87,7 @@ export interface SettingTarget {
 /** A setting that lives in the store only, under its own key. */
 export interface StoreNativeSetting {
   /** `null` when `value` is valid, else why it is not. */
-  readonly invalid: (value: unknown) => string | null;
+  readonly invalid: (value: unknown, warnSink: PermissionWarningSink) => string | null;
   /** What applies when the setting is not set. */
   readonly default: unknown;
   /** Only the operator (human authority) sets it: it holds a safety boundary. */
@@ -152,11 +153,11 @@ export const STORE_NATIVE_SETTINGS: Readonly<Record<string, StoreNativeSetting>>
   // once switched): its whole text, validated by the document's own
   // parser. Operator-only: it is the write gate an agent passes through.
   [PERMISSIONS_DOCUMENT_SETTING]: {
-    invalid: (value: unknown) => {
+    invalid: (value: unknown, warnSink: PermissionWarningSink) => {
       if (typeof value !== "string")
         return `${PERMISSIONS_DOCUMENT_SETTING} must be the YAML text of a permissions document`;
       try {
-        parsePermissionsDocumentText(value, PERMISSIONS_DOCUMENT_SETTING);
+        parsePermissionsDocumentText(value, PERMISSIONS_DOCUMENT_SETTING, warnSink);
         return null;
       } catch (err) {
         return err instanceof Error ? err.message : String(err);

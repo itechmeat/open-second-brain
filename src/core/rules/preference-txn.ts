@@ -253,7 +253,13 @@ export function writePreferenceTxn(
     const willChange =
       input.revision !== undefined ||
       existing === null ||
-      wouldRewritePreference(vault, candidate, options.platformDirsEnv, options.configPath);
+      wouldRewritePreference(
+        vault,
+        candidate,
+        options.platformDirsEnv,
+        options.configPath,
+        options.warn,
+      );
     const inputWithDefaults: WritePreferenceInput = willChange
       ? {
           ...candidate,

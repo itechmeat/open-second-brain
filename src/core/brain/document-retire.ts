@@ -122,6 +122,8 @@ export interface RetireDocumentsOptions {
   /** The machine config path host or entry code resolved. */
   readonly configPath: string /** Platform directories of the host, for the review-disposition read. */;
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /** Named on the audit record. Defaults to {@link DEFAULT_AGENT}. */
   readonly agent?: string;
   /** Injected clock for the audit stamps. */
@@ -262,11 +264,13 @@ export function retireDocumentCopies(
   // BEFORE any read-for-deletion, one ledger row behind a deny - the
   // same ladder deleteBySource climbs. A deny throws here, so nothing
   // has been snapshotted or removed when it lands.
-  const denyOpts: ResolveWriteDispositionOptions = opts.now !== undefined ? { now: opts.now } : {};
+  const denyOpts: Omit<ResolveWriteDispositionOptions, "warn"> =
+    opts.now !== undefined ? { now: opts.now } : {};
   for (const copy of copies) {
     refuseDocumentDeny(vault, REVIEW_LANE.ingest, opts.platformDirsEnv, opts.subject, {
       target: copy.path,
       ...denyOpts,
+      warn: opts.warn,
     });
   }
 

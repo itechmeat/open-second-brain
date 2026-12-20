@@ -76,7 +76,11 @@ function switchedFrozen(): StoreEnv {
   switchDevice(env.storeRoot);
   forgetMachineStateCache();
   resetFreezeMarkerCache();
-  freezeVault(env.vault, { agent: "@operator", deviceId: "dev-a", reason: "hold the fleet" });
+  freezeVault(env.vault, {
+    agent: "@operator",
+    deviceProvider: () => "dev-a",
+    reason: "hold the fleet",
+  });
   return env;
 }
 
@@ -340,7 +344,11 @@ describe("a view pass on a frozen switched machine", () => {
     expect(edited).toContain("- Rule A, in my words.");
     writeFileSync(page, edited);
 
-    freezeVault(env.vault, { agent: "@operator", deviceId: "dev-a", reason: "hold the fleet" });
+    freezeVault(env.vault, {
+      agent: "@operator",
+      deviceProvider: () => "dev-a",
+      reason: "hold the fleet",
+    });
     expect(pass).toThrow(VaultFrozenError);
     expect(readFileSync(page, "utf8")).toBe(edited);
     expect(countOf(env, VIEW_REPLACED_KIND)).toBe(0);

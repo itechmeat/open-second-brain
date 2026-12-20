@@ -1,6 +1,7 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { readFileSync } from "node:fs";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { recordOriginOf } from "../../../core/brain/record-origin.ts";
 import { relative } from "node:path";
 
@@ -90,6 +91,7 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
   const effectiveScope = resolveEffectiveScope(flags["scope"] as string | undefined, defaultScope);
   const writeOpts = {
     platformDirsEnv: processDirsEnv(),
+    warn: permissionWarningSinkFor(vault, config),
     ...(defaultScope !== undefined ? { defaultScope } : {}),
   };
 

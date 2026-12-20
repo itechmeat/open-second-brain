@@ -24,6 +24,7 @@
  * declined, not attempted and broken.
  */
 
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
 import "../../../core/board/dream-operations.ts";
 import { resolveAgentName, defaultConfigPath } from "../../../core/config.ts";
@@ -63,7 +64,7 @@ import {
   OPERATION,
   resolveSafeguardTimeoutMs,
   SafeguardTimeoutError,
-} from "../../../core/brain/policy/safeguard.ts";
+} from "../../../core/brain/policy/index.ts";
 import {
   prepareClosedQuestions,
   type PrepareClosedQuestionsOptions,
@@ -409,6 +410,7 @@ async function brainDream(argv: string[]): Promise<number> {
       const bundle = stageDream(vaultFor(`dream ${action}`), {
         now: now ?? new Date(),
         platformDirsEnv: processDirsEnv(),
+        warn: permissionWarningSinkFor(vault, config),
         ...configOpt,
         safeguard: guard(),
         ...stagedProgress,
@@ -439,6 +441,7 @@ async function brainDream(argv: string[]): Promise<number> {
         ),
         now: now ?? new Date(),
         platformDirsEnv: processDirsEnv(),
+        warn: permissionWarningSinkFor(vault, config),
         ...configOpt,
         safeguard: guard(),
         ...stagedProgress,
@@ -482,6 +485,7 @@ async function brainDream(argv: string[]): Promise<number> {
       const outcome = retriageDreamBundle(vaultFor(`dream ${action}`), runId, {
         now: now ?? new Date(),
         platformDirsEnv: processDirsEnv(),
+        warn: permissionWarningSinkFor(vault, config),
         ...configOpt,
         safeguard: guard(),
         ...(agent ? { agentName: agent } : {}),
@@ -583,6 +587,7 @@ async function brainDream(argv: string[]): Promise<number> {
           configPath: defaultConfigPath(),
           ...(now !== null ? { now } : {}),
           platformDirsEnv: processDirsEnv(),
+          warn: permissionWarningSinkFor(vault, config),
           dryRun: true,
           ...(agent ? { agentName: agent } : {}),
           // The guard must preview the run it is guarding, overrides and
@@ -689,6 +694,7 @@ async function brainDream(argv: string[]): Promise<number> {
         {
           ...(now !== null ? { now } : {}),
           platformDirsEnv: processDirsEnv(),
+          warn: permissionWarningSinkFor(vault, config),
           dryRun,
           ...(closedQuestions !== undefined ? { closedQuestions } : {}),
           ...(boardReads !== undefined ? { boardReads } : {}),

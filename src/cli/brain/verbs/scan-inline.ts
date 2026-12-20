@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { scanInline } from "../../../core/brain/notes/inline-scan.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
@@ -27,6 +28,7 @@ export async function cmdBrainScanInline(argv: string[]): Promise<number> {
       {
         configPath: defaultConfigPath(),
         platformDirsEnv: processDirsEnv(),
+        warn: permissionWarningSinkFor(vault, config),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent,
         dryRun: Boolean(flags["dry-run"]),

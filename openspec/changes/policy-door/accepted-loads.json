@@ -1,0 +1,354 @@
+{
+  "hooks/active-inject.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "hooks/backlog-nudge.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "hooks/counterparty-brief.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "hooks/gap-agenda.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "hooks/gap-promote.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "hooks/lib/process-ceiling.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "hooks/log-catchup.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "hooks/nav-inject.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "hooks/neighbour-updates.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "hooks/pretool-orient.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "hooks/pulse-reply.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "hooks/pulse-session-end.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "hooks/recall-inject.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "hooks/reground-deliver.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "hooks/session-capture.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "hooks/subagent-inject.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "hooks/view-render.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/anticipate.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/architect.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/attest.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/bank-import.ts": ["src/core/runtime/permission-warnings.ts"],
+  "src/cli/brain/verbs/bench.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/benchmark.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/board.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/bridges.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/changes.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/clusters.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/context-pack.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/dead-letters.ts": ["src/core/runtime/permission-warnings.ts"],
+  "src/cli/brain/verbs/deep-synthesis.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/diarize.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/doctor.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/cli/brain/verbs/dream.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/cli/brain/verbs/explorer.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/cli/brain/verbs/extract-signals.ts": ["src/core/runtime/permission-warnings.ts"],
+  "src/cli/brain/verbs/feedback.ts": ["src/core/runtime/permission-warnings.ts"],
+  "src/cli/brain/verbs/file-context.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/forget-source.ts": ["src/core/runtime/permission-warnings.ts"],
+  "src/cli/brain/verbs/freeze.ts": ["src/core/runtime/permission-warnings.ts"],
+  "src/cli/brain/verbs/hallways.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/health.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/cli/brain/verbs/hygiene.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/cli/brain/verbs/import-session.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/cli/brain/verbs/inbox-drain.ts": ["src/core/runtime/permission-warnings.ts"],
+  "src/cli/brain/verbs/init.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/knowledge-pack.ts": ["src/core/runtime/permission-warnings.ts"],
+  "src/cli/brain/verbs/links.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/maintenance.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/cli/brain/verbs/migrate-store.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/cli/brain/verbs/permissions.ts": ["src/core/runtime/permission-warnings.ts"],
+  "src/cli/brain/verbs/protect.ts": ["src/core/runtime/permission-warnings.ts"],
+  "src/cli/brain/verbs/receipts.ts": ["src/core/runtime/permission-warnings.ts"],
+  "src/cli/brain/verbs/reject.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/repair-lane.ts": ["src/core/runtime/permission-warnings.ts"],
+  "src/cli/brain/verbs/scaffold-stub.ts": ["src/core/runtime/permission-warnings.ts"],
+  "src/cli/brain/verbs/scan-inline.ts": ["src/core/runtime/permission-warnings.ts"],
+  "src/cli/brain/verbs/schema.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/cli/brain/verbs/session-hook.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/cli/brain/verbs/set-primary.ts": ["src/core/runtime/permission-warnings.ts"],
+  "src/cli/brain/verbs/settings.ts": ["src/core/runtime/permission-warnings.ts"],
+  "src/cli/brain/verbs/sgrep.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/status.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/cli/brain/verbs/summary.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/cli/brain/verbs/tiers.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/trigger.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/cli/brain/verbs/tune.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/upgrade.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/brain/verbs/vitals.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/cli/decision-model.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/dream/owner.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/cli/install/install.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/install/uninstall-target.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/mcp-drain.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/onboarding.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/cli/search.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/setup.ts": ["src/core/brain/policy/open.ts", "src/core/brain/policy/protect-targets.ts"],
+  "src/cli/store-migration-host.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/cli/store.ts": ["src/core/runtime/permission-warnings.ts"],
+  "src/cli/update.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/cli/vault.ts": ["src/core/runtime/permission-warnings.ts"],
+  "src/core/brain/sessions/mining-census.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/core/delivery/recall-inject-decision.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/core/delivery/store-status.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/core/install/doctor-readiness.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/core/install/doctor-selftest.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/core/maintenance/ensure-current.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/core/search/indexer.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/core/search/link-ratchet.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/core/search/search-config.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/core/search/search.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/core/search/self-heal.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/core/upkeep/hygiene/scan.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/mcp/dream-executor.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts"
+  ],
+  "src/mcp/index.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/mcp/server.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ],
+  "src/mcp/tools.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/runtime/permission-warnings.ts"
+  ]
+}

@@ -419,7 +419,7 @@ export interface DreamQueuePass {
 export type DreamHealEnrichment = (
   vault: string,
   options: {
-    readonly safeguard?: import("../brain/policy/safeguard.ts").Safeguard;
+    readonly safeguard?: import("../brain/policy/index.ts").Safeguard;
     readonly onProgress?: import("../brain/progress.ts").ProgressSink;
   },
 ) => { readonly scanned: number; readonly enriched: number; readonly pages: ReadonlyArray<string> };
@@ -492,6 +492,8 @@ export function requireDreamHost(host: DreamHost | undefined): DreamHost {
 export interface DreamOptions {
   /** Platform directories of the host, for preference and digest reads. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /**
    * The machine config whose brain store the topic planning and the view
    * render at the end of the pass use (absent: the process's own).
@@ -544,7 +546,7 @@ export interface DreamOptions {
    * dangling, which is exactly the integrity contract - the next
    * pass spots and reports it.
    */
-  readonly safeguard?: import("../brain/policy/safeguard.ts").Safeguard;
+  readonly safeguard?: import("../brain/policy/index.ts").Safeguard;
   /**
    * Live progress observer (nothing-runs-unwatched, U1). Optional, and
    * its absence means nobody asked - the pass behaves exactly as before.

@@ -53,6 +53,9 @@ import { brainNotePrivacy } from "./note.ts";
 import { resolveNoteTarget } from "./create-note.ts";
 import { createNotePrivacy, type JudgedCreate } from "./create-note-privacy.ts";
 
+/** The run memo the note target resolver takes: one per batch, owned by the batch. */
+type PolicyReadMemo = NonNullable<Parameters<typeof resolveNoteTarget>[4]>;
+
 /**
  * The fields of a batch operation this judge reads. Structural, so this
  * module does not import the batch kernel that imports it.
@@ -88,6 +91,7 @@ export function writeBatchPrivacy(
   readable: ((rel: string) => boolean) | undefined,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
+  memo?: PolicyReadMemo,
 ): OperationPrivacy {
   // Nothing is read from the operations until a record is written: the
   // batch validates every operation first, and a malformed one must
@@ -104,6 +108,7 @@ export function writeBatchPrivacy(
             readable,
             platformDirsEnv,
             configPath,
+            memo,
           );
           return typeof verdict === "function" ? verdict() : verdict;
         }),
@@ -117,6 +122,7 @@ function operationVerdict(
   readable: ((rel: string) => boolean) | undefined,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
+  memo?: PolicyReadMemo,
 ): PrivacyVerdict {
   switch (op.kind) {
     case "apply_evidence":
@@ -128,13 +134,13 @@ function operationVerdict(
     case "update_note":
       return operationPrivacy(vault, {
         target: () =>
-          pageIsPrivate(vault, op.path, platformDirsEnv, configPath) ||
+          pageIsPrivate(vault, op.path, platformDirsEnv, configPath, memo) ||
           isPrivateFrontmatter(op.frontmatter ?? {}),
         content: [text({ frontmatter: op.frontmatter ?? null, body: op.body ?? null })],
       });
     case "append_note":
       return operationPrivacy(vault, {
-        target: () => pageIsPrivate(vault, op.path, platformDirsEnv, configPath),
+        target: () => pageIsPrivate(vault, op.path, platformDirsEnv, configPath, memo),
         content: [text({ content: op.content })],
       });
     default:
@@ -152,10 +158,11 @@ function pageIsPrivate(
   path: string,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
+  memo?: PolicyReadMemo,
 ): boolean {
   let abs: string;
   try {
-    abs = resolveNoteTarget(vault, path, platformDirsEnv, configPath).abs;
+    abs = resolveNoteTarget(vault, path, platformDirsEnv, configPath, memo).abs;
   } catch {
     return true;
   }

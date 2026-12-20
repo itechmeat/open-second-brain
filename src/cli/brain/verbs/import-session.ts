@@ -21,6 +21,7 @@
  * dedup index are the ones that were already there.
  */
 
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { statSync } from "node:fs";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import {
@@ -72,7 +73,7 @@ import {
   createSafeguard,
   OPERATION,
   resolveSafeguardTimeoutMs,
-} from "../../../core/brain/policy/safeguard.ts";
+} from "../../../core/brain/policy/index.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";
@@ -167,6 +168,7 @@ export async function cmdBrainImportSession(argv: string[]): Promise<number> {
     configPath: config ?? defaultConfigPath(),
     env: process.env,
     platformDirsEnv: processDirsEnv(),
+    warn: permissionWarningSinkFor(vault, config),
     ...(format ? { format } : {}),
     ...(since ? { since } : {}),
     dryRun,

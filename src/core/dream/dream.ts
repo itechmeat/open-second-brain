@@ -687,6 +687,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
       opts.platformDirsEnv,
       configPath,
       checkpoint,
+      opts.warn,
     );
 
     // 4. Plan retires (expired-unconfirmed, stale-no-evidence). Pinned
@@ -914,6 +915,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
       const applied = applyDreamPlan({
         vault,
         platformDirsEnv: opts.platformDirsEnv,
+        warn: opts.warn,
         configPath,
         healEnrichment: requireDreamHost(host ?? undefined).healEnrichment,
         cfg,

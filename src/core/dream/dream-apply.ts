@@ -35,7 +35,7 @@ import {
   SafeguardAbortError,
   SafeguardTimeoutError,
   type Safeguard,
-} from "../brain/policy/safeguard.ts";
+} from "../brain/policy/index.ts";
 import type { RefreshResult } from "./dream-refresh.ts";
 import type { DreamGatedRetireEntry, DreamHealEnrichment } from "./dream-types.ts";
 import { WORKRUN_PHASE, type WorkrunHandle } from "./dream-workrun.ts";
@@ -103,6 +103,8 @@ export interface DreamApplyInput {
   readonly vault: string | null;
   /** Platform directories of the host, forwarded to preference writes. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /** The host heal-enrichment operation this pass was handed. */
   readonly healEnrichment: DreamHealEnrichment;
   readonly cfg: BrainConfig;
@@ -277,6 +279,7 @@ function writePreferences(
         authority: DREAM_AUTHORITY,
         platformDirsEnv: input.platformDirsEnv,
         configPath: input.configPath,
+        warn: input.warn,
       },
       historyOpts,
     );
@@ -324,6 +327,7 @@ function writePreferences(
         authority: DREAM_AUTHORITY,
         platformDirsEnv: input.platformDirsEnv,
         configPath: input.configPath,
+        warn: input.warn,
       },
       historyOpts,
     );
@@ -391,6 +395,7 @@ function writePreferences(
         authority: DREAM_AUTHORITY,
         platformDirsEnv: input.platformDirsEnv,
         configPath: input.configPath,
+        warn: input.warn,
       },
       historyOpts,
     );

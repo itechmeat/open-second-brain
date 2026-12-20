@@ -1,7 +1,5 @@
-import { defaultConfigPath } from "../../../core/config.ts";
 import { forgetDreamOwnerCheck } from "../../../core/dream/trigger/forget.ts";
-import { brainSettingsFromStore } from "../../../core/brain/policy/load.ts";
-import { setBrainSetting, unsetBrainSetting } from "../../../core/brain/policy/settings-write.ts";
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { setPrimaryAgent, type SetPrimaryAgentResult } from "../../../core/brain/set-primary.ts";
 import { DreamNotOwnerError, openDreamOwnerStore } from "../../../core/dream/owner/gate.ts";
 import {
@@ -42,28 +40,46 @@ function setPrimaryWithOwner<T>(
   });
 }
 
+interface SettingsWriteApi {
+  setBrainSetting(
+    write: {
+      readonly authority: "human";
+      readonly agent: string;
+      readonly forgetDreamOwnerCheck: () => void;
+    },
+    name: string,
+    value: unknown,
+  ): { readonly previous: unknown; readonly value: unknown; readonly changed: boolean };
+  unsetBrainSetting(
+    write: {
+      readonly authority: "human";
+      readonly agent: string;
+      readonly forgetDreamOwnerCheck: () => void;
+    },
+    name: string,
+  ): { readonly previous: unknown; readonly value: unknown; readonly changed: boolean };
+}
+
 /**
  * On a store-only machine (or with no vault) `primary_agent` is a shared
  * settings record with human authority, written by the shared settings
  * writer; nothing under `Brain/` changes.
  */
 function setPrimaryInStore(
-  vault: string | null,
   config: string,
   agent: string,
   name: string | null,
+  settings: SettingsWriteApi,
 ): SetPrimaryAgentResult {
-  const ctx = {
-    vault,
-    configPath: config,
+  const write = {
     authority: "human" as const,
     agent,
     forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(config),
   };
   const result =
     name === null
-      ? unsetBrainSetting(ctx, "primary_agent")
-      : setBrainSetting(ctx, "primary_agent", name);
+      ? settings.unsetBrainSetting(write, "primary_agent")
+      : settings.setBrainSetting(write, "primary_agent", name);
   const asName = (v: unknown): string | null => (typeof v === "string" ? v : null);
   return { previous: asName(result.previous), next: asName(result.value), changed: result.changed };
 }
@@ -92,11 +108,18 @@ export async function cmdBrainSetPrimary(argv: string[]): Promise<number> {
   }
 
   let result;
+  const { openPolicy } = await import("../../../core/brain/policy/index.ts");
+  const policy = openPolicy({
+    vault,
+    configPath: config,
+    warn: permissionWarningSinkFor(vault, config),
+  });
   try {
+    const settings = await policy.settings();
     const agent = resolveBrainAgent(flags, config);
     const bound = setPrimaryWithOwner(vault, config, agent, name, () =>
-      vault === null || brainSettingsFromStore(vault, defaultConfigPath())
-        ? setPrimaryInStore(vault, config, agent, name)
+      vault === null || settings.brainSettingsFromStore()
+        ? setPrimaryInStore(config, agent, name, settings)
         : setPrimaryAgent(vault, name),
     );
     if (bound instanceof DreamNotOwnerError) {
@@ -109,6 +132,8 @@ export async function cmdBrainSetPrimary(argv: string[]): Promise<number> {
     result = bound;
   } catch (exc) {
     return fail(`set-primary failed: ${(exc as Error).message ?? exc}`);
+  } finally {
+    policy.close();
   }
 
   if (flags["json"]) {

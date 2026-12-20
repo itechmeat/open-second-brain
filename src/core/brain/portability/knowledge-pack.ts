@@ -1029,6 +1029,8 @@ export interface KnowledgePackInstallResult {
 export interface InstallKnowledgePackOptions {
   /** Platform directories of the host, forwarded to preference restore. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   readonly agent?: string;
   readonly now?: Date;
 }
@@ -1070,6 +1072,7 @@ export function installKnowledgePack(
   }
   const restored = restorePreferences(vault, rows, {
     platformDirsEnv: opts.platformDirsEnv,
+    warn: opts.warn,
     agent: opts.agent?.trim() ? opts.agent.trim() : KNOWLEDGE_PACK_DEFAULT_AGENT,
     knowledgePack: stamp,
     configPath,

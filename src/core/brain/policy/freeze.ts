@@ -41,7 +41,7 @@ import {
   type FreezeMarker,
 } from "../freeze-marker.ts";
 import { appendLogEvent, type BrainLogEntry } from "../log.ts";
-import { isoSecond } from "../time.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 
@@ -53,10 +53,12 @@ export interface FreezeVaultOptions {
    */
   readonly agent: string;
   /**
-   * Device id recorded as the freeze's origin, or the empty string when
-   * the caller could resolve none. Required for the same reason.
+   * Resolves the device id recorded as the freeze's origin, or the empty
+   * string when none can be resolved. Required: the provider is called
+   * once, only when a new marker is written, after the identity check and
+   * the check for an existing marker.
    */
-  readonly deviceId: string;
+  readonly deviceProvider: () => string;
   /** Operator's reason. Absent is recorded as the empty string, never guessed. */
   readonly reason?: string;
   /** Wall clock for `frozen_at`; injected so a test can pin the stamp. */
@@ -98,6 +100,9 @@ export interface UnfreezeVaultResult {
  * more true than the first's.
  */
 export function freezeVault(vault: string, opts: FreezeVaultOptions): FreezeVaultResult {
+  if (typeof opts?.deviceProvider !== "function") {
+    throw new TypeError("freezeVault requires opts.deviceProvider from the caller");
+  }
   assertVaultIdentityForWrite(vault, undefined, WRITE_LANE.audit);
   const path = frozenMarkerPath(vault);
   const existing = readFreezeMarker(vault);
@@ -107,16 +112,15 @@ export function freezeVault(vault: string, opts: FreezeVaultOptions): FreezeVaul
   if (typeof agent !== "string" || agent.trim() === "") {
     throw new TypeError("freezeVault requires a non-empty opts.agent from the caller");
   }
-  if (typeof opts.deviceId !== "string") {
-    throw new TypeError(
-      "freezeVault requires opts.deviceId from the caller (empty string when none resolves)",
-    );
+  const deviceId = opts.deviceProvider();
+  if (typeof deviceId !== "string") {
+    throw new TypeError("freezeVault deviceProvider must return a string");
   }
   const marker: FreezeMarker = Object.freeze({
     schema: FREEZE_MARKER_SCHEMA_VERSION,
-    frozen_at: isoSecond(opts.now ?? new Date()),
+    frozen_at: isoSecondAt({ nowMs: (opts.now ?? new Date()).getTime() }),
     by: agent,
-    device_id: opts.deviceId,
+    device_id: deviceId,
     reason: opts.reason ?? "",
   });
   atomicWriteFileSync(path, `${JSON.stringify(marker, null, 2)}\n`);
@@ -157,7 +161,7 @@ export function unfreezeVault(vault: string, opts: UnfreezeVaultOptions): Unfree
   unlinkSync(frozenMarkerPath(vault));
 
   const entry: BrainLogEntry = {
-    timestamp: isoSecond(opts.now ?? new Date()),
+    timestamp: isoSecondAt({ nowMs: (opts.now ?? new Date()).getTime() }),
     eventType: BRAIN_LOG_EVENT_KIND.unfreeze,
     body: {
       frozen_at: marker?.frozen_at ?? "",

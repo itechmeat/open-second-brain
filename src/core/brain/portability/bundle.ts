@@ -221,6 +221,8 @@ export function importBankBundle(
   bundle: BankBundleInput,
   opts: {
     platformDirsEnv: PlatformDirsEnv;
+    /** The warning sink of the caller for the permissions document read. */
+    warn?: ((path: string, field: string, message: string) => void) | undefined;
     mode?: GraphImportMode;
     agent?: string;
     trustedRestore?: boolean;
@@ -250,6 +252,7 @@ export function importBankBundle(
   const preferenceRows = preferenceSection(bundle.preferences);
   const preferences = restorePreferences(vault, preferenceRows, {
     platformDirsEnv: opts.platformDirsEnv,
+    warn: opts.warn,
     ...(opts.agent !== undefined ? { agent: opts.agent } : {}),
     ...(opts.trustedRestore !== undefined ? { trustedRestore: opts.trustedRestore } : {}),
     configPath,

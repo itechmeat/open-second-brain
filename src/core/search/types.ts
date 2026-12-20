@@ -21,7 +21,7 @@ import type { TransportReach } from "../graph/transport-reach.ts";
 import type { DegradationNotice } from "../integrity/index.ts";
 import type { StampMismatch } from "../integrity/index.ts";
 import type { ReconciliationOutcome, ReconciliationReport } from "../reconciliation-report.ts";
-import type { VaultPathRule, VaultScopeRules } from "../brain/policy/vault-scope/defaults.ts";
+import type { VaultPathRule, VaultScopeRules } from "../brain/policy/index.ts";
 import type { NeedsLlmStep } from "../brain/llm-step.ts";
 import type { MaintenanceSpendReceipt } from "./maintenance-spend-receipt.ts";
 import type { EmbeddingPriceOverride, EmbeddingPriceSource } from "./embeddings/pricing.ts";

@@ -1,3 +1,4 @@
+import { contextVault } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Note lifecycle MCP tool: `brain_note_lifecycle` (B2, t_9571a47f).
@@ -26,6 +27,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * next move.
  */
 
+import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { NOTE_REFRESH_OPERATIONS } from "../../core/search/post-write-refresh.ts";
 import {
   noteLifecycle,
@@ -476,6 +478,7 @@ async function toolBrainScaffoldStub(
     const res = scaffoldStub(ctx.vault, {
       ...(readable !== undefined ? { readable } : {}),
       platformDirsEnv: processDirsEnv(),
+      warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
       target,
       ...(path !== undefined ? { path } : {}),
       sources: coerceStringArray(args, "sources"),

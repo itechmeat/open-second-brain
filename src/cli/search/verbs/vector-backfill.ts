@@ -59,7 +59,7 @@ import {
   OPERATION,
   resolveSafeguardTimeoutMs,
   SafeguardAbortError,
-} from "../../../core/brain/policy/safeguard.ts";
+} from "../../../core/brain/policy/index.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";
 import { resolveAgentName, defaultConfigPath } from "../../../core/config.ts";

@@ -77,7 +77,11 @@ function bed(rules: number): Bed {
 }
 
 function freeze(e: StoreEnv): void {
-  freezeVault(e.vault, { agent: "@operator", deviceId: "dev-a", reason: "hold the fleet" });
+  freezeVault(e.vault, {
+    agent: "@operator",
+    deviceProvider: () => "dev-a",
+    reason: "hold the fleet",
+  });
 }
 
 /** Run one `o2b view` command in this process and capture what it prints. */

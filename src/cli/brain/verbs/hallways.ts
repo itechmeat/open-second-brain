@@ -42,7 +42,7 @@ import {
   createSafeguard,
   OPERATION,
   resolveSafeguardTimeoutMs,
-} from "../../../core/brain/policy/safeguard.ts";
+} from "../../../core/brain/policy/index.ts";
 import { InvalidEntityLabelError } from "../../../core/claims/entities/canonical.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { parseFrontmatter } from "../../../core/vault.ts";

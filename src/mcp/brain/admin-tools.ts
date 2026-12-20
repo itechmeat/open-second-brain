@@ -1,3 +1,4 @@
+import { contextVault } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Administration: label vocabulary, frontmatter tier guard, secret custody, and the quiet-window maintenance lane.
@@ -7,6 +8,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * BRAIN_TOOLS surface.
  */
 
+import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { resolveAgentName } from "../../core/config.ts";
@@ -220,6 +222,7 @@ async function toolBrainMaintenance(
     ),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
     searchConfig,
     protectToOwner: searchConfig.ownerProtection,
     platformDirsEnv: searchConfig.platformDirsEnv,

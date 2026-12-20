@@ -20,7 +20,7 @@ import {
   createSafeguard,
   resolveSafeguardTimeoutMs,
   SafeguardAbortError,
-} from "../../../core/brain/policy/safeguard.ts";
+} from "../../../core/brain/policy/index.ts";
 import {
   chunkWindowDiagnosticCode,
   indexVault,
@@ -40,7 +40,7 @@ import {
   SELF_HEAL_REINDEX_OUTCOME,
 } from "../../../core/maintenance/self-heal-reindex.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
-import { OPERATION } from "../../../core/brain/policy/safeguard.ts";
+import { OPERATION } from "../../../core/brain/policy/index.ts";
 import { emitNextSteps } from "../../advisory-rail.ts";
 import { onInterrupt, reportInterrupted } from "../../interrupt.ts";
 import {

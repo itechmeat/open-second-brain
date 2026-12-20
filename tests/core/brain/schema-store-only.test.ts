@@ -195,7 +195,11 @@ describe("the content-write gates on a store-only machine", () => {
     switchDevice(env.storeRoot);
     const vault = env.vault;
     const settings = { vault, authority: "human" as const, agent: "test" };
-    freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "moving machines" });
+    freezeVault(vault, {
+      agent: "@operator",
+      deviceProvider: () => "test-device",
+      reason: "moving machines",
+    });
     try {
       await expect(
         applySchemaAdminMutations(vault, [ADD_PAPER], {

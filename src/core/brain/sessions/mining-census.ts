@@ -49,7 +49,7 @@ import {
   type MinedTurnMaterial,
   type SessionMiningEntry,
 } from "../../rules/session-mining-ledger.ts";
-import type { Safeguard } from "../policy/safeguard.ts";
+import type { Safeguard } from "../policy/index.ts";
 import { buildSessionTurnIndex, type SessionTurnIndex } from "../session-recall.ts";
 import { readSessionLedger } from "./discover.ts";
 import type { SessionRuntimeId } from "../../runtime/host-facts.ts";

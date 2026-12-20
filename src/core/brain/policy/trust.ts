@@ -40,7 +40,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { compactRunStamp } from "../time.ts";
+import { compactRunStampAt } from "../../paths/index.ts";
 
 /**
  * The OPERATOR-consent/refusal vocabulary of the guarded write lanes:
@@ -125,7 +125,7 @@ export const BACKUP_DIR_NAME = ".o2b-backups";
  * overwrites.
  */
 export function backupFolderStamp(d: Date): string {
-  return compactRunStamp(d);
+  return compactRunStampAt({ nowMs: d.getTime() });
 }
 
 /**

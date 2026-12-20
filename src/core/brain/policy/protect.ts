@@ -37,7 +37,6 @@
  */
 
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { configuredStore } from "../../store/read/store-entities.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
@@ -52,15 +51,13 @@ import { BRAIN_ROOT_REL, brainConfigPath, brainDirs, collisionCandidateName } fr
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { machineStatePath } from "../../state/machine-state.ts";
 
+import { PROTECT_TARGETS, isProtectTarget, type ProtectTarget } from "./protect-targets.ts";
+
+export { PROTECT_TARGETS, isProtectTarget };
+export type { ProtectTarget };
+
 /** Bumped on any structural change to manifest / fence layout. */
 export const PROTECT_SCHEMA_VERSION = 1;
-
-export const PROTECT_TARGETS = ["claudecode", "codex"] as const;
-export type ProtectTarget = (typeof PROTECT_TARGETS)[number];
-
-export function isProtectTarget(value: string | undefined): value is ProtectTarget {
-  return typeof value === "string" && (PROTECT_TARGETS as readonly string[]).includes(value);
-}
 
 export class BrainProtectError extends Error {
   readonly code: string;
@@ -101,7 +98,7 @@ export interface ApplyOptions {
   readonly target: ProtectTarget;
   readonly vault: string;
   /** Test seam: override `$HOME` when resolving the Codex config path. */
-  readonly __homeOverride?: string;
+  readonly home?: string;
   /**
    * The preview the consent ladder showed (t_b6bcd984). When present, the
    * write must still derive exactly these before/after bytes - the target
@@ -116,7 +113,7 @@ export interface ApplyOptions {
 export interface UnprotectOptions {
   readonly target: ProtectTarget;
   readonly vault: string;
-  readonly __homeOverride?: string;
+  readonly home?: string;
   /** The approved preview, pinned exactly as on {@link ApplyOptions}. */
   readonly approved?: ProtectCompute;
 }
@@ -486,6 +483,9 @@ function ensureVaultBootstrapped(vault: string): void {
  * one-place change (open/closed against future targets).
  */
 export function applyProtect(opts: ApplyOptions): ApplyResult {
+  if (opts.target === "codex" && (typeof opts.home !== "string" || opts.home === "")) {
+    throw new TypeError("protect target codex requires home from the caller");
+  }
   // Before the host file: the protection file and its manifest are written
   // under the vault, and a refused write must leave neither half behind.
   assertVaultIdentityForWrite(opts.vault);
@@ -493,7 +493,7 @@ export function applyProtect(opts: ApplyOptions): ApplyResult {
     case "claudecode":
       return applyClaudeCode(opts.vault, opts.approved);
     case "codex":
-      return applyCodex(opts.vault, opts.__homeOverride, opts.approved);
+      return applyCodex(opts.vault, opts.home, opts.approved);
   }
 }
 
@@ -522,7 +522,7 @@ export function computeProtect(opts: ApplyOptions): ProtectCompute {
     case "claudecode":
       return computeClaudeCode(opts.vault);
     case "codex":
-      return computeCodex(opts.vault, opts.__homeOverride);
+      return computeCodex(opts.vault, opts.home);
   }
 }
 
@@ -563,12 +563,15 @@ function writePreviewedHostFile(compute: ProtectCompute): void {
 }
 
 export function unprotect(opts: UnprotectOptions): UnprotectResult {
+  if (opts.target === "codex" && (typeof opts.home !== "string" || opts.home === "")) {
+    throw new TypeError("protect target codex requires home from the caller");
+  }
   assertVaultIdentityForWrite(opts.vault);
   switch (opts.target) {
     case "claudecode":
       return unprotectClaudeCode(opts.vault, opts.approved);
     case "codex":
-      return unprotectCodex(opts.vault, opts.__homeOverride, opts.approved);
+      return unprotectCodex(opts.vault, opts.home, opts.approved);
   }
 }
 
@@ -600,7 +603,7 @@ export function computeUnprotect(opts: UnprotectOptions): ProtectCompute {
     case "claudecode":
       return computeClaudeCodeUnprotect(opts.vault);
     case "codex":
-      return computeCodexUnprotect(opts.vault, opts.__homeOverride);
+      return computeCodexUnprotect(opts.vault, opts.home);
   }
 }
 
@@ -774,8 +777,10 @@ function unprotectClaudeCode(vault: string, approved?: ProtectCompute): Unprotec
 
 // ─── Codex apply / unprotect ──────────────────────────────────────────
 
-function codexConfigPath(homeOverride: string | undefined): string {
-  const home = homeOverride ?? homedir();
+function codexConfigPath(home: string | undefined): string {
+  if (typeof home !== "string" || home === "") {
+    throw new TypeError("protect target codex requires home from the caller");
+  }
   return join(home, ".codex", "config.toml");
 }
 
@@ -858,10 +863,10 @@ function insertCodexFence(raw: string, fence: string): string {
  */
 function deriveCodex(
   vault: string,
-  homeOverride: string | undefined,
+  home: string | undefined,
 ): { compute: ProtectCompute; ownedPaths: ReadonlyArray<string> } {
   ensureVaultBootstrapped(vault);
-  const dest = codexConfigPath(homeOverride);
+  const dest = codexConfigPath(home);
 
   const before = readFileOrEmpty(dest);
   const rules = buildProtectRules(vault);
@@ -890,15 +895,15 @@ function deriveCodex(
 }
 
 /** The merged config.toml content one codex apply would write. */
-function computeCodex(vault: string, homeOverride: string | undefined): ProtectCompute {
-  return deriveCodex(vault, homeOverride).compute;
+function computeCodex(vault: string, home: string | undefined): ProtectCompute {
+  return deriveCodex(vault, home).compute;
 }
 
-function applyCodex(vault: string, homeOverride?: string, approved?: ProtectCompute): ApplyResult {
+function applyCodex(vault: string, home?: string, approved?: ProtectCompute): ApplyResult {
   // Compute first (the exact derivation the consent preview showed), then
   // the write: the approved pin, backup, config write, manifest - in that
   // order, unchanged.
-  const { compute, ownedPaths } = deriveCodex(vault, homeOverride);
+  const { compute, ownedPaths } = deriveCodex(vault, home);
   if (approved !== undefined) assertApprovedUnchanged(approved, compute);
   const { destination: dest, before, changed } = compute;
   let backupPath = "";
@@ -925,8 +930,8 @@ function applyCodex(vault: string, homeOverride?: string, approved?: ProtectComp
  * One codex unprotect derivation, shared by the consent preview and the
  * write so the two cannot disagree.
  */
-function deriveCodexUnprotect(vault: string, homeOverride: string | undefined): ProtectCompute {
-  const dest = codexConfigPath(homeOverride);
+function deriveCodexUnprotect(vault: string, home: string | undefined): ProtectCompute {
+  const dest = codexConfigPath(home);
   const before = readFileOrEmpty(dest);
   if (!existsSync(dest)) {
     return Object.freeze({ destination: dest, before, after: before, changed: false });
@@ -947,18 +952,14 @@ function deriveCodexUnprotect(vault: string, homeOverride: string | undefined): 
 }
 
 /** The config content one codex unprotect would write. */
-function computeCodexUnprotect(vault: string, homeOverride: string | undefined): ProtectCompute {
-  return deriveCodexUnprotect(vault, homeOverride);
+function computeCodexUnprotect(vault: string, home: string | undefined): ProtectCompute {
+  return deriveCodexUnprotect(vault, home);
 }
 
-function unprotectCodex(
-  vault: string,
-  homeOverride?: string,
-  approved?: ProtectCompute,
-): UnprotectResult {
+function unprotectCodex(vault: string, home?: string, approved?: ProtectCompute): UnprotectResult {
   // The exact derivation the consent preview showed, then the approved
   // pin, backup and config write - in that order.
-  const compute = deriveCodexUnprotect(vault, homeOverride);
+  const compute = deriveCodexUnprotect(vault, home);
   if (approved !== undefined) assertApprovedUnchanged(approved, compute);
   if (!compute.changed) {
     removeManifestEntry(vault, "codex");
@@ -990,7 +991,7 @@ function unprotectCodex(
 export function printSnippet(opts: {
   readonly target: ProtectTarget;
   readonly vault: string;
-  readonly __homeOverride?: string;
+  readonly home?: string;
 }): RenderedSnippet {
   const rules = buildProtectRules(opts.vault);
   switch (opts.target) {
@@ -1007,7 +1008,7 @@ export function printSnippet(opts: {
       return Object.freeze({
         target: "codex" as const,
         body: r.body,
-        destination: codexConfigPath(opts.__homeOverride),
+        destination: codexConfigPath(opts.home),
       });
     }
   }

@@ -76,7 +76,7 @@ describe("recordAccessEvent", () => {
   });
 
   test("recordAccessEvent refuses a frozen vault, then writes the same state when healthy", () => {
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => recordAccessEvent(vault, ev(T0, ["Brain/notes/a.md"]))).toThrow(VaultFrozenError);
     expect(existsSync(activationDir(vault))).toBe(false);
     expect(existsSync(activationStatePath(vault))).toBe(false);
@@ -90,7 +90,7 @@ describe("recordAccessEvent", () => {
     const state = computeActivationState([ev(T0, ["Brain/x.md"])]);
     writeActivationState(vault, state);
     const recorded = readFileSync(activationStatePath(vault), "utf8");
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => writeActivationState(vault, computeActivationState([]))).toThrow(VaultFrozenError);
     expect(readFileSync(activationStatePath(vault), "utf8")).toBe(recorded);
     unfreezeVault(vault, { agent: "@test" });
@@ -215,7 +215,7 @@ describe("sweepActivationEvents", () => {
     recordAccessEvent(vault, ev(T0, ["Brain/new.md"]));
     const stateBefore = readFileSync(activationStatePath(vault), "utf8");
     const eventsBefore = readdirSync(activationDir(vault)).toSorted();
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => sweepActivationEvents(vault, { nowMs: T0 + 1000 })).toThrow(VaultFrozenError);
     expect(readFileSync(activationStatePath(vault), "utf8")).toBe(stateBefore);
     expect(readdirSync(activationDir(vault)).toSorted()).toEqual(eventsBefore);

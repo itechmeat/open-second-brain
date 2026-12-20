@@ -47,7 +47,7 @@ import {
   OPERATION,
   resolveSafeguardTimeoutMs,
   SAFEGUARD_DEFAULT_TIMEOUT_SECONDS,
-} from "../../brain/policy/safeguard.ts";
+} from "../../brain/policy/index.ts";
 import { isoDate } from "../../brain/time.ts";
 import { readDreamAuto } from "./auto.ts";
 import { claimMadeAt, createClaim, releaseClaim, removeClaimIf, type ClaimSeen } from "./claim.ts";

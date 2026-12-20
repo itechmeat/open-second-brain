@@ -22,11 +22,7 @@
  */
 
 import { defaultConfigPath } from "../../../core/config.ts";
-import { inspectPath, resolveVaultScope } from "../../../core/brain/policy/vault-scope/index.ts";
-import {
-  resolveWriteBinding,
-  writeBindingAdmits,
-} from "../../../core/brain/policy/write-binding/index.ts";
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { CliError, parseFlags } from "../../argparse.ts";
 import { resolveBrainVault } from "../../brain/helpers.ts";
 import { fail, info, writeJson } from "../../output.ts";
@@ -49,21 +45,58 @@ export async function cmdVaultInspect(argv: ReadonlyArray<string>): Promise<numb
     if (exc instanceof CliError) return fail(exc.message);
     throw exc;
   }
-  let result: ReturnType<typeof inspectPath>;
-  let binding: ReturnType<typeof resolveWriteBinding>;
   try {
-    const scope = resolveVaultScope(vault, defaultConfigPath());
-    result = inspectPath(relpath, scope, vault);
-    binding = resolveWriteBinding(vault, defaultConfigPath());
+    const { openPolicy } = await import("../../../core/brain/policy/index.ts");
+    const policy = openPolicy({
+      vault,
+      configPath: config,
+      warn: permissionWarningSinkFor(vault, config),
+    });
+    try {
+      const scopeGroup = await policy.scope();
+      const scope = scopeGroup.resolveVaultScope();
+      const result = scopeGroup.inspectPath(relpath, scope);
+      const bindingGroup = await policy.binding();
+      const binding = bindingGroup.resolveWriteBinding();
+      // Three states, not two. "No binding is declared" is a different
+      // answer from "a binding is declared and admits this path", and
+      // collapsing them would tell an operator their boundary is working
+      // when they never declared one.
+      const bindingAdmits =
+        binding === null ? null : bindingGroup.writeBindingAdmits(binding, result.relPath);
+      return renderInspect(flags, vault, result, binding, bindingAdmits);
+    } finally {
+      policy.close();
+    }
   } catch (exc) {
     process.stderr.write(`error: ${(exc as Error).message ?? exc}\n`);
     return 2;
   }
-  // Three states, not two. "No binding is declared" is a different
-  // answer from "a binding is declared and admits this path", and
-  // collapsing them would tell an operator their boundary is working
-  // when they never declared one.
-  const bindingAdmits = binding === null ? null : writeBindingAdmits(binding, result.relPath);
+}
+
+interface InspectView {
+  readonly relPath: string;
+  readonly excluded: boolean;
+  readonly reason: string | null;
+  readonly existsOnDisk: boolean;
+  readonly rule: { readonly raw: string; readonly kind: string } | null;
+  readonly matchedAt: string | null;
+  readonly source: string;
+  readonly indexAdmitted: boolean;
+  readonly admissionReason: string | null;
+}
+
+interface BindingView {
+  readonly pathPrefixes: ReadonlyArray<string>;
+}
+
+function renderInspect(
+  flags: Record<string, unknown>,
+  vault: string,
+  result: InspectView,
+  binding: BindingView | null,
+  bindingAdmits: boolean | null,
+): number {
   // Per design §7.2: the rule decision is meaningful even for paths
   // that do not exist on disk (operator may be checking the policy
   // before authoring the file), but the operator should know
@@ -113,7 +146,7 @@ export async function cmdVaultInspect(argv: ReadonlyArray<string>): Promise<numb
  * allowlist refusal has none, and saying "excluded" alone would send
  * them to read the wrong list.
  */
-function refusalSentence(result: ReturnType<typeof inspectPath>): string {
+function refusalSentence(result: InspectView): string {
   return result.reason === "not-included"
     ? "outside vault.include_paths"
     : "excluded by vault.ignore_paths";
@@ -125,16 +158,13 @@ function refusalSentence(result: ReturnType<typeof inspectPath>): string {
  * exact-state lane is - and reporting only "included" told an operator
  * the file was searchable.
  */
-function reportIndexAdmission(result: ReturnType<typeof inspectPath>): void {
+function reportIndexAdmission(result: InspectView): void {
   if (result.indexAdmitted) return;
   info(`index:        not indexed (${result.admissionReason ?? "refused"})`);
 }
 
 /** Human-stream rendering of the three write-binding states. */
-function reportWriteBinding(
-  binding: ReturnType<typeof resolveWriteBinding>,
-  admits: boolean | null,
-): void {
+function reportWriteBinding(binding: BindingView | null, admits: boolean | null): void {
   if (binding === null) {
     info("write binding: none declared");
     return;

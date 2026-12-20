@@ -613,7 +613,7 @@ describe("o2b brain lessons refresh-blocks", () => {
     const rulesPath = join(vault, "AGENTS.md");
     writeFileSync(rulesPath, "# house rules\n\nbe careful.\n");
     const before = readFileSync(rulesPath, "utf8");
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     const frozen = await runCli(
       [
         "brain",
@@ -677,7 +677,7 @@ describe("o2b brain lessons refresh-blocks", () => {
       readFileSync(prefPath, "utf8").replace(PRINCIPLE, `${PRINCIPLE}, amended`),
     );
     const withBlock = readFileSync(rulesPath, "utf8");
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     const frozen = await runCli(["brain", "lessons", "refresh-blocks", "--apply", "--yes"], {
       env: env(),
     });

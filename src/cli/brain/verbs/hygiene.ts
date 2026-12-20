@@ -11,6 +11,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
  * command comes from `_brain.yaml` (`hygiene.resolver_cmd`) only.
  */
 
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { applyHygienePlan } from "../../../core/upkeep/hygiene/apply.ts";
 import { annotateDedupFindings } from "../../../core/upkeep/hygiene/dedup-verdicts.ts";
 import { verdictFields, verdictLine } from "../../../core/decision-model/pair-verdict.ts";
@@ -194,6 +195,7 @@ export async function cmdBrainHygiene(argv: string[]): Promise<number> {
       configPath: config,
       dryRun: Boolean(flags["dry-run"]),
       platformDirsEnv: processDirsEnv(),
+      warn: permissionWarningSinkFor(vault, config),
       agent: resolveBrainAgent(flags, config),
       now: new Date(),
       resolveDeviceId,

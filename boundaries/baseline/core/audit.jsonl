@@ -4,4 +4,12 @@
 {"rule":"D1","file":"src/core/audit/attestation/signing.ts","target":"src/core/brain/secrets/envelope.ts"}
 {"rule":"D1","file":"src/core/audit/attestation/signing.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/audit/attestation/signing.ts","target":"src/core/brain/secrets/secret-resolver.ts"}
+{"rule":"D1","file":"src/core/audit/context-receipts-verify.ts","target":"src/core/brain/policy/config-exports.ts"}
+{"rule":"D1","file":"src/core/audit/context-receipts-verify.ts","target":"src/core/brain/policy/safety/context-guard.ts"}
+{"rule":"D1","file":"src/core/audit/context-receipts-verify.ts","target":"src/core/brain/policy/untrusted-source.ts"}
+{"rule":"D1","file":"src/core/audit/continuity/promote-host-memory.ts","target":"src/core/brain/policy/config-exports.ts"}
+{"rule":"D1","file":"src/core/audit/continuity/promote-host-memory.ts","target":"src/core/brain/policy/defaults.ts"}
+{"rule":"D1","file":"src/core/audit/observed-use.ts","target":"src/core/brain/policy/stance.ts"}
+{"rule":"D1","file":"src/core/audit/receipts/compact.ts","target":"src/core/brain/policy/recoverability.ts"}
+{"rule":"D1","file":"src/core/audit/receipts/compact.ts","target":"src/core/brain/policy/write-gate.ts"}
 {"rule":"R4","file":"src/core/audit/continuity/promote-host-memory.ts","target":"src/core/brain/time.ts"}

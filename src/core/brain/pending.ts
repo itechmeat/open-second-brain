@@ -101,6 +101,7 @@ export function stagePendingSignal(
   const res = writeSignal(vault, input, {
     targetDir: brainDirsForWrite(vault).pending,
     platformDirsEnv,
+    warn: undefined,
   });
   return { id: res.id, path: res.path };
 }

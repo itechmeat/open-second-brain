@@ -15,6 +15,7 @@
  * `kind: brain-source` summary pages.
  */
 
+import { permissionWarningSinkFor } from "../runtime/permission-warnings.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { DestructiveSnapshotGate } from "./types.ts";
 import type { CreateNoteInput, CreateNoteResult } from "./notes/create-note.ts";
@@ -128,7 +129,13 @@ export function createBrain(
     vault,
 
     exportBank: () => exportBankBundle(vault),
-    importBank: (bundle, opts) => importBankBundle(vault, bundle, opts, configPath),
+    importBank: (bundle, opts) =>
+      importBankBundle(
+        vault,
+        bundle,
+        { ...opts, warn: permissionWarningSinkFor(vault, configPath) },
+        configPath,
+      ),
 
     exportGraph: () => exportVaultGraph(vault),
     importGraph: (graph, opts) => importVaultGraph(vault, graph, { ...opts, configPath }),
@@ -142,11 +149,19 @@ export function createBrain(
     readOkfBundle: (dir) => readOkfBundle(dir),
     importOkf: (bundle, opts) => importOkfBundle(vault, bundle, opts ?? {}),
 
-    ingestSource: (input, opts) => ingestSource(vault, input, snapshotGateForCall(), opts),
+    ingestSource: (input, opts) =>
+      ingestSource(vault, input, snapshotGateForCall(), {
+        ...opts,
+        warn: opts?.warn ?? permissionWarningSinkFor(vault, configPath),
+      }),
     listSources: () => listIngestedSources(vault),
     getSource: (id) => getIngestedSource(vault, id),
     deleteSource: (id) => deleteIngestedSource(vault, id, snapshotGateForCall()),
 
-    createNote: (input) => createNote(vault, input),
+    createNote: (input) =>
+      createNote(vault, {
+        ...input,
+        warn: input.warn ?? permissionWarningSinkFor(vault, configPath),
+      }),
   };
 }

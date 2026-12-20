@@ -50,6 +50,7 @@ import {
 } from "./errors.ts";
 import { BRAIN_YAML_KEYS, brainConfigKey, brainKeyHome } from "./settings-keys.ts";
 import { validateBrainConfigDetailed } from "./validate.ts";
+import type { PolicyReadMemo } from "./read-memo.ts";
 
 /**
  * The machine config path host or entry code hands to this reader, checked
@@ -234,14 +235,6 @@ function deviceBrainSettings(configPath: string): Record<string, unknown> {
   return out;
 }
 
-interface CachedRead {
-  readonly fingerprint: string;
-  readonly read: BrainSettingsRead;
-}
-
-/** Reads keyed by store root and machine config, valid until either changes. */
-const cache = new Map<string, CachedRead>();
-
 const SETTINGS = { stream: "settings" } as const;
 
 function statStamp(path: string): string {
@@ -299,7 +292,10 @@ function settingsStore(configPath: string): StoreInspection | null {
  * as an unreadable `_brain.yaml` does: settings that exist and are not in
  * force are never answered with the defaults.
  */
-export function readBrainSettingsFromStore(options: BrainSettingsSourceOptions): BrainSettingsRead {
+export function readBrainSettingsFromStore(
+  options: BrainSettingsSourceOptions,
+  memo?: PolicyReadMemo,
+): BrainSettingsRead {
   if (typeof options !== "object" || options === null) {
     throw new TypeError("readBrainSettingsFromStore requires options from host or entry code");
   }
@@ -307,10 +303,12 @@ export function readBrainSettingsFromStore(options: BrainSettingsSourceOptions):
   const store = options.store !== undefined ? options.store : settingsStore(configPath);
   const key = `${store?.root ?? ""}\u0000${configPath}`;
   const fingerprint = fingerprintOf(store, configPath);
-  const hit = cache.get(key);
-  if (hit !== undefined && hit.fingerprint === fingerprint) return hit.read;
+  const hit = memo?.settings;
+  if (hit !== undefined && hit.key === key && hit.fingerprint === fingerprint) {
+    return hit.read as BrainSettingsRead;
+  }
   const read = readUncached(store, configPath);
-  cache.set(key, { fingerprint, read });
+  if (memo !== undefined) memo.settings = { key, fingerprint, read };
   return read;
 }
 

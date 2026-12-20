@@ -25,7 +25,7 @@ import type {
   ResolvedRerankConfig,
   ResolvedSearchConfig,
 } from "../types.ts";
-import type { VaultScopeRules } from "../../brain/policy/vault-scope/defaults.ts";
+import type { VaultScopeRules } from "../../brain/policy/index.ts";
 import type { LongMemEvalSampleStratum } from "./longmemeval-sample.ts";
 
 export const BENCH_REPORT_SCHEMA = "o2b.bench.v2";

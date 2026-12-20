@@ -80,6 +80,9 @@ import {
   type RememberKeyStatus,
 } from "../idempotency-ledger.ts";
 
+/** The run memo the note target resolver takes: one per batch, owned by the batch. */
+type PolicyReadMemo = NonNullable<Parameters<typeof resolveNoteTarget>[4]>;
+
 /** Separator inserted between the existing body and appended text. */
 const APPEND_SEPARATOR = "\n\n";
 
@@ -414,6 +417,8 @@ interface PlannedOperation {
 export interface ApplyWriteBatchOptions {
   /** Platform directories of the host, for the create, signal and review reads. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /**
    * The project and session the batch's log lines were written in
    * (`record-origin.ts`), from the caller's launch facts; an operation's
@@ -521,6 +526,7 @@ export function applyWriteBatch(
   // request receipt),
   // judged from the operations only when the first record is written,
   // after every operation validated (`write-batch-privacy.ts`).
+  const memo: PolicyReadMemo = {};
   const privacy = writeBatchPrivacy(
     vault,
     operations,
@@ -528,13 +534,14 @@ export function applyWriteBatch(
     opts.readable,
     opts.platformDirsEnv,
     opts.configPath,
+    memo,
   );
   // Every store record written from here on, by the batch or by any
   // writer it calls (a note's owner-write decision row included), carries
   // this verdict (`operation-scope.ts`).
   return withOperationPrivacy(privacy, () => {
     const planned: PlannedOperation[] = operations.map((operation, index) =>
-      projectOperation(vault, operation, index, noteTargets, opts, privacy),
+      projectOperation(vault, operation, index, noteTargets, opts, privacy, memo),
     );
 
     const results = planned.map((p) => p.commit());
@@ -657,6 +664,7 @@ function projectOperation(
   noteTargets: Set<string>,
   opts: ApplyWriteBatchOptions,
   privacy: OperationPrivacy,
+  memo: PolicyReadMemo,
 ): PlannedOperation {
   const kind = (operation as { readonly kind?: unknown } | null | undefined)?.kind;
   switch (kind) {
@@ -668,6 +676,7 @@ function projectOperation(
         noteTargets,
         opts,
         privacy,
+        memo,
       );
     case "update_note":
       return projectUpdateNote(
@@ -677,6 +686,7 @@ function projectOperation(
         noteTargets,
         opts,
         privacy,
+        memo,
       );
     case "append_note":
       return projectAppendNote(
@@ -686,6 +696,7 @@ function projectOperation(
         noteTargets,
         opts,
         privacy,
+        memo,
       );
     case "apply_evidence":
       return projectApplyEvidence(
@@ -745,10 +756,11 @@ function reserveNoteTarget(
   noteTargets: Set<string>,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
+  memo?: PolicyReadMemo,
 ): { readonly relPath: string; readonly abs: string } {
   let target;
   try {
-    target = resolveNoteTarget(vault, path, platformDirsEnv, configPath);
+    target = resolveNoteTarget(vault, path, platformDirsEnv, configPath, memo);
   } catch (err) {
     throw envelopeError(err, index);
   }
@@ -771,6 +783,7 @@ function projectCreateNote(
   noteTargets: Set<string>,
   opts: ApplyWriteBatchOptions,
   privacy: OperationPrivacy,
+  memo: PolicyReadMemo,
 ): PlannedOperation {
   const target = reserveNoteTarget(
     vault,
@@ -779,6 +792,7 @@ function projectCreateNote(
     noteTargets,
     opts.platformDirsEnv,
     opts.configPath,
+    memo,
   );
   // The owner gate at PROJECTION (write-side-trust, Task 13): a
   // foreign-owner create is refused before ANY operation commits, which
@@ -792,6 +806,7 @@ function projectCreateNote(
     opts.configPath,
     opts.platformDirsEnv,
     opts.subject,
+    opts.warn,
   );
   if (ownerGate.refused) {
     throw new WriteBatchError(
@@ -814,16 +829,21 @@ function projectCreateNote(
   return {
     commit: () => {
       try {
-        const res = createNote(vault, {
-          configPath: opts.configPath,
-          path: op.path,
-          ...(op.frontmatter !== undefined ? { frontmatter: op.frontmatter } : {}),
-          ...(op.content !== undefined ? { content: op.content } : {}),
-          ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
-          ...(opts.subject !== undefined ? { subject: opts.subject } : {}),
-          platformDirsEnv: opts.platformDirsEnv,
-          storePrivate: privacy,
-        });
+        const res = createNote(
+          vault,
+          {
+            configPath: opts.configPath,
+            path: op.path,
+            ...(op.frontmatter !== undefined ? { frontmatter: op.frontmatter } : {}),
+            ...(op.content !== undefined ? { content: op.content } : {}),
+            ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+            ...(opts.subject !== undefined ? { subject: opts.subject } : {}),
+            platformDirsEnv: opts.platformDirsEnv,
+            storePrivate: privacy,
+            warn: opts.warn,
+          },
+          memo,
+        );
         if (res.outcome === "staged") {
           // The review gate staged the create (write-side trust, Task 9).
           // No bytes exist at the target, so there is no audit half and
@@ -955,6 +975,7 @@ function projectUpdateNote(
   noteTargets: Set<string>,
   opts: ApplyWriteBatchOptions,
   privacy: OperationPrivacy,
+  memo: PolicyReadMemo,
 ): PlannedOperation {
   if (op.frontmatter === undefined && op.body === undefined) {
     throw new WriteBatchError(
@@ -970,6 +991,7 @@ function projectUpdateNote(
     noteTargets,
     opts.platformDirsEnv,
     opts.configPath,
+    memo,
   );
   // The document-deny consult rides the same seam ahead of the
   // existing-note read (write-side trust): the review boundary is ENTRY,
@@ -982,6 +1004,7 @@ function projectUpdateNote(
     // The no-subject fallback answers for the principal THIS config
     // declares - the same one the owner gate below resolves against.
     ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+    warn: opts.warn,
   });
   // The owner gate rides the update seam AHEAD of the existing-note read
   // (write-side-trust, Task 13): a caller-named `owner:` the gate refuses
@@ -1001,6 +1024,7 @@ function projectUpdateNote(
     opts.configPath,
     opts.platformDirsEnv,
     opts.subject,
+    opts.warn,
   );
   if (ownerGate.refused) {
     throw new WriteBatchError(
@@ -1126,6 +1150,7 @@ function projectAppendNote(
   noteTargets: Set<string>,
   opts: ApplyWriteBatchOptions,
   privacy: OperationPrivacy,
+  memo: PolicyReadMemo,
 ): PlannedOperation {
   if (typeof op.content !== "string" || op.content.trim().length === 0) {
     throw new WriteBatchError(
@@ -1141,6 +1166,7 @@ function projectAppendNote(
     noteTargets,
     opts.platformDirsEnv,
     opts.configPath,
+    memo,
   );
   // The same deny-only consult the update runs (write-side trust): an
   // append mutates an admitted note, so the document's deny refuses it,
@@ -1150,6 +1176,7 @@ function projectAppendNote(
     // The no-subject fallback answers for the principal THIS config
     // declares, like the update's consult above.
     ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+    warn: opts.warn,
   });
   const state = readExistingNote(target.abs, target.relPath, index, opts.readable);
   const appended = op.content.trim();

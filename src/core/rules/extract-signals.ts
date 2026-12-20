@@ -334,6 +334,8 @@ export interface CommitExtractedSignalsOptions {
   readonly now: Date;
   /** Platform directories of the host, for the capture boundary's config read. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /**
    * Pre-compiled durability denylist. When omitted it is resolved from the
    * plugin config, mirroring `routeExtractedFacts`; tests inject it so the
@@ -819,6 +821,7 @@ export function commitExtractedSignals(
         {
           ...(targetDir !== undefined ? { targetDir } : {}),
           platformDirsEnv: opts.platformDirsEnv,
+          warn: opts.warn,
         },
       );
     } catch (err) {

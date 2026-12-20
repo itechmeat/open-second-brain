@@ -51,7 +51,7 @@ describe("freezing", () => {
   test("writes the marker and records exactly one freeze event", () => {
     const out = freezeVault(vault, {
       agent: "@operator",
-      deviceId: "test-device",
+      deviceProvider: () => "test-device",
       reason: "migrating",
       now: AT,
     });
@@ -74,16 +74,25 @@ describe("freezing", () => {
   });
 
   test("a reason is optional and its absence is recorded as such, never invented", () => {
-    const out = freezeVault(vault, { agent: "@operator", deviceId: "test-device", now: AT });
+    const out = freezeVault(vault, {
+      agent: "@operator",
+      deviceProvider: () => "test-device",
+      now: AT,
+    });
     expect(out.marker.reason).toBe("");
     expect(events("freeze")[0]!["reason"]).toBe("");
   });
 
   test("freezing an already frozen vault changes nothing and logs nothing", () => {
-    freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "first", now: AT });
+    freezeVault(vault, {
+      agent: "@operator",
+      deviceProvider: () => "test-device",
+      reason: "first",
+      now: AT,
+    });
     const again = freezeVault(vault, {
       agent: "@other",
-      deviceId: "test-device",
+      deviceProvider: () => "test-device",
       reason: "second",
       now: AT,
     });
@@ -102,7 +111,7 @@ describe("the caller-supplied identity", () => {
     expect(() =>
       freezeVault(vault, {
         agent: undefined as unknown as string,
-        deviceId: "test-device",
+        deviceProvider: () => "test-device",
         now: AT,
       }),
     ).toThrow(TypeError);
@@ -114,7 +123,7 @@ describe("the caller-supplied identity", () => {
     expect(() =>
       freezeVault(vault, {
         agent: "agent",
-        deviceId: undefined as unknown as string,
+        deviceProvider: undefined as unknown as () => string,
         now: AT,
       }),
     ).toThrow(TypeError);
@@ -122,7 +131,7 @@ describe("the caller-supplied identity", () => {
   });
 
   test("a missing agent on unfreeze leaves the marker in place", () => {
-    freezeVault(vault, { agent: "agent", deviceId: "test-device", now: AT });
+    freezeVault(vault, { agent: "agent", deviceProvider: () => "test-device", now: AT });
     expect(() => unfreezeVault(vault, { agent: undefined as unknown as string, now: AT })).toThrow(
       TypeError,
     );
@@ -134,7 +143,7 @@ describe("unfreezing", () => {
   test("removes the marker and records what it said before it went", () => {
     freezeVault(vault, {
       agent: "@operator",
-      deviceId: "test-device",
+      deviceProvider: () => "test-device",
       reason: "migrating",
       now: AT,
     });

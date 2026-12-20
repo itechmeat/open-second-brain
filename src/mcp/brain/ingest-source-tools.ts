@@ -1,3 +1,4 @@
+import { contextVault } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The source-ingest tools (task 3.19): `brain_ingest_source`,
@@ -8,6 +9,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * the public INGEST_TOOLS surface.
  */
 
+import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { existsSync } from "node:fs";
@@ -263,6 +265,7 @@ export async function toolBrainIngestSource(
           ...(preExtract ? { preExtract: true } : {}),
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           platformDirsEnv: processDirsEnv(),
+          warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
         },
       );
     } catch (err) {
@@ -600,6 +603,7 @@ export async function toolBrainDeleteBySource(
   // deleted exactly as an absent one: never confirmed, never removed.
   const baseOpts = {
     platformDirsEnv: processDirsEnv(),
+    warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
     includeOriginals,
     now,
     include: readableAtContextReach(ctx),

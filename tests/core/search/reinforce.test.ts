@@ -82,14 +82,14 @@ describe("ledger", () => {
   });
 
   test("recordReinforce and resetReinforce refuse a frozen vault, then work with the same bytes when healthy", () => {
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => recordReinforce(vault, ["a.md"], { nowMs: 1 })).toThrow(VaultFrozenError);
     expect(existsSync(reinforceDir(vault))).toBe(false);
     unfreezeVault(vault, { agent: "@test" });
     const file = recordReinforce(vault, ["a.md"], { nowMs: 1 });
     expect(file).not.toBeNull();
     const firstBytes = readFileSync(file as string, "utf8");
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => resetReinforce(vault)).toThrow(VaultFrozenError);
     expect(readdirSync(reinforceDir(vault))).toHaveLength(1);
     expect(readFileSync(file as string, "utf8")).toBe(firstBytes);

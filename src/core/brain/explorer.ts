@@ -443,6 +443,8 @@ export interface LiveServerHandle {
 export interface LiveServerOptions {
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   readonly configPath: string;
   /** The doctor pass of the snapshot route, bound by entry composition. */
   readonly doctorPass: SnapshotDoctorPass;
@@ -481,6 +483,7 @@ export function buildLiveServer(
     doctorPass: options.doctorPass,
     protectToOwner: options.protectToOwner,
     platformDirsEnv: options.platformDirsEnv,
+    warn: options.warn,
     configPath,
   };
   const server = Bun.serve({

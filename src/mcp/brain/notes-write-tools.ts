@@ -1,3 +1,4 @@
+import { contextVault } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The note write tools (`brain_create_note`, `brain_update_note`,
@@ -8,6 +9,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * the public NOTES_TOOLS surface.
  */
 
+import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { claimNoteWriteRefresh } from "../../core/search/post-write-refresh.ts";
 import {
   createNote,
@@ -113,6 +115,7 @@ export async function toolBrainCreateNote(
     const res = createNote(ctx.vault, {
       configPath: ctx.configPath ?? defaultConfigPath(),
       platformDirsEnv: processDirsEnv(),
+      warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
       path,
       ...(frontmatter !== undefined ? { frontmatter } : {}),
       ...(content !== null && content !== undefined ? { content } : {}),
@@ -421,6 +424,7 @@ export function runSingleWrite<K extends SingleNoteOperation["kind"]>(
     // deny-only document consult alike.
     batch = applyWriteBatch(ctx.vault, [op], {
       platformDirsEnv: processDirsEnv(),
+      warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
       readable: readableAtContextReach(ctx),
       configPath: ctx.configPath ?? defaultConfigPath(),
       ...(ctx.requestIdentity !== undefined ? { subject: ctx.requestIdentity } : {}),

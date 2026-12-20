@@ -1,15 +1,10 @@
-import {
-  PermissionsDocumentError,
-  type PermissionAction,
-  type PermissionsDocument,
-} from "../../../core/brain/policy/permissions/document.ts";
-import { loadPermissionsDocumentFor } from "../../../core/brain/policy/permissions/document-source.ts";
-import {
-  queryDecisionLedger,
-  type DecisionLedgerFilter,
-  type DecisionLedgerRow,
-} from "../../../core/brain/policy/permissions/ledger.ts";
-import { resolvePermission } from "../../../core/brain/policy/permissions/resolve.ts";
+import type {
+  DecisionLedgerFilter,
+  DecisionLedgerRow,
+  PermissionAction,
+  PermissionsDocument,
+} from "../../../core/brain/policy/index.ts";
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import {
   brainVerbContext,
   fail,
@@ -54,9 +49,26 @@ export async function cmdBrainPermissions(argv: string[]): Promise<number> {
   });
   const json = flags["json"] === true;
 
-  if (sub === "show") return show(flags, json);
-  if (sub === "ledger") return ledger(flags, json);
-  return usageError("brain permissions requires a subcommand: show | ledger");
+  if (sub !== "show" && sub !== "ledger") {
+    return usageError("brain permissions requires a subcommand: show | ledger");
+  }
+  const { config, vault } = brainVerbContext(flags);
+  const { openPolicy } = await import("../../../core/brain/policy/index.ts");
+  const policy = openPolicy({
+    vault,
+    configPath: config,
+    warn: permissionWarningSinkFor(vault, config),
+  });
+  try {
+    if (sub === "show") {
+      const permissions = await policy.permissions();
+      return show(json, permissions, (err) => err instanceof permissions.PermissionsDocumentError);
+    }
+    const ledgerApi = await policy.ledger();
+    return ledger(flags, json, ledgerApi);
+  } finally {
+    policy.close();
+  }
 }
 
 // ----- show -----------------------------------------------------------------
@@ -75,10 +87,23 @@ interface DecisionTableRow {
   source: string;
 }
 
-function show(flags: BrainVerbFlags, json: boolean): number {
-  const { vault } = brainVerbContext(flags);
+interface PermissionsApi {
+  loadPermissionsDocumentFor(): { document: PermissionsDocument | null; path: string };
+  resolvePermission(
+    doc: PermissionsDocument,
+    subject: { agent: string; via: "token" | "config" | "operator" },
+    action: PermissionAction,
+    target?: string,
+  ): { verdict: string; source: string; reason: string };
+}
+
+function show(
+  json: boolean,
+  api: PermissionsApi,
+  isDocumentError: (err: unknown) => boolean,
+): number {
   try {
-    const { document, path } = loadPermissionsDocumentFor(vault);
+    const { document, path } = api.loadPermissionsDocumentFor();
     if (document === null) {
       if (json) {
         okJson({ document: null, path });
@@ -87,7 +112,7 @@ function show(flags: BrainVerbFlags, json: boolean): number {
       }
       return 0;
     }
-    const decisions = decisionTable(document);
+    const decisions = decisionTable(document, api.resolvePermission);
     if (json) {
       okJson({ document: { ...document }, decisions });
     } else {
@@ -95,7 +120,7 @@ function show(flags: BrainVerbFlags, json: boolean): number {
     }
     return 0;
   } catch (exc) {
-    if (exc instanceof PermissionsDocumentError) return fail(exc.message);
+    if (isDocumentError(exc)) return fail((exc as Error).message);
     return fail(`failed to read the permissions document: ${(exc as Error).message}`);
   }
 }
@@ -107,12 +132,15 @@ function show(flags: BrainVerbFlags, json: boolean): number {
  * Rows are sorted by construction: agents sorted, actions in vocabulary
  * order, targets sorted within their action.
  */
-function decisionTable(document: PermissionsDocument): DecisionTableRow[] {
+function decisionTable(
+  document: PermissionsDocument,
+  resolve: PermissionsApi["resolvePermission"],
+): DecisionTableRow[] {
   const rows: DecisionTableRow[] = [];
   for (const agent of Object.keys(document.agents).toSorted()) {
     const role = document.agents[agent]?.role ?? "";
     for (const action of RESOLVED_ACTIONS) {
-      const blanket = resolvePermission(document, { agent, via: "operator" }, action);
+      const blanket = resolve(document, { agent, via: "operator" }, action);
       rows.push({
         agent,
         role,
@@ -122,7 +150,7 @@ function decisionTable(document: PermissionsDocument): DecisionTableRow[] {
         source: blanket.source,
       });
       for (const target of declaredTargets(document, agent, action)) {
-        const scoped = resolvePermission(document, { agent, via: "operator" }, action, target);
+        const scoped = resolve(document, { agent, via: "operator" }, action, target);
         rows.push({
           agent,
           role,
@@ -195,8 +223,11 @@ function renderShow(
 
 // ----- ledger ---------------------------------------------------------------
 
-function ledger(flags: BrainVerbFlags, json: boolean): number {
-  const { vault } = brainVerbContext(flags);
+interface LedgerApi {
+  queryDecisionLedger(filter?: DecisionLedgerFilter): DecisionLedgerRow[];
+}
+
+function ledger(flags: BrainVerbFlags, json: boolean, api: LedgerApi): number {
   const filter: DecisionLedgerFilter = {};
   for (const key of ["actor", "action", "verdict", "since", "until"] as const) {
     const value = normalizeFlagString(flags[key]);
@@ -212,7 +243,7 @@ function ledger(flags: BrainVerbFlags, json: boolean): number {
   }
 
   try {
-    const rows = queryDecisionLedger(vault, filter);
+    const rows = api.queryDecisionLedger(filter);
     if (json) {
       okJson({ rows });
       return 0;

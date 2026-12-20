@@ -47,6 +47,7 @@ import {
 } from "../policy/permissions/document.ts";
 import { resolvePermission } from "../policy/permissions/resolve.ts";
 import { denyRulesOutside } from "../policy/permissions/legacy-conflict.ts";
+import { permissionWarningSinkFor } from "../../runtime/permission-warnings.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 
@@ -81,7 +82,11 @@ export const permissionsDocumentCheck: DoctorCheck = {
       : join(ctx.vault, ...PERMISSIONS_DOCUMENT_REL.split("/"));
     let document: PermissionsDocument;
     try {
-      const loaded = loadPermissionsDocumentFor(ctx.vault, ctx.configPath);
+      const loaded = loadPermissionsDocumentFor(
+        ctx.vault,
+        ctx.configPath,
+        permissionWarningSinkFor(ctx.vault, ctx.configPath),
+      );
       if (loaded.document === null) return;
       document = loaded.document;
     } catch (err) {
@@ -150,7 +155,10 @@ export const permissionsLegacyOnlyCheck: DoctorCheck = {
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
     let legacy: PermissionsDocument | null;
     try {
-      legacy = loadPermissionsDocument(ctx.vault).document;
+      legacy = loadPermissionsDocument(
+        ctx.vault,
+        permissionWarningSinkFor(ctx.vault, ctx.configPath),
+      ).document;
     } catch (err) {
       if (!(err instanceof PermissionsDocumentError)) throw err;
       return;
@@ -163,7 +171,8 @@ export const permissionsLegacyOnlyCheck: DoctorCheck = {
       if (!(err instanceof PermissionsDocumentError)) throw err;
       return;
     }
-    if (!denyRulesOutside(legacy, stored)) return;
+    if (!denyRulesOutside(legacy, stored, permissionWarningSinkFor(ctx.vault, ctx.configPath)))
+      return;
     if (stored === null && !isStoreOnly({ vault: ctx.vault, configPath: ctx.configPath })) return;
     out.issues.push({
       severity: "warning",

@@ -177,6 +177,8 @@ export interface DreamBundleInfo {
 export interface DreamStageOptions {
   /** Platform directories of the host, forwarded to the dream pass. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   readonly now: Date;
   /** Host pass steps and heal operation; required by the live apply. */
   readonly host?: DreamHost;
@@ -420,6 +422,7 @@ export function stageDream(vault: string, opts: DreamStageOptions): DreamStageBu
       now: opts.now,
       configPath: opts.configPath,
       platformDirsEnv: opts.platformDirsEnv,
+      warn: opts.warn,
       dryRun: true,
       ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
       ...(opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {}),
@@ -595,6 +598,7 @@ export function validateDreamBundle(
       now: opts.now,
       configPath: opts.configPath,
       platformDirsEnv: opts.platformDirsEnv,
+      warn: opts.warn,
       dryRun: true,
       ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
       ...(opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {}),
@@ -639,6 +643,7 @@ export function applyDreamBundle(
       now: opts.now,
       configPath: opts.configPath,
       platformDirsEnv: opts.platformDirsEnv,
+      warn: opts.warn,
       ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
       ...(opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {}),
       ...(opts.agentName !== undefined ? { agentName: opts.agentName } : {}),

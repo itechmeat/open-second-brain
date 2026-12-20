@@ -1,4 +1,5 @@
 import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
+import { contextVault } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Hygiene surface: scan / apply / refresh / archive_get over the findings
@@ -25,6 +26,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * server execute an arbitrary command.
  */
 
+import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { isAbsolute } from "node:path";
 import { LaneEntryWithheldError } from "../../core/store/lane-reach-guard.ts";
 
@@ -471,6 +473,7 @@ async function toolBrainHygiene(
     configPath: ctx.configPath ?? defaultConfigPath(),
     dryRun,
     platformDirsEnv: processDirsEnv(),
+    warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
     agent: resolveAgentName(ctx.configPath ?? undefined),
     now,
     resolveDeviceId,

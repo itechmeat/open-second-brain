@@ -40,6 +40,7 @@ import {
 import { validateBrainConfigDetailed } from "./validate.ts";
 import { DEFAULT_BRAIN_CONFIG } from "./defaults.ts";
 import { readBrainSettingsFromStore, requireConfigPath } from "./settings-source.ts";
+import type { PolicyReadMemo } from "./read-memo.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { BRAIN_STORAGE_DEFAULTS, resolveStorage } from "./blocks/storage.ts";
 import { BRAIN_MOST_APPLIED_DEFAULTS, resolveMostApplied } from "./blocks/active.ts";
@@ -71,15 +72,23 @@ export interface LoadBrainConfigResult {
  *
  * Unknown top-level keys are reported as warnings, not errors.
  */
-export function loadBrainConfig(vault: string | null, configPath: string): BrainConfig {
-  return loadBrainConfigDetailed(vault, configPath).config;
+export function loadBrainConfig(
+  vault: string | null,
+  configPath: string,
+  memo?: PolicyReadMemo,
+): BrainConfig {
+  return loadBrainConfigDetailed(vault, configPath, memo).config;
 }
 
 /**
  * Whether the settings of `vault` come from the store rather than its
  * `_brain.yaml`: with no vault, or on a store-only machine.
  */
-export function brainSettingsFromStore(vault: string | null, configPath: string): boolean {
+export function brainSettingsFromStore(
+  vault: string | null,
+  configPath: string,
+  _memo?: PolicyReadMemo,
+): boolean {
   const resolvedConfigPath = requireConfigPath(configPath, "brainSettingsFromStore");
   if (vault === null || vault.trim() === "") return true;
   return isStoreOnly({ vault, configPath: resolvedConfigPath });
@@ -92,10 +101,11 @@ export function brainSettingsFromStore(vault: string | null, configPath: string)
 export function loadBrainConfigDetailed(
   vault: string | null,
   configPath: string,
+  memo?: PolicyReadMemo,
 ): LoadBrainConfigResult {
   const resolvedConfigPath = requireConfigPath(configPath, "loadBrainConfigDetailed");
-  if (vault === null || brainSettingsFromStore(vault, resolvedConfigPath)) {
-    const read = readBrainSettingsFromStore({ configPath: resolvedConfigPath });
+  if (vault === null || brainSettingsFromStore(vault, resolvedConfigPath, memo)) {
+    const read = readBrainSettingsFromStore({ configPath: resolvedConfigPath }, memo);
     return { config: read.config, warnings: read.warnings, path: read.source };
   }
   const path = brainConfigPath(vault);

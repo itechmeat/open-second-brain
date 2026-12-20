@@ -223,6 +223,8 @@ export function planRefresh(
   configPath: string,
   /** Called before each preference (the pass's safeguard); planning writes nothing. */
   checkpoint: () => void = () => {},
+  /** The warning sink of the caller for the permissions document read. */
+  warn?: ((path: string, field: string, message: string) => void) | undefined,
 ): RefreshResult {
   const confirmed = new Set<string>();
   const updated = new Map<string, RefreshUpdate>();
@@ -480,6 +482,7 @@ export function planRefresh(
           },
           platformDirsEnv,
           configPath,
+          warn,
         )
       ) {
         // Counters and body both unchanged — true no-op for this pref.

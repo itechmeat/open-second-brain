@@ -21,8 +21,8 @@ import {
   canonicalPermissionTarget,
   loadPermissionsDocument,
   type PermissionsDocument,
-  resetPermissionWarnings,
 } from "../../../src/core/brain/policy/permissions/document.ts";
+import { createPermissionWarningWriter } from "../../../src/core/runtime/permission-warnings.ts";
 import {
   resolvePermission,
   type PermissionSubject,
@@ -155,12 +155,13 @@ describe("loadPermissionsDocument target warnings", () => {
       ].join("\n") + "\n",
       "utf8",
     );
-    resetPermissionWarnings();
-    const warning = captureWarnings(() => loadPermissionsDocument(vault));
+    const warning = captureWarnings(() =>
+      loadPermissionsDocument(vault, createPermissionWarningWriter()),
+    );
     expect(warning).toContain("entries[0].target");
     expect(warning).toContain("Notes/a.md");
     // The document still loads; the rule is in force.
-    const { document } = loadPermissionsDocument(vault);
+    const { document } = loadPermissionsDocument(vault, () => {});
     expect(document!.entries[0]!.target).toBe("Notes\\a.md");
   });
 
@@ -179,7 +180,9 @@ describe("loadPermissionsDocument target warnings", () => {
       ].join("\n") + "\n",
       "utf8",
     );
-    const warning = captureWarnings(() => loadPermissionsDocument(vault));
+    const warning = captureWarnings(() =>
+      loadPermissionsDocument(vault, createPermissionWarningWriter()),
+    );
     expect(warning).not.toContain("entries[0].target");
   });
 
@@ -198,12 +201,13 @@ describe("loadPermissionsDocument target warnings", () => {
       ].join("\n") + "\n",
       "utf8",
     );
-    resetPermissionWarnings();
-    const warning = captureWarnings(() => loadPermissionsDocument(vault));
+    const warning = captureWarnings(() =>
+      loadPermissionsDocument(vault, createPermissionWarningWriter()),
+    );
     expect(warning).toContain("entries[0].target");
     expect(warning).toContain("..");
     // The document still loads; the entry stays inert by exact match.
-    const { document } = loadPermissionsDocument(vault);
+    const { document } = loadPermissionsDocument(vault, () => {});
     expect(document!.entries[0]!.target).toBe("../secrets/a.md");
     const decision = resolvePermission(document!, SUBJECT, "write", "secrets/a.md");
     expect(decision.verdict).toBe("allow");

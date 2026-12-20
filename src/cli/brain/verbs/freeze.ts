@@ -1,5 +1,5 @@
-import { freezeVault, unfreezeVault } from "../../../core/brain/policy/freeze.ts";
 import { resolveAgentName, resolveDeviceId } from "../../../core/config.ts";
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { brainVerbContext, fail, normalizeFlagString, ok, okJson, parse } from "../helpers.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 
@@ -29,20 +29,28 @@ export async function cmdBrainFreeze(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags);
   const reason = normalizeFlagString(flags["reason"]);
   const agent = resolveAgentName(config);
-  // The freeze records the device that set it, or the empty string when
-  // none resolves: a device id that cannot be read must not turn an
-  // operator's stop into a failed command.
-  let deviceId = "";
-  try {
-    deviceId = resolveDeviceId(config);
-  } catch {
-    deviceId = "";
-  }
+  const { openPolicy } = await import("../../../core/brain/policy/index.ts");
+  const policy = openPolicy({
+    vault,
+    configPath: config,
+    warn: permissionWarningSinkFor(vault, config),
+    // The freeze records the device that set it, or the empty string when
+    // none resolves: a device id that cannot be read must not turn an
+    // operator's stop into a failed command. The provider runs only when
+    // a new marker is written.
+    deviceProvider: () => {
+      try {
+        return resolveDeviceId(config);
+      } catch {
+        return "";
+      }
+    },
+  });
 
   try {
-    const out = freezeVault(vault, {
+    const freeze = await policy.freeze();
+    const out = freeze.freezeVault({
       agent,
-      deviceId,
       ...(reason !== null ? { reason } : {}),
     });
     if (flags["json"]) {
@@ -69,6 +77,8 @@ export async function cmdBrainFreeze(argv: string[]): Promise<number> {
     return 0;
   } catch (exc) {
     return fail(`freeze failed: ${(exc as Error).message ?? exc}`);
+  } finally {
+    policy.close();
   }
 }
 
@@ -79,9 +89,16 @@ export async function cmdBrainUnfreeze(argv: string[]): Promise<number> {
   });
   const { config, vault } = brainVerbContext(flags);
   const agent = resolveAgentName(config);
+  const { openPolicy } = await import("../../../core/brain/policy/index.ts");
+  const policy = openPolicy({
+    vault,
+    configPath: config,
+    warn: permissionWarningSinkFor(vault, config),
+  });
 
   try {
-    const out = unfreezeVault(vault, { agent });
+    const freeze = await policy.freeze();
+    const out = freeze.unfreezeVault({ agent });
     if (flags["json"]) {
       okJson({
         changed: out.changed,
@@ -102,6 +119,8 @@ export async function cmdBrainUnfreeze(argv: string[]): Promise<number> {
     return 0;
   } catch (exc) {
     return fail(`unfreeze failed: ${(exc as Error).message ?? exc}`);
+  } finally {
+    policy.close();
   }
 }
 

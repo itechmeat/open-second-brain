@@ -2,3 +2,8 @@
 {"rule":"C2","file":"src/core/pulse/trigger.ts","count":1}
 {"rule":"C3","file":"src/core/pulse/trigger-run.ts","external":"node:child_process"}
 {"rule":"D1","file":"src/core/pulse/ask-verdict.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/pulse/project-names.ts","target":"src/core/brain/policy/settings-names.ts"}
+{"rule":"D1","file":"src/core/pulse/project-names.ts","target":"src/core/brain/policy/settings-store-commit.ts"}
+{"rule":"D1","file":"src/core/pulse/project-order.ts","target":"src/core/brain/policy/settings-write.ts"}
+{"rule":"D1","file":"src/core/pulse/reply.ts","target":"src/core/brain/policy/untrusted-source.ts"}
+{"rule":"D1","file":"src/core/pulse/session-block.ts","target":"src/core/brain/policy/untrusted-source.ts"}

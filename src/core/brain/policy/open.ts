@@ -1,0 +1,391 @@
+/**
+ * The policy handle: one context, seven operation groups loaded on demand
+ * and one owned run memo.
+ *
+ * `openPolicy(context)` is synchronous and reads nothing. Opening a handle
+ * or loading a group resolves no store, writer, agent or device; each
+ * operation checks the context fields it needs before effects. Every group
+ * is loaded through literal dynamic imports of its own files, so loading
+ * the door loads only the door, this opener, the synchronous safeguard
+ * code and the protection target leaf. Close empties the owned memo, keeps
+ * a borrowed store untouched, rejects further use including saved methods
+ * and pending loads, and is safe to repeat.
+ */
+
+import type { PermissionWarningSink } from "./permissions/document.ts";
+import type { StoreHandle } from "../../store/store-open.ts";
+import type { PolicyReadMemo } from "./read-memo.ts";
+import type { BrainSettingError } from "./settings-names.ts";
+import type { PermissionsDocumentError } from "./permissions/document.ts";
+import type { BrainProtectError } from "./protect.ts";
+import type { LoadBrainConfigResult } from "./load.ts";
+
+/** The caller-supplied policy context. Agent and authority stay write arguments. */
+export interface PolicyContext {
+  /** The vault root, or explicit null on a machine with none. */
+  readonly vault: string | null;
+  /** The machine configuration path the caller resolved. */
+  readonly configPath: string;
+  /** A lent store handle; absent resolves the configured store when an operation runs. */
+  readonly store?: StoreHandle;
+  /** Returns the device id for a new freeze marker, or the empty string. */
+  readonly deviceProvider?: () => string;
+  /** The home directory the codex protection target writes under. */
+  readonly home?: string;
+  /** The clock a freeze uses when the operation supplies no instant. */
+  readonly clock?: () => Date;
+  /** The warning sink the permissions readers and settings candidate check report to. */
+  readonly warn?: PermissionWarningSink;
+}
+
+/** The settings operation group. */
+export interface PolicySettingsGroup {
+  brainSettingsFromStore(): boolean;
+  loadBrainConfigDetailed(): LoadBrainConfigResult;
+  resolveSettingName(
+    raw: string,
+  ): ReturnType<typeof import("./settings-names.ts").resolveSettingName>;
+  parseSettingValue(raw: string): unknown;
+  getBrainSetting(name: string): ReturnType<typeof import("./settings-write.ts").getBrainSetting>;
+  listBrainSettings(): ReturnType<typeof import("./settings-write.ts").listBrainSettings>;
+  setBrainSetting(
+    write: Omit<
+      import("./settings-write.ts").BrainSettingsWriteContext,
+      "vault" | "configPath" | "store" | "warn"
+    >,
+    name: string,
+    value: unknown,
+  ): ReturnType<typeof import("./settings-write.ts").setBrainSetting>;
+  unsetBrainSetting(
+    write: Omit<
+      import("./settings-write.ts").BrainSettingsWriteContext,
+      "vault" | "configPath" | "store" | "warn"
+    >,
+    name: string,
+  ): ReturnType<typeof import("./settings-write.ts").unsetBrainSetting>;
+  BrainSettingError: typeof BrainSettingError;
+}
+
+/** The permissions operation group. */
+export interface PolicyPermissionsGroup {
+  loadPermissionsDocumentFor(): ReturnType<
+    typeof import("./permissions/document-source.ts").loadPermissionsDocumentFor
+  >;
+  resolvePermission: typeof import("./permissions/resolve.ts").resolvePermission;
+  PermissionsDocumentError: typeof PermissionsDocumentError;
+}
+
+/** The decision ledger operation group. */
+export interface PolicyLedgerGroup {
+  appendDecisionLedger(
+    row: import("./permissions/ledger.ts").DecisionLedgerRow,
+  ): import("./permissions/ledger.ts").DecisionLedgerAppendResult;
+  queryDecisionLedger(
+    filter?: import("./permissions/ledger.ts").DecisionLedgerFilter,
+  ): import("./permissions/ledger.ts").DecisionLedgerRow[];
+}
+
+/** The freeze operation group. */
+export interface PolicyFreezeGroup {
+  freezeVault(
+    opts: Omit<import("./freeze.ts").FreezeVaultOptions, "deviceProvider" | "now"> & {
+      readonly now?: Date;
+    },
+  ): import("./freeze.ts").FreezeVaultResult;
+  unfreezeVault(
+    opts: import("./freeze.ts").UnfreezeVaultOptions,
+  ): import("./freeze.ts").UnfreezeVaultResult;
+  readFreezeMarker(): import("../freeze-marker.ts").FreezeMarker | null;
+  assertVaultNotFrozen(): void;
+}
+
+/** The protection operation group. */
+export interface PolicyProtectionGroup {
+  printSnippet(opts: {
+    readonly target: import("./protect-targets.ts").ProtectTarget;
+  }): import("./protect.ts").RenderedSnippet;
+  computeProtect(opts: {
+    readonly target: import("./protect-targets.ts").ProtectTarget;
+    readonly approved?: import("./protect.ts").ProtectCompute;
+  }): import("./protect.ts").ProtectCompute;
+  applyProtect(opts: {
+    readonly target: import("./protect-targets.ts").ProtectTarget;
+    readonly approved?: import("./protect.ts").ProtectCompute;
+  }): import("./protect.ts").ApplyResult;
+  computeUnprotect(opts: {
+    readonly target: import("./protect-targets.ts").ProtectTarget;
+    readonly approved?: import("./protect.ts").ProtectCompute;
+  }): import("./protect.ts").ProtectCompute;
+  unprotect(opts: {
+    readonly target: import("./protect-targets.ts").ProtectTarget;
+    readonly approved?: import("./protect.ts").ProtectCompute;
+  }): import("./protect.ts").UnprotectResult;
+  BrainProtectError: typeof BrainProtectError;
+}
+
+/** The vault scope operation group. */
+export interface PolicyScopeGroup {
+  resolveVaultScope(): ReturnType<typeof import("./vault-scope/index.ts").resolveVaultScope>;
+  walkVaultScope(
+    scope: ReturnType<typeof import("./vault-scope/index.ts").resolveVaultScope>,
+  ): ReturnType<typeof import("./vault-scope/index.ts").walkVaultScope>;
+  inspectPath(
+    relPath: string,
+    scope: ReturnType<typeof import("./vault-scope/index.ts").resolveVaultScope>,
+  ): ReturnType<typeof import("./vault-scope/index.ts").inspectPath>;
+}
+
+/** The write binding operation group. */
+export interface PolicyBindingGroup {
+  resolveWriteBinding(): ReturnType<typeof import("./write-binding/index.ts").resolveWriteBinding>;
+  writeBindingAdmits: typeof import("./write-binding/index.ts").writeBindingAdmits;
+}
+
+/** The policy handle: seven operation groups and close. */
+export interface PolicyHandle {
+  settings(): Promise<PolicySettingsGroup>;
+  permissions(): Promise<PolicyPermissionsGroup>;
+  ledger(): Promise<PolicyLedgerGroup>;
+  freeze(): Promise<PolicyFreezeGroup>;
+  protection(): Promise<PolicyProtectionGroup>;
+  scope(): Promise<PolicyScopeGroup>;
+  binding(): Promise<PolicyBindingGroup>;
+  close(): void;
+}
+
+const CLOSED = "policy handle is closed";
+
+function requireVault(context: PolicyContext, operation: string): string {
+  if (typeof context.vault !== "string" || context.vault.trim() === "") {
+    throw new TypeError(`${operation} requires a vault in the policy context`);
+  }
+  return context.vault;
+}
+
+function requireConfigPath(context: PolicyContext, operation: string): string {
+  if (typeof context.configPath !== "string" || context.configPath === "") {
+    throw new TypeError(`${operation} requires a config path in the policy context`);
+  }
+  return context.configPath;
+}
+
+function requireWarn(context: PolicyContext, operation: string): PermissionWarningSink {
+  if (typeof context.warn !== "function") {
+    throw new TypeError(`${operation} requires a warning sink in the policy context`);
+  }
+  return context.warn;
+}
+
+function requireDeviceProvider(context: PolicyContext): () => string {
+  if (typeof context.deviceProvider !== "function") {
+    throw new TypeError("freezeVault requires a device provider in the policy context");
+  }
+  return context.deviceProvider;
+}
+
+export function openPolicy(context: PolicyContext): PolicyHandle {
+  if (typeof context !== "object" || context === null) {
+    throw new TypeError("openPolicy requires a policy context from the caller");
+  }
+  const ctx: PolicyContext = { ...context };
+  const memo: PolicyReadMemo = {};
+  let closed = false;
+  const check = (): void => {
+    if (closed) throw new Error(CLOSED);
+  };
+  /** Wrap an operation so a call after close fails before it runs. */
+  const guard =
+    <A extends ReadonlyArray<unknown>, R>(fn: (...args: A) => R) =>
+    (...args: A): R => {
+      check();
+      return fn(...args);
+    };
+  const readContext = () => ({
+    vault: ctx.vault,
+    configPath: requireConfigPath(ctx, "brain settings"),
+    ...(ctx.store !== undefined ? { store: ctx.store } : {}),
+  });
+  const load = <L, R>(loader: () => Promise<L>, build: (loaded: L) => R): Promise<R> => {
+    if (closed) return Promise.reject(new Error(CLOSED));
+    return loader().then((loaded) => {
+      if (closed) throw new Error(CLOSED);
+      return build(loaded);
+    });
+  };
+
+  return {
+    async settings(): Promise<PolicySettingsGroup> {
+      const loadModule = () =>
+        Promise.all([
+          import("./load.ts"),
+          import("./settings-write.ts"),
+          import("./settings-names.ts"),
+        ]);
+      return load(loadModule, ([loadOps, writeOps, names]) => {
+        const writeContext = (
+          write: Omit<
+            import("./settings-write.ts").BrainSettingsWriteContext,
+            "vault" | "configPath" | "store" | "warn"
+          >,
+        ) => {
+          const sink = requireWarn(ctx, "brain settings write");
+          return { ...readContext(), ...write, warn: sink };
+        };
+        return {
+          brainSettingsFromStore: guard(() => {
+            const configPath = requireConfigPath(ctx, "brainSettingsFromStore");
+            return loadOps.brainSettingsFromStore(ctx.vault, configPath, memo);
+          }),
+          loadBrainConfigDetailed: guard(() => {
+            const configPath = requireConfigPath(ctx, "loadBrainConfigDetailed");
+            return loadOps.loadBrainConfigDetailed(ctx.vault, configPath, memo);
+          }),
+          resolveSettingName: guard((raw: string) => names.resolveSettingName(raw)),
+          parseSettingValue: guard((raw: string) => names.parseSettingValue(raw)),
+          getBrainSetting: guard((name: string) => writeOps.getBrainSetting(readContext(), name)),
+          listBrainSettings: guard(() => writeOps.listBrainSettings(readContext())),
+          setBrainSetting: guard((write, name, value) => {
+            const prepared = writeContext(write);
+            return writeOps.setBrainSetting(prepared, name, value);
+          }),
+          unsetBrainSetting: guard((write, name) => {
+            const prepared = writeContext(write);
+            return writeOps.unsetBrainSetting(prepared, name);
+          }),
+          BrainSettingError: names.BrainSettingError,
+        };
+      });
+    },
+
+    async permissions(): Promise<PolicyPermissionsGroup> {
+      const loadModule = () =>
+        Promise.all([
+          import("./permissions/document-source.ts"),
+          import("./permissions/resolve.ts"),
+          import("./permissions/document.ts"),
+        ]);
+      return load(loadModule, ([source, resolve, document]) => {
+        return {
+          loadPermissionsDocumentFor: guard(() => {
+            const sink = requireWarn(ctx, "loadPermissionsDocumentFor");
+            const configPath = requireConfigPath(ctx, "loadPermissionsDocumentFor");
+            return source.loadPermissionsDocumentFor(ctx.vault, configPath, sink);
+          }),
+          resolvePermission: guard(resolve.resolvePermission),
+          PermissionsDocumentError: document.PermissionsDocumentError,
+        };
+      });
+    },
+
+    async ledger(): Promise<PolicyLedgerGroup> {
+      return load(
+        () => import("./permissions/ledger.ts"),
+        (ledger) => {
+          return {
+            appendDecisionLedger: guard((row) => ledger.appendDecisionLedger(ctx.vault, row)),
+            queryDecisionLedger: guard((filter) => ledger.queryDecisionLedger(ctx.vault, filter)),
+          };
+        },
+      );
+    },
+
+    async freeze(): Promise<PolicyFreezeGroup> {
+      const loadModule = () => Promise.all([import("./freeze.ts"), import("../freeze-marker.ts")]);
+      return load(loadModule, ([freeze, marker]) => {
+        return {
+          freezeVault: guard((opts) => {
+            const vault = requireVault(ctx, "freezeVault");
+            const deviceProvider = requireDeviceProvider(ctx);
+            const now = opts.now ?? ctx.clock?.();
+            return freeze.freezeVault(vault, {
+              ...opts,
+              deviceProvider,
+              ...(now !== undefined ? { now } : {}),
+            });
+          }),
+          unfreezeVault: guard((opts) => {
+            const vault = requireVault(ctx, "unfreezeVault");
+            const now = opts.now ?? ctx.clock?.();
+            return freeze.unfreezeVault(vault, {
+              ...opts,
+              ...(now !== undefined ? { now } : {}),
+            });
+          }),
+          readFreezeMarker: guard(() => {
+            const vault = requireVault(ctx, "readFreezeMarker");
+            return marker.readFreezeMarker(vault);
+          }),
+          assertVaultNotFrozen: guard(() => {
+            const vault = requireVault(ctx, "assertVaultNotFrozen");
+            marker.assertVaultNotFrozen(vault);
+          }),
+        };
+      });
+    },
+
+    async protection(): Promise<PolicyProtectionGroup> {
+      return load(
+        () => import("./protect.ts"),
+        (protect) => {
+          const base = () => ({
+            vault: requireVault(ctx, "policy protection"),
+            ...(ctx.home !== undefined ? { home: ctx.home } : {}),
+          });
+          return {
+            printSnippet: guard((opts) => protect.printSnippet({ ...base(), ...opts })),
+            computeProtect: guard((opts) => protect.computeProtect({ ...base(), ...opts })),
+            applyProtect: guard((opts) => protect.applyProtect({ ...base(), ...opts })),
+            computeUnprotect: guard((opts) => protect.computeUnprotect({ ...base(), ...opts })),
+            unprotect: guard((opts) => protect.unprotect({ ...base(), ...opts })),
+            BrainProtectError: protect.BrainProtectError,
+          };
+        },
+      );
+    },
+
+    async scope(): Promise<PolicyScopeGroup> {
+      return load(
+        () => import("./vault-scope/index.ts"),
+        (scope) => {
+          return {
+            resolveVaultScope: guard(() => {
+              const configPath = requireConfigPath(ctx, "resolveVaultScope");
+              return scope.resolveVaultScope(ctx.vault, configPath, memo);
+            }),
+            walkVaultScope: guard((rules) => {
+              const vault = requireVault(ctx, "walkVaultScope");
+              return scope.walkVaultScope(vault, rules);
+            }),
+            inspectPath: guard((relPath, rules) => {
+              const vault = requireVault(ctx, "inspectPath");
+              return scope.inspectPath(relPath, rules, vault);
+            }),
+          };
+        },
+      );
+    },
+
+    async binding(): Promise<PolicyBindingGroup> {
+      return load(
+        () => import("./write-binding/index.ts"),
+        (binding) => {
+          return {
+            resolveWriteBinding: guard(() => {
+              const vault = requireVault(ctx, "resolveWriteBinding");
+              const configPath = requireConfigPath(ctx, "resolveWriteBinding");
+              return binding.resolveWriteBinding(vault, configPath, memo);
+            }),
+            writeBindingAdmits: guard(binding.writeBindingAdmits),
+          };
+        },
+      );
+    },
+
+    close(): void {
+      if (closed) return;
+      closed = true;
+      delete memo.settings;
+      delete memo.binding;
+    },
+  };
+}

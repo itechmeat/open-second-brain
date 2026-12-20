@@ -21,7 +21,7 @@
  */
 
 import type { ContinuityRecordKind } from "../continuity/types.ts";
-import type { PermissionSubject } from "../../brain/policy/permissions/resolve.ts";
+import type { PermissionSubject } from "../../brain/policy/index.ts";
 
 /**
  * The subject one write answers for. The permissions substrate's subject

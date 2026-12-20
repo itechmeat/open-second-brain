@@ -15,7 +15,7 @@ import { pathIsInside, vaultRelative } from "../../../path-safety.ts";
 import type { ArtifactRef } from "../../artifact-ref-view.ts";
 import { extractWikilinkRichBodies, parseWikilinkRich } from "../../link-graph/parse-wikilink.ts";
 import { recordRefs } from "../../log-events-at-reach.ts";
-import type { DoctorIssueNaming } from "../../policy/signals/naming.ts";
+import type { DoctorIssueNaming } from "../../policy/index.ts";
 import { extractId } from "../../wikilink.ts";
 
 /**

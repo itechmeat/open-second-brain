@@ -9,7 +9,7 @@
 
 import { watch, type FSWatcher } from "node:fs";
 
-import { SafeguardAbortError } from "../../../core/brain/policy/safeguard.ts";
+import { SafeguardAbortError } from "../../../core/brain/policy/index.ts";
 import { indexVault } from "../../../core/search/search-config.ts";
 import { IndexWatchPlanner } from "../../../core/search/index-watch.ts";
 import { IndexWatchRunner } from "../../../core/search/watch-runner.ts";

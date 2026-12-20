@@ -1,3 +1,4 @@
+{"rule":"D1","file":"src/core/commitments/counterparty-brief.ts","target":"src/core/brain/policy/untrusted-source.ts"}
 {"rule":"R4","file":"src/core/commitments/decisions/open-store.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/commitments/decisions/record.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/commitments/intentions.ts","target":"src/core/brain/time.ts"}

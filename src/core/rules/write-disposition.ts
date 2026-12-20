@@ -169,6 +169,8 @@ export interface ResolveWriteDispositionOptions {
   readonly configPath?: string;
   /** Injected clock for the ledger row's `ts`. Defaults to now. */
   readonly now?: Date;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
 }
 
 /** The disposition source names, kept next to the resolvers that read them. */
@@ -291,7 +293,7 @@ export function decideWriteDisposition(
   // The permissions document is the operator's shared setting (or the
   // legacy file on an unswitched machine); with none, the lane's toggle
   // decides. A machine with no vault still reads the setting.
-  const { document } = loadPermissionsDocumentFor(vault, opts.configPath);
+  const { document } = loadPermissionsDocumentFor(vault, opts.configPath, opts.warn ?? (() => {}));
   if (document === null) {
     const env = platformDirsEnv.env;
     const on = resolveWriteApprovalLane(lane, resolveDefaultConfigPath(platformDirsEnv), env);
@@ -404,7 +406,7 @@ export function refuseDocumentDeny(
   subject?: WriteSubject,
   opts: ResolveWriteDispositionOptions = {},
 ): void {
-  const { document } = loadPermissionsDocumentFor(vault, opts.configPath);
+  const { document } = loadPermissionsDocumentFor(vault, opts.configPath, opts.warn ?? (() => {}));
   if (document === null) return;
   const effectiveSubject: WriteSubject = subject ?? {
     agent: resolveAgentNameWith(platformDirsEnv, opts.configPath),

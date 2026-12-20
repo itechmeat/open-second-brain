@@ -195,7 +195,7 @@ describe("aider adapter", () => {
   test("apply refuses a frozen vault before writing the sidecar, then writes it when healthy", () => {
     mkdirSync(join(vault, "Brain"), { recursive: true });
     const sidecarPath = join(vault, ".open-second-brain", "aider-context.md");
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() =>
       aiderAdapter.apply(aiderAdapter.plan(payload, env()), payload, env(), applyOpts()),
     ).toThrow(VaultFrozenError);
@@ -216,7 +216,7 @@ describe("aider adapter", () => {
     aiderAdapter.apply(aiderAdapter.plan(payload, env()), payload, env(), applyOpts());
     const sidecarBytes = readFileSync(sidecarPath, "utf8");
     const confBytes = readFileSync(aiderConfPath(), "utf8");
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => aiderAdapter.uninstall(env(), applyOpts())).toThrow(VaultFrozenError);
     expect(readFileSync(sidecarPath, "utf8")).toBe(sidecarBytes);
     expect(readFileSync(aiderConfPath(), "utf8")).toBe(confBytes);
@@ -237,7 +237,7 @@ describe("aider adapter", () => {
       readFileSync(aiderConfPath(), "utf8"),
       readFileSync(manifestPath(vault), "utf8"),
     ];
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() =>
       aiderAdapter.apply(
         aiderAdapter.plan(payload, env()),

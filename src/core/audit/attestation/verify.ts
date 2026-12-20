@@ -77,7 +77,7 @@ import { scanJsonlRows } from "../../brain/log-jsonl.ts";
 import { BRAIN_LOG_REL } from "../../brain/path-constants.ts";
 import { gitStoreRootDir } from "./store-facts.ts";
 import { brainDirs } from "../../brain/paths.ts";
-import { SafeguardAbortError, type Safeguard } from "../../brain/policy/safeguard.ts";
+import { SafeguardAbortError, type Safeguard } from "../../brain/policy/index.ts";
 import type { ProgressSink } from "../../brain/progress.ts";
 
 /** The state of one attested shard, as verification reports it. */

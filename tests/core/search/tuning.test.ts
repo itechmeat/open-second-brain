@@ -176,14 +176,14 @@ describe("tuneRecall", () => {
       chosen: { poolMultiplier: 3, traversalDepth: 1, learnedWeights: false, expansion: false },
     });
     writeFileSync(path, record);
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => resetTuning(vault)).toThrow(VaultFrozenError);
     expect(readFileSync(path, "utf8")).toBe(record);
     unfreezeVault(vault, { agent: "@test" });
     expect(resetTuning(vault)).toBe(true);
     expect(existsSync(path)).toBe(false);
     expect(resetTuning(vault)).toBe(false);
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(resetTuning(vault)).toBe(false);
     unfreezeVault(vault, { agent: "@test" });
   });
@@ -195,7 +195,7 @@ describe("tuneRecall", () => {
     const grid = [
       { poolMultiplier: 3, traversalDepth: 1, learnedWeights: false, expansion: false },
     ];
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     await expect(
       tuneRecall(config, DATASET, { backgroundBuild: hostReindexStartInput(), grid, now: NOW }),
     ).rejects.toThrow(VaultFrozenError);

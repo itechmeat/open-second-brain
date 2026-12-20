@@ -18,7 +18,7 @@
  * continues the open window.
  */
 
-import { SafeguardAbortError, type Safeguard } from "../../brain/policy/safeguard.ts";
+import { SafeguardAbortError, type Safeguard } from "../../brain/policy/index.ts";
 import type { CrossTopicLedger } from "../dream-plan-cross-topic.ts";
 import type { DreamOptions, DreamRunSummary, DreamWarning } from "../dream-types.ts";
 import type { RollupLadderPlan, RollupLedger } from "../rollup-ladder.ts";

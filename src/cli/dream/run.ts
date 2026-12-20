@@ -26,6 +26,7 @@
  * vault the machine config resolves to.
  */
 
+import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
 import "../../core/board/dream-operations.ts";
 import { discoverConfig, resolveVault, defaultConfigPath } from "../../core/config.ts";
@@ -53,7 +54,7 @@ import {
   createSafeguard,
   OPERATION,
   resolveSafeguardTimeoutMs,
-} from "../../core/brain/policy/safeguard.ts";
+} from "../../core/brain/policy/index.ts";
 import { decideBudgetWithin, prepareClosedQuestions } from "../../core/topics/decide-auto.ts";
 import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
 import { CliError, parseFlags } from "../argparse.ts";
@@ -467,6 +468,7 @@ async function runOnePass(
         vault,
         {
           platformDirsEnv: processDirsEnv(),
+          warn: permissionWarningSinkFor(vault, configOpt.configPath),
           ...configOpt,
           ...(closedQuestions !== undefined ? { closedQuestions } : {}),
           ...(boardReads !== undefined ? { boardReads } : {}),

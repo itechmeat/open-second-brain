@@ -189,6 +189,8 @@ export interface IngestSourceOptions {
    * forwarded to the entity intake.
    */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
 }
 
 export interface IngestSourceResult {
@@ -419,7 +421,7 @@ export function ingestSource(
     REVIEW_LANE.ingest,
     opts.platformDirsEnv,
     opts.subject ?? (opts.agent !== undefined ? { agent: opts.agent, via: "config" } : undefined),
-    { target: summaryPath, ...(opts.now !== undefined ? { now: opts.now } : {}) },
+    { target: summaryPath, ...(opts.now !== undefined ? { now: opts.now } : {}), warn: opts.warn },
   );
   // A first publish that stages meets the open review entry of its target,
   // read on the fold of every partition below local reach (the write rule):

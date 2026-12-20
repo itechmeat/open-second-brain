@@ -44,6 +44,7 @@ import { brainConfigPath } from "../paths.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { parseBrainYaml } from "../yaml-parse.ts";
 import { BrainConfigError } from "./errors.ts";
+import type { PermissionWarningSink } from "./permissions/document.ts";
 import { readRawBrainSettingsFromStore, requireConfigPath } from "./settings-source.ts";
 import {
   BrainSettingError,
@@ -99,6 +100,8 @@ export interface BrainSettingsReadContext {
 }
 
 export interface BrainSettingsWriteContext extends BrainSettingsReadContext {
+  /** The warning sink of the composition context, where a candidate document is validated. */
+  readonly warn?: PermissionWarningSink;
   readonly authority: SettingAuthority;
   /** The writing agent's name, stamped on the record. */
   readonly agent: string;
@@ -653,7 +656,8 @@ export function carryOverBrainSetting(
 ): boolean {
   const target = resolveSettingName(name);
   if (target.native === undefined && modeOf(ctx) !== "store") return false;
-  const problem = target.native?.invalid(value) ?? null;
+  const warnSink = ctx.warn ?? (() => {});
+  const problem = target.native?.invalid(value, warnSink) ?? null;
   if (problem !== null) throw new BrainSettingError("invalid_setting_value", problem);
   const read = sharedRead(ctx);
   if (read.unseen.length > 0) return false;
@@ -738,7 +742,8 @@ export function setBrainSetting(
   } catch (err) {
     throw withDeviceValue(err, value);
   }
-  const nativeProblem = target.native?.invalid(value) ?? null;
+  const warnSink = ctx.warn ?? (() => {});
+  const nativeProblem = target.native?.invalid(value, warnSink) ?? null;
   if (nativeProblem !== null) throw new BrainSettingError("invalid_setting_value", nativeProblem);
   if (!isYamlValue(value)) {
     throw new BrainSettingError(

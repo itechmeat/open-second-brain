@@ -81,7 +81,7 @@ import { OPERATION, progressCounter, progressReasonForError } from "../../brain/
 import type { ProgressCounter, ProgressSink } from "../../brain/progress.ts";
 import { buildRegionDocument, mergeRegions } from "../../brain/regions.ts";
 import type { Region } from "../../brain/regions.ts";
-import type { Safeguard } from "../../brain/policy/safeguard.ts";
+import type { Safeguard } from "../../brain/policy/index.ts";
 import { acquireLockSyncWithRetry, LOCK_WAIT_INTERACTIVE_MS } from "../../brain/sync-lockfile.ts";
 import { DEPENDENCY_MANIFESTS } from "../project-manifests.ts";
 import type { ManifestEcosystem } from "../project-manifests.ts";

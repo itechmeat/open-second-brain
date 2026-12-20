@@ -45,6 +45,7 @@
  * refusals are reported verbatim and never written.
  */
 
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import {
   REPAIR_CONFIRM_PHRASE,
@@ -197,6 +198,7 @@ export async function cmdBrainRepairLane(argv: string[]): Promise<number> {
     configPath: config,
     includeInferred: flags["include-inferred"] === true,
     platformDirsEnv: processDirsEnv(),
+    warn: permissionWarningSinkFor(vault, config),
   };
 
   const refuse = (message: string, payload: Record<string, unknown> = {}): number => {

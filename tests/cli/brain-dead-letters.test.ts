@@ -741,7 +741,7 @@ describe("dead-letters recover", () => {
     const letter = v2Letter([item()], ["items[0]:release-notes-style"]);
     freezeVault(vault, {
       agent: "@operator",
-      deviceId: "test-device",
+      deviceProvider: () => "test-device",
       reason: "migrating the fleet",
     });
     resetFreezeMarkerCache();

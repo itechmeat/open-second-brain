@@ -1,4 +1,17 @@
+{"rule":"D1","file":"src/core/claims/attributes.ts","target":"src/core/brain/policy/write-binding/index.ts"}
+{"rule":"D1","file":"src/core/claims/derived-fact.ts","target":"src/core/brain/policy/config-exports.ts"}
+{"rule":"D1","file":"src/core/claims/entities/canonical.ts","target":"src/core/brain/policy/signals/check-codes.ts"}
+{"rule":"D1","file":"src/core/claims/entities/registry.ts","target":"src/core/brain/policy/untrusted-source.ts"}
 {"rule":"D1","file":"src/core/claims/entities/semantic-dedup.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/claims/fact-extract.ts","target":"src/core/brain/policy/config-exports.ts"}
+{"rule":"D1","file":"src/core/claims/labels.ts","target":"src/core/brain/policy/write-binding/index.ts"}
+{"rule":"D1","file":"src/core/claims/schema-mutate.ts","target":"src/core/brain/policy/write-gate.ts"}
+{"rule":"D1","file":"src/core/claims/schema-pack-store.ts","target":"src/core/brain/policy/settings-keys.ts"}
+{"rule":"D1","file":"src/core/claims/schema-pack-store.ts","target":"src/core/brain/policy/settings-write.ts"}
+{"rule":"D1","file":"src/core/claims/schema-report.ts","target":"src/core/brain/policy/config-exports.ts"}
+{"rule":"D1","file":"src/core/claims/schema-vocab.ts","target":"src/core/brain/policy/schema-vocab.ts"}
+{"rule":"D1","file":"src/core/claims/tensions.ts","target":"src/core/brain/policy/config-exports.ts"}
+{"rule":"D1","file":"src/core/claims/tensions.ts","target":"src/core/brain/policy/stance.ts"}
 {"rule":"R4","file":"src/core/claims/attributes.ts","target":"src/core/brain/note-path.ts"}
 {"rule":"R4","file":"src/core/claims/dead-ends.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/claims/derived-fact.ts","target":"src/core/brain/time.ts"}

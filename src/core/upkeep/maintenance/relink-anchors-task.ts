@@ -117,8 +117,8 @@ import { brainDirs } from "../../brain/paths.ts";
 import { progressCounter, type ProgressSink } from "../../brain/progress.ts";
 import { parseSignal } from "../../rules/signal.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../../brain/types.ts";
-import type { Safeguard } from "../../brain/policy/safeguard.ts";
-import { OPERATION } from "../../brain/policy/safeguard.ts";
+import type { Safeguard } from "../../brain/policy/index.ts";
+import { OPERATION } from "../../brain/policy/index.ts";
 import {
   entityLinkResolver,
   pageEntityLinks,

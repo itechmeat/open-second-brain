@@ -28,6 +28,7 @@ import {
   permissionsLegacyOnlyCheck,
 } from "../../../src/core/brain/doctor/permissions-check.ts";
 import { loadPermissionsDocumentFor } from "../../../src/core/brain/policy/permissions/document-source.ts";
+import { createPermissionWarningWriter } from "../../../src/core/runtime/permission-warnings.ts";
 import { PERMISSIONS_DOCUMENT_SETTING } from "../../../src/core/brain/policy/permissions/document.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -209,7 +210,10 @@ describe("operator settings of vault B", () => {
     if (outcome.mode !== "transition") throw new Error("expected the transition");
     expect(outcome.settings?.written).toContain(PERMISSIONS_DOCUMENT_SETTING);
     expect(outcome.ok).toBe(true);
-    expect(loadPermissionsDocumentFor(vaultB).document?.default_action).toBe("deny");
+    expect(
+      loadPermissionsDocumentFor(vaultB, undefined, createPermissionWarningWriter()).document
+        ?.default_action,
+    ).toBe("deny");
   });
 
   test("deny rules that differ from the stored document refuse the binding", () => {
@@ -229,7 +233,10 @@ describe("operator settings of vault B", () => {
     expect(outcome.ok).toBe(false);
     expect(outcome.bound).toBe(false);
     expect(outcome.permissions_conflict).toBe(true);
-    expect(loadPermissionsDocumentFor(vaultB).document?.default_action).toBe("allow");
+    expect(
+      loadPermissionsDocumentFor(vaultB, undefined, createPermissionWarningWriter()).document
+        ?.default_action,
+    ).toBe("allow");
     expect(migrationAvailability({ vault: vaultB }).available).toBe(true);
     // Doctor names the deny rules no gate reads.
     const out: DoctorFindings = { issues: [], uncertain: [] };

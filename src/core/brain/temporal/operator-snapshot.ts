@@ -212,6 +212,8 @@ export interface BuildOperatorSnapshotOptions {
   readonly doctorPass: SnapshotDoctorPass;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /** Config path for the search-index and profile lookups. */
   readonly configPath: string;
   /** Wall clock for stale/review scans. Defaults to `new Date()`. */
@@ -387,7 +389,7 @@ async function buildOperatorSnapshotBody(
   try {
     const review = await buildReviewCandidates(
       vault,
-      { configPath: configPath, now, platformDirsEnv: opts.platformDirsEnv },
+      { configPath: configPath, now, platformDirsEnv: opts.platformDirsEnv, warn: opts.warn },
       configPath,
     );
     reviewQueue =

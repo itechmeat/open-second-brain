@@ -6,6 +6,7 @@
  * BRAIN_TOOLS surface.
  */
 
+import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import { resolveSearchConfig } from "../../core/search/search-config.ts";
@@ -456,6 +457,7 @@ async function toolBrainStatus(
   );
   const snapshot = await buildOperatorSnapshot(ctx.vault, {
     platformDirsEnv: processDirsEnv(),
+    warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
     protectToOwner: restrictToOwner,
     doctorPass: (target, options) =>
       runDoctor(

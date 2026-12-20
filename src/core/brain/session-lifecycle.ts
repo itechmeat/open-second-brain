@@ -33,7 +33,7 @@ import { extractFacts, routeExtractedFacts } from "../claims/fact-extract.ts";
 import { emitIngestDedupReport } from "../audit/dedup-telemetry.ts";
 import { computeDedupHash, type DedupIndexEntry } from "./dedup-hash.ts";
 import { buildDedupIndex, loadDedupIndex } from "../audit/dedup-telemetry.ts";
-import type { Safeguard } from "./policy/safeguard.ts";
+import type { Safeguard } from "./policy/index.ts";
 import { discoverMarkersDetailed, isFeedbackMarker } from "./notes/inline.ts";
 import { FACT_ROUTE_HOST, writeSignal } from "../rules/signal.ts";
 import { isoDate, isoSecond } from "./time.ts";
@@ -76,6 +76,8 @@ export interface CaptureSessionLifecycleOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   readonly now?: Date;
   readonly dryRun?: boolean;
   /**
@@ -465,6 +467,7 @@ export async function captureSessionLifecycleEvent(
         {
           host: FACT_ROUTE_HOST,
           platformDirsEnv: opts.platformDirsEnv,
+          warn: opts.warn,
           facts,
           agent: capturingAgent,
           now,
@@ -558,6 +561,7 @@ export async function captureSessionLifecycleEvent(
             {
               host: FACT_ROUTE_HOST,
               platformDirsEnv: opts.platformDirsEnv,
+              warn: opts.warn,
               facts,
               agent: capturingAgent,
               now,
@@ -1009,7 +1013,15 @@ function emitSignal(
   const sessionRef = sessionReference(payload);
   let result: ReturnType<typeof writeSignal>;
   try {
-    result = writeSignalFor(vault, payload, now, signal, sessionRef, opts.platformDirsEnv);
+    result = writeSignalFor(
+      vault,
+      payload,
+      now,
+      signal,
+      sessionRef,
+      opts.platformDirsEnv,
+      opts.warn,
+    );
   } catch (err) {
     // A fail-open caller (the hook) counts the refused write and the
     // capture goes on; the signal is not created. Anyone else gets the
@@ -1030,6 +1042,7 @@ function writeSignalFor(
   signal: SignalPayload,
   sessionRef: string,
   platformDirsEnv: PlatformDirsEnv,
+  warn: ((path: string, field: string, message: string) => void) | undefined,
 ): ReturnType<typeof writeSignal> {
   return writeSignal(
     vault,
@@ -1051,7 +1064,7 @@ function writeSignalFor(
       // (`record-origin.ts`); a payload without them stamps neither.
       origin: recordOriginOf(payload.cwd, vault, payload.sessionId),
     },
-    { platformDirsEnv },
+    { platformDirsEnv, warn },
   );
 }
 

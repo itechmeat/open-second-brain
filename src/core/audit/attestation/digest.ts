@@ -48,7 +48,7 @@ import { ANY_SURFACE_GRAMMAR, metricsDir } from "../metrics.ts";
 import { BRAIN_SKILL_PROPOSALS_REL } from "../../brain/path-constants.ts";
 import { brainDirs, prefAuditDir } from "../../brain/paths.ts";
 import { hookAuditDir } from "../../state/machine-state-paths.ts";
-import type { Safeguard } from "../../brain/policy/safeguard.ts";
+import type { Safeguard } from "../../brain/policy/index.ts";
 import type { ProgressSink } from "../../brain/progress.ts";
 import { readVaultIdentity } from "../../brain/vault-identity.ts";
 import { collectLogShardHeads } from "../../brain/log.ts";
