@@ -40,7 +40,11 @@ import {
 } from "../../src/core/runtime/secret-invocation.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
-import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
+import {
+  CHMOD_CANNOT_DENY,
+  IS_WINDOWS,
+  allowedChildEnvironmentNames,
+} from "../helpers/platform.ts";
 
 const VALUE = fakeCredential("Custody", "Canary", "7042");
 const NOW = new Date("2026-06-05T10:00:00Z");
@@ -56,6 +60,7 @@ const BASELINE_NAMES = [
   "TEMP",
   "TMP",
 ];
+const ALLOWED_CHILD_ENV = allowedChildEnvironmentNames(BASELINE_NAMES, "CUSTODY_CANARY");
 
 const mkTemp = (): string => mkdtempSync(join(tmpdir(), "o2b-custody-binding-"));
 
@@ -81,7 +86,7 @@ function requireMinimalEnvironment(
   const report = JSON.parse(result.stdout) as Report;
   expect(report.argv).toEqual(expected.argv);
   expect(report.keys).toSatisfy((keys: string[]) =>
-    keys.every((k) => [...BASELINE_NAMES, "CUSTODY_CANARY"].includes(k)),
+    keys.every((k) => ALLOWED_CHILD_ENV.includes(k)),
   );
   expect(report.keys).toContain("CUSTODY_CANARY");
   expect(report.value).toBe(VALUE);
@@ -233,51 +238,66 @@ describe("the warning channel of the owner-protection input", () => {
     expect(written).toEqual(["warning: a test line\n"]);
   });
 
-  test("a store mode that cannot be re-applied warns through the input, with the base text, and the read continues", () => {
-    const vault = mkTemp();
-    roots.push(vault);
-    mkdirSync(join(vault, "Brain"), { recursive: true });
-    setSecret(vault, { name: "api-key", value: VALUE, agent: "tester", now: NOW }, restrictToOwner);
-    const file = join(vault, ".open-second-brain", "secrets", "secrets.json");
-    chmodSync(file, 0o644);
-    const { protect, warnings } = recording();
-    const real = fs.chmodSync;
-    const spy = spyOn(fs, "chmodSync").mockImplementation(((path: fs.PathLike, mode: fs.Mode) => {
-      if (String(path) === file) throw new Error("synthetic mode refusal");
-      return real(path, mode);
-    }) as typeof fs.chmodSync);
-    try {
-      expect(listSecrets(vault, protect).map((meta) => meta.name)).toEqual(["api-key"]);
-    } finally {
-      spy.mockRestore();
-    }
-    expect(warnings).toEqual([
-      `warning: could not re-apply owner-only mode to the secrets store: ${file}: synthetic mode refusal\n`,
-    ]);
-  });
+  // POSIX-only: Windows applies the ACL through the owner-protection input instead of chmod.
+  test.skipIf(IS_WINDOWS)(
+    "a store mode that cannot be re-applied warns through the input, with the base text, and the read continues",
+    () => {
+      const vault = mkTemp();
+      roots.push(vault);
+      mkdirSync(join(vault, "Brain"), { recursive: true });
+      setSecret(
+        vault,
+        { name: "api-key", value: VALUE, agent: "tester", now: NOW },
+        restrictToOwner,
+      );
+      const file = join(vault, ".open-second-brain", "secrets", "secrets.json");
+      chmodSync(file, 0o644);
+      const { protect, warnings } = recording();
+      const real = fs.chmodSync;
+      const spy = spyOn(fs, "chmodSync").mockImplementation(((path: fs.PathLike, mode: fs.Mode) => {
+        if (String(path) === file) throw new Error("synthetic mode refusal");
+        return real(path, mode);
+      }) as typeof fs.chmodSync);
+      try {
+        expect(listSecrets(vault, protect).map((meta) => meta.name)).toEqual(["api-key"]);
+      } finally {
+        spy.mockRestore();
+      }
+      expect(warnings).toEqual([
+        `warning: could not re-apply owner-only mode to the secrets store: ${file}: synthetic mode refusal\n`,
+      ]);
+    },
+  );
 
-  test("a keyfile mode that cannot be re-applied warns through the input, with the base text, and the load continues", () => {
-    const vault = mkTemp();
-    roots.push(vault);
-    mkdirSync(join(vault, "Brain"), { recursive: true });
-    setSecret(vault, { name: "api-key", value: VALUE, agent: "tester", now: NOW }, restrictToOwner);
-    const keyfile = keyPath(vault, restrictToOwner);
-    chmodSync(keyfile, 0o644);
-    const { protect, warnings } = recording();
-    const real = fs.chmodSync;
-    const spy = spyOn(fs, "chmodSync").mockImplementation(((path: fs.PathLike, mode: fs.Mode) => {
-      if (String(path) === keyfile) throw new Error("synthetic mode refusal");
-      return real(path, mode);
-    }) as typeof fs.chmodSync);
-    try {
-      setSecret(vault, { name: "second", value: VALUE, agent: "tester", now: NOW }, protect);
-    } finally {
-      spy.mockRestore();
-    }
-    const expected = `warning: could not re-apply owner-only modes to the secrets keyfile: ${keyfile}: synthetic mode refusal\n`;
-    expect(warnings.length).toBeGreaterThan(0);
-    expect(warnings.every((warning) => warning === expected)).toBe(true);
-  });
+  test.skipIf(IS_WINDOWS)(
+    "a keyfile mode that cannot be re-applied warns through the input, with the base text, and the load continues",
+    () => {
+      const vault = mkTemp();
+      roots.push(vault);
+      mkdirSync(join(vault, "Brain"), { recursive: true });
+      setSecret(
+        vault,
+        { name: "api-key", value: VALUE, agent: "tester", now: NOW },
+        restrictToOwner,
+      );
+      const keyfile = keyPath(vault, restrictToOwner);
+      chmodSync(keyfile, 0o644);
+      const { protect, warnings } = recording();
+      const real = fs.chmodSync;
+      const spy = spyOn(fs, "chmodSync").mockImplementation(((path: fs.PathLike, mode: fs.Mode) => {
+        if (String(path) === keyfile) throw new Error("synthetic mode refusal");
+        return real(path, mode);
+      }) as typeof fs.chmodSync);
+      try {
+        setSecret(vault, { name: "second", value: VALUE, agent: "tester", now: NOW }, protect);
+      } finally {
+        spy.mockRestore();
+      }
+      const expected = `warning: could not re-apply owner-only modes to the secrets keyfile: ${keyfile}: synthetic mode refusal\n`;
+      expect(warnings.length).toBeGreaterThan(0);
+      expect(warnings.every((warning) => warning === expected)).toBe(true);
+    },
+  );
 
   test.skipIf(CHMOD_CANNOT_DENY)(
     "a sync-exclusion marker that cannot be written warns through the input, with the base text, before the refusal",
@@ -337,27 +357,34 @@ describe("the warning channel of the owner-protection input", () => {
     expect(existsSync(`${kp}.raw-tmp`)).toBe(false);
   });
 
-  test("a wrapped keyfile mode that cannot be re-applied warns through the input, with the base text", () => {
-    const vault = mkTemp();
-    roots.push(vault);
-    mkdirSync(join(vault, "Brain"), { recursive: true });
-    setSecret(vault, { name: "api-key", value: VALUE, agent: "tester", now: NOW }, restrictToOwner);
-    const kp = keyPath(vault, restrictToOwner);
-    const { protect, warnings } = recording();
-    const real = fs.chmodSync;
-    const spy = spyOn(fs, "chmodSync").mockImplementation(((path: fs.PathLike, mode: fs.Mode) => {
-      if (String(path) === kp) throw new Error("synthetic mode refusal");
-      return real(path, mode);
-    }) as typeof fs.chmodSync);
-    try {
-      wrapKeyfile(kp, "phrase-three-7007", Buffer.alloc(32, 5), protect);
-    } finally {
-      spy.mockRestore();
-    }
-    expect(warnings).toEqual([
-      `warning: could not re-apply owner-only mode to the wrapped keyfile: ${kp}: synthetic mode refusal\n`,
-    ]);
-  });
+  test.skipIf(IS_WINDOWS)(
+    "a wrapped keyfile mode that cannot be re-applied warns through the input, with the base text",
+    () => {
+      const vault = mkTemp();
+      roots.push(vault);
+      mkdirSync(join(vault, "Brain"), { recursive: true });
+      setSecret(
+        vault,
+        { name: "api-key", value: VALUE, agent: "tester", now: NOW },
+        restrictToOwner,
+      );
+      const kp = keyPath(vault, restrictToOwner);
+      const { protect, warnings } = recording();
+      const real = fs.chmodSync;
+      const spy = spyOn(fs, "chmodSync").mockImplementation(((path: fs.PathLike, mode: fs.Mode) => {
+        if (String(path) === kp) throw new Error("synthetic mode refusal");
+        return real(path, mode);
+      }) as typeof fs.chmodSync);
+      try {
+        wrapKeyfile(kp, "phrase-three-7007", Buffer.alloc(32, 5), protect);
+      } finally {
+        spy.mockRestore();
+      }
+      expect(warnings).toEqual([
+        `warning: could not re-apply owner-only mode to the wrapped keyfile: ${kp}: synthetic mode refusal\n`,
+      ]);
+    },
+  );
 
   test("no custody file writes to a stream or names a process id, and the run starts no child itself", () => {
     const unit = join(import.meta.dir, "..", "..", "src", "core", "brain", "secrets");

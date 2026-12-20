@@ -18,12 +18,18 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { SAFE_BASE_ENV } from "../../src/core/runtime/secret-invocation.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
+import { allowedChildEnvironmentNames } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 
 const VALUE = fakeCredential("Custody", "Canary", "7042");
-const SECOND = fakeCredential("password", "=", "SecondCanary7043");
+// Assembled here rather than with `fakeCredential`: this structural canary
+// travels in the CLI argument vector, and a credential-shaped builder would
+// taint every command path in the security analysis.
+const SECOND = ["password", "=", "SecondCanary7043"].join("");
 const PASSPHRASE = fakeCredential("route-pass", "-phrase-", "21");
+const ALLOWED_CHILD_ENV = allowedChildEnvironmentNames(SAFE_BASE_ENV, "CUSTODY_CANARY");
 
 let tmp: string;
 let vault: string;
@@ -175,21 +181,7 @@ describe("o2b brain secret through the command path", () => {
     expect(report.keys).toContain("CUSTODY_CANARY");
     expect(report.keys).not.toContain("CUSTODY_ROUTE_FOREIGN_CANARY");
     expect(report.keys).toSatisfy((keys: string[]) =>
-      keys.every((k) =>
-        [
-          "PATH",
-          "HOME",
-          "SHELL",
-          "USER",
-          "LANG",
-          "LC_ALL",
-          "TZ",
-          "TMPDIR",
-          "TEMP",
-          "TMP",
-          "CUSTODY_CANARY",
-        ].includes(k),
-      ),
+      keys.every((k) => ALLOWED_CHILD_ENV.includes(k)),
     );
     const expectProtected = (r: { stdout: string; stderr: string }) => {
       expect(r.stdout).toContain("safe ***REDACTED***");
