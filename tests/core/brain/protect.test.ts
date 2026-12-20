@@ -398,10 +398,10 @@ describe("computeUnprotect", () => {
     mkdirSync(join(home, ".codex"), { recursive: true });
     const userToml = '# user content\nmodel = "gpt-5.5"\n';
     writeFileSync(join(home, ".codex", "config.toml"), userToml);
-    applyProtect({ target: "codex", vault, __homeOverride: home });
+    applyProtect({ target: "codex", vault, home });
     const withFence = readFileSync(join(home, ".codex", "config.toml"), "utf8");
 
-    const c = computeUnprotect({ target: "codex", vault, __homeOverride: home });
+    const c = computeUnprotect({ target: "codex", vault, home });
     expect(c.changed).toBe(true);
     expect(c.before).toBe(withFence);
     expect(c.after).toBe(userToml);
@@ -515,14 +515,14 @@ describe("approved preview pin (t_b6bcd984)", () => {
     mkdirSync(join(home, ".codex"), { recursive: true });
     const userToml = '# user content\nmodel = "gpt-5.5"\n';
     writeFileSync(join(home, ".codex", "config.toml"), userToml);
-    applyProtect({ target: "codex", vault, __homeOverride: home });
-    const c = computeUnprotect({ target: "codex", vault, __homeOverride: home });
+    applyProtect({ target: "codex", vault, home });
+    const c = computeUnprotect({ target: "codex", vault, home });
     rewriteManifest(vault, "codex", (e) => {
       // Drop one owned path, so the derived fence keeps an entry the
       // approved preview would have removed.
       (e["owned_paths"] as string[]).pop();
     });
-    expect(() => unprotect({ target: "codex", vault, __homeOverride: home, approved: c })).toThrow(
+    expect(() => unprotect({ target: "codex", vault, home, approved: c })).toThrow(
       /moved since the consent preview/,
     );
     expect(readFileSync(join(home, ".codex", "config.toml"), "utf8")).toBe(c.before);
@@ -533,7 +533,7 @@ describe("applyProtect codex", () => {
   test("creates config.toml with the managed fence on a fresh user home", () => {
     const home = mkHome();
     const vault = mkVault();
-    const r = applyProtect({ target: "codex", vault, __homeOverride: home });
+    const r = applyProtect({ target: "codex", vault, home });
     expect(r.changed).toBe(true);
     const config = readFileSync(join(home, ".codex", "config.toml"), "utf8");
     expect(config).toContain("# >>> open-second-brain managed >>>");
@@ -544,9 +544,9 @@ describe("applyProtect codex", () => {
   test("idempotent on Codex too", () => {
     const home = mkHome();
     const vault = mkVault();
-    applyProtect({ target: "codex", vault, __homeOverride: home });
+    applyProtect({ target: "codex", vault, home });
     const first = readFileSync(join(home, ".codex", "config.toml"), "utf8");
-    applyProtect({ target: "codex", vault, __homeOverride: home });
+    applyProtect({ target: "codex", vault, home });
     const second = readFileSync(join(home, ".codex", "config.toml"), "utf8");
     expect(second).toBe(first);
   });
@@ -557,7 +557,7 @@ describe("applyProtect codex", () => {
     mkdirSync(join(home, ".codex"), { recursive: true });
     const userToml = '# user content\nmodel = "gpt-5.5"\n';
     writeFileSync(join(home, ".codex", "config.toml"), userToml);
-    const c = computeProtect({ target: "codex", vault, __homeOverride: home });
+    const c = computeProtect({ target: "codex", vault, home });
     expect(c.changed).toBe(true);
     expect(c.before).toBe(userToml);
     expect(c.after).toContain("# >>> open-second-brain managed >>>");
@@ -571,7 +571,7 @@ describe("applyProtect codex", () => {
     mkdirSync(join(home, ".codex"), { recursive: true });
     const userToml = '# user content\nmodel = "gpt-5.5"\n';
     writeFileSync(join(home, ".codex", "config.toml"), userToml);
-    applyProtect({ target: "codex", vault, __homeOverride: home });
+    applyProtect({ target: "codex", vault, home });
     const after = readFileSync(join(home, ".codex", "config.toml"), "utf8");
     expect(after.startsWith(userToml)).toBe(true);
     expect(after).toContain("# >>> open-second-brain managed >>>");
@@ -592,7 +592,7 @@ describe("applyProtect codex", () => {
       ].join("\n"),
     );
 
-    applyProtect({ target: "codex", vault, __homeOverride: home });
+    applyProtect({ target: "codex", vault, home });
     const after = readFileSync(join(home, ".codex", "config.toml"), "utf8");
     expect(after.indexOf('default_permissions = "o2b_protected"')).toBeLessThan(
       after.indexOf('[plugins."open-second-brain@open-second-brain"]'),
@@ -606,8 +606,8 @@ describe("applyProtect codex", () => {
     const home = mkHome();
     const vaultA = mkVault();
     const vaultB = mkVault();
-    applyProtect({ target: "codex", vault: vaultA, __homeOverride: home });
-    applyProtect({ target: "codex", vault: vaultB, __homeOverride: home });
+    applyProtect({ target: "codex", vault: vaultA, home });
+    applyProtect({ target: "codex", vault: vaultB, home });
 
     const config = readFileSync(join(home, ".codex", "config.toml"), "utf8");
     expect(config).toContain(`"${abs(vaultA)}/Brain/preferences/**" = "none"`);
@@ -622,7 +622,7 @@ describe("applyProtect codex", () => {
       mkdirSync(join(home, ".codex"), { recursive: true });
       const userToml = '# user content\nmodel = "gpt-5.5"\n';
       writeFileSync(join(home, ".codex", "config.toml"), userToml);
-      const r = applyProtect({ target: "codex", vault, __homeOverride: home });
+      const r = applyProtect({ target: "codex", vault, home });
       expect(r.changed).toBe(true);
       expect(r.backupPath).not.toBe("");
       expect(statSync(r.backupPath).mode & 0o777).toBe(0o600);
@@ -638,8 +638,8 @@ describe("unprotect codex", () => {
     mkdirSync(join(home, ".codex"), { recursive: true });
     const userToml = '# user content\nmodel = "gpt-5.5"\n';
     writeFileSync(join(home, ".codex", "config.toml"), userToml);
-    applyProtect({ target: "codex", vault, __homeOverride: home });
-    unprotect({ target: "codex", vault, __homeOverride: home });
+    applyProtect({ target: "codex", vault, home });
+    unprotect({ target: "codex", vault, home });
     const after = readFileSync(join(home, ".codex", "config.toml"), "utf8");
     expect(after).toBe(userToml);
   });
@@ -648,10 +648,10 @@ describe("unprotect codex", () => {
     const home = mkHome();
     const vaultA = mkVault();
     const vaultB = mkVault();
-    applyProtect({ target: "codex", vault: vaultA, __homeOverride: home });
-    applyProtect({ target: "codex", vault: vaultB, __homeOverride: home });
+    applyProtect({ target: "codex", vault: vaultA, home });
+    applyProtect({ target: "codex", vault: vaultB, home });
 
-    unprotect({ target: "codex", vault: vaultA, __homeOverride: home });
+    unprotect({ target: "codex", vault: vaultA, home });
     const after = readFileSync(join(home, ".codex", "config.toml"), "utf8");
     expect(after).not.toContain(`${abs(vaultA)}/Brain/preferences/**`);
     expect(after).toContain(`${abs(vaultB)}/Brain/preferences/**`);
@@ -671,7 +671,7 @@ describe("printSnippet", () => {
   });
 
   test("codex prints the fenced TOML block", () => {
-    const out = printSnippet({ target: "codex", vault: "/v" });
+    const out = printSnippet({ target: "codex", vault: "/v", home: "/home/tester" });
     expect(out.body).toContain("# >>> open-second-brain managed >>>");
     expect(out.body).toContain("[permissions.o2b_protected.filesystem]");
   });

@@ -125,6 +125,8 @@ export interface BuildReviewCandidatesOptions {
   /** The machine config path host or entry code resolved. */
   readonly configPath: string /** Platform directories of the host, forwarded to the dream pass. */;
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /** Wall clock for the underlying dream pass. */
   readonly now?: Date;
   /**
@@ -198,6 +200,7 @@ export async function buildReviewCandidates(
     configPath: opts.configPath,
     dryRun: true,
     platformDirsEnv: opts.platformDirsEnv,
+    warn: opts.warn,
     retireSiblingsEnabled: siblingsEnabled,
     onScanPreferences: (preferences) => {
       scannedPreferences = preferences;

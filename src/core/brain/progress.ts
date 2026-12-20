@@ -50,7 +50,7 @@ import {
   SafeguardAbortError,
   SafeguardTimeoutError,
   type Operation,
-} from "./policy/safeguard.ts";
+} from "./policy/index.ts";
 
 /** Envelope discriminator, so a reader can tell which shape it holds. */
 export const PROGRESS_SCHEMA = "o2b.progress.v1";

@@ -1,7 +1,7 @@
 {
   "layer": "host",
   "tier": 1,
-  "allow": ["core/paths"],
+  "allow": ["core/brain/policy", "core/paths"],
   "exceptions": [
     {
       "imports": "core/agent-identity.ts",
@@ -58,10 +58,6 @@
     {
       "imports": "core/brain/path-constants.ts",
       "until": "core/paths claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/policy/safeguard.ts",
-      "until": "core/brain/policy claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/progress.ts",

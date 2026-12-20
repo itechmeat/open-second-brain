@@ -22,6 +22,7 @@
  *   bun run scripts/store-golden.ts --check  # compare only, exit 1 on a difference
  */
 
+import { permissionWarningSinkFor } from "../src/core/runtime/permission-warnings.ts";
 import { PULSE_VIEW_OPERATIONS } from "../src/core/maintenance/pulse-operations.ts";
 import { defaultConfigSnapshotGate } from "../src/core/snapshots/snapshot-gate.ts";
 import { forgetDreamOwnerCheck } from "../src/core/dream/trigger/forget.ts";
@@ -277,7 +278,7 @@ async function scenario(
       date: now.toISOString().slice(0, 10),
       slug: "tests-first",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), warn: permissionWarningSinkFor(vault, configPath) },
   );
   writePreference(
     vault,

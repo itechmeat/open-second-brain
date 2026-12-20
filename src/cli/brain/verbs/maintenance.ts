@@ -26,12 +26,13 @@
  * Exit codes: see {@link MAINTENANCE_EXIT}.
  */
 
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
 import {
   createSafeguard,
   OPERATION,
   resolveSafeguardTimeoutMs,
-} from "../../../core/brain/policy/safeguard.ts";
+} from "../../../core/brain/policy/index.ts";
 import { currentLease, MAINTENANCE_LEASE_NAME } from "../../../core/upkeep/maintenance/lease.ts";
 import {
   MAINTENANCE_BUSY_MINUTES,
@@ -391,6 +392,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
         dreamHost: dreamPassHostAtStart(BOARD_HOST, PULSE_VIEW_OPERATIONS, config),
         vault,
         configPath: config,
+        warn: permissionWarningSinkFor(vault, config),
         searchConfig,
         protectToOwner: searchConfig.ownerProtection,
         platformDirsEnv: searchConfig.platformDirsEnv,

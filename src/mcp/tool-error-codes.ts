@@ -65,7 +65,7 @@ import {
 } from "../core/brain/policy/settings-write.ts";
 import { ResponseCheckError, SEMANTIC_VIOLATION_CODES } from "../core/brain/response-checks.ts";
 import { ResponseShapeError, SHAPE_VIOLATION_CODES } from "../core/brain/response-shape.ts";
-import { SafeguardAbortError, SafeguardTimeoutError } from "../core/brain/policy/safeguard.ts";
+import { SafeguardAbortError, SafeguardTimeoutError } from "../core/brain/policy/index.ts";
 import type { StorageErrorCode } from "../core/upkeep/storage/capacity-error.ts";
 import { StorageCapacityError } from "../core/upkeep/storage/capacity-error.ts";
 import type { WriteBatchErrorCode } from "../core/brain/notes/write-batch.ts";

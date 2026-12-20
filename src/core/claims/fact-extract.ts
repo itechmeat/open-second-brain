@@ -231,7 +231,11 @@ export interface FactRouteHost {
   readonly writeSignal: (
     vault: string,
     input: RoutedFactSignal,
-    options: { readonly targetDir?: string; readonly platformDirsEnv: PlatformDirsEnv },
+    options: {
+      readonly targetDir?: string;
+      readonly platformDirsEnv: PlatformDirsEnv;
+      readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
+    },
   ) => { readonly id: string; readonly path: string };
 }
 
@@ -242,6 +246,8 @@ export interface RouteFactsInput {
   readonly agent: string;
   /** Platform directories of the host, for the durability denylist read. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   readonly now: Date;
   /** `<path-or-session>#<turn-id>` provenance pointer. */
   readonly sessionRef: string;
@@ -675,6 +681,7 @@ export function routeExtractedFacts(
         {
           ...(targetDir !== undefined ? { targetDir } : {}),
           platformDirsEnv: input.platformDirsEnv,
+          warn: input.warn,
         },
       );
       input.dedup.set(hash, { id: result.id, path: result.path });

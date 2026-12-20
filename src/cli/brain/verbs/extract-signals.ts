@@ -29,6 +29,7 @@
  * payload, 2 on usage errors.
  */
 
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { readFileSync } from "node:fs";
 import { loadDedupIndex } from "../../../core/audit/dedup-telemetry.ts";
 
@@ -248,6 +249,7 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
         configPath: config ?? defaultConfigPath(),
         env: process.env,
         platformDirsEnv: processDirsEnv(),
+        warn: permissionWarningSinkFor(vault, config),
         now,
         // Loaded with parallel I/O here, where the caller can await it; the
         // commit's own fallback is the synchronous walk.

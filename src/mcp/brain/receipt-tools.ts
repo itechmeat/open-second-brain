@@ -22,6 +22,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  *     vocabulary on every surface.
  */
 
+import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { compactReceiptLedgers } from "../../core/audit/receipts/compact.ts";
@@ -164,7 +165,9 @@ async function toolBrainReceipts(
       resolveAgent: () => resolveAgentName(ctx.configPath ?? undefined),
       platformDirsEnv: processDirsEnv(),
       refuseDocumentDeny: (vault, lane, platformDirsEnv, subject) =>
-        refuseDocumentDeny(vault, lane, platformDirsEnv, subject),
+        refuseDocumentDeny(vault, lane, platformDirsEnv, subject, {
+          warn: permissionWarningSinkFor(vault, ctx.configPath),
+        }),
       withDestructiveSnapshot: (vault, reason, op, opts) =>
         withDestructiveSnapshot(vault, reason, op, {
           ...opts,

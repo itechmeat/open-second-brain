@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * registry, which preserves the public FEEDBACK_TOOLS surface.
  */
 
+import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
 import "../../core/board/dream-operations.ts";
 import { resolveAgentName, resolveNearDuplicateRetireSiblingsEnabled } from "../../core/config.ts";
@@ -52,7 +53,7 @@ import { contextVault, type ServerContext } from "../tool-contract.ts";
 import { coerceStr, coerceBool, coerceIsoDate, unknownOperationError } from "../coerce.ts";
 import { enforceCountGuard, readCountGuardArgs, toolSafeguard } from "./shared.ts";
 import { toolPath } from "./device-path.ts";
-import { OPERATION } from "../../core/brain/policy/safeguard.ts";
+import { OPERATION } from "../../core/brain/policy/index.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
@@ -276,6 +277,7 @@ export async function toolBrainDream(
       ),
       now,
       platformDirsEnv: processDirsEnv(),
+      warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
       safeguard: toolSafeguard(ctx, OPERATION.dream),
       ...configOpt,
       readable,
@@ -396,6 +398,7 @@ export async function toolBrainDream(
       {
         configPath: configOpt.configPath,
         platformDirsEnv: processDirsEnv(),
+        warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
         dryRun: true,
         safeguard,
         readable,
@@ -477,6 +480,7 @@ export async function toolBrainDream(
         vault,
         {
           platformDirsEnv: processDirsEnv(),
+          warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
           dryRun,
           safeguard,
           readable,

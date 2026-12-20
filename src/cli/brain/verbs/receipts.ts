@@ -14,6 +14,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
  * brain_receipts tool cannot drift apart.
  */
 
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import {
   compactReceiptLedgers,
@@ -195,7 +196,9 @@ export async function cmdBrainReceipts(argv: string[]): Promise<number> {
       resolveAgent: () => resolveAgentName(config),
       platformDirsEnv: processDirsEnv(),
       refuseDocumentDeny: (vault, lane, platformDirsEnv, subject) =>
-        refuseDocumentDeny(vault, lane, platformDirsEnv, subject),
+        refuseDocumentDeny(vault, lane, platformDirsEnv, subject, {
+          warn: permissionWarningSinkFor(vault, config),
+        }),
       withDestructiveSnapshot: (vault, reason, op, opts) =>
         withDestructiveSnapshot(vault, reason, op, { ...opts, configPath: defaultConfigPath() }),
     });

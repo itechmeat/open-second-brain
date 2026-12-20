@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../core/config.ts";
+import { permissionWarningSinkFor } from "../core/runtime/permission-warnings.ts";
 import {
   applySchemaAdminMutations,
   buildSchemaGraph,
@@ -59,7 +60,10 @@ const SCHEMA_REPORT_READS: SchemaReportReads = {
  */
 const SCHEMA_MUTATION_HOST: SchemaMutationHost = {
   refuseDocumentDeny: (vault, lane, platformDirsEnv, subject, opts) =>
-    refuseDocumentDeny(vault, lane, platformDirsEnv, subject, opts),
+    refuseDocumentDeny(vault, lane, platformDirsEnv, subject, {
+      ...opts,
+      warn: permissionWarningSinkFor(vault, defaultConfigPath()),
+    }),
   resolveAgentName: () => resolveAgentName(),
   platformDirsEnv: () => processDirsEnv(),
 };

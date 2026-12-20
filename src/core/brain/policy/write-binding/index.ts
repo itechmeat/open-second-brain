@@ -85,6 +85,7 @@ import {
 import { requireNextStep } from "../../next-step.ts";
 import { loadBrainConfig } from "../config-exports.ts";
 import { brainSettingsFromStore } from "../load.ts";
+import type { PolicyReadMemo } from "../read-memo.ts";
 import { stampKey } from "../../../fs/index.ts";
 import { realVaultRelative, toPosix } from "../../../path-safety.ts";
 import { normaliseWriteBindingPrefix, writeBindingPrefixCovers } from "./prefix.ts";
@@ -151,34 +152,21 @@ const PREFIX_LIST_SEPARATOR = ", ";
 const OUTSIDE_VAULT_LABEL = "a location outside the vault";
 
 /**
- * One resolved binding plus the identity of the config bytes it was read
- * from, so the answer can be reused for as long as those bytes are the
- * ones on disk.
- */
-interface CachedBinding {
-  readonly vault: string;
-  readonly identity: string;
-  readonly binding: WriteBinding | null;
-}
-
-/**
- * Single-slot memo over {@link resolveWriteBinding}.
+ * A caller-owned run memo holds one slot for {@link resolveWriteBinding}.
  *
  * A write batch resolves its target through the shared envelope once per
  * operation, so without this the whole `_brain.yaml` was read, parsed and
  * revalidated N times for one atomic batch against one unchanging file.
  * One slot is the right size: the loop that pays the cost hits the same
- * vault every iteration.
+ * vault every iteration. Without a memo every call reads what it needs.
  *
  * The key is the config file's stamp — see {@link brainConfigIdentity}.
  * A file that changed by any of device, inode, size, mtime or ctime
  * misses, and a stamp too recent to vouch for the bytes never hits (an
  * edit in place inside one tick of the volume's clock keeps all five;
- * `fs-stamp.ts`), so a cached answer can never outlive the declaration
+ * `fs-stamp.ts`), so a remembered answer can never outlive the declaration
  * it came from: the binding is a write boundary.
  */
-let cachedBinding: CachedBinding | null = null;
-
 /**
  * Identity of the config bytes at `path`, or `null` when the file is
  * ABSENT. Absence and inability-to-examine are different answers: an
@@ -213,19 +201,25 @@ function brainConfigIdentity(path: string): string | null {
  * that raise into their own typed refusal rather than letting it surface
  * as an untyped fault.
  */
-export function resolveWriteBinding(vault: string, configPath: string): WriteBinding | null {
+export function resolveWriteBinding(
+  vault: string,
+  configPath: string,
+  memo?: PolicyReadMemo,
+): WriteBinding | null {
   // On a store-only machine `write_binding` is a shared setting (design
-  // D14 item 3): the store reader keeps its own cache, so none here.
-  if (brainSettingsFromStore(vault, configPath)) {
-    return bindingOf(loadBrainConfig(vault, configPath).write_binding);
+  // D14 item 3): the settings reader revalidates its own fold, so none here.
+  if (brainSettingsFromStore(vault, configPath, memo)) {
+    return bindingOf(loadBrainConfig(vault, configPath, memo).write_binding);
   }
   const vaultConfigPath = brainConfigPath(vault);
   const identity = brainConfigIdentity(vaultConfigPath);
   if (identity === null) return null;
-  const hit = cachedBinding;
-  if (hit !== null && hit.vault === vault && hit.identity === identity) return hit.binding;
-  const binding = bindingOf(loadBrainConfig(vault, configPath).write_binding);
-  cachedBinding = Object.freeze({ vault, identity, binding });
+  const hit = memo?.binding;
+  if (hit !== undefined && hit.vault === vault && hit.identity === identity) {
+    return hit.binding as WriteBinding | null;
+  }
+  const binding = bindingOf(loadBrainConfig(vault, configPath, memo).write_binding);
+  if (memo !== undefined) memo.binding = Object.freeze({ vault, identity, binding });
   return binding;
 }
 
@@ -260,8 +254,9 @@ export function checkWriteBinding(
   vault: string,
   relPath: string,
   configPath: string,
+  memo?: PolicyReadMemo,
 ): WriteBindingRefusal | null {
-  const binding = resolveWriteBinding(vault, configPath);
+  const binding = resolveWriteBinding(vault, configPath, memo);
   if (binding === null) return null;
   if (!writeBindingAdmits(binding, relPath)) return writeBindingRefusal(binding, relPath, relPath);
   let resolved: string | null;

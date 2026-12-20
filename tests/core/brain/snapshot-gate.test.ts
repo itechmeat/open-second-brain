@@ -563,7 +563,7 @@ describe("oneRecoveryPointGate", () => {
     const gate = oneRecoveryPointGate(() => ({ configPath }));
     const ran: string[] = [];
     gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => ran.push("first"));
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => gate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => ran.push("second"))).toThrow(
       VaultFrozenError,
     );

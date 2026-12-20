@@ -52,7 +52,7 @@ afterEach(() => {
 function freeze(): void {
   freezeVault(vault, {
     agent: "@operator",
-    deviceId: "test-device",
+    deviceProvider: () => "test-device",
     reason: "migrating the fleet",
   });
 }

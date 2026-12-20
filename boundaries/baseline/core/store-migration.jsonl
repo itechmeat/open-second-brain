@@ -3,7 +3,13 @@
 {"rule":"C2","file":"src/core/store-migration/state-migrate.ts","count":1}
 {"rule":"D1","file":"src/core/store-migration/backup.ts","target":"src/core/brain/secrets/owner-only-copy.ts"}
 {"rule":"D1","file":"src/core/store-migration/backup.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/store-migration/brain-settings.ts","target":"src/core/brain/policy/defaults.ts"}
+{"rule":"D1","file":"src/core/store-migration/brain-settings.ts","target":"src/core/brain/policy/permissions/document.ts"}
+{"rule":"D1","file":"src/core/store-migration/brain-settings.ts","target":"src/core/brain/policy/settings-keys.ts"}
 {"rule":"D1","file":"src/core/store-migration/local-state.ts","target":"src/core/brain/secrets/owner-only-copy.ts"}
 {"rule":"D1","file":"src/core/store-migration/local-state.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/store-migration/migration-host.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/store-migration/outcome.ts","target":"src/core/brain/policy/permissions/document-source.ts"}
+{"rule":"D1","file":"src/core/store-migration/outcome.ts","target":"src/core/brain/policy/permissions/legacy-conflict.ts"}
+{"rule":"D1","file":"src/core/store-migration/surface-map.ts","target":"src/core/brain/policy/permissions/ledger.ts"}
 {"rule":"R4","file":"src/core/store-migration/auto-worker.ts","target":"src/core/brain/time.ts"}

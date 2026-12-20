@@ -12,7 +12,7 @@
  */
 
 import { defaultConfigPath } from "../../../core/config.ts";
-import { resolveVaultScope, walkVaultScope } from "../../../core/brain/policy/vault-scope/index.ts";
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { CliError, parseFlags } from "../../argparse.ts";
 import { resolveBrainVault } from "../../brain/helpers.ts";
 import { fail, info, writeJson } from "../../output.ts";
@@ -30,55 +30,73 @@ export async function cmdVaultStatus(argv: ReadonlyArray<string>): Promise<numbe
     if (exc instanceof CliError) return fail(exc.message);
     throw exc;
   }
-  let scope: ReturnType<typeof resolveVaultScope>;
-  let walk: ReturnType<typeof walkVaultScope>;
   try {
-    scope = resolveVaultScope(vault, defaultConfigPath());
-    walk = walkVaultScope(vault, scope);
+    const { openPolicy } = await import("../../../core/brain/policy/index.ts");
+    const policy = openPolicy({
+      vault,
+      configPath: config,
+      warn: permissionWarningSinkFor(vault, config),
+    });
+    try {
+      const group = await policy.scope();
+      const rules = group.resolveVaultScope();
+      const walked = group.walkVaultScope(rules);
+      const writeJsonResult = () => {
+        if (flags["json"]) {
+          writeJson({
+            vault,
+            ignore_source: rules.source,
+            rules: rules.rules.ignore.map((r) => ({ raw: r.raw, kind: r.kind })),
+            // `null`, never `[]`: a machine caller must be able to tell "no
+            // allowlist declared" from "an allowlist that admits nothing",
+            // which the config parser refuses to blur.
+            include_paths: rules.includePaths === null ? null : [...rules.includePaths],
+            included: { files: walked.includedFiles, dirs: walked.includedDirs },
+            excluded: {
+              dirs: walked.excludedDirs.map(renderExcluded),
+              files: walked.excludedFiles.map(renderExcluded),
+            },
+          });
+          return 0;
+        }
+        info(`vault:         ${vault}`);
+        info(`ignore source: ${rules.source}`);
+        if (rules.includePaths !== null) {
+          info(`include roots: ${rules.includePaths.join(", ")}`);
+        }
+        info("");
+        info(`included: ${walked.includedFiles} files, ${walked.includedDirs} directories`);
+        info(
+          `excluded: ${walked.excludedDirs.length} directories, ${walked.excludedFiles.length} files`,
+        );
+        if (walked.excludedDirs.length > 0) {
+          info("");
+          info("excluded directories:");
+          for (const d of walked.excludedDirs)
+            info(`  ${d.relPath.padEnd(30)} ${describeRefusal(d)}`);
+        }
+        if (walked.excludedFiles.length > 0) {
+          info("");
+          info("excluded files:");
+          for (const f of walked.excludedFiles)
+            info(`  ${f.relPath.padEnd(30)} ${describeRefusal(f)}`);
+        }
+        return 0;
+      };
+      return writeJsonResult();
+    } finally {
+      policy.close();
+    }
   } catch (exc) {
     return fail(`vault status failed: ${(exc as Error).message ?? exc}`);
   }
-
-  if (flags["json"]) {
-    writeJson({
-      vault,
-      ignore_source: scope.source,
-      rules: scope.rules.ignore.map((r) => ({ raw: r.raw, kind: r.kind })),
-      // `null`, never `[]`: a machine caller must be able to tell "no
-      // allowlist declared" from "an allowlist that admits nothing",
-      // which is the distinction the config parser refuses to blur.
-      include_paths: scope.includePaths === null ? null : [...scope.includePaths],
-      included: { files: walk.includedFiles, dirs: walk.includedDirs },
-      excluded: {
-        dirs: walk.excludedDirs.map(renderExcluded),
-        files: walk.excludedFiles.map(renderExcluded),
-      },
-    });
-    return 0;
-  }
-
-  info(`vault:         ${vault}`);
-  info(`ignore source: ${scope.source}`);
-  if (scope.includePaths !== null) {
-    info(`include roots: ${scope.includePaths.join(", ")}`);
-  }
-  info("");
-  info(`included: ${walk.includedFiles} files, ${walk.includedDirs} directories`);
-  info(`excluded: ${walk.excludedDirs.length} directories, ${walk.excludedFiles.length} files`);
-  if (walk.excludedDirs.length > 0) {
-    info("");
-    info("excluded directories:");
-    for (const d of walk.excludedDirs) info(`  ${d.relPath.padEnd(30)} ${describeRefusal(d)}`);
-  }
-  if (walk.excludedFiles.length > 0) {
-    info("");
-    info("excluded files:");
-    for (const f of walk.excludedFiles) info(`  ${f.relPath.padEnd(30)} ${describeRefusal(f)}`);
-  }
-  return 0;
 }
 
-type Excluded = ReturnType<typeof walkVaultScope>["excludedDirs"][number];
+interface Excluded {
+  readonly relPath: string;
+  readonly rule: { readonly raw: string; readonly kind: string } | null;
+  readonly reason: string;
+}
 
 function renderExcluded(entry: Excluded): Record<string, unknown> {
   return {

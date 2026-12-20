@@ -33,7 +33,7 @@ import {
 import type { ResolvedSearchConfig } from "../../search/types.ts";
 import { appendMetric } from "../../audit/metrics.ts";
 import type { ProgressSink } from "../../brain/progress.ts";
-import type { Safeguard } from "../../brain/policy/safeguard.ts";
+import type { Safeguard } from "../../brain/policy/index.ts";
 import { isoSecond } from "../../brain/time.ts";
 import { MAINTENANCE_SPEND_METRIC, type MaintenanceSpendReceipt } from "./journal.ts";
 import { LANE_TASK, type MaintenanceTask, type MaintenanceTaskResult } from "./lane.ts";

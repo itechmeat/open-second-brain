@@ -1,4 +1,7 @@
 {"rule":"C2","file":"src/core/brain/link-graph/session-mining.ts","count":1}
+{"rule":"D1","file":"src/core/brain/link-graph/bridge-discovery.ts","target":"src/core/brain/policy/safeguard.ts"}
+{"rule":"D1","file":"src/core/brain/link-graph/bridge-discovery.ts","target":"src/core/brain/policy/vault-scope/index.ts"}
+{"rule":"D1","file":"src/core/brain/link-graph/moc-audit.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"R4","file":"src/core/brain/link-graph/bridge-discovery.ts","target":"src/core/brain/note-path.ts"}
 {"rule":"R4","file":"src/core/brain/link-graph/bridge-discovery.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/link-graph/communities.ts","target":"src/core/brain/time.ts"}

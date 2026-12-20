@@ -25,6 +25,7 @@ import {
   PermissionsDocumentError,
   parsePermissionsDocumentText,
   PERMISSIONS_DOCUMENT_SETTING,
+  type PermissionWarningSink,
   type PermissionsDocument,
 } from "./document.ts";
 
@@ -82,7 +83,8 @@ export function storedPermissionsText(configPath?: string): string | null {
  */
 export function loadPermissionsDocumentFor(
   vault: string | null,
-  configPath?: string,
+  configPath: string | undefined,
+  warnSink: PermissionWarningSink,
 ): {
   document: PermissionsDocument | null;
   path: string;
@@ -90,11 +92,11 @@ export function loadPermissionsDocumentFor(
   const text = storedPermissionsText(configPath);
   if (text !== null) {
     return {
-      document: parsePermissionsDocumentText(text, PERMISSIONS_SETTING_LABEL),
+      document: parsePermissionsDocumentText(text, PERMISSIONS_SETTING_LABEL, warnSink),
       path: PERMISSIONS_SETTING_LABEL,
     };
   }
   const context = configPath !== undefined ? { vault, configPath } : { vault };
-  if (vault !== null && !isStoreOnly(context)) return loadPermissionsDocument(vault);
+  if (vault !== null && !isStoreOnly(context)) return loadPermissionsDocument(vault, warnSink);
   return { document: null, path: PERMISSIONS_SETTING_LABEL };
 }

@@ -15,6 +15,7 @@ import { preferenceSlugHeldInPrivate } from "./feedback-reach.ts";
 import { resolve } from "node:path";
 import { isStoreOnly } from "../../core/store/store-only.ts";
 import { loadPermissionsDocumentFor } from "../../core/brain/policy/permissions/document-source.ts";
+import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { resolveEffectiveScope, signalRecordExists, writeSignal } from "../../core/rules/signal.ts";
 import { computePayloadHash, lookupKey, rememberKey } from "../../core/brain/idempotency-ledger.ts";
@@ -283,7 +284,11 @@ export async function toolBrainFeedback(
   if (forceConfirmed) {
     // The permissions document: the operator's shared setting, or the legacy
     // file on an unswitched machine (document-source.ts).
-    const { document } = loadPermissionsDocumentFor(vault);
+    const { document } = loadPermissionsDocumentFor(
+      vault,
+      undefined,
+      permissionWarningSinkFor(vault, ctx.configPath),
+    );
     if (document !== null) {
       const decision = resolvePermission(document, substrateSubject(subject), "write");
       if (decision.verdict !== "allow") {
@@ -402,6 +407,7 @@ export async function toolBrainFeedback(
   const effectiveScope = resolveEffectiveScope(scope, defaultScope);
   const writeOpts = {
     platformDirsEnv: processDirsEnv(),
+    warn: permissionWarningSinkFor(vault, ctx.configPath),
     ...(defaultScope !== undefined ? { defaultScope } : {}),
   };
 

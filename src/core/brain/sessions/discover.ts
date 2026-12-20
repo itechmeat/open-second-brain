@@ -69,7 +69,7 @@ import {
 import { hashFile } from "../../sources/ingest/content-manifest.ts";
 import { DERIVED_STORE_DIR } from "../path-constants.ts";
 import { progressCounter, type ProgressSink } from "../progress.ts";
-import { OPERATION, type Safeguard } from "../policy/safeguard.ts";
+import { OPERATION, type Safeguard } from "../policy/index.ts";
 import { acquireLockSyncWithRetry, ingestLockRemedy } from "../sync-lockfile.ts";
 import { isoSecondAt } from "../../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";

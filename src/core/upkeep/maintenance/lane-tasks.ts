@@ -30,7 +30,7 @@ import { detectCommunities, materializeClusterNotes } from "../../brain/link-gra
 import { defaultConfigSnapshotGate } from "../../snapshots/snapshot-gate.ts";
 import { appendMetric } from "../../audit/metrics.ts";
 import type { ProgressSink } from "../../brain/progress.ts";
-import type { Safeguard } from "../../brain/policy/safeguard.ts";
+import type { Safeguard } from "../../brain/policy/index.ts";
 import { isoSecond } from "../../brain/time.ts";
 import type { EmbeddingSpendPreview } from "../../search/indexer.ts";
 import { Store } from "../../search/store.ts";
@@ -56,6 +56,8 @@ import type { DreamHost } from "../../dream/dream-types.ts";
 export interface LaneTaskBuildOptions {
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /** Builds this checkout's CLI argv prefix for managed model-work sessions. */
   readonly o2bCommand: () => ReadonlyArray<string>;
   /** The board host the dream task's front door reads with, before the pass. */
@@ -187,6 +189,7 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
               {
                 now,
                 platformDirsEnv: opts.platformDirsEnv,
+                warn: opts.warn,
                 configPath: opts.configPath,
                 ...(closedQuestions !== undefined ? { closedQuestions } : {}),
                 ...(boardReads !== undefined ? { boardReads } : {}),

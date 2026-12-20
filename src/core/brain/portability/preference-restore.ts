@@ -281,6 +281,8 @@ export interface RestorePreferencesOptions {
   readonly configPath: string;
   /** Platform directories of the host, for preference writes. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /** Identity recorded on the audit line and the edit-history entries. */
   readonly agent?: string;
   /** Clock for the audit timestamp; defaults to wall-clock. */
@@ -641,7 +643,12 @@ export function restorePreferences(
         vault,
         effective,
         [noRevisionRewind(effective.revision ?? 0)],
-        { overwrite: true, platformDirsEnv: opts.platformDirsEnv, configPath: opts.configPath },
+        {
+          overwrite: true,
+          platformDirsEnv: opts.platformDirsEnv,
+          configPath: opts.configPath,
+          warn: opts.warn,
+        },
         { agent, ...clock },
         { agent, reason: auditReason, ...clock },
       );

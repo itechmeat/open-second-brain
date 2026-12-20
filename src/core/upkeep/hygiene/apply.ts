@@ -51,6 +51,8 @@ import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 export interface HygieneApplyOptions {
   /** Platform directories of the host, for preference writes and retirements. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   readonly dryRun?: boolean;
   readonly agent: string;
   readonly now: Date;
@@ -196,6 +198,7 @@ async function executeFinding(
         agent: opts.agent,
         now: opts.now,
         platformDirsEnv: opts.platformDirsEnv,
+        warn: opts.warn,
         ...(opts.subject !== undefined ? { subject: opts.subject } : {}),
       });
       // A per-copy failure BEFORE the removal leaves the copy on disk;

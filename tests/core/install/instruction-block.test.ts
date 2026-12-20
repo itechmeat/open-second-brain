@@ -347,7 +347,7 @@ describe("applyInstructionBlock", () => {
     writeFileSync(join(tmp, "AGENTS.md"), OPERATOR);
     const env = envFor(tmp);
     const approved = planInstructionBlock(env, "codex");
-    freezeVault(tmp, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(tmp, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => applyInstructionBlock(env, { approved })).toThrow(VaultFrozenError);
     expect(readFileSync(join(tmp, "AGENTS.md"), "utf8")).toBe(OPERATOR);
     expect(existsSync(instructionBlockLockPath(tmp))).toBe(false);
@@ -410,7 +410,7 @@ describe("applyInstructionBlock", () => {
     const env = envFor(tmp);
     applyInstructionBlock(env, { approved: planInstructionBlock(env, "codex") });
     const installed = readFileSync(join(tmp, "AGENTS.md"), "utf8");
-    freezeVault(tmp, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(tmp, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => uninstallInstructionBlock(env, "AGENTS.md")).toThrow(VaultFrozenError);
     expect(readFileSync(join(tmp, "AGENTS.md"), "utf8")).toBe(installed);
     expect(readInstructionBlockLock(tmp).files["AGENTS.md"]).toBeDefined();
@@ -425,7 +425,7 @@ describe("applyInstructionBlock", () => {
     writeFileSync(join(tmp, "AGENTS.md"), OPERATOR);
     const env = envFor(tmp);
     const approved = planInstructionBlock(env, "codex");
-    freezeVault(tmp, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(tmp, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => applyInstructionBlock(env, { approved, dryRun: true })).not.toThrow();
     expect(readFileSync(join(tmp, "AGENTS.md"), "utf8")).toBe(OPERATOR);
     expect(existsSync(instructionBlockLockPath(tmp))).toBe(false);
@@ -433,7 +433,7 @@ describe("applyInstructionBlock", () => {
     applyInstructionBlock(env, { approved });
     const installed = readFileSync(join(tmp, "AGENTS.md"), "utf8");
     const lock = readFileSync(instructionBlockLockPath(tmp), "utf8");
-    freezeVault(tmp, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(tmp, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => uninstallInstructionBlock(env, "AGENTS.md", { dryRun: true })).not.toThrow();
     expect(readFileSync(join(tmp, "AGENTS.md"), "utf8")).toBe(installed);
     expect(readFileSync(instructionBlockLockPath(tmp), "utf8")).toBe(lock);
@@ -553,7 +553,7 @@ describe("instruction-block lock I/O", () => {
     };
     recordInstructionBlock(tmp, "AGENTS.md", entry);
     const recorded = readFileSync(instructionBlockLockPath(tmp), "utf8");
-    freezeVault(tmp, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(tmp, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => recordInstructionBlock(tmp, "GEMINI.md", entry)).toThrow(VaultFrozenError);
     expect(readFileSync(instructionBlockLockPath(tmp), "utf8")).toBe(recorded);
     expect(() => clearInstructionBlock(tmp, "AGENTS.md")).toThrow(VaultFrozenError);

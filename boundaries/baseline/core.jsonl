@@ -1,4 +1,5 @@
 {"rule":"C2","file":"src/core/identity-reminder.ts","count":1}
+{"rule":"D1","file":"src/core/config.ts","target":"src/core/brain/policy/errors.ts"}
 {"rule":"D1","file":"src/core/config.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/config.ts","target":"src/core/brain/secrets/secret-ref.ts"}
 {"rule":"L4","file":"src/core/agent-identity.ts","count":1}

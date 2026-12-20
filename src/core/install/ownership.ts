@@ -294,7 +294,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     note:
       "The same verb's claudecode target writes inside the vault instead, so this row is about " +
       "the codex target only.",
-    sources: ["src/core/brain/policy/protect.ts"],
+    sources: ["src/cli/brain/verbs/protect.ts"],
   },
   {
     id: "host_settings_backups",

@@ -88,7 +88,7 @@
  */
 
 import { isValidIsoInstant, parseIsoUtc } from "../../text/index.ts";
-import type { EmbeddingSunsetDeclaration } from "../../brain/policy/embedding-sunset.ts";
+import type { EmbeddingSunsetDeclaration } from "../../brain/policy/index.ts";
 
 export type { EmbeddingSunsetDeclaration };
 import { EMBEDDING_MODEL_PRESETS } from "./presets.ts";

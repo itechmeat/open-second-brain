@@ -105,6 +105,9 @@ import {
   type WriteSubject,
 } from "../../rules/write-disposition.ts";
 
+/** The run memo of a caller that reuses the binding and settings reads across one run. */
+type PolicyReadMemo = NonNullable<Parameters<typeof checkWriteBinding>[3]>;
+
 /** Machine-readable reason a {@link createNote} call was refused. */
 export type CreateNoteErrorCode =
   | "invalid_path"
@@ -193,6 +196,8 @@ export interface CreateNoteInput {
    * config-derived subject.
    */
   readonly subject?: WriteSubject;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /**
    * Brain store dual write: the privacy verdict of an enclosing operation
    * (a write batch), which the note-write event's store record inherits.
@@ -428,6 +433,7 @@ export function resolveNoteTarget(
   path: string,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
+  memo?: PolicyReadMemo,
 ): ResolvedNoteTarget {
   if (!path.toLowerCase().endsWith(".md")) {
     throw new CreateNoteError("invalid_path", `note path must end in .md: ${path}`);
@@ -449,7 +455,7 @@ export function resolveNoteTarget(
   // inspectPath normalises the relative path and throws on `..` traversal;
   // an absolute path also has no place here. Translate both into a typed
   // CreateNoteError so callers get one error surface.
-  const scope = withConfigFault(() => resolveVaultScope(vault, configPath));
+  const scope = withConfigFault(() => resolveVaultScope(vault, configPath, memo));
   let inspected;
   try {
     inspected = inspectPath(path, scope, vault);
@@ -521,7 +527,7 @@ export function resolveNoteTarget(
   // exactly once, before any directory is created or byte written. The
   // refusal is composed in the binding module, never here; absent
   // declaration returns null and this whole branch is inert.
-  const refusal = withConfigFault(() => checkWriteBinding(vault, relPath, configPath));
+  const refusal = withConfigFault(() => checkWriteBinding(vault, relPath, configPath, memo));
   if (refusal !== null) {
     throw new CreateNoteError("write_binding", refusal.message);
   }
@@ -669,6 +675,7 @@ export function noteOwnerGateVerdict(
   configPath: string,
   platformDirsEnv: PlatformDirsEnv,
   subject?: WriteSubject,
+  warn?: ((path: string, field: string, message: string) => void) | undefined,
 ): NoteOwnerGateOutcome {
   const claim = frontmatter?.[NOTE_OWNER_FRONTMATTER_KEY];
   if (claim === undefined || claim === null) {
@@ -680,7 +687,7 @@ export function noteOwnerGateVerdict(
   // token's agent, never for whoever the process config names.
   const resolved = subject?.agent ?? resolveAgentNameWith(platformDirsEnv, configPath);
   const gateMode = loadIntegrityConfigSafe(vault, configPath).owner_scope_writes;
-  const { document } = loadPermissionsDocumentFor(vault, configPath);
+  const { document } = loadPermissionsDocumentFor(vault, configPath, warn ?? (() => {}));
   const verdict = refuseCrossOwnerWrite({
     frontmatterOwner: named,
     resolvedIdentity: resolved,
@@ -717,8 +724,16 @@ export function gateNoteOwnerFrontmatter(
   configPath: string,
   platformDirsEnv: PlatformDirsEnv,
   subject?: WriteSubject,
+  warn?: ((path: string, field: string, message: string) => void) | undefined,
 ): NoteOwnerGateResult {
-  const outcome = noteOwnerGateVerdict(vault, frontmatter, configPath, platformDirsEnv, subject);
+  const outcome = noteOwnerGateVerdict(
+    vault,
+    frontmatter,
+    configPath,
+    platformDirsEnv,
+    subject,
+    warn,
+  );
   if (outcome.refused) return { refused: true, reason: outcome.reason };
   if (outcome.watch) {
     logWatchedNoteOwnerWrite(
@@ -772,18 +787,26 @@ export function logWatchedNoteOwnerWrite(
  * {@link CreateNoteResult}; throws {@link CreateNoteError} on any
  * refusal.
  */
-export function createNote(vault: string, input: CreateNoteInput): CreateNoteResult {
+export function createNote(
+  vault: string,
+  input: CreateNoteInput,
+  memo?: PolicyReadMemo,
+): CreateNoteResult {
   // Before the vault guard, which may settle device-local state.
   requirePlatformDirsEnv(input?.platformDirsEnv, "createNote");
   // One operation: every store record written below (the owner-write
   // decision row, the review gate's row, the note-write event) carries the
   // create's verdict (`store/operation-scope.ts`).
   return withOperationPrivacy(createNotePrivacy(vault, input), () =>
-    createNoteInScope(vault, input),
+    createNoteInScope(vault, input, memo),
   );
 }
 
-function createNoteInScope(vault: string, input: CreateNoteInput): CreateNoteResult {
+function createNoteInScope(
+  vault: string,
+  input: CreateNoteInput,
+  memo?: PolicyReadMemo,
+): CreateNoteResult {
   // Vault-identity write guard (context-integrity-gates, Unit J). This
   // backs `brain_create_note`, `brain_append_note`, and
   // `brain_update_note` - the headline note writers.
@@ -795,6 +818,7 @@ function createNoteInScope(vault: string, input: CreateNoteInput): CreateNoteRes
     input.path,
     input.platformDirsEnv,
     input.configPath,
+    memo,
   );
   const callerFrontmatter = input.frontmatter ?? {};
   // The owner-write gate runs BEFORE the body resolves, before validation,
@@ -811,6 +835,7 @@ function createNoteInScope(vault: string, input: CreateNoteInput): CreateNoteRes
     input.configPath,
     input.platformDirsEnv,
     input.subject,
+    input.warn,
   );
   if (ownerGate.refused) {
     throw new CreateNoteError(
@@ -886,7 +911,7 @@ function createNoteInScope(vault: string, input: CreateNoteInput): CreateNoteRes
     },
     // The no-subject fallback (unused while a subject always arrives, and
     // honest if that ever changes) resolves through this caller's config.
-    { target: relPath, configPath: input.configPath },
+    { target: relPath, configPath: input.configPath, warn: input.warn },
   );
   // Below local reach the staging's reach check runs before the row (change
   // `lane-reach-residuals`, a refusal before the first durable step).

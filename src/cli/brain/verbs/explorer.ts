@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { existsSync } from "node:fs";
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
@@ -136,6 +137,7 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
     server = buildLiveServer(vault, port, {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
+      warn: permissionWarningSinkFor(vault, config),
       configPath: config ?? defaultConfigPath(),
       doctorPass: (target, options) =>
         runDoctor(

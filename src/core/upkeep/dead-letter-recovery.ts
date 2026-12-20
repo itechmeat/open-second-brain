@@ -706,6 +706,8 @@ export interface ApplyRecoveryOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** Platform directories of the host, forwarded to the re-run commit. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
 }
 
 /**
@@ -765,6 +767,7 @@ export function applyRecovery(
       configPath: opts.configPath,
       env: opts.env,
       platformDirsEnv: opts.platformDirsEnv,
+      warn: opts.warn,
     },
     configPath,
   );

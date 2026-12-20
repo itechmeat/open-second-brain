@@ -38,7 +38,7 @@
 import { parseFlags } from "../argparse.ts";
 import { ok } from "../output.ts";
 import { readSingleLine } from "../brain/helpers.ts";
-import type { LaneConsentVerdict } from "../../core/brain/policy/signals/consent.ts";
+import type { LaneConsentVerdict } from "../../core/brain/policy/index.ts";
 import { defaultConfigPath, discoverConfig, resolveVault } from "../../core/config.ts";
 import { defaultRegistry } from "../../core/install/registry.ts";
 import { VAULT_NOT_CONFIGURED_REASON, buildInstallEnv } from "../../core/install/env.ts";

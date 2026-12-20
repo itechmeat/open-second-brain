@@ -1,4 +1,5 @@
 import { defaultConfigPath, resolveAgentName } from "../../../core/config.ts";
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { captureSessionLifecycleEvent } from "../../../core/brain/session-lifecycle.ts";
 import { readHookInput } from "../../../../hooks/lib/stdin.ts";
 import { fail, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
@@ -25,6 +26,7 @@ export async function cmdBrainSessionHook(argv: string[]): Promise<number> {
     const agent = typeof flags["agent"] === "string" ? flags["agent"] : resolveAgentName(config);
     const result = await captureSessionLifecycleEvent(vault, payload, {
       platformDirsEnv: processDirsEnv(),
+      warn: permissionWarningSinkFor(vault, config),
       protectToOwner: restrictToOwner,
       agent,
       configPath: config,

@@ -275,6 +275,8 @@ export interface WriteSignalOptions {
    * path, and must not re-enter the gate it feeds.
    */
   readonly subject?: WriteSubject;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
 }
 
 /**
@@ -502,7 +504,7 @@ function writeJudgedSignal(
       REVIEW_LANE.signals,
       options.platformDirsEnv,
       options.subject ?? { agent: resolvedInput.agent, via: "config" },
-      { target: `${BRAIN_INBOX_REL}/${prefix}-${sanitised.slug}.md` },
+      { target: `${BRAIN_INBOX_REL}/${prefix}-${sanitised.slug}.md`, warn: options.warn },
     );
     gateStaged = disposition.verdict === "stage";
   }
@@ -655,7 +657,7 @@ function writeVaultlessSignal(
     REVIEW_LANE.signals,
     options.platformDirsEnv,
     options.subject ?? { agent: resolvedInput.agent, via: "config" },
-    { target: `${BRAIN_INBOX_REL}/${prefix}-${sanitised.slug}.md` },
+    { target: `${BRAIN_INBOX_REL}/${prefix}-${sanitised.slug}.md`, warn: options.warn },
   );
   const staged = disposition.verdict === "stage";
   const { id, path } = timeStageSync(ROUTE_STAGE.documentWrite, () =>

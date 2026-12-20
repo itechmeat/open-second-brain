@@ -140,7 +140,7 @@ test("restore --apply refuses a frozen vault, then restores the page when health
   await seedDrift();
   const path = join(vault, "Brain", "preferences", "pref-spaces.md");
   const before = readFileSync(path, "utf8");
-  freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+  freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
   const frozen = await runCli([
     "brain",
     "tiers",

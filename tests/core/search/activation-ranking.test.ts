@@ -167,7 +167,7 @@ describe("access recording at the orchestrator edge", () => {
     await seed();
     const config = makeConfig({ vault, dbPath, maxHops: 0, mmrLambda: 1 });
     const plain = await search(config, { query: QUERY, backgroundBuild: hostReindexStartInput() });
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     const frozen = await search(config, {
       query: QUERY,
       recordAccess: true,

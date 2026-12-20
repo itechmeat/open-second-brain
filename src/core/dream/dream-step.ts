@@ -46,7 +46,7 @@ import { withDreamPassLock } from "./owner/owner.ts";
 import { vaultRelative } from "../brain/paths.ts";
 import { requireHealEnrichment, type DreamHealEnrichment } from "./dream-types.ts";
 import type { ProgressSink } from "../brain/progress.ts";
-import type { Safeguard } from "../brain/policy/safeguard.ts";
+import type { Safeguard } from "../brain/policy/index.ts";
 
 /** The units of dream work that are provably runnable on their own. */
 export const DREAM_STEP = Object.freeze({

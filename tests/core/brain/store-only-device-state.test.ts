@@ -148,7 +148,7 @@ describe("switched machine", () => {
 
     const frozen = freezeVault(env.vault, {
       agent: "agent",
-      deviceId: "test-device",
+      deviceProvider: () => "test-device",
       reason: "maintenance",
     });
     expect(frozen.path.startsWith(localRoot(env))).toBe(true);

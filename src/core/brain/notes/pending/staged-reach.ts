@@ -12,7 +12,7 @@
  */
 
 import { assertCreateMatchAtReach } from "../../../store/lane-reach-guard.ts";
-import type { ReviewLane } from "../../policy/write-gate.ts";
+import type { ReviewLane } from "../../policy/index.ts";
 
 /** The reads of the queue the guard needs, owned by `pending-lanes.ts`. */
 export interface StagedEntryReads {

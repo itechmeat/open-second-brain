@@ -191,3 +191,15 @@ describe("the write lanes", () => {
     expect(Object.values(WRITE_LANE).toSorted()).toEqual(["audit", "content"]);
   });
 });
+
+describe("the direct reader is fresh on every call", () => {
+  test("a marker written, rewritten and removed between calls is read again each time", () => {
+    expect(readFreezeMarker(vault)).toBeNull();
+    writeMarker("first");
+    expect(readFreezeMarker(vault)?.reason).toBe("first");
+    writeMarker("second");
+    expect(readFreezeMarker(vault)?.reason).toBe("second");
+    rmSync(frozenMarkerPath(vault));
+    expect(readFreezeMarker(vault)).toBeNull();
+  });
+});

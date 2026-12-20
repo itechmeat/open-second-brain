@@ -1,3 +1,4 @@
+import { contextVault } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Brain general atomic batch write surface: `brain_write_batch`.
@@ -16,6 +17,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * brain_append_note tools.
  */
 
+import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import { resolveAgentName } from "../../core/config.ts";
@@ -264,6 +266,7 @@ async function toolBrainWriteBatch(
   // update and append ops.
   const baseOpts = {
     platformDirsEnv: processDirsEnv(),
+    warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
     readable: readableAtContextReach(ctx),
     origin: contextRecordOrigin(ctx),
     configPath: ctx.configPath ?? defaultConfigPath(),

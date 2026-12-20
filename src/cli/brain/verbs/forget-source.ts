@@ -12,6 +12,7 @@
  * that could not remove an entry names it in both outputs and exits 1.
  */
 
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { deleteBySource } from "../../../core/sources/source-cleanup.ts";
 import { CountGuardError, assertExpectedCount } from "../../../core/brain/count-guard.ts";
@@ -66,6 +67,7 @@ export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
         includeOriginals,
         now,
         platformDirsEnv: processDirsEnv(),
+        warn: permissionWarningSinkFor(vault),
       },
     );
     assertExpectedCount({
@@ -85,7 +87,13 @@ export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
           sourceFile,
           // One recovery point for the cleanup and every removal inside it.
           { snapshotGate: defaultConfigSnapshotGate(), storeUnreachable },
-          { confirm: true, includeOriginals, now, platformDirsEnv: processDirsEnv() },
+          {
+            confirm: true,
+            includeOriginals,
+            now,
+            platformDirsEnv: processDirsEnv(),
+            warn: permissionWarningSinkFor(vault),
+          },
         )
       : preview;
 

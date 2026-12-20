@@ -27,7 +27,7 @@ import {
   resolveSafeguardTimeoutMs,
   type Operation,
   type Safeguard,
-} from "../../core/brain/policy/safeguard.ts";
+} from "../../core/brain/policy/index.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 
 /**

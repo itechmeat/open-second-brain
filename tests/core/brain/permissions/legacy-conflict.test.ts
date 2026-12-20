@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { legacyPermissionsConflict } from "../../../../src/core/brain/policy/permissions/legacy-conflict.ts";
 import { PERMISSIONS_DOCUMENT_REL } from "../../../../src/core/brain/policy/permissions/document.ts";
 import { tempDirs } from "../../../helpers/temp-dir.ts";
+import { createPermissionWarningWriter } from "../../../../src/core/runtime/permission-warnings.ts";
 
 const mkTemp = tempDirs();
 
@@ -37,33 +38,57 @@ function vaultWith(text: string | null): string {
 
 describe("legacyPermissionsConflict", () => {
   test("no legacy file is no conflict", () => {
-    expect(legacyPermissionsConflict(vaultWith(null), null)).toBe(false);
+    expect(legacyPermissionsConflict(vaultWith(null), null, createPermissionWarningWriter())).toBe(
+      false,
+    );
   });
 
   test("a legacy file that denies nothing is no conflict", () => {
-    expect(legacyPermissionsConflict(vaultWith(ALLOW_ALL), null)).toBe(false);
+    expect(
+      legacyPermissionsConflict(vaultWith(ALLOW_ALL), null, createPermissionWarningWriter()),
+    ).toBe(false);
   });
 
   test("deny rules with no stored document conflict", () => {
-    expect(legacyPermissionsConflict(vaultWith(DENY_ALL), null)).toBe(true);
+    expect(
+      legacyPermissionsConflict(vaultWith(DENY_ALL), null, createPermissionWarningWriter()),
+    ).toBe(true);
   });
 
   test("deny rules the stored document holds the same way do not conflict, layout aside", () => {
-    expect(legacyPermissionsConflict(vaultWith(DENY_ALL), DENY_ALL)).toBe(false);
-    expect(legacyPermissionsConflict(vaultWith(DENY_ALL), DENY_ALL_REORDERED)).toBe(false);
+    expect(
+      legacyPermissionsConflict(vaultWith(DENY_ALL), DENY_ALL, createPermissionWarningWriter()),
+    ).toBe(false);
+    expect(
+      legacyPermissionsConflict(
+        vaultWith(DENY_ALL),
+        DENY_ALL_REORDERED,
+        createPermissionWarningWriter(),
+      ),
+    ).toBe(false);
   });
 
   test("deny rules the stored document does not hold conflict", () => {
-    expect(legacyPermissionsConflict(vaultWith(DENY_ALL), ALLOW_ALL)).toBe(true);
+    expect(
+      legacyPermissionsConflict(vaultWith(DENY_ALL), ALLOW_ALL, createPermissionWarningWriter()),
+    ).toBe(true);
   });
 
   test("a stored document that cannot be parsed conflicts with deny rules", () => {
-    expect(legacyPermissionsConflict(vaultWith(DENY_ALL), MALFORMED)).toBe(true);
+    expect(
+      legacyPermissionsConflict(vaultWith(DENY_ALL), MALFORMED, createPermissionWarningWriter()),
+    ).toBe(true);
   });
 
   test("a malformed legacy file conflicts unless the stored text is its exact text", () => {
-    expect(legacyPermissionsConflict(vaultWith(MALFORMED), null)).toBe(true);
-    expect(legacyPermissionsConflict(vaultWith(MALFORMED), ALLOW_ALL)).toBe(true);
-    expect(legacyPermissionsConflict(vaultWith(MALFORMED), MALFORMED)).toBe(false);
+    expect(
+      legacyPermissionsConflict(vaultWith(MALFORMED), null, createPermissionWarningWriter()),
+    ).toBe(true);
+    expect(
+      legacyPermissionsConflict(vaultWith(MALFORMED), ALLOW_ALL, createPermissionWarningWriter()),
+    ).toBe(true);
+    expect(
+      legacyPermissionsConflict(vaultWith(MALFORMED), MALFORMED, createPermissionWarningWriter()),
+    ).toBe(false);
   });
 });

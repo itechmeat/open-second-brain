@@ -7,9 +7,14 @@
 {"rule":"C2","file":"src/core/dream/trigger/record.ts","count":4}
 {"rule":"C2","file":"src/core/dream/trigger/status.ts","count":1}
 {"rule":"C3","file":"src/core/dream/queue/agent-check.ts","external":"node:child_process"}
+{"rule":"D1","file":"src/core/dream/dream-plan-topics.ts","target":"src/core/brain/policy/config-exports.ts"}
+{"rule":"D1","file":"src/core/dream/dream-stage.ts","target":"src/core/brain/policy/config-exports.ts"}
+{"rule":"D1","file":"src/core/dream/dream.ts","target":"src/core/brain/policy/config-exports.ts"}
+{"rule":"D1","file":"src/core/dream/owner/status.ts","target":"src/core/brain/policy/load.ts"}
 {"rule":"D1","file":"src/core/dream/queue/agent-executor.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/dream/queue/decision-executor.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/dream/queue/status-view.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/dream/salience-gate.ts","target":"src/core/brain/policy/field-checks.ts"}
 {"rule":"D1","file":"src/core/dream/trigger/outcome.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"L1","file":"src/core/dream/trigger/check.ts","count":1}
 {"rule":"L1","file":"src/core/dream/trigger/record.ts","count":2}

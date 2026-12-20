@@ -17,14 +17,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { forgetDreamOwnerCheck } from "../../core/dream/trigger/forget.ts";
-import {
-  BrainSettingError,
-  getBrainSetting,
-  listBrainSettings,
-  setBrainSetting,
-  unsetBrainSetting,
-} from "../../core/brain/policy/settings-write.ts";
-import { resolveSettingName } from "../../core/brain/policy/settings-names.ts";
+import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { BOARD_SETTINGS } from "../../core/board/constants.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
@@ -43,9 +36,12 @@ import { BOARD_LOCAL_REACH_ONLY } from "./board-tools.ts";
 const BOARD_SETTING_KEYS: ReadonlySet<string> = new Set(BOARD_SETTINGS.map((s) => s.key));
 
 /** Whether `name`, resolved as the settings resolve it (spaces, the `brain.` prefix), is a board key. */
-function namesBoardSetting(name: string): boolean {
+function namesBoardSetting(
+  resolve: (raw: string) => { readonly key: string },
+  name: string,
+): boolean {
   try {
-    return BOARD_SETTING_KEYS.has(resolveSettingName(name).key);
+    return BOARD_SETTING_KEYS.has(resolve(name).key);
   } catch {
     // A name that resolves to no setting is refused by the write itself.
     return false;
@@ -55,7 +51,7 @@ function namesBoardSetting(name: string): boolean {
 const ACTIONS = ["get", "list", "set", "unset"] as const;
 type SettingsAction = (typeof ACTIONS)[number];
 
-function refusal(err: BrainSettingError): MCPError {
+function refusal(err: Error & { readonly code: string; readonly configKey?: string }): MCPError {
   return new MCPError(INVALID_PARAMS, `brain_settings: ${err.message}`, {
     code: err.code,
     ...(err.configKey !== undefined ? { config_key: err.configKey } : {}),
@@ -77,49 +73,57 @@ async function toolBrainSettings(
   if (action === "set" && !("value" in args)) {
     throw new MCPError(INVALID_PARAMS, "brain_settings: action=set needs value");
   }
-  // A caller below local reach cannot change the board (lead ruling 9 on the
-  // review of the WP8 fixes): the board's local-reach line, before anything
-  // is written; get and list are unchanged, the keys hold no board content.
-  if (
-    (action === "set" || action === "unset") &&
-    contextReach(ctx) !== TRANSPORT_REACH.local &&
-    namesBoardSetting(name!)
-  ) {
-    throw new MCPError(INVALID_PARAMS, BOARD_LOCAL_REACH_ONLY);
-  }
-  const read = {
-    vault: contextVault(ctx),
-    configPath: ctx.configPath ?? defaultConfigPath(),
-  };
+  const { openPolicy } = await import("../../core/brain/policy/index.ts");
+  const vault = contextVault(ctx);
+  const configPath = ctx.configPath ?? defaultConfigPath();
+  const policy = openPolicy({
+    vault,
+    configPath,
+    warn: permissionWarningSinkFor(vault, configPath),
+  });
   try {
-    switch (action) {
-      case "list":
-        return { ...listBrainSettings(read) };
-      case "get":
-        return { ...getBrainSetting(read, name!) };
-      case "set":
-      case "unset": {
-        const write = {
-          ...read,
-          authority: "agent" as const,
-          // The agent the transport minted for this request (a per-agent
-          // token), so the audit trail tells callers apart; the config's
-          // agent on stdio.
-          agent: ctx.requestIdentity?.agent ?? resolveAgentName(ctx.configPath ?? undefined),
-          forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(ctx.configPath ?? undefined),
-        };
-        const result =
-          action === "set"
-            ? setBrainSetting(write, name!, args["value"])
-            : unsetBrainSetting(write, name!);
-        return { ...result };
-      }
+    const settings = await policy.settings();
+    // A caller below local reach cannot change the board (lead ruling 9 on the
+    // review of the WP8 fixes): the board's local-reach line, before anything
+    // is written; get and list are unchanged, the keys hold no board content.
+    if (
+      (action === "set" || action === "unset") &&
+      contextReach(ctx) !== TRANSPORT_REACH.local &&
+      namesBoardSetting((raw) => settings.resolveSettingName(raw), name!)
+    ) {
+      throw new MCPError(INVALID_PARAMS, BOARD_LOCAL_REACH_ONLY);
     }
-  } catch (err) {
-    // A store write failure is classified by the server (`store_write_failed`
-    // with its reason and remedy); a refusal of the setting itself is here.
-    if (err instanceof BrainSettingError) throw refusal(err);
-    throw err;
+    try {
+      switch (action) {
+        case "list":
+          return { ...settings.listBrainSettings() };
+        case "get":
+          return { ...settings.getBrainSetting(name!) };
+        case "set":
+        case "unset": {
+          const write = {
+            authority: "agent" as const,
+            // The agent the transport minted for this request (a per-agent
+            // token), so the audit trail tells callers apart; the config's
+            // agent on stdio.
+            agent: ctx.requestIdentity?.agent ?? resolveAgentName(ctx.configPath ?? undefined),
+            forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(ctx.configPath ?? undefined),
+          };
+          const result =
+            action === "set"
+              ? settings.setBrainSetting(write, name!, args["value"])
+              : settings.unsetBrainSetting(write, name!);
+          return { ...result };
+        }
+      }
+    } catch (err) {
+      // A store write failure is classified by the server (`store_write_failed`
+      // with its reason and remedy); a refusal of the setting itself is here.
+      if (err instanceof settings.BrainSettingError) throw refusal(err);
+      throw err;
+    }
+  } finally {
+    policy.close();
   }
 }
 

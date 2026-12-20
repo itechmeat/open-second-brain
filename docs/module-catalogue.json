@@ -125,7 +125,7 @@
       "units": ["core/brain/policy"],
       "groups": [],
       "hypothesis": false,
-      "allow": ["core/fs", "core/integrity", "core/paths", "core/store-engine", "core/text"]
+      "allow": ["core/fs", "core/integrity", "core/paths", "core/text"]
     },
     {
       "name": "core/brain/secrets",
@@ -714,13 +714,12 @@
         "core/brain/host-memory-*.ts"
       ],
       "hypothesis": true,
-      "allow": ["core/paths"],
+      "allow": ["core/brain/policy", "core/paths"],
       "intended": [
         "core/audit",
         "core/board",
         "core/brain/link-graph",
         "core/brain/notes",
-        "core/brain/policy",
         "core/claims",
         "core/delivery",
         "core/dream",

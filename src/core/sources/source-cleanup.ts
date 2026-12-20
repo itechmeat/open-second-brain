@@ -233,6 +233,8 @@ export interface SourceCleanupPlan {
 export interface DeleteBySourceOptions {
   /** Platform directories of the host, for the review-disposition read. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /** Required true to actually delete; absent/false = dry run. */
   readonly confirm?: boolean;
   /** Also remove the original source file(s) outside `Brain/`. */
@@ -891,6 +893,7 @@ export function deleteBySource(
     refuseDocumentDeny(vault, REVIEW_LANE.ingest, opts.platformDirsEnv, opts.subject, {
       target: canonical,
       ...(opts.now !== undefined ? { now: opts.now } : {}),
+      warn: opts.warn,
     });
   }
 

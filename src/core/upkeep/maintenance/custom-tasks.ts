@@ -41,7 +41,7 @@ import {
 } from "../../config.ts";
 import { isSecretKeyName, redactRawOutput } from "../../redactor.ts";
 import { shellArgv } from "../../reliability/command-bridge.ts";
-import { SafeguardAbortError, SafeguardTimeoutError } from "../../brain/policy/safeguard.ts";
+import { SafeguardAbortError, SafeguardTimeoutError } from "../../brain/policy/index.ts";
 import { LANE_ERROR_MAX_BYTES, MAINTENANCE_LEASE_TTL_MS, type MaintenanceTask } from "./lane.ts";
 import {
   CUSTOM_TASK_NAME_PATTERN,

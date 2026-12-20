@@ -201,7 +201,7 @@ test("brain_tiers cannot write into a frozen vault (t_sec_tiers_freeze)", async 
   // surface is still a write surface.
   freezeVault(vault, {
     agent: "tester",
-    deviceId: "test-device",
+    deviceProvider: () => "test-device",
     now: new Date("2026-06-05T10:00:00Z"),
   });
   resetFreezeMarkerCache();

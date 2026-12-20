@@ -11,6 +11,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
  * no-op.
  */
 
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import {
@@ -59,6 +60,7 @@ export async function cmdBrainInboxDrain(argv: string[]): Promise<number> {
   const agent = resolveBrainAgent(flags, config);
   const report = drainInbox(vault, defaultConfigSnapshotGate(), {
     platformDirsEnv: processDirsEnv(),
+    warn: permissionWarningSinkFor(vault, config),
     apply: flags["apply"] === true,
     agent,
     now: new Date(),

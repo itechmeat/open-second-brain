@@ -18,6 +18,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
  * text, exactly as `okf-export` and `bank-export` scan them.
  */
 
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import {
   installKnowledgePack,
@@ -196,6 +197,7 @@ function installPack(argv: string[]): number {
     readKnowledgePack(dir),
     {
       platformDirsEnv: processDirsEnv(),
+      warn: permissionWarningSinkFor(vault, config),
       agent: resolveBrainAgent(flags, config),
     },
     defaultConfigPath(),

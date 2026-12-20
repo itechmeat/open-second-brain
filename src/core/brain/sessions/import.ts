@@ -115,6 +115,8 @@ export interface ImportSessionOptions {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** Platform directories of the host, for the capture boundary and host reads. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /** Force a specific adapter, bypassing autodetect. */
   readonly format?: SessionAdapterId;
   /** ISO timestamp — process only turns at or after this. */
@@ -526,7 +528,7 @@ export async function importSession(
             : {}),
           ...(opts.rawCodec === true ? { rawCodec: true } : {}),
         },
-        { platformDirsEnv: opts.platformDirsEnv },
+        { platformDirsEnv: opts.platformDirsEnv, warn: opts.warn },
       );
       // A session-replayed signal is prompt-derived material by
       // definition - it is a turn of an agent conversation - so the
@@ -714,6 +716,7 @@ export async function importSession(
         {
           host: FACT_ROUTE_HOST,
           platformDirsEnv: opts.platformDirsEnv,
+          warn: opts.warn,
           facts: extractFacts(turn.text),
           agent: agentLabelForTurn(turn, opts.agent),
           now,

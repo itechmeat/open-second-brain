@@ -74,7 +74,7 @@ export interface DetectCommunitiesOptions {
    * Cooperative deadline (t_06784b8d): checkpointed at entry and once
    * per propagation sweep.
    */
-  readonly safeguard?: import("../policy/safeguard.ts").Safeguard;
+  readonly safeguard?: import("../policy/index.ts").Safeguard;
   /**
    * Live progress observer (nothing-runs-unwatched, U1). Emitted at the
    * same boundaries the deadline is checked at; absence means nobody

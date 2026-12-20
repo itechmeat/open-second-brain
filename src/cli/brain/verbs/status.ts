@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import {
   buildOperatorSnapshot,
@@ -29,6 +30,7 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
   try {
     snapshot = await buildOperatorSnapshot(vault, {
       platformDirsEnv: processDirsEnv(),
+      warn: permissionWarningSinkFor(vault, config),
       protectToOwner: restrictToOwner,
       configPath: config,
       doctorPass: (target, options) =>

@@ -327,23 +327,16 @@ function isMapping(value: YamlValue | undefined): value is YamlMapping {
 }
 
 /**
- * Loader diagnostics write once per UNIQUE warning, not once per consult:
- * the resolver runs on every gate check, and a permission write consults
- * the document it just loaded, so the same warning repeated per write
- * reads like a fresh defect - while a document with several distinct
- * findings still reports each of them. A reset hook keeps it testable.
+ * The warning sink a caller supplies to the permissions reader: every
+ * document warning is reported once to this function, never to process
+ * memory or a stream of this module. `src/core/runtime/permission-warnings.ts`
+ * holds the deduplicating host writer; a caller that keeps no memory passes
+ * its own sink.
  */
-const warned = new Set<string>();
+export type PermissionWarningSink = (path: string, field: string, message: string) => void;
 
-export function resetPermissionWarnings(): void {
-  warned.clear();
-}
-
-function warn(path: string, field: string, message: string): void {
-  const key = `${path}\u0000${field}\u0000${message}`;
-  if (warned.has(key)) return;
-  warned.add(key);
-  process.stderr.write(`warning: ${path}: ${field}: ${message}\n`);
+function warn(sink: PermissionWarningSink, path: string, field: string, message: string): void {
+  sink(path, field, message);
 }
 
 function isVerdict(value: YamlValue): value is PermissionVerdict {
@@ -523,9 +516,12 @@ function documentPath(vault: string): string {
  * ABSENT: `{ document: null }` and every consumer proceeds as today.
  * PRESENT: the file is parsed and validated strictly; anything it cannot
  * honour raises {@link PermissionsDocumentError} naming the file and the
- * field, and UNKNOWN keys warn on stderr while the document still loads.
+ * field, and UNKNOWN keys go to the caller's warning sink while the document still loads.
  */
-export function loadPermissionsDocument(vault: string): {
+export function loadPermissionsDocument(
+  vault: string,
+  warnSink: PermissionWarningSink,
+): {
   document: PermissionsDocument | null;
   path: string;
 } {
@@ -539,7 +535,7 @@ export function loadPermissionsDocument(vault: string): {
       `${path}: could not be read: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
-  return { document: parsePermissionsDocumentText(text, path), path };
+  return { document: parsePermissionsDocumentText(text, path, warnSink), path };
 }
 
 /**
@@ -548,7 +544,11 @@ export function loadPermissionsDocument(vault: string): {
  * refusal and warning (the file, or the shared setting a store-only
  * machine reads it from).
  */
-export function parsePermissionsDocumentText(text: string, path: string): PermissionsDocument {
+export function parsePermissionsDocumentText(
+  text: string,
+  path: string,
+  warnSink: PermissionWarningSink,
+): PermissionsDocument {
   let raw: YamlMapping;
   try {
     raw = parseDocumentYaml(text);
@@ -599,13 +599,14 @@ export function parsePermissionsDocumentText(text: string, path: string): Permis
   // Warnings are emitted only once the document is known loadable, so a
   // refusing file never drowns its error in forward-compat noise.
   for (const field of warnings) {
-    warn(path, field, "unknown field ignored (forward-compat)");
+    warn(warnSink, path, field, "unknown field ignored (forward-compat)");
   }
   for (const [index, entry] of entries.entries()) {
     if (entry.target === undefined) continue;
     const canonical = canonicalPermissionTarget(entry.target);
     if (canonical !== entry.target) {
       warn(
+        warnSink,
         path,
         `entries[${index}].target`,
         `non-canonical target ${JSON.stringify(entry.target)}; it matches as ${JSON.stringify(canonical)}`,
@@ -619,6 +620,7 @@ export function parsePermissionsDocumentText(text: string, path: string): Permis
     // semantics alone.
     if (canonical.split("/").includes("..")) {
       warn(
+        warnSink,
         path,
         `entries[${index}].target`,
         `target ${JSON.stringify(entry.target)} still contains a '..' segment; ` +

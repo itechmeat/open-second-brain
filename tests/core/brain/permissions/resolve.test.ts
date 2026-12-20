@@ -20,6 +20,7 @@ import {
   type PermissionVerdict,
   type PermissionsDocument,
 } from "../../../../src/core/brain/policy/permissions/document.ts";
+import { createPermissionWarningWriter } from "../../../../src/core/runtime/permission-warnings.ts";
 import {
   resolvePermission,
   type PermissionSubject,
@@ -236,7 +237,7 @@ describe("resolvePermission", () => {
       "version: 1\ndefault_action: deny\n",
       "utf8",
     );
-    const { document } = loadPermissionsDocument(vault);
+    const { document } = loadPermissionsDocument(vault, createPermissionWarningWriter());
     expect(document).not.toBeNull();
     const decision = resolvePermission(document!, SUBJECT, "ingest", "sources/x.md");
     expect(decision.verdict).toBe("deny");

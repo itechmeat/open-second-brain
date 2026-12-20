@@ -79,7 +79,11 @@ function refusals(): ReadonlyArray<Record<string, unknown>> {
 
 describe("a write tool called on a frozen vault", () => {
   test("comes back as a structured refusal naming the freeze and the way out", async () => {
-    freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "migrating" });
+    freezeVault(vault, {
+      agent: "@operator",
+      deviceProvider: () => "test-device",
+      reason: "migrating",
+    });
     const response = await createNote("notes/frozen.md");
     const error = (response as { error?: { message: string; data?: unknown } }).error;
     expect(error).toBeDefined();
@@ -96,7 +100,11 @@ describe("a write tool called on a frozen vault", () => {
   });
 
   test("appends exactly one write-refused event naming the tool and the caller", async () => {
-    freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "migrating" });
+    freezeVault(vault, {
+      agent: "@operator",
+      deviceProvider: () => "test-device",
+      reason: "migrating",
+    });
     await createNote("notes/frozen.md");
     const recorded = refusals();
     expect(recorded).toHaveLength(1);
@@ -106,14 +114,22 @@ describe("a write tool called on a frozen vault", () => {
   });
 
   test("records one event per refused call, so a retry loop is visible", async () => {
-    freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "migrating" });
+    freezeVault(vault, {
+      agent: "@operator",
+      deviceProvider: () => "test-device",
+      reason: "migrating",
+    });
     await createNote("notes/a.md");
     await createNote("notes/b.md");
     expect(refusals()).toHaveLength(2);
   });
 
   test("goes back to writing once the freeze is lifted", async () => {
-    freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "migrating" });
+    freezeVault(vault, {
+      agent: "@operator",
+      deviceProvider: () => "test-device",
+      reason: "migrating",
+    });
     await createNote("notes/frozen.md");
     unfreezeVault(vault, { agent: "@operator" });
 
@@ -222,7 +238,11 @@ describe("brain_status", () => {
     const open = await status();
     expect(open["frozen"]).toBeNull();
 
-    freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "migrating" });
+    freezeVault(vault, {
+      agent: "@operator",
+      deviceProvider: () => "test-device",
+      reason: "migrating",
+    });
     const marker = (await status())["frozen"] as Record<string, unknown>;
     expect(marker["by"]).toBe("@operator");
     expect(marker["reason"]).toBe("migrating");

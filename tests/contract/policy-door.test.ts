@@ -1,0 +1,283 @@
+/**
+ * The door of `core/brain/policy`: the exact value and type names
+ * `src/core/brain/policy/index.ts` exports, the file each name is
+ * forwarded from, the whole-statement form of its type exports, its
+ * handle groups and a private name it keeps out, checked by compiling a
+ * synthetic consumer in a temporary directory.
+ */
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import ts from "typescript";
+
+import { openPolicy } from "../../src/core/brain/policy/index.ts";
+import { tempDirs } from "../helpers/temp-dir.ts";
+
+setDefaultTimeout(60_000);
+
+const mkTemp = tempDirs();
+
+const REPO = resolve(import.meta.dir, "..", "..");
+const TSCONFIG = join(REPO, "tsconfig.json");
+const DOOR = join(REPO, "src", "core", "brain", "policy", "index.ts");
+
+interface Forwarded {
+  readonly values: ReadonlyArray<string>;
+  readonly types: ReadonlyArray<string>;
+}
+
+/** The inventory of the design section "Door", widened by the three types its consumers need. */
+const INVENTORY: Readonly<Record<string, Forwarded>> = {
+  "./open.ts": { values: ["openPolicy"], types: ["PolicyContext", "PolicyHandle"] },
+  "./safeguard.ts": {
+    values: [
+      "OPERATION",
+      "SAFEGUARD_DEFAULT_TIMEOUT_SECONDS",
+      "SafeguardAbortError",
+      "SafeguardTimeoutError",
+      "createSafeguard",
+      "resolveSafeguardTimeoutMs",
+    ],
+    types: ["Operation", "Safeguard"],
+  },
+  "./protect-targets.ts": {
+    values: ["PROTECT_TARGETS", "isProtectTarget"],
+    types: ["ProtectTarget"],
+  },
+  "./permissions/document.ts": {
+    values: [],
+    types: ["PermissionAction", "PermissionsDocument"],
+  },
+  "./permissions/ledger.ts": {
+    values: [],
+    types: ["DecisionLedgerFilter", "DecisionLedgerRow"],
+  },
+  "./settings-write.ts": {
+    values: [],
+    types: ["BrainSettingView", "BrainSettingWrite"],
+  },
+  "./protect.ts": { values: [], types: ["ProtectCompute", "UnprotectResult"] },
+  "./signals/consent.ts": { values: [], types: ["LaneConsentVerdict"] },
+  "./vault-scope/defaults.ts": { values: [], types: ["VaultPathRule", "VaultScopeRules"] },
+  "./write-gate.ts": { values: [], types: ["ReviewLane"] },
+  "./permissions/resolve.ts": { values: [], types: ["PermissionSubject"] },
+  "./signals/naming.ts": { values: [], types: ["DoctorIssueNaming"] },
+  "./embedding-sunset.ts": { values: [], types: ["EmbeddingSunsetDeclaration"] },
+};
+
+const VALUE_COUNT = 9;
+const TYPE_COUNT = 20;
+
+const PRIVATE_NAME = "resetPermissionWarnings";
+
+const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
+const expectedValues = sorted(Object.values(INVENTORY).flatMap((f) => f.values));
+const expectedTypes = sorted(Object.values(INVENTORY).flatMap((f) => f.types));
+
+const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
+  settings: [
+    "BrainSettingError",
+    "brainSettingsFromStore",
+    "getBrainSetting",
+    "listBrainSettings",
+    "loadBrainConfigDetailed",
+    "parseSettingValue",
+    "resolveSettingName",
+    "setBrainSetting",
+    "unsetBrainSetting",
+  ],
+  permissions: ["PermissionsDocumentError", "loadPermissionsDocumentFor", "resolvePermission"],
+  ledger: ["appendDecisionLedger", "queryDecisionLedger"],
+  freeze: ["assertVaultNotFrozen", "freezeVault", "readFreezeMarker", "unfreezeVault"],
+  protection: [
+    "BrainProtectError",
+    "applyProtect",
+    "computeProtect",
+    "computeUnprotect",
+    "printSnippet",
+    "unprotect",
+  ],
+  scope: ["inspectPath", "resolveVaultScope", "walkVaultScope"],
+  binding: ["resolveWriteBinding", "writeBindingAdmits"],
+};
+
+interface DoorStatements extends Forwarded {
+  readonly origin: ReadonlyMap<string, string>;
+}
+
+function doorStatements(path: string): DoorStatements {
+  const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
+  const values: string[] = [];
+  const types: string[] = [];
+  const origin = new Map<string, string>();
+  for (const statement of source.statements) {
+    if (
+      !ts.isExportDeclaration(statement) ||
+      statement.exportClause === undefined ||
+      !ts.isNamedExports(statement.exportClause) ||
+      statement.moduleSpecifier === undefined ||
+      !ts.isStringLiteral(statement.moduleSpecifier)
+    ) {
+      throw new Error(`${path}: a door holds only named re-exports`);
+    }
+    for (const element of statement.exportClause.elements) {
+      if (element.isTypeOnly)
+        throw new Error(`${path}: inline type modifier on ${element.name.text}`);
+      (statement.isTypeOnly ? types : values).push(element.name.text);
+      origin.set(element.name.text, statement.moduleSpecifier.text);
+    }
+  }
+  return { values, types, origin };
+}
+
+function compilerOptions(): ts.CompilerOptions {
+  const config = ts.readConfigFile(TSCONFIG, ts.sys.readFile);
+  return ts.parseJsonConfigFileContent(config.config, ts.sys, REPO, undefined, TSCONFIG).options;
+}
+
+const MISSING_EXPORT = [2305, 2724];
+const doorSpecifier = JSON.stringify(DOOR);
+
+const COMPILE_CASES = [
+  {
+    name: "door-neighbour",
+    source: `import { openPolicy, createSafeguard } from ${doorSpecifier};
+import type { PolicyContext, PermissionSubject, ProtectTarget } from ${doorSpecifier};
+export const use = (c: PolicyContext, s: PermissionSubject, t: ProtectTarget) => [openPolicy(c), createSafeguard({ operation: "dream" }), s.agent, t];`,
+    codes: [] as ReadonlyArray<number>,
+  },
+  {
+    name: "private-reset",
+    source: `import { ${PRIVATE_NAME} } from ${doorSpecifier};\nexport { ${PRIVATE_NAME} };`,
+    codes: MISSING_EXPORT,
+  },
+];
+
+function compileCases(): Map<string, number[]> {
+  const dir = mkTemp("o2b-policy-door-compile-");
+  const files = COMPILE_CASES.map((c) => {
+    const file = join(dir, `${c.name}.ts`);
+    writeFileSync(file, `${c.source}\n`);
+    return file;
+  });
+  const program = ts.createProgram(files, compilerOptions());
+  const codes = new Map<string, number[]>();
+  for (const [index, file] of files.entries()) {
+    const sourceFile = program.getSourceFile(file);
+    if (sourceFile === undefined) throw new Error(`not compiled: ${file}`);
+    codes.set(
+      COMPILE_CASES[index]!.name,
+      [
+        ...program.getSyntacticDiagnostics(sourceFile),
+        ...program.getSemanticDiagnostics(sourceFile),
+      ].map((d) => d.code),
+    );
+  }
+  return codes;
+}
+
+describe("the door of core/brain/policy", () => {
+  test("the inventory holds 9 values and 20 types", () => {
+    expect([expectedValues.length, expectedTypes.length]).toEqual([VALUE_COUNT, TYPE_COUNT]);
+  });
+
+  test("it exports exactly its values and whole-statement types", async () => {
+    const statements = doorStatements(DOOR);
+    expect(sorted(statements.values)).toEqual(expectedValues);
+    expect(sorted(statements.types)).toEqual(expectedTypes);
+    const loaded = await import(DOOR);
+    expect(sorted(Object.keys(loaded))).toEqual(expectedValues);
+  });
+
+  test("each name is forwarded from the file that declares it", () => {
+    const { origin } = doorStatements(DOOR);
+    for (const [specifier, forwarded] of Object.entries(INVENTORY)) {
+      for (const name of [...forwarded.values, ...forwarded.types]) {
+        expect([name, origin.get(name)]).toEqual([name, specifier]);
+      }
+    }
+  });
+
+  test("the surface check rejects an extra export, an inline type modifier and a local statement", () => {
+    const dir = mkTemp("o2b-policy-door-synthetic-");
+    const door = (name: string, text: string): string => {
+      const path = join(dir, `${name}.ts`);
+      writeFileSync(path, text);
+      return path;
+    };
+    const extra = doorStatements(
+      door("extra", `export { resetFreezeMarkerCache } from "./safeguard.ts";\n`),
+    );
+    expect(extra.values).toEqual(["resetFreezeMarkerCache"]);
+    expect(expectedValues).not.toContain("resetFreezeMarkerCache");
+    expect(() =>
+      doorStatements(door("inline", 'export { type PolicyHandle } from "./open.ts";\n')),
+    ).toThrow(/inline type modifier/);
+    expect(() => doorStatements(door("local", "export const local = 1;\n"))).toThrow(
+      /only named re-exports/,
+    );
+  });
+
+  test("every type name is a type only, and every value statement carries a value", () => {
+    const program = ts.createProgram([DOOR], compilerOptions());
+    const checker = program.getTypeChecker();
+    const symbol = checker.getSymbolAtLocation(program.getSourceFile(DOOR)!)!;
+    const meanings = new Map<string, ts.SymbolFlags>();
+    for (const exported of checker.getExportsOfModule(symbol)) {
+      const target =
+        exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+      meanings.set(exported.name, target.flags);
+    }
+    for (const name of expectedValues) {
+      expect([name, (meanings.get(name) ?? 0) & ts.SymbolFlags.Value]).not.toEqual([name, 0]);
+    }
+    for (const name of expectedTypes) {
+      const flags = meanings.get(name) ?? 0;
+      expect([name, flags & ts.SymbolFlags.Value, (flags & ts.SymbolFlags.Type) !== 0]).toEqual([
+        name,
+        0,
+        true,
+      ]);
+    }
+  });
+
+  test("a consumer of a private name fails to type-check, its neighbour passes", () => {
+    const codes = compileCases();
+    for (const c of COMPILE_CASES) {
+      const got = codes.get(c.name) ?? [];
+      if (c.codes.length === 0) {
+        expect([c.name, got]).toEqual([c.name, []]);
+      } else {
+        expect([c.name, got.length]).toEqual([c.name, 1]);
+        expect([c.name, c.codes.includes(got[0]!)]).toEqual([c.name, true]);
+      }
+    }
+  });
+
+  test("the handle has seven promise groups, close and the exact group members", async () => {
+    const handle = openPolicy({ vault: null, configPath: "/nonexistent/config.yaml" });
+    expect(sorted(Object.keys(handle))).toEqual(
+      sorted([
+        "settings",
+        "permissions",
+        "ledger",
+        "freeze",
+        "protection",
+        "scope",
+        "binding",
+        "close",
+      ]),
+    );
+    for (const [groupName, members] of Object.entries(GROUPS)) {
+      const opened = (handle as unknown as Record<string, () => Promise<Record<string, unknown>>>)[
+        groupName
+      ]!();
+      expect(typeof opened.then).toBe("function");
+      // oxlint-disable-next-line no-await-in-loop -- one group at a time, in order
+      const group = await opened;
+      expect([groupName, sorted(Object.keys(group))]).toEqual([groupName, sorted(members)]);
+    }
+    handle.close();
+    await expect(handle.settings()).rejects.toThrow(/closed/);
+  });
+});

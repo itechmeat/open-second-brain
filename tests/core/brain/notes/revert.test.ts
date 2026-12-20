@@ -462,7 +462,7 @@ describe("applyNoteRevert", () => {
     const plan = planNoteRevert(vault, { agent: A });
     freezeVault(vault, {
       agent: "operator",
-      deviceId: "test-device",
+      deviceProvider: () => "test-device",
       reason: "audit",
       now: new Date(at(8)),
     });

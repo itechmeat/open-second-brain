@@ -7,16 +7,8 @@
  */
 
 import { forgetDreamOwnerCheck } from "../../../core/dream/trigger/forget.ts";
-import {
-  BrainSettingError,
-  getBrainSetting,
-  listBrainSettings,
-  parseSettingValue,
-  setBrainSetting,
-  unsetBrainSetting,
-  type BrainSettingView,
-  type BrainSettingWrite,
-} from "../../../core/brain/policy/settings-write.ts";
+import type { BrainSettingView, BrainSettingWrite } from "../../../core/brain/policy/index.ts";
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import {
   brainVerbContext,
   fail,
@@ -81,9 +73,17 @@ export async function cmdBrainSettings(argv: string[]): Promise<number> {
     return usageError(`usage: o2b brain settings ${sub} ${shape}`.trimEnd());
   }
 
+  const { openPolicy } = await import("../../../core/brain/policy/index.ts");
+  const policy = openPolicy({
+    ...read,
+    warn: permissionWarningSinkFor(read.vault, read.configPath),
+  });
+  let errorClass: (new (...args: never[]) => Error) | undefined;
   try {
+    const settings = await policy.settings();
+    errorClass = settings.BrainSettingError;
     if (sub === "list") {
-      const listed = listBrainSettings(read);
+      const listed = settings.listBrainSettings();
       if (json) {
         okJson(listed);
         return 0;
@@ -93,7 +93,7 @@ export async function cmdBrainSettings(argv: string[]): Promise<number> {
       return 0;
     }
     if (sub === "get") {
-      const view = getBrainSetting(read, positional[0]!);
+      const view = settings.getBrainSetting(positional[0]!);
       if (json) {
         okJson({ ...view });
         return 0;
@@ -102,15 +102,18 @@ export async function cmdBrainSettings(argv: string[]): Promise<number> {
       return 0;
     }
     const write = {
-      ...read,
       authority: "human" as const,
       agent: resolveBrainAgent(flags, context.config),
       forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(context.config),
     };
     const result =
       sub === "set"
-        ? setBrainSetting(write, positional[0]!, parseSettingValue(positional[1]!))
-        : unsetBrainSetting(write, positional[0]!);
+        ? settings.setBrainSetting(
+            write,
+            positional[0]!,
+            settings.parseSettingValue(positional[1]!),
+          )
+        : settings.unsetBrainSetting(write, positional[0]!);
     if (json) {
       okJson({ ...result });
       return 0;
@@ -118,14 +121,17 @@ export async function cmdBrainSettings(argv: string[]): Promise<number> {
     ok(writeLine(sub as "set" | "unset", result));
     return 0;
   } catch (err) {
-    if (err instanceof BrainSettingError) {
-      return err.code === "invalid_setting_value" ||
-        err.code === "private_setting_value" ||
-        err.code === "no_settings_file"
+    if (errorClass !== undefined && err instanceof errorClass) {
+      const code = (err as { code?: string }).code;
+      return code === "invalid_setting_value" ||
+        code === "private_setting_value" ||
+        code === "no_settings_file"
         ? fail(`settings ${sub} failed: ${err.message}`)
         : usageError(err.message);
     }
     // A store write failure's message carries its reason and remedy.
     return fail(`settings ${sub} failed: ${err instanceof Error ? err.message : String(err)}`);
+  } finally {
+    policy.close();
   }
 }

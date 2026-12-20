@@ -74,6 +74,8 @@ export class ScaffoldStubError extends Error {
 export interface ScaffoldStubInput {
   /** Platform directories of the host, forwarded to the note creation. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /** The unresolved wikilink target, e.g. `Projects/Foo` or `Foo`. */
   readonly target: string;
   /**
@@ -270,6 +272,7 @@ export function scaffoldStub(vault: string, input: ScaffoldStubInput): ScaffoldS
     frontmatter,
     content: body,
     platformDirsEnv: input.platformDirsEnv,
+    warn: input.warn,
     ...(input.ifExists !== undefined ? { ifExists: input.ifExists } : {}),
     ...(input.configPath !== undefined ? { configPath: input.configPath } : {}),
   });

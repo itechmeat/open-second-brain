@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
+import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { readFileSync } from "node:fs";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
@@ -77,6 +78,7 @@ export async function cmdBrainBankImport(argv: string[]): Promise<number> {
       bundle,
       {
         platformDirsEnv: processDirsEnv(),
+        warn: permissionWarningSinkFor(vault, config),
         mode: mode as GraphImportMode,
         agent,
         ...(flags["trusted-restore"] === true ? { trustedRestore: true } : {}),

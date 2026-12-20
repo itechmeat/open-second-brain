@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8863865 bytes
-# Maximum unpacked size: 30138000 bytes
+# Maximum packed size: 8875655 bytes
+# Maximum unpacked size: 30191591 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -790,15 +790,20 @@ src/core/brain/policy/embedding-sunset.ts
 src/core/brain/policy/errors.ts
 src/core/brain/policy/field-checks.ts
 src/core/brain/policy/freeze.ts
+src/core/brain/policy/index.ts
 src/core/brain/policy/key-index.ts
 src/core/brain/policy/load.ts
+src/core/brain/policy/module.json
+src/core/brain/policy/open.ts
 src/core/brain/policy/permissions/document-source.ts
 src/core/brain/policy/permissions/document.ts
 src/core/brain/policy/permissions/ledger.ts
 src/core/brain/policy/permissions/legacy-conflict.ts
 src/core/brain/policy/permissions/resolve.ts
 src/core/brain/policy/primary-agent.ts
+src/core/brain/policy/protect-targets.ts
 src/core/brain/policy/protect.ts
+src/core/brain/policy/read-memo.ts
 src/core/brain/policy/recoverability.ts
 src/core/brain/policy/rule-caps.ts
 src/core/brain/policy/safeguard.ts
@@ -1571,6 +1576,7 @@ src/core/runtime/device-config.ts
 src/core/runtime/host-facts.ts
 src/core/runtime/markdown-neutralize-mode.ts
 src/core/runtime/owner-acl.ts
+src/core/runtime/permission-warnings.ts
 src/core/runtime/platform-dirs.ts
 src/core/runtime/process-alive.ts
 src/core/runtime/process-identity.ts

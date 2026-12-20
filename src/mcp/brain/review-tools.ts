@@ -1,3 +1,4 @@
+import { contextVault } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Lifecycle review: pre-dream intent review, retention lifecycle, dream dry-run preview, and staleness scan.
@@ -7,6 +8,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * BRAIN_TOOLS surface.
  */
 
+import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { resolveNearDuplicateRetireSiblingsEnabled } from "../../core/config.ts";
 import { resolveSearchConfig } from "../../core/search/search-config.ts";
 import { buildTimelineIndex } from "../../core/brain/temporal/build-index.ts";
@@ -19,7 +21,7 @@ import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { brainArtifactSlug } from "../../core/brain/wikilink.ts";
-import { OPERATION } from "../../core/brain/policy/safeguard.ts";
+import { OPERATION } from "../../core/brain/policy/index.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
@@ -139,6 +141,7 @@ async function toolBrainReviewCandidates(
     {
       configPath: ctx.configPath ?? defaultConfigPath(),
       platformDirsEnv: processDirsEnv(),
+      warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
       ...(readable !== undefined ? { readable } : {}),
       // The stored-vector tier probes only the retires `would_retire` keeps,
       // so `retire_siblings_semantic` reflects no hidden retire.

@@ -71,14 +71,14 @@ describe("rerank registry", () => {
       defaultModel: "jina-reranker-v2",
       envKey: "JINA_API_KEY",
     };
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => addRerankProviderProfile(vault, profile)).toThrow(VaultFrozenError);
     expect(existsSync(rerankRegistryPath(vault))).toBe(false);
     unfreezeVault(vault, { agent: "@test" });
     addRerankProviderProfile(vault, profile);
     const recorded = readFileSync(rerankRegistryPath(vault), "utf8");
     expect(recorded).toBe(JSON.stringify([profile], null, 2) + "\n");
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => removeRerankProviderProfile(vault, "jina")).toThrow(VaultFrozenError);
     expect(readFileSync(rerankRegistryPath(vault), "utf8")).toBe(recorded);
     unfreezeVault(vault, { agent: "@test" });

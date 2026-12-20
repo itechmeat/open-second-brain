@@ -10,6 +10,7 @@
 
 import { dirname, join } from "node:path";
 import { loadPermissionsDocumentFor } from "../policy/permissions/document-source.ts";
+import { permissionWarningSinkFor } from "../../runtime/permission-warnings.ts";
 
 import { ensureInsideVault, realpathInsideVault, vaultRelative } from "../../path-safety.ts";
 import { resolveAgentName } from "../../config.ts";
@@ -309,7 +310,11 @@ export const denyConsultedLanesCheck: DoctorCheck = {
   run({ vault, configPath }, { issues }) {
     let document: ReturnType<typeof loadPermissionsDocumentFor>["document"];
     try {
-      document = loadPermissionsDocumentFor(vault, configPath).document;
+      document = loadPermissionsDocumentFor(
+        vault,
+        configPath,
+        permissionWarningSinkFor(vault, configPath),
+      ).document;
     } catch (err) {
       if (!(err instanceof PermissionsDocumentError)) throw err;
       return;

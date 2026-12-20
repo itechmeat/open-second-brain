@@ -17,6 +17,7 @@ import {
   parsePermissionsDocumentText,
   PERMISSIONS_DOCUMENT_REL,
   PermissionsDocumentError,
+  type PermissionWarningSink,
   type PermissionsDocument,
 } from "./document.ts";
 
@@ -42,9 +43,10 @@ function sameRules(a: PermissionsDocument, b: PermissionsDocument): boolean {
 export function denyRulesOutside(
   legacy: PermissionsDocument | null,
   stored: string | null,
+  warnSink: PermissionWarningSink,
 ): boolean {
   if (legacy === null || !deniesAnything(legacy)) return false;
-  return stored === null || !sameStored(stored, legacy);
+  return stored === null || !sameStored(stored, legacy, warnSink);
 }
 
 /**
@@ -55,17 +57,21 @@ export function denyRulesOutside(
  * parsed counts as a conflict unless the setting holds its exact text
  * (fail closed: its rules cannot be compared).
  */
-export function legacyPermissionsConflict(vault: string, stored: string | null): boolean {
+export function legacyPermissionsConflict(
+  vault: string,
+  stored: string | null,
+  warnSink: PermissionWarningSink,
+): boolean {
   const path = join(vault, ...PERMISSIONS_DOCUMENT_REL.split("/"));
   if (!existsSync(path)) return false;
   let legacy: PermissionsDocument | null;
   try {
-    legacy = loadPermissionsDocument(vault).document;
+    legacy = loadPermissionsDocument(vault, warnSink).document;
   } catch (err) {
     if (!(err instanceof PermissionsDocumentError)) throw err;
     return stored === null || stored !== readText(path);
   }
-  return denyRulesOutside(legacy, stored);
+  return denyRulesOutside(legacy, stored, warnSink);
 }
 
 function readText(path: string): string | null {
@@ -77,9 +83,16 @@ function readText(path: string): string | null {
 }
 
 /** Whether the stored text parses to the same rules as `legacy`. */
-function sameStored(stored: string, legacy: PermissionsDocument): boolean {
+function sameStored(
+  stored: string,
+  legacy: PermissionsDocument,
+  warnSink: PermissionWarningSink,
+): boolean {
   try {
-    return sameRules(parsePermissionsDocumentText(stored, PERMISSIONS_SETTING_LABEL), legacy);
+    return sameRules(
+      parsePermissionsDocumentText(stored, PERMISSIONS_SETTING_LABEL, warnSink),
+      legacy,
+    );
   } catch (err) {
     if (!(err instanceof PermissionsDocumentError)) throw err;
     return false;

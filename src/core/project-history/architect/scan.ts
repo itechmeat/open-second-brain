@@ -35,7 +35,7 @@ import { canonicalDependencyName, MANIFEST_STATUS, readManifestAt } from "./mani
 import type { ManifestFact, ManifestReading } from "./manifests.ts";
 import { OPERATION, progressCounter, progressReasonForError } from "../../brain/progress.ts";
 import type { ProgressCounter, ProgressSink } from "../../brain/progress.ts";
-import type { Safeguard } from "../../brain/policy/safeguard.ts";
+import type { Safeguard } from "../../brain/policy/index.ts";
 
 /**
  * Build outputs and dependency trees the walk never enters, for the ones

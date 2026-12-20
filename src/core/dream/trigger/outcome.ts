@@ -53,7 +53,7 @@ import {
   OPERATION,
   resolveSafeguardTimeoutMs,
   SAFEGUARD_DEFAULT_TIMEOUT_SECONDS,
-} from "../../brain/policy/safeguard.ts";
+} from "../../brain/policy/index.ts";
 import { claimMadeAt, createClaim, releaseClaim, removeClaimIf, type ClaimSeen } from "./claim.ts";
 import {
   configuredTriggerStoreRoot,

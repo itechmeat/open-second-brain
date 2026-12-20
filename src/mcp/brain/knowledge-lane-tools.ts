@@ -29,7 +29,7 @@ import {
   materializeClusterNotes,
 } from "../../core/brain/link-graph/communities.ts";
 import { appendMetric } from "../../core/audit/metrics.ts";
-import { OPERATION } from "../../core/brain/policy/safeguard.ts";
+import { OPERATION } from "../../core/brain/policy/index.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
 import { createTriggersAtReach } from "../../core/commitments/triggers/create-at-reach.ts";
 import {

@@ -1,3 +1,4 @@
+import { contextVault } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The per-view brief handlers (task 3.19): the morning brief, the
@@ -8,6 +9,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * surface.
  */
 
+import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { resolveLinkOutputFormat, resolveTriggerCooldownDays } from "../../core/config.ts";
 import { buildMorningBrief } from "../../core/brain/temporal/morning-brief.ts";
@@ -72,7 +74,7 @@ import {
   toolSafeguard,
 } from "./shared.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
-import { OPERATION } from "../../core/brain/policy/safeguard.ts";
+import { OPERATION } from "../../core/brain/policy/index.ts";
 import { storePagesIn } from "../../core/rules/memory-pages.ts";
 import { OPERATOR_SUMMARY_MAINTENANCE } from "../../core/upkeep/maintenance/collect.ts";
 
@@ -576,6 +578,7 @@ export async function toolBrainOperatorSummary(
       dreamSummary = dream(ctx.vault, {
         configPath: ctx.configPath ?? defaultConfigPath(),
         platformDirsEnv: processDirsEnv(),
+        warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
         dryRun: true,
         // A dry run is still a full synchronous pass over the Brain tree,
         // so it is bounded on the same terms as `brain_dream` itself -

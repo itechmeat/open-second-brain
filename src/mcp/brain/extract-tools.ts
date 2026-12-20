@@ -9,6 +9,8 @@
  * model on either path.
  */
 
+import { contextVault } from "../tool-contract.ts";
+import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { commitExtractedSignals, ExtractSignalsError } from "../../core/rules/extract-signals.ts";
 import { loadDedupIndex } from "../../core/audit/dedup-telemetry.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
@@ -155,6 +157,7 @@ async function toolBrainExtractSignals(
         configPath: ctx.configPath ?? defaultConfigPath(),
         env: callerEnv(),
         platformDirsEnv: host,
+        warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
         now,
         dedup: await loadDedupIndex(ctx.vault),
         // The answered plan's surveyed hash, when the caller echoes it: a

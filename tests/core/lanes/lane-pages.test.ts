@@ -959,7 +959,7 @@ describe("legacy lane removals take a recovery point", () => {
     const { vault } = lane;
     const page = join(vault, "Brain", "dead-ends", "de-a.md");
     writeLanePage(vault, page, { kind: "brain-dead-end" }, "A.\n");
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => removeLanePage(vault, page, SNAPSHOT_GATE)).toThrow(VaultFrozenError);
     expect(existsSync(page)).toBe(true);
     unfreezeVault(vault, { agent: "@test" });
@@ -978,7 +978,7 @@ describe("legacy lane removals take a recovery point", () => {
     const dir = join(vault, "Brain", "dream", "staged", "s1");
     const page = join(dir, "REPORT.md");
     writeLanePage(vault, page, { kind: "k" }, "Report.\n");
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => removeLaneTree(vault, dir, SNAPSHOT_GATE)).toThrow(VaultFrozenError);
     expect(existsSync(page)).toBe(true);
     unfreezeVault(vault, { agent: "@test" });
@@ -998,7 +998,7 @@ describe("legacy lane removals take a recovery point", () => {
     const dest = join(vault, "Brain", "dead-ends", "archive", "de-a.md");
     writeLanePage(vault, page, { kind: "brain-dead-end" }, "A.\n");
     const original = readFileSync(page, "utf8");
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => moveLanePage(vault, page, dest, SNAPSHOT_GATE)).toThrow(VaultFrozenError);
     expect(existsSync(page)).toBe(true);
     expect(existsSync(dest)).toBe(false);
@@ -1045,7 +1045,7 @@ describe("legacy lane removals take a recovery point", () => {
     const page = join(from, "REPORT.md");
     writeLanePage(vault, page, { kind: "k" }, "Report.\n");
     const original = readFileSync(page, "utf8");
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => moveLaneTree(vault, from, to, SNAPSHOT_GATE)).toThrow(VaultFrozenError);
     expect(existsSync(page)).toBe(true);
     expect(existsSync(join(to, "REPORT.md"))).toBe(false);

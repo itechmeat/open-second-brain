@@ -223,7 +223,7 @@ describe("cursor adapter", () => {
   test("apply refuses a frozen vault before writing the host config, then installs when healthy", () => {
     mkdirSync(join(vault, "Brain"), { recursive: true });
     const p = payload();
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() =>
       cursorAdapter.apply(cursorAdapter.plan(p, makeEnv()), p, makeEnv(), applyOpts()),
     ).toThrow(VaultFrozenError);
@@ -240,7 +240,7 @@ describe("cursor adapter", () => {
     const p = payload();
     cursorAdapter.apply(cursorAdapter.plan(p, makeEnv()), p, makeEnv(), applyOpts());
     const configBytes = readFileSync(cursorConfigPath(), "utf8");
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => cursorAdapter.uninstall(makeEnv(), applyOpts())).toThrow(VaultFrozenError);
     expect(readFileSync(cursorConfigPath(), "utf8")).toBe(configBytes);
     expect(readManifest(vault).installs.cursor).toBeDefined();

@@ -6,6 +6,7 @@
  * extracted structure or reads existing edges, and never calls an LLM.
  */
 
+import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import {
@@ -330,21 +331,25 @@ async function toolBrainSessionCheckpoint(
   // Below local reach the board step does not run and nothing of the board is read (L3).
   const local = contextReach(ctx) === TRANSPORT_REACH.local;
   try {
-    const result = saveSessionCheckpoint(ctx.vault, {
-      platformDirsEnv: processDirsEnv(),
-      ...(local ? { boardStep: checkpointBoardStep(ctx, sessionIdRaw.trim(), agent) } : {}),
-      sessionId: sessionIdRaw.trim(),
-      agent,
-      signals,
-      ...(request !== undefined ? { request } : {}),
-      ...(decisions !== undefined ? { decisions } : {}),
-      ...(learnings !== undefined ? { learnings } : {}),
-      ...(nextSteps !== undefined ? { nextSteps } : {}),
-      ...(sourceTurnIds !== undefined ? { sourceTurnIds } : {}),
-      ...(host !== undefined ? { host } : {}),
-      ...(diary !== undefined ? { diary } : {}),
-      origin: contextRecordOrigin(ctx, sessionIdRaw.trim()),
-    });
+    const result = saveSessionCheckpoint(
+      ctx.vault,
+      {
+        platformDirsEnv: processDirsEnv(),
+        ...(local ? { boardStep: checkpointBoardStep(ctx, sessionIdRaw.trim(), agent) } : {}),
+        sessionId: sessionIdRaw.trim(),
+        agent,
+        signals,
+        ...(request !== undefined ? { request } : {}),
+        ...(decisions !== undefined ? { decisions } : {}),
+        ...(learnings !== undefined ? { learnings } : {}),
+        ...(nextSteps !== undefined ? { nextSteps } : {}),
+        ...(sourceTurnIds !== undefined ? { sourceTurnIds } : {}),
+        ...(host !== undefined ? { host } : {}),
+        ...(diary !== undefined ? { diary } : {}),
+        origin: contextRecordOrigin(ctx, sessionIdRaw.trim()),
+      },
+      { warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath) },
+    );
     return serializeCheckpoint(result, local);
   } catch (error) {
     if (

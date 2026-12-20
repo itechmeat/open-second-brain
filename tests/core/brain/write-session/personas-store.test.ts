@@ -166,7 +166,11 @@ describe("the persona verbs refuse", () => {
     setPersona(vault, LEGAL);
     const path = join(vault, "Brain", "personas", "legal.md");
     const before = readFileSync(path, "utf8");
-    freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "moving machines" });
+    freezeVault(vault, {
+      agent: "@operator",
+      deviceProvider: () => "test-device",
+      reason: "moving machines",
+    });
     expect(() => setPersona(vault, { ...LEGAL, prompt: "changed" })).toThrow(VaultFrozenError);
     expect(() => setPersona(vault, { ...LEGAL, slug: "new" })).toThrow(VaultFrozenError);
     expect(() => removePersona(vault, "legal", SNAPSHOT_GATE)).toThrow(VaultFrozenError);
@@ -187,7 +191,11 @@ describe("the persona verbs refuse", () => {
     const vault = env.vault;
     setPersona(vault, LEGAL);
     expect(personaRecords(env.storeRoot)).toHaveLength(1);
-    freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "moving machines" });
+    freezeVault(vault, {
+      agent: "@operator",
+      deviceProvider: () => "test-device",
+      reason: "moving machines",
+    });
     try {
       expect(() => setPersona(vault, { ...LEGAL, prompt: "changed" })).toThrow(VaultFrozenError);
       expect(() => removePersona(vault, "legal", SNAPSHOT_GATE)).toThrow(VaultFrozenError);

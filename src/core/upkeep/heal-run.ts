@@ -33,7 +33,7 @@ import {
   type ProgressCounter,
   type ProgressSink,
 } from "../brain/progress.ts";
-import type { Safeguard } from "../brain/policy/safeguard.ts";
+import type { Safeguard } from "../brain/policy/index.ts";
 import { MAINTENANCE_LANE_REACH } from "../graph/transport-reach.ts";
 
 /** The one stage this pass has: it walks the vault's user pages. */

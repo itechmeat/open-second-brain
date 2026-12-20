@@ -156,6 +156,8 @@ export interface RepairLaneOptions {
   readonly configPath: string;
   /** Platform directories of the host, forwarded to a missing-target scaffold. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /** Apply the writes. Default false (dry-run). */
   readonly apply?: boolean;
   /** Exact confirmation phrase; required when `apply` is true. */
@@ -320,6 +322,7 @@ export function runRepairLane(
           candidate.source,
           opts.platformDirsEnv,
           opts.configPath,
+          opts.warn,
         )
       ) {
         decide("skip-missing-target");
@@ -384,6 +387,7 @@ function scaffoldMissingTarget(
   source: string,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
+  warn: ((path: string, field: string, message: string) => void) | undefined,
 ): boolean {
   try {
     return (
@@ -394,6 +398,7 @@ function scaffoldMissingTarget(
         sources: [source],
         apply: true,
         platformDirsEnv,
+        warn,
       }).outcome !== null
     );
   } catch {

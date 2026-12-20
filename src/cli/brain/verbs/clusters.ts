@@ -27,7 +27,7 @@ import {
   OPERATION,
   resolveSafeguardTimeoutMs,
   SafeguardTimeoutError,
-} from "../../../core/brain/policy/safeguard.ts";
+} from "../../../core/brain/policy/index.ts";
 import {
   BRAIN_HEALTH_DEFAULTS,
   loadBrainConfig,

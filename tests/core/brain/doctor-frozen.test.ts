@@ -63,7 +63,11 @@ describe("the frozen-vault check", () => {
   });
 
   test("warns while the marker stands, naming who froze it and why", async () => {
-    freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "migrating" });
+    freezeVault(vault, {
+      agent: "@operator",
+      deviceProvider: () => "test-device",
+      reason: "migrating",
+    });
     const report = await runDoctor(
       vault,
       {
@@ -85,7 +89,11 @@ describe("the frozen-vault check", () => {
   });
 
   test("stops warning once the freeze is lifted", async () => {
-    freezeVault(vault, { agent: "@operator", deviceId: "test-device", reason: "migrating" });
+    freezeVault(vault, {
+      agent: "@operator",
+      deviceProvider: () => "test-device",
+      reason: "migrating",
+    });
     unfreezeVault(vault, { agent: "@operator" });
     const report = await runDoctor(
       vault,

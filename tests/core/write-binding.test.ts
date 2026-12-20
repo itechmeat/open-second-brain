@@ -30,7 +30,15 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  */
 
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
-import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  setDefaultTimeout,
+  setSystemTime,
+  test,
+} from "bun:test";
 import {
   mkdirSync,
   mkdtempSync,
@@ -600,5 +608,39 @@ describe("a re-declared binding takes effect on the next call", () => {
     utimesSync(path, mtime, mtime);
     expect(checkWriteBinding(vault, "Aaaaa/note.md", defaultConfigPath())).not.toBeNull();
     expect(checkWriteBinding(vault, "Bbbbb/note.md", defaultConfigPath())).toBeNull();
+  });
+});
+
+describe("the direct reader holds no answer between calls", () => {
+  test("a binding declared, re-declared and removed between calls is read again each time", () => {
+    expect(resolveWriteBinding(vault, defaultConfigPath())).toBeNull();
+    writeBrainConfig(vault, declaredBindingYaml(PREFIX));
+    expect(resolveWriteBinding(vault, defaultConfigPath())?.pathPrefixes).toEqual([PREFIX]);
+    writeBrainConfig(vault, declaredBindingYaml("Elsewhere"));
+    expect(resolveWriteBinding(vault, defaultConfigPath())?.pathPrefixes).toEqual(["Elsewhere"]);
+    rmSync(join(vault, "Brain", "_brain.yaml"));
+    expect(resolveWriteBinding(vault, defaultConfigPath())).toBeNull();
+  });
+
+  test("a run memo hits within one pass, misses after a changed stamp and is not reused without a memo", () => {
+    const memo: NonNullable<Parameters<typeof resolveWriteBinding>[2]> = {};
+    writeBrainConfig(vault, declaredBindingYaml(PREFIX));
+    setSystemTime(Date.now() + 5_000);
+    try {
+      const first = resolveWriteBinding(vault, defaultConfigPath(), memo);
+      const hit = resolveWriteBinding(vault, defaultConfigPath(), memo);
+      expect(hit).toBe(first);
+      expect(first?.pathPrefixes).toEqual([PREFIX]);
+      expect(resolveWriteBinding(vault, defaultConfigPath())).not.toBe(first);
+      expect(resolveWriteBinding(vault, defaultConfigPath())).not.toBe(
+        resolveWriteBinding(vault, defaultConfigPath()),
+      );
+      writeBrainConfig(vault, declaredBindingYaml("Elsewhere"));
+      const afterStamp = resolveWriteBinding(vault, defaultConfigPath(), memo);
+      expect(afterStamp).not.toBe(first);
+      expect(afterStamp?.pathPrefixes).toEqual(["Elsewhere"]);
+    } finally {
+      setSystemTime();
+    }
   });
 });

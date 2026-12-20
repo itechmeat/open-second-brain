@@ -69,6 +69,8 @@ export interface ScanInlineOptions {
   readonly configPath: string;
   /** Platform directories of the host, forwarded to the signal writer. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The warning sink of the caller for the permissions document read. */
+  readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /** Agent identity stamped on every signal created by this run. */
   readonly agent: string;
   /** When true, do not write signals or rewrite source files. */
@@ -276,7 +278,7 @@ export async function scanInline(
             dedup_hash: hash,
             ...(marker.note ? { raw: marker.note } : {}),
           },
-          { platformDirsEnv: opts.platformDirsEnv },
+          { platformDirsEnv: opts.platformDirsEnv, warn: opts.warn },
         );
         dedupIndex.set(hash, { id: res.id, path: res.path });
         rewriteOps.push({ marker, signalId: res.id });

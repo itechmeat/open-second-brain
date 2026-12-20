@@ -177,7 +177,7 @@ describe("install manifest sidecar", () => {
       config_path: "/home/u/.cursor/mcp.json",
       owned_keys: ["mcpServers.open-second-brain"],
     };
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => recordEntry(installEnv(), entry)).toThrow(VaultFrozenError);
     expect(readManifest(vault).installs).toEqual({});
     unfreezeVault(vault, { agent: "@test" });
@@ -187,7 +187,7 @@ describe("install manifest sidecar", () => {
       ...entry,
       origin: installEnv().origin,
     });
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     expect(() => removeEntry(vault, "cursor")).toThrow(VaultFrozenError);
     expect(readFileSync(manifestPath(vault), "utf8")).toBe(recorded);
     unfreezeVault(vault, { agent: "@test" });
@@ -198,7 +198,7 @@ describe("install manifest sidecar", () => {
 
 describe("an install that names no vault", () => {
   test("judges no directory: the frozen vault it runs in does not refuse it", () => {
-    freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+    freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
     const cwd = process.cwd();
     process.chdir(vault);
     try {

@@ -27,7 +27,7 @@ beforeEach(() => {
   vault = mkdtempSync(join(tmpdir(), "o2b-frozen-install-v-"));
   home = mkdtempSync(join(tmpdir(), "o2b-frozen-install-h-"));
   mkdirSync(join(vault, "Brain"), { recursive: true });
-  freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+  freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
 });
 
 afterEach(() => {
@@ -96,7 +96,7 @@ describe("every install adapter refuses a frozen vault before its first host wri
         unfreezeVault(vault, { agent: "@test" });
         const payload = buildPayload({ vault, agent_name: "claude-vps", timezone: "UTC" });
         adapter.apply(adapter.plan(payload, installEnv()), payload, installEnv(), applyOpts());
-        freezeVault(vault, { agent: "@test", deviceId: "dev-a", reason: "hold" });
+        freezeVault(vault, { agent: "@test", deviceProvider: () => "dev-a", reason: "hold" });
       }
       const home0 = treeOf(home);
       const manifest0 = existsSync(manifestPath(vault))
