@@ -193,9 +193,10 @@ function manualDiff(path: string, base: ManualSide, head: ManualSide): string {
   const binary =
     (base.bytes !== null && base.text === null) || (head.bytes !== null && head.text === null);
   if (binary) {
+    const headers = lineDiff(path, "", "");
     const unchanged =
       base.bytes !== null && head.bytes !== null && sameBytes(base.bytes, head.bytes);
-    return unchanged ? lineDiff(path, "", "") : `${path} differs in binary bytes`;
+    return unchanged ? headers : `${headers}\n${BINARY_DIFF_NOTE}`;
   }
   return lineDiff(path, base.text ?? "", head.text ?? "");
 }
@@ -217,6 +218,9 @@ function standsAt(root: string, path: string): boolean {
   }
 }
 
+/** The note a changed binary manual file reads in its diff. */
+const BINARY_DIFF_NOTE = "Binary files differ";
+
 /**
  * Whether a directory is gone or stands with no entry other than a
  * directory of `planDirectories` that is itself vacated, at a path.
@@ -225,24 +229,31 @@ function directoryVacated(
   root: string,
   path: string,
   planDirectories: ReadonlySet<string>,
+  cache: Map<string, boolean>,
 ): boolean {
+  const known = cache.get(path);
+  if (known !== undefined) return known;
   const full = join(root, ...path.split("/"));
   let stats;
   try {
     stats = lstatSync(full);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code ?? "";
-    if (code === "ENOENT" || code === "ENOTDIR") return true;
+    if (code === "ENOENT" || code === "ENOTDIR") {
+      cache.set(path, true);
+      return true;
+    }
     throw error;
   }
-  if (!stats.isDirectory()) return false;
-  for (const entry of readdirSync(full, { withFileTypes: true })) {
-    if (!entry.isDirectory()) return false;
-    const child = `${path}/${entry.name}`;
-    if (!planDirectories.has(child) || !directoryVacated(root, child, planDirectories))
-      return false;
-  }
-  return true;
+  const vacated =
+    stats.isDirectory() &&
+    readdirSync(full, { withFileTypes: true }).every((entry) => {
+      if (!entry.isDirectory()) return false;
+      const child = `${path}/${entry.name}`;
+      return planDirectories.has(child) && directoryVacated(root, child, planDirectories, cache);
+    });
+  cache.set(path, vacated);
+  return vacated;
 }
 
 /**
@@ -844,8 +855,9 @@ function compareTrees(
     }
   }
   const vacated = new Set<string>();
+  const vacatedCache = new Map<string, boolean>();
   for (const dir of planDirectories) {
-    if (directoryVacated(headRoot, dir, planDirectories)) vacated.add(dir);
+    if (directoryVacated(headRoot, dir, planDirectories, vacatedCache)) vacated.add(dir);
   }
   if (vacated.size > 0) {
     for (const path of [...headInventory].toSorted(compareCodeUnits)) {

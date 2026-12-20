@@ -1698,7 +1698,7 @@ describe("the diff of a manual file", () => {
     writeTreeFile(root, moved, "\u0000head");
     const result = verify(root, manual);
     expect(result.report.refusals).toEqual([]);
-    expect(result.report.manualDiffs).toEqual([`${moved} differs in binary bytes`]);
+    expect(result.report.manualDiffs).toEqual([`${lineDiff(moved, "", "")}\nBinary files differ`]);
   });
 
   test("an unchanged binary manual resource reports no binary difference", () => {

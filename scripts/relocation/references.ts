@@ -186,6 +186,25 @@ const BLOCK_COMMENT_CLOSE = "*/";
 /** What replaces a masked string literal in the raw text of a JSON file. */
 const MASK = " ";
 
+/** The kinds of template token a stray backtick opens in a JSON text. */
+const TEMPLATE_KINDS: ReadonlySet<ts.SyntaxKind> = new Set([
+  ts.SyntaxKind.NoSubstitutionTemplateLiteral,
+  ts.SyntaxKind.TemplateHead,
+  ts.SyntaxKind.TemplateMiddle,
+  ts.SyntaxKind.TemplateTail,
+]);
+
+/** The text a template token holds, without the backticks or braces that delimit it. */
+function templateText(token: string): string {
+  const start = token.startsWith("`") || token.startsWith("}") ? 1 : 0;
+  const end = token.endsWith("${")
+    ? token.length - 2
+    : token.endsWith("`")
+      ? token.length - 1
+      : token.length;
+  return token.slice(start, end);
+}
+
 /**
  * The texts of a JSON document that may name a path: the decoded values
  * of its strings, the text of its comments without their delimiters,
@@ -206,6 +225,10 @@ function jsonReferenceTexts(text: string): string[] {
     if (kind === ts.SyntaxKind.StringLiteral) {
       texts.push(scanner.getTokenValue());
       strings.push({ start: scanner.getTokenStart(), end: scanner.getTokenEnd() });
+      continue;
+    }
+    if (TEMPLATE_KINDS.has(kind)) {
+      texts.push(...jsonReferenceTexts(templateText(scanner.getTokenText())));
       continue;
     }
     if (
