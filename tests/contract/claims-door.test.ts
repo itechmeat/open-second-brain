@@ -285,6 +285,8 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
 const VALUE_COUNT = 167;
 const TYPE_COUNT = 44;
 const PRIVATE_NAMES = ["__clearEntityIndexCache", "__clearEntityLexiconCache"] as const;
+/** The compiler codes of an import of a name a module does not export. */
+const MISSING_EXPORT = [2305, 2724];
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
 const expectedValues = sorted(Object.values(INVENTORY).flatMap((f) => f.values));
 const expectedTypes = sorted(Object.values(INVENTORY).flatMap((f) => f.types));
@@ -374,21 +376,26 @@ describe("the door of core/claims", () => {
   test("the two private cache hooks are not exported", async () => {
     const loaded = (await import(DOOR)) as Record<string, unknown>;
     for (const name of PRIVATE_NAMES) expect(loaded[name]).toBeUndefined();
-    const codes = (() => {
+    const compileCase = (source: string): number[] => {
       const dir = mkTemp("o2b-claims-door-private-");
       const file = join(dir, "case.ts");
-      writeFileSync(
-        file,
-        `import { ${PRIVATE_NAMES[0]} } from ${JSON.stringify(DOOR)};\nexport { ${PRIVATE_NAMES[0]} };\n`,
-      );
+      writeFileSync(file, `${source}\n`);
       const program = ts.createProgram([file], compilerOptions());
       const sourceFile = program.getSourceFile(file)!;
       return [
         ...program.getSyntacticDiagnostics(sourceFile),
         ...program.getSemanticDiagnostics(sourceFile),
       ].map((d) => d.code);
-    })();
-    expect(codes.length).toBeGreaterThan(0);
+    };
+    const door = JSON.stringify(DOOR);
+    // The neighbour compiles clean, so a diagnostic below is the missing export.
+    expect(
+      compileCase(`import { buildEntityIndex } from ${door}; export { buildEntityIndex };`),
+    ).toEqual([]);
+    for (const name of PRIVATE_NAMES) {
+      const codes = compileCase(`import { ${name} } from ${door}; export { ${name} };`);
+      expect([name, codes.some((code) => MISSING_EXPORT.includes(code))]).toEqual([name, true]);
+    }
   });
 
   test("every handler reaches claims only through the door, except its recorded registration value", () => {
@@ -397,8 +404,18 @@ describe("the door of core/claims", () => {
       const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest);
       const inner: string[] = [];
       const visit = (node: ts.Node): void => {
-        if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
-          const spec = node.moduleSpecifier.text;
+        // A static import and a literal dynamic `import(...)` reach a file alike.
+        const literal =
+          ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)
+            ? node.moduleSpecifier
+            : ts.isCallExpression(node) &&
+                node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+                node.arguments.length > 0 &&
+                ts.isStringLiteral(node.arguments[0]!)
+              ? node.arguments[0]
+              : undefined;
+        if (literal !== undefined) {
+          const spec = literal.text;
           const normalized = spec.replace(/^(?:\.\.\/|\/)+/, "");
           const folded = normalized.includes("core/claims/")
             ? "core/claims/" + normalized.split("core/claims/")[1]

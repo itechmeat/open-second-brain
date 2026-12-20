@@ -131,6 +131,39 @@ describe("assignNoteLabel / removeNoteLabel", () => {
     expect(body).toContain("Canary first.");
   });
 
+  test("a call without the write check throws by name and leaves the note unchanged", () => {
+    const note = join(vault, "Notes", "rollout.md");
+    const before = readFileSync(note, "utf8");
+    expect(() =>
+      assignNoteLabel(
+        vault,
+        "Notes/rollout.md",
+        {
+          dimension: "priority",
+          value: "high",
+          pack: PACK,
+          agent: "tester",
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        } as unknown as Parameters<typeof assignNoteLabel>[2],
+        defaultConfigPath(),
+      ),
+    ).toThrow(
+      new TypeError("assignNoteLabel requires the caller-named write check from the caller"),
+    );
+    expect(() =>
+      removeNoteLabel(
+        vault,
+        "Notes/rollout.md",
+        { dimension: "priority", pack: PACK } as unknown as Parameters<typeof removeNoteLabel>[2],
+        defaultConfigPath(),
+      ),
+    ).toThrow(
+      new TypeError("removeNoteLabel requires the caller-named write check from the caller"),
+    );
+    expect(readFileSync(note, "utf8")).toBe(before);
+  });
+
   test("one value per dimension - reassignment replaces, idempotent repeat", () => {
     assignNoteLabel(
       vault,

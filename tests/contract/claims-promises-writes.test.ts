@@ -403,10 +403,16 @@ describe("promise 6: vaults do not affect each other", () => {
     expect(readFileSync(join(b, "Notes", "rollout.md"), "utf8")).toContain("priority/low");
     const namesA = new Set(listEntities(a).map((e) => e.name));
     const namesB = new Set(listEntities(b).map((e) => e.name));
-    for (const candidate of entityLexicalAliasCandidates(a, { threshold: 0.2 })) {
+    // Each vault has candidates of its own, so the loops below cannot pass
+    // on an empty list; a candidate naming the other vault's entity fails.
+    const candidatesA = entityLexicalAliasCandidates(a, { threshold: 0.2 });
+    const candidatesB = entityLexicalAliasCandidates(b, { threshold: 0.2 });
+    expect(candidatesA.length).toBeGreaterThan(0);
+    expect(candidatesB.length).toBeGreaterThan(0);
+    for (const candidate of candidatesA) {
       expect(namesA.has(candidate.name_a) && namesA.has(candidate.name_b)).toBe(true);
     }
-    for (const candidate of entityLexicalAliasCandidates(b, { threshold: 0.2 })) {
+    for (const candidate of candidatesB) {
       expect(namesB.has(candidate.name_a) && namesB.has(candidate.name_b)).toBe(true);
     }
   });
