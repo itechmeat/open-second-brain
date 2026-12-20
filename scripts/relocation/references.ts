@@ -208,12 +208,9 @@ export function namedDirectories(
     "g",
   );
   const named = new Set<string>();
-  const scan = (source: string): void => {
+  const sources = path.endsWith(".json") ? decodedJsonStrings(text) : [text];
+  for (const source of sources) {
     for (const match of source.matchAll(pattern)) named.add(match[1]!);
-  };
-  scan(text);
-  if (path.endsWith(".json")) {
-    for (const value of decodedJsonStrings(text)) scan(value);
   }
   return [...named].toSorted(compareCodeUnits);
 }

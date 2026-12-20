@@ -191,8 +191,15 @@ function standsAt(root: string, path: string): boolean {
   }
 }
 
-/** Whether a directory is gone or stands empty at a path. */
-function directoryVacated(root: string, path: string): boolean {
+/**
+ * Whether a directory is gone or stands with no entry other than a
+ * directory of `planDirectories` that is itself vacated, at a path.
+ */
+function directoryVacated(
+  root: string,
+  path: string,
+  planDirectories: ReadonlySet<string>,
+): boolean {
   const full = join(root, ...path.split("/"));
   let stats;
   try {
@@ -203,7 +210,13 @@ function directoryVacated(root: string, path: string): boolean {
     throw error;
   }
   if (!stats.isDirectory()) return false;
-  return readdirSync(full).length === 0;
+  for (const entry of readdirSync(full, { withFileTypes: true })) {
+    if (!entry.isDirectory()) return false;
+    const child = `${path}/${entry.name}`;
+    if (!planDirectories.has(child) || !directoryVacated(root, child, planDirectories))
+      return false;
+  }
+  return true;
 }
 
 /**
@@ -605,7 +618,11 @@ function compareTrees(
     } else if (manual) {
       const baseText = textOf(baseBytes);
       const headText = textOf(headBytes);
-      manualDiffs.push(lineDiff(resource.to, baseText ?? "", headText ?? ""));
+      manualDiffs.push(
+        baseText === null || headText === null
+          ? `${resource.to} differs in binary bytes from ${resource.from}`
+          : lineDiff(resource.to, baseText, headText),
+      );
     } else if (!sameBytes(baseBytes, headBytes)) {
       finding("resource", resource.to, `${resource.to} differs in bytes from ${resource.from}`);
     }
@@ -794,11 +811,15 @@ function compareTrees(
   // A directory the move emptied has no destination a mapped path could
   // name: a reference file outside the code that still names it is a
   // finding, as `direct` refuses it, unless the plan lists it as manual.
-  const vacated = new Set<string>();
+  const planDirectories = new Set<string>();
   for (const from of targetsAll.keys()) {
     for (let dir = posix.dirname(from); dir.includes("/"); dir = posix.dirname(dir)) {
-      if (directoryVacated(headRoot, dir)) vacated.add(dir);
+      planDirectories.add(dir);
     }
+  }
+  const vacated = new Set<string>();
+  for (const dir of planDirectories) {
+    if (directoryVacated(headRoot, dir, planDirectories)) vacated.add(dir);
   }
   if (vacated.size > 0) {
     for (const path of [...headInventory].toSorted(compareCodeUnits)) {

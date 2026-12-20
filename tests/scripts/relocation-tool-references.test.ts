@@ -1373,6 +1373,7 @@ describe("a reference file that names a directory the move empties", () => {
   /** Text that only looks like the directory: a longer name, another suffix, or a path below it. */
   const LOOK_ALIKES: ReadonlyArray<readonly [string, string]> = [
     ["a path below it", `${JSON.stringify({ code: [`${VACATED}/notes.md`] })}\n`],
+    ["a path below it with an escaped separator", `{"code":["${VACATED}\\u002fnotes.md"]}\n`],
     ["a longer directory name", `${JSON.stringify({ code: [`${VACATED}er`] })}\n`],
     ["a hyphen and a name after it", `${JSON.stringify({ code: [`${VACATED}-x`] })}\n`],
     ["another extension after it", `${JSON.stringify({ code: [`${VACATED}.bak`] })}\n`],
@@ -1491,6 +1492,54 @@ describe("a reference file that names a directory the move empties", () => {
     expect(result.exitCode).toBe(1);
   });
 
+  test("verify treats a surviving hierarchy of vacated subdirectories as vacated", () => {
+    const DEEP = "src/core/old/nested/a.ts";
+    const text = `${JSON.stringify({ code: [VACATED] })}\n`;
+    const root = repo({ [DEEP]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const deepPlan: DirectPlan = {
+      ...plan(false),
+      moves: [{ from: DEEP, to: A_NEW }],
+    };
+    const withManual = planFile({ ...deepPlan, manual: manualPlan(AREA).manual });
+    expect(relocate(["direct", "--plan", withManual, "--root", root], root).exitCode).toBe(0);
+    mkdirSync(join(root, ...VACATED.split("/"), "nested"), { recursive: true });
+    const result = relocate(
+      ["verify", "--plan", planFile(deepPlan), "--base", "HEAD", "--root", root],
+      root,
+    );
+    expect(result.report.refusals).toEqual([
+      {
+        from: AREA,
+        code: "reference",
+        detail: `${AREA} still names the vacated directory ${VACATED}`,
+      },
+    ]);
+    expect(result.exitCode).toBe(1);
+  });
+
+  test("verify keeps a directory that holds a subdirectory the plan never vacated", () => {
+    const DEEP = "src/core/old/nested/a.ts";
+    const text = `${JSON.stringify({ code: [VACATED] })}\n`;
+    const root = repo({ [DEEP]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const deepPlan: DirectPlan = {
+      ...plan(false),
+      moves: [{ from: DEEP, to: A_NEW }],
+      manual: manualPlan(AREA).manual,
+    };
+    expect(relocate(["direct", "--plan", planFile(deepPlan), "--root", root], root).exitCode).toBe(
+      0,
+    );
+    mkdirSync(join(root, ...VACATED.split("/"), "nested"), { recursive: true });
+    mkdirSync(join(root, ...VACATED.split("/"), "other"), { recursive: true });
+    const plain: DirectPlan = { ...deepPlan, manual: [] };
+    const result = relocate(
+      ["verify", "--plan", planFile(plain), "--base", "HEAD", "--root", root],
+      root,
+    );
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+
   test("a moved resource listed as manual by its old path lets the run pass", () => {
     const resource = "src/core/old/data.txt";
     const movedResource = "src/core/new/data.txt";
@@ -1532,6 +1581,16 @@ describe("a reference file that names a directory the move empties", () => {
       },
     ]);
     expect(result.exitCode).toBe(1);
+  });
+
+  test("verify passes a JSON path below the vacated directory with an escaped separator", () => {
+    const text = `{"code":["${VACATED}\\u002fnotes.md"]}\n`;
+    const root = repo({ [A]: BODY, [AREA]: text, [CATALOGUE]: EMPTY_CATALOGUE });
+    const plain = planFile(plan(false));
+    expect(relocate(["direct", "--plan", plain, "--root", root], root).exitCode).toBe(0);
+    const result = relocate(["verify", "--plan", plain, "--base", "HEAD", "--root", root], root);
+    expect(result.report.refusals).toEqual([]);
+    expect(result.exitCode).toBe(0);
   });
 });
 
