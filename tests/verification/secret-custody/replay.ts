@@ -78,7 +78,7 @@ function at(value: unknown, path: string): unknown {
 
 const shown = (value: unknown): string => (value === undefined ? "absent" : JSON.stringify(value));
 
-/** Every difference between the trace and the code, naming the first differing state. */
+/** The first difference between the trace and the code, naming its state; empty when they agree. */
 export async function replayTrace(trace: Trace, options: SessionOptions = {}): Promise<string[]> {
   const schedule = SCHEDULES.find((s) => s.name === trace.schedule);
   if (schedule === undefined) return [`trace ${trace.schedule}: no schedule of that name`];

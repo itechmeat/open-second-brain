@@ -158,21 +158,17 @@ describe("the production secret invocation", () => {
       /every|CUSTODY_BINDING_FOREIGN_CANARY/,
     );
     expect(JSON.parse(careless.stdout).keys).toContain("CUSTODY_BINDING_FOREIGN_CANARY");
-    // A binding that prepends a shell to the vector.
+    // A binding that runs the matched vector through a shell hop that adds
+    // one element: the child reports the vector it really received.
     const shell = await invokeSecretCommand(
       {
-        argv: [
-          "sh",
-          "-c",
-          "exec bun -e 'console.log(JSON.stringify({argv: [\"sh\"], keys: Object.keys(process.env), value: process.env.CUSTODY_CANARY, cwd: process.cwd()}))'",
-          ...REPORT_CHILD.slice(2),
-        ],
+        argv: ["sh", "-c", 'exec "$@" extra-element', "sh", ...REPORT_CHILD],
         injection: { name: "CUSTODY_CANARY", value: VALUE },
       },
       {},
     );
-    expect(() => requireMinimalEnvironment(shell, { argv: REPORT_CHILD.slice(2) })).toThrow();
-    expect((JSON.parse(shell.stdout) as Report).argv).not.toEqual(REPORT_CHILD.slice(2));
+    expect((JSON.parse(shell.stdout) as Report).argv).toEqual(["extra-element"]);
+    expect(() => requireMinimalEnvironment(shell, { argv: [] })).toThrow(/extra-element/);
   });
 
   test("through the door: the run hands the bound operation the vector it matched", async () => {

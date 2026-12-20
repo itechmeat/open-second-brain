@@ -1,9 +1,11 @@
 /**
  * Protocol checks of secret custody with actual temporary files, beside the
  * model's replay: a crash loses held authority and a retry works; two
- * competing writer processes keep both writes under the writer lock; a stale
- * writer lock judged dead while its holder process is alive is taken over and
- * released; a crash between a temporary file and its rename, or between a
+ * competing writer processes keep both writes under the writer lock; an aged
+ * writer lock that no operation holds is taken over by the next writer and
+ * released while the other caller's process lives (a holder inside its
+ * critical section is not driven: the lock is held only inside one synchronous
+ * operation, `mapping.md`); a crash between a temporary file and its rename, or between a
  * store write and its audit record, leaves the durable state whole; a value
  * split across the redaction scan window leaves no fragment; and key
  * protection failures keep the stored bytes and the metadata without
@@ -139,7 +141,7 @@ describe("secret custody protocol checks over temporary files", () => {
     });
   }, 60_000);
 
-  test("a stale lock judged dead while its holder process is alive is taken over and released", async () => {
+  test("an aged lock no operation holds is taken over by the next writer and released while the other caller lives", async () => {
     await withSession("fresh", async (session) => {
       await session.run("c1", { cmd: "observe" });
       const lock = `${secretsDir(session, "v1")}.lock`;
@@ -307,11 +309,11 @@ describe("secret custody protocol checks over temporary files", () => {
       ).rejects.toBeInstanceOf(SecretStoreLockedError);
       expect(requests).toEqual([]);
       expect(listSecrets(vault, restrictToOwner).map((meta) => meta.name)).toEqual(["canary"]);
-      // A corrupted envelope is refused by name and keeps the stored bytes.
+      // Bytes that are not an envelope are refused as a corrupt keyfile and stay.
       writeFileSync(kp, "not an envelope");
       expect(() =>
         unlockSecretKeyfile(vault, passphrase, { agent: "tester", now: NOW }, restrictToOwner),
-      ).toThrow();
+      ).toThrow(/keyfile is corrupt/);
       expect(readFileSync(kp, "utf8")).toBe("not an envelope");
       expect(listSecrets(vault, restrictToOwner).map((meta) => meta.name)).toEqual(["canary"]);
     } finally {

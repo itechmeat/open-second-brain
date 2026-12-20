@@ -177,8 +177,10 @@ no code counterpart.
    The unpatched staged copy passes every property and replays every kept
    trace.
 4. Protocol checks over temporary files (`protocol.test.ts`): a crash and a
-   retry, two competing writer processes, a stale writer lock taken over
-   while its holder lives, a crash between a temporary file and its rename,
+   retry, two competing writer processes, an aged writer lock that no
+   operation holds taken over by the next writer while the other caller's
+   process lives (the code holds the lock only inside one synchronous
+   operation, so a holder inside its critical section is not driven), a crash between a temporary file and its rename,
    a crash between a store write and its audit record, a value across the
    redaction scan window, and key protection failures.
 

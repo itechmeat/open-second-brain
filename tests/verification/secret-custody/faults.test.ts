@@ -6,8 +6,7 @@
  * own door as the checkout does.
  */
 import { describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync } from "node:fs";
 
 import { readTraces } from "../rule-lifecycle/trace-tool.ts";
 import { PatchError, parseUnifiedDiff, withPatchedTree } from "../store-migration/tree-patch.ts";
@@ -17,8 +16,10 @@ import { KEPT_DIR } from "./traces.ts";
 
 describe("the secret custody fault patches", () => {
   test("every invariant has exactly one patch, naming one file of the module", () => {
+    expect(readdirSync(FAULTS_DIR).toSorted()).toEqual(
+      INVARIANTS.map((invariant) => `${invariant}.patch`).toSorted(),
+    );
     for (const invariant of INVARIANTS) {
-      expect(existsSync(join(FAULTS_DIR, `${invariant}.patch`))).toBe(true);
       const files = parseUnifiedDiff(patchOf(invariant));
       expect(files).toHaveLength(1);
       expect(files[0]!.path.startsWith("src/core/brain/secrets/")).toBe(true);

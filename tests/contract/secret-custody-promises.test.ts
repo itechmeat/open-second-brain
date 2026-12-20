@@ -133,7 +133,9 @@ describe("promise 1: owner-protected writes and read-only lookup", () => {
     expect(readdirSync(join(relocated, "..")).filter((n) => n.includes(".adopt-"))).toEqual([]);
     // A second read adopts nothing: the folder is the mark.
     rmSync(join(legacy, "secrets.json"));
+    expect(listSecrets(dir, restrictToOwner)).toEqual([]);
     expect(existsSync(join(relocated, "secrets.json"))).toBe(true);
+    expect(readdirSync(join(relocated, "..")).filter((n) => n.includes(".adopt-"))).toEqual([]);
   });
 
   test.skipIf(CHMOD_CANNOT_DENY)(
@@ -215,7 +217,9 @@ describe("promise 2: key transitions", () => {
       /passphrase/,
     );
     unwrapSecretKeyfile(dir, PASSPHRASE, ctx(), restrictToOwner);
-    // A run on a store whose keyfile is gone refuses and starts nothing.
+    // A run on a store whose keyfile is gone refuses and starts nothing: the
+    // exec path reads the key through the minting reader, as on the base, so
+    // its refusal is the authentication failure of the stored value.
     // The read-only lookup's named refusal, which mints no keyfile, is the
     // resolver suite's row (`tests/core/secret-resolver.test.ts`).
     rmSync(keyPath(dir, restrictToOwner));
@@ -230,7 +234,7 @@ describe("promise 2: key transitions", () => {
         protectToOwner: restrictToOwner,
         invoke,
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/unable to authenticate data/);
     expect(requests).toEqual([]);
     expect(listSecrets(dir, restrictToOwner).map((m) => m.name)).toEqual(["one"]);
   });
