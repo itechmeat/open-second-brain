@@ -61,5 +61,9 @@ export function resolveMcpToken(
   presented: string,
 ): { agent: string; name: string } | null {
   const path = tokenSourcePath(context);
-  return path === null ? null : resolveAgentForTokenAt(path, presented, context.protectToOwner);
+  // The clock is supplied here, per request: the grace window of a
+  // rotation is judged at the instant of the request.
+  return path === null
+    ? null
+    : resolveAgentForTokenAt(path, presented, context.protectToOwner, Date.now);
 }

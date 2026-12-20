@@ -1,0 +1,6 @@
+{"rule":"D1","file":"src/core/runtime/device-config.ts","target":"src/core/brain/secrets/device-token-path.ts"}
+{"rule":"D1","file":"src/core/runtime/device-config.ts","target":"src/core/brain/secrets/store.ts"}
+{"rule":"D1","file":"src/core/runtime/owner-acl.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/runtime/vault-path-field.ts","target":"src/core/brain/secrets/envelope.ts"}
+{"rule":"D1","file":"src/core/runtime/vault-path-field.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/runtime/vault-path-field.ts","target":"src/core/brain/secrets/secret-ref.ts"}

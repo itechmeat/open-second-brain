@@ -288,6 +288,36 @@ module machine {
     }
   }
 
+  /** Lock: the caller's process forgets its held key of the vault; the wrapped keyfile stays. */
+  action lock = {
+    nondet c = CALLERS.filter(c => not(guided) or c == SCHEDULE[idx].who).oneOf()
+    nondet v = VAULTS.filter(c => not(guided) or c == SCHEDULE[idx].vault).oneOf()
+    all {
+      not(guided) or SCHEDULE[idx].act == "lock",
+      keyForm.get(v) == "wrapped",
+      pending.get(v) == "none",
+      clock' = clock,
+      keyForm' = keyForm,
+      entries' = entries,
+      allowArgv' = allowArgv,
+      held' = held.set(c, held.get(c).exclude(Set(v))),
+      tokenStatus' = tokenStatus,
+      tokenCurrent' = tokenCurrent,
+      tokenPrev' = tokenPrev,
+      hasPrev' = hasPrev,
+      prevDeadline' = prevDeadline,
+      pending' = pending,
+      rotateAt' = rotateAt,
+      lockHolder' = lockHolder,
+      observations' = observations,
+      seq' = seq,
+      idx' = if (guided) idx + 1 else idx,
+      act' = "lock",
+      reader' = 0,
+      record' = v,
+    }
+  }
+
   /** First step of a token rotation: the new current generation is published alone. */
   action rotate = {
     nondet c = CALLERS.filter(c => not(guided) or c == SCHEDULE[idx].who).oneOf()
@@ -297,6 +327,7 @@ module machine {
       lockHolder.get(v) == c,
       pending.get(v) == "none",
       tokenStatus.get(v) == "active",
+      usedKey(held, keyForm, c, v),
       clock' = clock,
       keyForm' = keyForm,
       entries' = entries,
@@ -356,6 +387,7 @@ module machine {
       not(guided) or SCHEDULE[idx].act == "revoke",
       lockHolder.get(v) == c,
       pending.get(v) == "none",
+      usedKey(held, keyForm, c, v),
       clock' = clock,
       keyForm' = keyForm,
       entries' = entries,
@@ -575,7 +607,7 @@ module machine {
   }
 
   action step = any {
-    saveSecret, wrap, commitWrap, unlock, rotate, commitRotate, revoke,
+    saveSecret, wrap, commitWrap, unlock, lock, rotate, commitRotate, revoke,
     requestInvoke, requestAuth, advance, crash, takeover,
   }
 }

@@ -1,3 +1,6 @@
+{"rule":"D1","file":"src/core/brain/notes/folder-lifecycle.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/brain/notes/index-refresh.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/brain/notes/lifecycle.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"R4","file":"src/core/brain/notes/inline-scan.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/notes/marker-writeback.ts","target":"src/core/brain/note-path.ts"}
 {"rule":"R4","file":"src/core/brain/notes/note-title-resolver.ts","target":"src/core/brain/note-path.ts"}

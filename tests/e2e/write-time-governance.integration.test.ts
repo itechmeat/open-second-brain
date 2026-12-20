@@ -30,6 +30,7 @@ import { search } from "../../src/core/search/search.ts";
 import { Store } from "../../src/core/search/store.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { bindSecretInvocation } from "../../src/core/runtime/secret-invocation.ts";
 import { refuseDocumentDeny } from "../../src/core/rules/write-disposition.ts";
 import { resolveAgentName } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
@@ -192,9 +193,12 @@ test("the suite composes end to end on one vault", async () => {
     vault,
     "deploy-token",
     ["bun", "-e", "console.log('t=' + process.env.DEPLOY_TOKEN)"],
-    { agent: "e2e", now: NOW },
-    restrictToOwner,
-    {},
+    {
+      agent: "e2e",
+      now: NOW,
+      protectToOwner: restrictToOwner,
+      invoke: bindSecretInvocation(),
+    },
   );
   expect(exec.exitCode).toBe(0);
   expect(exec.stdout).not.toContain("tok-e2e-secret-31337");

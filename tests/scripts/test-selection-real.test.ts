@@ -44,11 +44,11 @@ const BASELINE = "docs/boundaries/baseline.json";
  * The strict upper bound of an isolated test edit, as a share of the
  * inventory. Such an edit also selects every test whose reach the selector
  * cannot bound for a test change: tests that read the whole tree, and the
- * protocol verification tests, which launch the pinned Quint from an
- * installed package the selector cannot read. Each protocol of tier 2 adds
- * such tests, so the share stands above that floor with room for a few more.
+ * protocol verification tests, which launch pinned tools and worker
+ * programs the selector cannot bound. Each protocol of tier 2 adds such
+ * tests, so the share stands above that floor with room for a few more.
  */
-const TEST_EDIT_BELOW: readonly [number, number] = [11, 100];
+const TEST_EDIT_BELOW: readonly [number, number] = [12, 100];
 /** Readers of `docs/` that a document change beside code reaches, whichever document it is. */
 const DOCS_READERS = [
   "tests/docs/behaviour-break-disclosure.test.ts",

@@ -74,14 +74,14 @@ const SYNC_EXCLUSION_CONTENT = "*\n!.gitignore\n";
  * ciphertext do not ride a git commit to another machine; every other
  * reference in the tree is a reader.
  */
-function ensureSyncExclusionMarker(dir: string): void {
+function ensureSyncExclusionMarker(dir: string, protectToOwner: OwnerProtection): void {
   const marker = join(dir, ".gitignore");
   if (existsSync(marker)) return;
   try {
     writeFileSync(marker, SYNC_EXCLUSION_CONTENT, { encoding: "utf8", flag: "wx", mode: 0o600 });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "EEXIST") {
-      process.stderr.write(
+      protectToOwner.warn(
         `warning: could not write the sync-exclusion marker for the secrets directory: ` +
           `${marker}: ${err instanceof Error ? err.message : String(err)}\n`,
       );
@@ -111,13 +111,13 @@ export function loadOrCreateKey(keyPath: string, protectToOwner: OwnerProtection
         chmodSync(keyDir, 0o700);
         chmodSync(keyPath, 0o600);
       } catch (err) {
-        process.stderr.write(
+        protectToOwner.warn(
           `warning: could not re-apply owner-only modes to the secrets keyfile: ` +
             `${keyPath}: ${err instanceof Error ? err.message : String(err)}\n`,
         );
       }
     }
-    ensureSyncExclusionMarker(keyDir);
+    ensureSyncExclusionMarker(keyDir, protectToOwner);
     const key = readFileSync(keyPath);
     // The passphrase-wrapped envelope replaces the raw file at the SAME
     // path and carries the same ACL discipline (all of the above applies
@@ -136,7 +136,7 @@ export function loadOrCreateKey(keyPath: string, protectToOwner: OwnerProtection
   // equivalent ACL there, whoever created the directory.
   mkdirSync(keyDir, { recursive: true, mode: 0o700 });
   protectToOwner(keyDir, "directory");
-  ensureSyncExclusionMarker(keyDir);
+  ensureSyncExclusionMarker(keyDir, protectToOwner);
   const key = randomBytes(KEY_BYTES);
   // Exclusive create: two concurrent first-writers cannot truncate
   // each other's key; the loser re-reads the winner's file.

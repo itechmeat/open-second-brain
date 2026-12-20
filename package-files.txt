@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8860239 bytes
-# Maximum unpacked size: 30125273 bytes
+# Maximum packed size: 8863865 bytes
+# Maximum unpacked size: 30138000 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -871,10 +871,13 @@ src/core/brain/scope-identity.ts
 src/core/brain/sdk.ts
 src/core/brain/secrets/attestation-paths.ts
 src/core/brain/secrets/bundle.ts
+src/core/brain/secrets/context.ts
 src/core/brain/secrets/crypto.ts
 src/core/brain/secrets/device-token-path.ts
 src/core/brain/secrets/envelope.ts
 src/core/brain/secrets/exec.ts
+src/core/brain/secrets/index.ts
+src/core/brain/secrets/module.json
 src/core/brain/secrets/owner-copy.ts
 src/core/brain/secrets/owner-only-copy.ts
 src/core/brain/secrets/owner-protection.ts
@@ -1573,6 +1576,7 @@ src/core/runtime/process-alive.ts
 src/core/runtime/process-identity.ts
 src/core/runtime/quote-check-modes.ts
 src/core/runtime/run-program.ts
+src/core/runtime/secret-invocation.ts
 src/core/runtime/session-only-env.ts
 src/core/runtime/vault-path-field.ts
 src/core/scope-key.ts

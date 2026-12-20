@@ -24,9 +24,17 @@ import {
 import { secretsDir, setSecret } from "../../../../src/core/brain/secrets/store.ts";
 import { fakeCredential } from "../../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { bindSecretInvocation } from "../../../../src/core/runtime/secret-invocation.ts";
+import type { SecretContext } from "../../../../src/core/brain/secrets/index.ts";
 
 const NOW = new Date("2026-06-05T10:00:00Z");
-const CTX = { agent: "tester", now: NOW };
+/** The production invocation, bound per call: the caller's folder, inherited here. */
+const CTX = () => ({
+  agent: "tester",
+  now: NOW,
+  protectToOwner: restrictToOwner,
+  invoke: bindSecretInvocation(),
+});
 
 let vault: string;
 
@@ -87,9 +95,7 @@ describe("runWithSecret", () => {
       vault,
       "api-key",
       ["bun", "-e", "console.log('key=' + process.env.MY_API_KEY)"],
-      CTX,
-      restrictToOwner,
-      {},
+      CTX(),
     );
     expect(result.exitCode).toBe(0);
     expect(result.stdout).not.toContain("sk-redact-me-12345");
@@ -108,9 +114,9 @@ describe("runWithSecret", () => {
       },
       restrictToOwner,
     );
-    await expect(
-      runWithSecret(vault, "api-key", ["bash", "-c", "env"], CTX, restrictToOwner, {}),
-    ).rejects.toThrow(SecretExecDeniedError);
+    await expect(runWithSecret(vault, "api-key", ["bash", "-c", "env"], CTX())).rejects.toThrow(
+      SecretExecDeniedError,
+    );
     const auditDir = join(vault, "Brain", "log", "secret-custody");
     const lines = readdirSync(auditDir)
       .flatMap((f) => readFileSync(join(auditDir, f), "utf8").split("\n"))
@@ -130,9 +136,9 @@ describe("runWithSecret", () => {
       },
       restrictToOwner,
     );
-    await expect(
-      runWithSecret(vault, "locked", ["echo", "hi"], CTX, restrictToOwner, {}),
-    ).rejects.toThrow(/empty allowlist/);
+    await expect(runWithSecret(vault, "locked", ["echo", "hi"], CTX())).rejects.toThrow(
+      /empty allowlist/,
+    );
   });
 
   test("the subprocess env is minimal - unrelated parent vars do not leak", async () => {
@@ -154,9 +160,7 @@ describe("runWithSecret", () => {
         vault,
         "api-key",
         ["bun", "-e", "console.log('leak=' + process.env.UNRELATED_PARENT_TOKEN)"],
-        CTX,
-        restrictToOwner,
-        {},
+        CTX(),
       );
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain("leak=undefined");
@@ -186,9 +190,7 @@ describe("runWithSecret", () => {
       vault,
       "api-key",
       ["bun", "-e", "process.exit(0)", foreignToken],
-      CTX,
-      restrictToOwner,
-      {},
+      CTX(),
     );
     expect(result.exitCode).toBe(0);
 
@@ -231,9 +233,7 @@ describe("runWithSecret", () => {
         "console.log(Buffer.from(process.env.MY_API_KEY).toString('base64')); " +
           "console.error(Buffer.from(process.env.MY_API_KEY).toString('base64'))",
       ],
-      CTX,
-      restrictToOwner,
-      {},
+      CTX(),
     );
     expect(result.exitCode).toBe(0);
     expect(result.stdout).not.toContain(encoded);
@@ -253,14 +253,7 @@ describe("runWithSecret", () => {
       },
       restrictToOwner,
     );
-    const result = await runWithSecret(
-      vault,
-      "api-key",
-      ["bun", "-e", "process.exit(3)"],
-      CTX,
-      restrictToOwner,
-      {},
-    );
+    const result = await runWithSecret(vault, "api-key", ["bun", "-e", "process.exit(3)"], CTX());
     expect(result.exitCode).toBe(3);
   });
 
@@ -283,9 +276,9 @@ describe("runWithSecret", () => {
       loadOrCreateKey(keyPath, restrictToOwner),
       restrictToOwner,
     );
-    await expect(
-      runWithSecret(vault, "api-key", ["echo", "hi"], CTX, restrictToOwner, {}),
-    ).rejects.toThrow(SecretStoreLockedError);
+    await expect(runWithSecret(vault, "api-key", ["echo", "hi"], CTX())).rejects.toThrow(
+      SecretStoreLockedError,
+    );
     // No exec decision was reached, so no exec record lands: the refusal is
     // the custody lock's, not the allowlist's.
     const auditDir = join(vault, "Brain", "log", "secret-custody");
@@ -295,7 +288,7 @@ describe("runWithSecret", () => {
     expect(raw).not.toContain("secret_exec_started");
     expect(raw).not.toContain("secret_exec_denied");
   });
-  test("an absent working-directory input refuses before any audit record or start", async () => {
+  test("an absent invocation refuses before any audit record or start", async () => {
     setSecret(
       vault,
       {
@@ -309,10 +302,13 @@ describe("runWithSecret", () => {
     );
     const auditDir = join(vault, "Brain", "log", "secret-custody");
     const recordsBefore = existsSync(auditDir) ? readdirSync(auditDir).length : 0;
-    const absentSpawnCwd = undefined as unknown as Readonly<{ cwd?: string }>;
-    await expect(
-      runWithSecret(vault, "api-key", ["echo", "hi"], CTX, restrictToOwner, absentSpawnCwd),
-    ).rejects.toThrow(/working directory/);
+    const absent: SecretContext = {
+      ...CTX(),
+      invoke: undefined as unknown as SecretContext["invoke"],
+    };
+    await expect(runWithSecret(vault, "api-key", ["echo", "hi"], absent)).rejects.toThrow(
+      /invocation/,
+    );
     const recordsAfter = existsSync(auditDir) ? readdirSync(auditDir).length : 0;
     expect(recordsAfter).toBe(recordsBefore);
     if (existsSync(auditDir)) {

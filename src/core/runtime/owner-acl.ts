@@ -22,7 +22,11 @@
 import { spawnSync } from "node:child_process";
 import { resolve, win32 } from "node:path";
 
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type {
+  OwnerProtection,
+  OwnerRestriction,
+  OwnerWarning,
+} from "../brain/secrets/owner-protection.ts";
 
 /** How long `icacls` or `whoami` may take before the protection is reported as failed. */
 const TOOL_TIMEOUT_MS = 10_000;
@@ -167,7 +171,21 @@ function restrictPathToOwner(
 }
 
 /**
- * {@link restrictPathToOwner} as the custody files take it: the only
- * value of the branded `OwnerProtection` type.
+ * The warning channel of the custody files, as the host writes it: the
+ * text on standard error, the way the files wrote it themselves before
+ * the channel moved into the owner-protection input.
  */
-export const restrictToOwner = restrictPathToOwner as OwnerProtection;
+function warnOnStandardError(text: string): void {
+  process.stderr.write(text);
+}
+
+const hostRestriction: OwnerRestriction & { readonly warn: OwnerWarning } = Object.assign(
+  restrictPathToOwner,
+  { warn: warnOnStandardError },
+);
+
+/**
+ * {@link restrictPathToOwner} with its warning channel, as the custody
+ * files take it: the only value of the branded `OwnerProtection` type.
+ */
+export const restrictToOwner = hostRestriction as OwnerProtection;

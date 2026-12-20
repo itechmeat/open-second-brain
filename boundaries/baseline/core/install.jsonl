@@ -1,0 +1,5 @@
+{"rule":"D1","file":"src/core/install/doctor-readiness.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/install/doctor-selftest.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/install/ownership-measure.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/install/ownership-measure.ts","target":"src/core/brain/secrets/secret-ref.ts"}
+{"rule":"D1","file":"src/core/install/ownership-measure.ts","target":"src/core/brain/secrets/store.ts"}

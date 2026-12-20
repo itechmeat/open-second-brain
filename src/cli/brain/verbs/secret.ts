@@ -35,30 +35,14 @@ import { readFileSync } from "node:fs";
 import { resolveAgentName } from "../../../core/config.ts";
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { callerSpawnCwd } from "../../../core/runtime/connection-context.ts";
-import { runWithSecret, SecretExecDeniedError } from "../../../core/brain/secrets/exec.ts";
-import {
-  bundleEgressScanTree,
-  bundleFromEgressScan,
-  exportSecretBundle,
-  importSecretBundle,
-  resealBundleMetadata,
-} from "../../../core/brain/secrets/bundle.ts";
-import {
-  listSecrets,
-  lockSecretKeyfile,
-  removeSecret,
-  setSecret,
-  storeLockedForThisProcess,
-  unlockSecretKeyfile,
-  unwrapSecretKeyfile,
-} from "../../../core/brain/secrets/store.ts";
-import { SECRET_STORE_PASSPHRASE_ENV } from "../../../core/brain/secrets/envelope.ts";
-import {
-  formatSecretsSyncExposure,
-  formatWrappedKeyfileExposure,
-  secretsSyncExposure,
-} from "../../../core/brain/secrets/sync-exposure.ts";
+// Custody is loaded at demand: the door and the host invocation are
+// taken by a literal dynamic import inside the verb, so no entry loads
+// custody work for a command that never reaches it. The type import
+// loads nothing and keeps the denial's class identity for the catch.
+import type * as Custody from "../../../core/brain/secrets/index.ts";
+
+/** The door, as the verb names it. */
+type CustodyDoor = typeof Custody;
 import { EGRESS_REDACTION_NOTICE, redactForEgress } from "../../../core/egress/guard.ts";
 import { SECRET_VERB_USAGE, secretOpAccepts } from "../help-text.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
@@ -140,18 +124,19 @@ async function ingestPassphrase(
  * what the operator sees.
  */
 async function ensureStoreUnlocked(
+  door: CustodyDoor,
   vault: string,
   op: string,
   flags: Record<string, string | boolean | string[] | undefined>,
   stdinFree: boolean,
   ctx: { agent: string; now: Date },
 ): Promise<number | null> {
-  if (!storeLockedForThisProcess(vault, restrictToOwner)) return null;
-  if (process.env[SECRET_STORE_PASSPHRASE_ENV] !== undefined) return null;
+  if (!door.storeLockedForThisProcess(vault, restrictToOwner)) return null;
+  if (process.env[door.SECRET_STORE_PASSPHRASE_ENV] !== undefined) return null;
   if (flags["passphrase-from-env"] === undefined && !stdinFree) return null;
   const ingested = await ingestPassphrase(op, flags);
   if ("exitCode" in ingested) return ingested.exitCode;
-  unlockSecretKeyfile(vault, ingested.passphrase, ctx, restrictToOwner);
+  door.unlockSecretKeyfile(vault, ingested.passphrase, ctx, restrictToOwner);
   return null;
 }
 
@@ -165,13 +150,14 @@ async function ensureStoreUnlocked(
  * to the keyfile passphrase.
  */
 async function unlockStoreForBundleOp(
+  door: CustodyDoor,
   vault: string,
   passphrase: string,
   ctx: { agent: string; now: Date },
 ): Promise<void> {
-  if (!storeLockedForThisProcess(vault, restrictToOwner)) return;
-  if (process.env[SECRET_STORE_PASSPHRASE_ENV] !== undefined) return;
-  unlockSecretKeyfile(vault, passphrase, ctx, restrictToOwner);
+  if (!door.storeLockedForThisProcess(vault, restrictToOwner)) return;
+  if (process.env[door.SECRET_STORE_PASSPHRASE_ENV] !== undefined) return;
+  door.unlockSecretKeyfile(vault, passphrase, ctx, restrictToOwner);
 }
 
 export async function cmdBrainSecret(argv: string[]): Promise<number> {
@@ -229,6 +215,10 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags);
   const agent = (flags["agent"] as string | undefined)?.trim() || resolveAgentName(config);
   const now = new Date();
+  // The demand point: the door is loaded here, after the usage checks every
+  // operation shares (operation, flags, name); the checks of a single
+  // operation run inside its branch, with the door loaded.
+  const door: CustodyDoor = await import("../../../core/brain/secrets/index.ts");
 
   try {
     switch (op) {
@@ -256,12 +246,19 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         // A wrapped store unlocks first; the value occupies stdin here,
         // so the passphrase must come from --passphrase-from-env or the
         // well-known environment variable (see ensureStoreUnlocked).
-        const unlocked = await ensureStoreUnlocked(vault, "set", flags, fromEnv !== undefined, {
-          agent,
-          now,
-        });
+        const unlocked = await ensureStoreUnlocked(
+          door,
+          vault,
+          "set",
+          flags,
+          fromEnv !== undefined,
+          {
+            agent,
+            now,
+          },
+        );
         if (unlocked !== null) return unlocked;
-        const metadata = setSecret(
+        const metadata = door.setSecret(
           vault,
           {
             name: name!,
@@ -276,16 +273,16 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         // Stored, but say so if a Syncthing folder will carry the keyfile
         // to its peers: the directory's .gitignore does not reach
         // Syncthing, and the operator's .stignore is theirs to edit.
-        const exposure = secretsSyncExposure(vault, restrictToOwner);
+        const exposure = door.secretsSyncExposure(vault, restrictToOwner);
         if (exposure !== null) {
-          process.stderr.write(`warning: ${formatSecretsSyncExposure(exposure)}\n`);
+          process.stderr.write(`warning: ${door.formatSecretsSyncExposure(exposure)}\n`);
         }
         if (asJson) okJson({ ...metadata });
         else ok(`secret stored: ${metadata.name} (env: ${metadata.env_var})`);
         return 0;
       }
       case "list": {
-        const secrets = listSecrets(vault, restrictToOwner);
+        const secrets = door.listSecrets(vault, restrictToOwner);
         if (asJson) okJson({ secrets });
         else {
           ok(`secrets: ${secrets.length}`);
@@ -298,9 +295,9 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         return 0;
       }
       case "rm": {
-        const unlocked = await ensureStoreUnlocked(vault, "rm", flags, true, { agent, now });
+        const unlocked = await ensureStoreUnlocked(door, vault, "rm", flags, true, { agent, now });
         if (unlocked !== null) return unlocked;
-        const removed = removeSecret(vault, name!, { agent, now }, restrictToOwner);
+        const removed = door.removeSecret(vault, name!, { agent, now }, restrictToOwner);
         if (!removed) return fail(`secret rm: unknown secret "${name}"`);
         if (asJson) okJson({ removed: name });
         else ok(`secret removed: ${name}`);
@@ -312,12 +309,12 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         // Wrap-on-first-unlock: on a store whose keyfile is still raw,
         // THIS is the opt-in. From then on the passphrase is the only key
         // to every stored value, and losing it loses them.
-        unlockSecretKeyfile(vault, ingested.passphrase, { agent, now }, restrictToOwner);
+        door.unlockSecretKeyfile(vault, ingested.passphrase, { agent, now }, restrictToOwner);
         // Say what a synced folder now carries: the envelope travels to
         // every peer, where the passphrase is the protection left.
-        const exposure = secretsSyncExposure(vault, restrictToOwner);
+        const exposure = door.secretsSyncExposure(vault, restrictToOwner);
         if (exposure !== null) {
-          process.stderr.write(`warning: ${formatWrappedKeyfileExposure(exposure)}\n`);
+          process.stderr.write(`warning: ${door.formatWrappedKeyfileExposure(exposure)}\n`);
         }
         // The custody nudge rides every successful unlock, before the
         // success note: the wrap has just begun or been re-entered, and
@@ -334,7 +331,7 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         // against the envelope first, then the raw key is written over it
         // (fsync'd atomic rename, 0600). A store that was never wrapped
         // refuses by name.
-        unwrapSecretKeyfile(vault, ingested.passphrase, { agent, now }, restrictToOwner);
+        door.unwrapSecretKeyfile(vault, ingested.passphrase, { agent, now }, restrictToOwner);
         // The raw key material is back on disk - say so before the
         // success note, so the state change is what the operator reads.
         process.stderr.write(UNWRAPPED_WARNING);
@@ -343,7 +340,7 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         return 0;
       }
       case "lock": {
-        lockSecretKeyfile(vault, { agent, now }, restrictToOwner);
+        door.lockSecretKeyfile(vault, { agent, now }, restrictToOwner);
         if (asJson) okJson({ locked: true });
         else ok(LOCKED_NOTE);
         return 0;
@@ -361,8 +358,8 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         // Exporting needs the plaintext values, so a wrapped store
         // unlocks first - with the same passphrase the bundle is sealed
         // under, unless the environment variable carries the keyfile's.
-        await unlockStoreForBundleOp(vault, ingested.passphrase, { agent, now });
-        const bundle = exportSecretBundle(
+        await unlockStoreForBundleOp(door, vault, ingested.passphrase, { agent, now });
+        const bundle = door.exportSecretBundle(
           vault,
           ingested.passphrase,
           { agent, now },
@@ -373,7 +370,7 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         // bundle's metadata inventory (see bundleEgressScanTree for what is
         // deliberately out of the tree). A redacted allow pattern merges;
         // a rewritten entry identifier refuses.
-        const verdict = redactForEgress(BUNDLE_EGRESS_SITE, bundleEgressScanTree(bundle));
+        const verdict = redactForEgress(BUNDLE_EGRESS_SITE, door.bundleEgressScanTree(bundle));
         if (verdict.outcome !== "released") {
           return fail(`secret export: ${verdict.detail}`);
         }
@@ -381,8 +378,8 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         // the values are authenticated against, so the merged bundle is
         // re-sealed under the metadata that actually ships.
         const payload = verdict.redacted
-          ? resealBundleMetadata(
-              bundleFromEgressScan(bundle, verdict.payload),
+          ? door.resealBundleMetadata(
+              door.bundleFromEgressScan(bundle, verdict.payload),
               ingested.passphrase,
               bundle,
             )
@@ -400,7 +397,7 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         // wrapped target unlocks first - with the same passphrase the
         // bundle opens under, unless the environment variable carries the
         // keyfile's.
-        await unlockStoreForBundleOp(vault, ingested.passphrase, { agent, now });
+        await unlockStoreForBundleOp(door, vault, ingested.passphrase, { agent, now });
         let bundle: unknown;
         try {
           bundle = JSON.parse(readFileSync(name!, "utf8"));
@@ -410,7 +407,7 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
               `${err instanceof Error ? err.message : String(err)}`,
           );
         }
-        const result = importSecretBundle(
+        const result = door.importSecretBundle(
           vault,
           bundle,
           {
@@ -429,7 +426,8 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         // restored whose allowlist is the open one. A non-wildcard
         // bundle prints nothing and imports byte-identically.
         const restored = new Set([...result.imported, ...result.replaced]);
-        const openAllowed = listSecrets(vault, restrictToOwner)
+        const openAllowed = door
+          .listSecrets(vault, restrictToOwner)
           .filter((s) => restored.has(s.name) && s.allow.includes("*"))
           .map((s) => s.name)
           .toSorted();
@@ -457,16 +455,17 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         // process's stdin, so an operator piping the passphrase should
         // know the child sees the drained pipe; --passphrase-from-env is
         // the route that leaves stdin alone.
-        const unlocked = await ensureStoreUnlocked(vault, "run", flags, true, { agent, now });
+        const unlocked = await ensureStoreUnlocked(door, vault, "run", flags, true, { agent, now });
         if (unlocked !== null) return unlocked;
-        const result = await runWithSecret(
-          vault,
-          name!,
-          commandArgs,
-          { agent, now },
-          restrictToOwner,
-          callerSpawnCwd(),
-        );
+        // The host invocation is bound per request: it captures the
+        // caller's folder now and runs the vector the door matched.
+        const { bindSecretInvocation } = await import("../../../core/runtime/secret-invocation.ts");
+        const result = await door.runWithSecret(vault, name!, commandArgs, {
+          agent,
+          now,
+          protectToOwner: restrictToOwner,
+          invoke: bindSecretInvocation(),
+        });
         if (asJson) {
           okJson({ exit_code: result.exitCode, stdout: result.stdout, stderr: result.stderr });
         } else {
@@ -478,7 +477,7 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
     }
     return 2;
   } catch (exc) {
-    if (exc instanceof SecretExecDeniedError) {
+    if (exc instanceof door.SecretExecDeniedError) {
       process.stderr.write(`brain secret: ${exc.message}\n`);
       return 2;
     }

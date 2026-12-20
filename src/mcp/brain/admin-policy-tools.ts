@@ -28,10 +28,8 @@ import { StandingRulesWriteRefusedError } from "../../core/rules/standing-rules.
 import { GovernedPathWriteRefusedError } from "../../core/brain/policy/write-binding/index.ts";
 import { assertVaultIdentityForWrite } from "../../core/brain/vault-identity.ts";
 import { loadSchemaPack } from "../../core/claims/schema-pack.ts";
-import { listSecrets } from "../../core/brain/secrets/store.ts";
-import { runWithSecret, SecretExecDeniedError } from "../../core/brain/secrets/exec.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { callerSpawnCwd } from "../../core/runtime/connection-context.ts";
+import type * as Custody from "../../core/brain/secrets/index.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { requiredStringArg } from "./shared.ts";
 import { writeFrontmatterAtomic } from "../../core/vault.ts";
@@ -310,8 +308,12 @@ export async function toolBrainSecrets(
   if (op !== "list" && op !== "run") {
     throw unknownOperationError("brain_secrets: operation must be list|run");
   }
+  // The demand point: the door is loaded here, after the operation check,
+  // so an unknown operation loads no custody; the argument checks of `run`
+  // follow it.
+  const door: typeof Custody = await import("../../core/brain/secrets/index.ts");
   if (op === "list") {
-    return { secrets: listSecrets(ctx.vault, restrictToOwner) };
+    return { secrets: door.listSecrets(ctx.vault, restrictToOwner) };
   }
   const name = args["name"];
   if (typeof name !== "string" || name.trim() === "") {
@@ -332,18 +334,19 @@ export async function toolBrainSecrets(
   const agent =
     normalizeAgentArgument(typeof agentArg === "string" ? agentArg : null) ??
     resolveAgentName(ctx.configPath ?? undefined);
+  // The host invocation is bound per request: it captures the caller's
+  // folder now and runs the vector the door matched.
+  const { bindSecretInvocation } = await import("../../core/runtime/secret-invocation.ts");
   try {
-    const result = await runWithSecret(
-      ctx.vault,
-      name,
-      command,
-      { agent, now: new Date() },
-      restrictToOwner,
-      callerSpawnCwd(),
-    );
+    const result = await door.runWithSecret(ctx.vault, name, command, {
+      agent,
+      now: new Date(),
+      protectToOwner: restrictToOwner,
+      invoke: bindSecretInvocation(),
+    });
     return { exit_code: result.exitCode, stdout: result.stdout, stderr: result.stderr };
   } catch (exc) {
-    if (exc instanceof SecretExecDeniedError) {
+    if (exc instanceof door.SecretExecDeniedError) {
       throw new MCPError(INVALID_PARAMS, `brain_secrets run: ${exc.message}`);
     }
     throw exc;

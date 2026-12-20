@@ -1,3 +1,4 @@
+{"rule":"D1","file":"src/core/claims/entities/semantic-dedup.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"R4","file":"src/core/claims/attributes.ts","target":"src/core/brain/note-path.ts"}
 {"rule":"R4","file":"src/core/claims/dead-ends.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/claims/derived-fact.ts","target":"src/core/brain/time.ts"}

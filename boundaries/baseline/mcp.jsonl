@@ -1,4 +1,9 @@
 {"rule":"D1","file":"src/mcp/brain/feedback-tool.ts","target":"src/core/brain/sessions/validate-feedback.ts"}
+{"rule":"D1","file":"src/mcp/brain/retrieval-plan-pack.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/mcp/error-redaction.ts","target":"src/core/brain/secrets/secret-ref.ts"}
+{"rule":"D1","file":"src/mcp/server.ts","target":"src/core/brain/secrets/secret-resolver.ts"}
+{"rule":"D1","file":"src/mcp/tool-contract.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/mcp/tools.ts","target":"src/core/brain/secrets/secret-resolver.ts"}
 {"rule":"R4","file":"src/mcp/brain/admin-policy-tools.ts","target":"src/core/brain/note-path.ts"}
 {"rule":"R4","file":"src/mcp/brain/brief-view-tools.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/mcp/brain/feedback-tool.ts","target":"src/core/brain/time.ts"}

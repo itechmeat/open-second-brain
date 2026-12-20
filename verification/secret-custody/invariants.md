@@ -11,19 +11,24 @@ The symbols (callers c1 and c2, vaults v1 and v2, authorities, time) are those o
 
 ## Statuses
 
-Every row is **accepted**: it has a source, a pair, a negative control that
-reports `FAIL` at the same bound and a reachable witness that reports `FAIL` at
-the same bound. Each row also has kept traces derived from the model in
-`traces/`. Conformance through the door and seeded faults belong to the change
-that declares the module.
+Every row is **conformant** and **gated**: it has a source, a pair, a negative
+control that reports `FAIL` at the same bound and a reachable witness that
+reports `FAIL` at the same bound; its kept traces in `traces/` are derived from
+the model and replay against the code through the door of `core/brain/secrets`
+(`tests/verification/secret-custody/replay.test.ts`); its generated property
+holds on the code and reaches every counted situation
+(`properties.test.ts`); and its seeded fault under `faults/` makes that
+property report the row's named wrong result (`fault-proofs-<row>.test.ts`).
+`decisions.md`, "Conformance, properties and seeded faults", gives the
+details.
 
 ## The rows
 
 | Definition | Sentence | Sources | Status | Control rule | Witness |
 | --- | --- | --- | --- | --- | --- |
-| `invocationAuthority` | An invocation executes only with a usable key and a matching argument vector for the stored name. | S1, S3 | accepted | `SKIP_INVOCATION_GUARD` | `invocationGuardUnreached` |
-| `protectionClean` | A protected result returns no supplied synthetic secret. | S4 | accepted | `DROP_LITERAL_REDACTION` | `protectionUnreached` |
-| `credentialAuthority` | A revoked or expired credential authorizes no request. | S5 | accepted | `INCLUSIVE_GRACE` | `credentialUnreached` |
+| `invocationAuthority` | An invocation executes only with a usable key and a matching argument vector for the stored name. | S1, S3 | conformant, gated | `SKIP_INVOCATION_GUARD` | `invocationGuardUnreached` |
+| `protectionClean` | A protected result returns no supplied synthetic secret. | S4 | conformant, gated | `DROP_LITERAL_REDACTION` | `protectionUnreached` |
+| `credentialAuthority` | A revoked or expired credential authorizes no request. | S5 | conformant, gated | `INCLUSIVE_GRACE` | `credentialUnreached` |
 
 ## Pairs worked by hand
 
@@ -66,3 +71,6 @@ from the quoted sources, not from the model.
    generation published without the new previous generation, so the previous
    generation refuses. The code writes each in one atomic replacement, so these
    states over-approximate it (`decisions.md`, Boundary).
+6. Lock: after an unlock and an invocation that executes, a lock by the same
+   caller makes the next invocation refuse while the keyfile stays wrapped
+   (S3).

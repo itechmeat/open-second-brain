@@ -39,7 +39,7 @@ import { appendAuditRecord } from "../../reliability/audit.ts";
 import { canonicalJson } from "../../integrity/index.ts";
 import { SECRET_CUSTODY_AUDIT_DIR } from "../audit-dirs.ts";
 import { brainDirsForWrite } from "../paths.ts";
-import { isoSecond } from "../time.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { decryptValue, encryptValue, loadOrCreateKey, type EncryptedValue } from "./crypto.ts";
@@ -184,7 +184,7 @@ export function exportSecretBundle(
       }
       return {
         version: SECRET_BUNDLE_SCHEMA_VERSION,
-        generated_at: isoSecond(ctx.now),
+        generated_at: isoSecondAt({ nowMs: ctx.now.getTime() }),
         kdf,
         entries,
       };
@@ -421,7 +421,7 @@ export function importSecretBundle(
           ...encryptValue(key, entry.value),
           env_var: entry.env_var,
           allow: entry.allow,
-          created_at: current?.created_at ?? isoSecond(input.now),
+          created_at: current?.created_at ?? isoSecondAt({ nowMs: input.now.getTime() }),
           last_used_at: current?.last_used_at ?? null,
         };
       }

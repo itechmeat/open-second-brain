@@ -63,8 +63,8 @@ import { EGRESS_OUTCOME, redactForEgress } from "../core/egress/guard.ts";
 // itself (`--version`, `--help`, the per-command help line) resolve no
 // secret.
 import {
-  listNamedSecretAvailability,
-  namedSecretAvailable,
+  listNamedSecretAvailabilityIn,
+  namedSecretAvailableIn,
   resolveNamedSecret,
 } from "../core/brain/secrets/secret-resolver.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
@@ -927,16 +927,16 @@ async function cmdSecrets(argv: string[]): Promise<number> {
   const rest = argv.slice(1);
   switch (verb) {
     case "list":
-      return cmdSecretsList(rest);
+      return await cmdSecretsList(rest);
     case "status":
-      return cmdSecretsStatus(rest);
+      return await cmdSecretsStatus(rest);
     default:
       process.stderr.write(`error: unknown secrets verb: ${verb}\n`);
       return 2;
   }
 }
 
-function cmdSecretsList(argv: string[]): number {
+async function cmdSecretsList(argv: string[]): Promise<number> {
   const { flags, positional } = parseFlags(argv, {
     config: { type: "string" },
     json: { type: "boolean" },
@@ -950,12 +950,21 @@ function cmdSecretsList(argv: string[]): number {
   }
   const discovery = discoverConfig(flags["config"] as string | undefined);
   // With `--vault`, availability joins the vault's custody store (metadata
-  // only - a locked envelope still counts); without it, the env-only
-  // lookup exactly as before.
+  // only - a locked envelope still counts), read through the door at this
+  // demand point; without it, the env-only lookup exactly as before loads
+  // no custody. The names the door listed are handed to the inspection,
+  // which reads the store no second time.
   const vault = normalizeFlagString(flags["vault"]);
   const refs =
     vault !== null
-      ? listNamedSecretAvailability(vault, discovery.data, restrictToOwner)
+      ? listNamedSecretAvailabilityIn(
+          new Set(
+            (await import("../core/brain/secrets/index.ts"))
+              .listSecrets(vault, restrictToOwner)
+              .map((meta) => meta.name),
+          ),
+          discovery.data,
+        )
       : listSecretReferences(discovery.data, process.env);
   if (flags["json"]) {
     process.stdout.write(
@@ -987,7 +996,7 @@ function cmdSecretsList(argv: string[]): number {
   return 0;
 }
 
-function cmdSecretsStatus(argv: string[]): number {
+async function cmdSecretsStatus(argv: string[]): Promise<number> {
   const { flags, positional } = parseFlags(argv, {
     config: { type: "string" },
     json: { type: "boolean" },
@@ -1006,7 +1015,14 @@ function cmdSecretsStatus(argv: string[]): number {
   const vault = normalizeFlagString(flags["vault"]);
   const available =
     vault !== null
-      ? namedSecretAvailable(vault, name, restrictToOwner)
+      ? namedSecretAvailableIn(
+          new Set(
+            (await import("../core/brain/secrets/index.ts"))
+              .listSecrets(vault, restrictToOwner)
+              .map((meta) => meta.name),
+          ),
+          name,
+        )
       : Boolean(process.env[name]);
   if (flags["json"]) {
     process.stdout.write(JSON.stringify({ name, available }, null, 2) + "\n");

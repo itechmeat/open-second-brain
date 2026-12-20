@@ -36,7 +36,6 @@ import {
   resolveAgentForToken,
   revokeAgentToken,
   rotateAgentToken,
-  setTokenStoreClock,
 } from "../../../../src/core/brain/secrets/token-store.ts";
 import {
   secretsDir,
@@ -62,10 +61,17 @@ beforeEach(() => {
   mkdirSync(join(vault, "Brain"), { recursive: true });
 });
 
+/** The clock the resolves read, the wall clock unless a test moves it (the grace window walks). */
+let clock: () => number = Date.now;
+const realClock = (): void => {
+  clock = Date.now;
+};
+
+beforeEach(() => {
+  realClock();
+});
+
 afterEach(() => {
-  // Tests that walk the rotation grace window substitute the store
-  // clock; every test restores the real one on the way out.
-  setTokenStoreClock(null);
   rmSync(tempRoot, { recursive: true, force: true });
 });
 
@@ -134,11 +140,11 @@ describe("mintAgentToken", () => {
     writeFileSync(path, JSON.stringify(parsed));
     for (const _read of [1, 2]) {
       expect(
-        resolveAgentForToken(vault, released, defaultConfigPath(), restrictToOwner),
+        resolveAgentForToken(vault, released, defaultConfigPath(), restrictToOwner, clock),
       ).toMatchObject({ agent: "bob" });
     }
     expect(
-      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner, clock),
     ).toBeNull();
   });
 
@@ -157,6 +163,7 @@ describe("mintAgentToken", () => {
         fakeCredential("o2bt_", "nothing-here"),
         defaultConfigPath(),
         restrictToOwner,
+        clock,
       ),
     ).toBeNull();
     expect(existsSync(secretsDir(vault, restrictToOwner))).toBe(false);
@@ -192,7 +199,7 @@ describe("mintAgentToken", () => {
   test("a token minted under a placeholder name before the refusal keeps authenticating and rotating", () => {
     const tokenMaterial = plantAgentToken(vault, "mcp_token_codex", "codex");
     expect(
-      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner, clock),
     ).toEqual({
       agent: "codex",
       name: "mcp_token_codex",
@@ -204,7 +211,13 @@ describe("mintAgentToken", () => {
       restrictToOwner,
     );
     expect(
-      resolveAgentForToken(vault, rotated.tokenMaterial, defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(
+        vault,
+        rotated.tokenMaterial,
+        defaultConfigPath(),
+        restrictToOwner,
+        clock,
+      ),
     ).toEqual({
       agent: "codex",
       name: "mcp_token_codex",
@@ -259,7 +272,7 @@ describe("resolveAgentForToken", () => {
   test("matches the presented material by hash; unknown material answers null", () => {
     const { tokenMaterial } = mint();
     expect(
-      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner, clock),
     ).toEqual({
       agent: "bob",
       name: "mcp_token_bob",
@@ -270,11 +283,18 @@ describe("resolveAgentForToken", () => {
         fakeCredential("o2bt_", "unknown-material"),
         defaultConfigPath(),
         restrictToOwner,
+        clock,
       ),
     ).toBeNull();
-    expect(resolveAgentForToken(vault, "", defaultConfigPath(), restrictToOwner)).toBeNull();
+    expect(resolveAgentForToken(vault, "", defaultConfigPath(), restrictToOwner, clock)).toBeNull();
     expect(
-      resolveAgentForToken(vault, tokenMaterial.slice(0, 8), defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(
+        vault,
+        tokenMaterial.slice(0, 8),
+        defaultConfigPath(),
+        restrictToOwner,
+        clock,
+      ),
     ).toBeNull();
   });
 
@@ -284,7 +304,7 @@ describe("resolveAgentForToken", () => {
       true,
     );
     expect(
-      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner, clock),
     ).toBeNull();
     expect(listAgentTokens(vault, defaultConfigPath(), restrictToOwner)[0]?.status).toBe("revoked");
   });
@@ -292,7 +312,8 @@ describe("resolveAgentForToken", () => {
   test("a rotation takes effect on the next call without any restart, with the previous material alive through the grace window", () => {
     const first = mint();
     expect(
-      resolveAgentForToken(vault, first.tokenMaterial, defaultConfigPath(), restrictToOwner)?.agent,
+      resolveAgentForToken(vault, first.tokenMaterial, defaultConfigPath(), restrictToOwner, clock)
+        ?.agent,
     ).toBe("bob");
     const second = rotateAgentToken(vault, "mcp_token_bob", defaultConfigPath(), restrictToOwner);
     expect(second.record.status).toBe("active");
@@ -305,13 +326,19 @@ describe("resolveAgentForToken", () => {
     // resolve - and the old one keeps authenticating beside it, so the
     // caller holding it does not fail while the new one is placed.
     expect(
-      resolveAgentForToken(vault, second.tokenMaterial, defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(
+        vault,
+        second.tokenMaterial,
+        defaultConfigPath(),
+        restrictToOwner,
+        clock,
+      ),
     ).toEqual({
       agent: "bob",
       name: "mcp_token_bob",
     });
     expect(
-      resolveAgentForToken(vault, first.tokenMaterial, defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(vault, first.tokenMaterial, defaultConfigPath(), restrictToOwner, clock),
     ).toEqual({
       agent: "bob",
       name: "mcp_token_bob",
@@ -320,12 +347,18 @@ describe("resolveAgentForToken", () => {
     // The window is bounded: past rotated_at + ROTATION_GRACE_MS the old
     // material resolves exactly like an unknown one, and the new one is
     // untouched.
-    setTokenStoreClock(() => Date.now() + ROTATION_GRACE_MS + 1_000);
+    clock = () => Date.now() + ROTATION_GRACE_MS + 1_000;
     expect(
-      resolveAgentForToken(vault, first.tokenMaterial, defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(vault, first.tokenMaterial, defaultConfigPath(), restrictToOwner, clock),
     ).toBeNull();
     expect(
-      resolveAgentForToken(vault, second.tokenMaterial, defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(
+        vault,
+        second.tokenMaterial,
+        defaultConfigPath(),
+        restrictToOwner,
+        clock,
+      ),
     ).toEqual({
       agent: "bob",
       name: "mcp_token_bob",
@@ -340,14 +373,15 @@ describe("resolveAgentForToken", () => {
     // Only the PREVIOUS hash is kept: the first material, already two
     // generations old, resolves like an unknown one immediately.
     expect(
-      resolveAgentForToken(vault, first.tokenMaterial, defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(vault, first.tokenMaterial, defaultConfigPath(), restrictToOwner, clock),
     ).toBeNull();
     expect(
-      resolveAgentForToken(vault, second.tokenMaterial, defaultConfigPath(), restrictToOwner)
+      resolveAgentForToken(vault, second.tokenMaterial, defaultConfigPath(), restrictToOwner, clock)
         ?.agent,
     ).toBe("bob");
     expect(
-      resolveAgentForToken(vault, third.tokenMaterial, defaultConfigPath(), restrictToOwner)?.agent,
+      resolveAgentForToken(vault, third.tokenMaterial, defaultConfigPath(), restrictToOwner, clock)
+        ?.agent,
     ).toBe("bob");
   });
 
@@ -358,10 +392,16 @@ describe("resolveAgentForToken", () => {
       true,
     );
     expect(
-      resolveAgentForToken(vault, first.tokenMaterial, defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(vault, first.tokenMaterial, defaultConfigPath(), restrictToOwner, clock),
     ).toBeNull();
     expect(
-      resolveAgentForToken(vault, second.tokenMaterial, defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(
+        vault,
+        second.tokenMaterial,
+        defaultConfigPath(),
+        restrictToOwner,
+        clock,
+      ),
     ).toBeNull();
   });
 
@@ -371,7 +411,8 @@ describe("resolveAgentForToken", () => {
     // file out from under the cache and resolve again.
     const stale = mint();
     expect(
-      resolveAgentForToken(vault, stale.tokenMaterial, defaultConfigPath(), restrictToOwner)?.agent,
+      resolveAgentForToken(vault, stale.tokenMaterial, defaultConfigPath(), restrictToOwner, clock)
+        ?.agent,
     ).toBe("bob");
     const elsewhere = fakeCredential("o2bt_", "rotated-elsewhere-9c22");
     const file = JSON.parse(readFileSync(tokenStorePath(vault, restrictToOwner), "utf8")) as {
@@ -390,10 +431,10 @@ describe("resolveAgentForToken", () => {
       mode: 0o600,
     });
     expect(
-      resolveAgentForToken(vault, stale.tokenMaterial, defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(vault, stale.tokenMaterial, defaultConfigPath(), restrictToOwner, clock),
     ).toBeNull();
     expect(
-      resolveAgentForToken(vault, elsewhere, defaultConfigPath(), restrictToOwner)?.agent,
+      resolveAgentForToken(vault, elsewhere, defaultConfigPath(), restrictToOwner, clock)?.agent,
     ).toBe("bob");
   });
 });
@@ -503,18 +544,20 @@ describe("the resolve cache on a volume whose clock did not advance", () => {
     const path = tokenStorePath(vault, restrictToOwner);
     const mtime = Math.floor(Date.now() / 1000) - 3600;
     utimesSync(path, mtime, mtime);
-    expect(resolveAgentForToken(vault, old, defaultConfigPath(), restrictToOwner)?.agent).toBe(
-      "@ops",
-    );
+    expect(
+      resolveAgentForToken(vault, old, defaultConfigPath(), restrictToOwner, clock)?.agent,
+    ).toBe("@ops");
 
     const replacement = fakeCredential("replacement-material");
     const raw = readFileSync(path, "utf8");
     writeFileSync(path, raw.replace(hashOf(old), hashOf(replacement)));
     utimesSync(path, mtime, mtime);
 
-    expect(resolveAgentForToken(vault, old, defaultConfigPath(), restrictToOwner)).toBeNull();
     expect(
-      resolveAgentForToken(vault, replacement, defaultConfigPath(), restrictToOwner)?.agent,
+      resolveAgentForToken(vault, old, defaultConfigPath(), restrictToOwner, clock),
+    ).toBeNull();
+    expect(
+      resolveAgentForToken(vault, replacement, defaultConfigPath(), restrictToOwner, clock)?.agent,
     ).toBe("@ops");
   });
 });

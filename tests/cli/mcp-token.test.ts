@@ -85,7 +85,7 @@ describe("o2b mcp token mint", () => {
     expect(store[0]!.agent).toBe("bob");
     expect(store[0]!.status).toBe("active");
     expect(
-      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner, Date.now),
     ).toEqual({
       agent: "bob",
       name: "mcp_token_bob",
@@ -161,11 +161,15 @@ describe("o2b mcp token rotate", () => {
     // Placement grace: the old material still authenticates right after
     // the rotation (the store suite walks its expiry with an injected
     // clock); the new one authenticates beside it.
-    expect(resolveAgentForToken(vault, oldMaterial, defaultConfigPath(), restrictToOwner)).toEqual({
+    expect(
+      resolveAgentForToken(vault, oldMaterial, defaultConfigPath(), restrictToOwner, Date.now),
+    ).toEqual({
       agent: "bob",
       name: "mcp_token_bob",
     });
-    expect(resolveAgentForToken(vault, newMaterial, defaultConfigPath(), restrictToOwner)).toEqual({
+    expect(
+      resolveAgentForToken(vault, newMaterial, defaultConfigPath(), restrictToOwner, Date.now),
+    ).toEqual({
       agent: "bob",
       name: "mcp_token_bob",
     });
@@ -192,7 +196,7 @@ describe("o2b mcp token revoke", () => {
     expect(revoked.returncode).toBe(0);
     expect(revoked.stdout).toContain("revoked");
     expect(
-      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner, Date.now),
     ).toBeNull();
 
     const again = await runCli(tokenArgs(["revoke", "--name", "mcp_token_bob"]));
@@ -267,6 +271,7 @@ describe("o2b mcp token dispatch", () => {
         fakeCredential("o2bt_", "absent-material-value"),
         defaultConfigPath(),
         restrictToOwner,
+        Date.now,
       ),
     ).toBeNull();
   });

@@ -881,7 +881,7 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "builds no path and writes nothing anywhere",
   ],
   [
-    "src/core/brain/secrets/exec.ts",
+    "src/core/runtime/secret-invocation.ts",
     "TMPDIR appears in the environment allow-list handed to a spawned command, so the child gets " +
       "a usable temp directory. This module builds no path from it, and what a spawned command " +
       "writes into its own temp directory is that command's business, not a location this tool leaves",

@@ -41,7 +41,7 @@ Rows of the data file as of 2026-12-13; the dependency lists are estimates. The 
 | `core/egress` | kernel | 1 | yes | `core/egress`; 1 flat-root groups | `core/paths` |
 | `core/store-engine` | storage | 2 | yes | `core/store-engine`, `core/store`, `core/vault-adapter`, `core/reliability`, `core/state`; 14 flat-root groups; hypothesis | `core/fs`, `core/integrity` |
 | `core/brain/policy` | domain | 1 | yes | `core/brain/policy`; 0 flat-root groups | `core/fs`, `core/integrity`, `core/paths`, `core/store-engine`, `core/text` |
-| `core/brain/secrets` | domain | 2 | yes | `core/brain/secrets`; 0 flat-root groups | `core/egress`, `core/fs`, `core/integrity`, `core/paths`, `core/store-engine`, `core/text` |
+| `core/brain/secrets` | domain | 2 | yes | `core/brain/secrets`; 0 flat-root groups | `core/fs`, `core/integrity`, `core/paths`; intended: `core/egress`, `core/store-engine`, `core/text` |
 | `core/audit` | domain | 1 | yes | `core/audit`; 0 flat-root groups; hypothesis | `core/brain/policy`, `core/brain/secrets`, `core/egress`, `core/fs`, `core/graph`, `core/integrity`, `core/paths`, `core/store-engine`, `core/text` |
 | `core/decision-model` | domain | 1 | yes | `core/decision-model`; 0 flat-root groups; hypothesis | `core/audit`, `core/brain/policy`, `core/brain/secrets`, `core/egress`, `core/fs`, `core/graph`, `core/integrity`, `core/paths` |
 | `core/claims` | domain | 1 | yes | `core/claims`; 0 flat-root groups; hypothesis | `core/audit`, `core/brain/policy`, `core/brain/secrets`, `core/decision-model`, `core/egress`, `core/fs`, `core/graph`, `core/integrity`, `core/paths`, `core/store-engine`, `core/text` |

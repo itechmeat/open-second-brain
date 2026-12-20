@@ -1,4 +1,12 @@
 {"rule":"C2","file":"src/core/delivery/agent-context/config.ts","count":1}
+{"rule":"D1","file":"src/core/delivery/agent-context/head-select.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/delivery/agent-context/neighbour-relevant.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/delivery/anticipatory-cache.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/delivery/context-pack.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/delivery/navmap.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/delivery/recall-inject-decision.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/delivery/recall-inject.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/delivery/store-status.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"R4","file":"src/core/delivery/context-pack.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/delivery/handoff.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/delivery/pin.ts","target":"src/core/brain/time.ts"}

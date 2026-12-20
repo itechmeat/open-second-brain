@@ -1,0 +1,53 @@
+export {
+  SECRET_STORE_PASSPHRASE_ENV,
+  SecretStoreKeyfileMissingError,
+  SecretStoreLockedError,
+  isEnvelopeBytes,
+  wrapKeyfile,
+  unlockKeyfile,
+  heldKeyOrRefusal,
+} from "./envelope.ts";
+export {
+  keyPath,
+  tokenStorePath,
+  listSecrets,
+  setSecret,
+  removeSecret,
+  lockSecretKeyfile,
+  unlockSecretKeyfile,
+  unwrapSecretKeyfile,
+  storeLockedForThisProcess,
+} from "./store.ts";
+export { runWithSecret, SecretExecDeniedError } from "./exec.ts";
+export {
+  exportSecretBundle,
+  importSecretBundle,
+  bundleEgressScanTree,
+  bundleFromEgressScan,
+  resealBundleMetadata,
+} from "./bundle.ts";
+export {
+  secretsSyncExposure,
+  attestationKeysSyncExposure,
+  formatSecretsSyncExposure,
+  formatWrappedKeyfileExposure,
+  formatAttestationKeysSyncExposure,
+  formatAttestationWrappedKeysSyncExposure,
+} from "./sync-exposure.ts";
+export { DEVICE_TOKEN_FILE, deviceTokenStorePath } from "./device-token-path.ts";
+export {
+  mintAgentToken,
+  rotateAgentToken,
+  revokeAgentToken,
+  listAgentTokens,
+  listAgentTokensAt,
+  hasAnyAgentTokenAt,
+  resolveAgentForTokenAt,
+  tokenMapReadPath,
+  isPlaceholderAgentName,
+  isValidMcpTokenName,
+  McpTokenPlaceholderAgentError,
+  McpTokenStoreError,
+  ROTATION_GRACE_MS,
+} from "./token-store.ts";
+export type { SecretContext, SecretInvocation } from "./context.ts";

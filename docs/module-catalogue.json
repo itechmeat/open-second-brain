@@ -134,14 +134,8 @@
       "units": ["core/brain/secrets"],
       "groups": [],
       "hypothesis": false,
-      "allow": [
-        "core/egress",
-        "core/fs",
-        "core/integrity",
-        "core/paths",
-        "core/store-engine",
-        "core/text"
-      ]
+      "allow": ["core/fs", "core/integrity", "core/paths"],
+      "intended": ["core/egress", "core/store-engine", "core/text"]
     },
     {
       "name": "core/audit",
