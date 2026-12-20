@@ -264,12 +264,12 @@ Declaring the module SHALL NOT change any command, tool, profile, resource, plug
 
 ### Requirement: No file moves and no shim appears
 
-This change SHALL move no source file and SHALL create no relocation shim. Every file of the row SHALL stay at the path `combined-relocation` gave it, and files the change adds SHALL be new files under the module root or under the unit that owns their subject.
+This change SHALL move no file of the row and SHALL create no relocation shim. Every file of the row SHALL stay at the path `combined-relocation` gave it, the only renames SHALL be the four kernel moves of the design, and files the change adds SHALL be new files under the module root or under the unit that owns their subject.
 
 #### Scenario: The diff holds no rename and no copy
 
 - **WHEN** the renames and copies of the change under `src` and `hooks` are listed against the merged base, with rename and copy detection on, and the forwarding files of the tree are counted on the base and on the result
-- **THEN** no rename and no copy is listed, and the two counts are equal
+- **THEN** no copy is listed, the only renames are `stance.ts` and `schema-vocab.ts` into `core/paths` and the similarity primitives and the untrusted-text neutralizer into `core/text`, and the two counts are equal
 
 #### Scenario: A file is moved with a forwarding file
 
