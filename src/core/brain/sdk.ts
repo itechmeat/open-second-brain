@@ -152,7 +152,7 @@ export function createBrain(
     ingestSource: (input, opts) =>
       ingestSource(vault, input, snapshotGateForCall(), {
         ...opts,
-        warn: opts.warn ?? permissionWarningSinkFor(vault, configPath),
+        warn: opts?.warn ?? permissionWarningSinkFor(vault, configPath),
       }),
     listSources: () => listIngestedSources(vault),
     getSource: (id) => getIngestedSource(vault, id),

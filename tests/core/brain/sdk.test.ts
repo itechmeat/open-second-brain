@@ -110,6 +110,17 @@ describe("createBrain", () => {
     expect(listSnapshots(vault).snapshots.length - before).toBe(2);
   });
 
+  test("an ingest without options refuses by the platform directories it lacks", () => {
+    const brain = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE);
+    const input = { sourcePath: "Articles/x.md", summary: "summary x" };
+    expect(() =>
+      brain.ingestSource(
+        input as never,
+        undefined as unknown as Parameters<typeof brain.ingestSource>[1],
+      ),
+    ).toThrow("ingestSource requires the platform directories from host or entry code");
+  });
+
   test("source CRUD lifecycle: ingest -> list -> get -> delete", () => {
     const brain = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE);
     // The source file must exist for the ingest to read as trusted
