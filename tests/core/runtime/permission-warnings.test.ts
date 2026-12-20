@@ -19,12 +19,20 @@ import {
 } from "../../../src/core/brain/policy/permissions/legacy-conflict.ts";
 import {
   createPermissionWarningWriter,
+  permissionWarningSinkFor,
   permissionWarningWriterFor,
 } from "../../../src/core/runtime/permission-warnings.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();
 const DEFECTIVE = "version: 1\ndefault_action: allow\nfuture_key: 1\n";
+const CONFIG_ENV = "OPEN_SECOND_BRAIN_CONFIG";
+
+const savedConfig = process.env[CONFIG_ENV];
+afterEach(() => {
+  if (savedConfig === undefined) delete process.env[CONFIG_ENV];
+  else process.env[CONFIG_ENV] = savedConfig;
+});
 
 function freshVault(prefix: string): { vault: string; docPath: string } {
   const vault = mkTemp(prefix);
@@ -102,5 +110,29 @@ describe("permission warning writers", () => {
     expect(permissionWarningWriterFor(scope)).not.toBe(
       permissionWarningWriterFor(`${scope}-other`),
     );
+  });
+  test("a sink that names no configuration shares the writer of the default configuration", () => {
+    const home = mkTemp("o2b-perm-warn-default-");
+    const configPath = join(home, "config.yaml");
+    process.env[CONFIG_ENV] = configPath;
+    const label = join(home, "shared setting permissions.document");
+    const warnings = captureWarnings(() => {
+      parsePermissionsDocumentText(DEFECTIVE, label, permissionWarningSinkFor(null));
+      parsePermissionsDocumentText(DEFECTIVE, label, permissionWarningSinkFor(null, configPath));
+      parsePermissionsDocumentText(DEFECTIVE, label, permissionWarningSinkFor(null, null));
+    });
+    expect(warnings.join("").match(/future_key/g)?.length).toBe(1);
+  });
+
+  test("a vault whose layout cannot be told keeps its warning instead of failing the read", () => {
+    const home = mkTemp("o2b-perm-warn-unexaminable-");
+    const vault = join(home, "vault");
+    writeFileSync(vault, "not a directory\n", "utf8");
+    const configPath = join(home, "config.yaml");
+    const label = join(home, "permissions.yaml");
+    const warnings = captureWarnings(() => {
+      parsePermissionsDocumentText(DEFECTIVE, label, permissionWarningSinkFor(vault, configPath));
+    });
+    expect(warnings.join("").match(/future_key/g)?.length).toBe(1);
   });
 });

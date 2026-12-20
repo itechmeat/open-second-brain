@@ -11,7 +11,8 @@
  * neither suppresses the other.
  */
 
-import { isStoreOnly } from "../store/store-only.ts";
+import { defaultConfigPath } from "../config.ts";
+import { isStoreOnly, StoreOnlyUndeterminedError } from "../store/store-only.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 
 /** The warning sink policy asks its callers to supply. */
@@ -42,21 +43,36 @@ export function permissionWarningWriterFor(scope: string): PermissionWarningSink
 /**
  * The scope a permissions read works in: the vault root on an unswitched
  * machine that has one, otherwise the store root the configuration names.
+ * A caller that passes no configuration reads through the default one, so
+ * its scope is resolved from the default configuration too: the same
+ * store has one scope whether or not its callers name the configuration.
  */
 export function permissionWarningScope(vault: string | null, configPath?: string | null): string {
-  const config = typeof configPath === "string" && configPath !== "" ? configPath : undefined;
-  if (vault !== null && (config === undefined || !isStoreOnly({ vault, configPath: config }))) {
-    return vault;
+  const config =
+    typeof configPath === "string" && configPath !== "" ? configPath : defaultConfigPath();
+  if (vault !== null && !storeOnlyForScope(vault, config)) return vault;
+  try {
+    return resolveConfiguredStoreRoot(config).root;
+  } catch {
+    // A configuration whose store root cannot be resolved still has a
+    // scope: the vault it names, or the configuration path itself.
   }
-  if (config !== undefined) {
-    try {
-      return resolveConfiguredStoreRoot(config).root;
-    } catch {
-      // A configuration whose store root cannot be resolved still has a
-      // scope: the vault it names, or the configuration path itself.
-    }
+  return vault ?? config;
+}
+
+/**
+ * Whether the scope of `vault` is a store root. Naming the scope of a
+ * warning only looks at the machine: it persists no switch marker, and a
+ * machine whose layout cannot be told keeps its warning under the vault
+ * root rather than turning the warning into a failed read.
+ */
+function storeOnlyForScope(vault: string, configPath: string): boolean {
+  try {
+    return isStoreOnly({ vault, configPath }, { persistSwitch: false });
+  } catch (err) {
+    if (err instanceof StoreOnlyUndeterminedError) return false;
+    throw err;
   }
-  return vault ?? config ?? "";
 }
 
 /**
