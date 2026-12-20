@@ -157,7 +157,15 @@ const ENTRIES: ReadonlyArray<Entry> = [
     "envelope.wrapKeyfile",
     (v) => envelope.wrapKeyfile(join(v, "keys", "secret.key"), "pass", Buffer.alloc(32), ABSENT),
   ],
-  ["exec.runWithSecret", (v) => exec.runWithSecret(v, "embed-key", ["true"], CTX, ABSENT, {})],
+  [
+    "exec.runWithSecret",
+    (v) =>
+      exec.runWithSecret(v, "embed-key", ["true"], {
+        ...CTX,
+        protectToOwner: ABSENT,
+        invoke: async () => ({ stdout: "", stderr: "", exitCode: 0 }),
+      }),
+  ],
   ["bundle.exportSecretBundle", (v) => bundle.exportSecretBundle(v, "pass", CTX, ABSENT)],
   [
     "bundle.importSecretBundle",
@@ -174,10 +182,13 @@ const ENTRIES: ReadonlyArray<Entry> = [
     "tokenStore.hasAnyAgentTokenAt",
     (v) => tokenStore.hasAnyAgentTokenAt(join(v, "t.json"), ABSENT),
   ],
-  ["tokenStore.resolveAgentForToken", (v, c) => tokenStore.resolveAgentForToken(v, "x", c, ABSENT)],
+  [
+    "tokenStore.resolveAgentForToken",
+    (v, c) => tokenStore.resolveAgentForToken(v, "x", c, ABSENT, Date.now),
+  ],
   [
     "tokenStore.resolveAgentForTokenAt",
-    (v) => tokenStore.resolveAgentForTokenAt(join(v, "t.json"), "x", ABSENT),
+    (v) => tokenStore.resolveAgentForTokenAt(join(v, "t.json"), "x", ABSENT, Date.now),
   ],
   ["syncExposure.secretsSyncExposure", (v) => syncExposure.secretsSyncExposure(v, ABSENT)],
   ["ownerCopy.ensureOwnerOnlyRoot", (v) => ownerCopy.ensureOwnerOnlyRoot(join(v, "copy"), ABSENT)],

@@ -5,6 +5,8 @@
 {"rule":"C2","file":"src/core/brain/runtime-notices.ts","count":1}
 {"rule":"C2","file":"src/core/brain/sync-lockfile.ts","count":1}
 {"rule":"C3","file":"src/core/brain/vault-dirty.ts","external":"node:child_process"}
+{"rule":"D1","file":"src/core/brain/explorer.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/brain/explorer.ts","target":"src/core/brain/secrets/secret-ref.ts"}
 {"rule":"D1","file":"src/core/brain/export-transcripts.ts","target":"src/core/brain/sessions/dream-transcript.ts"}
 {"rule":"D1","file":"src/core/brain/export-transcripts.ts","target":"src/core/brain/sessions/head.ts"}
 {"rule":"D1","file":"src/core/brain/export-transcripts.ts","target":"src/core/brain/sessions/registry.ts"}
@@ -13,6 +15,8 @@
 {"rule":"D1","file":"src/core/brain/recompile.ts","target":"src/core/brain/sessions/head.ts"}
 {"rule":"D1","file":"src/core/brain/recompile.ts","target":"src/core/brain/sessions/registry.ts"}
 {"rule":"D1","file":"src/core/brain/recompile.ts","target":"src/core/brain/sessions/types.ts"}
+{"rule":"D1","file":"src/core/brain/runtime-notices.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/sessions/dream-transcript.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/sessions/head.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/sessions/registry.ts"}

@@ -104,18 +104,91 @@ request chooses its vector from `echo` and `cat`.
 | protectionClean | 2 | 2 | 1 each | 2 distinct calls | 2 | -1 0 1 | 8 | A clean raw line carries no secret; a literal or transformed echo carries one |
 | credentialAuthority | 2 | 2 | 1 each | 2 distinct requests | 2 | -1 0 1 | 8 | Token status is active or revoked; only the previous generation has a grace deadline; requests may repeat and be reordered |
 
-A step is one of `saveSecret`, `wrap`, `commitWrap`, `unlock`, `rotate`,
-`commitRotate`, `revoke`, `requestInvoke`, `requestAuth`, `advance`, `crash`
-or `takeover`. A crash between `wrap` and `commitWrap` or between `rotate` and
-`commitRotate` leaves the durable partial state and clears the pending write
-marker. The bound of eight steps is the bound of the design.
+A step is one of `saveSecret`, `wrap`, `commitWrap`, `unlock`, `lock`,
+`rotate`, `commitRotate`, `revoke`, `requestInvoke`, `requestAuth`,
+`advance`, `crash` or `takeover`. A crash between `wrap` and `commitWrap` or
+between `rotate` and `commitRotate` leaves the durable partial state and
+clears the pending write marker. `saveSecret`, `wrap`, `rotate` and `revoke`
+need a usable key of the caller, as the writer lock of the code loads the
+vault key before any write. The bound of eight steps is the bound of the
+design.
+
+## Changes made with the declaring change
+
+The change that declares `core/brain/secrets` replays this model against the
+code and changes it in two ways, each stated as a contract change under rule
+7 with what prompted it:
+
+1. The action `lock` was added (S3: lock clears the held material). The
+   model had no step that ends a held key short of a crash, so a lock that
+   keeps the key held reached no check. With the action and the kept traces
+   `invocation-locked` and `custody-two-keys`, that fault fails the replay.
+   An added environment action widens the explored states; no check is
+   weakened.
+2. `rotate` and `revoke` require a usable key of the caller. The first
+   generated histories drove a rotation on a wrapped, locked vault, which
+   the model allowed and the code refused with `SecretStoreLockedError`,
+   since every token write takes the writer lock that loads the vault key.
+   Read under rule 8, this is a wrong model, not a defect of the code: the
+   code refuses more, and no invariant reads the refused step. The guard
+   restricts an environment action, which rule 7 lists as a contract change.
+
+## Conformance, properties and seeded faults
+
+`mapping.md`, "Conformance", gives the adapter, the mapped and unmapped
+variables and the three fields left out where the model holds a state with
+no code counterpart.
+
+1. Replay: `tests/verification/secret-custody/replay.test.ts` replays the
+   eighteen kept traces that a run of the code can follow, state by state,
+   through the door; `credential-rotate-crash` is checked on the model only,
+   and its replay must differ at the crash. A changed intermediate state
+   fails at that state though the final state agrees.
+2. Generated properties: `properties.ts` checks each invariant on the code
+   with the same facts the model's definition reads. A history is a
+   situation template of the invariant with up to two random actions before
+   it and random actions after it, a random initial state, callers, vaults,
+   raw kinds and token kinds, at most eight steps; an action whose model
+   precondition does not hold on the observed state is skipped. Beyond the
+   model's two vectors, a request draws a vector that matches a stored
+   pattern with a spaced element, a prefix of it, a permutation, one with an
+   extra argument or the empty vector, and both stored names take one
+   allowlist pattern per history, `tool echo` or `tool *`. Whether a vector
+   matches is the model's `echo` or `cat`, decided by the published rule of
+   element-wise patterns (`docs/updating.md`), not by the code. Sixteen
+   histories per template are drawn with the seed 20261220 (plus the
+   template's index). The counted situations, each required in at least ten
+   histories: for `invocationAuthority` an execution with a raw key, with a
+   held key and under the trailing wildcard, a denial of an unmatched
+   vector, of a prefix, of a permutation, of an extra argument and of the
+   empty vector, a refusal of a locked key and a refusal of a missing name;
+   for `protectionClean` an executed clean, literal and transformed echo;
+   for `credentialAuthority` a granted current generation, a previous
+   generation before its deadline, a previous generation at or after it, and
+   a revoked token.
+3. Seeded faults, one patch per invariant under `faults/`, each named for the
+   invariant it breaks and applied to a disposable staged copy:
+   `invocationAuthority.patch` drops the allowlist match in `exec.ts` and
+   the property reports `invocation-without-authority`;
+   `protectionClean.patch` drops the stored literal from the stream
+   redaction and the property reports `secret-in-protected-result`;
+   `credentialAuthority.patch` makes the grace check inclusive in
+   `token-store.ts` and the property reports `invalid-credential-authorized`.
+   The unpatched staged copy passes every property and replays every kept
+   trace.
+4. Protocol checks over temporary files (`protocol.test.ts`): a crash and a
+   retry, two competing writer processes, a stale writer lock taken over
+   while its holder lives, a crash between a temporary file and its rename,
+   a crash between a store write and its audit record, a value across the
+   redaction scan window, and key protection failures.
 
 ## Versions and time
 
 Quint 0.35.0 with Apalache 0.62.4, the versions `scripts/verify-models.ts`
-pins. The nine checks of `checks.json` ran serially in 87 seconds on a
-development machine with a warm Apalache; the longest, the invariant
-`credentialAuthority` at 8 steps, took 14 seconds. The rederivation of the
-seventeen kept traces took 14 seconds on the TypeScript simulator. The sum of
-the protocol is 101 seconds, within the 900 seconds rule 13 allows a leg of
+pins. With the `lock` action and the key guard of the token writes, the nine
+checks of `checks.json` ran serially in 89.6 and 89.9 seconds in two warm
+runs on a development machine; the longest, the invariant
+`invocationAuthority` at 8 steps, took 18.9 seconds. The rederivation of the
+nineteen kept traces took 6.0 seconds on the TypeScript simulator. The sum of
+the protocol is 96 seconds, within the 900 seconds rule 13 allows a leg of
 30 minutes.

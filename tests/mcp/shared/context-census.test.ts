@@ -54,8 +54,8 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/brain/report-snapshot.ts": 1,
   "src/core/brain/runtime-notices.ts": 1,
   "src/core/brain/secrets/envelope.ts": 2,
-  "src/core/brain/secrets/exec.ts": 1,
   "src/core/runtime/owner-acl.ts": 1,
+  "src/core/runtime/secret-invocation.ts": 1,
   "src/core/brain/session-lifecycle.ts": 1,
   "src/core/brain/sessions/discover.ts": 2,
   "src/core/snapshots/snapshot.ts": 5,
@@ -128,13 +128,13 @@ const RAW_CWD_READS: Readonly<Record<string, number>> = {
  */
 const BUN_SPAWN_SITES: Readonly<Record<string, number>> = {
   "src/core/pages/opener.ts": 1,
-  "src/core/brain/secrets/exec.ts": 1,
   "src/core/install/doctor-readiness.ts": 1,
   "src/core/install/adapters/codex.ts": 1,
   "src/core/install/adapters/copilot-cli.ts": 2,
   "src/core/install/host-probe.ts": 1,
   "src/core/maintenance/o2b-command.ts": 2,
   "src/core/project-history/partner/codegraph.ts": 2,
+  "src/core/runtime/secret-invocation.ts": 1,
 };
 
 /**

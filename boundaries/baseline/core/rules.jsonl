@@ -1,3 +1,4 @@
+{"rule":"D1","file":"src/core/rules/extract-signals-prefilter.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D2","file":"src/core/rules/lifecycle/temporal-replace.ts","target":"src/core/rules/lifecycle/validity.ts"}
 {"rule":"L1","file":"src/core/rules/preference.ts","count":1}
 {"rule":"R4","file":"src/core/rules/active.ts","target":"src/core/brain/time.ts"}

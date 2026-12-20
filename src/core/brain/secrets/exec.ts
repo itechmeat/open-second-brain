@@ -3,20 +3,22 @@
  * use a credential without it ever entering an agent's context. The
  * command must match the secret's allowlist (glob patterns declared
  * at set time by the operator - the capability gate), the value is
- * injected into the subprocess env only, and captured stdout/stderr
+ * injected into the child's environment by the host invocation the
+ * caller binds, and captured stdout/stderr
  * pass through the redactor with the resolved value as a known
  * literal before reaching the caller. Denials are audited as
  * `secret_exec_denied`.
  */
 
 import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
+import type { SecretContext, SecretInvocation } from "./context.ts";
 import { redactRawOutput } from "../../redactor.ts";
 import { appendAuditRecord } from "../../reliability/audit.ts";
 import { escapeRegex } from "../../strings.ts";
 import { SECRET_CUSTODY_AUDIT_DIR } from "../audit-dirs.ts";
 import { brainDirsForWrite } from "../paths.ts";
 import { join } from "node:path";
-import { resolveSecretForExec, type SecretAuditContext } from "./store.ts";
+import { resolveSecretForExec } from "./store.ts";
 
 export class SecretExecDeniedError extends Error {
   readonly secret: string;
@@ -87,53 +89,35 @@ function globElement(pattern: string, element: string): boolean {
   return re.test(element);
 }
 
-/**
- * Baseline variables the subprocess receives. Deliberately minimal:
- * inheriting the full parent env would hand an allowlisted command
- * every credential the o2b process happens to carry (provider keys,
- * CI tokens) and echo them back through captured output where the
- * redactor only guarantees the requested secret literal. The child
- * gets just enough to execute (binary resolution, temp dirs, locale)
- * plus exactly one extra variable - the secret.
- */
-const SAFE_BASE_ENV = [
-  "PATH",
-  "HOME",
-  "SHELL",
-  "USER",
-  "LANG",
-  "LC_ALL",
-  "TZ",
-  "TMPDIR",
-  "TEMP",
-  "TMP",
-] as const;
+/** The invocation operation, or a refusal by name when it is absent. */
+function requireInvocation(invoke: SecretInvocation | undefined): SecretInvocation {
+  if (typeof invoke !== "function") {
+    throw new TypeError("runWithSecret requires a secret invocation operation in its context");
+  }
+  return invoke;
+}
 
 /**
  * Run `argv` with the secret injected as its declared env var.
- * Allowlist-gated, audited both ways, output redacted. The subprocess
- * env is built from a minimal safe baseline - never the full parent
- * environment.
+ * Allowlist-gated, audited both ways, output redacted. The child's
+ * environment is the host invocation's to build: a minimal safe
+ * baseline, never the full parent environment, plus the one injection.
+ * The module starts no process itself; it hands the invocation the
+ * exact frozen vector the allowlist matched.
  */
 export async function runWithSecret(
   vault: string,
   name: string,
   argv: ReadonlyArray<string>,
-  ctx: SecretAuditContext,
-  protectToOwner: OwnerProtection,
-  spawnCwd: Readonly<{ readonly cwd?: string }>,
+  ctx: SecretContext,
 ): Promise<RunWithSecretResult> {
-  requireOwnerProtection(protectToOwner);
-  // A required host input is checked before the custody read and any audit
-  // record, so a caller that omits it never starts a child in an inherited
-  // folder. An empty object is the caller's explicit choice to inherit.
-  if (typeof spawnCwd !== "object" || spawnCwd === null) {
-    throw new TypeError(
-      "runWithSecret requires the caller's working directory input (an empty object inherits)",
-    );
-  }
+  // Both required host inputs are checked before the custody read and any
+  // audit record, so a caller that omits one never starts a child.
+  const protectToOwner: OwnerProtection = requireOwnerProtection(ctx.protectToOwner);
+  const invoke = requireInvocation(ctx.invoke);
   if (argv.length === 0) throw new Error("secret run: a command is required after --");
   const command = argv.join(" ");
+  const frozen = Object.freeze([...argv]);
   // The audit trail is long-lived. The custody store's own secret never
   // reaches argv, but an agent may pass some OTHER credential as a bare
   // positional argument; scrub the logged command through the bare-token
@@ -146,7 +130,7 @@ export async function runWithSecret(
     maxInput: Number.POSITIVE_INFINITY,
   });
   const resolved = resolveSecretForExec(vault, name, ctx, protectToOwner);
-  if (!matchesAllowlist(resolved.allow, argv)) {
+  if (!matchesAllowlist(resolved.allow, frozen)) {
     appendAuditRecord(
       join(brainDirsForWrite(vault).log, SECRET_CUSTODY_AUDIT_DIR),
       {
@@ -175,24 +159,11 @@ export async function runWithSecret(
     vault,
   );
 
-  const childEnv: Record<string, string> = {};
-  for (const key of SAFE_BASE_ENV) {
-    const value = process.env[key];
-    if (value !== undefined) childEnv[key] = value;
-  }
-  childEnv[resolved.env_var] = resolved.value;
-  const proc = Bun.spawn([...argv], {
-    env: childEnv,
-    // The session's folder in the shared MCP process; inherited elsewhere.
-    ...(spawnCwd.cwd !== undefined ? { cwd: spawnCwd.cwd } : {}),
-    stdout: "pipe",
-    stderr: "pipe",
+  // The vector that matched is the vector that runs: one frozen value.
+  const { stdout, stderr, exitCode } = await invoke({
+    argv: frozen,
+    injection: { name: resolved.env_var, value: resolved.value },
   });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
   const literals = [resolved.value];
   // The returned output rides into model context, where a literal scrub
   // alone only stops the exact spelling: `printf '%s' "$KEY" | base64`

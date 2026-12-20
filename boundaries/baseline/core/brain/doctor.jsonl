@@ -1,6 +1,12 @@
 {"rule":"C2","file":"src/core/brain/doctor/dream-queue-check.ts","count":1}
 {"rule":"C2","file":"src/core/brain/doctor/rerank-health-check.ts","count":1}
 {"rule":"C3","file":"src/core/brain/doctor/git-tracked-state-check.ts","external":"node:child_process"}
+{"rule":"D1","file":"src/core/brain/doctor/check.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/brain/doctor/mcp-token-agent-check.ts","target":"src/core/brain/secrets/token-store.ts"}
+{"rule":"D1","file":"src/core/brain/doctor/repair.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/brain/doctor/report.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/brain/doctor/secrets-sync-check.ts","target":"src/core/brain/secrets/envelope.ts"}
+{"rule":"D1","file":"src/core/brain/doctor/secrets-sync-check.ts","target":"src/core/brain/secrets/sync-exposure.ts"}
 {"rule":"R4","file":"src/core/brain/doctor/attestation-check.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/doctor/health/thesis.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/doctor/recovery-point-liveness.ts","target":"src/core/brain/time.ts"}

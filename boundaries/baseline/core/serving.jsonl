@@ -1,0 +1,3 @@
+{"rule":"D1","file":"src/core/serving/token-source.ts","target":"src/core/brain/secrets/device-token-path.ts"}
+{"rule":"D1","file":"src/core/serving/token-source.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/serving/token-source.ts","target":"src/core/brain/secrets/token-store.ts"}

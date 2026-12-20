@@ -2,7 +2,7 @@
 # One row per <file>::<function>::<primitive>, tab-separated: key, class, note, reviewed calls (the
 # number of calls of the primitive in the function when the row was reviewed; a call added later
 # fails the test until the row is reviewed again). Kept true by
-# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 239
+# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 243
 # lane-private-partition-reach-census.test.ts; the classes are listed there.
 src/core/pages/html-state.ts::freshStage::rmSync	b-guarded	the board's HTML page publisher's staging folder (task-board, review of WP17, rulings 2, 5 and 8), called only by publishBoardHtml under its lock after its local-only and needs-private refusals: removes a link standing at the staging folder's path and the staging directories publishers that died left, all under this device's state, no lane entry	2
 src/core/pages/html-state.ts::publishBoardHtml::rmSync	b-guarded	the board's HTML page publisher (task-board, design D20.7): refused local-only below local reach and needs-private where the private partition is not held, before anything is read; the call removes the publisher's own staging directory under this device's state, no lane entry	1

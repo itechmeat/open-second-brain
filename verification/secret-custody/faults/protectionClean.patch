@@ -1,0 +1,11 @@
+--- a/src/core/brain/secrets/exec.ts
++++ b/src/core/brain/secrets/exec.ts
+@@ -164,7 +164,7 @@
+     argv: frozen,
+     injection: { name: resolved.env_var, value: resolved.value },
+   });
+-  const literals = [resolved.value];
++  const literals: string[] = [];
+   // The returned output rides into model context, where a literal scrub
+   // alone only stops the exact spelling: `printf '%s' "$KEY" | base64`
+   // returns a transformed echo of the secret. The bare-token pass also

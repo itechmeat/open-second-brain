@@ -165,11 +165,20 @@ export function namedSecretAvailable(
   protectToOwner: OwnerProtection,
 ): boolean {
   requireOwnerProtection(protectToOwner);
-  return (
+  const held = new Set(
     custodyStore()
       .listSecrets(vault, protectToOwner)
-      .some((meta) => meta.name === storeSecretName(name)) || Boolean(process.env[name])
+      .map((meta) => meta.name),
   );
+  return namedSecretAvailableIn(held, name);
+}
+
+/**
+ * {@link namedSecretAvailable} over names the caller already read from
+ * the store through the door: no second store read.
+ */
+export function namedSecretAvailableIn(held: ReadonlySet<string>, name: string): boolean {
+  return held.has(storeSecretName(name)) || Boolean(process.env[name]);
 }
 
 /**
@@ -189,6 +198,17 @@ export function listNamedSecretAvailability(
       .listSecrets(vault, protectToOwner)
       .map((meta) => meta.name),
   );
+  return listNamedSecretAvailabilityIn(held, data);
+}
+
+/**
+ * {@link listNamedSecretAvailability} over names the caller already read
+ * from the store through the door: no second store read.
+ */
+export function listNamedSecretAvailabilityIn(
+  held: ReadonlySet<string>,
+  data: Readonly<Record<string, unknown>>,
+): ReadonlyArray<SecretReferenceStatus> {
   const out: SecretReferenceStatus[] = [];
   for (const [configKey, value] of Object.entries(data)) {
     const ref = parseSecretReference(value);

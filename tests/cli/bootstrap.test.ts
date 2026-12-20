@@ -245,7 +245,7 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
     // The minted material authenticates, via the same resolution the
     // transport performs per request.
     expect(
-      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner, Date.now),
     ).toEqual({
       agent: CODEX_AGENT,
       name: "mcp_token_codex",
@@ -362,6 +362,7 @@ describe("o2b bootstrap --target codex (adapter model)", () => {
           fakeCredential("o2bt_", "never-minted-material"),
           defaultConfigPath(),
           restrictToOwner,
+          Date.now,
         ),
       ).toBeNull();
     } finally {
@@ -522,7 +523,7 @@ describe("o2b bootstrap --target generic (print-and-paste)", () => {
     expect(entry["mode"]).toBe("print");
     expect(entry["token"]["name"]).toBe("mcp_token_generic");
     expect(
-      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner, Date.now),
     ).toEqual({
       agent: "generic",
       name: "mcp_token_generic",
@@ -554,7 +555,7 @@ describe("o2b bootstrap --target claude-code (plugin verify-only)", () => {
     expect(entry["token"]["name"]).toBe("mcp_token_claude_code");
     expect(existsSync(codexConfigPath())).toBe(false);
     expect(
-      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner),
+      resolveAgentForToken(vault, tokenMaterial, defaultConfigPath(), restrictToOwner, Date.now),
     ).not.toBeNull();
 
     const checked = await runCli(bootstrapArgs(["--target", "claude-code", "--check"]), {
@@ -715,7 +716,9 @@ describe("o2b bootstrap --remove (receipt-driven teardown)", () => {
     // ...the receipt's token is revoked - immediately, no grace: removal
     // is not a rotation, nobody is placing new material...
     expect(listAgentTokens(vault, defaultConfigPath(), restrictToOwner)[0]!.status).toBe("revoked");
-    expect(resolveAgentForToken(vault, material, defaultConfigPath(), restrictToOwner)).toBeNull();
+    expect(
+      resolveAgentForToken(vault, material, defaultConfigPath(), restrictToOwner, Date.now),
+    ).toBeNull();
     expect(removed.stdout).toContain("revoked");
     expect(removed.stdout).toContain("removed");
     // ...and the receipt entry is dropped the way the install manifest
@@ -805,7 +808,9 @@ describe("o2b bootstrap when the adapter apply fails after a mint (opencode)", (
     expect(rotated.stderr).not.toContain(newMaterial);
     expect(rotated.stdout).toContain("live in the store");
     expect(rotated.stdout).toContain("o2b mcp token revoke --name mcp_token_opencode");
-    expect(resolveAgentForToken(vault, newMaterial, defaultConfigPath(), restrictToOwner)).toEqual({
+    expect(
+      resolveAgentForToken(vault, newMaterial, defaultConfigPath(), restrictToOwner, Date.now),
+    ).toEqual({
       agent: OPENCODE_AGENT,
       name: "mcp_token_opencode",
     });
@@ -850,7 +855,9 @@ describe("o2b bootstrap when the payload build refuses after a mint (generic)", 
       expect(r.stdout).toContain("live in the store");
       expect(r.stdout).toContain("o2b mcp token revoke --name mcp_token_generic");
       expect(r.stderr).not.toContain(material);
-      expect(resolveAgentForToken(vault, material, defaultConfigPath(), restrictToOwner)).toEqual({
+      expect(
+        resolveAgentForToken(vault, material, defaultConfigPath(), restrictToOwner, Date.now),
+      ).toEqual({
         agent: OPENCODE_AGENT,
         name: "mcp_token_generic",
       });

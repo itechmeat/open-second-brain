@@ -319,6 +319,21 @@ function isoSecond(d = new Date) {
 var init_time = () => {};
 
 // src/core/paths/context.ts
+function instantOf(context) {
+  if (context === null || typeof context !== "object")
+    throw new TypeError(TIME_CONTEXT_MISSING);
+  const nowMs = context.nowMs;
+  if (typeof nowMs !== "number" || !Number.isFinite(nowMs))
+    throw new TypeError(NOW_NOT_FINITE);
+  const date = new Date(nowMs);
+  if (Number.isNaN(date.getTime()))
+    throw new RangeError(`${NOW_OUT_OF_RANGE}: ${nowMs}`);
+  return date;
+}
+function isoSecondAt(context) {
+  return isoSecond(instantOf(context));
+}
+var TIME_CONTEXT_MISSING = "time context: a context with nowMs is required", NOW_NOT_FINITE = "time context: nowMs must be a finite number of milliseconds", NOW_OUT_OF_RANGE = "time context: nowMs is outside the range of a date";
 var init_context = __esm(() => {
   init_note_path();
   init_time();
@@ -4091,10 +4106,14 @@ function restrictPathToOwner(path, kind, platform = process.platform, force = fa
 `);
   return false;
 }
-var TOOL_TIMEOUT_MS = 1e4, cachedIdentity, restricted, restrictToOwner;
+function warnOnStandardError(text) {
+  process.stderr.write(text);
+}
+var TOOL_TIMEOUT_MS = 1e4, cachedIdentity, restricted, hostRestriction, restrictToOwner;
 var init_owner_acl = __esm(() => {
   restricted = new Set;
-  restrictToOwner = restrictPathToOwner;
+  hostRestriction = Object.assign(restrictPathToOwner, { warn: warnOnStandardError });
+  restrictToOwner = hostRestriction;
 });
 
 // src/core/redactor.ts
@@ -15213,11 +15232,6 @@ var init_audit_dirs = __esm(() => {
   ]);
 });
 
-// src/core/brain/time.ts
-var init_time2 = __esm(() => {
-  init_time();
-});
-
 // src/core/brain/secrets/value-cipher.ts
 import { createCipheriv, createDecipheriv, randomBytes as randomBytes6 } from "node:crypto";
 function encryptValue(key, plaintext, aad) {
@@ -15442,7 +15456,7 @@ function wrapKeyfile(keyPath, passphrase, dek, protectToOwner, seams = {}) {
     try {
       writeRawKeyfileBytes(keyPath, dek);
     } catch (restoreErr) {
-      process.stderr.write(`warning: could not restore the raw keyfile after a failed read-back check: ` + `${keyPath}: ${restoreErr instanceof Error ? restoreErr.message : String(restoreErr)}
+      protectToOwner.warn(`warning: could not restore the raw keyfile after a failed read-back check: ` + `${keyPath}: ${restoreErr instanceof Error ? restoreErr.message : String(restoreErr)}
 `);
     }
     throw err;
@@ -15452,7 +15466,7 @@ function wrapKeyfile(keyPath, passphrase, dek, protectToOwner, seams = {}) {
     try {
       chmodSync3(keyPath, 384);
     } catch (err) {
-      process.stderr.write(`warning: could not re-apply owner-only mode to the wrapped keyfile: ` + `${keyPath}: ${err instanceof Error ? err.message : String(err)}
+      protectToOwner.warn(`warning: could not re-apply owner-only mode to the wrapped keyfile: ` + `${keyPath}: ${err instanceof Error ? err.message : String(err)}
 `);
     }
   }
@@ -15570,7 +15584,7 @@ import {
   writeSync as writeSync9
 } from "node:fs";
 import { dirname as dirname33, join as join46 } from "node:path";
-function ensureSyncExclusionMarker(dir) {
+function ensureSyncExclusionMarker(dir, protectToOwner) {
   const marker = join46(dir, ".gitignore");
   if (existsSync12(marker))
     return;
@@ -15578,7 +15592,7 @@ function ensureSyncExclusionMarker(dir) {
     writeFileSync7(marker, SYNC_EXCLUSION_CONTENT, { encoding: "utf8", flag: "wx", mode: 384 });
   } catch (err) {
     if (err.code !== "EEXIST") {
-      process.stderr.write(`warning: could not write the sync-exclusion marker for the secrets directory: ` + `${marker}: ${err instanceof Error ? err.message : String(err)}
+      protectToOwner.warn(`warning: could not write the sync-exclusion marker for the secrets directory: ` + `${marker}: ${err instanceof Error ? err.message : String(err)}
 `);
     }
   }
@@ -15594,11 +15608,11 @@ function loadOrCreateKey(keyPath, protectToOwner) {
         chmodSync4(keyDir, 448);
         chmodSync4(keyPath, 384);
       } catch (err) {
-        process.stderr.write(`warning: could not re-apply owner-only modes to the secrets keyfile: ` + `${keyPath}: ${err instanceof Error ? err.message : String(err)}
+        protectToOwner.warn(`warning: could not re-apply owner-only modes to the secrets keyfile: ` + `${keyPath}: ${err instanceof Error ? err.message : String(err)}
 `);
       }
     }
-    ensureSyncExclusionMarker(keyDir);
+    ensureSyncExclusionMarker(keyDir, protectToOwner);
     const key = readFileSync34(keyPath);
     if (isEnvelopeBytes(key))
       return heldKeyOrRefusal(keyPath);
@@ -15609,7 +15623,7 @@ function loadOrCreateKey(keyPath, protectToOwner) {
   }
   mkdirSync24(keyDir, { recursive: true, mode: 448 });
   protectToOwner(keyDir, "directory");
-  ensureSyncExclusionMarker(keyDir);
+  ensureSyncExclusionMarker(keyDir, protectToOwner);
   const key = randomBytes8(KEY_BYTES);
   let fd;
   try {
@@ -15704,6 +15718,7 @@ import {
   statSync as statSync26,
   writeFileSync as writeFileSync8
 } from "node:fs";
+import { randomBytes as randomBytes9 } from "node:crypto";
 import { join as join47 } from "node:path";
 function secretsDir(vault, protectToOwner) {
   requireOwnerProtection(protectToOwner);
@@ -15717,7 +15732,7 @@ function adoptVaultSecrets(legacy, dir, protectToOwner) {
   const names = readdirSync7(legacy).filter((name) => statSync26(join47(legacy, name)).isFile());
   if (names.length === 0)
     return;
-  const staging = `${dir}.adopt-${process.pid}`;
+  const staging = `${dir}.adopt-${randomBytes9(8).toString("hex")}`;
   rmSync(staging, { recursive: true, force: true });
   try {
     ensureOwnerOnlyRoot(staging, protectToOwner);
@@ -15816,7 +15831,7 @@ function setSecret(vault, input, protectToOwner) {
           ...encryptValue(key, input.value),
           env_var: envVar,
           allow,
-          created_at: current?.created_at ?? isoSecond(input.now),
+          created_at: current?.created_at ?? isoSecondAt({ nowMs: input.now.getTime() }),
           last_used_at: current?.last_used_at ?? null
         }
       }
@@ -15964,7 +15979,7 @@ function readStore(vault, protectToOwner) {
       if ((statSync26(path).mode & 511) !== 384)
         chmodSync6(path, 384);
     } catch (err) {
-      process.stderr.write(`warning: could not re-apply owner-only mode to the secrets store: ` + `${path}: ${err instanceof Error ? err.message : String(err)}
+      protectToOwner.warn(`warning: could not re-apply owner-only mode to the secrets store: ` + `${path}: ${err instanceof Error ? err.message : String(err)}
 `);
     }
   }
@@ -15998,7 +16013,10 @@ function touchLastUsed(vault, name, now, protectToOwner) {
       return;
     writeStore(vault, {
       version: SECRETS_SCHEMA_VERSION,
-      secrets: { ...file.secrets, [name]: { ...stored, last_used_at: isoSecond(now) } }
+      secrets: {
+        ...file.secrets,
+        [name]: { ...stored, last_used_at: isoSecondAt({ nowMs: now.getTime() }) }
+      }
     }, protectToOwner);
   }, protectToOwner);
 }
@@ -16018,7 +16036,7 @@ var init_store = __esm(() => {
   init_audit();
   init_audit_dirs();
   init_paths2();
-  init_time2();
+  init_paths();
   init_vault_identity();
   init_crypto();
   init_envelope3();

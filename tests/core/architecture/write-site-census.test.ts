@@ -903,7 +903,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "`chmodSync` re-applies that 0600 on load to a store that arrived with a copied " +
       "or restored vault, the same custody repair the keyfile beside it gets. " +
       "`rmSync` drops this process's own staging folder of the vault-secrets " +
-      "adoption (`<secrets dir>.adopt-<pid>`, in the device-local state), which is " +
+      "adoption (`<secrets dir>.adopt-<random suffix>`, in the device-local state), which is " +
       "copied whole and renamed into place so the secrets folder appears complete or not at all.",
   },
   "src/core/brain/secrets/token-store.ts": {

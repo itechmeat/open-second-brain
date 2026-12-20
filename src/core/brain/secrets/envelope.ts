@@ -604,7 +604,7 @@ export function wrapKeyfile(
     try {
       writeRawKeyfileBytes(keyPath, dek);
     } catch (restoreErr) {
-      process.stderr.write(
+      protectToOwner.warn(
         `warning: could not restore the raw keyfile after a failed read-back check: ` +
           `${keyPath}: ${restoreErr instanceof Error ? restoreErr.message : String(restoreErr)}\n`,
       );
@@ -622,7 +622,7 @@ export function wrapKeyfile(
     try {
       chmodSync(keyPath, 0o600);
     } catch (err) {
-      process.stderr.write(
+      protectToOwner.warn(
         `warning: could not re-apply owner-only mode to the wrapped keyfile: ` +
           `${keyPath}: ${err instanceof Error ? err.message : String(err)}\n`,
       );

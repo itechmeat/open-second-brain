@@ -1,3 +1,4 @@
+{"rule":"D1","file":"src/core/brain/temporal/operator-snapshot.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"R4","file":"src/core/brain/temporal/activity-timeline.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/temporal/daily-brief.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/temporal/foresight.ts","target":"src/core/brain/time.ts"}

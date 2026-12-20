@@ -38,7 +38,7 @@ import { normalizeAgentArgument } from "../../agent-identity.ts";
 import { appendAuditRecord } from "../../reliability/audit.ts";
 import { SECRET_CUSTODY_AUDIT_DIR } from "../audit-dirs.ts";
 import { brainDirsForWrite } from "../paths.ts";
-import { isoSecond } from "../time.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
 import { withLocalLock } from "../../store/local-lock.ts";
@@ -234,7 +234,7 @@ export function mintAgentToken(
     status: "active",
     token_hash: hashOf(tokenMaterial),
     token_prefix: tokenMaterial.slice(0, TOKEN_PREFIX_LENGTH),
-    created_at: isoSecond(),
+    created_at: isoSecondAt({ nowMs: Date.now() }),
   };
   withTokenWrite(vault, configPath, protectToOwner, () => {
     const file = readTokenStore(vault, configPath, protectToOwner);
@@ -292,7 +292,7 @@ export function rotateAgentToken(
           ...existing,
           token_hash: hashOf(tokenMaterial),
           token_prefix: tokenMaterial.slice(0, TOKEN_PREFIX_LENGTH),
-          rotated_at: isoSecond(),
+          rotated_at: isoSecondAt({ nowMs: Date.now() }),
           rotated_from_hash: existing.token_hash,
         },
       },
@@ -396,24 +396,32 @@ export function resolveAgentForToken(
   presented: string,
   configPath: string,
   protectToOwner: OwnerProtection,
+  nowMs: () => number,
 ): { agent: string; name: string } | null {
   requireOwnerProtection(protectToOwner);
   return resolveAgentForTokenAt(
     readPath(vault, configPath, protectToOwner),
     presented,
     protectToOwner,
+    nowMs,
   );
 }
 
-/** {@link resolveAgentForToken} for the token file at `path` (see {@link hasAnyAgentTokenAt}). */
+/**
+ * {@link resolveAgentForToken} for the token file at `path` (see
+ * {@link hasAnyAgentTokenAt}). `nowMs` is the caller's clock: read once
+ * when the index is observed and once again at the grace check, so a
+ * rotation's window is judged at the instant of the request.
+ */
 export function resolveAgentForTokenAt(
   path: string,
   presented: string,
   protectToOwner: OwnerProtection,
+  nowMs: () => number,
 ): { agent: string; name: string } | null {
   requireOwnerProtection(protectToOwner);
   if (typeof presented !== "string" || presented.length === 0) return null;
-  const index = activeHashIndex(path, protectToOwner);
+  const index = activeHashIndex(path, protectToOwner, nowMs());
   const digest = hashOf(presented);
   const now = nowMs();
   for (const [storedHash, entry] of index) {
@@ -425,21 +433,6 @@ export function resolveAgentForTokenAt(
     }
   }
   return null;
-}
-
-// ----- Clock seam ------------------------------------------------------------
-
-/**
- * Milliseconds since the epoch, read once per resolve. A module-level
- * seam rather than a threaded argument because the readers are the
- * transport's per-request path; tests walk the grace window by
- * substituting the clock and restore it with `null`.
- */
-let nowMs: () => number = () => Date.now();
-
-/** Test seam: replace the store clock (pass `null` to restore the real one). */
-export function setTokenStoreClock(read: (() => number) | null): void {
-  nowMs = read ?? (() => Date.now());
 }
 
 // ----- Store file ------------------------------------------------------------
@@ -578,13 +571,16 @@ const EMPTY_INDEX: ReadonlyMap<string, HashIndexEntry> = new Map();
 function activeHashIndex(
   path: string,
   protectToOwner: OwnerProtection,
+  observedAtMs?: number,
 ): ReadonlyMap<string, HashIndexEntry> {
   if (!existsSync(path)) {
     cacheByPath.delete(path);
     return EMPTY_INDEX;
   }
-  const observedAtMs = Date.now();
-  const stamp = stampKey(statSync(path, { bigint: true }), observedAtMs);
+  // The stamp is observed at the caller's instant where the caller names
+  // one (the resolve, whose grace check the same clock answers) and at
+  // the wall clock for the metadata-only readers.
+  const stamp = stampKey(statSync(path, { bigint: true }), observedAtMs ?? Date.now());
   const cached = cacheByPath.get(path);
   if (cached !== undefined && cached.stamp === stamp) {
     return cached.index;
