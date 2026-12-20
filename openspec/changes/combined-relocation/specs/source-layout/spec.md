@@ -42,7 +42,7 @@ Every file that the rules of the combined relocation assign to a catalogue row S
 
 ### Requirement: The files that stay are named with their reason
 
-The combined relocation SHALL NOT move a feeder of a module that is already declared while files outside that module import it, a feeder of the storage row, a file no row plans, a validated shim, or a file the rules hold, and its design SHALL list each of these kinds with its count and its reason. A file that stays SHALL keep its planned owner.
+The combined relocation SHALL NOT move a feeder of a module that is already declared while files outside that module import it, a feeder of the storage row, a file no row plans and no `explicit` entry of the rules assigns to a row, a validated shim, or a file the rules hold, and its design SHALL list each of these kinds with its count and its reason. A file that stays SHALL keep its planned owner.
 
 #### Scenario: A feeder of a declared module
 
