@@ -68,7 +68,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
 import { rulesOpenerForms, rulesOpenerRefusalMessage } from "../helpers/rules-opener-forms.ts";
-import { lexSource } from "../helpers/source-lexer.ts";
+import { lexSource, type LexedSource } from "../helpers/source-lexer.ts";
 
 /** Where the search runs: the repository and its `src/` folder. */
 export interface CensusRoots {
@@ -161,6 +161,9 @@ function source(path: string): string {
   return t;
 }
 
+/** Whether a module specifier is relative to its importer. */
+const RELATIVE_SPEC = /^\.{1,2}\//;
+
 /** The source file a relative module specifier of `from` names, or null. */
 function moduleFile(from: string, spec: string): string | null {
   const target = resolve(dirname(from), spec);
@@ -171,6 +174,11 @@ function moduleFile(from: string, spec: string): string | null {
     // A type-only or generated import that is not a source file.
     return null;
   }
+}
+
+/** The source file a relative specifier of `from` names; a package specifier resolves to null. */
+function relativeModuleFile(from: string, spec: string): string | null {
+  return RELATIVE_SPEC.test(spec) ? moduleFile(from, spec) : null;
 }
 
 /**
@@ -255,6 +263,18 @@ const codeOf = (line: string): string =>
   line.replace(/\/\/.*$/, "").replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '""');
 
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** A capture of a match on the code view, read from the same offsets of the comment-free view. */
+function literalGroup(views: LexedSource, match: RegExpMatchArray, group: number): string {
+  const span = match.indices?.[group];
+  if (span === undefined) throw new Error(`a lexical match has no capture group ${group}`);
+  return views.withoutComments.slice(span[0], span[1]);
+}
+
+/** The 0-based line that `index` sits on in `text`. */
+function lineAtIndex(text: string, index: number): number {
+  return text.slice(0, index).split("\n").length - 1;
+}
 
 /**
  * The spellings of `names` in one file: each name itself, and the other
@@ -472,15 +492,14 @@ const VALUE_NAME = new RegExp(
  * The names a module binds by a literal dynamic import it destructures:
  * `const { a, b: c } = await import("./x.ts")`, bound like a named import.
  */
-const DESTRUCTURED_IMPORT =
-  /\{\s*([^{}]*\S)\s*\}\s*=\s*await\s+import\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g;
+const DESTRUCTURED_IMPORT = /\{\s*([^{}]*\S)\s*\}\s*=\s*await\s+import\(\s*["']([^"']+)["']\s*\)/dg;
 
 /** A literal dynamic import bound to a name: `const door = await import("./x.ts")`. */
 const DYNAMIC_NAMESPACE =
-  /const\s+([A-Za-z0-9_$]+)\s*=\s*await\s+import\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g;
+  /const\s+([A-Za-z0-9_$]+)\s*=\s*await\s+import\(\s*["']([^"']+)["']\s*\)/dg;
 
 /** The modules an opener loads together: `const [a, b] = await Promise.all([import("./a.ts"), import("./b.ts")])`. */
-const PROMISE_ALL_IMPORTS = /const\s*\[([^\]]*)\]\s*=\s*await\s+Promise\.all\(\[([^[\]]*)\]\)/g;
+const PROMISE_ALL_IMPORTS = /const\s*\[([^\]]*)\]\s*=\s*await\s+Promise\.all\(\[([^[\]]*)\]\)/dg;
 /** One literal dynamic import inside a Promise.all list. */
 const PROMISE_ALL_IMPORT = /import\(\s*["']([^"']+)["']\s*\)/g;
 /** The whitespace before the first import of a Promise.all list. */
@@ -520,11 +539,67 @@ const HANDLE_LITERAL =
 /** The defect of an opener with no member block nested in a handle object literal the census can read. */
 const NO_MEMBER_BLOCK = "no member block nested in a handle object literal the census can read";
 
+/** The handle object literal of an opener: its 0-based line, indentation and count at that indentation. */
+interface HandleLiteral {
+  readonly line: number;
+  readonly depth: number;
+  readonly count: number;
+}
+
+/** The shallowest handle object literal among `lines`, or null when there is none. */
+function handleLiteralOf(lines: ReadonlyArray<string>): HandleLiteral | null {
+  let line = -1;
+  let depth = Number.POSITIVE_INFINITY;
+  let count = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const text = lines[i]!;
+    if (!HANDLE_LITERAL.test(text)) continue;
+    const indent = text.length - text.trimStart().length;
+    if (indent < depth) {
+      depth = indent;
+      line = i;
+      count = 1;
+    } else if (indent === depth) count += 1;
+  }
+  return line < 0 ? null : { line, depth, count };
+}
+
+/** A half-open line range of one group method inside the handle literal. */
+interface LineRange {
+  readonly start: number;
+  readonly end: number;
+}
+
+/** The brace balance of one line of the code view. */
+const braceDelta = (line: string): number =>
+  (line.match(/\{/g)?.length ?? 0) - (line.match(/\}/g)?.length ?? 0);
+
+/** The line ranges of the group methods directly inside the handle literal. */
+function openerMethodRanges(code: string, handle: HandleLiteral): LineRange[] {
+  const lines = code.split("\n");
+  let depth = braceDelta(lines[handle.line] ?? "");
+  const ranges: LineRange[] = [];
+  let start: number | null = null;
+  for (let i = handle.line + 1; i < lines.length; i++) {
+    const before = depth;
+    depth += braceDelta(lines[i]!);
+    if (start === null) {
+      if (before === 1 && depth > 1) start = i;
+    } else if (depth === 1) {
+      ranges.push({ start, end: i });
+      start = null;
+    }
+  }
+  if (start !== null) ranges.push({ start, end: lines.length - 1 });
+  return ranges;
+}
+
 /** A member of a loaded module that a file returns, by the line it is written on. */
 interface OpenerMember {
   readonly name: string;
   readonly module: string;
   readonly member: string;
+  readonly line: number;
 }
 
 /** The members a file returns from the modules it loads: `name: mod.member,`, on one line or wrapped on two. */
@@ -534,13 +609,13 @@ function openerMembers(code: string): OpenerMember[] {
   for (let i = 0; i < lines.length; i++) {
     const line = MEMBER_LINE.exec(lines[i]!);
     if (line !== null) {
-      out.push({ name: line[1]!, module: line[2]!, member: line[3]! });
+      out.push({ name: line[1]!, module: line[2]!, member: line[3]!, line: i });
       continue;
     }
     const head = MEMBER_HEAD.exec(lines[i]!);
     const tail = head === null ? null : MEMBER_TAIL.exec(lines[i + 1] ?? "");
     if (head === null || tail === null) continue;
-    out.push({ name: head[1]!, module: tail[1]!, member: tail[2]! });
+    out.push({ name: head[1]!, module: tail[1]!, member: tail[2]!, line: i });
     i += 1;
   }
   return out;
@@ -558,15 +633,12 @@ function openerMemberDefects(
 ): Array<{ readonly line: number; readonly form: string }> {
   const lines = code.split("\n");
   const defects: Array<{ line: number; form: string }> = [];
-  const handleDepth = Math.min(
-    ...lines.flatMap((line) =>
-      HANDLE_LITERAL.test(line) ? [line.length - line.trimStart().length] : [],
-    ),
-  );
+  const handle = handleLiteralOf(lines);
+  if (handle === null) return [{ line: 0, form: NO_MEMBER_BLOCK }];
   let checked = 0;
   for (let i = 0; i < lines.length; i++) {
     if (!MEMBER_BLOCK_OPEN.test(lines[i]!)) continue;
-    if (lines[i]!.length - lines[i]!.trimStart().length <= handleDepth) continue;
+    if (lines[i]!.length - lines[i]!.trimStart().length <= handle.depth) continue;
     checked += 1;
     let j = i + 1;
     for (; j < lines.length && !MEMBER_BLOCK_CLOSE.test(lines[j]!); j++) {
@@ -580,11 +652,62 @@ function openerMemberDefects(
     i = j;
   }
   // A handle literal the census cannot tell from its member blocks leaves blocks unchecked: the opener is refused.
-  const handleLiterals = lines.filter(
-    (line) => HANDLE_LITERAL.test(line) && line.length - line.trimStart().length === handleDepth,
-  ).length;
-  if (checked === 0 || handleLiterals !== 1) defects.push({ line: 0, form: NO_MEMBER_BLOCK });
+  if (checked === 0 || handle.count !== 1) defects.push({ line: 0, form: NO_MEMBER_BLOCK });
   return defects;
+}
+
+/** A module bound by a local name in one opener method, and the line that bound it. */
+interface BoundModule {
+  readonly file: string;
+  readonly line: number;
+}
+
+/** One opener group method's local bindings. */
+interface OpenerMethodScope {
+  readonly range: LineRange;
+  readonly bindings: Map<string, BoundModule>;
+}
+
+/**
+ * The local module bindings of each opener group method, each method in
+ * its own scope so two methods may reuse a local name. A local bound to two
+ * modules in one method is refused with both lines.
+ */
+function openerMethodScopes(views: LexedSource, file: string): OpenerMethodScope[] {
+  const handle = handleLiteralOf(views.code.split("\n"));
+  if (handle === null) return [];
+  const scopes = openerMethodRanges(views.code, handle).map((range) => ({
+    range,
+    bindings: new Map<string, BoundModule>(),
+  }));
+  const bind = (line: number, local: string, target: string): void => {
+    const scope = scopes.find(({ range }) => line >= range.start && line <= range.end);
+    if (scope === undefined) return;
+    const previous = scope.bindings.get(local);
+    if (previous !== undefined && previous.file !== target) {
+      throw new Error(
+        `${repoRelative(file)}:${line + 1}: the rules opener binds ${local} to two modules in one method (lines ${previous.line + 1} and ${line + 1})`,
+      );
+    }
+    scope.bindings.set(local, { file: target, line });
+  };
+  for (const m of views.code.matchAll(PROMISE_ALL_IMPORTS)) {
+    const specs = promiseAllImportSpecifiers(literalGroup(views, m, 2));
+    if (specs === null) continue;
+    const locals = m[1]!.split(",").map((x) => x.trim());
+    // Every import keeps its position, so a package import binds its local to nothing.
+    const line = lineAtIndex(views.code, m.index!);
+    locals.forEach((local, i) => {
+      const spec = specs[i];
+      const target = spec === undefined ? null : relativeModuleFile(file, spec);
+      if (target !== null) bind(line, local, target);
+    });
+  }
+  for (const m of views.code.matchAll(DYNAMIC_NAMESPACE)) {
+    const target = relativeModuleFile(file, literalGroup(views, m, 2));
+    if (target !== null) bind(lineAtIndex(views.code, m.index!), m[1]!, target);
+  }
+  return scopes;
 }
 
 /** A destructuring of a bound module: `const { a, b: c } = door;`. */
@@ -673,25 +796,25 @@ function linksOf(file: string, door: string): ModuleLinks {
       );
     }
   }
-  for (const m of src.matchAll(
-    /import\s+(type\s+)?\{([^}]*)\}\s*from\s*["'](\.{1,2}\/[^"']+)["']/g,
+  for (const m of views.code.matchAll(
+    /import\s+(type\s+)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/dg,
   )) {
-    const target = m[1] === undefined ? moduleFile(file, m[3]!) : null;
+    const target = m[1] === undefined ? relativeModuleFile(file, literalGroup(views, m, 3)) : null;
     if (target !== null) bind(imports, m[2]!, target, false);
   }
-  for (const m of src.matchAll(DESTRUCTURED_IMPORT)) {
-    const target = moduleFile(file, m[2]!);
+  for (const m of views.code.matchAll(DESTRUCTURED_IMPORT)) {
+    const target = relativeModuleFile(file, literalGroup(views, m, 2));
     if (target === null) continue;
     bindDestructuring(imports, m[1]!, target);
   }
-  for (const m of src.matchAll(
-    /import\s+\*\s+as\s+([A-Za-z0-9_$]+)\s+from\s*["'](\.{1,2}\/[^"']+)["']/g,
+  for (const m of views.code.matchAll(
+    /import\s+\*\s+as\s+([A-Za-z0-9_$]+)\s+from\s*["']([^"']+)["']/dg,
   )) {
-    const target = moduleFile(file, m[2]!);
+    const target = relativeModuleFile(file, literalGroup(views, m, 2));
     if (target !== null) namespaces.set(m[1]!, target);
   }
-  for (const m of src.matchAll(DYNAMIC_NAMESPACE)) {
-    const target = moduleFile(file, m[2]!);
+  for (const m of views.code.matchAll(DYNAMIC_NAMESPACE)) {
+    const target = relativeModuleFile(file, literalGroup(views, m, 2));
     if (target !== null) namespaces.set(m[1]!, target);
   }
   // The groups of the rules handle, bound to a name or destructured: the opener forwards each member of its files.
@@ -699,39 +822,30 @@ function linksOf(file: string, door: string): ModuleLinks {
   for (const [local, member] of forms.memberAliases)
     imports.set(local, { file: opener, name: member });
   for (const [ns, target] of namespaces) {
-    for (const m of src.matchAll(destructureOf(ns))) bindDestructuring(imports, m[1]!, target);
+    for (const m of views.code.matchAll(destructureOf(ns)))
+      bindDestructuring(imports, m[1]!, target);
   }
-  // A member `name: mod.member` of a module the file loads by a literal dynamic import forwards that name.
-  const loaded = new Map<string, string>();
-  for (const m of src.matchAll(PROMISE_ALL_IMPORTS)) {
-    const specs = promiseAllImportSpecifiers(m[2]!);
-    if (specs === null) continue;
-    const locals = m[1]!.split(",").map((x) => x.trim());
-    // Every import keeps its position, so a package import binds its local to nothing.
-    const relativeSpecs = specs.map((spec) => (/^\.{1,2}\//.test(spec) ? spec : undefined));
-
-    locals.forEach((local, i) => {
-      const spec = relativeSpecs[i];
-      const target = spec === undefined ? null : moduleFile(file, spec);
-      if (target !== null) loaded.set(local, target);
-    });
+  // A member `name: mod.member` resolves against the imports of its own opener method.
+  if (file === opener) {
+    const methodScopes = openerMethodScopes(views, file);
+    for (const member of openerMembers(views.code)) {
+      const scope = methodScopes.find(
+        ({ range }) => member.line >= range.start && member.line <= range.end,
+      );
+      const target = scope?.bindings.get(member.module);
+      if (target !== undefined) {
+        reexports.set(member.name, { file: target.file, name: member.member });
+      }
+    }
   }
-  for (const m of src.matchAll(DYNAMIC_NAMESPACE)) {
-    const target = moduleFile(file, m[2]!);
-    if (target !== null) loaded.set(m[1]!, target);
-  }
-  for (const member of openerMembers(views.withoutComments)) {
-    const target = loaded.get(member.module);
-    if (target !== undefined) reexports.set(member.name, { file: target, name: member.member });
-  }
-  for (const m of src.matchAll(
-    /export\s+(type\s+)?\{([^}]*)\}\s*from\s*["'](\.{1,2}\/[^"']+)["']/g,
+  for (const m of views.code.matchAll(
+    /export\s+(type\s+)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/dg,
   )) {
-    const target = m[1] === undefined ? moduleFile(file, m[3]!) : null;
+    const target = m[1] === undefined ? relativeModuleFile(file, literalGroup(views, m, 3)) : null;
     if (target !== null) bind(reexports, m[2]!, target, true);
   }
-  for (const m of src.matchAll(/export\s+\*\s+from\s*["'](\.{1,2}\/[^"']+)["']/g)) {
-    const target = moduleFile(file, m[1]!);
+  for (const m of views.code.matchAll(/export\s+\*\s+from\s*["']([^"']+)["']/dg)) {
+    const target = relativeModuleFile(file, literalGroup(views, m, 1));
     if (target !== null) stars.push(target);
   }
   return { imports, namespaces, reexports, stars, inline: forms.inlineMembers };

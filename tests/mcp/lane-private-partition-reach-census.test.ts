@@ -156,10 +156,10 @@ const rulesOpener = (
     "      };",
     "    },",
     "    async mirror() {",
-    '      const sharedNamespace = await import("./shared-namespace.ts");',
+    '      const signal = await import("./shared-namespace.ts");',
     "      return {",
     ...(members.mirrorSignal === undefined
-      ? ["        mirrorSignal: sharedNamespace.mirrorSignal,"]
+      ? ["        mirrorSignal: signal.mirrorSignal,"]
       : members.mirrorSignal === null
         ? []
         : [members.mirrorSignal]),
@@ -545,7 +545,7 @@ run(vault, rules.writeSignal);`,
 
   test("a member line the formatter wrapped is the function its file defines", () => {
     const wrapped = {
-      mirrorSignal: "        mirrorSignal:\n          sharedNamespace.mirrorSignal,",
+      mirrorSignal: "        mirrorSignal:\n          signal.mirrorSignal,",
     };
     const [signal, mirror] = handlersOf(
       rulesTree(
@@ -556,6 +556,42 @@ rules.mirrorSignal(vault);`),
       ),
     );
     expect([signal, mirror]).toEqual([["handle"], ["handle"]]);
+  });
+
+  test("a commented or quoted import declaration in the opener binds nothing", () => {
+    const files = rulesTree(
+      handleBody(`const rules = await (await import(${DOOR})).openRules().groups("signals", "mirror");
+rules.writeSignal(vault);
+rules.mirrorSignal(vault);`),
+    );
+    const opener = files["src/core/rules/open.ts"]!.replace(
+      "      ]);",
+      [
+        "      ]);",
+        '      // const [signal, signalState] = await Promise.all([import("./shared-namespace.ts"), import("./signal-state.ts")]);',
+        '      const quotedPromise = `const [signal, signalState] = await Promise.all([import("./shared-namespace.ts"), import("./signal-state.ts")]);`;',
+      ].join("\n"),
+    ).replace(
+      '      const signal = await import("./shared-namespace.ts");',
+      [
+        '      const signal = await import("./shared-namespace.ts");',
+        '      // const signal = await import("./signal.ts");',
+        '      const quotedImport = `const signal = await import("./signal.ts");`;',
+      ].join("\n"),
+    );
+    const [signal, mirror] = handlersOf({ ...files, "src/core/rules/open.ts": opener });
+    expect([signal, mirror]).toEqual([["handle"], ["handle"]]);
+  });
+
+  test("conflicting module bindings in one opener method fail the census with both lines", () => {
+    const files = rulesTree(handleBody(BOUND_SIGNALS));
+    const open = files["src/core/rules/open.ts"]!.replace(
+      "      ]);",
+      '      ]);\n      const signal = await import("./shared-namespace.ts");',
+    );
+    expect(() => scanCensus(tree({ ...files, "src/core/rules/open.ts": open }))).toThrow(
+      "the rules opener binds signal to two modules in one method",
+    );
   });
 
   test("a use of the opener the census cannot follow fails it, naming the line", () => {
@@ -625,7 +661,7 @@ await helper(vault, rules);`),
         form: "an opener member written in another shape",
         files: rulesTree(
           handleBody(`const rules = ${load}.mirror();\nrules.mirrorSignal(vault);`),
-          { mirrorSignal: '        mirrorSignal: sharedNamespace["mirrorSignal"],' },
+          { mirrorSignal: '        mirrorSignal: signal["mirrorSignal"],' },
         ),
         line: 16,
       },
@@ -674,10 +710,10 @@ await helper(vault, rules);`),
         form: "an opener whose handle object literal the census cannot read",
         files: {
           ...rulesTree(handleBody(`const rules = ${load}.mirror();\nrules.mirrorSignal(vault);`), {
-            mirrorSignal: '        mirrorSignal: sharedNamespace["mirrorSignal"],',
+            mirrorSignal: '        mirrorSignal: signal["mirrorSignal"],',
           }),
           "src/core/rules/open.ts": rulesOpener({
-            mirrorSignal: '        mirrorSignal: sharedNamespace["mirrorSignal"],',
+            mirrorSignal: '        mirrorSignal: signal["mirrorSignal"],',
           })
             .replace("  return {\n    async signals", "  return Object.freeze({\n    async signals")
             .replace("  };\n}\n", "  });\n}\n"),
