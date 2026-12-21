@@ -20,6 +20,7 @@ import { join, resolve } from "node:path";
 
 import { QUINT_CLI } from "../../../scripts/verify-models.ts";
 import { checkerEnv } from "../../../scripts/verification/runner.ts";
+import { compareCodeUnits } from "../../../src/core/store/compare.ts";
 import { runWithin } from "../pulse/spawn.ts";
 
 export const TRACE_VERSION = 1;
@@ -140,16 +141,10 @@ export function writeTraces(dir: string, traces: ReadonlyArray<Trace>): void {
     writeFileSync(join(dir, `${trace.schedule}${TRACE_EXTENSION}`), traceText(trace));
 }
 
-/** Orders names by UTF-16 code unit so the result is the same in every locale and runtime. */
-function compareCodeUnits(a: string, b: string): number {
-  if (a < b) return -1;
-  if (a > b) return 1;
-  return 0;
-}
-
 export function readTraces(dir: string): Map<string, Trace> {
   if (!existsSync(dir)) throw new TraceError(`no trace directory ${dir}`);
   const kept = new Map<string, Trace>();
+  // Name order keeps the trace a fault breaks first the same on every filesystem.
   for (const entry of readdirSync(dir, { withFileTypes: true }).toSorted((a, b) =>
     compareCodeUnits(a.name, b.name),
   )) {
