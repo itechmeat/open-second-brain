@@ -429,11 +429,12 @@ describe("the census search on a small tree", () => {
   test("a rules handle member is the function its file defines, through the opener's member line", () => {
     const withMember = scanCensus(tree(rulesTree(handleBody(BOUND_SIGNALS))));
     expect(withMember.find((s) => s.key === SIGNAL_KEY)?.handlers).toEqual(["handle"]);
-    // Without the opener's member line the name resolves to nothing, so the write has no handler.
-    const withoutMember = scanCensus(
-      tree(rulesTree(handleBody(BOUND_SIGNALS), { writeSignal: null })),
+    // Without the opener's member line the name resolves to nothing, so the census refuses the read.
+    expect(() =>
+      scanCensus(tree(rulesTree(handleBody(BOUND_SIGNALS), { writeSignal: null }))),
+    ).toThrow(
+      "src/mcp/handler.ts:1: the rules opener is used in a form the census does not follow: the member writeSignal is not one of its members",
     );
-    expect(withoutMember.find((s) => s.key === SIGNAL_KEY)?.handlers).toEqual([]);
   });
 
   test("every followed form of the rules opener reaches the function its file defines", () => {
@@ -680,6 +681,25 @@ await helper(vault, rules);`),
           })
             .replace("  return {\n    async signals", "  return Object.freeze({\n    async signals")
             .replace("  };\n}\n", "  });\n}\n"),
+        },
+        line: 1,
+      },
+      {
+        form: "a member the opener does not forward, destructured from a loaded group",
+        files: rulesTree(
+          handleBody(`const { writeSignal: put } = ${load}.signals();\nput(vault);`),
+          { writeSignal: null },
+        ),
+        line: 1,
+      },
+      {
+        form: "a group whose members the census cannot read, beside a readable one",
+        files: {
+          ...rulesTree(handleBody(BOUND_SIGNALS)),
+          "src/core/rules/open.ts": rulesOpener({ writeSignal: null }).replace(
+            "      return {\n        storeSignal: signalState.storeSignal,\n      };",
+            '      return Object.freeze({ writeSignal: signal["writeSignal"], storeSignal: signalState.storeSignal });',
+          ),
         },
         line: 1,
       },

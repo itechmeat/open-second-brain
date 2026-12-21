@@ -50,7 +50,8 @@
  * whose member `name: mod.member` of a module it loads by a literal
  * dynamic import forwards that name, so `rules.<name>` resolves to the
  * function its file defines. Any other use of the opener, a handle read
- * as a whole value, an inline member the opener does not define and a
+ * as a whole value, a member the opener does not define (read on a
+ * bound group, destructured or called inline) and a
  * line of an opener's member block that is no member line fail the
  * census with the file and the line, because a use the census cannot
  * follow would drop the edges above it in silence. The census reads more
@@ -554,8 +555,11 @@ function openerMemberDefects(
     }
     i = j;
   }
-  // A handle literal the census cannot tell from its member blocks leaves none checked: the opener is refused.
-  if (checked === 0) defects.push({ line: 0, form: NO_MEMBER_BLOCK });
+  // A handle literal the census cannot tell from its member blocks leaves blocks unchecked: the opener is refused.
+  const handleLiterals = lines.filter(
+    (line) => HANDLE_LITERAL.test(line) && line.length - line.trimStart().length === handleDepth,
+  ).length;
+  if (checked === 0 || handleLiterals !== 1) defects.push({ line: 0, form: NO_MEMBER_BLOCK });
   return defects;
 }
 
@@ -774,6 +778,13 @@ function callGraph(
     if (re !== undefined) return exported(re.file, re.name, seen);
     return l.stars.flatMap((star) => exported(star, name, seen));
   };
+  /** A member of the opener read at `line` of `file` that the opener does not forward fails the census. */
+  const forwarded = (file: string, line: number, member: string): void => {
+    if (linkOf(opener).reexports.has(member)) return;
+    throw new Error(
+      `${relative(REPO, file)}:${line + 1}: the rules opener is used in a form the census does not follow: the member ${member} is not one of its members`,
+    );
+  };
   for (const file of modules) ensureFile(file);
   // The opener's member blocks are read once, so a line the census cannot resolve fails it.
   if (modules.includes(opener)) linkOf(opener);
@@ -789,6 +800,7 @@ function callGraph(
           const imp = l.imports.get(name);
           // A call of the opener through a bound name reaches the opener, never a writer.
           if (imp?.file === door && imp.name === "openRules") continue;
+          if (local === undefined && imp?.file === opener) forwarded(file, n.fn.start, imp.name);
           const targets =
             local ?? (imp === undefined ? [] : exported(imp.file, imp.name, new Set()));
           for (const t of targets) if (t.id !== n.id) n.callees.add(t.id);
@@ -798,16 +810,13 @@ function callGraph(
           const target = l.namespaces.get(ns);
           if (target === undefined || LANE_WRITERS.has(name)) continue;
           if (target === door && name === "openRules") continue;
+          if (target === opener) forwarded(file, n.fn.start, name);
           for (const t of exported(target, name, new Set())) n.callees.add(t.id);
         }
         // A member of the rules opener called inline on a loaded group, inside this function.
         for (const call of l.inline) {
           if (call.line < n.fn.start || call.line >= n.fn.end) continue;
-          if (!linkOf(opener).reexports.has(call.member)) {
-            throw new Error(
-              `${relative(REPO, file)}:${call.line + 1}: the rules opener is used in a form the census does not follow: the inline member ${call.member} is not one of its members`,
-            );
-          }
+          forwarded(file, call.line, call.member);
           for (const t of exported(opener, call.member, new Set())) n.callees.add(t.id);
         }
         if (claimsPort !== null) {
