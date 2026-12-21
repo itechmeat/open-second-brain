@@ -1,10 +1,8 @@
 /**
  * The child process one MCP route load measurement spawns: start a local
- * server over the copied fixture, call one tool at the captured instant
- * and print its outcome.
+ * server over the copied fixture, call one tool and print its outcome. The
+ * tracer's preload sets the captured instant.
  */
-import { setSystemTime } from "bun:test";
-
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 
@@ -13,9 +11,7 @@ const payload = JSON.parse(await Bun.stdin.text()) as {
   readonly configPath: string;
   readonly name: string;
   readonly args: Record<string, unknown>;
-  readonly now: string;
 };
-setSystemTime(new Date(payload.now));
 process.env["OPEN_SECOND_BRAIN_CONFIG"] = payload.configPath;
 const server = new MCPServer(
   { vault: payload.vault, configPath: payload.configPath },

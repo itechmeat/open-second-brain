@@ -131,7 +131,7 @@ describe("the command routes of the rules door", () => {
 
     test(`brain ${command.name} loads within its pinned figure and the base ceiling`, () => {
       const f = newFixture();
-      const trace = traceCliRoute(command.args, envFor(f), f.root);
+      const trace = traceCliRoute(command.args, envFor(f), f.root, ROUTE_NOW_ISO);
       const captured = JSON.parse(fixtureFile(join("commands", `${command.name}.json`))) as {
         readonly returncode: number;
       };
@@ -146,7 +146,7 @@ describe("the command routes of the rules door", () => {
 
   test("brain note, owned by another module, loads within its traced figure and base ceiling", () => {
     const f = newFixture();
-    const trace = traceCliUnowned([...BRAIN_NOTE_ARGS], envFor(f), f.root);
+    const trace = traceCliUnowned([...BRAIN_NOTE_ARGS], envFor(f), f.root, ROUTE_NOW_ISO);
     expect(trace.exitCode).toBe(0);
     const files = trace.files;
     expect(files.length).toBeLessThanOrEqual(BRAIN_NOTE_PIN);

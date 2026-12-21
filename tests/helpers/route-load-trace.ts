@@ -1,7 +1,8 @@
 /**
  * The resolve tracer of the route load pins: spawn one real CLI command
  * or one MCP tool call under a preload that records every module the
- * process resolves, and return the repo-relative `src/` files with the
+ * process resolves at the captured instant, and return the repo-relative
+ * `src/` files with the
  * way the child ended, so a caller holds the measured route to the
  * outcome it captured: a child that failed early loads fewer files.
  */
@@ -9,13 +10,17 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+import { CLI_SPAWN_BUDGET_MS } from "./cli-timeout.ts";
+
 const ROOT = resolve(import.meta.dir, "..", "..");
 const CLI = join(ROOT, "src", "cli", "main.ts");
 const CHILD = join(ROOT, "tests", "helpers", "mcp-route-child.ts");
 
 const TRACER = `import { appendFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { setSystemTime } from "bun:test";
 const out = process.env["O2B_TRACE_OUT"];
+setSystemTime(new Date(process.env["O2B_TRACE_NOW"]));
 const seen = new Set<string>();
 Bun.plugin({
   name: "o2b-route-trace",
@@ -40,8 +45,8 @@ export interface RouteTrace {
   readonly stdout: string;
 }
 
-/** The longest one traced child may run before the trace fails. */
-const TRACE_TIMEOUT_MS = 120_000;
+/** The longest one traced child may run: inside the test's own budget. */
+const TRACE_TIMEOUT_MS = CLI_SPAWN_BUDGET_MS - 5_000;
 
 function traceSpawn(
   script: string,
@@ -49,6 +54,7 @@ function traceSpawn(
   input: string,
   env: Record<string, string>,
   cwd: string,
+  now: string,
 ): RouteTrace {
   const dir = mkdtempSync(join(tmpdir(), "o2b-route-trace-"));
   try {
@@ -57,7 +63,13 @@ function traceSpawn(
     writeFileSync(preload, TRACER, "utf8");
     const result = Bun.spawnSync([process.execPath, "--preload", preload, script, ...args], {
       cwd,
-      env: { ...env, PATH: process.env["PATH"] ?? "", TMPDIR: tmpdir(), O2B_TRACE_OUT: trace },
+      env: {
+        ...env,
+        PATH: process.env["PATH"] ?? "",
+        TMPDIR: tmpdir(),
+        O2B_TRACE_OUT: trace,
+        O2B_TRACE_NOW: now,
+      },
       stdin: new Blob([input]),
       stdout: "pipe",
       stderr: "pipe",
@@ -92,16 +104,18 @@ export function traceCliRoute(
   args: ReadonlyArray<string>,
   env: Record<string, string>,
   cwd: string,
+  now: string,
 ): RouteTrace {
-  return traceSpawn(CLI, args, "", { ...env, TMPDIR: tmpdir() }, cwd);
+  return traceSpawn(CLI, args, "", { ...env, TMPDIR: tmpdir() }, cwd, now);
 }
 
 export function traceCliUnowned(
   args: ReadonlyArray<string>,
   env: Record<string, string>,
   cwd: string,
+  now: string,
 ): RouteTrace {
-  return traceSpawn(CLI, args, "", { ...env, TMPDIR: tmpdir() }, cwd);
+  return traceSpawn(CLI, args, "", { ...env, TMPDIR: tmpdir() }, cwd, now);
 }
 
 export function traceMcpRoute(
@@ -115,8 +129,9 @@ export function traceMcpRoute(
   return traceSpawn(
     CHILD,
     [],
-    JSON.stringify({ vault, configPath, name, args, now }),
+    JSON.stringify({ vault, configPath, name, args }),
     { ...env, TMPDIR: tmpdir() },
     ROOT,
+    now,
   );
 }
