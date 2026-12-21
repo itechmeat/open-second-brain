@@ -76,13 +76,9 @@ import {
   removeManagedBlock,
   type BlockOpts,
 } from "./managed-block.ts";
-import { RULES_BLOCK_MARKERS, type RulesBlockId } from "../rules/trust/rules-block-id.ts";
+import { RULES_BLOCK_MARKERS, type RulesBlockId } from "../paths/index.ts";
 
-export {
-  RULES_BLOCK_ID,
-  RULES_BLOCK_MARKERS,
-  type RulesBlockId,
-} from "../rules/trust/rules-block-id.ts";
+export { RULES_BLOCK_ID, RULES_BLOCK_MARKERS, type RulesBlockId } from "../paths/index.ts";
 
 // ----- Errors ---------------------------------------------------------------
 

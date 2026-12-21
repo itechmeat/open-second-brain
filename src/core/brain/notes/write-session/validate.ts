@@ -31,7 +31,7 @@ import {
   isInBrainLane,
   isUnderBrainRoot,
 } from "../../path-constants.ts";
-import { isKnownSchemaToken, type BrainSchemaVocabulary } from "../../../claims/schema-vocab.ts";
+import { isKnownSchemaToken, type BrainSchemaVocabulary } from "../../../paths/index.ts";
 import { brainRelOf, heldInStore, storeEntryRead } from "../../../store/lane-entry-store.ts";
 import { readLaneText } from "../../../store/lane-pages.ts";
 import { lanePlaceOf } from "../../../store/lane-paths.ts";

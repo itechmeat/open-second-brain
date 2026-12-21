@@ -33,6 +33,7 @@ import {
   ok,
   okJson,
   parse,
+  policyGroups,
   resolveBrainAgent,
   type BrainVerbFlags,
 } from "../helpers.ts";
@@ -131,7 +132,14 @@ export async function cmdBrainPanel(argv: string[]): Promise<number> {
           fileFlag !== undefined && fileFlag !== "-"
             ? readFileSync(fileFlag, "utf8")
             : readFileSync(0, "utf8");
-        const env = submitToPanelSession(vault, { sessionId: id, text }, defaultConfigPath());
+        // The write binding the commit reads, loaded where the command
+        // submits a panel step.
+        const policy = await policyGroups("binding");
+        const env = submitToPanelSession(
+          vault,
+          { sessionId: id, text, policy },
+          defaultConfigPath(),
+        );
         renderEnvelope(env, asJson);
         return exitCode(env);
       }

@@ -37,14 +37,14 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 /** The resolved files each tool loads in a fresh process on this head. */
 const HEAD_PINS: Readonly<Record<string, number>> = {
-  brain_feedback: 1674,
-  brain_apply_evidence: 1674,
-  brain_expire: 1695,
-  brain_retention: 1673,
-  brain_audit: 1673,
-  brain_extract_signals: 1714,
-  brain_lifecycle: 1679,
-  brain_rules: 1673,
+  brain_feedback: 1669,
+  brain_apply_evidence: 1668,
+  brain_expire: 1691,
+  brain_retention: 1667,
+  brain_audit: 1667,
+  brain_extract_signals: 1710,
+  brain_lifecycle: 1673,
+  brain_rules: 1667,
 };
 
 /** The resolved files each tool loaded on the base, before the door. */
@@ -64,7 +64,7 @@ const BASE_PINS: Readonly<Record<string, number>> = {
  * take the claims operations from their caller, so the rules door loads no
  * claims code and the head figure is below the base.
  */
-const BRAIN_NOTE_PIN = 1671;
+const BRAIN_NOTE_PIN = 1665;
 const BRAIN_NOTE_BASE = 1689;
 const BRAIN_NOTE_ARGS = { text: "route pin note" };
 

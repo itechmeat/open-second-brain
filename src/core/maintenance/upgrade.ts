@@ -25,7 +25,11 @@ import { sanitisePrinciple } from "../brain/text/sanitize-principle.ts";
 import { defaultConfigPath, resolveAgentName } from "../config.ts";
 import { appendLogEvent } from "../brain/log.ts";
 import { brainConfigPath, brainManualPath, vaultRelative } from "../brain/paths.ts";
-import { BrainConfigError, loadBrainConfig } from "../brain/policy/config-exports.ts";
+import {
+  BrainConfigError,
+  DEFAULT_BRAIN_CONFIG,
+  loadBrainConfig,
+} from "../brain/policy/config-exports.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../brain/config-template.ts";
 import { takeSnapshot } from "../snapshots/snapshot-gate.ts";
 import { manualRevisionAhead, renderBrainManualFor } from "../brain/notes/templates.ts";
@@ -135,7 +139,7 @@ export function planUpgrade(vault: string, configPath: string = defaultConfigPat
       vault,
       brainManualPath(vault),
       vaultRelative(brainManualPath(vault), vault),
-      (existing) => renderBrainManualFor(vault, existing),
+      (existing) => renderBrainManualFor(vault, existing, DEFAULT_BRAIN_CONFIG),
       manualRevisionAhead,
     ),
     ...planCorruptedPreferences(vault),

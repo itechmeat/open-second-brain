@@ -99,18 +99,29 @@ export async function toolBrainWriteSession(
       case "submit": {
         const id = requireSessionId();
         const text = coerceStr(args, "text", true)!;
+        // The write binding the commit reads, loaded where the tool submits.
+        const policy = await (await import("../rule-claims-operations.ts")).policyGroups("binding");
         return asRecord(
           dispatchSubmit(ctx.vault, {
             configPath: ctx.configPath ?? defaultConfigPath(),
             sessionId: id,
             text,
+            policy,
           }),
         );
       }
-      case "approve":
+      case "approve": {
+        // The write binding the commit reads, loaded where the tool approves
+        // a parked session.
+        const policy = await (await import("../rule-claims-operations.ts")).policyGroups("binding");
         return asRecord(
-          approveSession(ctx.vault, { sessionId: requireSessionId() }, defaultConfigPath()),
+          approveSession(
+            ctx.vault,
+            { sessionId: requireSessionId(), policy },
+            ctx.configPath ?? defaultConfigPath(),
+          ),
         );
+      }
       case "abandon":
         return asRecord(abandonSession(ctx.vault, { sessionId: requireSessionId() }));
       case "status": {

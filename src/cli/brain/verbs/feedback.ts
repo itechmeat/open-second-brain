@@ -14,7 +14,7 @@ import {
 } from "../../../core/brain/notes/write-advisory.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 import { loadFeedbackDefaultScopeSafe } from "../../../core/brain/policy/config-exports.ts";
-import { appendLogEvent } from "../../../core/brain/log.ts";
+import { appendLogEvent, mirrorReportFields } from "../../../core/brain/log.ts";
 import { isoDate, isoSecond } from "../../../core/brain/time.ts";
 import {
   BRAIN_LOG_EVENT_KIND,
@@ -352,7 +352,7 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
       signal_path: named(sigResult.path, sigResult.id),
       signal_id: sigResult.id,
       about: subjectWrite?.subject.about ?? "unclassified",
-      ...rules.mirrorReportFields(mirror),
+      ...mirrorReportFields(mirror),
       ...(advisory !== null ? { advisory } : {}),
       // The machine stream carries the exit as a field, which is where a
       // forward pointer belongs on a payload the caller parses. The key

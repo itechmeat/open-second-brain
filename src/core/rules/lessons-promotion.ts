@@ -50,7 +50,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { discoverConfigAt, isoSecondAt } from "../paths/index.ts";
 import { LESSONS_PROMOTION_SCOPES_ENV_KEY } from "../paths/index.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { RULES_BLOCK_ID, RULES_BLOCK_MARKERS, type RulesBlockId } from "./trust/rules-block-id.ts";
+import { RULES_BLOCK_ID, RULES_BLOCK_MARKERS, type RulesBlockId } from "../paths/index.ts";
 import { computeContentHash } from "../integrity/index.ts";
 
 import { LESSON_TIER, computeLessons, type LessonEntry, type LessonTier } from "./lessons.ts";

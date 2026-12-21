@@ -28,19 +28,12 @@
 import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 
-import { FRONTMATTER_TIERS, type FrontmatterTier } from "../../claims/schema-pack.ts";
+import { FRONTMATTER_TIERS, type FrontmatterTier } from "../../paths/index.ts";
 import { closeDatabase } from "../../sqlite-close.ts";
 
 export { FRONTMATTER_TIERS };
 export type { FrontmatterTier };
-export {
-  DEFAULT_TIER_MAP,
-  FrontmatterTierConflictError,
-  mergeFrontmatterTiered,
-  resolveFieldTier,
-  tieredFieldsForKind,
-  type MergeFrontmatterTieredOptions,
-} from "../../claims/entities/frontmatter-tier-merge.ts";
+export { tieredFieldsForKind } from "../../paths/index.ts";
 
 /**
  * Count the staged tier-drift findings straight from the index

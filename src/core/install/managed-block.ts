@@ -14,9 +14,8 @@
 // The markers and the read side of the block are facts the writeback
 // contract of the notes reads as well; they live in
 // `brain/notes/managed-block-read.ts` and are re-exported here by name.
+export { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../paths/index.ts";
 export {
-  DEFAULT_BEGIN_MARKER,
-  DEFAULT_END_MARKER,
   extractManagedBlock,
   hasManagedBlock,
   type BlockOpts,

@@ -790,6 +790,75 @@ await helper(vault, rules);`),
     }
   });
 
+  test("a policy operation called on the policy a caller passes is the edge of the import it replaces", () => {
+    const fixture = tree({
+      "src/mcp/handler.ts": handler(["saveByImport", "saveByPort", "saveByRulePort"]),
+      "src/core/brain/policy/open.ts": [
+        "export interface PolicyLedgerGroup {",
+        '  appendRowAt: typeof import("./ledger.ts").appendRow;',
+        "}",
+        "export interface PolicyScopeGroup {",
+        "  listScopeAt:",
+        '    typeof import("./scope.ts").listScope;',
+        "}",
+        "export interface RulePolicyPort {",
+        '  readonly appendRow: PolicyLedgerGroup["appendRowAt"];',
+        "}",
+        'export const loadLedger = () => import("./ledger.ts");',
+        "",
+      ].join("\n"),
+      "src/core/brain/policy/ledger.ts": [
+        'import { writeLaneText } from "../../../store/lane-pages.ts";',
+        "export function appendRow(vault: string): void {",
+        '  writeLaneText(vault, "ledger.md", "row");',
+        "}",
+        "",
+      ].join("\n"),
+      "src/core/brain/policy/scope.ts": [
+        'import { listLaneFiles } from "../../../store/lane-pages.ts";',
+        "export function listScope(vault: string): string[] {",
+        '  return listLaneFiles(vault, "scope");',
+        "}",
+        "",
+      ].join("\n"),
+      "src/core/save.ts": [
+        'import { writeLaneText } from "../store/lane-pages.ts";',
+        'import { listScope } from "./brain/policy/scope.ts";',
+        "export function saveByImport(vault: string): void {",
+        '  if (listScope(vault).length === 0) writeLaneText(vault, "a.md", "x");',
+        "}",
+        "export function saveByPort(",
+        "  vault: string,",
+        "  opts: { readonly policy: { listScopeAt(v: string): string[] } },",
+        "): void {",
+        '  if (opts.policy.listScopeAt(vault).length === 0) writeLaneText(vault, "b.md", "y");',
+        "}",
+        'export const policyHandle = () => import("./brain/policy/open.ts");',
+        "export function saveByRulePort(",
+        "  vault: string,",
+        "  policy: { appendRow(v: string): void },",
+        "): void {",
+        "  policy.appendRow(vault);",
+        "}",
+        "",
+      ].join("\n"),
+    });
+    const scanned = scanCensus(fixture);
+    const site = (key: string): CensusSite | undefined => scanned.find((s) => s.key === key);
+    // A group member named by its type is the same edge as the static import.
+    expect(site("src/core/save.ts::saveByImport::writeLaneText")?.laneReads).toContain(
+      "via:listScope@scope.ts",
+    );
+    expect(site("src/core/save.ts::saveByPort::writeLaneText")?.laneReads).toContain(
+      "via:listScope@scope.ts",
+    );
+    // A member of the rule policy port naming a group member reaches the
+    // write behind it, so the handler above the call stays its ancestor.
+    expect(site("src/core/brain/policy/ledger.ts::appendRow::writeLaneText")?.handlers).toEqual([
+      "handle",
+    ]);
+  });
+
   test("a function passed as a value is followed, and a primitive passed as a value is a call", () => {
     const fixture = tree({
       "src/mcp/handler.ts": handler(["run", "sweep"]),

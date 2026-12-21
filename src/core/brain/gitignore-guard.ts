@@ -55,9 +55,8 @@ import { existsSync, lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../paths/index.ts";
 import {
-  DEFAULT_BEGIN_MARKER,
-  DEFAULT_END_MARKER,
   extractManagedBlock,
   hasManagedBlock,
   insertManagedBlock,

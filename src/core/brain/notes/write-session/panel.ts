@@ -22,9 +22,11 @@ import {
   recordFailedAttempt,
   resolveNow,
   sessionEnvelope,
+  requireSessionBindingPolicy,
   submitToSession,
   DEFAULT_RETRY_CAP,
   DEFAULT_TTL_MS,
+  type SessionBindingPolicy,
 } from "./engine.ts";
 import { createWriteSession, saveWriteSession } from "./store.ts";
 import { loadPersonas } from "./personas.ts";
@@ -154,6 +156,8 @@ export interface SubmitPanelStepInput {
    * the commit byte-identical and writes no metric.
    */
   readonly promptPrefixMetric?: boolean;
+  /** The write binding the commit reads from its caller. */
+  readonly policy: SessionBindingPolicy;
 }
 
 /** Submit the current panel step (persona answer or synthesis). */
@@ -162,6 +166,7 @@ export function submitToPanelSession(
   input: SubmitPanelStepInput,
   configPath: string,
 ): WriteSessionEnvelope {
+  requireSessionBindingPolicy(input.policy, "submitToPanelSession");
   const now = resolveNow(input.now);
   const session = loadLiveSession(vault, input.sessionId, now);
   if (session.kind !== "panel") {
@@ -232,6 +237,7 @@ export function submitToPanelSession(
       note,
       now,
       configPath,
+      input.policy,
     );
   }
 
@@ -266,6 +272,8 @@ export interface DispatchSubmitInput {
   readonly now?: string;
   /** Forwarded to the panel flow; ignored for artifact sessions. */
   readonly promptPrefixMetric?: boolean;
+  /** The write binding the commit reads from its caller. */
+  readonly policy: SessionBindingPolicy;
 }
 
 /**
@@ -274,6 +282,7 @@ export interface DispatchSubmitInput {
  * panel flow based on the stored session kind.
  */
 export function dispatchSubmit(vault: string, input: DispatchSubmitInput): WriteSessionEnvelope {
+  requireSessionBindingPolicy(input.policy, "dispatchSubmit");
   const now = resolveNow(input.now);
   const session = loadLiveSession(vault, input.sessionId, now);
   if (session.kind === "panel") {
@@ -284,13 +293,14 @@ export function dispatchSubmit(vault: string, input: DispatchSubmitInput): Write
         text: input.text,
         now,
         promptPrefixMetric: input.promptPrefixMetric,
+        policy: input.policy,
       },
       input.configPath,
     );
   }
   return submitToSession(
     vault,
-    { sessionId: input.sessionId, artifact: input.text, now },
+    { sessionId: input.sessionId, artifact: input.text, now, policy: input.policy },
     input.configPath,
   );
 }

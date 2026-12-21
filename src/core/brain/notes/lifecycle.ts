@@ -158,7 +158,7 @@ import { dirname, join, posix } from "node:path";
 
 import { isFileAlreadyExists, renameWithRetry } from "../../fs-atomic.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
-import { pathCovers } from "../policy/vault-scope/defaults.ts";
+import type { NoteTargetPolicy, NotesScopePort } from "./note-walk.ts";
 import { assertExpectedCount } from "../count-guard.ts";
 import {
   DERIVATION_SCAN_SCOPE,
@@ -174,7 +174,12 @@ import { retargetWikilinks, type WikilinkRetarget } from "./wikilink-retarget.ts
 import { minimalSpellingFor } from "./minimal-spelling.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
-import { resolveNoteTarget, type ResolvedNoteTarget } from "./create-note.ts";
+import {
+  NOTE_TARGET_POLICY_MEMBERS,
+  requirePolicyOperations,
+  resolveNoteTarget,
+  type ResolvedNoteTarget,
+} from "./create-note.ts";
 
 // ----- What a caller may ask for --------------------------------------------
 
@@ -303,6 +308,9 @@ import {
 } from "./index-refresh.ts";
 import { type OwnerProtection, requireOwnerProtection } from "../secrets/owner-protection.ts";
 import { type PlatformDirsEnv, requirePlatformDirsEnv } from "../../paths/index.ts";
+
+/** The operations a note lifecycle reads from its policy value. */
+const LIFECYCLE_POLICY_MEMBERS = Object.freeze([...NOTE_TARGET_POLICY_MEMBERS, "pathCovers"]);
 
 /**
  * What a lifecycle call did to the vault's inbound references, and on
@@ -440,6 +448,8 @@ export class NoteLifecycleError extends Error {
 }
 
 export interface NoteLifecycleInput {
+  /** The vault scope and write binding operations, supplied by host or entry code. */
+  readonly policy: NoteTargetPolicy & Pick<NotesScopePort, "pathCovers">;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string /** The post-write index operations, supplied by host or entry code. */;
   readonly refresh: NoteRefreshOperations;
@@ -645,6 +655,7 @@ function resolveDestination(
       posix.join(NOTE_ARCHIVE_ROOT, source.relPath),
       platformDirsEnv,
       input.configPath,
+      input.policy,
     );
   }
 
@@ -654,7 +665,13 @@ function resolveDestination(
       `${action} requires a destination path ('to')`,
     );
   }
-  const destination = resolveNoteTarget(vault, input.to, platformDirsEnv, input.configPath);
+  const destination = resolveNoteTarget(
+    vault,
+    input.to,
+    platformDirsEnv,
+    input.configPath,
+    input.policy,
+  );
   if (destination.relPath === source.relPath) {
     throw new NoteLifecycleError(
       "destination_unchanged",
@@ -892,6 +909,9 @@ export async function noteLifecycle(
   effects: NoteLifecycleEffects,
 ): Promise<NoteLifecycleResult> {
   const apply = input.apply === true;
+  // The policy operations the target resolution and the link rewrite read,
+  // checked before any read or write.
+  requirePolicyOperations(input?.policy, LIFECYCLE_POLICY_MEMBERS, "noteLifecycle");
   // Vault-identity write guard (context-integrity-gates, Unit J). Asserted
   // on the planning path too: a plan names real vault paths, and computing
   // one against a vault this process was not pointed at is already the
@@ -933,7 +953,13 @@ export async function noteLifecycle(
         `'${action}' is a folder action and runs in the folder lifecycle`,
     );
   }
-  const source = resolveNoteTarget(vault, input.path, input.platformDirsEnv, input.configPath);
+  const source = resolveNoteTarget(
+    vault,
+    input.path,
+    input.platformDirsEnv,
+    input.configPath,
+    input.policy,
+  );
   // `isFile`, not merely `exists`: a DIRECTORY named `Notes.md` is a
   // perfectly legal thing for a vault to contain, and checking existence
   // alone let it through to `readFileSync`, which raised a bare `EISDIR`
@@ -1197,8 +1223,10 @@ export async function noteLifecycle(
   const recoverability = classifyRecoverability({
     recoveryPoint: false,
     blastRadius: {
-      ...(rewritten.some((rel) => pathCovers(BRAIN_ROOT_REL, rel)) ? { brainTopLevel: true } : {}),
-      ...(rewritten.some((rel) => !pathCovers(BRAIN_ROOT_REL, rel))
+      ...(rewritten.some((rel) => input.policy.pathCovers(BRAIN_ROOT_REL, rel))
+        ? { brainTopLevel: true }
+        : {}),
+      ...(rewritten.some((rel) => !input.policy.pathCovers(BRAIN_ROOT_REL, rel))
         ? { outsideBrainRoot: true }
         : {}),
     },

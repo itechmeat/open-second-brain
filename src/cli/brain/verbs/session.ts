@@ -30,7 +30,15 @@ import type {
   WriteSessionEnvelope,
   WriteSessionIntent,
 } from "../../../core/brain/notes/write-session/types.ts";
-import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
+import {
+  brainVerbContext,
+  fail,
+  ok,
+  okJson,
+  parse,
+  policyGroups,
+  resolveBrainAgent,
+} from "../helpers.ts";
 
 const USAGE =
   "usage: o2b brain session <open|submit|approve|abandon|status|list|sweep> " +
@@ -135,10 +143,14 @@ export async function cmdBrainSession(argv: string[]): Promise<number> {
           process.stderr.write(`${USAGE}\n`);
           return 2;
         }
+        // The write binding the commit reads, loaded where the command
+        // submits.
+        const policy = await policyGroups("binding");
         const env = dispatchSubmit(vault, {
           configPath: defaultConfigPath(),
           sessionId: id,
           text: readBody(flags["file"] as string | undefined),
+          policy,
         });
         return emitEnvelope(env, asJson);
       }
@@ -149,10 +161,15 @@ export async function cmdBrainSession(argv: string[]): Promise<number> {
           process.stderr.write(`${USAGE}\n`);
           return 2;
         }
-        const env =
-          op === "approve"
-            ? approveSession(vault, { sessionId: id }, defaultConfigPath())
-            : abandonSession(vault, { sessionId: id });
+        let env: WriteSessionEnvelope;
+        if (op === "approve") {
+          // The write binding the commit reads, loaded where the command
+          // approves a parked session.
+          const policy = await policyGroups("binding");
+          env = approveSession(vault, { sessionId: id, policy }, defaultConfigPath());
+        } else {
+          env = abandonSession(vault, { sessionId: id });
+        }
         return emitEnvelope(env, asJson);
       }
       case "status": {

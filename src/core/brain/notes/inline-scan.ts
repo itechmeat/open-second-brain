@@ -58,7 +58,12 @@ import {
   ROUTED_MARKER_KINDS,
   type SkillProposalQueue,
 } from "./marker-routing.ts";
-import { buildNoteWalkRules, resolveNoteRoots, walkMarkdownFiles } from "./note-walk.ts";
+import {
+  buildNoteWalkRules,
+  resolveNoteRoots,
+  walkMarkdownFiles,
+  type NoteWalkPolicy,
+} from "./note-walk.ts";
 import { writeSignal } from "../../rules/signal.ts";
 import { isoDate, isoSecond } from "../time.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../types.ts";
@@ -67,7 +72,7 @@ const MAX_FILE_SIZE_BYTES = 1_048_576; // 1 MiB
 
 export interface ScanInlineOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: RuleCallerPort;
+  readonly policy: RuleCallerPort & NoteWalkPolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, forwarded to the signal writer. */
@@ -150,7 +155,6 @@ async function unconfirmedWindowDays(vault: string, configPath: string): Promise
 export async function scanInline(
   vault: string,
   opts: ScanInlineOptions,
-  configPath: string,
 ): Promise<ScanInlineResult> {
   // Refused before any marker is read: inside the per-marker isolation a
   // missing queue would read as one refused skill marker after the
@@ -216,12 +220,12 @@ export async function scanInline(
   // Effective rule set (v0.10.9): shared `vault.ignore_paths`, the hard
   // `Brain/` root skip, and any `--exclude` prefixes - all assembled by
   // the shared walker helper.
-  const rules = buildNoteWalkRules(vault, opts.configPath, opts.exclude);
+  const rules = buildNoteWalkRules(vault, opts.configPath, opts.policy, opts.exclude);
   // The unconfirmed window of a derived fact does not depend on the file:
   // read once for the scan, not once per walked file.
-  const windowDays = await unconfirmedWindowDays(vault, configPath);
+  const windowDays = await unconfirmedWindowDays(vault, opts.configPath);
 
-  for (const file of walkMarkdownFiles(vault, roots, rules, {
+  for (const file of walkMarkdownFiles(vault, roots, rules, opts.policy, {
     maxFileSizeBytes: MAX_FILE_SIZE_BYTES,
     onOversize: (oversize, size) => {
       errors.push({
@@ -347,7 +351,7 @@ export async function scanInline(
       try {
         const routed = opts.dryRun
           ? previewCaptureMarker(vault, marker, routeCtx)
-          : routeCaptureMarker(vault, marker, routeCtx, configPath);
+          : routeCaptureMarker(vault, marker, routeCtx, opts.configPath);
         if (routed.outcome === "suppressed") {
           // The destination stored nothing, so the marker is the only copy
           // of what the author declared: consuming it would destroy that

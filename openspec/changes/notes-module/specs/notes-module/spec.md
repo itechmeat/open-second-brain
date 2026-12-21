@@ -1,0 +1,451 @@
+# Spec Delta
+
+## Purpose
+
+The module of Open Second Brain that owns notes and their writes: its file set, its door, its declared dependencies, the code that reaches it, and the promises it keeps for the vaults it writes into.
+
+## ADDED Requirements
+
+### Requirement: The notes files form one declared domain module
+
+Every file the catalogue assigns to `core/brain/notes` SHALL lie under `src/core/brain/notes/`, which SHALL be the declared module `core/brain/notes` with layer `domain` and tier 1, at the level declared.
+
+#### Scenario: The gate accepts the declaration
+
+- **WHEN** the boundaries gate checks the tree against its base
+- **THEN** it reports no finding, the progress report counts one more declared module and states its level as declared, and the catalogue row agrees with the declaration
+
+### Requirement: The declaration lists what the module imports
+
+The `allow` of the module SHALL list exactly the declared modules its files import, and the catalogue row SHALL carry the same `allow`, with every other planned dependency in its `intended` list. Every other source file the module imports SHALL appear exactly once in `exceptions`, with the condition of removal that rule M1 gives for that file and its planned owner.
+
+#### Scenario: An import that is not listed
+
+- **WHEN** a file of the module imports a source file that is in no declared module and not in `exceptions`
+- **THEN** the gate fails with a finding of rule M2 that names that file
+
+#### Scenario: A condition in another form
+
+- **WHEN** an `exceptions` entry carries a condition of removal other than the form rule M1 gives for its file
+- **THEN** the gate fails with a finding of rule M1 that names the entry and the expected form
+
+#### Scenario: A dependency that is declared but not used
+
+- **WHEN** `allow` names, in sorted order, a declared module that no file of the module imports, and the catalogue row names it too
+- **THEN** the gate fails with a finding of rule M2 that names that module
+
+### Requirement: Rules files are reached through the rules door
+
+A file of the module that imports a file of `core/rules` SHALL import the rules door `src/core/rules/index.ts`, `core/rules` SHALL be in `allow`, and no entry of `exceptions` SHALL name a file of `core/rules`.
+
+#### Scenario: An inner rules import
+
+- **WHEN** a file of the module imports an inner file of `core/rules`
+- **THEN** the gate fails with a finding of rule D1 that names that import
+
+### Requirement: The module imports no shim, no host file and nothing later
+
+No file of the module SHALL import a shim, an inner file of another declared module, a file planned for a host module or a file of a module that comes after `core/brain/notes` in the catalogue, whether that module is declared or not.
+
+#### Scenario: An import of a later module
+
+- **WHEN** the measurement of the module finds an outgoing edge whose target is planned into a module after `core/brain/notes` in the catalogue
+- **THEN** the declaration does not proceed, because a cut is missing
+
+#### Scenario: The declaring change
+
+- **WHEN** the measurement of the module runs on the declaring change
+- **THEN** it prints no `later`, `shim`, `inner` or `host` line
+
+### Requirement: The module holds no shim
+
+Every file the catalogue assigns to `core/brain/notes` SHALL lie under `src/core/brain/notes/`, and no relocation shim of a notes file SHALL exist. This is already satisfied by `combined-relocation`, and this change SHALL keep it.
+
+#### Scenario: No shim of a notes file
+
+- **WHEN** the boundaries report counts the shims whose targets lie in `src/core/brain/notes/`
+- **THEN** it counts none, and condition 4 of level G2 is met
+
+### Requirement: A file that reads its own location lies with its resources
+
+A file that reads its own location SHALL lie together with the resources it reads, under `src/core/brain/notes/`, with no shim, so that every reader finds the same bytes, in the tree and in the published package. This is already satisfied by `combined-relocation`.
+
+#### Scenario: Templates after their move
+
+- **WHEN** a vault is initialised or upgraded and its view definitions are stamped, from the tree and from the unpacked package
+- **THEN** the manual and the four bundled view files have the same bytes as before the move
+
+### Requirement: Importers use final paths
+
+No importer SHALL import a shim of a notes file, tests and files of declared modules included, and an `exceptions` entry of a declared importer SHALL name the final path with the form rule M1 gives for it. This already holds on the base after `combined-relocation` and is kept as a check. A census that matches a notes file by a path fragment of an import specifier SHALL keep its population.
+
+#### Scenario: The base of the declaring change
+
+- **WHEN** the declaring change starts
+- **THEN** no import edge targets a shim of this change, the baseline holds no R4 entry for one, and the census populations equal those of the base
+
+### Requirement: The door exports what other code uses
+
+The door SHALL export by explicit name exactly the names defined in the module that eligible importers took from module files on the base of the declaring change, by static import or by a literal dynamic import. Each name SHALL be exported once, as its original binding, whatever module file it came through, and types SHALL be exported by whole `export type` statements.
+
+#### Scenario: Public inventory
+
+- **WHEN** a consumer imports the door
+- **THEN** its value names and type names equal the pinned inventory, and nothing else is exported
+
+### Requirement: Which importers the door serves
+
+An importer SHALL be eligible when it is not planned into the module, no import path leads from the module to it, and neither the layers and order of the catalogue nor a listed cut forbids its edge. An importer outside `src/` SHALL count as composition, and one planned for no module SHALL be judged by the cut list alone. Names only tests take SHALL stay private.
+
+#### Scenario: A name taken by a dynamic import
+
+- **WHEN** an eligible outside source file takes a name from a module file only by a literal dynamic import
+- **THEN** the name is part of the pinned inventory
+
+### Requirement: The door forwards nothing foreign and nothing private
+
+The door SHALL NOT forward a name defined outside the module, whatever form a module file forwards it by. Names that only tests use SHALL stay private. Every importer that keeps an edge past the door SHALL have one stated disposition: claimed with the row, a named cut, the door when its own module is declared, an accepted load, or a dated open question. An importer of class `reachable` without one of these dispositions SHALL stop the change.
+
+#### Scenario: A foreign name
+
+- **WHEN** the door is made to export `WriteRefusedError`, which `core/rules` defines and a module file forwards
+- **THEN** the inventory test fails
+
+#### Scenario: A test-only name
+
+- **WHEN** the door is made to export `encodePendingTargetPath`, which only tests import
+- **THEN** the inventory test fails
+
+### Requirement: Owned commands and tools reach notes through the door
+
+Every command and tool registered by `core/brain/notes` whose handler reaches notes code SHALL take that code from the door, at the point of use, apart from listed values read when the tool table or the command manifest is built. Open Second Brain SHALL keep the registration order, flags, schemas, profiles, visibility, output and errors of these routes.
+
+#### Scenario: A route reaches the door
+
+- **WHEN** each owned command and tool is exercised in process with a fixture that reaches its notes operation
+- **THEN** it returns the same result as on the base, and its handler imports no module file, directly or through a shim, beyond its listed registration values
+
+### Requirement: Handlers without a notes edge stay as they are
+
+Owned registrations whose handler reaches no notes code (`note-history`, `tiers`, `synthesis-tools` and `admin-tools`) SHALL keep their registrations and take no door, and each non-owned handler that reaches notes code SHALL have exactly one disposition.
+
+#### Scenario: A non-owned handler
+
+- **WHEN** a command or tool that the module does not own imports a notes file
+- **THEN** it keeps that edge with exactly one disposition from the closed list, and no route fixture is required for it
+
+### Requirement: Other entry points load nothing more
+
+Startup, hooks and unrelated commands SHALL load no additional file other than the door of a declared module, a file of a declared kernel module, or a file the change's accept file lists for that load point; only the growth of a rewrite that rule M2 forces SHALL be listed there, each set with its reason.
+
+#### Scenario: Load points compared with the base
+
+- **WHEN** the load listing of the measurement command runs on the base and on the head of a part, and the two file sets of each load point are compared
+- **THEN** no load point gains a file other than those the requirement permits, and the only new load point is the door
+
+### Requirement: Owned route loads are pinned
+
+The load of every owned route, counted from the static load listing, SHALL equal its pin in a notes route test, set at the measured head figure and at the base figure plus 600 files. The cold start of `brain note` SHALL be measured and stated, and the pins of routes owned by other modules SHALL NOT rise.
+
+#### Scenario: Owned command load
+
+- **WHEN** each owned command runs on the base and on the head under the resolve tracer, each invocation against a fresh copy of the same fixture vault
+- **THEN** it succeeds on both, the door resolves on the head, and the files it adds equal its pin by the static count and by the trace
+
+### Requirement: Host values arrive from the caller
+
+No file of the module SHALL read process state, start a process or resolve a vault, a store or an identity for itself. A door function that touches a vault, a store or an identity SHALL receive it explicitly. No module-level collection SHALL depend on a vault, a store or an identity: the memory page memo `REBUILT_PAGES` belongs to `core/rules/memory-pages.ts`, and no S1 exception SHALL be recorded for the module.
+
+#### Scenario: Static process rules
+
+- **WHEN** the gate checks the module
+- **THEN** it finds no use of rule C2 or C3, and the baseline holds no C2 or C3 entry for a module file
+
+### Requirement: Staging names and warnings read no process state
+
+A staging name SHALL NOT use `process.pid`, and a warning SHALL go to an optional caller-supplied sink rather than to `process.stderr`.
+
+#### Scenario: Static process rules for staging and warnings
+
+- **WHEN** the gate checks the module for rule C2
+- **THEN** it finds no use of `process.pid` and no write to `process.stderr` in a module file
+
+### Requirement: Note paths resolve as before
+
+A note path SHALL resolve to the same file, or be refused with the same message, as before the module took the `core/paths` door, including a drive-relative note path on Windows.
+
+#### Scenario: A drive-relative path on Windows
+
+- **WHEN** a marker on Windows names a drive-relative note path on the vault's drive, and another names one on a different drive
+- **THEN** the first resolves to the file inside the vault it resolved to before, and the second is refused with the message that names a path outside the vault
+
+### Requirement: Stamps keep their text
+
+Whole-second and day stamps SHALL come from an instant passed to the `core/paths` door, and for every valid instant the text SHALL be identical to the text written before. File ages and whole days SHALL come from `fileAgeMs` and `msToWholeDays` of the same door. Stamps written at millisecond precision SHALL keep it.
+
+#### Scenario: A pinned clock
+
+- **WHEN** a narrative note is appended with a pinned instant that has nonzero milliseconds
+- **THEN** the stamp written is the whole-second form of that instant, as before
+
+#### Scenario: Millisecond stamps of a write session
+
+- **WHEN** a write session is opened with a pinned instant that has nonzero milliseconds
+- **THEN** its stored record carries that instant with its milliseconds, as before
+
+### Requirement: Every landed write returns a receipt
+
+Every note write that lands SHALL return a receipt that carries either the id of its write ledger row or the reason that row could not be recorded. The row SHALL record the hashes and sizes of the note before and after the write, and the replaced bytes SHALL be kept in the before-image store, apart from the ledger. The note's bytes land first, and a failed recording SHALL NOT undo them.
+
+#### Scenario: A receipt for every write
+
+- **WHEN** a note write lands
+- **THEN** its receipt carries a write id or, when the ledger row could not be recorded, the reason, and the note holds the written bytes in both cases
+
+### Requirement: A recorded write can be undone exactly
+
+Applying a planned revert with the digest of its plan SHALL act on the actionable targets only: it SHALL restore the bytes the oldest selected write replaced, read from the before-image store, or delete the note when the selected writes brought it into existence, and SHALL leave every refused target unchanged. After an application that changed the vault, applying the same sealed digest again SHALL be refused with `digest_mismatch` and SHALL change no file of the vault.
+
+#### Scenario: Update, revert, revert again
+
+- **WHEN** a note exists, an agent updates it twice, and the revert of that agent's writes is planned and applied with the plan's digest, then applied again with the same digest
+- **THEN** the first application restores the note's bytes from before the first update, and the second is refused with `digest_mismatch` and leaves the vault byte-identical
+
+#### Scenario: Create and update undone
+
+- **WHEN** an agent creates a note and updates it, and the revert of both writes is planned and applied
+- **THEN** the note no longer exists
+
+### Requirement: A revert plan names what it cannot undo
+
+A planned revert SHALL list every target the recorded writes of the selected agent in the selected window touched, each either actionable or refused with its reason: a write that was not recorded, a note changed since the selected writes, writes interleaved with another writer's, a target already reverted, or a missing before-image.
+
+#### Scenario: A refused target
+
+- **WHEN** a note an agent wrote is changed by hand afterwards, and the revert of that agent's writes is planned and applied together with an actionable target
+- **THEN** the plan names the changed note as refused for drift, and the application restores the actionable target and leaves the changed note byte-identical
+
+### Requirement: A refused write leaves the vault unchanged
+
+A write SHALL be refused, with its documented error, when its target lies outside the vault, when it would replace a note that carries text with a blank body without explicit consent, or when it would create a note that exists under the `refuse` policy. A refused write SHALL leave the notes, the write ledger and the before-images unchanged, apart from the decision-ledger rows its gates record first, such as a permissions deny or an owner warning.
+
+#### Scenario: Three refusals
+
+- **WHEN** a write outside the vault, a blank overwrite and a create over an existing note are attempted in a vault without a permissions document, with no owner named in the frontmatter
+- **THEN** each fails with its error, and the vault is byte-identical before and after
+
+### Requirement: Nothing reaches a note before its approval
+
+When the effective disposition of a lane is to stage, a write that would publish a new note in it SHALL be staged in that lane and SHALL NOT create its target; an update or append of a note already published is not staged. Listing SHALL show each staged entry with its decoded target. Applying an entry SHALL publish its staged bytes unchanged, and rejecting it SHALL retire it with its reason, without touching other entries.
+
+#### Scenario: Stage, list, apply, reject
+
+- **WHEN** two new notes are staged in one lane, one is applied and the other rejected
+- **THEN** the applied target holds the staged bytes, the rejected target does not exist, and the lane lists neither any more
+
+#### Scenario: Target path through the queue
+
+- **WHEN** generated vault-relative paths are staged in the notes lane and the lane is listed
+- **THEN** each listed entry's publish target equals the path it was staged with
+
+### Requirement: The permissions document decides over the lane setting
+
+The effective disposition of a lane SHALL be its approval setting when the vault has no permissions document, and the document's rule when it has one, the document taking precedence over the lane setting in both directions.
+
+#### Scenario: A permissions document over the lane setting
+
+- **WHEN** a vault's permissions document asks for review of a write while the lane's approval setting is off
+- **THEN** the write is staged and its target is not created
+
+### Requirement: A write session in review mode waits for approval
+
+A write session opened in review mode SHALL change no note before it is approved, and an abandoned session SHALL change none.
+
+#### Scenario: A session in review mode
+
+- **WHEN** a write session opened in review mode submits its artifact, and another session is abandoned
+- **THEN** neither changes a note of the vault
+
+### Requirement: Moving a note keeps its links
+
+A planned rename or move of a note SHALL write nothing. An applied one SHALL keep the note's bytes apart from rewritten links, and SHALL rewrite every inbound wikilink that names the note unambiguously in the files its scan covers. A move onto an existing note SHALL be refused and SHALL write nothing.
+
+#### Scenario: Rename with inbound links
+
+- **WHEN** a note with a unique basename that two other notes link to is renamed, first as a plan and then applied
+- **THEN** the plan leaves the vault unchanged, and after the application both links name the new note and resolve
+
+#### Scenario: Occupied destination
+
+- **WHEN** a note is moved onto a path that holds another note
+- **THEN** the move is refused and the vault is byte-identical
+
+### Requirement: The link scan of a move has a stated scope
+
+The scan of a move SHALL cover the files whose real path lies inside the vault and inside the vault's include and ignore settings, outside `Brain/log`, and SHALL leave links in fenced blocks and code spans as they are. A file whose rewrite cannot be written SHALL be named in the result, without undoing the move.
+
+#### Scenario: A link in a code span
+
+- **WHEN** a note is renamed and applied while another note names it once in plain text and once inside a code span
+- **THEN** the plain link names the new note and the link inside the code span is unchanged
+
+### Requirement: Ambiguous links and the observation log stay as they are
+
+A link by a basename that other notes share, to a note not at the top of the vault, SHALL be left as it is by a rename that changes the basename, and the result SHALL report the basename rewrite as ambiguous. `Brain/log` SHALL be read and never rewritten.
+
+#### Scenario: A shared basename
+
+- **WHEN** a note in a folder whose basename another note shares is renamed to a new basename and applied
+- **THEN** the result reports the basename rewrite as ambiguous, and the links by that bare basename are unchanged
+
+#### Scenario: The observation log
+
+- **WHEN** a note that an entry of `Brain/log` links to is renamed and applied
+- **THEN** every file of `Brain/log` is byte-identical
+
+### Requirement: Vaults do not affect each other
+
+Operations of the module on one vault SHALL NOT change what the module reports for, or writes into, another vault in the same process.
+
+#### Scenario: Two vaults in one process
+
+- **WHEN** writes, reverts and staged entries run alternately against two temporary vaults with separate stores and the same note names
+- **THEN** each vault's notes, ledger and lanes reflect only the operations made on that vault
+
+### Requirement: Policy operations arrive through a module-owned port
+
+A function of the module that needs a policy operation SHALL take it from a notes-owned port type built from the members of the policy handle, and SHALL NOT take it from a static name of the policy door beyond the names the module already imports. A function that already takes the rule policy port SHALL keep that parameter.
+
+#### Scenario: No static policy door name is added
+
+- **WHEN** the policy load test runs on the declaring change
+- **THEN** it passes, and no module file gains a static import of the policy door
+
+### Requirement: The policy handle serves the notes groups
+
+The policy door SHALL export the types of the operation groups the notes files read, and the policy handle SHALL load named groups together through `groups(...names)`, refusing on a closed handle. The eager closure of the policy door SHALL stay its four files.
+
+#### Scenario: The door inventory
+
+- **WHEN** `tests/contract/policy-door.test.ts` runs
+- **THEN** the door exports `PolicyBindingGroup`, `PolicyGroupName`, `PolicyGroupsOf`, `PolicyScopeGroup`, `InspectResult` and `VaultScope` as whole type statements
+- **AND** the scope group holds `resolveVaultScopeAt` and `inspectPathAt`, which take the vault explicitly, and `RulePolicyPort` holds `loadNotesConfigSafe`
+- **AND** the door's static closure is the door, `open.ts`, `safeguard.ts` and `protect-targets.ts`
+
+#### Scenario: A closed handle
+
+- **WHEN** `groups("scope")` is called on a policy handle after `close()`
+- **THEN** the call is refused with an error that names the handle as closed
+
+### Requirement: Pure page, tier and block facts lie in the paths kernel
+
+The `core/paths` door SHALL export the rules block markers, the page axes of a memory page and the frontmatter tier model, each defined in an existing kernel file. Neither the rules door nor a group of the rules handle SHALL hold the block markers or the page axes, and the claims door SHALL NOT export the tier model. Lowering them SHALL add no file to any load point.
+
+#### Scenario: The kernel inventory
+
+- **WHEN** `tests/contract/kernel-doors.test.ts` runs
+- **THEN** the paths door exports `DEFAULT_BEGIN_MARKER`, `DEFAULT_END_MARKER`, `RULES_BLOCK_ID`, `RULES_BLOCK_MARKERS` and the type `RulesBlockId`
+- **AND** it exports `PAGE_LIFECYCLE`, `PAGE_TIER`, `isMergeResolved`, `mergePointerLookup`, `readMergedInto` and the types `MergePointerLookup`, `PageLifecycle`, `PageTier`
+- **AND** it exports `DEFAULT_TIER_MAP`, `FRONTMATTER_TIERS`, `resolveFieldTier`, `tieredFieldsForKind` and the types `FrontmatterTier`, `TierPack`, with their existing values and semantics
+
+#### Scenario: The former doors no longer forward them
+
+- **WHEN** `tests/contract/rules-door.test.ts` and `tests/contract/claims-door.test.ts` run
+- **THEN** the inventory of the rules door and of the groups of its handle holds none of the block markers and page axes, and the claims door inventory holds none of the tier model names
+
+#### Scenario: The installer leaves the rules module
+
+- **WHEN** `bun run boundaries:catalogue` and `bun run boundaries:check` run
+- **THEN** both pass with the `core/install` row planning no dependency on `core/rules`
+
+### Requirement: The note mirror lies beside the log writer
+
+`mirrorNote`, `mirrorReportFields` and the type `MirrorOutcome` SHALL be defined in `src/core/brain/log.ts`, whose caller is the note writer, and neither the rules door nor a group of the rules handle SHALL hold them. The rules declaration SHALL carry no exception for `core/vault-unexaminable.ts`, which only the note mirror imported.
+
+#### Scenario: The mirror outside the rules door
+
+- **WHEN** the rules door inventory test runs
+- **THEN** `mirrorNote`, `mirrorReportFields` and `MirrorOutcome` are neither exports of the rules door nor members of the `mirror` group, and `bun run boundaries:check` passes without the removed exception
+
+### Requirement: The note templates take their configuration from the caller
+
+The render functions of the note templates SHALL take a required configuration of type `ManualConfig` and SHALL NOT read a default configuration of the policy module. The installer and the upgrade plan SHALL pass the default configuration, so the manual they render is unchanged.
+
+#### Scenario: The recorded manual hash
+
+- **WHEN** the template revision hash guard renders the manual with the default configuration of the policy module
+- **THEN** the hash equals `BRAIN_MANUAL_TEMPLATE_SHA256`, and raising the default schema version by one makes the guard fail
+
+### Requirement: A missing policy operation is a fault of the caller
+
+Every notes envelope that reads policy operations from its caller (`resolveNoteTarget`, `createNote`, `applyWriteBatch`, the batch privacy judge, the note and folder lifecycles, the stub scaffold and the write session functions) SHALL refuse a missing policy value, and a value without a member the envelope reads, with a `TypeError` naming that member, before any read or write. A `TypeError` the policy value raises inside the path check SHALL NOT become a refusal of the path.
+
+#### Scenario: A partial policy value
+
+- **WHEN** an envelope is called with a policy value that lacks one member it reads
+- **THEN** it throws a `TypeError` whose message names the envelope and the member, and every file of the vault and of the temporary root is as before the call
+
+#### Scenario: No policy value
+
+- **WHEN** an envelope is called without a policy value
+- **THEN** it throws a `TypeError` saying the policy value is missing, and nothing is written
+
+#### Scenario: A fault in the path check
+
+- **WHEN** the policy value's `inspectPathAt` throws a `TypeError` during a note target resolution or a folder move
+- **THEN** that `TypeError` reaches the caller unchanged, and no `CreateNoteError` with the code `invalid_path` is raised
+
+### Requirement: A session commit reads the caller's binding and configuration
+
+`submitToSession`, `approveSession`, `submitToPanelSession` and `dispatchSubmit` SHALL take the write binding check as `policy` on the input object they already take, and `commitArtifact` as its last parameter. The `brain_write_session` tool SHALL commit under the configuration the server was started with on submit and on approve alike, and the default configuration only when the server has none.
+
+#### Scenario: Approve under a configuration other than the default
+
+- **WHEN** the server's configuration names a store whose settings declare a write binding, the default configuration declares none, and a parked session whose target lies outside the binding is approved through the tool
+- **THEN** the approve is refused as outside the write binding and the target is neither written nor held in the store
+
+#### Scenario: Submit under the same configuration
+
+- **WHEN** a session without review on the same target is submitted through the tool
+- **THEN** the submit is refused the same way
+
+### Requirement: Owned routes that open the policy groups are pinned
+
+A notes-owned command whose handler opens the policy groups at its demand point SHALL load at most 4 files more than on the base (load decision D-4), and SHALL be pinned at its head figure. No foreign route, hot route or hook SHALL load more files than on the base.
+
+#### Scenario: The route pins
+
+- **WHEN** `tests/cli/notes-routes.test.ts` traces the session submit, the session approve and the panel submit commands in fresh processes
+- **THEN** each loads at most 434 files against 430 on the base, and the applied note lifecycle move at most 707 against 711
+
+### Requirement: The reach census follows policy operations
+
+The lane-private partition reach census SHALL resolve a call `policy.<member>(` of a member of the policy handle's operation groups or of `RulePolicyPort` to the function the member stands for, as it resolves the claims operations, so a write reached through an operation the caller passes keeps its handler ancestors.
+
+#### Scenario: The decision ledger append
+
+- **WHEN** the reach census runs
+- **THEN** the decision ledger append keeps its 21 handlers and the table holds 256 rows with no handler ancestor
+
+#### Scenario: The rule switched off
+
+- **WHEN** the fixture case "a policy operation called on the policy a caller passes is the edge of the import it replaces" runs without the rule
+- **THEN** it fails, and it passes with the rule
+
+### Requirement: Store remainder rows do not expire at the declaration
+
+Each row of the store remainder inventory that names `core/brain/notes` SHALL be re-owned to `core/store-engine` when storage itself imports its file, and SHALL otherwise keep its owner with the predicate `file-gone`, so that no row fails the inventory test at the declaration.
+
+#### Scenario: The inventory test at the declaration
+
+- **WHEN** the store door inventory test runs after the module is declared
+- **THEN** it passes without a change to the test
+
+### Requirement: Surfaces and stored data stay as they were
+
+Claiming and declaring the module SHALL NOT change any command, tool, profile, resource, plugin record, shipped file content, stored byte or supported upgrade of Open Second Brain.
+
+#### Scenario: Compatibility evidence
+
+- **WHEN** the surface snapshots, the startup smoke test, the store golden archive and the released-store upgrades are checked
+- **THEN** each passes without a snapshot, fixture or exclusion being changed

@@ -59,7 +59,6 @@ export type {
   RegenerateLessonsResult,
 } from "./lessons.ts";
 export type { CuratorEntry } from "./lifecycle/curator.ts";
-export type { MergePointerLookup, PageLifecycle } from "./lifecycle/page-axes.ts";
 export type { SignalArchivePlan, SignalRecord } from "./lifecycle/signal-records.ts";
 export type { MemoryFolder, MemoryPage, MemoryPageKind, StoreMemoryPage } from "./memory-pages.ts";
 export type { StorePreferencePage } from "./preference-page-write.ts";
@@ -75,7 +74,6 @@ export type { SubjectWrite } from "./rule-subject-write.ts";
 export type { PersonFacet, RuleSubject, RuleSubjectInput } from "./rule-subject.ts";
 export type { HarnessId, ScopedRuleIdentity, ScopedRules } from "./scoped-rules.ts";
 export type { MinedTurnMaterial, SessionMiningEntry } from "./session-mining-ledger.ts";
-export type { MirrorOutcome } from "./shared-namespace.ts";
 export type { WriteSignalOptions } from "./signal.ts";
 export type { OperatorRuleTarget } from "./standing-rules-write.ts";
 export type { StandingRules } from "./standing-rules.ts";
@@ -93,7 +91,6 @@ export type {
 export type { OperatorDreamSummary, SummaryDoctorPass } from "./trust/operator-summary.ts";
 export type { SearchTrustGateMode } from "./trust/retrieval-gate.ts";
 export type { RetrievalTrustRefusal } from "./trust/retrieval-receipts.ts";
-export type { RulesBlockId } from "./trust/rules-block-id.ts";
 export type { IntakeTrust } from "./trust/untrusted-provenance.ts";
 export type { ResolveWriteDispositionOptions, WriteSubject } from "./write-disposition.ts";
 export type { WriteDispositionPolicy } from "./write-disposition.ts";

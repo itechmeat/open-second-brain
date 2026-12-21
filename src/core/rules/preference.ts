@@ -140,9 +140,9 @@ import {
   isBrainMemoryLayer,
 } from "../brain/types.ts";
 import { readCommitmentTier, validateCommitmentTier } from "./commitment.ts";
-import { readMergedInto } from "./lifecycle/page-axes.ts";
-import type { PageLifecycle } from "./lifecycle/page-axes.ts";
-import type { PageTier } from "./lifecycle/page-axes.ts";
+import { readMergedInto } from "../paths/index.ts";
+import type { PageLifecycle } from "../paths/index.ts";
+import type { PageTier } from "../paths/index.ts";
 import { computeContentHash } from "../integrity/index.ts";
 import { EXPIRATION_DATE_FIELD, normalizeExpirationDate } from "./expiration.ts";
 import { KNOWLEDGE_PACK_FIELD, parseKnowledgePackStamp } from "./trust/pack-stamp-read.ts";

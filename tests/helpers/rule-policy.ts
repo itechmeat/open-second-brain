@@ -2,19 +2,22 @@
  * The policy operations and the claims operations the rules module takes
  * from its caller, for tests: the policy operations taken once from the
  * rulePolicy method of one policy handle, which stays open for the test
- * process, joined with the operations of the claims door.
+ * process, with the members of its scope and binding groups the notes
+ * operations read, joined with the operations of the claims door.
  */
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import * as claims from "../../src/core/claims/index.ts";
+import type { PolicyGroupsOf } from "../../src/core/brain/policy/index.ts";
 import type { RuleCallerPort } from "../../src/core/rules/index.ts";
 import { refuseDocumentDeny } from "../../src/core/rules/write-disposition.ts";
 
 const policy = openPolicy({ vault: null, configPath: "unused" });
 
 /** The policy and claims operations, as a caller passes them. */
-export const testRulePolicy: RuleCallerPort = {
+export const testRulePolicy: RuleCallerPort & PolicyGroupsOf<"scope" | "binding"> = {
   ...(await policy.rulePolicy()),
+  ...(await policy.groups("scope", "binding")),
   loadSchemaPack: claims.loadSchemaPack,
   listDeadEnds: claims.listDeadEnds,
   buildEntityIndex: claims.buildEntityIndex,

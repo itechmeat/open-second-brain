@@ -6,14 +6,13 @@ import {
 } from "./schema-report.ts";
 import { assessSchemaPackIntegrity, type SchemaPackIntegrity } from "./schema-integrity.ts";
 import {
-  FRONTMATTER_TIERS,
   linkConstraintAllows,
   loadSchemaPack,
   readSchemaPackSource,
   type BlockedRelationRow,
-  type FrontmatterTier,
   type SchemaPack,
 } from "./schema-pack.ts";
+import { FRONTMATTER_TIERS, type FrontmatterTier } from "../paths/index.ts";
 import {
   applySchemaMutations,
   type ApplySchemaMutationsOptions,

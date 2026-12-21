@@ -48,7 +48,7 @@ const TOOLS: ReadonlyArray<{
     name: "brain_bridges",
     args: { operation: "accept", source: "alpha.md", target: "beta.md" },
     answer: { isError: false, code: null },
-    pin: 1691,
+    pin: 1688,
     base: 1671,
   },
   {
@@ -56,7 +56,7 @@ const TOOLS: ReadonlyArray<{
     name: "brain_bridges",
     args: { operation: "list" },
     answer: { isError: false, code: null },
-    pin: 1669,
+    pin: 1665,
     base: 1671,
   },
   {
@@ -65,7 +65,7 @@ const TOOLS: ReadonlyArray<{
     name: "brain_moc_audit",
     args: { id: "hub" },
     answer: { isError: true, code: "invalid_params" },
-    pin: 1669,
+    pin: 1665,
     base: 1671,
   },
 ];

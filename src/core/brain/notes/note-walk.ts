@@ -37,12 +37,56 @@ import { readdirSync, statSync, type Dirent } from "node:fs";
 import { join, sep } from "node:path";
 
 import { BRAIN_ROOT_REL } from "../paths.ts";
-import { loadNotesConfigSafe } from "../policy/config-exports.ts";
 import { loadVaultMap, resolveTokens } from "../../rules/gates/role-tokens.ts";
-import { matchScope, mayDescend, resolveVaultScope } from "../policy/vault-scope/index.ts";
-import { pathCovers, type VaultScopeRules } from "../policy/vault-scope/defaults.ts";
 import type { TensionNoteWalk } from "../../claims/tensions.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
+import type {
+  PolicyBindingGroup,
+  PolicyScopeGroup,
+  RulePolicyPort,
+  VaultScopeRules,
+} from "../policy/index.ts";
+import type { VaultMapPolicy } from "../../rules/gates/role-tokens.ts";
+
+/**
+ * The vault scope operations the notes walks and note targets read from
+ * their caller. Each function names only the members it reads.
+ */
+export type NotesScopePort = Pick<
+  PolicyScopeGroup,
+  "resolveVaultScopeAt" | "inspectPathAt" | "matchScope" | "mayDescend" | "pathCovers"
+>;
+
+/** The write binding operations the notes writers read from their caller. */
+export type NotesBindingPort = Pick<
+  PolicyBindingGroup,
+  "checkWriteBinding" | "governCallerNamedWritePath" | "GovernedPathWriteRefusedError"
+>;
+
+/** The operations a note target resolution reads from its caller. */
+export type NoteTargetPolicy = Pick<NotesScopePort, "resolveVaultScopeAt" | "inspectPathAt"> &
+  Pick<NotesBindingPort, "checkWriteBinding">;
+
+/** The settings, permissions and ledger operations the note owner gate reads from its caller. */
+export type NoteOwnerGatePolicy = Pick<
+  RulePolicyPort,
+  "loadIntegrityConfigSafe" | "loadPermissionsDocumentFor" | "appendDecisionLedger"
+>;
+
+/** The operations a note write reads from its caller. */
+export type NoteWritePolicy = NoteTargetPolicy & NoteOwnerGatePolicy;
+
+/** The operations {@link resolveNoteRoots} reads from its caller. */
+export type NoteRootsPolicy = VaultMapPolicy & Pick<RulePolicyPort, "loadNotesConfigSafe">;
+
+/** The operation {@link buildNoteWalkRules} reads from its caller. */
+export type NoteWalkRulesPolicy = Pick<NotesScopePort, "resolveVaultScopeAt">;
+
+/** The operations {@link walkMarkdownFiles} reads from its caller. */
+export type NoteWalkFilesPolicy = Pick<NotesScopePort, "matchScope" | "mayDescend" | "pathCovers">;
+
+/** The operations a whole note walk reads: its roots, its rules and its files. */
+export type NoteWalkPolicy = NoteRootsPolicy & NoteWalkRulesPolicy & NoteWalkFilesPolicy;
 
 /** One markdown file discovered by {@link walkMarkdownFiles}. */
 export interface NoteWalkFile {
@@ -91,13 +135,13 @@ export function resolveNoteRoots(
   vault: string,
   configPath: string,
   platformDirsEnv: PlatformDirsEnv,
-  policy: import("../../rules/gates/role-tokens.ts").VaultMapPolicy,
+  policy: NoteRootsPolicy,
   explicitPaths?: ReadonlyArray<string>,
 ): string[] {
   const explicit = (explicitPaths ?? []).filter((p) => p.trim().length > 0);
   const vaultMap = loadVaultMap(vault, platformDirsEnv, configPath, policy);
   const base =
-    explicit.length > 0 ? explicit : [...loadNotesConfigSafe(vault, configPath).read_paths];
+    explicit.length > 0 ? explicit : [...policy.loadNotesConfigSafe(vault, configPath).read_paths];
   return base
     .map((p) => resolveTokens(vaultMap, p))
     .map(normalisePrefix)
@@ -118,9 +162,10 @@ export function resolveNoteRoots(
 export function buildNoteWalkRules(
   vault: string,
   configPath: string,
+  policy: NoteWalkRulesPolicy,
   excludePrefixes?: ReadonlyArray<string>,
 ): VaultScopeRules {
-  const scope = resolveVaultScope(vault, configPath);
+  const scope = policy.resolveVaultScopeAt(vault, configPath);
   return {
     ignore: [
       ...scope.rules.ignore,
@@ -149,6 +194,7 @@ export function* walkMarkdownFiles(
   vault: string,
   roots: ReadonlyArray<string>,
   rules: VaultScopeRules,
+  policy: NoteWalkFilesPolicy,
   opts?: WalkMarkdownOptions,
 ): Generator<NoteWalkFile> {
   const cap = opts?.maxFileSizeBytes;
@@ -170,17 +216,17 @@ export function* walkMarkdownFiles(
         // files under a root are still reached. `mayDescend` is the
         // predicate that says so for the vault-wide allowlist, and the
         // note roots below are narrowed per file for the same reason.
-        if (mayDescend(relPosix, rules)) stack.push({ abs: full, rel: relPosix });
+        if (policy.mayDescend(relPosix, rules)) stack.push({ abs: full, rel: relPosix });
         continue;
       }
       if (!entry.isFile()) continue;
       if (!entry.name.endsWith(".md")) continue;
 
-      if (!matchScope(relPosix, rules).inScope) continue;
+      if (!policy.matchScope(relPosix, rules).inScope) continue;
 
       // Roots arrive through `normalisePrefix`, which is what satisfies
       // the canonical-prefix precondition of `pathCovers`.
-      const underRoot = roots.some((root) => pathCovers(root, relPosix));
+      const underRoot = roots.some((root) => policy.pathCovers(root, relPosix));
       if (!underRoot) continue;
 
       const file: NoteWalkFile = { absPath: full, relPath: relPosix };
@@ -214,13 +260,14 @@ export const TENSION_NOTE_WALK: TensionNoteWalk = Object.freeze({
     vault: string,
     configPath: string,
     platformDirsEnv: PlatformDirsEnv,
-    policy: import("../../rules/gates/role-tokens.ts").VaultMapPolicy,
+    policy: NoteRootsPolicy,
     paths?: ReadonlyArray<string>,
   ) => resolveNoteRoots(vault, configPath, platformDirsEnv, policy, paths),
   files: (
     vault: string,
     configPath: string,
     roots: ReadonlyArray<string>,
+    policy: NoteWalkRulesPolicy & NoteWalkFilesPolicy,
     opts?: { readonly maxFileSizeBytes?: number },
-  ) => walkMarkdownFiles(vault, roots, buildNoteWalkRules(vault, configPath), opts),
+  ) => walkMarkdownFiles(vault, roots, buildNoteWalkRules(vault, configPath, policy), policy, opts),
 });

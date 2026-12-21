@@ -58,17 +58,17 @@ describe("renderTemplate", () => {
 
 describe("buildSubstitutions", () => {
   test("derives vault_name from path basename", () => {
-    const subs = buildSubstitutions("/srv/projects/example");
+    const subs = buildSubstitutions("/srv/projects/example", { schema_version: 1 });
     expect(subs.get("vault_name")).toBe("example");
   });
 
   test("falls back to 'Second Brain' on a vault path without a usable basename", () => {
-    const subs = buildSubstitutions("/");
+    const subs = buildSubstitutions("/", { schema_version: 1 });
     expect(subs.get("vault_name")).toBe("Second Brain");
   });
 
   test("schema_version comes from the supplied BrainConfig", () => {
-    const subs = buildSubstitutions("/srv/projects/example");
+    const subs = buildSubstitutions("/srv/projects/example", { schema_version: 1 });
     expect(subs.get("schema_version")).toBe("1");
   });
 });

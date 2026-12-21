@@ -61,17 +61,13 @@ describe("scanInline empty notes.read_paths", () => {
     atomicWriteFileSync(join(brainDirs(tmp).brain, "_brain.yaml"), DEFAULT_BRAIN_CONFIG_YAML);
     // Plant a marker in Daily/ — old behaviour would find it.
     writeMd("Daily/2026-05-16.md", "@o2b feedback negative topic=should-be-skipped principle=p\n");
-    const result = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
     expect(result.scanned).toBe(0);
     expect(result.found).toBe(0);
     expect(result.created).toBe(0);
@@ -83,18 +79,14 @@ describe("scanInline empty notes.read_paths", () => {
       "Journal/2026-05-16.md",
       "@o2b feedback negative topic=explicit-override principle=p\n",
     );
-    const result = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        paths: ["Journal"],
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      paths: ["Journal"],
+      configPath: defaultConfigPath(),
+    });
     expect(result.found).toBe(1);
     expect(result.created).toBe(1);
   });
@@ -106,17 +98,13 @@ describe("scanInline empty notes.read_paths", () => {
     );
     writeMd("Daily/2026-05-16.md", "@o2b feedback negative topic=daily-one principle=p\n");
     writeMd("Journal/2026-05-16.md", "@o2b feedback negative topic=journal-one principle=p\n");
-    const result = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
     expect(result.found).toBe(2);
     expect(result.created).toBe(2);
   });
@@ -127,17 +115,13 @@ describe("scanInline empty notes.read_paths", () => {
       `${DEFAULT_BRAIN_CONFIG_YAML}\nnotes:\n  read_paths:\n    - Daily\n    - Missing\n`,
     );
     writeMd("Daily/2026-05-16.md", "@o2b feedback negative topic=found-here principle=p\n");
-    const result = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
     expect(result.found).toBe(1);
     expect(result.errors.length).toBe(0);
   });
@@ -150,14 +134,10 @@ describe("scanInline required operations", () => {
       '@o2b skill name="release check" body="run the suite, then the linter"\n';
     const path = writeMd("Daily/2026-05-16.md", before);
     await expect(
-      scanInline(
-        tmp,
-        {
-          ...({ agent: "test" } as unknown as Parameters<typeof scanInline>[1]),
-          platformDirsEnv: processDirsEnv(),
-        },
-        defaultConfigPath(),
-      ),
+      scanInline(tmp, {
+        ...({ agent: "test" } as unknown as Parameters<typeof scanInline>[1]),
+        platformDirsEnv: processDirsEnv(),
+      }),
     ).rejects.toThrow(/scanInline requires .*skillProposals/);
     expect(readdirSync(brainDirs(tmp).inbox).filter((n) => n.endsWith(".md"))).toEqual([]);
     expect(readFileSync(path, "utf8")).toBe(before);
@@ -170,17 +150,13 @@ describe("scanInline", () => {
       "Daily/2026-05-16.md",
       'Note text\n@o2b feedback negative topic=mocking principle="don\'t mock DB"\n',
     );
-    const result = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
     expect(result.scanned).toBeGreaterThan(0);
     expect(result.found).toBe(1);
     expect(result.created).toBe(1);
@@ -201,17 +177,13 @@ describe("scanInline", () => {
       "---\nkind: brain-signal\n---\n@o2b feedback negative topic=fake principle=x\n",
       "utf8",
     );
-    const result = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
     expect(result.found).toBe(0);
   });
 
@@ -220,17 +192,13 @@ describe("scanInline", () => {
       "Daily/2026-05-16.md",
       "@o2b feedback negative topic=rewrite principle=p\n",
     );
-    await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
     const after = readFileSync(notePath, "utf8");
     expect(after).toMatch(
       /^@o2b✓ \[\[sig-.*-rewrite\]\] feedback negative topic=rewrite principle=p$/m,
@@ -239,30 +207,22 @@ describe("scanInline", () => {
 
   test("is idempotent on second run (rewritten markers ignored)", async () => {
     writeMd("Daily/2026-05-16.md", "@o2b feedback negative topic=idemp principle=p\n");
-    const first = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const first = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
     expect(first.created).toBe(1);
 
-    const second = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const second = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
     expect(second.found).toBe(0);
     expect(second.created).toBe(0);
     expect(second.deduped).toBe(0);
@@ -274,32 +234,24 @@ describe("scanInline", () => {
       "Daily/2026-05-16.md",
       "@o2b feedback negative topic=dup principle=p\n",
     );
-    await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
 
     // Restore the marker (simulate user re-pasting).
     writeFileSync(notePath, "@o2b feedback negative topic=dup principle=p\n");
 
-    const second = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const second = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
     expect(second.found).toBe(1);
     expect(second.created).toBe(0);
     expect(second.deduped).toBe(1);
@@ -315,18 +267,14 @@ describe("scanInline", () => {
       "@o2b feedback negative topic=dry principle=p\n",
     );
     const before = readFileSync(notePath, "utf8");
-    const result = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        dryRun: true,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      dryRun: true,
+      configPath: defaultConfigPath(),
+    });
     expect(result.found).toBe(1);
     expect(result.created).toBe(0);
     expect(readFileSync(notePath, "utf8")).toBe(before);
@@ -353,17 +301,13 @@ describe("scanInline", () => {
         "",
       ].join("\n"),
     );
-    const result = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
     expect(result.created).toBe(1);
     const after = readFileSync(notePath, "utf8");
     expect(after).toMatch(/^```o2b-checked$/m);
@@ -373,18 +317,14 @@ describe("scanInline", () => {
   test("--paths narrows the walker to specific subdirs", async () => {
     writeMd("Daily/d.md", "@o2b feedback negative topic=in-daily principle=p\n");
     writeMd("Projects/p.md", "@o2b feedback negative topic=in-projects principle=p\n");
-    const result = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        paths: ["Daily"],
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      paths: ["Daily"],
+      configPath: defaultConfigPath(),
+    });
     expect(result.created).toBe(1);
     const inboxFiles = readdirSync(brainDirs(tmp).inbox).filter((n) => n.endsWith(".md"));
     const content = inboxFiles.map((f) => readFileSync(join(brainDirs(tmp).inbox, f), "utf8"));
@@ -396,18 +336,14 @@ describe("scanInline", () => {
   test("--exclude excludes additional directories", async () => {
     writeMd("Daily/d.md", "@o2b feedback negative topic=ok principle=p\n");
     writeMd("Private/p.md", "@o2b feedback negative topic=secret principle=p\n");
-    const result = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        exclude: ["Private"],
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      exclude: ["Private"],
+      configPath: defaultConfigPath(),
+    });
     expect(result.created).toBe(1);
     const inboxFiles = readdirSync(brainDirs(tmp).inbox).filter((n) => n.endsWith(".md"));
     const joined = inboxFiles
@@ -421,17 +357,13 @@ describe("scanInline", () => {
     writeMd(".git/info.md", "@o2b feedback negative topic=git principle=p\n");
     writeMd("node_modules/lib.md", "@o2b feedback negative topic=nm principle=p\n");
     writeMd("Daily/d.md", "@o2b feedback negative topic=visible principle=p\n");
-    const result = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
     expect(result.created).toBe(1);
   });
 
@@ -443,17 +375,13 @@ describe("scanInline", () => {
     // Build a marker preceded by 1.5 MiB of filler.
     const filler = "x".repeat(1_500_000);
     writeMd("Big/huge.md", `${filler}\n@o2b feedback negative topic=huge principle=p\n`);
-    const result = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
     expect(result.found).toBe(0);
     expect(result.errors.some((e) => e.message.includes("too large"))).toBe(true);
   });
@@ -469,17 +397,13 @@ describe("scanInline", () => {
         "",
       ].join("\n"),
     );
-    const result = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
     // Only the feedback marker becomes a signal; loop / set are ignored.
     expect(result.found).toBe(1);
     expect(result.created).toBe(1);
@@ -497,17 +421,13 @@ describe("scanInline", () => {
 
   test("counts malformed marker attempts without creating signals", async () => {
     writeMd("Daily/bad.md", "@o2b feedback negative topic=missing-principle\n");
-    const result = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
     expect(result.found).toBe(0);
     expect(result.created).toBe(0);
     expect(result.malformed).toBe(1);
@@ -523,17 +443,13 @@ describe("scanInline", () => {
       "utf8",
     );
     writeMd("Daily/keep.md", `@o2b feedback negative topic=visible principle=p\n`);
-    const result = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
     expect(result.created).toBe(1);
     const inbox = readdirSync(brainDirs(tmp).inbox);
     expect(inbox.some((f) => f.includes("obsidian-leak"))).toBe(false);
@@ -553,17 +469,13 @@ describe("scanInline", () => {
       `@o2b feedback positive topic=brain-self principle=x\n`,
       "utf8",
     );
-    const result = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
     expect(result.found).toBe(0);
   });
 
@@ -579,17 +491,13 @@ describe("scanInline", () => {
       "projects/Brain/notes.md",
       `@o2b feedback negative topic=nested-brain-keep principle=p\n`,
     );
-    const result = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
     expect(result.created).toBe(1);
     const inbox = readdirSync(brainDirs(tmp).inbox);
     expect(inbox.some((f) => f.includes("nested-brain-keep"))).toBe(true);
@@ -602,17 +510,13 @@ describe("scanInline", () => {
     );
     writeMd("Drafts/x.md", `@o2b feedback negative topic=drafted principle=p\n`);
     writeMd("Daily/d.md", `@o2b feedback negative topic=visible principle=p\n`);
-    const result = await scanInline(
-      tmp,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(tmp, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      configPath: defaultConfigPath(),
+    });
     expect(result.created).toBe(1);
     const inbox = readdirSync(brainDirs(tmp).inbox);
     expect(inbox.some((f) => f.includes("drafted"))).toBe(false);

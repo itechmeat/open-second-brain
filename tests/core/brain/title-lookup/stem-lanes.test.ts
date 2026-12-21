@@ -179,19 +179,19 @@ const DAY = "2026-07-10";
 function finishPanel(sessionId: string) {
   let env = submitToPanelSession(
     vault,
-    { sessionId, text: "Feasible.", now: NOW.toISOString() },
+    { sessionId, text: "Feasible.", now: NOW.toISOString(), policy: testRulePolicy },
     defaultConfigPath(),
   );
   for (let i = 0; i < 8 && env.step !== "synthesis"; i++) {
     env = submitToPanelSession(
       vault,
-      { sessionId, text: "Sound.", now: NOW.toISOString() },
+      { sessionId, text: "Sound.", now: NOW.toISOString(), policy: testRulePolicy },
       defaultConfigPath(),
     );
   }
   return submitToPanelSession(
     vault,
-    { sessionId, text: "Ship it.", now: NOW.toISOString() },
+    { sessionId, text: "Ship it.", now: NOW.toISOString(), policy: testRulePolicy },
     defaultConfigPath(),
   );
 }

@@ -22,6 +22,7 @@ import {
   parse,
   usageError,
   openRulePolicy,
+  policyGroups,
 } from "../helpers.ts";
 
 export async function cmdBrainToday(argv: string[]): Promise<number> {
@@ -52,7 +53,7 @@ export async function cmdBrainToday(argv: string[]): Promise<number> {
 
   // The operator's own shell is at local reach: the board section is asked for (task-board WP11).
   const dashboard = buildTodayDashboard(vault, {
-    policy: await openRulePolicy(),
+    policy: { ...(await openRulePolicy()), ...(await policyGroups("scope")) },
     configPath: defaultConfigPath(),
     platformDirsEnv: processDirsEnv(),
     now: new Date(),

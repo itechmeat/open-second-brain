@@ -50,8 +50,10 @@ function writeMd(rel: string, content = "hello\n"): void {
 }
 
 function relPaths(vaultRoot: string, roots: ReadonlyArray<string>): string[] {
-  const rules = buildNoteWalkRules(vaultRoot, defaultConfigPath());
-  return [...walkMarkdownFiles(vaultRoot, roots, rules)].map((f) => f.relPath).toSorted();
+  const rules = buildNoteWalkRules(vaultRoot, defaultConfigPath(), testRulePolicy);
+  return [...walkMarkdownFiles(vaultRoot, roots, rules, testRulePolicy)]
+    .map((f) => f.relPath)
+    .toSorted();
 }
 
 describe("normalisePrefix", () => {
@@ -139,10 +141,10 @@ describe("walkMarkdownFiles", () => {
   test("size cap reports and skips oversize files, leaving smaller ones", () => {
     writeMd("Daily/small.md", "tiny\n");
     writeMd("Daily/big.md", "x".repeat(2048));
-    const rules = buildNoteWalkRules(vault, defaultConfigPath());
+    const rules = buildNoteWalkRules(vault, defaultConfigPath(), testRulePolicy);
     const oversize: string[] = [];
     const yielded = [
-      ...walkMarkdownFiles(vault, ["Daily"], rules, {
+      ...walkMarkdownFiles(vault, ["Daily"], rules, testRulePolicy, {
         maxFileSizeBytes: 1024,
         onOversize: (file, size) => oversize.push(`${file.relPath}:${size}`),
       }),
@@ -153,8 +155,8 @@ describe("walkMarkdownFiles", () => {
 
   test("provides absolute and vault-relative paths for each file", () => {
     writeMd("Daily/a.md");
-    const rules = buildNoteWalkRules(vault, defaultConfigPath());
-    const [file] = [...walkMarkdownFiles(vault, ["Daily"], rules)];
+    const rules = buildNoteWalkRules(vault, defaultConfigPath(), testRulePolicy);
+    const [file] = [...walkMarkdownFiles(vault, ["Daily"], rules, testRulePolicy)];
     expect(file?.relPath).toBe("Daily/a.md");
     expect(file?.absPath).toBe(join(vault, "Daily", "a.md"));
   });

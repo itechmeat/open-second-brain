@@ -90,6 +90,7 @@ describe("a view folder inside the vault", () => {
         folderLifecycle(vault, {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.renameFolder,
@@ -108,6 +109,7 @@ describe("a view folder inside the vault", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -120,6 +122,7 @@ describe("a view folder inside the vault", () => {
     await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,

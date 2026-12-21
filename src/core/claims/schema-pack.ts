@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
+import { FRONTMATTER_TIERS, type FrontmatterTier } from "../paths/index.ts";
+
 import { isStoreOnly } from "../store/store-only.ts";
 import { escapeRegex } from "../strings.ts";
 import { brainConfigPath } from "../brain/paths.ts";
@@ -43,9 +45,8 @@ export interface SchemaPack {
  * `system` - framework-written bookkeeping (hand-edit = drift);
  * `business` - agent-written domain fields; `user` - freely editable.
  */
-export const FRONTMATTER_TIERS = Object.freeze(["identity", "system", "business", "user"] as const);
-
-export type FrontmatterTier = (typeof FRONTMATTER_TIERS)[number];
+export { FRONTMATTER_TIERS };
+export type { FrontmatterTier };
 
 /**
  * The config text parsed in place of an absent `Brain/_brain.yaml`.

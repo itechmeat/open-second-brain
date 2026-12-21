@@ -213,8 +213,13 @@ describe("family 4 — caller-named notes", () => {
   test("the shared envelope resolves the channel for all four caller-named tools", () => {
     setOriginChannel(ORIGIN_CHANNEL.cli);
     expect(
-      resolveNoteTarget(vault, "Notes/Target.md", processDirsEnv(), defaultConfigPath())
-        .originChannel,
+      resolveNoteTarget(
+        vault,
+        "Notes/Target.md",
+        processDirsEnv(),
+        defaultConfigPath(),
+        testRulePolicy,
+      ).originChannel,
     ).toBe("cli");
   });
 

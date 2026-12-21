@@ -53,16 +53,12 @@ import { appendLogEvent } from "../log.ts";
 import { discoverMarkers, type ParsedMarker } from "./inline.ts";
 import { rewriteMarkers, type RewriteOp } from "./inline-rewrite.ts";
 import { resolveNotePath } from "../note-path.ts";
-import {
-  governCallerNamedWritePath,
-  GovernedPathWriteRefusedError,
-} from "../policy/write-binding/index.ts";
+import type { NoteWalkPolicy, NotesBindingPort } from "./note-walk.ts";
 import {
   assertStandingRulesNotTargeted,
   StandingRulesWriteRefusedError,
 } from "../../rules/standing-rules.ts";
 import { NoteTitleResolutionError, resolveNoteTarget } from "./note-title-resolver.ts";
-import { loadGuardrailsConfigSafe } from "../policy/config-exports.ts";
 import { loadSchemaPack } from "../../claims/schema-pack.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
@@ -79,14 +75,19 @@ const MARKER_WRITEBACK_SURFACE = "marker write-back";
  * per-marker verdict so a refused target is one `refused` row rather
  * than an exception that aborts every marker after it.
  */
-function governanceRefusal(vault: string, relPath: string, configPath: string): string | null {
+function governanceRefusal(
+  vault: string,
+  relPath: string,
+  configPath: string,
+  policy: Pick<NotesBindingPort, "governCallerNamedWritePath" | "GovernedPathWriteRefusedError">,
+): string | null {
   try {
     assertStandingRulesNotTargeted(vault, relPath, MARKER_WRITEBACK_SURFACE);
-    governCallerNamedWritePath(vault, relPath, MARKER_WRITEBACK_SURFACE, configPath);
+    policy.governCallerNamedWritePath(vault, relPath, MARKER_WRITEBACK_SURFACE, configPath);
     return null;
   } catch (err) {
     if (
-      err instanceof GovernedPathWriteRefusedError ||
+      err instanceof policy.GovernedPathWriteRefusedError ||
       err instanceof StandingRulesWriteRefusedError
     ) {
       return err.message;
@@ -196,8 +197,13 @@ export interface MarkerWritebackReport {
 }
 
 export interface MarkerWritebackOptions {
-  /** The policy operations the module reads from its caller. */
-  readonly policy: import("../policy/index.ts").RulePolicyPort;
+  /**
+   * The policy operations the module reads from its caller: the guardrails
+   * read, the caller-named write check and the note title walk.
+   */
+  readonly policy: Pick<import("../policy/index.ts").RulePolicyPort, "loadGuardrailsConfigSafe"> &
+    Pick<NotesBindingPort, "governCallerNamedWritePath" | "GovernedPathWriteRefusedError"> &
+    NoteWalkPolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, for the note title resolution. */
@@ -247,7 +253,10 @@ export async function applyMarkerWritebacks(
   // `rewriteMarkers`, which takes an absolute path and no vault of its
   // own; this is the entry point that has one.
   if (opts.apply) assertVaultIdentityForWrite(vault);
-  const guardrailEnabled = loadGuardrailsConfigSafe(vault, opts.configPath).marker_writeback;
+  const guardrailEnabled = opts.policy.loadGuardrailsConfigSafe(
+    vault,
+    opts.configPath,
+  ).marker_writeback;
   if (opts.apply && !guardrailEnabled) {
     throw new MarkerWritebackGuardrailError(
       `marker write-back apply mode is off; enable guardrails.${MARKER_WRITEBACK_GUARDRAIL} in _brain.yaml`,
@@ -307,7 +316,7 @@ export async function applyMarkerWritebacks(
       // Before any read of the target: a refused target is reported, not
       // thrown, so one marker naming Brain machinery or a path outside the
       // declared write binding cannot abort the markers after it.
-      const refusal = governanceRefusal(vault, resolvedPath, opts.configPath);
+      const refusal = governanceRefusal(vault, resolvedPath, opts.configPath, opts.policy);
       if (refusal !== null) {
         entries.push(
           makeEntry({
@@ -419,13 +428,13 @@ export async function applyMarkerWritebacks(
             value: normalizedValue,
             pack,
             // The same caller-named write check the attribute write ran before.
-            governWritePath: governCallerNamedWritePath,
+            governWritePath: opts.policy.governCallerNamedWritePath,
           },
           opts.configPath,
         );
       } catch (err) {
         if (
-          !(err instanceof GovernedPathWriteRefusedError) &&
+          !(err instanceof opts.policy.GovernedPathWriteRefusedError) &&
           !(err instanceof StandingRulesWriteRefusedError)
         ) {
           throw err;

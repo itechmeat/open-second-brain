@@ -16,8 +16,10 @@ import { fileURLToPath } from "node:url";
 import { isNoVaultPath } from "../no-vault.ts";
 import { escapeRegex } from "../../strings.ts";
 import { BRAIN_MANIFEST_SIDECAR_SINCE_VERSION } from "../manifest.ts";
-import { DEFAULT_BRAIN_CONFIG } from "../policy/config-exports.ts";
 import type { BrainConfig } from "../types.ts";
+
+/** The part of the configuration the manual substitutions read; the caller supplies it. */
+export type ManualConfig = Pick<BrainConfig, "schema_version">;
 
 // Template files ship in the same directory as the source so a future
 // bundled build that keeps assets alongside the JS output keeps
@@ -84,7 +86,7 @@ export function readTemplate(path: string): string {
  */
 export function buildSubstitutions(
   vault: string,
-  config: BrainConfig = DEFAULT_BRAIN_CONFIG,
+  config: ManualConfig,
 ): ReadonlyMap<string, string> {
   return new Map<string, string>([
     ["vault_name", vaultDisplayName(vault)],
@@ -126,10 +128,7 @@ export function renderTemplate(
  * for `vault`. Used by both `bootstrapBrain` (first write) and
  * `planUpgrade` (drift check).
  */
-export function renderBrainManual(
-  vault: string,
-  config: BrainConfig = DEFAULT_BRAIN_CONFIG,
-): string {
+export function renderBrainManual(vault: string, config: ManualConfig): string {
   return renderTemplate(
     readTemplate(BRAIN_MANUAL_TEMPLATE_PATH),
     buildSubstitutions(vault, config),
@@ -158,7 +157,7 @@ export function renderBrainManual(
 export function renderBrainManualFor(
   vault: string,
   existing: string | null,
-  config: BrainConfig = DEFAULT_BRAIN_CONFIG,
+  config: ManualConfig,
 ): string {
   const recorded = existing === null ? null : recordedVaultName(existing);
   if (recorded === null) return renderBrainManual(vault, config);

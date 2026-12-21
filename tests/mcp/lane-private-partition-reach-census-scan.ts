@@ -43,7 +43,14 @@
  * caller supplies on the `policy` it receives (`opts.policy.listDeadEnds(...)`,
  * the members of `RuleClaimsPort` in `src/core/rules/claims-port.ts`): such a
  * call resolves to the claims door function of that name, the same edge
- * as the static import of the door it replaces. A rules handle taken in one
+ * as the static import of the door it replaces. The policy operations a
+ * caller supplies on the same `policy` resolve the same way: a member of
+ * an operation group of `src/core/brain/policy/open.ts` declared
+ * `<member>: typeof import("<file>").<name>`, or a member of
+ * `RulePolicyPort` declared `<member>: <Group>["<groupMember>"]`, stands
+ * for the function `<name>` of `<file>`, so `policy.checkWriteBinding(...)`
+ * is the edge of the import of the write binding it replaces. A rules
+ * handle taken in one
  * of the followed forms of `tests/helpers/rules-opener-forms.ts` (a group
  * bound to a name, destructured, reached through the door or a handle, or
  * a member called inline) is a namespace of the opener beside the door,
@@ -482,6 +489,43 @@ function claimsPortOf(src: string): ClaimsPort | null {
   return { door, members };
 }
 
+/** A policy operation a caller supplies: the policy file and the function it stands for. */
+interface PolicyMember {
+  readonly file: string;
+  readonly name: string;
+}
+
+/**
+ * The policy operations a caller supplies on `policy`, by member name: the
+ * members of the operation groups of the policy handle that name their
+ * function by type (`<member>: typeof import("./<file>").<name>;`), and the
+ * members of `RulePolicyPort` that name a group member
+ * (`readonly <member>: <Group>["<groupMember>"];`). Empty when the tree
+ * holds no policy handle.
+ */
+function policyPortOf(src: string): ReadonlyMap<string, PolicyMember> {
+  const dir = join(src, "core", "brain", "policy");
+  let declarations: string;
+  try {
+    declarations = readFileSync(join(dir, "open.ts"), "utf8");
+  } catch {
+    return new Map();
+  }
+  const out = new Map<string, PolicyMember>();
+  const typed =
+    /^\s+(?:readonly\s+)?([A-Za-z0-9_$]+)\s*:\s*typeof\s+import\(\s*"(\.{1,2}\/[^"]+)"\s*\)\.([A-Za-z0-9_$]+)\s*;/gm;
+  for (const m of declarations.matchAll(typed)) {
+    out.set(m[1]!, { file: resolve(dir, m[2]!), name: m[3]! });
+  }
+  const aliased =
+    /^\s+readonly\s+([A-Za-z0-9_$]+)\s*:\s*Policy[A-Za-z]*Group\["([A-Za-z0-9_$]+)"\]\s*;/gm;
+  for (const m of declarations.matchAll(aliased)) {
+    const target = out.get(m[2]!);
+    if (target !== undefined && !out.has(m[1]!)) out.set(m[1]!, target);
+  }
+  return out;
+}
+
 /** A name, or a `ns.name` pair, passed as a value. */
 const VALUE_NAME = new RegExp(
   `${VALUE_HEAD}(?<![A-Za-z0-9_$.])([A-Za-z_$][A-Za-z0-9_$]*)(?:\\.([A-Za-z_$][A-Za-z0-9_$]*))?${VALUE_TAIL}`,
@@ -868,6 +912,7 @@ interface Node {
 function callGraph(
   modules: ReadonlyArray<string>,
   claimsPort: ClaimsPort | null,
+  policyPort: ReadonlyMap<string, PolicyMember>,
   door: string,
 ): {
   nodes: Map<string, Node>;
@@ -961,11 +1006,15 @@ function callGraph(
           forwarded(file, call.line, call.member);
           for (const t of exported(opener, call.member, new Set())) n.callees.add(t.id);
         }
-        if (claimsPort !== null) {
-          for (const name of called.port) {
-            if (!claimsPort.members.has(name)) continue;
+        // An operation called on the `policy` the caller supplies: a claims operation or a policy operation.
+        for (const name of called.port) {
+          if (claimsPort !== null && claimsPort.members.has(name)) {
             for (const t of exported(claimsPort.door, name, new Set())) n.callees.add(t.id);
+            continue;
           }
+          const member = policyPort.get(name);
+          if (member === undefined) continue;
+          for (const t of exported(member.file, member.name, new Set())) n.callees.add(t.id);
         }
       }
     }
@@ -1003,6 +1052,7 @@ export function scanCensus(roots: CensusRoots = ROOTS): CensusSite[] {
   const { nodes, byFile } = callGraph(
     modules,
     claimsPortOf(SRC),
+    policyPortOf(SRC),
     join(SRC, "core", "rules", "index.ts"),
   );
   // The readers of the caller's fold, to a fixed point over the graph.

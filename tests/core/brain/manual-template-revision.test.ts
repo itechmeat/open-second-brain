@@ -23,6 +23,7 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainManualPath } from "../../../src/core/brain/paths.ts";
+import { openPolicy } from "../../../src/core/brain/policy/index.ts";
 import { snapshotsDir } from "../../../src/core/state/machine-state-paths.ts";
 import {
   BRAIN_MANUAL_TEMPLATE_PATH,
@@ -89,10 +90,17 @@ function snapshotCount(): number {
 }
 
 describe("template revision hash guard", () => {
-  test("the recorded hash matches the manual this release renders", () => {
+  test("the recorded hash matches the manual this release renders", async () => {
     // Every substitution but the device-local vault name: the template text
     // and the release constants it renders decide the bytes together.
-    const substitutions = new Map(buildSubstitutions("guard"));
+    // The configuration the release renders the manual with (`bootstrapBrain`
+    // and `planUpgrade` pass the default), so a change of its schema version
+    // fails here as a change of the template does.
+    const { DEFAULT_BRAIN_CONFIG } = await openPolicy({
+      vault: null,
+      configPath: "unused",
+    }).groups("settings");
+    const substitutions = new Map(buildSubstitutions("guard", DEFAULT_BRAIN_CONFIG));
     substitutions.delete("vault_name");
     const template = readFileSync(BRAIN_MANUAL_TEMPLATE_PATH, "utf8").replace(/\r\n/g, "\n");
     const text = renderTemplate(template, substitutions);

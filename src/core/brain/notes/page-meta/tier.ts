@@ -9,9 +9,9 @@
  * bit-identical for any vault that has not yet been tier-tagged.
  */
 
-import { PAGE_TIER, type PageTier } from "../../../rules/lifecycle/page-axes.ts";
+import { PAGE_TIER, type PageTier } from "../../../paths/index.ts";
 
-export { PAGE_TIER, type PageTier } from "../../../rules/lifecycle/page-axes.ts";
+export { PAGE_TIER, type PageTier } from "../../../paths/index.ts";
 
 const ALL: ReadonlySet<string> = new Set(Object.values(PAGE_TIER));
 

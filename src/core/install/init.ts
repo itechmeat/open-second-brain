@@ -55,7 +55,10 @@ import {
 } from "../brain/paths.ts";
 import { vaultIdentityPath, writeVaultIdentity } from "../brain/vault-identity.ts";
 import { legacyLogSeed } from "../brain/vault-seed.ts";
-import { formatPrimaryAgentYamlValue } from "../brain/policy/config-exports.ts";
+import {
+  DEFAULT_BRAIN_CONFIG,
+  formatPrimaryAgentYamlValue,
+} from "../brain/policy/config-exports.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../brain/config-template.ts";
 import { renderBrainManual } from "../brain/notes/templates.ts";
 import { ensureBrainStore, type EnsureBrainStoreResult } from "../upkeep/init-store.ts";
@@ -577,7 +580,7 @@ export function bootstrapBrain(
   // 3. `Brain/_BRAIN.md` — operating manual rendered from template.
   const manualPath = brainManualPath(vault);
   const manualRel = vaultRelative(manualPath, vault);
-  const manualBody = renderBrainManual(vault);
+  const manualBody = renderBrainManual(vault, DEFAULT_BRAIN_CONFIG);
   if (existsSync(manualPath)) {
     if (force) {
       atomicWriteFileSync(manualPath, manualBody);

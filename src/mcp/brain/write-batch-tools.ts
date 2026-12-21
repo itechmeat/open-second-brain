@@ -265,7 +265,10 @@ async function toolBrainWriteBatch(
   // covering the owner gate and the deny-only document consult on the
   // update and append ops.
   const baseOpts = {
-    policy: await openRulePolicy(),
+    policy: {
+      ...(await openRulePolicy()),
+      ...(await (await import("../rule-claims-operations.ts")).policyGroups("scope", "binding")),
+    },
     platformDirsEnv: processDirsEnv(),
     warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
     readable: readableAtContextReach(ctx),

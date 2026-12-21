@@ -52,7 +52,7 @@ import {
 import { parsePreference, parsePreferenceMeta } from "../../rules/preference.ts";
 import { parseSignal, parseStoreSignal } from "../../rules/signal.ts";
 import { isoSecond } from "../time.ts";
-import { BRAIN_HEALTH_DEFAULTS } from "../policy/config-exports.ts";
+import { BRAIN_HEALTH_DEFAULTS } from "../../paths/index.ts";
 import {
   findNearDuplicates,
   READ_ALL_REFS,

@@ -33,6 +33,7 @@ import { seedLaneEntry, seedSetting } from "./fixtures/seed.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../helpers/destructive-effects.ts";
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 
 let bed: BoardBed | undefined;
 let env: StoreEnv | undefined;
@@ -330,6 +331,7 @@ describe("16.1b vault readers and the link retargeting over card notes", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: "rename",

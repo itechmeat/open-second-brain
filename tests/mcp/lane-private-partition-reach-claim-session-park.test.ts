@@ -21,6 +21,7 @@ import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pag
 import { LaneEntryWithheldError } from "../../src/core/store/lane-reach-guard.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { REGION } from "./lane-private-partition-reach-writes-fixture.ts";
 
 const NOW = "2026-11-20T10:00:00.000Z";
@@ -65,7 +66,7 @@ describe("a remote submit of a review-required session", () => {
       answered = withPrivateWithheld(true, () =>
         submitToSession(
           e.vault,
-          { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+          { sessionId: opened.session_id, artifact: GOOD, now: NOW, policy: testRulePolicy },
           defaultConfigPath(),
         ),
       ).status;
@@ -94,7 +95,7 @@ describe("a remote submit of a review-required session", () => {
       withPrivateWithheld(true, () =>
         submitToSession(
           e.vault,
-          { sessionId: opened.session_id, artifact: "", now: NOW },
+          { sessionId: opened.session_id, artifact: "", now: NOW, policy: testRulePolicy },
           defaultConfigPath(),
         ),
       );
@@ -123,11 +124,7 @@ describe("a remote submit of a review-required session", () => {
       current = withPrivateWithheld(true, () =>
         submitToPanelSession(
           e.vault,
-          {
-            sessionId: opened.session_id,
-            text: "an answer",
-            now: NOW,
-          },
+          { sessionId: opened.session_id, text: "an answer", now: NOW, policy: testRulePolicy },
           defaultConfigPath(),
         ),
       );
@@ -141,11 +138,7 @@ describe("a remote submit of a review-required session", () => {
       answered = withPrivateWithheld(true, () =>
         submitToPanelSession(
           e.vault,
-          {
-            sessionId: opened.session_id,
-            text: "the synthesis",
-            now: NOW,
-          },
+          { sessionId: opened.session_id, text: "the synthesis", now: NOW, policy: testRulePolicy },
           defaultConfigPath(),
         ),
       ).status;

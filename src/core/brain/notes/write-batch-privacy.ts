@@ -36,6 +36,7 @@
  * store through the batch's log events and receipt.
  */
 
+import type { NoteTargetPolicy } from "./note-walk.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { existsSync } from "node:fs";
 
@@ -50,11 +51,15 @@ import {
 } from "../../store/operation-privacy.ts";
 import { applyEvidencePrivacy, type AppendApplyEvidenceInput } from "../../rules/apply-evidence.ts";
 import { brainNotePrivacy } from "./note.ts";
-import { resolveNoteTarget } from "./create-note.ts";
+import {
+  NOTE_TARGET_POLICY_MEMBERS,
+  requirePolicyOperations,
+  resolveNoteTarget,
+} from "./create-note.ts";
 import { createNotePrivacy, type JudgedCreate } from "./create-note-privacy.ts";
 
 /** The run memo the note target resolver takes: one per batch, owned by the batch. */
-type PolicyReadMemo = NonNullable<Parameters<typeof resolveNoteTarget>[4]>;
+type PolicyReadMemo = NonNullable<Parameters<typeof resolveNoteTarget>[5]>;
 
 /**
  * The fields of a batch operation this judge reads. Structural, so this
@@ -91,8 +96,12 @@ export function writeBatchPrivacy(
   readable: ((rel: string) => boolean) | undefined,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
+  policy: NoteTargetPolicy,
   memo?: PolicyReadMemo,
 ): OperationPrivacy {
+  // A missing or partial policy value fails here, by name, before any
+  // read: the page reads below count any fault as private.
+  requirePolicyOperations(policy, NOTE_TARGET_POLICY_MEMBERS, "writeBatchPrivacy");
   // Nothing is read from the operations until a record is written: the
   // batch validates every operation first, and a malformed one must
   // surface as its indexed batch error, not as whatever reading it here
@@ -108,6 +117,7 @@ export function writeBatchPrivacy(
             readable,
             platformDirsEnv,
             configPath,
+            policy,
             memo,
           );
           return typeof verdict === "function" ? verdict() : verdict;
@@ -122,6 +132,7 @@ function operationVerdict(
   readable: ((rel: string) => boolean) | undefined,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
+  policy: NoteTargetPolicy,
   memo?: PolicyReadMemo,
 ): PrivacyVerdict {
   switch (op.kind) {
@@ -134,13 +145,13 @@ function operationVerdict(
     case "update_note":
       return operationPrivacy(vault, {
         target: () =>
-          pageIsPrivate(vault, op.path, platformDirsEnv, configPath, memo) ||
+          pageIsPrivate(vault, op.path, platformDirsEnv, configPath, policy, memo) ||
           isPrivateFrontmatter(op.frontmatter ?? {}),
         content: [text({ frontmatter: op.frontmatter ?? null, body: op.body ?? null })],
       });
     case "append_note":
       return operationPrivacy(vault, {
-        target: () => pageIsPrivate(vault, op.path, platformDirsEnv, configPath, memo),
+        target: () => pageIsPrivate(vault, op.path, platformDirsEnv, configPath, policy, memo),
         content: [text({ content: op.content })],
       });
     default:
@@ -158,11 +169,12 @@ function pageIsPrivate(
   path: string,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
+  policy: NoteTargetPolicy,
   memo?: PolicyReadMemo,
 ): boolean {
   let abs: string;
   try {
-    abs = resolveNoteTarget(vault, path, platformDirsEnv, configPath, memo).abs;
+    abs = resolveNoteTarget(vault, path, platformDirsEnv, configPath, policy, memo).abs;
   } catch {
     return true;
   }

@@ -32,6 +32,7 @@ import {
   parse,
   resolveBrainVault,
   openRulePolicy,
+  policyGroups,
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
@@ -145,7 +146,7 @@ export async function cmdBrainScaffoldStub(argv: string[]): Promise<number> {
         : [];
 
     const res = scaffoldStub(vault, {
-      policy: await openRulePolicy(),
+      policy: { ...(await openRulePolicy()), ...(await policyGroups("scope", "binding")) },
       configPath: config,
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(vault, config),
