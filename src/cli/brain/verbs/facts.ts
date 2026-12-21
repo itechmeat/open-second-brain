@@ -56,6 +56,8 @@ export async function cmdBrainFacts(argv: string[]): Promise<number> {
     return 2;
   }
   const { config, vault } = brainVerbContext(flags);
+  // The claims door takes an absolute vault root.
+  const noteRoot = absoluteVaultRoot(vault);
 
   try {
     let text: string;
@@ -96,7 +98,7 @@ export async function cmdBrainFacts(argv: string[]): Promise<number> {
           source: sourceRef,
         });
         for (const claim of claims) {
-          appendClaimEvent(absoluteVaultRoot(vault), claim, { resolveDeviceId });
+          appendClaimEvent(noteRoot, claim, { resolveDeviceId });
           ingested++;
         }
       }

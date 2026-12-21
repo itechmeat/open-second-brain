@@ -411,6 +411,51 @@ describe("o2b decision-model thresholds fit", () => {
   });
 });
 
+describe("a relative --vault", () => {
+  test("the labels report reads the notes under the working directory", async () => {
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    writeFileSync(join(vault, "Notes", "n.md"), "---\nlabels:\n  - priority/high\n---\n\nbody\n");
+    emitDecisionModelCall(vault, {
+      use: "labels",
+      mode: "shadow",
+      provider: "fake",
+      model: MODEL,
+      calibrated: true,
+      questionCount: 1,
+      candidateCount: 1,
+      inputPriceUsdPerMtok: null,
+      latencyMs: 1,
+      outcome: "ok",
+      details: {
+        note_path: "Notes/n.md",
+        dimensions: [{ dimension: "priority", current: null, suggested: "high", confidence: 0.9 }],
+      },
+    });
+    const res = await runCli(
+      [
+        "decision-model",
+        "report",
+        "--use",
+        "labels",
+        "--config",
+        configPath,
+        "--vault",
+        "vault",
+        "--json",
+      ],
+      { env: cliEnv(), cwd: tmp },
+    );
+    expect(res.returncode).toBe(0);
+    const report = JSON.parse(res.stdout) as {
+      use_report: { report: { by_mode: Array<{ outcomes: Record<string, number> }> } };
+    };
+    expect(report.use_report.report.by_mode[0]?.outcomes).toMatchObject({
+      accepted: 1,
+      missing: 0,
+    });
+  });
+});
+
 describe("shadow messaging", () => {
   test("check names the model without stored thresholds and the tuning command", async () => {
     const report = await buildDecisionModelCheck(

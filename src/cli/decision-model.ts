@@ -431,7 +431,8 @@ function thresholdsFitVerb(argv: ReadonlyArray<string>, door: DecisionModelDoor)
   const since = sinceFlag(flags);
   const result = runThresholdFit(decisionThresholdsPath(configPath), {
     reads: REPORT_READS,
-    vault,
+    // The samples read notes through the claims door (an absolute root).
+    vault: absoluteVaultRoot(vault),
     use,
     ...(target !== undefined ? { target } : {}),
     ...(since !== undefined ? { since } : {}),
