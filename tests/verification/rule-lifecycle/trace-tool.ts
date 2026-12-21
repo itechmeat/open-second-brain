@@ -140,11 +140,18 @@ export function writeTraces(dir: string, traces: ReadonlyArray<Trace>): void {
     writeFileSync(join(dir, `${trace.schedule}${TRACE_EXTENSION}`), traceText(trace));
 }
 
+/** Orders names by UTF-16 code unit so the result is the same in every locale and runtime. */
+function compareCodeUnits(a: string, b: string): number {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
 export function readTraces(dir: string): Map<string, Trace> {
   if (!existsSync(dir)) throw new TraceError(`no trace directory ${dir}`);
   const kept = new Map<string, Trace>();
   for (const entry of readdirSync(dir, { withFileTypes: true }).toSorted((a, b) =>
-    a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+    compareCodeUnits(a.name, b.name),
   )) {
     if (!entry.isFile() || !entry.name.endsWith(TRACE_EXTENSION)) {
       throw new TraceError(`${entry.name} is not a trace file`);
