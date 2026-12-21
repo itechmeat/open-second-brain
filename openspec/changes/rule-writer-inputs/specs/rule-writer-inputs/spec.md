@@ -89,13 +89,18 @@ The policy handle SHALL add the members that the notes, link graph and portabili
 
 ### Requirement: The claims door exports only names the claims module declares
 
-The claims door SHALL not export a name declared outside the claims module, and the claims module SHALL hold no file that only forwards names from another module. Every name lowered to the kernel SHALL leave the claims door, and every importer SHALL take it from the `core/paths` or `core/text` door that declares it.
+The claims door SHALL not export a name declared outside the claims module, and the claims module SHALL hold no file that only forwards names from another module, apart from the forwards that predate this change. Every name lowered to the kernel SHALL leave the claims door, and every importer SHALL take it from the `core/paths` or `core/text` door that declares it.
 
 #### Scenario: The claims door inventory
 
 - **WHEN** the claims door inventory test compares the door with its pinned list
 - **THEN** the door exports 150 values and 39 types, each forwarded from the claims file that declares it
 - **AND** it exports none of `isPreferenceVisible`, `preferenceOwner`, `LIFECYCLE_STATUS_KEY`, `LIFECYCLE_STATUS_KEY_NORMALIZED`, `TOMBSTONED_AT_KEY`, `TOMBSTONE_REASON_KEY`, `isTombstoned`, `readLifecycleState`, `chainVerdict`, `couplingVerdict`, `provenanceLevelOf`, `sortByProvenanceTrust`, `LifecycleState`, `ChainResolution`, `CouplingInput` and `CouplingVerdict`, nor the topic key and its quote folds, the contamination marker predicate, the chain walk names, the provenance level and the validity window
+
+#### Scenario: The forwards that predate this change
+
+- **WHEN** the names the claims door exports are traced to the file that declares them
+- **THEN** the only ones declared outside the claims module are `readLabels`, forwarded from `core/text` through `labels.ts`, and `normalizeSchemaToken`, `SCHEMA_VOCAB_CATEGORIES`, `isKnownSchemaToken` and the type `BrainSchemaVocabulary`, forwarded from the kernel through `schema-vocab.ts`, the one claims file that only forwards
 
 #### Scenario: An importer of the owner check
 

@@ -26,7 +26,7 @@
 - [x] 3.5 Lower `preferenceOwner` and `isPreferenceVisible` into the existing `src/core/paths/agent-scope.ts`.
 - [x] 3.6 Export the lowered names from the text and paths doors by name.
 - [x] 3.7 Point every claims importer and every outside importer of a lowered name at the kernel door that declares it.
-- [x] 3.8 Remove the lowered names from the claims door and delete `claims/owner-scoped-facts.ts`, which held nothing of its own, so the claims door forwards nothing from another module.
+- [x] 3.8 Remove the lowered names from the claims door and delete `claims/owner-scoped-facts.ts`, which held nothing of its own, so the claims door forwards none of the lowered names.
 - [x] 3.9 Drop the exception for `core/graph/agent-scope.ts` from `src/core/claims/module.json`.
 - [x] 3.10 Update the kernel and claims door inventories in their tests (claims: 150 values, 39 types).
 - [x] 3.11 Name the lowered facts in `docs/modules/core/text.md` and `docs/modules/core/paths.md`, state the caller preconditions of `chainVerdict` and `isPreferenceVisible` on the paths page, and state the removed names on `docs/modules/core/claims.md`.
