@@ -290,7 +290,7 @@ function composeCarrierPayload(
   workspaceDir: string,
   measure: HostMeasure,
   pulseLine: string,
-  listDeadEnds: AssembleOptions["listDeadEnds"],
+  listDeadEnds: NonNullable<AssembleOptions["listDeadEnds"]>,
 ): CarrierPayload {
   const limits = resolveInjectionLimits(vault);
   const meter = createInjectionMeter(limits.injectBudgetChars);
@@ -324,7 +324,7 @@ function composeCarrierPayload(
     memoryContext = assembleActiveContext(vault, memoryBudget, meter, {
       roomChars,
       measure,
-      ...(listDeadEnds !== undefined ? { listDeadEnds } : {}),
+      listDeadEnds,
     });
   } catch {
     memoryContext = "";
