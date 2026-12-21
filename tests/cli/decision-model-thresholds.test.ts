@@ -454,6 +454,52 @@ describe("a relative --vault", () => {
       missing: 0,
     });
   });
+
+  test("thresholds fit counts the overridden notes instead of treating them as missing", async () => {
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    for (let i = 0; i < 8; i++) {
+      // The operator overrode every suggestion: high was suggested, low stands.
+      writeFileSync(
+        join(vault, "Notes", `n${i}.md`),
+        "---\nlabels:\n  - priority/low\n---\n\nbody\n",
+      );
+      emitDecisionModelCall(vault, {
+        use: "labels",
+        mode: "shadow",
+        provider: "fake",
+        model: MODEL,
+        calibrated: true,
+        questionCount: 1,
+        candidateCount: 1,
+        inputPriceUsdPerMtok: null,
+        latencyMs: 1,
+        outcome: "ok",
+        details: {
+          note_path: `Notes/n${i}.md`,
+          dimensions: [
+            { dimension: "priority", current: null, suggested: "high", confidence: 0.9 + i / 100 },
+          ],
+        },
+      });
+    }
+    const fit = await runCli(
+      [
+        "decision-model",
+        "thresholds",
+        "fit",
+        "--use",
+        "labels",
+        "--config",
+        configPath,
+        "--vault",
+        "vault",
+      ],
+      { env: cliEnv(), cwd: tmp },
+    );
+    // Every acted suggestion was overridden, so no threshold meets the target.
+    expect(fit.returncode).not.toBe(0);
+    expect(existsSync(storePath)).toBe(false);
+  });
 });
 
 describe("shadow messaging", () => {
