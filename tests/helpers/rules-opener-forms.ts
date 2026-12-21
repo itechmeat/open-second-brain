@@ -91,10 +91,11 @@ const BINDING_BEFORE = new RegExp(
 const PROMISE_MEMBERS: ReadonlySet<string> = new Set(["then", "catch", "finally"]);
 /**
  * A member read on a bound group, written on the line of the group's name:
- * `rules.writeSignal`. A further member, call or assertion on the member is
- * not the member read, so `rules.writeSignal.call(...)` is refused.
+ * `rules.writeSignal`. A further member, call, computed access or assertion
+ * on the member is not the member read, so `rules.writeSignal.call(...)` is
+ * refused; a comparison (`rules.writeSignal !== null`) is.
  */
-const GROUP_MEMBER_READ = new RegExp(`^\\.${ID}(?![A-Za-z0-9_$])(?!\\s*(?:\\??\\.|!))`);
+const GROUP_MEMBER_READ = new RegExp(`^\\.${ID}(?![A-Za-z0-9_$])(?!\\s*(?:\\??\\.|\\[|!(?!=)))`);
 /** A group method called on a bound handle: `handle.signals(`. */
 const HANDLE_GROUP_CALL = new RegExp(`^\\s*\\.\\s*${ID}\\s*\\(`);
 /** What stands before a whole value that is a ternary's branch: `cond ? `, `cond ? await `. */
@@ -202,6 +203,19 @@ export function rulesOpenerForms(
   const handles = new Set<string>();
   const doors = new Set<string>();
 
+  /** Record a member destructured from a bound group, refusing a local that names two members. */
+  const addMemberAlias = (index: number, member: string, local: string): void => {
+    const previous = memberAliases.get(local);
+    if (previous !== undefined && previous !== member) {
+      refuse(
+        index,
+        `the group member alias \`${local}\` names both \`${previous}\` and \`${member}\``,
+      );
+      return;
+    }
+    memberAliases.set(local, member);
+  };
+
   /** The binding on the left of the opener call that starts at `start`, or null. */
   const bindingBefore = (start: number): RegExpExecArray | null =>
     BINDING_BEFORE.exec(src.slice(Math.max(0, start - BINDING_WINDOW), start));
@@ -267,16 +281,7 @@ export function rulesOpenerForms(
     if (bound.startsWith("{")) {
       for (const raw of bound.slice(1, -1).split(",")) {
         const item = itemOf(raw);
-        if (item === null) continue;
-        const previous = memberAliases.get(item.local);
-        if (previous !== undefined && previous !== item.orig) {
-          refuse(
-            start,
-            `the group member alias \`${item.local}\` names both \`${previous}\` and \`${item.orig}\``,
-          );
-          continue;
-        }
-        memberAliases.set(item.local, item.orig);
+        if (item !== null) addMemberAlias(start, item.orig, item.local);
       }
     } else memberNamespaces.add(bound);
     spans.push([Math.max(0, start - BINDING_WINDOW) + binding.index, afterGroup]);
@@ -318,7 +323,13 @@ export function rulesOpenerForms(
         if (/^\s*:/.test(after) && !TERNARY_BRANCH.test(before)) continue;
         // The right side of a declaration destructuring named members of a bound group.
         const pattern = DESTRUCTURING_BEFORE.exec(before);
-        if (destructured && pattern !== null && namedMembersOnly(pattern[1]!)) continue;
+        if (destructured && pattern !== null && namedMembersOnly(pattern[1]!)) {
+          for (const raw of pattern[1]!.split(",")) {
+            const item = itemOf(raw);
+            if (item !== null) addMemberAlias(pattern.index, item.orig, item.local);
+          }
+          continue;
+        }
         refuse(m.index, `${what} (\`${name}\`) is read as a whole value`);
       }
     }

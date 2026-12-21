@@ -499,6 +499,14 @@ await (await ${load}.mirror()).mirrorSignal(vault);`,
 run(vault, rules.writeSignal);`,
         mirror: false,
       },
+      {
+        form: "a member compared before it is called",
+        body: `const rules = ${load}.signals();
+if (rules.writeSignal !== null) {
+  rules.writeSignal(vault);
+}`,
+        mirror: false,
+      },
     ];
     for (const { form, body, mirror } of forms) {
       expect([form, ...handlersOf(rulesTree(handleBody(body)))]).toEqual([
@@ -595,20 +603,69 @@ rules.mirrorSignal(vault);`),
   });
 
   test("conflicting member aliases in one file fail the census naming the line", () => {
-    const handlerText = [
-      "export async function write(vault: string): Promise<void> {",
-      `  const { writeSignal: put } = await (await import(${DOOR})).openRules().signals();`,
-      "  put(vault);",
-      "}",
-      "export async function mirror(vault: string): Promise<void> {",
-      `  const { mirrorSignal: put } = await (await import(${DOOR})).openRules().mirror();`,
-      "  put(vault);",
-      "}",
-      "",
-    ].join("\n");
-    expect(() => scanCensus(tree(rulesTree(handlerText)))).toThrow(
-      /src\/mcp\/handler\.ts:6: the rules opener is used in a form the census does not follow: the group member alias `put` names both `writeSignal` and `mirrorSignal`/,
-    );
+    const cases: ReadonlyArray<{
+      readonly form: string;
+      readonly lines: ReadonlyArray<string>;
+      readonly line: number;
+    }> = [
+      {
+        form: "direct aliases",
+        lines: [
+          "export async function write(vault: string): Promise<void> {",
+          `  const { writeSignal: put } = await (await import(${DOOR})).openRules().signals();`,
+          "  put(vault);",
+          "}",
+          "export async function mirror(vault: string): Promise<void> {",
+          `  const { mirrorSignal: put } = await (await import(${DOOR})).openRules().mirror();`,
+          "  put(vault);",
+          "}",
+        ],
+        line: 6,
+      },
+      {
+        form: "two-step destructuring",
+        lines: [
+          "export async function write(vault: string): Promise<void> {",
+          `  const rules = await (await import(${DOOR})).openRules().signals();`,
+          "  const { writeSignal: put } = rules;",
+          "  put(vault);",
+          "}",
+          "export async function mirror(vault: string): Promise<void> {",
+          `  const rules = await (await import(${DOOR})).openRules().mirror();`,
+          "  const { mirrorSignal: put } = rules;",
+          "  put(vault);",
+          "}",
+        ],
+        line: 8,
+      },
+      {
+        form: "mixed direct and two-step aliases",
+        lines: [
+          "export async function write(vault: string): Promise<void> {",
+          `  const { writeSignal: put } = await (await import(${DOOR})).openRules().signals();`,
+          "  put(vault);",
+          "}",
+          "export async function mirror(vault: string): Promise<void> {",
+          `  const rules = await (await import(${DOOR})).openRules().mirror();`,
+          "  const { mirrorSignal: put } = rules;",
+          "  put(vault);",
+          "}",
+        ],
+        line: 7,
+      },
+    ];
+    for (const { form, lines, line } of cases) {
+      const expected =
+        `src/mcp/handler.ts:${line}: the rules opener is used in a form the census does not follow: ` +
+        "the group member alias `put` names both `writeSignal` and `mirrorSignal`";
+      let message = "no refusal";
+      try {
+        scanCensus(tree(rulesTree(lines.join("\n"))));
+      } catch (error) {
+        message = String((error as Error).message);
+      }
+      expect([form, message]).toEqual([form, expect.stringContaining(expected)]);
+    }
   });
 
   test("a use of the opener the census cannot follow fails it, naming the line", () => {
@@ -680,6 +737,15 @@ await helper(vault, rules);`),
         form: "an optional member call on a bound group",
         files: rulesTree(
           handleBody(`const rules = ${load}.signals();\nrules.writeSignal?.(vault);`),
+        ),
+        line: 3,
+      },
+      {
+        form: "a computed member chain on a bound group",
+        files: rulesTree(
+          handleBody(
+            `const rules = ${load}.signals();\nrules.writeSignal["call"](undefined, vault);`,
+          ),
         ),
         line: 3,
       },
