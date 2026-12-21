@@ -54,7 +54,7 @@ function optionalStringArray(value: unknown): ReadonlyArray<string> | null | "IN
 }
 
 export async function validateBrainFeedbackInput(input: unknown): Promise<ValidationResult> {
-  const rules = await import("../../rules/index.ts");
+  const rules = await (await import("../../rules/index.ts")).openRules().groups("facts");
   if (input === null || input === undefined || typeof input !== "object") {
     return { ok: false, reason: "brain_feedback input must be a non-null object" };
   }

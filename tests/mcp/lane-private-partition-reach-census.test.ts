@@ -130,6 +130,95 @@ const handler = (names: ReadonlyArray<string>): string =>
     "",
   ].join("\n");
 
+/**
+ * The opener of a rules handle fixture, with the groups `signals` and
+ * `mirror`, each returning the member lines given (`writeSignal` and
+ * `mirrorSignal` by default, each on one line).
+ */
+const rulesOpener = (
+  members: { readonly writeSignal?: string | null; readonly mirrorSignal?: string | null } = {},
+): string =>
+  [
+    "export function openRules() {",
+    "  return {",
+    "    async signals() {",
+    "      const [signal, signalState] = await Promise.all([",
+    '        import("./signal.ts"),',
+    '        import("./signal-state.ts"),',
+    "      ]);",
+    "      return {",
+    ...(members.writeSignal === undefined
+      ? ["        writeSignal: signal.writeSignal,"]
+      : members.writeSignal === null
+        ? []
+        : [members.writeSignal]),
+    "        storeSignal: signalState.storeSignal,",
+    "      };",
+    "    },",
+    "    async mirror() {",
+    '      const sharedNamespace = await import("./shared-namespace.ts");',
+    "      return {",
+    ...(members.mirrorSignal === undefined
+      ? ["        mirrorSignal: sharedNamespace.mirrorSignal,"]
+      : members.mirrorSignal === null
+        ? []
+        : [members.mirrorSignal]),
+    "      };",
+    "    },",
+    "  };",
+    "}",
+    "",
+  ].join("\n");
+
+/** A tree whose handler module is `handler` and whose opener returns the member lines `members`. */
+const rulesTree = (
+  handlerText: string,
+  members: { readonly writeSignal?: string | null; readonly mirrorSignal?: string | null } = {},
+): Record<string, string> => ({
+  "src/mcp/handler.ts": handlerText,
+  "src/core/rules/index.ts": 'export { openRules } from "./open.ts";\n',
+  "src/core/rules/open.ts": rulesOpener(members),
+  "src/core/rules/signal.ts": [
+    'import { writeLaneText } from "../../store/lane-pages.ts";',
+    "export function writeSignal(vault: string): void {",
+    '  writeLaneText(vault, "a.md", "x");',
+    "}",
+    "",
+  ].join("\n"),
+  "src/core/rules/signal-state.ts": "export function storeSignal(): void {}\n",
+  "src/core/rules/shared-namespace.ts": [
+    'import { writeLaneText } from "../../store/lane-pages.ts";',
+    "export function mirrorSignal(vault: string): void {",
+    '  writeLaneText(vault, "m.md", "y");',
+    "}",
+    "",
+  ].join("\n"),
+});
+
+/** A handler module whose function `handle` runs `body`. */
+const DOOR = '"../core/rules/index.ts"';
+const handleBody = (body: string): string =>
+  [
+    "export async function handle(vault: string): Promise<void> {",
+    ...body
+      .split("\n")
+      .filter((line) => line !== "")
+      .map((line) => `  ${line}`),
+    "}",
+    "",
+  ].join("\n");
+
+/** The two write rows a rules handle fixture can reach, as `[signal, mirror]` handlers. */
+const SIGNAL_KEY = "src/core/rules/signal.ts::writeSignal::writeLaneText";
+const MIRROR_KEY = "src/core/rules/shared-namespace.ts::mirrorSignal::writeLaneText";
+/** The body of a handler that binds the `signals` group across the lines the formatter gives it. */
+const BOUND_SIGNALS = `const rules = await (
+    await import(${DOOR})
+  )
+    .openRules()
+    .groups("signals");
+  rules.writeSignal(vault);`;
+
 describe("the census search on a small tree", () => {
   const roots: string[] = [];
   afterEach(() => {
@@ -147,6 +236,15 @@ describe("the census search on a small tree", () => {
     }
     return { repo, src: join(repo, "src") };
   }
+
+  /** The handlers above the two write rows a rules handle fixture reaches, as `[signal, mirror]`. */
+  const handlersOf = (files: Record<string, string>): [unknown, unknown] => {
+    const scanned = scanCensus(tree(files));
+    return [
+      scanned.find((s) => s.key === SIGNAL_KEY)?.handlers,
+      scanned.find((s) => s.key === MIRROR_KEY)?.handlers,
+    ];
+  };
 
   test("an aliased import of a write primitive is a call of it, named or through a namespace", () => {
     const fixture = tree({
@@ -326,6 +424,218 @@ describe("the census search on a small tree", () => {
       (s) => s.key === "src/core/split.ts::saveBySplitPort::writeLaneText",
     );
     expect(site?.laneReads).toContain("via:listEnds@ends.ts");
+  });
+
+  test("a rules handle member is the function its file defines, through the opener's member line", () => {
+    const withMember = scanCensus(tree(rulesTree(handleBody(BOUND_SIGNALS))));
+    expect(withMember.find((s) => s.key === SIGNAL_KEY)?.handlers).toEqual(["handle"]);
+    // Without the opener's member line the name resolves to nothing, so the write has no handler.
+    const withoutMember = scanCensus(
+      tree(rulesTree(handleBody(BOUND_SIGNALS), { writeSignal: null })),
+    );
+    expect(withoutMember.find((s) => s.key === SIGNAL_KEY)?.handlers).toEqual([]);
+  });
+
+  test("every followed form of the rules opener reaches the function its file defines", () => {
+    const load = `await (await import(${DOOR})).openRules()`;
+    const forms: ReadonlyArray<{
+      readonly form: string;
+      readonly body: string;
+      readonly mirror: boolean;
+    }> = [
+      {
+        form: "several groups bound with let and a type annotation",
+        body: `let ops: RulesGroupsOf<"mirror" | "signals"> = ${load}.groups("mirror", "signals");
+ops.writeSignal(vault);
+ops.mirrorSignal(vault);`,
+        mirror: true,
+      },
+      {
+        form: "members destructured from a loaded group",
+        body: `const { writeSignal: put, mirrorSignal } = ${load}.groups("signals", "mirror");
+put(vault);
+mirrorSignal(vault);`,
+        mirror: true,
+      },
+      {
+        form: "the door bound to a name first",
+        body: `const door = await import(${DOOR});
+const rules = await door.openRules().groups("signals");
+rules.writeSignal(vault);`,
+        mirror: false,
+      },
+      {
+        form: "a bound group destructured in a second statement",
+        body: `const rules = ${load}.groups("signals", "mirror");
+const { writeSignal, mirrorSignal: mirror } = rules;
+writeSignal(vault);
+mirror(vault);`,
+        mirror: true,
+      },
+      {
+        form: "the opener destructured from the door under an alias",
+        body: `const { openRules: open } = await import(${DOOR});
+const rules = await open().signals();
+rules.writeSignal(vault);`,
+        mirror: false,
+      },
+      {
+        form: "a handle bound first",
+        body: `const opened = ${load};
+const rules = await opened.signals();
+rules.writeSignal(vault);`,
+        mirror: false,
+      },
+      {
+        form: "a member called inline on the loaded group",
+        body: `await (await ${load}.signals()).writeSignal(vault);
+await (await ${load}.mirror()).mirrorSignal(vault);`,
+        mirror: true,
+      },
+      {
+        form: "a member passed on as a value",
+        body: `const rules = ${load}.signals();
+run(vault, rules.writeSignal);`,
+        mirror: false,
+      },
+    ];
+    for (const { form, body, mirror } of forms) {
+      expect([form, ...handlersOf(rulesTree(handleBody(body)))]).toEqual([
+        form,
+        ["handle"],
+        mirror ? ["handle"] : [],
+      ]);
+    }
+    // The opener imported by a static value import, as a whole module file.
+    const [signal] = handlersOf(
+      rulesTree(
+        [
+          'import { openRules as open } from "../core/rules/index.ts";',
+          "",
+          handleBody("const rules = await open().signals();\nrules.writeSignal(vault);"),
+        ].join("\n"),
+      ),
+    );
+    expect(signal).toEqual(["handle"]);
+    // The door imported as a namespace.
+    const [throughNamespace] = handlersOf(
+      rulesTree(
+        [
+          'import * as door from "../core/rules/index.ts";',
+          "",
+          handleBody("const rules = await door.openRules().signals();\nrules.writeSignal(vault);"),
+        ].join("\n"),
+      ),
+    );
+    expect(throughNamespace).toEqual(["handle"]);
+  });
+
+  test("a member line the formatter wrapped is the function its file defines", () => {
+    const wrapped = {
+      mirrorSignal: "        mirrorSignal:\n          sharedNamespace.mirrorSignal,",
+    };
+    const [signal, mirror] = handlersOf(
+      rulesTree(
+        handleBody(`const rules = await (await import(${DOOR})).openRules().groups("signals", "mirror");
+rules.writeSignal(vault);
+rules.mirrorSignal(vault);`),
+        wrapped,
+      ),
+    );
+    expect([signal, mirror]).toEqual([["handle"], ["handle"]]);
+  });
+
+  test("a use of the opener the census cannot follow fails it, naming the line", () => {
+    const load = `await (await import(${DOOR})).openRules()`;
+    const helper = [
+      "async function helper(vault: string, ops: { writeSignal(v: string): void }): Promise<void> {",
+      "  ops.writeSignal(vault);",
+      "}",
+      "",
+      handleBody(`const rules = ${load}.signals();
+await helper(vault, rules);`),
+    ].join("\n");
+    const refused: ReadonlyArray<{
+      readonly form: string;
+      readonly files: Record<string, string>;
+      readonly line: number;
+    }> = [
+      { form: "a bound group passed on", files: rulesTree(helper), line: 7 },
+      {
+        form: "a bound group spread",
+        files: rulesTree(
+          handleBody(`const rules = ${load}.signals();\nconst copy = { ...rules };`),
+        ),
+        line: 3,
+      },
+      {
+        form: "a bound handle returned",
+        files: rulesTree(handleBody(`const opened = ${load};\nreturn opened;`)),
+        line: 3,
+      },
+      {
+        form: "the opener reached through a module the census does not bind",
+        files: rulesTree(
+          handleBody(`await import(${DOOR}).then((door) => door.openRules().signals());`),
+        ),
+        line: 2,
+      },
+      {
+        form: "the opener read from the door by a computed key",
+        files: rulesTree(
+          handleBody(
+            `const rules = await (await import(${DOOR}))["openRules"]().signals();\nrules.writeSignal(vault);`,
+          ),
+        ),
+        line: 2,
+      },
+      {
+        form: "a group load chained instead of awaited",
+        files: rulesTree(
+          handleBody(`(await ${load}.signals()).then((group) => group.writeSignal(vault));`),
+        ),
+        line: 2,
+      },
+      {
+        form: "a member read by a computed key",
+        files: rulesTree(
+          handleBody(`const rules = ${load}.signals();\nrules["writeSignal"](vault);`),
+        ),
+        line: 3,
+      },
+      {
+        form: "a group loaded without a binding",
+        files: rulesTree(handleBody(`return ${load}.signals();`)),
+        line: 2,
+      },
+      {
+        form: "an opener member written in another shape",
+        files: rulesTree(
+          handleBody(`const rules = ${load}.mirror();\nrules.mirrorSignal(vault);`),
+          { mirrorSignal: '        mirrorSignal: sharedNamespace["mirrorSignal"],' },
+        ),
+        line: 16,
+      },
+      {
+        form: "an inline member the opener does not define",
+        files: rulesTree(handleBody(`await (await ${load}.signals()).notAMember(vault);`)),
+        line: 2,
+      },
+    ];
+    for (const { form, files, line } of refused) {
+      let message = "no refusal";
+      try {
+        scanCensus(tree(files));
+      } catch (error) {
+        message = String((error as Error).message);
+      }
+      expect([form, message]).toEqual([
+        form,
+        expect.stringContaining(
+          `:${line}: the rules opener is used in a form the census does not follow`,
+        ),
+      ]);
+    }
   });
 
   test("a function passed as a value is followed, and a primitive passed as a value is a call", () => {

@@ -80,7 +80,7 @@ async function toolBrainRetention(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const rules = await import("../../core/rules/index.ts");
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("expiry");
   const nowDate = coerceIsoDate(args, "now");
   const report = rules.buildRetentionReview(ctx.vault, nowDate ? { now: nowDate } : {});
   // Each recommendation names a retired preference or a processed signal

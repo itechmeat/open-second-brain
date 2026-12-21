@@ -41,7 +41,11 @@ export async function toolBrainApplyEvidence(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const rules = await import("../../core/rules/index.ts");
+  const rules = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("evidence", "facts");
   // `null` on a server with no vault: the writes are store records (D14).
   const vault = contextVault(ctx);
   const prefId = coerceStr(args, "pref_id", true)!;

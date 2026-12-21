@@ -15,7 +15,11 @@ import type { RetireSibling } from "../../../core/rules/index.ts";
 import { brainVerbContext, fail, ok, okJson, openRulePolicy, parse } from "../helpers.ts";
 
 export async function cmdBrainReject(argv: string[]): Promise<number> {
-  const rules = await import("../../../core/rules/index.ts");
+  const rules = await (
+    await import("../../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("digests", "lifecycle", "preferences");
   const { flags } = parse(argv, {
     vault: { type: "string" },
     id: { type: "string" },

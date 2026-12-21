@@ -65,7 +65,7 @@ async function toolBrainLifecycle(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const rules = await import("../../core/rules/index.ts");
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("lifecycle");
   return wrapToolErrors(
     TOOL,
     [rules.TombstoneError, rules.TemporalReplaceError, rules.CorrectionError],

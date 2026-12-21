@@ -8,7 +8,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import * as rules from "../../src/core/rules/index.ts";
+import { openRules } from "../../src/core/rules/index.ts";
 import { resolveChainTip } from "../../src/core/paths/index.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
@@ -17,6 +17,8 @@ import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { LIFECYCLE_HOST } from "../helpers/lifecycle-host.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
+
+const rules = await openRules().groups("evidence", "lifecycle", "preferences", "subjects");
 
 const T1 = new Date("2026-11-02T10:00:00.000Z");
 const T2 = new Date("2026-11-03T10:00:00.000Z");

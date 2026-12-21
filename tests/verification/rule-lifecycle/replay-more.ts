@@ -3,7 +3,7 @@
  * module's door: partial merge deliveries, retries and a second device's
  * merge.
  */
-import * as rules from "../../../src/core/rules/index.ts";
+import { openRules } from "../../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import type { Trace } from "./trace-tool.ts";
@@ -18,6 +18,8 @@ import {
 } from "./replay-device.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import type { StepCheck } from "./replay.ts";
+
+const rules = await openRules().groups("evidence", "lifecycle", "preferences");
 
 type Fact = Record<string, any>;
 

@@ -39,7 +39,11 @@ import type { SubjectWrite, RuleSubjectRead } from "../../../core/rules/index.ts
 const STORE_RECORD_PREFIX = "store:";
 
 export async function cmdBrainFeedback(argv: string[]): Promise<number> {
-  const rules = await import("../../../core/rules/index.ts");
+  const rules = await (
+    await import("../../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("expiry", "mirror", "preferences", "signals", "subjects");
   const { flags } = parse(argv, {
     vault: { type: "string" },
     topic: { type: "string" },

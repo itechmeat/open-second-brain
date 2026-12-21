@@ -55,7 +55,7 @@ function renderJson(res: SetExpirationResult): Record<string, unknown> {
 }
 
 export async function cmdBrainExpire(argv: string[]): Promise<number> {
-  const rules = await import("../../../core/rules/index.ts");
+  const rules = await (await import("../../../core/rules/index.ts")).openRules().groups("expiry");
   const USAGE =
     `usage: o2b brain expire <id> --expires <YYYY-MM-DD|ISO-8601|${rules.EXPIRATION_CLEAR}> ` +
     "[--agent <name>] [--vault <path>] [--json]";

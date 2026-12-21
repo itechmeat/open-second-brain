@@ -8,7 +8,7 @@ import { brainVerbContext, fail, parse } from "../helpers.ts";
  * `<slug>` argument is normalised to the same file. Read-only.
  */
 export async function cmdBrainAudit(argv: string[]): Promise<number> {
-  const rules = await import("../../../core/rules/index.ts");
+  const rules = await (await import("../../../core/rules/index.ts")).openRules().groups("evidence");
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     json: { type: "boolean" },

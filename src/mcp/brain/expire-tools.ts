@@ -33,7 +33,7 @@ export async function toolBrainExpire(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const rules = await import("../../core/rules/index.ts");
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("expiry");
   const id = coerceStr(args, "id", true)!;
   const expires = coerceStr(args, "expires", true)!;
   const agent = coerceStr(args, "agent", false);

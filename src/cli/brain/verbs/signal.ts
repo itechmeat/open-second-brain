@@ -32,7 +32,11 @@ export async function cmdBrainSignal(argv: string[]): Promise<number> {
 }
 
 async function signalRetire(argv: string[]): Promise<number> {
-  const rules = await import("../../../core/rules/index.ts");
+  const rules = await (
+    await import("../../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("lifecycle");
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     reason: { type: "string" },

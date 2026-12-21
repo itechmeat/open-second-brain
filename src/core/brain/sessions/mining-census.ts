@@ -110,7 +110,7 @@ export async function buildMiningCensus(
   vault: string,
   opts: BuildMiningCensusOptions,
 ): Promise<SessionMiningCensus> {
-  const rules = await import("../../rules/index.ts");
+  const rules = await (await import("../../rules/index.ts")).openRules().groups("capture");
   const importedEntries = readSessionLedger(vault).entries;
   const miningEntries = rules.readSessionMiningLedger(vault).entries;
   const boundary = rules.buildCaptureBoundary(
@@ -127,7 +127,7 @@ export async function buildMiningCensus(
   const stateOf = async (identity: string): Promise<SessionDistillationState | "refused"> => {
     const cached = stateByIdentity.get(identity);
     if (cached !== undefined) return cached;
-    const state = await classifySession(vault, boundary, turns, miningEntries, identity, rules);
+    const state = await classifySession(vault, boundary, turns, miningEntries, identity);
     stateByIdentity.set(identity, state);
     return state;
   };
@@ -210,7 +210,7 @@ export async function minedTurnMaterial(
   boundary: CaptureBoundary,
   index?: SessionTurnIndex,
 ): Promise<ReadonlyArray<MinedTurnMaterial> | null> {
-  const rules = await import("../../rules/index.ts");
+  const rules = await (await import("../../rules/index.ts")).openRules().groups("extraction");
   if (boundary.sessionDecision(sessionId) !== "capture") return null;
   const turns = (index ?? buildSessionTurnIndex(vault)).turnsFor(sessionId);
   if (turns.length === 0) return null;
@@ -221,6 +221,8 @@ export async function minedTurnMaterial(
 /**
  * Classify one session identity: the plan's own refusal order (boundary
  * decision, zero imported turns, zero user turns), then the mining join.
+ * The one operation it reads is loaded here, at its demand point: the
+ * handle is bound where it is read and passed on nowhere.
  */
 async function classifySession(
   vault: string,
@@ -228,12 +230,16 @@ async function classifySession(
   turns: SessionTurnIndex,
   miningEntries: Readonly<Record<string, SessionMiningEntry>>,
   identity: string,
-  rules: typeof import("../../rules/index.ts"),
 ): Promise<SessionDistillationState | "refused"> {
+  const { minedTurnsHash } = await (
+    await import("../../rules/index.ts")
+  )
+    .openRules()
+    .groups("capture");
   const material = await minedTurnMaterial(vault, identity, boundary, turns);
   if (material === null) return "refused";
   const entry = miningEntries[identity];
-  if (entry === undefined || entry.minedContentHash !== rules.minedTurnsHash(material)) {
+  if (entry === undefined || entry.minedContentHash !== minedTurnsHash(material)) {
     return "undistilled";
   }
   return entry.outcome.written + entry.outcome.staged > 0 ? "distilled" : "known-nothing-new";

@@ -77,15 +77,18 @@ import {
   writeJson,
 } from "../helpers.ts";
 
-type LessonsDoor = typeof import("../../../core/rules/index.ts");
-let lessonsDoor: LessonsDoor | undefined;
-async function loadLessonsDoor(): Promise<void> {
-  lessonsDoor ??= await import("../../../core/rules/index.ts");
-}
-function door(): LessonsDoor {
-  if (lessonsDoor === undefined) throw new Error("lessons rules door is not loaded");
-  return lessonsDoor;
-}
+/**
+ * The digest group of the rules handle. Each verb binds it where it reads
+ * it and passes it on nowhere: the synchronous block helpers receive
+ * {@link LessonsBlockPort}, the three members they read, from that verb.
+ */
+type LessonsDoor = import("../../../core/rules/index.ts").RulesDigestsGroup;
+
+/** The members of the digest group the block helpers read. */
+type LessonsBlockPort = Pick<
+  LessonsDoor,
+  "currentApprovalFor" | "lessonsBlockLimit" | "renderLessonsBlockWithDrops"
+>;
 
 /**
  * Every code this verb family returns, named once so the docblock, the
@@ -128,7 +131,6 @@ interface RefreshSkip {
 }
 
 export async function cmdBrainLessons(argv: string[]): Promise<number> {
-  await loadLessonsDoor();
   const sub = argv[0];
   const rest = argv.slice(1);
   switch (sub) {
@@ -158,18 +160,19 @@ interface Qualification {
 }
 
 /** Gather the vault inputs and split qualification against `approvals`. */
-function qualify(
+async function qualify(
   vault: string,
   configPath: string,
   approvals: ReadonlyArray<LessonApprovalRow>,
   policy: RuleCallerPort,
-): Qualification {
-  const inputs = door().gatherLessonsPromotionInputs(
+): Promise<Qualification> {
+  const rules = await (await import("../../../core/rules/index.ts")).openRules().groups("digests");
+  const inputs = rules.gatherLessonsPromotionInputs(
     vault,
     { policy, configPath, env: process.env },
     defaultConfigPath(),
   );
-  const { promotable, blocked } = door().lessonPromotionCandidates(
+  const { promotable, blocked } = rules.lessonPromotionCandidates(
     inputs.preferences,
     inputs.lessons,
     approvals,
@@ -207,12 +210,13 @@ function resolveTargets(
  * rules file never rides into another.
  */
 function qualifiedForFile(
+  blocks: Pick<LessonsBlockPort, "currentApprovalFor">,
   promotable: ReadonlyArray<LessonPromotionCandidate>,
   approvals: ReadonlyArray<LessonApprovalRow>,
   file: string,
 ): ReadonlyArray<LessonPromotionCandidate> {
   return promotable.filter((candidate) => {
-    const row = door().currentApprovalFor(approvals, candidate.prefId);
+    const row = blocks.currentApprovalFor(approvals, candidate.prefId);
     return row !== null && row.decision === "approved" && row.targets.includes(file);
   });
 }
@@ -224,28 +228,30 @@ function qualifiedForFile(
  * leave the block silently.
  */
 function canonicalRenderFor(
+  blocks: LessonsBlockPort,
   promotable: ReadonlyArray<LessonPromotionCandidate>,
   approvals: ReadonlyArray<LessonApprovalRow>,
   file: string,
   vault: string,
   policy: RuleCallerPort,
 ): RenderedLessonsBlock | null {
-  const qualified = qualifiedForFile(promotable, approvals, file);
+  const qualified = qualifiedForFile(blocks, promotable, approvals, file);
   if (qualified.length === 0) return null;
-  return door().renderLessonsBlockWithDrops(qualified, {
-    limit: door().lessonsBlockLimit(vault, defaultConfigPath(), policy),
+  return blocks.renderLessonsBlockWithDrops(qualified, {
+    limit: blocks.lessonsBlockLimit(vault, defaultConfigPath(), policy),
   });
 }
 
 /** Canonical block body for one target file, or null when nothing qualifies. */
 function canonicalBodyFor(
+  blocks: LessonsBlockPort,
   promotable: ReadonlyArray<LessonPromotionCandidate>,
   approvals: ReadonlyArray<LessonApprovalRow>,
   file: string,
   vault: string,
   policy: RuleCallerPort,
 ): string | null {
-  return canonicalRenderFor(promotable, approvals, file, vault, policy)?.body ?? null;
+  return canonicalRenderFor(blocks, promotable, approvals, file, vault, policy)?.body ?? null;
 }
 
 /** The consent verdict this invocation will record, in the shared vocabulary. */
@@ -353,6 +359,7 @@ function appendLessonsEvent(
 
 /** The per-target block diff lines an approve plan (or prompt) shows. */
 function approvePlanLines(
+  blocks: LessonsBlockPort,
   vault: string,
   prefId: string,
   promotable: ReadonlyArray<LessonPromotionCandidate>,
@@ -366,7 +373,7 @@ function approvePlanLines(
   ];
   for (const target of targets) {
     const file = join(vault, target);
-    const body = canonicalBodyFor(promotable, approvals, target, vault, policy);
+    const body = canonicalBodyFor(blocks, promotable, approvals, target, vault, policy);
     const current = readRulesBlock(file, RULES_BLOCK_ID.lessons);
     if (body === null) {
       lines.push(`  ${target}: no qualified lesson covers this file (no change)`);
@@ -443,13 +450,14 @@ async function lessonsCandidates(argv: string[]): Promise<number> {
   });
   const { config, vault } = brainVerbContext(flags);
   const json = flags["json"] === true;
-  const ledger = door().readLessonApprovals(vault);
+  const rules = await (await import("../../../core/rules/index.ts")).openRules().groups("digests");
+  const ledger = rules.readLessonApprovals(vault);
   // A malformed promotion scopes value is a named refusal, never a
   // silent "disabled": the operator must tell configured-wrong from
   // never-configured.
   let split: Qualification;
   try {
-    split = qualify(vault, config, ledger, policy);
+    split = await qualify(vault, config, ledger, policy);
   } catch (err) {
     return fail(rulesBlockErrorLine(err));
   }
@@ -514,13 +522,19 @@ async function lessonsApprove(argv: string[]): Promise<number> {
   const targets = resolveTargets(vault, (flags["target"] as ReadonlyArray<string>) ?? []);
   if ("error" in targets) return usageError(targets.error);
 
-  const ledger = door().readLessonApprovals(vault);
-  const previous = door().currentApprovalFor(ledger, prefId);
+  const rules = await (await import("../../../core/rules/index.ts")).openRules().groups("digests");
+  const blocks: LessonsBlockPort = {
+    currentApprovalFor: rules.currentApprovalFor,
+    lessonsBlockLimit: rules.lessonsBlockLimit,
+    renderLessonsBlockWithDrops: rules.renderLessonsBlockWithDrops,
+  };
+  const ledger = rules.readLessonApprovals(vault);
+  const previous = rules.currentApprovalFor(ledger, prefId);
   // A malformed promotion scopes value refuses the verb by name, before
   // any simulation, write or ledger row (see resolvePromotionScopesStrict).
   let inputs: ReturnType<LessonsDoor["gatherLessonsPromotionInputs"]>;
   try {
-    inputs = door().gatherLessonsPromotionInputs(
+    inputs = rules.gatherLessonsPromotionInputs(
       vault,
       { policy, configPath: config, env: process.env },
       defaultConfigPath(),
@@ -552,7 +566,7 @@ async function lessonsApprove(argv: string[]): Promise<number> {
     ...ledger.filter((row) => row.prefId !== prefId),
     provisionalRow(prefId, targets.targets, liveHash),
   ];
-  const sim = door().lessonPromotionCandidates(inputs.preferences, inputs.lessons, simulated, {
+  const sim = rules.lessonPromotionCandidates(inputs.preferences, inputs.lessons, simulated, {
     enabledScopes: inputs.scopes.scopes,
   });
   const verdict = sim.blocked.find((entry) => entry.prefId === prefId);
@@ -568,7 +582,15 @@ async function lessonsApprove(argv: string[]): Promise<number> {
   // it refuses BEFORE consent, never with a crash past it.
   let planLines: string[];
   try {
-    planLines = approvePlanLines(vault, prefId, sim.promotable, simulated, targets.targets, policy);
+    planLines = approvePlanLines(
+      blocks,
+      vault,
+      prefId,
+      sim.promotable,
+      simulated,
+      targets.targets,
+      policy,
+    );
   } catch (err) {
     return fail(rulesBlockErrorLine(err));
   }
@@ -611,7 +633,7 @@ async function lessonsApprove(argv: string[]): Promise<number> {
   for (const target of targets.targets) {
     let body: string | null;
     try {
-      body = canonicalBodyFor(sim.promotable, simulated, target, vault, policy);
+      body = canonicalBodyFor(blocks, sim.promotable, simulated, target, vault, policy);
     } catch (err) {
       prePassRefusals.push(`${target}: ${rulesBlockErrorLine(err)}`);
       continue;
@@ -638,7 +660,7 @@ async function lessonsApprove(argv: string[]): Promise<number> {
   const written: string[] = [];
   try {
     for (const target of targets.targets) {
-      const body = canonicalBodyFor(sim.promotable, simulated, target, vault, policy);
+      const body = canonicalBodyFor(blocks, sim.promotable, simulated, target, vault, policy);
       if (body === null) continue; // unreachable: the approved lesson qualifies
       const result = writeBlock(vault, join(vault, target), body, {
         dryRun: false,
@@ -655,7 +677,7 @@ async function lessonsApprove(argv: string[]): Promise<number> {
   // lifts nothing, and a denial that was on disk stays on disk.
   const now = new Date();
   const consent = consentVerdict(yes);
-  door().recordLessonApproval(vault, {
+  rules.recordLessonApproval(vault, {
     prefId,
     decision: "approved",
     decidedAt: isoSecond(now),
@@ -683,11 +705,11 @@ async function lessonsApprove(argv: string[]): Promise<number> {
   // Name the cap's shortfall: a just-approved lesson that sorts past the
   // `lessons.limit` cut stays approved and recorded, and the result says
   // so by name instead of going quiet while the block omits it.
-  const limit = door().lessonsBlockLimit(vault, defaultConfigPath(), policy);
+  const limit = rules.lessonsBlockLimit(vault, defaultConfigPath(), policy);
   const dropped: string[] = [];
   for (const target of targets.targets) {
-    for (const id of canonicalRenderFor(sim.promotable, simulated, target, vault, policy)
-      ?.droppedIds ?? []) {
+    const render = canonicalRenderFor(blocks, sim.promotable, simulated, target, vault, policy);
+    for (const id of render?.droppedIds ?? []) {
       if (!dropped.includes(id)) dropped.push(id);
     }
   }
@@ -742,8 +764,9 @@ async function lessonsDeny(argv: string[]): Promise<number> {
   // A malformed promotion scopes value refuses the verb by name, before
   // anything is recorded (see resolvePromotionScopesStrict).
   let inputs: ReturnType<LessonsDoor["gatherLessonsPromotionInputs"]>;
+  const rules = await (await import("../../../core/rules/index.ts")).openRules().groups("digests");
   try {
-    inputs = door().gatherLessonsPromotionInputs(
+    inputs = rules.gatherLessonsPromotionInputs(
       vault,
       { policy, configPath: config, env: process.env },
       defaultConfigPath(),
@@ -793,7 +816,7 @@ async function lessonsDeny(argv: string[]): Promise<number> {
 
   const now = new Date();
   const consent = consentVerdict(yes);
-  door().recordLessonApproval(vault, {
+  rules.recordLessonApproval(vault, {
     prefId,
     decision: "denied",
     decidedAt: isoSecond(now),
@@ -835,18 +858,24 @@ async function lessonsRefreshBlocks(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags);
   const agent = resolveBrainAgent(flags, config);
 
-  const ledger = door().readLessonApprovals(vault);
+  const rules = await (await import("../../../core/rules/index.ts")).openRules().groups("digests");
+  const blocks: LessonsBlockPort = {
+    currentApprovalFor: rules.currentApprovalFor,
+    lessonsBlockLimit: rules.lessonsBlockLimit,
+    renderLessonsBlockWithDrops: rules.renderLessonsBlockWithDrops,
+  };
+  const ledger = rules.readLessonApprovals(vault);
   // A malformed promotion scopes value refuses the verb by name, before
   // any plan or write (see resolvePromotionScopesStrict).
   let split: Qualification;
   try {
-    split = qualify(vault, config, ledger, policy);
+    split = await qualify(vault, config, ledger, policy);
   } catch (err) {
     return fail(rulesBlockErrorLine(err));
   }
   const { promotable, blocked } = split;
   const stale = blocked
-    .filter((entry) => entry.reason === door().LESSON_PROMOTION_BLOCKED.staleApproval)
+    .filter((entry) => entry.reason === rules.LESSON_PROMOTION_BLOCKED.staleApproval)
     .map((entry) => entry.prefId);
 
   // Under management = an approved decision named the file AND the file
@@ -877,7 +906,7 @@ async function lessonsRefreshBlocks(argv: string[]): Promise<number> {
     }
     let render: RenderedLessonsBlock | null;
     try {
-      render = canonicalRenderFor(promotable, ledger, target, vault, policy);
+      render = canonicalRenderFor(blocks, promotable, ledger, target, vault, policy);
     } catch (err) {
       // A canonical body that cannot render (a lesson whose scope could
       // forge a marker line) is a named per-target error, not a crash.
@@ -1016,12 +1045,12 @@ async function lessonsRefreshBlocks(argv: string[]): Promise<number> {
   const now = new Date();
   const stamped = new Set<string>();
   for (const target of real.changed) {
-    for (const candidate of qualifiedForFile(promotable, ledger, target)) {
+    for (const candidate of qualifiedForFile(blocks, promotable, ledger, target)) {
       stamped.add(candidate.prefId);
     }
   }
   for (const prefId of stamped) {
-    door().markLessonPromoted(vault, prefId, now);
+    rules.markLessonPromoted(vault, prefId, now);
   }
   if (real.changed.length > 0) {
     appendLessonsEvent(vault, BRAIN_LOG_EVENT_KIND.lessonsPromoted, {

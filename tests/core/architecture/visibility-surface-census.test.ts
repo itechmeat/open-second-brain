@@ -112,6 +112,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { escapeRegex } from "../../../src/core/strings.ts";
+import { rulesOpenerForms, rulesOpenerRefusalMessage } from "../../helpers/rules-opener-forms.ts";
 import { lexSource, type LexedSource } from "../../helpers/source-lexer.ts";
 import { buildToolTable } from "../../../src/mcp/tools.ts";
 import { listResources, listResourceTemplates } from "../../../src/mcp/resources.ts";
@@ -412,8 +413,39 @@ function destructuredNames(raw: string): Set<string> {
   );
 }
 
-/** Whether `text` imports any {@link NOTE_CONTENT_PRODUCERS} primitive. */
-function importsNoteContentPrimitive(text: string): boolean {
+/**
+ * Whether `text`, the file at `path`, imports or reads any
+ * {@link NOTE_CONTENT_PRODUCERS} primitive: by an import, or through the
+ * rules handle in one of the followed forms of `rules-opener-forms.ts`.
+ * A use of the opener the census cannot follow throws, naming the line,
+ * rather than reading the file as one that reads no note content.
+ */
+function importsNoteContentPrimitive(path: string, text: string): boolean {
+  const opener = rulesOpenerForms(text, (specifier) => RULES_DOOR_RE.test(specifier));
+  if (opener.refusals.length > 0) {
+    throw new Error(opener.refusals.map((r) => rulesOpenerRefusalMessage(path, r)).join("\n"));
+  }
+  for (const local of opener.memberNamespaces) {
+    // A group bound to a name and destructured in a second statement: `const { a } = rules;`.
+    const fromGroup = new RegExp(
+      `(?:const|let|var)\\s*\\{([^}]*)\\}\\s*(?::[^=;]+)?=\\s*${escapeRegex(local)}(?![\\w$.])`,
+      "g",
+    );
+    for (const destructure of text.matchAll(fromGroup)) {
+      const names = destructuredNames(destructure[1]!);
+      if ([...names].some((name) => RULES_DOOR_IDENTIFIERS.has(name))) return true;
+    }
+  }
+  for (const identifier of RULES_DOOR_IDENTIFIERS) {
+    // A group bound to a name: `rules.<identifier>`.
+    for (const local of opener.memberNamespaces) {
+      const read = new RegExp(`(?<![\\w$])${escapeRegex(local)}\\.${identifier}\\b`);
+      if (read.test(text)) return true;
+    }
+    // A member destructured from a loaded group, or called inline on one.
+    if ([...opener.memberAliases.values()].includes(identifier)) return true;
+    if (opener.inlineMembers.some((call) => call.member === identifier)) return true;
+  }
   for (const match of text.matchAll(IMPORT_RE)) {
     const names = destructuredNames(match[1]!);
     const specifier = match[2]!;
@@ -561,7 +593,8 @@ function discoverMcpToolPopulation(
   // (brain-tools.ts, tools.ts) must not qualify through it.
   const direct = new Set<string>();
   for (const file of files) {
-    if (importsNoteContentPrimitive(lexedViews(file).withoutComments)) direct.add(file.path);
+    if (importsNoteContentPrimitive(file.path, lexedViews(file).withoutComments))
+      direct.add(file.path);
   }
   const found = new Set<string>();
   for (const file of files) {
@@ -957,6 +990,129 @@ describe("visibility surface census", () => {
   });
 });
 
+/** A tool file whose handler runs `body`, the rules door being `DOOR`. */
+const rulesHandleFile = (body: string, prelude = ""): CensusFile => ({
+  path: "src/mcp/brain/synthetic-rules-handle.ts",
+  text:
+    prelude +
+    "export async function h(vault: string) {\n" +
+    body
+      .split("\n")
+      .map((line) => `  ${line}\n`)
+      .join("") +
+    "}\n" +
+    'export const T = [{ name: "brain_synthetic_rules_handle", handler: h }];\n',
+});
+const RULES_DOOR_SPEC = '"../../core/rules/index.ts"';
+const RULES_LOAD = `await (await import(${RULES_DOOR_SPEC})).openRules()`;
+
+/**
+ * Every followed form of the rules opener, each reading the member `id`:
+ * the census finds a producer read through each, and no read of a name
+ * that is no producer.
+ */
+const RULES_HANDLE_FORMS: ReadonlyArray<{
+  readonly form: string;
+  readonly body: (id: string) => string;
+  readonly prelude?: string;
+}> = [
+  {
+    form: "a group bound across the lines the formatter gives it",
+    body: (id) =>
+      `const rules = await (\n  await import(${RULES_DOOR_SPEC})\n)\n  .openRules()\n  .groups("signals");\nreturn rules.${id};`,
+  },
+  {
+    form: "several groups bound with let and a type annotation",
+    body: (id) =>
+      `let ops: RulesGroupsOf<"signals" | "mirror"> = ${RULES_LOAD}.groups("signals", "mirror");\nreturn ops.${id};`,
+  },
+  {
+    form: "a member destructured from a loaded group, under an alias",
+    body: (id) => `const { ${id}: read } = ${RULES_LOAD}.signals();\nreturn read(vault);`,
+  },
+  {
+    form: "a bound group destructured in a second statement",
+    body: (id) => `const rules = ${RULES_LOAD}.signals();\nconst { ${id} } = rules;\nreturn ${id};`,
+  },
+  {
+    form: "the door bound to a name first",
+    body: (id) =>
+      `const door = await import(${RULES_DOOR_SPEC});\nconst rules = await door.openRules().signals();\nreturn rules.${id};`,
+  },
+  {
+    form: "the door imported as a namespace",
+    prelude: `import * as door from ${RULES_DOOR_SPEC};\n`,
+    body: (id) => `const rules = await door.openRules().signals();\nreturn rules.${id};`,
+  },
+  {
+    form: "the opener destructured from the door under an alias",
+    body: (id) =>
+      `const { openRules: open } = await import(${RULES_DOOR_SPEC});\nconst rules = await open().signals();\nreturn rules.${id};`,
+  },
+  {
+    form: "the opener imported by a static value import under an alias",
+    prelude: `import { openRules as open } from ${RULES_DOOR_SPEC};\n`,
+    body: (id) => `const rules = await open().signals();\nreturn rules.${id};`,
+  },
+  {
+    form: "a handle bound first",
+    body: (id) =>
+      `const handle = (await import(${RULES_DOOR_SPEC})).openRules();\nconst rules = await handle.groups("signals");\nreturn rules.${id};`,
+  },
+  {
+    form: "a member called inline on the loaded group",
+    body: (id) => `return (await ${RULES_LOAD}.signals()).${id}(vault);`,
+  },
+  {
+    form: "a member passed on as a value",
+    body: (id) => `const rules = ${RULES_LOAD}.signals();\nreturn run(rules.${id});`,
+  },
+];
+
+/** Uses of the rules opener the census cannot follow: each fails it, naming the line. */
+const RULES_HANDLE_REFUSALS: ReadonlyArray<{
+  readonly form: string;
+  readonly body: string;
+  readonly line: number;
+}> = [
+  {
+    form: "a bound group passed on whole",
+    body: `const rules = ${RULES_LOAD}.signals();\nreturn run(rules);`,
+    line: 3,
+  },
+  {
+    form: "a bound group spread",
+    body: `const rules = ${RULES_LOAD}.signals();\nreturn { ...rules };`,
+    line: 3,
+  },
+  {
+    form: "a bound handle returned",
+    body: `const handle = ${RULES_LOAD};\nreturn handle;`,
+    line: 3,
+  },
+  { form: "a group loaded without a binding", body: `return ${RULES_LOAD}.signals();`, line: 2 },
+  {
+    form: "a group load chained instead of awaited",
+    body: `return ${RULES_LOAD}.signals().then((group) => group.x);`,
+    line: 2,
+  },
+  {
+    form: "the opener reached through a module the census does not bind",
+    body: `return import(${RULES_DOOR_SPEC}).then((door) => door.openRules().signals());`,
+    line: 2,
+  },
+  {
+    form: "the opener read from the door by a computed key",
+    body: `const rules = await (await import(${RULES_DOOR_SPEC}))["openRules"]().signals();\nreturn rules.x;`,
+    line: 2,
+  },
+  {
+    form: "the opener reached through a door taken from a value",
+    body: `const door = await import(vault);\nconst rules = await door.openRules().signals();\nreturn rules.x;`,
+    line: 3,
+  },
+];
+
 describe("the census can fail", () => {
   test("a synthetic MCP tool file with a known primitive and a real tool name is reported unclassified", () => {
     const syntheticRealNames = new Set(["brain_synthetic_intruder"]);
@@ -1074,6 +1230,39 @@ describe("the census can fail", () => {
     };
     const population = discoverMcpToolPopulation([twoStep], new Set(["brain_synthetic_two_step"]));
     expect([...population]).toEqual(["brain_synthetic_two_step"]);
+  });
+
+  test("every followed form of the rules handle reading a producer identifier is detected", () => {
+    const identifier = [...RULES_DOOR_IDENTIFIERS][0]!;
+    const names = new Set(["brain_synthetic_rules_handle"]);
+    for (const { form, body, prelude } of RULES_HANDLE_FORMS) {
+      const found = (id: string): string[] => [
+        ...discoverMcpToolPopulation([rulesHandleFile(body(id), prelude)], names),
+      ];
+      expect([form, found(identifier), found("notAProducer")]).toEqual([
+        form,
+        ["brain_synthetic_rules_handle"],
+        [],
+      ]);
+    }
+  });
+
+  test("a use of the rules opener the census cannot follow fails it, naming the line", () => {
+    const names = new Set(["brain_synthetic_rules_handle"]);
+    for (const { form, body, line } of RULES_HANDLE_REFUSALS) {
+      let message = "no refusal";
+      try {
+        discoverMcpToolPopulation([rulesHandleFile(body)], names);
+      } catch (error) {
+        message = String((error as Error).message);
+      }
+      expect([form, message]).toEqual([
+        form,
+        expect.stringContaining(
+          `synthetic-rules-handle.ts:${line}: the rules opener is used in a form the census does not follow`,
+        ),
+      ]);
+    }
   });
 });
 

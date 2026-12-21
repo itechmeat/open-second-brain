@@ -5,7 +5,7 @@
  * module that declares it, a forget through the store engine door), and
  * the observations of every step are compared with the trace state.
  */
-import * as rules from "../../../src/core/rules/index.ts";
+import { openRules } from "../../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import type { Trace } from "./trace-tool.ts";
@@ -21,6 +21,8 @@ import {
 } from "./replay-device.ts";
 import { replayMerge } from "./replay-more.ts";
 import { replayChainTip, replayStateOnly, replayStrikeGate } from "./replay-gate.ts";
+
+const rules = await openRules().groups("lifecycle", "preferences", "subjects");
 
 type Fact = Record<string, any>;
 

@@ -1,6 +1,6 @@
 # Module `core/rules`
 
-The domain module of Open Second Brain that owns the rule lifecycle: signals, preferences and their evidence, retirement, merge, supersession, expiry, rule subjects, holds and strikes, standing and scoped rules, the preference audit trail and the vault edit history. It is used through its door, `src/core/rules/index.ts`; the promises below are tested through that door in `tests/contract/rules-promises.test.ts` and the two-vault case in `tests/contract/rules-two-vaults.test.ts`. The lifecycle protocol is model-checked in `verification/rule-lifecycle/` and replayed through the door in `tests/verification/rule-lifecycle/`.
+The domain module of Open Second Brain that owns the rule lifecycle: signals, preferences and their evidence, retirement, merge, supersession, expiry, rule subjects, holds and strikes, standing and scoped rules, the preference audit trail and the vault edit history. It is used through its door, `src/core/rules/index.ts`. The door exports `openRules()` and the types; every operation is a member of one group of the rules handle, loaded with its own files at the point of use, and the groups with their files are pinned in `tests/contract/rules-door.test.ts`. The promises below are tested through that door in `tests/contract/rules-promises.test.ts` and the two-vault case in `tests/contract/rules-two-vaults.test.ts`. The lifecycle protocol is model-checked in `verification/rule-lifecycle/` and replayed through the door in `tests/verification/rule-lifecycle/`.
 
 ## State
 

@@ -51,7 +51,7 @@ import { computeDedupHash } from "../../core/brain/dedup-hash.ts";
 import type {
   RuleSubjectInput,
   RuleSubjectRead,
-  RuleSubjectRefusedError,
+  RulesSubjectsGroup,
   SubjectWrite,
 } from "../../core/rules/index.ts";
 import { contextVault, type ServerContext, openRulePolicy } from "../tool-contract.ts";
@@ -60,6 +60,8 @@ import { ownerQuoteOfSession } from "./owner-quote.ts";
 import { coerceStr, coerceIsoDate } from "../coerce.ts";
 import { toolPath } from "./device-path.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
+
+type RuleSubjectRefusedError = InstanceType<RulesSubjectsGroup["RuleSubjectRefusedError"]>;
 
 /** The MCP refusal of a subject the rule pages refuse (`rule-subject-write.ts`). */
 function subjectRefusal(err: RuleSubjectRefusedError): MCPError {
@@ -206,7 +208,11 @@ export async function toolBrainFeedback(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const rules = await import("../../core/rules/index.ts");
+  const rules = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("expiry", "gates", "mirror", "preferences", "signals", "subjects");
   // `null` on a server with no vault: the writes are store records (D14).
   const vault = contextVault(ctx);
   // A store-only machine (no vault, or a switched one with a vault) wrote

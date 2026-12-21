@@ -3,7 +3,7 @@ import { resolveAgentName } from "../../../core/config.ts";
 import { brainVerbContext, fail, normalizeFlagString, ok, okJson, parse } from "../helpers.ts";
 
 export async function cmdBrainApplyEvidence(argv: string[]): Promise<number> {
-  const rules = await import("../../../core/rules/index.ts");
+  const rules = await (await import("../../../core/rules/index.ts")).openRules().groups("evidence");
   const { flags } = parse(argv, {
     vault: { type: "string" },
     pref: { type: "string" },

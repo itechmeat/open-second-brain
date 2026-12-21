@@ -38,7 +38,11 @@ export async function toolBrainAgentDiff(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const rules = await import("../../core/rules/index.ts");
+  const rules = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("pages", "preferences", "signals");
   const mode = coerceAgentDiffMode(args, "mode");
   const topic = coerceStr(args, "topic", false);
   const query = coerceStr(args, "query", false);
@@ -204,7 +208,7 @@ export async function toolBrainAudit(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const rules = await import("../../core/rules/index.ts");
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("evidence");
   const raw = coerceStr(args, "pref_id", true)!;
   // The trail is keyed by the original `pref-<slug>` id, and the shared
   // fold in `wikilink.ts` is what reduces every spelling of a reference

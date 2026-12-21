@@ -404,7 +404,11 @@ export async function importSession(
   path: string,
   opts: ImportSessionOptions,
 ): Promise<ImportSessionResult> {
-  const rules = await import("../../rules/index.ts");
+  const rules = await (
+    await import("../../rules/index.ts")
+  )
+    .openRules()
+    .groups("capture", "signals");
   if (!existsSync(path)) {
     throw new SessionImportError("IO", `session file does not exist: ${path}`);
   }

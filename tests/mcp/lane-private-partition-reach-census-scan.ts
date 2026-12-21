@@ -43,7 +43,18 @@
  * caller supplies on the `policy` it receives (`opts.policy.listDeadEnds(...)`,
  * the members of `RuleClaimsPort` in `src/core/rules/claims-port.ts`): such a
  * call resolves to the claims door function of that name, the same edge
- * as the static import of the door it replaces. The census reads more decisions than there are
+ * as the static import of the door it replaces. A rules handle taken in one
+ * of the followed forms of `tests/helpers/rules-opener-forms.ts` (a group
+ * bound to a name, destructured, reached through the door or a handle, or
+ * a member called inline) is a namespace of the opener beside the door,
+ * whose member `name: mod.member` of a module it loads by a literal
+ * dynamic import forwards that name, so `rules.<name>` resolves to the
+ * function its file defines. Any other use of the opener, a handle read
+ * as a whole value, an inline member the opener does not define and a
+ * line of an opener's member block that is no member line fail the
+ * census with the file and the line, because a use the census cannot
+ * follow would drop the edges above it in silence. The census reads more
+ * decisions than there are
  * (a read after the write, or one deciding another entry, is listed too);
  * every listed read is judged by hand in the table's class and note.
  *
@@ -54,6 +65,9 @@
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
+
+import { rulesOpenerForms, rulesOpenerRefusalMessage } from "../helpers/rules-opener-forms.ts";
+import { lexSource } from "../helpers/source-lexer.ts";
 
 /** Where the search runs: the repository and its `src/` folder. */
 export interface CensusRoots {
@@ -461,6 +475,83 @@ const DESTRUCTURED_IMPORT =
 const DYNAMIC_NAMESPACE =
   /const\s+([A-Za-z0-9_$]+)\s*=\s*await\s+import\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g;
 
+/** The modules an opener loads together: `const [a, b] = await Promise.all([import("./a.ts"), import("./b.ts")])`. */
+const PROMISE_ALL_IMPORTS =
+  /const\s*\[([^\]]*)\]\s*=\s*await\s+Promise\.all\(\[((?:\s*import\(\s*["'][^"']+["']\s*\)\s*,?)+)\s*\]\)/g;
+
+/** A member of a loaded module on one line: `writeSignal: signal.writeSignal,`. */
+const MEMBER_LINE =
+  /^\s*([A-Za-z_$][A-Za-z0-9_$]*):\s*([A-Za-z_$][A-Za-z0-9_$]*)\.([A-Za-z_$][A-Za-z0-9_$]*),?\s*$/;
+/** A member the formatter wrapped: its name alone on the line, the module's name on the next. */
+const MEMBER_HEAD = /^\s*([A-Za-z_$][A-Za-z0-9_$]*):\s*$/;
+const MEMBER_TAIL = /^\s*([A-Za-z_$][A-Za-z0-9_$]*)\.([A-Za-z_$][A-Za-z0-9_$]*),?\s*$/;
+/** The member block an opener returns: from `return {` to its closing brace. */
+const MEMBER_BLOCK_OPEN = /^\s*return\s*\{\s*$/;
+const MEMBER_BLOCK_CLOSE = /^\s*\};?\s*$/;
+/** The handle itself, an object literal of group methods. */
+const HANDLE_LITERAL =
+  /^\s*(?:return\s*\{|(?:const\s+[A-Za-z_$][A-Za-z0-9_$]*\s*(?::[^=]+)?=\s*)\{)\s*$/;
+
+/** A member of a loaded module that a file returns, by the line it is written on. */
+interface OpenerMember {
+  readonly name: string;
+  readonly module: string;
+  readonly member: string;
+}
+
+/** The members a file returns from the modules it loads: `name: mod.member,`, on one line or wrapped on two. */
+function openerMembers(code: string): OpenerMember[] {
+  const out: OpenerMember[] = [];
+  const lines = code.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = MEMBER_LINE.exec(lines[i]!);
+    if (line !== null) {
+      out.push({ name: line[1]!, module: line[2]!, member: line[3]! });
+      continue;
+    }
+    const head = MEMBER_HEAD.exec(lines[i]!);
+    const tail = head === null ? null : MEMBER_TAIL.exec(lines[i + 1] ?? "");
+    if (head === null || tail === null) continue;
+    out.push({ name: head[1]!, module: tail[1]!, member: tail[2]! });
+    i += 1;
+  }
+  return out;
+}
+
+/**
+ * The lines of an opener's member blocks that are no member line, each a
+ * member the census would not resolve. A member block is a `return {`
+ * nested deeper than the handle's own object literal, which holds the
+ * group methods: every line between that `return {` and the closing brace
+ * is a member on one line or wrapped on two, or the census fails on it.
+ */
+function openerMemberDefects(
+  code: string,
+): Array<{ readonly line: number; readonly text: string }> {
+  const lines = code.split("\n");
+  const defects: Array<{ line: number; text: string }> = [];
+  const handleDepth = Math.min(
+    ...lines.flatMap((line) =>
+      HANDLE_LITERAL.test(line) ? [line.length - line.trimStart().length] : [],
+    ),
+  );
+  for (let i = 0; i < lines.length; i++) {
+    if (!MEMBER_BLOCK_OPEN.test(lines[i]!)) continue;
+    if (lines[i]!.length - lines[i]!.trimStart().length <= handleDepth) continue;
+    let j = i + 1;
+    for (; j < lines.length && !MEMBER_BLOCK_CLOSE.test(lines[j]!); j++) {
+      if (MEMBER_LINE.test(lines[j]!)) continue;
+      if (MEMBER_HEAD.test(lines[j]!) && MEMBER_TAIL.test(lines[j + 1] ?? "")) {
+        j += 1;
+        continue;
+      }
+      defects.push({ line: j, text: lines[j]!.trim() });
+    }
+    i = j;
+  }
+  return defects;
+}
+
 /** A destructuring of a bound module: `const { a, b: c } = door;`. */
 const destructureOf = (ns: string): RegExp =>
   new RegExp(`\\{\\s*([^{}]*\\S)\\s*\\}\\s*=\\s*${escapeRe(ns)}\\s*;`, "g");
@@ -491,6 +582,8 @@ interface ModuleLinks {
   readonly reexports: Map<string, { file: string; name: string }>;
   /** Modules re-exported whole (`export * from`). */
   readonly stars: string[];
+  /** A member of the rules opener called inline in this file, with its 0-based line. */
+  readonly inline: ReadonlyArray<{ readonly member: string; readonly line: number }>;
 }
 
 /** Bind the names of one import or re-export list of `target` into `into`. */
@@ -511,12 +604,40 @@ const bind = (
   }
 };
 
-function linksOf(file: string): ModuleLinks {
+/**
+ * The names `file` binds, the rules door being `door` and the opener
+ * beside it; a use of the opener the census cannot follow throws.
+ */
+function linksOf(file: string, door: string): ModuleLinks {
   const src = source(file);
+  const opener = join(dirname(door), "open.ts");
   const imports = new Map<string, { file: string; name: string }>();
   const namespaces = new Map<string, string>();
   const reexports = new Map<string, { file: string; name: string }>();
   const stars: string[] = [];
+  const views = lexSource(src);
+  const forms = rulesOpenerForms(src, (spec) => moduleFile(file, spec) === door);
+  // The door and the opener declare the name; every other file takes the handle in a followed form or fails.
+  if (file !== door && file !== opener && forms.refusals.length > 0) {
+    throw new Error(
+      forms.refusals
+        .map((refusal) => rulesOpenerRefusalMessage(relative(REPO, file), refusal))
+        .join("\n"),
+    );
+  }
+  if (file === opener) {
+    const defects = openerMemberDefects(views.withoutComments);
+    if (defects.length > 0) {
+      throw new Error(
+        defects
+          .map(
+            (defect) =>
+              `${relative(REPO, file)}:${defect.line + 1}: the rules opener is used in a form the census does not follow: a member written as \`${defect.text}\``,
+          )
+          .join("\n"),
+      );
+    }
+  }
   for (const m of src.matchAll(
     /import\s+(type\s+)?\{([^}]*)\}\s*from\s*["'](\.{1,2}\/[^"']+)["']/g,
   )) {
@@ -538,8 +659,32 @@ function linksOf(file: string): ModuleLinks {
     const target = moduleFile(file, m[2]!);
     if (target !== null) namespaces.set(m[1]!, target);
   }
+  // The groups of the rules handle, bound to a name or destructured: the opener forwards each member of its files.
+  for (const local of forms.memberNamespaces) namespaces.set(local, opener);
+  for (const [local, member] of forms.memberAliases)
+    imports.set(local, { file: opener, name: member });
   for (const [ns, target] of namespaces) {
     for (const m of src.matchAll(destructureOf(ns))) bindDestructuring(imports, m[1]!, target);
+  }
+  // A member `name: mod.member` of a module the file loads by a literal dynamic import forwards that name.
+  const loaded = new Map<string, string>();
+  for (const m of src.matchAll(PROMISE_ALL_IMPORTS)) {
+    const locals = m[1]!.split(",").map((x) => x.trim());
+    const specs = [...m[2]!.matchAll(/import\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g)].map(
+      (x) => x[1]!,
+    );
+    locals.forEach((local, i) => {
+      const target = specs[i] === undefined ? null : moduleFile(file, specs[i]!);
+      if (target !== null) loaded.set(local, target);
+    });
+  }
+  for (const m of src.matchAll(DYNAMIC_NAMESPACE)) {
+    const target = moduleFile(file, m[2]!);
+    if (target !== null) loaded.set(m[1]!, target);
+  }
+  for (const member of openerMembers(views.withoutComments)) {
+    const target = loaded.get(member.module);
+    if (target !== undefined) reexports.set(member.name, { file: target, name: member.member });
   }
   for (const m of src.matchAll(
     /export\s+(type\s+)?\{([^}]*)\}\s*from\s*["'](\.{1,2}\/[^"']+)["']/g,
@@ -551,7 +696,7 @@ function linksOf(file: string): ModuleLinks {
     const target = moduleFile(file, m[1]!);
     if (target !== null) stars.push(target);
   }
-  return { imports, namespaces, reexports, stars };
+  return { imports, namespaces, reexports, stars, inline: forms.inlineMembers };
 }
 
 /** One function of the graph. */
@@ -569,6 +714,7 @@ interface Node {
 function callGraph(
   modules: ReadonlyArray<string>,
   claimsPort: ClaimsPort | null,
+  door: string,
 ): {
   nodes: Map<string, Node>;
   byFile: Map<string, Map<string, Node[]>>;
@@ -579,11 +725,12 @@ function callGraph(
   const linkOf = (file: string): ModuleLinks => {
     let l = links.get(file);
     if (l === undefined) {
-      l = linksOf(file);
+      l = linksOf(file, door);
       links.set(file, l);
     }
     return l;
   };
+  const opener = join(dirname(door), "open.ts");
   const ensureFile = (file: string): Map<string, Node[]> => {
     let named = byFile.get(file);
     if (named !== undefined) return named;
@@ -620,6 +767,8 @@ function callGraph(
     return l.stars.flatMap((star) => exported(star, name, seen));
   };
   for (const file of modules) ensureFile(file);
+  // The opener's member blocks are read once, so a line the census cannot resolve fails it.
+  if (modules.includes(opener)) linkOf(opener);
   for (const file of modules) {
     const lines = source(file).split("\n");
     const l = linkOf(file);
@@ -630,6 +779,8 @@ function callGraph(
           if (LANE_WRITERS.has(name)) continue;
           const local = ensureFile(file).get(name);
           const imp = l.imports.get(name);
+          // A call of the opener through a bound name reaches the opener, never a writer.
+          if (imp?.file === door && imp.name === "openRules") continue;
           const targets =
             local ?? (imp === undefined ? [] : exported(imp.file, imp.name, new Set()));
           for (const t of targets) if (t.id !== n.id) n.callees.add(t.id);
@@ -638,7 +789,18 @@ function callGraph(
           const [ns, name] = pair.split(".") as [string, string];
           const target = l.namespaces.get(ns);
           if (target === undefined || LANE_WRITERS.has(name)) continue;
+          if (target === door && name === "openRules") continue;
           for (const t of exported(target, name, new Set())) n.callees.add(t.id);
+        }
+        // A member of the rules opener called inline on a loaded group, inside this function.
+        for (const call of l.inline) {
+          if (call.line < n.fn.start || call.line >= n.fn.end) continue;
+          if (!linkOf(opener).reexports.has(call.member)) {
+            throw new Error(
+              `${relative(REPO, file)}:${call.line + 1}: the rules opener is used in a form the census does not follow: the inline member ${call.member} is not one of its members`,
+            );
+          }
+          for (const t of exported(opener, call.member, new Set())) n.callees.add(t.id);
         }
         if (claimsPort !== null) {
           for (const name of called.port) {
@@ -679,7 +841,11 @@ export function scanCensus(roots: CensusRoots = ROOTS): CensusSite[] {
   const modules = reachableModules(roots).filter(
     (f) => f.startsWith(join(SRC, "core")) || f.startsWith(join(SRC, "mcp")),
   );
-  const { nodes, byFile } = callGraph(modules, claimsPortOf(SRC));
+  const { nodes, byFile } = callGraph(
+    modules,
+    claimsPortOf(SRC),
+    join(SRC, "core", "rules", "index.ts"),
+  );
   // The readers of the caller's fold, to a fixed point over the graph.
   const readers = new Set<string>();
   for (const node of nodes.values()) {
