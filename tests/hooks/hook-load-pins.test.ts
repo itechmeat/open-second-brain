@@ -51,6 +51,9 @@ const CLAIMS_DOOR = "src/core/claims/index.ts";
 
 /** The hook entries in event order with the measured figure of each. */
 const HOOKS: ReadonlyArray<HookPin> = [
+  // Measured on the inline capture route: the fixture hook disables deferred
+  // capture so no worker outlives the traced process, and the inline route
+  // loads the same figure (670) as the default deferred route at its exit.
   { name: "session-capture", event: "UserPromptSubmit", pin: 670 },
   { name: "recall-inject", event: "UserPromptSubmit", pin: 563 },
   { name: "nav-inject", event: "UserPromptSubmit", pin: 543 },
