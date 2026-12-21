@@ -1166,6 +1166,21 @@ const RULES_HANDLE_REFUSALS: ReadonlyArray<{
     line: 3,
   },
   {
+    form: "a member invocation parenthesis on the next line",
+    body: `const rules = ${RULES_LOAD}.signals();\nrules.writeSignal\n  (vault);`,
+    line: 3,
+  },
+  {
+    form: "a loaded group destructured into a rest element",
+    body: `const { ...copy } = ${RULES_LOAD}.signals();\ncopy.writeSignal(vault);`,
+    line: 2,
+  },
+  {
+    form: "a loaded group destructured with a default",
+    body: `const { writeSignal = fallback } = ${RULES_LOAD}.signals();\nwriteSignal(vault);`,
+    line: 2,
+  },
+  {
     form: "a member alias handed to call",
     body: `const { x: read } = ${RULES_LOAD}.signals();\nreturn read.call(undefined, vault);`,
     line: 3,
@@ -1320,6 +1335,27 @@ describe("the census can fail", () => {
         expect.stringContaining(
           `synthetic-rules-handle.ts:${line}: the rules opener is used in a form the census does not follow`,
         ),
+      ]);
+    }
+  });
+
+  test("an opener call written inside a string or comment is not a use", () => {
+    const names = new Set(["brain_synthetic_rules_handle"]);
+    const bodies: ReadonlyArray<{ readonly form: string; readonly body: string }> = [
+      {
+        form: "a string holding an opener call",
+        body: 'const example = "openRules()";\nreturn example;',
+      },
+      {
+        form: "a string holding a group member call",
+        body: `const rules = ${RULES_LOAD}.signals();\nconst example = "rules.writeSignal(vault)";\nreturn example;`,
+      },
+      { form: "a comment holding an opener call", body: "// openRules()\nreturn vault;" },
+    ];
+    for (const { form, body } of bodies) {
+      expect([form, [...discoverMcpToolPopulation([rulesHandleFile(body)], names)]]).toEqual([
+        form,
+        [],
       ]);
     }
   });

@@ -97,7 +97,7 @@ const PROMISE_MEMBERS: ReadonlySet<string> = new Set(["then", "catch", "finally"
  * (`rules.writeSignal !== null`) is.
  */
 const GROUP_MEMBER_READ = new RegExp(
-  `^\\.${ID}(?![A-Za-z0-9_$])(?!\\s*(?:\\??\\.|\\[|!(?!=)|(?:as|satisfies)(?![A-Za-z0-9_$])))`,
+  `^\\.${ID}(?![A-Za-z0-9_$])(?!\\s*(?:\\??\\.|\\[|!(?!=)|(?:as|satisfies)(?![A-Za-z0-9_$])))(?![^\\S\\n]*\\n\\s*\\()`,
 );
 /** A call-like or asserted continuation on a destructured member alias: `put.call(`, `put?.()`, `put!(`, `put as T`. */
 const ALIAS_CALL_CHAIN =
@@ -249,6 +249,13 @@ export function rulesOpenerForms(
     const g = m.groups!;
     const start = m.index;
     const end = start + m[0].length;
+    const callee = g.literal !== undefined ? "openRules" : (g.doorName ?? g.alias ?? g.handle)!;
+    if (
+      !new RegExp(`(?<![A-Za-z0-9_$])${escapeRegex(callee)}(?![A-Za-z0-9_$])`).test(
+        code.slice(start, end),
+      )
+    )
+      continue;
     let afterGroup: number;
     if (g.handle !== undefined) {
       // A group method called on a handle: `handle.signals(...)`.
@@ -292,7 +299,9 @@ export function rulesOpenerForms(
     }
     const bound = binding[1]!;
     if (bound.startsWith("{")) {
-      addMemberAliases(start, bound.slice(1, -1));
+      const pattern = bound.slice(1, -1);
+      if (namedMembersOnly(pattern)) addMemberAliases(start, pattern);
+      else refuse(start, "a loaded group is destructured with anything but plain member names");
     } else memberNamespaces.add(bound);
     spans.push([Math.max(0, start - BINDING_WINDOW) + binding.index, afterGroup]);
   }
