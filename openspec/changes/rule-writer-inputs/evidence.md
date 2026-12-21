@@ -55,7 +55,7 @@ The claims files still static at the two entries are inner claims files that oth
 
 ## Hook load pins
 
-`tests/hooks/hook-load-pins.test.ts` runs each hook entry in a fresh process under the resolve tracer against a copy of the rules output fixture, with the minimal payload of its event: the session id and the working directory, the prompt for `UserPromptSubmit`, and the tool name `Write` with a target note for `PreToolUse` and `PostToolUse`. The payload figure is the number of resolved source files with that payload on this tree; the pin is the figure the test holds. `active-inject` resolved 1016 files while the claims door held the forwarding file.
+`tests/hooks/hook-load-pins.test.ts` runs each hook entry in a fresh process under the resolve tracer against a copy of the rules output fixture, with the minimal payload of its event: the session id and the working directory, the prompt for `UserPromptSubmit`, and the tool name `Write` with a target note for `PreToolUse` and `PostToolUse`. The payload figure is the number of resolved source files with that payload on this tree; the pin is the figure the test holds. `active-inject` resolved 1016 files while the claims door held the forwarding file. The `PostToolUse` row of `subagent-inject` stops at its sub-agent gate; the sub-agent delivery row adds `agent_id` to a `SubagentStart` payload and, like `active-inject`, resolves the claims door.
 
 | Hook entry | Event | Payload figure | Pin |
 | --- | --- | --- | --- |
@@ -68,6 +68,7 @@ The claims files still static at the two entries are inner claims files that oth
 | `reground-deliver` | `UserPromptSubmit` | 165 | 165 |
 | `post-write-reminder` | `PostToolUse` | 84 | 84 |
 | `subagent-inject` | `PostToolUse` | 688 | 688 |
+| `subagent-inject` (sub-agent delivery) | `SubagentStart` | 734 | 734 |
 | `pretool-orient` | `PreToolUse` | 219 | 219 |
 | `pretool-host-backup` | `PreToolUse` | 74 | 74 |
 | `pulse-gate` | `PreToolUse` | 76 | 76 |

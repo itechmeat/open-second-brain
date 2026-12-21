@@ -33,7 +33,16 @@ interface HookPin {
   readonly name: string;
   readonly event: string;
   readonly pin: number;
+  /** A row of its own when one entry is pinned on more than one route. */
+  readonly route?: string;
+  /** Payload fields beyond the minimal payload of the event. */
+  readonly extra?: Readonly<Record<string, unknown>>;
+  /** A file the route must load: proof that the run got past the entry's early gates. */
+  readonly reaches?: string;
 }
+
+/** The claims door the memory entries load at their memory path. */
+const CLAIMS_DOOR = "src/core/claims/index.ts";
 
 /** The hook entries in event order with the measured figure of each. */
 const HOOKS: ReadonlyArray<HookPin> = [
@@ -46,10 +55,18 @@ const HOOKS: ReadonlyArray<HookPin> = [
   { name: "reground-deliver", event: "UserPromptSubmit", pin: 165 },
   { name: "post-write-reminder", event: "PostToolUse", pin: 84 },
   { name: "subagent-inject", event: "PostToolUse", pin: 688 },
+  {
+    name: "subagent-inject",
+    event: "SubagentStart",
+    pin: 734,
+    route: "sub-agent delivery",
+    extra: { agent_id: "hook-load-pin-agent" },
+    reaches: CLAIMS_DOOR,
+  },
   { name: "pretool-orient", event: "PreToolUse", pin: 219 },
   { name: "pretool-host-backup", event: "PreToolUse", pin: 74 },
   { name: "pulse-gate", event: "PreToolUse", pin: 76 },
-  { name: "active-inject", event: "SessionStart", pin: 1015 },
+  { name: "active-inject", event: "SessionStart", pin: 1015, reaches: CLAIMS_DOOR },
   { name: "gap-agenda", event: "SessionStart", pin: 243 },
   { name: "backlog-nudge", event: "SessionStart", pin: 176 },
   { name: "log-catchup", event: "SessionStart", pin: 230 },
@@ -98,12 +115,13 @@ function payloadFor(hook: HookPin, f: Fixture): string {
     payload["tool_name"] = TOOL_NAME;
     payload["tool_input"] = { file_path: join(f.vault, "Brain", "note.md") };
   }
-  return JSON.stringify(payload);
+  return JSON.stringify({ ...payload, ...hook.extra });
 }
 
 describe("the load pins of the hook entries", () => {
   for (const hook of HOOKS) {
-    test(`${hook.name} loads within its pinned figure`, () => {
+    const label = hook.route === undefined ? hook.name : `${hook.name} (${hook.route})`;
+    test(`${label} loads within its pinned figure`, () => {
       const f = newFixture();
       const trace = traceHookEntry(
         hook.name,
@@ -114,7 +132,8 @@ describe("the load pins of the hook entries", () => {
       );
       expect(trace.exitCode).toBe(0);
       const files = trace.files;
-      console.log(`${hook.name} loads ${files.length} src files`);
+      console.log(`${label} loads ${files.length} src files`);
+      if (hook.reaches !== undefined) expect(files).toContain(hook.reaches);
       expect(files.length).toBeLessThanOrEqual(hook.pin);
     });
   }

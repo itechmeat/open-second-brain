@@ -67,7 +67,7 @@ The lane census of durable writes resolves a call of a `RuleClaimsPort` member o
 
 ## Hook load pins
 
-`tests/hooks/hook-load-pins.test.ts` runs each of the 23 hook entries in a fresh process under the resolve tracer, against a copy of the rules output fixture, with the minimal payload of its event (the session id, the working directory, the prompt for prompt events, a tool name and target file for tool events), and requires exit code 0 and at most its pinned number of resolved source files. Each pin is the figure measured on the tree; `evidence.md` lists them. A pin is lowered when a change removes files and never raised.
+`tests/hooks/hook-load-pins.test.ts` runs each of the 23 hook entries in a fresh process under the resolve tracer, against a copy of the rules output fixture, with the minimal payload of its event (the session id, the working directory, the prompt for prompt events, a tool name and target file for tool events), and requires exit code 0 and at most its pinned number of resolved source files. The minimal payload of `subagent-inject` carries no `agent_id`, so that row stops at the entry's sub-agent gate; a second row of the same entry sends `SubagentStart` with an `agent_id` and holds the sub-agent delivery. That row and the row of `active-inject` also require the claims door among the resolved files, so a run that stops before the memory path fails instead of passing below its pin. Each pin is the figure measured on the tree; `evidence.md` lists them. A pin is lowered when a change removes files and never raised.
 
 ## Stop rules
 

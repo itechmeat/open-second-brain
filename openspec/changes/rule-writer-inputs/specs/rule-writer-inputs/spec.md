@@ -134,6 +134,11 @@ Each of the 23 hook entries SHALL run, in a fresh process against a copy of the 
 - **WHEN** a change makes a hook entry such as `active-inject` resolve more source files than its pin in `tests/hooks/hook-load-pins.test.ts`
 - **THEN** the hook load pin test fails for that entry
 
+#### Scenario: A memory entry stops before its memory path
+
+- **WHEN** `hooks/active-inject.ts`, or `hooks/subagent-inject.ts` with a `SubagentStart` payload that carries an `agent_id`, returns before it loads the claims door
+- **THEN** the hook load pin test fails for that entry even though it resolves fewer files than its pin
+
 ### Requirement: The lane census reads port calls
 
 The lane census of durable writes SHALL resolve a call of a `RuleClaimsPort` member on the `policy` a function receives to the claims door function of that name, the edge the static import of the door gave, so the decision reads of the rule writers stay listed.

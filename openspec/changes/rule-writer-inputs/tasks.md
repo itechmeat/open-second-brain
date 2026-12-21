@@ -61,7 +61,7 @@
 
 - [x] 7.1 Make `assembleActiveContext` take the dead-ends reader as its `listDeadEnds` option and refuse a lessons render on demand without it with `MissingDeadEndsReaderError`.
 - [x] 7.2 Load the claims door by literal dynamic import on the memory path of `hooks/active-inject.ts` and `hooks/subagent-inject.ts` and pass its reader.
-- [x] 7.3 Add `traceHookEntry` to `tests/helpers/route-load-trace.ts` and pin all 23 hook entries at their measured figures in `tests/hooks/hook-load-pins.test.ts`.
+- [x] 7.3 Add `traceHookEntry` to `tests/helpers/route-load-trace.ts` and pin all 23 hook entries at their measured figures in `tests/hooks/hook-load-pins.test.ts`, with a second row for the sub-agent delivery of `subagent-inject`; the two memory entries require the claims door among their resolved files.
 
 ## 8. Catalogue and verification
 
