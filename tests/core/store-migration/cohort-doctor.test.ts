@@ -5,6 +5,7 @@
  * the threshold; once nothing is pending, advice that the legacy tree can
  * leave the vault with the command. Advice, never a warning.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import {
   afterEach,
@@ -64,6 +65,7 @@ describe("doctor on the migration cohort", () => {
     const result = runDoctor(
       a.vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -92,6 +94,7 @@ describe("doctor on the migration cohort", () => {
     const result = runDoctor(
       a.vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -120,6 +123,7 @@ describe("doctor on the migration cohort", () => {
       runDoctor(
         a.vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -142,6 +146,7 @@ describe("doctor on the migration cohort", () => {
       runDoctor(
         a.vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,

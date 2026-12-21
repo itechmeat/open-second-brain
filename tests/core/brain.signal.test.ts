@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
@@ -63,6 +64,7 @@ describe("writeSignal — required field validation", () => {
       delete partial[field as string];
       expect(() =>
         writeSignal(tmp, partial as unknown as WriteSignalInput, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
         }),
       ).toThrow(new RegExp(`signal missing field: ${String(field)}`));
@@ -72,6 +74,7 @@ describe("writeSignal — required field validation", () => {
   test("invalid signal value throws", () => {
     expect(() =>
       writeSignal(tmp, baseInput({ signal: "neutral" as unknown as "positive" }), {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(/must be 'positive' or 'negative'/);
@@ -80,7 +83,10 @@ describe("writeSignal — required field validation", () => {
 
 describe("writeSignal + parseSignal roundtrip", () => {
   test("parses every field that was written", () => {
-    const result = writeSignal(tmp, baseInput(), { platformDirsEnv: processDirsEnv() });
+    const result = writeSignal(tmp, baseInput(), {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(result.id).toBe("sig-2026-05-14-no-internal-abbrev");
     const parsed = parseSignal(result.path);
     expect(parsed.kind).toBe("brain-signal");
@@ -101,7 +107,10 @@ describe("writeSignal + parseSignal roundtrip", () => {
 
   test("byte-equal roundtrip: write → parse → write to a fresh slug → identical bytes", () => {
     // Step 1: original write.
-    const first = writeSignal(tmp, baseInput(), { platformDirsEnv: processDirsEnv() });
+    const first = writeSignal(tmp, baseInput(), {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     const firstBytes = readFileSync(first.path, "utf8");
 
     // Step 2: parse what we wrote.
@@ -114,7 +123,7 @@ describe("writeSignal + parseSignal roundtrip", () => {
       baseInput({
         slug: "no-internal-abbrev-roundtrip",
       }),
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const secondBytes = readFileSync(second.path, "utf8");
 
@@ -158,6 +167,7 @@ describe("writeSignal — defaultScope option", () => {
     const input = { ...baseInput({ slug: "default-scope" }) } as Record<string, unknown>;
     delete input["scope"];
     const r = writeSignal(tmp, input as unknown as WriteSignalInput, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       defaultScope: "coding",
     });
@@ -168,6 +178,7 @@ describe("writeSignal — defaultScope option", () => {
 
   test("explicit scope overrides the default", () => {
     const r = writeSignal(tmp, baseInput({ slug: "explicit-wins", scope: "writing" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       defaultScope: "coding",
     });
@@ -181,6 +192,7 @@ describe("writeSignal — defaultScope option", () => {
     const noScope = { ...baseInput({ slug: "no-scope" }) } as Record<string, unknown>;
     delete noScope["scope"];
     const withDefault = writeSignal(tmp, noScope as unknown as WriteSignalInput, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     const text = readFileSync(withDefault.path, "utf8");
@@ -195,7 +207,10 @@ describe("writeSignal — wikilink preservation", () => {
     const input = baseInput({
       source: ["[[Daily/2026.05.14]]", "[[blog-header-draft]]"],
     });
-    const first = writeSignal(tmp, input, { platformDirsEnv: processDirsEnv() });
+    const first = writeSignal(tmp, input, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     const parsed = parseSignal(first.path);
     expect(parsed.source).toEqual(["[[Daily/2026.05.14]]", "[[blog-header-draft]]"]);
 
@@ -207,14 +222,17 @@ describe("writeSignal — wikilink preservation", () => {
         slug: "wiki-roundtrip",
         source: [...parsed.source!],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const reparsed = parseSignal(second.path);
     expect(reparsed.source).toEqual(["[[Daily/2026.05.14]]", "[[blog-header-draft]]"]);
   });
 
   test("file body actually contains the wikilink literally", () => {
-    const result = writeSignal(tmp, baseInput(), { platformDirsEnv: processDirsEnv() });
+    const result = writeSignal(tmp, baseInput(), {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     const bytes = readFileSync(result.path, "utf8");
     expect(bytes).toContain("[[Daily/2026.05.14]]");
     expect(bytes).toContain("[[blog-header-draft]]");
@@ -240,7 +258,7 @@ describe("extractRawSection (via parseSignal)", () => {
         slug: "multi-line-raw",
         raw: multiLine,
       }),
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const parsed = parseSignal(result.path);
     expect(parsed.raw).toBe(multiLine);
@@ -251,7 +269,10 @@ describe("extractRawSection (via parseSignal)", () => {
     // back to `undefined` so the schema shape stays clean.
     const noRawInput = baseInput({ slug: "no-raw" });
     delete (noRawInput as { raw?: string }).raw;
-    const result = writeSignal(tmp, noRawInput, { platformDirsEnv: processDirsEnv() });
+    const result = writeSignal(tmp, noRawInput, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     const parsed = parseSignal(result.path);
     expect(parsed.raw).toBeUndefined();
   });
@@ -259,18 +280,27 @@ describe("extractRawSection (via parseSignal)", () => {
 
 describe("writeSignal — slug collision allocator", () => {
   test("second write with the same slug receives a `-2` suffix", () => {
-    const a = writeSignal(tmp, baseInput(), { platformDirsEnv: processDirsEnv() });
+    const a = writeSignal(tmp, baseInput(), {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(a.id).toBe("sig-2026-05-14-no-internal-abbrev");
 
-    const b = writeSignal(tmp, baseInput(), { platformDirsEnv: processDirsEnv() });
+    const b = writeSignal(tmp, baseInput(), {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(b.id).toBe("sig-2026-05-14-no-internal-abbrev-2");
     expect(b.path).not.toBe(a.path);
   });
 
   test("third write with the same slug receives `-3`", () => {
-    writeSignal(tmp, baseInput(), { platformDirsEnv: processDirsEnv() });
-    writeSignal(tmp, baseInput(), { platformDirsEnv: processDirsEnv() });
-    const c = writeSignal(tmp, baseInput(), { platformDirsEnv: processDirsEnv() });
+    writeSignal(tmp, baseInput(), { policy: testRulePolicy, platformDirsEnv: processDirsEnv() });
+    writeSignal(tmp, baseInput(), { policy: testRulePolicy, platformDirsEnv: processDirsEnv() });
+    const c = writeSignal(tmp, baseInput(), {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(c.id).toBe("sig-2026-05-14-no-internal-abbrev-3");
   });
 });
@@ -292,7 +322,10 @@ describe("writeSignal — a lost race retries instead of dropping the event (#16
   test("a name taken between the probe and the create lands on `-2`", () => {
     plantLostRace(join(tmp, "Brain", "inbox", "sig-2026-05-14-no-internal-abbrev.md"));
 
-    const result = writeSignal(tmp, baseInput(), { platformDirsEnv: processDirsEnv() });
+    const result = writeSignal(tmp, baseInput(), {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
 
     expect(result.id).toBe("sig-2026-05-14-no-internal-abbrev-2");
     expect(existsSync(result.path)).toBe(true);
@@ -304,7 +337,11 @@ describe("writeSignal — a lost race retries instead of dropping the event (#16
 
     let thrown: unknown;
     try {
-      writeSignal(tmp, baseInput(), { platformDirsEnv: processDirsEnv(), maxSlugAttempts: 1 });
+      writeSignal(tmp, baseInput(), {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        maxSlugAttempts: 1,
+      });
     } catch (err) {
       thrown = err;
     }
@@ -324,7 +361,7 @@ describe("writeSignal — sanitisation (§7)", () => {
         principle: "do not put api_key=hunter2 anywhere",
         raw: 'config = {"client_secret": "shhh"}',
       }),
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const round = parseSignal(r.path);
     expect(round.principle).toContain("***REDACTED***");
@@ -347,7 +384,7 @@ describe("writeSignal — sanitisation (§7)", () => {
           slug: "sec-scope",
           scope: "writing token: abcd",
         }),
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       );
     } catch (err) {
       thrown = err;
@@ -365,7 +402,7 @@ describe("writeSignal — sanitisation (§7)", () => {
         slug: "ctrl",
         principle: "be\x07tidy line2",
       }),
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const round = parseSignal(r.path);
     expect(round.principle).not.toContain("\x07");
@@ -376,6 +413,7 @@ describe("writeSignal — sanitisation (§7)", () => {
   test("caps principle at 512 chars", () => {
     const huge = "a".repeat(2000);
     const r = writeSignal(tmp, baseInput({ slug: "big", principle: huge }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     const round = parseSignal(r.path);
@@ -385,6 +423,7 @@ describe("writeSignal — sanitisation (§7)", () => {
   test("rejects when sanitisation strips principle down to empty", () => {
     expect(() =>
       writeSignal(tmp, baseInput({ slug: "empty", principle: "\x00\x01\x07" }), {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(/signal missing field: principle/);
@@ -403,7 +442,7 @@ describe("writeSignal — capture-extension fields (§9/§16)", () => {
         dedup_hash: "deadbeef".repeat(8),
         session_ref: "Daily/2026-05-14.md#turn-7",
       }),
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const raw = readFileSync(r.path, "utf8");
     expect(raw).toMatch(/^source_type: inline$/m);
@@ -415,6 +454,7 @@ describe("writeSignal — capture-extension fields (§9/§16)", () => {
 
   test("adds brain/source/<type> tag when source_type is 'inline'", () => {
     const r = writeSignal(tmp, baseInput({ slug: "inline-tag", source_type: "inline" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     const raw = readFileSync(r.path, "utf8");
@@ -423,6 +463,7 @@ describe("writeSignal — capture-extension fields (§9/§16)", () => {
 
   test("adds brain/source/<type> tag when source_type is 'session'", () => {
     const r = writeSignal(tmp, baseInput({ slug: "session-tag", source_type: "session" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     const raw = readFileSync(r.path, "utf8");
@@ -431,6 +472,7 @@ describe("writeSignal — capture-extension fields (§9/§16)", () => {
 
   test("omits brain/source/* tag when source_type is 'live' (default)", () => {
     const r = writeSignal(tmp, baseInput({ slug: "live-default" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     const raw = readFileSync(r.path, "utf8");
@@ -446,7 +488,7 @@ describe("writeSignal — capture-extension fields (§9/§16)", () => {
         dedup_hash: "abc123",
         session_ref: "claude.jsonl#abc",
       }),
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const parsed = parseSignal(r.path);
     expect(parsed.source_type).toBe("session");
@@ -456,6 +498,7 @@ describe("writeSignal — capture-extension fields (§9/§16)", () => {
 
   test("parseSignal returns undefined for capture-extension fields when absent (legacy file)", () => {
     const r = writeSignal(tmp, baseInput({ slug: "no-ext-fields" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     const parsed = parseSignal(r.path);
@@ -472,7 +515,7 @@ describe("writeSignal — capture-extension fields (§9/§16)", () => {
           slug: "bad-source-type",
           source_type: "bogus" as unknown as "live",
         }),
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       ),
     ).toThrow(/source_type/);
   });
@@ -483,6 +526,7 @@ describe("writeSignal — capture-extension fields (§9/§16)", () => {
 describe("writeSignal — tag syntax (t_11ee559f)", () => {
   test("a spaced topic yields the slugified tag; the topic field stays as typed", () => {
     const r = writeSignal(tmp, baseInput({ topic: "foo bar", slug: "spaced-topic" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     const parsed = parseSignal(r.path);
@@ -497,6 +541,7 @@ describe("writeSignal — tag syntax (t_11ee559f)", () => {
     let thrown: unknown;
     try {
       writeSignal(tmp, baseInput({ topic: "42", slug: "numeric-topic" }), {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
       });
     } catch (err) {
@@ -510,6 +555,7 @@ describe("writeSignal — tag syntax (t_11ee559f)", () => {
     let thrown: unknown;
     try {
       writeSignal(tmp, baseInput({ extraTags: ["not a tag"] }), {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
       });
     } catch (err) {
@@ -524,12 +570,16 @@ describe("writeSignal — tag syntax (t_11ee559f)", () => {
 
   test("a scope segment is rejected unrewritten, naming the field", () => {
     expect(() =>
-      writeSignal(tmp, baseInput({ scope: "two words" }), { platformDirsEnv: processDirsEnv() }),
+      writeSignal(tmp, baseInput({ scope: "two words" }), {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+      }),
     ).toThrow(TagSyntaxError);
   });
 
   test("a comma-separated scope composes one tag per segment; the field stays verbatim", () => {
     const r = writeSignal(tmp, baseInput({ scope: "alpha, beta" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     expect(parseSignal(r.path).scope).toBe("alpha, beta");
@@ -542,6 +592,7 @@ describe("writeSignal — tag syntax (t_11ee559f)", () => {
     let thrown: unknown;
     try {
       writeSignal(tmp, baseInput({ scope: "alpha,two words" }), {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
       });
     } catch (err) {
@@ -553,7 +604,10 @@ describe("writeSignal — tag syntax (t_11ee559f)", () => {
   });
 
   test("clean inputs keep the incumbent tags line byte-for-byte", () => {
-    const r = writeSignal(tmp, baseInput(), { platformDirsEnv: processDirsEnv() });
+    const r = writeSignal(tmp, baseInput(), {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     const raw = readFileSync(r.path, "utf8");
     expect(raw).toContain(
       "tags: [brain, brain/signal, brain/topic/no-internal-abbrev, brain/scope/writing]",

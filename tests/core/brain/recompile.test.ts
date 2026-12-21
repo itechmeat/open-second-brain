@@ -12,6 +12,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * touched.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -79,7 +80,7 @@ describe("planRecompile", () => {
       '---\nsource_paths: ["gone.md"]\nsource_hashes: ["deadbeef"]\n---\nbody',
       "utf8",
     );
-    const plan = planRecompile(vault, { configPath: defaultConfigPath() });
+    const plan = planRecompile(vault, { policy: testRulePolicy, configPath: defaultConfigPath() });
     const byKind = new Map(plan.entries.map((entry) => [entry.kind, entry]));
     expect(byKind.get("rederive-handoff")?.page).toBe(page);
     expect(byKind.get("cleanup")?.page).toBe(orphan);
@@ -98,7 +99,7 @@ describe("planRecompile", () => {
       "utf8",
     );
     writeFileSync(source, "v2", "utf8");
-    const plan = planRecompile(vault, { configPath: defaultConfigPath() });
+    const plan = planRecompile(vault, { policy: testRulePolicy, configPath: defaultConfigPath() });
     expect(plan.entries[0]?.kind).toBe("manual");
   });
 });
@@ -107,8 +108,9 @@ describe("executeRecompile", () => {
   test("dry-run previews and writes nothing", async () => {
     const { page } = seedStaleHandoff();
     const before = readFileSync(page, "utf8");
-    const plan = planRecompile(vault, { configPath: defaultConfigPath() });
+    const plan = planRecompile(vault, { policy: testRulePolicy, configPath: defaultConfigPath() });
     const result = await executeRecompile(vault, plan, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       dryRun: true,
       agent: "tester",
       now: NOW,
@@ -124,8 +126,11 @@ describe("executeRecompile", () => {
     const stale =
       "---\ngenerated_at: 2026-06-09T12:00:00Z\n---\n## Confirmed (1)\n- retired marker\n";
     writeFileSync(digest, stale, "utf8");
-    expect(planRecompile(vault, { configPath: defaultConfigPath() }).entries).toEqual([]);
+    expect(
+      planRecompile(vault, { policy: testRulePolicy, configPath: defaultConfigPath() }).entries,
+    ).toEqual([]);
     const plan = planRecompile(vault, {
+      policy: testRulePolicy,
       now: NOW,
       includeActiveDigest: true,
       configPath: defaultConfigPath(),
@@ -136,6 +141,7 @@ describe("executeRecompile", () => {
       reason: "the active preference digest differs from current memory state",
     });
     await executeRecompile(vault, plan, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       dryRun: true,
       agent: "tester",
       now: NOW,
@@ -144,6 +150,7 @@ describe("executeRecompile", () => {
     expect(readFileSync(digest, "utf8")).toBe(stale);
 
     const result = await executeRecompile(vault, plan, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       agent: "tester",
       now: NOW,
       configPath: defaultConfigPath(),
@@ -154,8 +161,12 @@ describe("executeRecompile", () => {
     expect(fresh).toContain("## Confirmed (0)");
     expect(fresh).not.toContain("retired marker");
     expect(
-      planRecompile(vault, { now: NOW, includeActiveDigest: true, configPath: defaultConfigPath() })
-        .entries,
+      planRecompile(vault, {
+        policy: testRulePolicy,
+        now: NOW,
+        includeActiveDigest: true,
+        configPath: defaultConfigPath(),
+      }).entries,
     ).toEqual([]);
     expect(readFileSync(digest, "utf8")).toBe(fresh);
   });
@@ -171,12 +182,14 @@ describe("executeRecompile", () => {
       reason: "migration",
     });
     const plan = planRecompile(vault, {
+      policy: testRulePolicy,
       now: NOW,
       includeActiveDigest: true,
       configPath: defaultConfigPath(),
     });
     expect(plan.entries.map((entry) => entry.kind)).toEqual(["rederive-active"]);
     await executeRecompile(vault, plan, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       dryRun: true,
       now: NOW,
       agent: "tester",
@@ -184,6 +197,7 @@ describe("executeRecompile", () => {
     });
     await expect(
       executeRecompile(vault, plan, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
         now: NOW,
         agent: "tester",
         configPath: defaultConfigPath(),
@@ -194,8 +208,9 @@ describe("executeRecompile", () => {
 
   test("re-derives a stale handoff note in place and makes it fresh again", async () => {
     const { page } = seedStaleHandoff();
-    const plan = planRecompile(vault, { configPath: defaultConfigPath() });
+    const plan = planRecompile(vault, { policy: testRulePolicy, configPath: defaultConfigPath() });
     const result = await executeRecompile(vault, plan, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       agent: "tester",
       now: NOW,
       configPath: defaultConfigPath(),
@@ -212,8 +227,9 @@ describe("executeRecompile", () => {
       '---\nsource_paths: ["gone.md"]\nsource_hashes: ["deadbeef"]\n---\nbody',
       "utf8",
     );
-    const plan = planRecompile(vault, { configPath: defaultConfigPath() });
+    const plan = planRecompile(vault, { policy: testRulePolicy, configPath: defaultConfigPath() });
     const result = await executeRecompile(vault, plan, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       agent: "tester",
       now: NOW,
       configPath: defaultConfigPath(),

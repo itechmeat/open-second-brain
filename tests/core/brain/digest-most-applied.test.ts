@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * same `_brain.yaml:active.most_applied_*` knobs.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -73,6 +74,7 @@ describe("digest most_applied block — defaults", () => {
     const result = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "json",
         now: new Date("2026-05-20T12:00:00Z"),
@@ -92,6 +94,7 @@ describe("digest most_applied block — defaults", () => {
     const result = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "markdown",
         now: new Date("2026-05-20T12:00:00Z"),
@@ -109,6 +112,7 @@ describe("digest most_applied block — defaults", () => {
     const result = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "json",
         now: new Date("2026-05-20T12:00:00Z"),
@@ -128,6 +132,7 @@ describe("digest most_applied block — defaults", () => {
     const result = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "markdown",
         now: new Date("2026-05-20T12:00:00Z"),
@@ -152,6 +157,7 @@ describe("digest most_applied block — custom config", () => {
     const result = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "json",
         now: new Date("2026-05-20T12:00:00Z"),
@@ -176,6 +182,7 @@ describe("digest most_applied block — custom config", () => {
     const result = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "markdown",
         now: new Date("2026-05-20T12:00:00Z"),
@@ -201,6 +208,7 @@ describe("digest most_applied block — custom config", () => {
       renderDigest(
         vault,
         {
+          policy: testRulePolicy,
           storePagesIn,
           format: "json",
           now: new Date("2026-05-20T12:00:00Z"),

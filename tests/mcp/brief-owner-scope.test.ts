@@ -22,6 +22,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * position a reader below local reach is already in.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -125,7 +126,11 @@ function makePref(slug: string, owner?: string): void {
       confidence_value: 0.8,
       ...(owner !== undefined ? { owner } : {}),
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -428,8 +433,10 @@ describe("brain_brief view=digest answers the same caller as the digest resource
   }
 
   function digestResource(agentName: string): string {
-    return readResource({ vault, agentName, reach: TRANSPORT_REACH.local }, "o2b://digest/latest")
-      .text;
+    return readResource(
+      { policy: testRulePolicy, vault, agentName, reach: TRANSPORT_REACH.local },
+      "o2b://digest/latest",
+    ).text;
   }
 
   test("at local reach under fail the tool's sections are the resource's", async () => {
@@ -502,7 +509,11 @@ describe("brain_brief view=digest answers the same caller as the digest resource
     // With no resolved identity nothing is narrowed, so the tool's render is
     // the renderer's own - the pre-gate output, byte for byte.
     expect(toolMarkdown).toBe(
-      renderDigest(vault, { storePagesIn, until: new Date(until) }, defaultConfigPath()).content,
+      renderDigest(
+        vault,
+        { policy: testRulePolicy, storePagesIn, until: new Date(until) },
+        defaultConfigPath(),
+      ).content,
     );
   });
 });
@@ -551,7 +562,11 @@ describe("the brain_brief report snapshots follow the caller's scope", () => {
           evidenced_by: [`[[sig-${slug}]]`],
           ...(owner !== undefined ? { owner } : {}),
         },
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
     }
     return until;

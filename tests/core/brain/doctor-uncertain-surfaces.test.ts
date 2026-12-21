@@ -14,6 +14,7 @@
  * deleting it - which requires something to name it first.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -61,6 +62,7 @@ function codes(): string[] {
     runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -79,6 +81,7 @@ describe("runDoctor — the vault identity marker", () => {
       runDoctor(
         vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -108,6 +111,7 @@ describe("runDoctor — the vault identity marker", () => {
       runDoctor(
         vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -126,6 +130,7 @@ describe("runDoctor — the vault identity marker", () => {
       runDoctor(
         vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -150,6 +155,7 @@ describe("runDoctor — writer locks left on disk", () => {
         runDoctor(
           vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -185,6 +191,7 @@ describe("runDoctor — writer locks left on disk", () => {
         runDoctor(
           vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -212,6 +219,7 @@ describe("runDoctor — writer locks left on disk", () => {
       runDoctor(
         vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,

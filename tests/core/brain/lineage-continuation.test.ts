@@ -13,6 +13,7 @@
  * never reaches a recorded field.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { execFileSync } from "node:child_process";
@@ -660,6 +661,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "g-1", cwd: repo, prompt: "hi" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -678,6 +680,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "g-2", cwd: repo, prompt: "hi" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -696,6 +699,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
       vault,
       { hook_event_name: "PostCompact", session_id: "g-old", cwd: repo },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -708,6 +712,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "g-mid", cwd: repo, prompt: "go" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -722,6 +727,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
       vault,
       { hook_event_name: "PostCompact", session_id: "g-mid", cwd: repo },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -735,6 +741,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "g-next", cwd: repo, prompt: "go" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -755,6 +762,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
     // collapsed into a parallel await.
     const capture = (payload: Record<string, unknown>, atMs: number): Promise<unknown> =>
       captureSessionLifecycleEvent(vault, payload, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -776,6 +784,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "c-new", cwd: repo, prompt: "go" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -802,6 +811,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
         vault,
         { hook_event_name: "UserPromptSubmit", session_id: "d-1", cwd: repo, prompt: "hi" },
         {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           configPath: defaultConfigPath(),
@@ -827,6 +837,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "d-2", cwd: repo, prompt: "hi" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),

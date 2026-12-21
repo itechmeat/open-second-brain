@@ -13,6 +13,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * their real entry points. The default view folder's name comes from
  * `VIEW_DEFAULT_DIR`, never a literal.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { NOTE_REFRESH_OPERATIONS } from "../../../src/core/search/post-write-refresh.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -300,6 +301,7 @@ function refused(fn: () => unknown): string {
 
 function created(path: string): boolean {
   return createNote(vault, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     path,
     content: "x\n",
@@ -320,6 +322,7 @@ describe("the note tools refuse the family's names inside the view folder", () =
     ]) {
       expect(() =>
         createNote(vault, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           path,
           content: "x\n",
@@ -329,6 +332,7 @@ describe("the note tools refuse the family's names inside the view folder", () =
       expect(
         refused(() =>
           createNote(vault, {
+            policy: testRulePolicy,
             platformDirsEnv: processDirsEnv(),
             path,
             content: "x\n",
@@ -339,6 +343,7 @@ describe("the note tools refuse the family's names inside the view folder", () =
       expect(
         refused(() =>
           applyWriteBatch(vault, [{ kind: "create_note", path, content: "x\n" }], {
+            policy: testRulePolicy,
             platformDirsEnv: processDirsEnv(),
             configPath: defaultConfigPath(),
           }),
@@ -350,6 +355,7 @@ describe("the note tools refuse the family's names inside the view folder", () =
     expect(
       refused(() =>
         applyWriteBatch(vault, [{ kind: "update_note", path: "board.md", body: "y\n" }], {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           configPath: defaultConfigPath(),
         }),
@@ -396,6 +402,7 @@ describe("the note tools refuse the family's names inside the view folder", () =
     expect(
       refused(() =>
         createNote(vault, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           path: "board (conflicted copy 2026-11-27).md",
           configPath: defaultConfigPath(),
@@ -409,6 +416,7 @@ describe("the note tools refuse the family's names inside the view folder", () =
     // board.base is refused before the guard: the note tools write `.md` notes only.
     expect(() =>
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: `${VIEW_DEFAULT_DIR}/board.base`,
         configPath: defaultConfigPath(),
@@ -419,6 +427,7 @@ describe("the note tools refuse the family's names inside the view folder", () =
       expect(
         refused(() =>
           createNote(vault, {
+            policy: testRulePolicy,
             platformDirsEnv: processDirsEnv(),
             path,
             content: "x\n",
@@ -429,6 +438,7 @@ describe("the note tools refuse the family's names inside the view folder", () =
       expect(
         refused(() =>
           applyWriteBatch(vault, [{ kind: "create_note", path, content: "x\n" }], {
+            policy: testRulePolicy,
             platformDirsEnv: processDirsEnv(),
             configPath: defaultConfigPath(),
           }),

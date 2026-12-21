@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * record is still left out until the blob arrives, and the migration's
  * refusals still see it.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import {
   afterEach,
@@ -603,7 +604,7 @@ describe("capture", () => {
     expect(
       buildCaptureBoundary(
         env.vault,
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       ).sessionDecision("any-1"),
     ).toBe("capture");
@@ -611,7 +612,7 @@ describe("capture", () => {
     expect(
       buildCaptureBoundary(
         env.vault,
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       ).sessionDecision("any-1"),
     ).toBe("ignore");
@@ -619,7 +620,7 @@ describe("capture", () => {
     expect(
       buildCaptureBoundary(
         env.vault,
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       ).sessionDecision("any-1"),
     ).toBe("capture");

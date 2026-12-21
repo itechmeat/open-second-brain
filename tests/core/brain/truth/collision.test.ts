@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * dedup, not through an operator-invoked diff.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -195,6 +196,7 @@ describe("scanTriggers push-mode wiring", () => {
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -218,6 +220,7 @@ describe("scanTriggers push-mode wiring", () => {
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -245,6 +248,7 @@ describe("scanTriggers push-mode wiring", () => {
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,

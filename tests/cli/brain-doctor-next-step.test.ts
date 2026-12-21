@@ -17,6 +17,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * be chrome, not a next step.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -80,7 +81,11 @@ function seedRegisteredIssues(): void {
       status: "unconfirmed",
       evidenced_by: ["[[sig-does-not-exist]]"],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -102,7 +107,11 @@ function seedUnregisteredIssue(): void {
       status: "unconfirmed",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   const path = join(vault, "Brain", "preferences", "pref-mismatch.md");
   writeFileSync(

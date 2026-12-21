@@ -12,6 +12,7 @@ import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
  *     `enforce` only on zero regret over a week of shadow evidence.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -88,6 +89,7 @@ function commit(items: unknown[], now: Date, opts: { dedup?: Map<string, DedupIn
     SESSION,
     { items },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -155,6 +157,7 @@ describe("report", () => {
       vault,
       SESSION,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         now: new Date(at),

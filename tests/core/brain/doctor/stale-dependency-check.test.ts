@@ -9,6 +9,7 @@
  * as a store with nothing wrong with it.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
@@ -89,7 +90,11 @@ function seedPreference(slug: string, createdAt: string, cites: ReadonlyArray<st
       status: "confirmed",
       evidenced_by: cites.map((target) => `[[${target}]]`),
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -417,6 +422,7 @@ describe("staleDependencyCheck inside the doctor pass", () => {
     const result = runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -442,6 +448,7 @@ describe("staleDependencyCheck inside the doctor pass", () => {
     const result = runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -464,6 +471,7 @@ describe("staleDependencyCheck inside the doctor pass", () => {
     const found = runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -492,6 +500,7 @@ describe("staleDependencyCheck inside the doctor pass", () => {
     const result = runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,

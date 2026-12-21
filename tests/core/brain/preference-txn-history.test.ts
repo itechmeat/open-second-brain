@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * nothing; callers that omit the option create no sidecar (back-compat).
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -53,7 +54,11 @@ describe("writePreferenceTxn edit-history", () => {
       vault,
       baseInput(),
       [],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
       history,
     );
     const entries = readEditHistory(vault, "test-rule");
@@ -71,14 +76,23 @@ describe("writePreferenceTxn edit-history", () => {
       vault,
       baseInput(),
       [],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
       history,
     );
     writePreferenceTxn(
       vault,
       baseInput({ principle: "always write tests first in code" }),
       [],
-      { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        overwrite: true,
+        configPath: defaultConfigPath(),
+      },
       history,
     );
     const entries = readEditHistory(vault, "test-rule");
@@ -94,7 +108,11 @@ describe("writePreferenceTxn edit-history", () => {
       vault,
       baseInput(),
       [],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
       history,
     );
     const before = readEditHistory(vault, "test-rule").length;
@@ -102,7 +120,12 @@ describe("writePreferenceTxn edit-history", () => {
       vault,
       baseInput(),
       [],
-      { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        overwrite: true,
+        configPath: defaultConfigPath(),
+      },
       history,
     );
     expect(readEditHistory(vault, "test-rule").length).toBe(before);
@@ -110,6 +133,7 @@ describe("writePreferenceTxn edit-history", () => {
 
   test("omitting the history option creates no sidecar", () => {
     writePreferenceTxn(vault, baseInput(), [], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });

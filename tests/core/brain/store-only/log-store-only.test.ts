@@ -6,6 +6,7 @@
  * legacy day files plus the dual write; the log reader facade returns the
  * event either way.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -347,6 +348,7 @@ describe("doctor on a machine whose fail-open writes did not land", () => {
     const report = runDoctor(
       env.vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,

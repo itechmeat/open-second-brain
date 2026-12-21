@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * status or confidence, which every machine reads from `shared`; it does
  * move a preference that is itself private.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
@@ -72,12 +73,14 @@ describe("private evidence in a dream pass on a switched machine", () => {
     env = makeStoreEnv("o2b-dream-private-ev-", { dualWrite: false });
     switchDevice(env.storeRoot);
     writePreference(env.vault, prefInput("tabs"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       authority: "agent",
       configPath: defaultConfigPath(),
     });
     // A twin with no evidence at all: what the shared fields must read like.
     writePreference(env.vault, prefInput("twin"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       authority: "agent",
       configPath: defaultConfigPath(),
@@ -109,6 +112,7 @@ describe("private evidence in a dream pass on a switched machine", () => {
     env = makeStoreEnv("o2b-dream-private-ev-shared-", { dualWrite: false });
     switchDevice(env.storeRoot);
     writePreference(env.vault, prefInput("tabs"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       authority: "agent",
       configPath: defaultConfigPath(),
@@ -136,6 +140,7 @@ describe("private evidence in a dream pass on a switched machine", () => {
     env = makeStoreEnv("o2b-dream-private-ev-settle-", { dualWrite: false });
     switchDevice(env.storeRoot);
     writePreference(env.vault, prefInput("tabs"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       authority: "agent",
       configPath: defaultConfigPath(),
@@ -172,6 +177,7 @@ describe("private evidence in a dream pass on a switched machine", () => {
     switchDevice(env.storeRoot);
     withOperationPrivacy(true, () =>
       writePreference(env!.vault, prefInput("hush"), {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         authority: "agent",
         configPath: defaultConfigPath(),
@@ -194,12 +200,22 @@ describe("a merge on a switched machine", () => {
     writePreference(
       env.vault,
       { ...prefInput("keep"), topic: "shared-topic", status: "confirmed" },
-      { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        authority: "agent",
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       env.vault,
       { ...prefInput("drop"), topic: "shared-topic", status: "confirmed" },
-      { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        authority: "agent",
+        configPath: defaultConfigPath(),
+      },
     );
     appendApplyEvidence(
       env.vault,
@@ -213,6 +229,7 @@ describe("a merge on a switched machine", () => {
     );
     privateEvidence(env, "drop");
     mergePreferences(env.vault, "pref-keep", "pref-drop", {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       bypassEntityGuard: true,
       configPath: defaultConfigPath(),
@@ -239,7 +256,12 @@ describe("a merge retried after its copies partly landed", () => {
       writePreference(
         env.vault,
         { ...prefInput(slug), topic: "shared-topic", status: "confirmed" },
-        { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          authority: "agent",
+          configPath: defaultConfigPath(),
+        },
       );
     }
     appendApplyEvidence(
@@ -270,6 +292,7 @@ describe("a merge retried after its copies partly landed", () => {
       },
     });
     const plan = mergePreferences(env.vault, "pref-keep", "pref-drop", {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       bypassEntityGuard: true,
       configPath: defaultConfigPath(),
@@ -290,13 +313,23 @@ describe("a merge into a private keep", () => {
       writePreference(
         env!.vault,
         { ...prefInput("keep"), topic: "shared-topic", status: "confirmed" },
-        { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          authority: "agent",
+          configPath: defaultConfigPath(),
+        },
       ),
     );
     writePreference(
       env.vault,
       { ...prefInput("drop"), topic: "shared-topic", status: "confirmed" },
-      { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        authority: "agent",
+        configPath: defaultConfigPath(),
+      },
     );
     appendApplyEvidence(
       env.vault,
@@ -310,6 +343,7 @@ describe("a merge into a private keep", () => {
     );
     privateEvidence(env, "drop");
     const plan = mergePreferences(env.vault, "pref-keep", "pref-drop", {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       bypassEntityGuard: true,
       configPath: defaultConfigPath(),

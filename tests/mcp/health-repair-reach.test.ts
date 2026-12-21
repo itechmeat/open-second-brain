@@ -13,6 +13,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * an identical pair is not an empty surface.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -67,7 +68,7 @@ function signal(vault: string, slug: string, sign: "positive" | "negative"): str
       date: "2026-05-01",
       slug,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   ).id;
 }
 
@@ -89,7 +90,11 @@ function confirmed(
       status: BRAIN_PREFERENCE_STATUS.confirmed,
       evidenced_by: evidence.map((id) => `[[${id}]]`),
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 

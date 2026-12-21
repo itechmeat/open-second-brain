@@ -12,6 +12,7 @@
  * local control proves the withheld records are there to plan over.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -74,7 +75,7 @@ function seedCluster(vault: string, topic: string): ReadonlyArray<string> {
         date: at.slice(0, 10),
         slug: topic,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     ).path;
   });
 }

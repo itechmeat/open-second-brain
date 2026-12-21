@@ -4,6 +4,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * discover-files + parse-entries so one JSON export maps to many preferences.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -115,6 +116,7 @@ describe("importClaudeMemory through the mem0 backend (end-to-end)", () => {
       "utf8",
     );
     const res = importClaudeMemory({
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       vault,
       memoryDir: memDir,
@@ -136,6 +138,7 @@ describe("importClaudeMemory through the mem0 backend (end-to-end)", () => {
       "utf8",
     );
     const res = importClaudeMemory({
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       vault,
       memoryDir: memFile,

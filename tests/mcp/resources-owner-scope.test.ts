@@ -23,6 +23,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * prevent.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { beforeEach, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -101,7 +102,11 @@ function makePref(slug: string, owner?: string, topic?: string): void {
       confirmed_at: "2026-05-02T00:00:00Z",
       ...(owner !== undefined ? { owner } : {}),
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -123,7 +128,7 @@ function actionsSection(digest: string): string {
 
 /** Read one resource AS `agentName`, folding a refusal into the answer. */
 function read(uri: string, agentName: string = OWNER_B): string {
-  const ctx: ResourceContext = { vault, agentName };
+  const ctx: ResourceContext = { policy: testRulePolicy, vault, agentName };
   try {
     return readResource(ctx, uri).text;
   } catch (err) {
@@ -242,7 +247,11 @@ test("o2b://digest/latest: the actions section carries the ownership rule too", 
       status: BRAIN_PREFERENCE_STATUS.unconfirmed,
       evidenced_by: ["[[sig-digest-window-active]]"],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   writePreference(
     vault,
@@ -262,7 +271,11 @@ test("o2b://digest/latest: the actions section carries the ownership rule too", 
       confidence_value: 0.8,
       owner: OWNER_A,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 
   setGate(GATE_MODE.off);

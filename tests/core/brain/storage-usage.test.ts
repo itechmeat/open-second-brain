@@ -20,6 +20,7 @@
  *      never follows symlinks out of the vault.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -365,6 +366,7 @@ describe("the configured store location", () => {
     const out: DoctorFindings = { issues: [], uncertain: [] };
     storageCapacityCheck.run(
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
         protectToOwner: restrictToOwner,

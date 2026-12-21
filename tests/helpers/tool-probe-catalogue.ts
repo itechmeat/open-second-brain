@@ -22,6 +22,7 @@
  * file's suite twice.
  */
 
+import { testRulePolicy } from "./rule-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { runHygieneScan } from "../../src/core/upkeep/hygiene/scan.ts";
 import { scanTriggers } from "../../src/core/commitments/triggers/scan.ts";
@@ -354,6 +355,7 @@ export function triggerQueueArgs(
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,

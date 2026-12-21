@@ -25,6 +25,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * HOME, state base, vault and store root under one named parent, removed
  * in teardown.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -144,7 +145,11 @@ function seedPreference(slug: string, extra: Record<string, unknown> = {}): void
       confidence: "high",
       ...extra,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -217,7 +222,7 @@ const CASES: Record<string, Case> = {
           raw: TEXT[trigger],
           idempotency_key: nextKey(),
         },
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       );
     },
   },
@@ -237,7 +242,7 @@ const CASES: Record<string, Case> = {
           slug: "plain-topic",
           idempotency_key: nextKey(),
         },
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       );
     },
   },
@@ -258,7 +263,7 @@ const CASES: Record<string, Case> = {
           source: [trigger === "link" ? "[[Notes/secret]]" : "[[Notes/open]]"],
           idempotency_key: nextKey(),
         },
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       );
     },
   },
@@ -281,7 +286,12 @@ const CASES: Record<string, Case> = {
           idempotency_key: nextKey(),
           ...(trigger === "target" ? { visibility: ["private"] } : {}),
         },
-        { platformDirsEnv: processDirsEnv(), authority: "human", configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          authority: "human",
+          configPath: defaultConfigPath(),
+        },
       );
     },
   },
@@ -304,7 +314,11 @@ const CASES: Record<string, Case> = {
           owner: identity(trigger),
           idempotency_key: nextKey(),
         },
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
     },
   },
@@ -326,7 +340,11 @@ const CASES: Record<string, Case> = {
           confidence: "high",
           idempotency_key: nextKey(),
         },
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
     },
   },
@@ -401,6 +419,7 @@ const CASES: Record<string, Case> = {
           },
         ],
         {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           requestId: nextKey(),
           configPath: defaultConfigPath(),
@@ -427,6 +446,7 @@ const CASES: Record<string, Case> = {
           },
         ],
         {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           requestId: nextKey(),
           configPath: defaultConfigPath(),
@@ -456,7 +476,11 @@ const CASES: Record<string, Case> = {
           idempotency_key: nextKey(),
           ...(trigger === "target" ? { visibility: ["private"] } : {}),
         },
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
     },
   },
@@ -480,6 +504,7 @@ const CASES: Record<string, Case> = {
           },
         ],
         {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           requestId: nextKey(),
           configPath: defaultConfigPath(),
@@ -494,6 +519,7 @@ const CASES: Record<string, Case> = {
     seed: () => watchOwnerWrites(),
     run: (trigger) => {
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Notes/owned.md",
         frontmatter: {
@@ -515,6 +541,7 @@ const CASES: Record<string, Case> = {
       }),
     run: () => {
       setPinned(vault, "pref-rule", true, {
+        policy: testRulePolicy,
         agent: identity("open"),
         configPath: defaultConfigPath(),
       });
@@ -596,6 +623,7 @@ describe("a malformed batch is refused by index before any privacy judge", () =>
           let thrown: unknown;
           try {
             applyWriteBatch(vault, operations as never, {
+              policy: testRulePolicy,
               platformDirsEnv: processDirsEnv(),
               requestId: nextKey(),
               configPath: defaultConfigPath(),
@@ -676,7 +704,11 @@ const FIELD_CASES: Record<string, FieldCase> = {
       raw: "a plain line",
       idempotency_key: nextKey(),
     }),
-    run: (input) => writeSignal(vault, input as never, { platformDirsEnv: processDirsEnv() }),
+    run: (input) =>
+      writeSignal(vault, input as never, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+      }),
     opaque: new Set(["created_at", "date", "slug", "idempotency_key"]),
     refuses: new Set(["signal", "date", "slug", "scope"]),
   },
@@ -697,6 +729,7 @@ const FIELD_CASES: Record<string, FieldCase> = {
     }),
     run: (input) =>
       writePreference(vault, input as never, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       }),
@@ -735,6 +768,7 @@ const FIELD_CASES: Record<string, FieldCase> = {
     input: () => ({ prefId: "pref-rule", agent: "@claude-devbox-agent" }),
     run: (input) =>
       setPinned(vault, input["prefId"] as string, true, {
+        policy: testRulePolicy,
         agent: input["agent"] as string,
         configPath: defaultConfigPath(),
       }),
@@ -775,6 +809,7 @@ const FIELD_CASES: Record<string, FieldCase> = {
     }),
     run: (input) =>
       applyWriteBatch(vault, input["operations"] as never, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         requestId: input["requestId"] as string,
         configPath: defaultConfigPath(),
@@ -847,6 +882,7 @@ describe("the host environment is a local setting, never judged as content", () 
     neverHeld(storeRoot);
     const added = recordsOf(() =>
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Notes/owned.md",
         frontmatter: { owner: "agent-cross-owner" },
@@ -865,6 +901,7 @@ describe("the host environment is a local setting, never judged as content", () 
         vault,
         [{ kind: "append_log_line", input: { text: TEXT.open, agent: identity("open") } }],
         {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           requestId: nextKey(),
           configPath: defaultConfigPath(),

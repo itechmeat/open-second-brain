@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
@@ -22,6 +23,7 @@ describe("UPDATE preserves accumulated evidence", () => {
       "utf8",
     );
     importClaudeMemory({
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       vault,
       memoryDir: mem,
@@ -48,6 +50,7 @@ describe("UPDATE preserves accumulated evidence", () => {
       "utf8",
     );
     importClaudeMemory({
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       vault,
       memoryDir: mem,

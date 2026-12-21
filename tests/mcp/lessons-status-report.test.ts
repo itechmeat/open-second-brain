@@ -12,6 +12,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * add one silently either.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -73,7 +74,11 @@ function seedPreference(slug: string, principle: string = PRINCIPLE): void {
       last_evidence_at: "2026-05-10T00:00:00Z",
       confidence: "high",
     } as Parameters<typeof writePreference>[1],
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 

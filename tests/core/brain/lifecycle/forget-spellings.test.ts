@@ -13,6 +13,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * and leave the legacy tree byte for byte as it was; the last guard at the
  * write refuses a legacy-tree write on a switched machine whatever led to it.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import {
@@ -108,8 +109,14 @@ interface Fixture {
 function fixture(layout: Layout): Fixture {
   const e = makeStoreEnv(`o2b-forget-spell-${layout}-`, { dualWrite: true });
   env = e;
-  const a = writeSignal(e.vault, signalInput("spelled"), { platformDirsEnv: processDirsEnv() });
-  const b = writeSignal(e.vault, signalInput("successor"), { platformDirsEnv: processDirsEnv() });
+  const a = writeSignal(e.vault, signalInput("spelled"), {
+    policy: testRulePolicy,
+    platformDirsEnv: processDirsEnv(),
+  });
+  const b = writeSignal(e.vault, signalInput("successor"), {
+    policy: testRulePolicy,
+    platformDirsEnv: processDirsEnv(),
+  });
   switchDevice(e.storeRoot);
   delete process.env[STORE_DUAL_WRITE_ENV];
   if (layout === "tree") {
@@ -182,6 +189,7 @@ const VERBS: ReadonlyArray<{
     name: "tombstone",
     run: (f, ref) =>
       void tombstone({
+        policy: testRulePolicy,
         host: LIFECYCLE_HOST,
         vault: f.env.vault,
         path: ref,
@@ -195,6 +203,7 @@ const VERBS: ReadonlyArray<{
     name: "supersede",
     run: (f, ref) =>
       void supersede({
+        policy: testRulePolicy,
         host: LIFECYCLE_HOST,
         vault: f.env.vault,
         predecessor: ref,
@@ -219,6 +228,7 @@ const VERBS: ReadonlyArray<{
     name: "correct --apply",
     run: (f, ref) =>
       void correct({
+        policy: testRulePolicy,
         host: CORRECTION_HOST,
         vault: f.env.vault,
         target: ref,
@@ -241,7 +251,10 @@ const VERBS: ReadonlyArray<{
     name: "expire",
     byId: true,
     run: (f, ref) =>
-      void setExpiration(f.env.vault, ref, "2026-12-01", { configPath: defaultConfigPath() }),
+      void setExpiration(f.env.vault, ref, "2026-12-01", {
+        policy: testRulePolicy,
+        configPath: defaultConfigPath(),
+      }),
     applied: (f) => frontmatter(f, f.id)?.["expiration_date"] === "2026-12-01",
   },
 ];
@@ -285,6 +298,7 @@ describe("Unicode normal forms", () => {
       const frozen = layout === "tree" ? readFileSync(page, "utf8") : null;
       const nfd = `Brain/dead-ends/${"café".normalize("NFD")}.md`;
       tombstone({
+        policy: testRulePolicy,
         host: LIFECYCLE_HOST,
         vault: e.vault,
         path: nfd,
@@ -344,6 +358,7 @@ describe("reach is applied before the record is read", () => {
       for (const ref of [f.id, `Brain/inbox/${f.id}.md`, `store:${f.id}`]) {
         expect(() =>
           tombstone({
+            policy: testRulePolicy,
             host: LIFECYCLE_HOST,
             vault: f.env.vault,
             path: ref,

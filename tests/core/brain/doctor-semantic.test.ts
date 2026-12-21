@@ -7,6 +7,7 @@
  * doctor stays non-mutating.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -54,7 +55,7 @@ function sig(slug: string, sign: BrainSignalSign, principle: string): string {
       date: "2026-05-01",
       slug,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   ).id;
 }
 
@@ -76,7 +77,12 @@ function confirmedPref(
       status: BRAIN_PREFERENCE_STATUS.confirmed,
       evidenced_by,
     },
-    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      overwrite: true,
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -94,6 +100,7 @@ describe("runDoctor semantic health", () => {
     const result = runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -119,6 +126,7 @@ describe("runDoctor semantic health", () => {
     const result = runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -141,6 +149,7 @@ describe("runDoctor semantic health", () => {
       runDoctor(
         vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -156,6 +165,7 @@ describe("runDoctor semantic health", () => {
       runDoctor(
         vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -187,6 +197,7 @@ describe("runDoctor semantic health", () => {
     const viaDoctor = runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,

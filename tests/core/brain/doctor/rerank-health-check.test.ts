@@ -10,6 +10,7 @@
  * so a run with `fetch` replaced by a thrower must still complete.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -370,6 +371,7 @@ describe("the check is config-only and registered", () => {
     const result = runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,

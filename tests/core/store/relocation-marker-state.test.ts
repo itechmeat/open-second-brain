@@ -5,6 +5,7 @@
  * handle, nor `store init` uses either root while it stays unreadable.
  * And a relocation lock whose holder cannot be examined counts as held.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -122,6 +123,7 @@ describe("a moved root whose relocation marker cannot be read", () => {
         await runDoctor(
           a.vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,

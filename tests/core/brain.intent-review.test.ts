@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -36,7 +37,7 @@ function signal(topic: string, sign: "positive" | "negative", index: number): vo
       date: `2026-05-2${index}`,
       slug: `${topic}-${index}`,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 
@@ -92,7 +93,11 @@ describe("buildIntentReview", () => {
         violated_count: 0,
         last_evidence_at: "2026-05-08T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     moveToRetired(
       vault,

@@ -13,6 +13,7 @@
  * the walk could not read is uncertainty rather than a clean bill.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -75,7 +76,7 @@ function writeObservation(sessionRef: string | undefined): string {
       ...(sessionRef !== undefined ? { session_ref: sessionRef } : {}),
       raw: "the observation body survives any repair",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   return result.path;
 }
@@ -248,6 +249,7 @@ describe("an unreadable log day is uncertainty, not an orphan", () => {
       const result = runDoctor(
         vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -319,6 +321,7 @@ describe("the check is wired honestly", () => {
     const result = runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,

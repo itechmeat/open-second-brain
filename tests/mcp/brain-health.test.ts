@@ -5,6 +5,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * produced by runDoctor's reconciliation pass. Read-only.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -101,7 +102,7 @@ describe("brain_health MCP tool", () => {
         date: "2026-05-01",
         slug: "tabs-pos",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     ).id;
     const neg = writeSignal(
       vault,
@@ -114,7 +115,7 @@ describe("brain_health MCP tool", () => {
         date: "2026-05-01",
         slug: "tabs-neg",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     ).id;
     for (const [slug, principle, ev] of [
       ["tabs-rule", "always indent source with tabs not spaces", pos],
@@ -132,7 +133,12 @@ describe("brain_health MCP tool", () => {
           status: BRAIN_PREFERENCE_STATUS.confirmed,
           evidenced_by: [`[[${ev}]]`],
         },
-        { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          overwrite: true,
+          configPath: defaultConfigPath(),
+        },
       );
     }
     const server = new MCPServer({ vault, configPath });
@@ -161,7 +167,12 @@ describe("brain_health MCP tool", () => {
           evidenced_by: [],
           content_hash: "0".repeat(64),
         },
-        { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          overwrite: true,
+          configPath: defaultConfigPath(),
+        },
       );
     }
     writeFileSync(
@@ -199,7 +210,12 @@ describe("brain_health MCP tool", () => {
           evidenced_by: [],
           content_hash: "0".repeat(64),
         },
-        { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          overwrite: true,
+          configPath: defaultConfigPath(),
+        },
       );
     }
 

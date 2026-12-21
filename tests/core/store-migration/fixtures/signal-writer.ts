@@ -10,6 +10,7 @@
  *
  * argv: <vault> <name> <readyFile> <outFile>
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { appendFileSync, writeFileSync } from "node:fs";
 
@@ -33,7 +34,7 @@ for (let i = 0; Date.now() < deadline; i++) {
         date: "2026-11-06",
         slug: `${name}-${i}`,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     emit({ ok: result.path });
     if (i === 0) writeFileSync(readyFile, "ready");

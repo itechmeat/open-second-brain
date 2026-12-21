@@ -7,6 +7,7 @@
  * tool answer, the same list the CLI verb prints and exits 1 on.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -54,6 +55,7 @@ function fixture(reach?: TransportReach): Fixture {
     },
     SNAPSHOT_GATE,
     {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "tester",
       now: NOW,

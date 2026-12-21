@@ -5,6 +5,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * agent would drive it.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -163,7 +164,7 @@ test("shared namespace: signal and note mirror with attribution; primary always 
         date: "2026-06-04",
         slug: "e2e-topic",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     ).outcome,
   ).toBe("ok");
   const inbox = readdirSync(join(shared, "Brain", "inbox")).filter((f) => f.endsWith(".md"));

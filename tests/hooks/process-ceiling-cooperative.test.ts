@@ -10,6 +10,7 @@
  * the capture is unchanged.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -47,7 +48,7 @@ beforeEach(() => {
         slug: `history-${i}`,
         dedup_hash: `h-${i}`,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
 });
@@ -89,6 +90,7 @@ describe("the lifecycle capture under the cooperative ceiling", () => {
     const before = inboxCount();
     await expect(
       captureSessionLifecycleEvent(vault, markerEvent(), {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -104,6 +106,7 @@ describe("the lifecycle capture under the cooperative ceiling", () => {
   test("under budget the capture is unchanged", async () => {
     const before = inboxCount();
     const result = await captureSessionLifecycleEvent(vault, markerEvent(), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),

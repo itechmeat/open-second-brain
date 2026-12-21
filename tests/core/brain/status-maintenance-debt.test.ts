@@ -31,6 +31,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *      maintenance from an empty file.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -93,7 +94,7 @@ function seedPromotion(topic = "maint-debt-topic"): void {
         slug: `${topic}-${i}`,
         scope: "writing",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
 }

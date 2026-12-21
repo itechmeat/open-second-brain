@@ -11,6 +11,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * computed only when the note fires, so a fresh index performs no walk;
  * a failed measurement leaves the age alone on the note.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, expect, mock, test } from "bun:test";
 import { Database } from "bun:sqlite";
 
@@ -345,6 +346,7 @@ test("an in-process note write invalidates the served behind count inside the wi
   // the claim's detached child is not what retires the memo, the write
   // is.
   const memoOne = createNote(vault, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     path: "notes/memo-one.md",
     content: "# Memo one\n\nwritten after the measurement.\n",
@@ -359,6 +361,7 @@ test("an in-process note write invalidates the served behind count inside the wi
     defaultConfigPath(),
   );
   const memoTwo = createNote(vault, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     path: "notes/memo-two.md",
     content: "# Memo two\n\nwritten after the measurement.\n",
@@ -373,6 +376,7 @@ test("an in-process note write invalidates the served behind count inside the wi
     defaultConfigPath(),
   );
   const memoThree = createNote(vault, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     path: "notes/memo-three.md",
     content: "# Memo three\n\nwritten after the measurement.\n",

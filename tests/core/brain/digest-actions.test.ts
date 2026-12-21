@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * when populated, and that an empty vault stays quiet.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -82,6 +83,7 @@ describe("brain_digest collect_errors surface (review M10)", () => {
     const res = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "json",
         since: new Date("2026-05-24T00:00:00Z"),
@@ -99,6 +101,7 @@ describe("brain_digest collect_errors surface (review M10)", () => {
       const res = renderDigest(
         vault,
         {
+          policy: testRulePolicy,
           storePagesIn,
           format: "json",
           since: new Date("2026-05-24T00:00:00Z"),
@@ -126,6 +129,7 @@ describe("brain_digest collect_errors surface (review M10)", () => {
       const res = renderDigest(
         vault,
         {
+          policy: testRulePolicy,
           storePagesIn,
           format: "json",
           since: new Date("2026-05-24T00:00:00Z"),
@@ -152,6 +156,7 @@ describe("brain_digest actions surface", () => {
     const res = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "markdown",
         since: new Date("2026-05-24T00:00:00Z"),
@@ -166,6 +171,7 @@ describe("brain_digest actions surface", () => {
     const res = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "json",
         since: new Date("2026-05-24T00:00:00Z"),
@@ -202,6 +208,7 @@ describe("brain_digest actions surface", () => {
     const res = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "markdown",
         since: new Date("2026-05-24T00:00:00Z"),
@@ -232,6 +239,7 @@ describe("brain_digest actions surface", () => {
     const json = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "json",
         since: new Date("2026-05-24T00:00:00Z"),
@@ -296,6 +304,7 @@ describe("digest actions honor the caller's agent scope", () => {
     const json = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "json",
         since: new Date(OLD),
@@ -319,6 +328,7 @@ describe("digest actions honor the caller's agent scope", () => {
     const md = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "markdown",
         since: new Date(OLD),
@@ -335,6 +345,7 @@ describe("digest actions honor the caller's agent scope", () => {
     const asOwner = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "json",
         since: new Date(OLD),
@@ -351,6 +362,7 @@ describe("digest actions honor the caller's agent scope", () => {
     const unscoped = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "json",
         since: new Date(OLD),
@@ -369,6 +381,7 @@ describe("digest actions honor the caller's agent scope", () => {
       const scoped = renderDigest(
         vault,
         {
+          policy: testRulePolicy,
           storePagesIn,
           format: "json",
           since: new Date(OLD),
@@ -422,6 +435,7 @@ describe("digest actions are visibility-filtered before they are capped", () => 
       renderDigest(
         vault,
         {
+          policy: testRulePolicy,
           storePagesIn,
           format: "json",
           since: new Date(OLDER),
@@ -441,6 +455,7 @@ describe("digest actions are visibility-filtered before they are capped", () => 
       renderDigest(
         vault,
         {
+          policy: testRulePolicy,
           storePagesIn,
           format: "json",
           since: new Date(OLDER),
@@ -458,6 +473,7 @@ describe("digest actions are visibility-filtered before they are capped", () => 
       renderDigest(
         vault,
         {
+          policy: testRulePolicy,
           storePagesIn,
           format: "json",
           since: new Date(OLDER),
@@ -495,6 +511,7 @@ describe("digest actions are visibility-filtered before they are capped", () => 
     const scopedJson = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "json",
         since: new Date("2025-04-01T00:00:00Z"),
@@ -514,6 +531,7 @@ describe("digest actions are visibility-filtered before they are capped", () => 
       renderDigest(
         vault,
         {
+          policy: testRulePolicy,
           storePagesIn,
           format: "json",
           since: new Date("2025-04-01T00:00:00Z"),
@@ -611,6 +629,7 @@ describe("digest confidence shifts and contradictions honor the caller's agent s
     const json = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "json",
         since: SINCE,
@@ -634,6 +653,7 @@ describe("digest confidence shifts and contradictions honor the caller's agent s
     const asOwner = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "json",
         since: SINCE,
@@ -652,7 +672,7 @@ describe("digest confidence shifts and contradictions honor the caller's agent s
     const unscoped = rows(
       renderDigest(
         vault,
-        { storePagesIn, format: "json", since: SINCE, until: UNTIL },
+        { policy: testRulePolicy, storePagesIn, format: "json", since: SINCE, until: UNTIL },
         defaultConfigPath(),
       ).content,
     );
@@ -666,6 +686,7 @@ describe("digest confidence shifts and contradictions honor the caller's agent s
         renderDigest(
           vault,
           {
+            policy: testRulePolicy,
             storePagesIn,
             format: "json",
             since: SINCE,

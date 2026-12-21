@@ -21,6 +21,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * withheld records are there to list.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -86,7 +87,7 @@ function processedSignal(vault: string, slug: string, reserved: boolean): void {
       date,
       slug,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   const path = processedSignalPath(vault, date, slug);
   renameSync(signalPath(vault, date, slug), path);
@@ -107,7 +108,7 @@ function inboxSignal(vault: string, topic: string, slug: string, reserved: boole
       date,
       slug,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   if (reserved) reserve(signalPath(vault, date, slug));
 }
@@ -131,7 +132,11 @@ function stalePreference(vault: string, slug: string, reserved: boolean): void {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   if (reserved) reserve(join(vault, "Brain", "preferences", `pref-${slug}.md`));
 }
@@ -227,7 +232,11 @@ function rule(vault: string, slug: string, principle: string, reserved: boolean)
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   if (reserved) reserve(join(vault, "Brain", "preferences", `pref-${slug}.md`));
 }

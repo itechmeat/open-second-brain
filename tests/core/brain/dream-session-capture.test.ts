@@ -6,6 +6,7 @@
  * user message begins with the session line, while one that only quotes
  * the line later is captured as before.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -72,6 +73,7 @@ describe("the live seam", () => {
         vault,
         { hook_event_name: "UserPromptSubmit", session_id: "s-dream", prompt: MARKER_PROMPT },
         {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           configPath: defaultConfigPath(),
@@ -100,6 +102,7 @@ describe("the live seam", () => {
         prompt: `${LINE}\n${MARKER_PROMPT}`,
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -123,6 +126,7 @@ describe("the live seam", () => {
         prompt: MARKER_PROMPT,
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -146,6 +150,7 @@ describe("the live seam", () => {
         prompt: MARKER_PROMPT,
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -166,6 +171,7 @@ describe("the batch import", () => {
       "the project site is https://techmeat.dev",
     ]);
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -184,6 +190,7 @@ describe("the batch import", () => {
       `see ${LINE}`,
     ]);
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",

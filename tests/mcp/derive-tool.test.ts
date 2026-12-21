@@ -5,6 +5,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * conclusion and premises, O2B validates and commits with provenance.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -59,7 +60,11 @@ function seedPremise(slug: string): void {
       status: "confirmed",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 

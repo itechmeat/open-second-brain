@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * spawn so the SIGINT shutdown path is verified end-to-end.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   existsSync,
@@ -83,7 +84,11 @@ function seedOnePref(): void {
       confidence_value: 0.8,
       pinned: false,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -229,7 +234,11 @@ describe("o2b brain explorer --export", () => {
         confidence_value: 0.8,
         pinned: false,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const out = join(tmp, "brain.html");
     const r = await runCli(["brain", "explorer", "--vault", vault, "--export", out], {
@@ -325,7 +334,11 @@ describe("o2b brain explorer --export privacy denials", () => {
         confidence_value: 0.8,
         pinned: false,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     stampMarker("Brain/preferences/pref-reserved.md", "access: private");
   }
@@ -376,7 +389,11 @@ describe("o2b brain explorer --export privacy denials", () => {
         confidence_value: 0.8,
         pinned: false,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const deadPath = join(vault, "Brain", "preferences", "pref-old-reserved.md");
     moveToRetired(vault, deadPath, BRAIN_RETIRED_REASON.staleNoEvidence, {

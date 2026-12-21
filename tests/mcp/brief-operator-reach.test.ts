@@ -20,6 +20,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * records are there to count.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -78,7 +79,11 @@ function withheldTwin(vault: string, slug: string): void {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   const abs =
     typeof path === "string" ? path : join(vault, "Brain", "preferences", `pref-${slug}.md`);

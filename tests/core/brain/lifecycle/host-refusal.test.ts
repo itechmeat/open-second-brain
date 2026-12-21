@@ -4,6 +4,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * or write: the target page stays byte-identical.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -48,6 +49,7 @@ test("tombstone and supersede refuse a missing or partial host and write nothing
   ).toThrow(TypeError);
   expect(() =>
     tombstone({
+      policy: testRulePolicy,
       vault,
       host: partial,
       path: rel,
@@ -58,6 +60,7 @@ test("tombstone and supersede refuse a missing or partial host and write nothing
   ).toThrow(TypeError);
   expect(() =>
     supersede({
+      policy: testRulePolicy,
       vault,
       host: partial,
       predecessor: rel,
@@ -91,6 +94,7 @@ test("correct refuses a host without the lifecycle operations and writes nothing
   const before = readFileSync(join(vault, rel), "utf8");
   expect(() =>
     correct({
+      policy: testRulePolicy,
       vault,
       host: { claimGraphStorePages: () => [], resolveDeviceId: () => "d" } as never,
       target: rel,
@@ -108,6 +112,7 @@ test("correct refuses a host without the wikilink retarget and writes nothing", 
   const before = readFileSync(join(vault, rel), "utf8");
   expect(() =>
     correct({
+      policy: testRulePolicy,
       vault,
       host: {
         resolveAgentName: LIFECYCLE_HOST.resolveAgentName,
@@ -132,6 +137,7 @@ test("correct refuses a host without the decision-change receipt append and writ
   const before = readFileSync(join(vault, rel), "utf8");
   expect(() =>
     correct({
+      policy: testRulePolicy,
       vault,
       host: {
         resolveAgentName: LIFECYCLE_HOST.resolveAgentName,

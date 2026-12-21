@@ -11,6 +11,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * call through a local server on a twin store is the control.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
@@ -79,7 +80,12 @@ function seed(e: LaneEnv): string {
       violated_count: 0,
       last_evidence_at: "2020-01-02T00:00:00Z",
     },
-    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      overwrite: true,
+      configPath: defaultConfigPath(),
+    },
   );
   const { created } = createTriggers(
     e.vault,

@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * and a machine with no vault write lane-entry records, change nothing in
  * the vault, and read back what they wrote.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -259,7 +260,12 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
           status: "unconfirmed",
           evidenced_by: [],
         },
-        { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          authority: "agent",
+          configPath: defaultConfigPath(),
+        },
       );
     }
     const { record } = withOperationPrivacy(true, () =>
@@ -323,7 +329,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
     // The legacy profile ages by its file time, so the clock is the real one.
     const now = new Date();
     expect(isProfileStale(vault, 3600, now)).toBe(true);
-    writeProfileDoc(vault, { now }, defaultConfigPath());
+    writeProfileDoc(vault, { policy: testRulePolicy, now }, defaultConfigPath());
     expect(isProfileStale(vault, 3600, now)).toBe(false);
     expect(isProfileStale(vault, 3600, new Date(now.getTime() + 7_200_000))).toBe(true);
     expect(existsSync(join(vault, ".o2bfs"))).toBe(mode === "legacy");
@@ -662,6 +668,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
     const before = lane.vaultHash();
     const { vault } = lane;
     const bundle = stageDream(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -741,10 +748,12 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
       "---\nkind: brain-source\nsource_path: notes/a.md\n---\nSummary.\n",
     );
     const plan = deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     expect(plan.derived.map((e) => e.path)).toEqual(["Brain/sources/src-a.md"]);
     const done = deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
       now: NOW,
@@ -769,13 +778,15 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
         slug: "tabs",
         source: ["[[notes/a.md]]"],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const plan = deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     expect(plan.derived.map((e) => e.kind)).toEqual(["signal"]);
     const done = deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
       now: NOW,
@@ -783,6 +794,7 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
     expect(done.deleted).toHaveLength(1);
     expect(
       deleteBySource(vault, "notes/a.md", SOURCE_CLEANUP_EFFECTS, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
       }).derived,
     ).toEqual([]);
@@ -837,11 +849,12 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
         date: "2026-11-06",
         slug: "otter-care",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const ideas = discoverIdeas(
       vault,
       {
+        policy: testRulePolicy,
         now: new Date(Date.now() + 86_400_000),
         cap: 10,
         agingSignalDays: 0,

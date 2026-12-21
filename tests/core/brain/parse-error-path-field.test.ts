@@ -19,6 +19,7 @@
  * message is exactly the change that could break it.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -288,6 +289,7 @@ describe("the doctor reports the path once, as a field", () => {
       runDoctor(
         tmp,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -310,6 +312,7 @@ describe("the doctor reports the path once, as a field", () => {
       runDoctor(
         tmp,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -331,6 +334,7 @@ describe("the doctor reports the path once, as a field", () => {
       runDoctor(
         tmp,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -353,6 +357,7 @@ describe("the doctor reports the path once, as a field", () => {
       runDoctor(
         tmp,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -374,6 +379,7 @@ describe("the doctor reports the path once, as a field", () => {
       runDoctor(
         tmp,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -401,6 +407,7 @@ describe("the doctor reports the path once, as a field", () => {
     const codes = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,

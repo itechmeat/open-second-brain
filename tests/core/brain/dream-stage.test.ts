@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * same plan byte for byte.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -56,7 +57,7 @@ function seedCluster(topic: string): void {
         slug: `${topic}-${i}`,
         scope: "writing",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
 }
@@ -65,6 +66,7 @@ describe("stageDream", () => {
   test("persists a complete bundle and mutates nothing", () => {
     seedCluster("stage-rules");
     const bundle = stageDream(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -104,11 +106,13 @@ describe("stageDream", () => {
   test("the plan projection is stable across two stages of an unchanged vault", () => {
     seedCluster("stable-topic");
     const first = stageDream(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-06-05T12:00:00Z"),
       configPath: defaultConfigPath(),
     });
     const second = stageDream(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-06-05T13:30:00Z"),
       configPath: defaultConfigPath(),
@@ -120,11 +124,13 @@ describe("stageDream", () => {
   test("listDreamBundles surfaces staged bundles newest-first", () => {
     seedCluster("list-topic");
     stageDream(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-06-05T12:00:00Z"),
       configPath: defaultConfigPath(),
     });
     stageDream(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-06-05T12:05:00Z"),
       configPath: defaultConfigPath(),
@@ -137,6 +143,7 @@ describe("stageDream", () => {
 
   test("an empty vault stages an empty plan without error", () => {
     const bundle = stageDream(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),

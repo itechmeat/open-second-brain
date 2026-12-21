@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * validation, trust ordering) - never model-generated reasoning text.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -56,7 +57,11 @@ function seedPremise(slug: string): void {
       status: "confirmed",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -74,7 +79,11 @@ describe("provenance round-trips through write/parse", () => {
         evidenced_by: ["[[pref-a]]"],
         provenance: "inferred",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     expect(parsePreference(preferencePath(vault, "derived")).provenance).toBe("inferred");
 
@@ -97,6 +106,7 @@ describe("deriveFact", () => {
         level: "deduced",
       },
       {
+        policy: testRulePolicy,
         unconfirmedWindowDays: unconfirmedWindowDays(vault, defaultConfigPath()),
         platformDirsEnv: processDirsEnv(),
         host: DERIVE_FACT_HOST,
@@ -118,6 +128,7 @@ describe("deriveFact", () => {
         vault,
         { slug: "d", topic: "t", principle: "p", premises: ["pref-a", "ghost"], level: "inferred" },
         {
+          policy: testRulePolicy,
           unconfirmedWindowDays: unconfirmedWindowDays(vault, defaultConfigPath()),
           platformDirsEnv: processDirsEnv(),
           host: DERIVE_FACT_HOST,
@@ -142,6 +153,7 @@ describe("deriveFact", () => {
         vault,
         input,
         {
+          policy: testRulePolicy,
           unconfirmedWindowDays: unconfirmedWindowDays(vault, defaultConfigPath()),
           platformDirsEnv: processDirsEnv(),
           host: {} as never,
@@ -155,6 +167,7 @@ describe("deriveFact", () => {
         vault,
         input,
         {
+          policy: testRulePolicy,
           unconfirmedWindowDays: unconfirmedWindowDays(vault, defaultConfigPath()),
           platformDirsEnv: processDirsEnv(),
           host: { memoryPageExists: DERIVE_FACT_HOST.memoryPageExists } as never,
@@ -172,6 +185,7 @@ describe("deriveFact", () => {
         vault,
         { slug: "d", topic: "t", principle: "p", premises: ["pref-a"], level: "stated" },
         {
+          policy: testRulePolicy,
           unconfirmedWindowDays: unconfirmedWindowDays(vault, defaultConfigPath()),
           platformDirsEnv: processDirsEnv(),
           host: DERIVE_FACT_HOST,

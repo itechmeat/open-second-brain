@@ -12,6 +12,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * the control.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
@@ -56,7 +57,11 @@ function seed(): { e: LaneEnv; old: string } {
       confirmed_at: "2026-11-01T00:00:00Z",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   const held = readStoreEntities()?.preferences.get(`pref-${old}`);
   expect(held?.private).toBe(true);

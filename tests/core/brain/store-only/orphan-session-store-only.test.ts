@@ -7,6 +7,7 @@
  * them from the signal fold and the repair detaches the reference with a
  * `signal-state` field change, never a file under `Brain/`.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
@@ -53,7 +54,7 @@ function observe(vault: string, slug: string, sessionRef: string): string {
       session_ref: sessionRef,
       raw: "the observation body survives any repair",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   ).id;
 }
 

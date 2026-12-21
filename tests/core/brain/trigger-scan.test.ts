@@ -2,6 +2,7 @@
  * Trigger scan + report adapters (Workspace Insight Suite, t_cd1fee79).
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -133,6 +134,7 @@ test("scanTriggers is fail-soft on a bare vault and persists extra candidates", 
       runDoctor(
         target,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -155,6 +157,7 @@ test("scanTriggers is fail-soft on a bare vault and persists extra candidates", 
       runDoctor(
         target,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -201,7 +204,12 @@ function confirmedBurstMember(index: number): void {
       violated_count: 0,
       last_evidence_at: "2026-05-02T00:00:00Z",
     },
-    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      overwrite: true,
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -214,6 +222,7 @@ test("two scans at different reach resolve one batch to one cooldown entry", () 
       runDoctor(
         target,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -240,6 +249,7 @@ test("two scans at different reach resolve one batch to one cooldown entry", () 
       runDoctor(
         target,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -270,6 +280,7 @@ test("a narrowed first scan still writes the narrowed batch when no twin exists"
       runDoctor(
         target,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,

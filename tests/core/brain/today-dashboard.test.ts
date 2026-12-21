@@ -10,6 +10,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * day files (per `tests/core/brain/temporal/activity-timeline.test.ts`).
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -114,6 +115,7 @@ function seedFullVault(): void {
 describe("buildTodayDashboard - empty vault", () => {
   test("all five sections are present with zero counts and no errors", () => {
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -140,6 +142,7 @@ describe("buildTodayDashboard - empty vault", () => {
 
   test("empty sections render a (none) line under each fixed header", () => {
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -176,6 +179,7 @@ describe("buildTodayDashboard - populated vault", () => {
   test("obligations section is due/overdue-first via listObligations's own sort", () => {
     seedFullVault();
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -194,6 +198,7 @@ describe("buildTodayDashboard - populated vault", () => {
   test("open loops section reflects scanOpenLoops's id/text/path/line plus counts", () => {
     seedFullVault();
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -208,6 +213,7 @@ describe("buildTodayDashboard - populated vault", () => {
   test("recent activity section windows over activityLookbackDays via buildActivityTimeline", () => {
     seedFullVault();
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       activityLookbackDays: 7,
@@ -224,6 +230,7 @@ describe("buildTodayDashboard - populated vault", () => {
     // 2026-07-17T12:00 excludes it (since is exclusive-lower-bound safe
     // margin aside, it is well outside one day).
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       activityLookbackDays: 0,
@@ -240,6 +247,7 @@ describe("buildTodayDashboard - populated vault", () => {
       { timestamp: "2026-07-17T02:00:00Z", kind: "note", body: { text: "third" } },
     ]);
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       activityLimit: 2,
@@ -253,6 +261,7 @@ describe("buildTodayDashboard - populated vault", () => {
   test("totals are cross-checked against the section contents that produced them", () => {
     seedFullVault();
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -272,6 +281,7 @@ describe("buildTodayDashboard - populated vault", () => {
   test("rendered text carries all five sections in fixed order with real content", () => {
     seedFullVault();
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -298,6 +308,7 @@ describe("buildTodayDashboard - populated vault", () => {
     seedFullVault();
     const asked: string[] = [];
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       readable: (rel) => {
@@ -329,6 +340,7 @@ describe("buildTodayDashboard - fault isolation", () => {
     writeFileSync(join(brainDirs(vault).brain, "obligations"), "not a directory", "utf8");
 
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -390,6 +402,7 @@ describe("buildTodayDashboard - pledges section", () => {
   test("the pledges section renders due-sorted open pledges with overdue and days-until-due", () => {
     seedPledgeVault();
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -436,6 +449,7 @@ describe("buildTodayDashboard - pledges section", () => {
       readFileSync(undated.path, "utf8").replace(`due: ${undated.due}`, "due: invalid"),
     );
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -455,6 +469,7 @@ describe("buildTodayDashboard - pledges section", () => {
     seedPledgeVault();
     fulfillPledge(vault, { slug: "today-pledge", now: NOW });
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -468,6 +483,7 @@ describe("buildTodayDashboard - pledges section", () => {
   test("totals gain pledgesTotal and pledgesOverdue derived from the already-built section", () => {
     seedPledgeVault();
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -485,6 +501,7 @@ describe("buildTodayDashboard - pledges section", () => {
   test("a readable predicate removes withheld pledge pages before the totals", () => {
     seedPledgeVault();
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       readable: (rel) => rel !== "Brain/pledges/past-pledge.md",
@@ -504,6 +521,7 @@ describe("buildTodayDashboard - pledges section", () => {
     writeFileSync(join(brainDirs(vault).brain, "pledges"), "not a directory", "utf8");
 
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -528,6 +546,7 @@ describe("buildTodayDashboard - pledges section", () => {
     // section is empty and this assertion would duplicate it.
     seedFullVault();
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -545,11 +564,13 @@ describe("buildTodayDashboard - determinism and framing", () => {
   test("two identical calls over the same vault produce identical envelopes", () => {
     seedFullVault();
     const first = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
     });
     const second = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -560,6 +581,7 @@ describe("buildTodayDashboard - determinism and framing", () => {
   test("the envelope and its section arrays are frozen", () => {
     seedFullVault();
     const dashboard = buildTodayDashboard(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -580,6 +602,7 @@ describe("buildTodayDashboard - option validation", () => {
   test("a negative activityLookbackDays is a fail-closed rejection", () => {
     expect(() =>
       buildTodayDashboard(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: NOW,
         activityLookbackDays: -1,
@@ -591,6 +614,7 @@ describe("buildTodayDashboard - option validation", () => {
   test("a non-integer activityLimit is a fail-closed rejection", () => {
     expect(() =>
       buildTodayDashboard(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: NOW,
         activityLimit: 1.5,
@@ -652,6 +676,7 @@ describe("the board section of the today brief (task-board 11.2)", () => {
     const e = setup("o2b-today-board-");
     const { title } = datedBoard(e, TODAY, 3);
     const d = buildTodayDashboard(e.vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: BOARD_NOW,
       board: true,
@@ -685,6 +710,7 @@ describe("the board section of the today brief (task-board 11.2)", () => {
       pledge(e.vault, "Private errand", dayAfter(TODAY, 1)),
     );
     const d = buildTodayDashboard(e.vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: BOARD_NOW,
       board: true,
@@ -703,6 +729,7 @@ describe("the board section of the today brief (task-board 11.2)", () => {
     pledge(e.vault, "Send the signed form", dayAfter(TODAY, 1));
     const section = boardLines(
       buildTodayDashboard(e.vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: BOARD_NOW,
         board: true,
@@ -761,6 +788,7 @@ describe("the board section of the today brief (task-board 11.2)", () => {
     const builds = spyOn(projection, "buildBoard");
     restores.push(() => builds.mockRestore());
     const d = buildTodayDashboard(e.vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: BOARD_NOW,
       board: true,
@@ -790,6 +818,7 @@ describe("the board section of the today brief (task-board 11.2)", () => {
     const below = readers();
     const today = withPrivateWithheld(true, () =>
       buildTodayDashboard(e.vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: BOARD_NOW,
         board: true,
@@ -808,6 +837,7 @@ describe("the board section of the today brief (task-board 11.2)", () => {
     const shared = setup("o2b-today-board-order-shared-", { partitions: ["shared"] });
     const unheld = readers();
     const unheldToday = buildTodayDashboard(shared.vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: BOARD_NOW,
       board: true,

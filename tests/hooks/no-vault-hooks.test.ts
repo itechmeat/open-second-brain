@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * catch-up, gaps, sub-agent context) have a behaviour test each; the
  * matrix runs every hook `hooks/hooks.json` registers.
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -162,7 +163,11 @@ describe("hooks with no vault", () => {
         evidenced_by: ["[[sig-x]]"],
         confidence_value: 0.9,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const cwd = join(env.parent, "work");
     mkdirSync(cwd, { recursive: true });
@@ -487,7 +492,11 @@ describe("hooks with no vault", () => {
         evidenced_by: ["[[sig-x]]"],
         confidence_value: 0.9,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const cwd = join(env.parent, "work");
     mkdirSync(cwd, { recursive: true });

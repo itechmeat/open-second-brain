@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -54,7 +55,11 @@ function seedConfirmed(
       confidence,
       scope: "writing",
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -76,13 +81,18 @@ function seedQuarantine(slug: string, principle: string): void {
       confidence: "low",
       scope: "coding",
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
 describe("regenerateActive — empty Brain", () => {
   test("produces a file with the Confirmed header and a placeholder line", () => {
     const result = regenerateActive(vault, {
+      policy: testRulePolicy,
       now: new Date("2026-05-15T10:00:00Z"),
       configPath: defaultConfigPath(),
     });
@@ -113,6 +123,7 @@ describe("regenerateActive — content rendering", () => {
     seedConfirmed("middle", "Medium-confidence rule", "medium");
 
     regenerateActive(vault, {
+      policy: testRulePolicy,
       now: new Date("2026-05-15T10:00:00Z"),
       configPath: defaultConfigPath(),
     });
@@ -133,6 +144,7 @@ describe("regenerateActive — content rendering", () => {
   test("renders Quarantine section with counters and recovery hint", () => {
     seedQuarantine("flaky-rule", "Probationary rule");
     regenerateActive(vault, {
+      policy: testRulePolicy,
       now: new Date("2026-05-15T10:00:00Z"),
       configPath: defaultConfigPath(),
     });
@@ -167,6 +179,7 @@ describe("regenerateActive — content rendering", () => {
     });
 
     regenerateActive(vault, {
+      policy: testRulePolicy,
       now: new Date("2026-05-15T10:00:00Z"),
       configPath: defaultConfigPath(),
     });
@@ -188,7 +201,11 @@ describe("regenerateActive — idempotency", () => {
   test("second call with identical state does not rewrite the file", () => {
     seedConfirmed("stable", "Stable rule", "medium");
     const firstNow = new Date("2026-05-15T10:00:00Z");
-    const first = regenerateActive(vault, { now: firstNow, configPath: defaultConfigPath() });
+    const first = regenerateActive(vault, {
+      policy: testRulePolicy,
+      now: firstNow,
+      configPath: defaultConfigPath(),
+    });
     expect(first.changed).toBe(true);
     const mtimeBefore = statSync(first.path).mtimeMs;
 
@@ -197,7 +214,11 @@ describe("regenerateActive — idempotency", () => {
     // wall-clock delta — we depend on `changed: false` and on the
     // mtime not advancing across the call.)
     const secondNow = new Date("2026-05-15T11:00:00Z");
-    const second = regenerateActive(vault, { now: secondNow, configPath: defaultConfigPath() });
+    const second = regenerateActive(vault, {
+      policy: testRulePolicy,
+      now: secondNow,
+      configPath: defaultConfigPath(),
+    });
     expect(second.changed).toBe(false);
     const mtimeAfter = statSync(second.path).mtimeMs;
     expect(mtimeAfter).toBe(mtimeBefore);
@@ -206,12 +227,14 @@ describe("regenerateActive — idempotency", () => {
   test("body changes when a new pref appears", () => {
     seedConfirmed("a", "Rule A", "medium");
     regenerateActive(vault, {
+      policy: testRulePolicy,
       now: new Date("2026-05-15T10:00:00Z"),
       configPath: defaultConfigPath(),
     });
 
     seedConfirmed("b", "Rule B", "medium");
     const result = regenerateActive(vault, {
+      policy: testRulePolicy,
       now: new Date("2026-05-15T11:00:00Z"),
       configPath: defaultConfigPath(),
     });
@@ -229,6 +252,7 @@ describe("regenerateActive — corruption tolerance", () => {
     atomicWriteFileSync(preferencePath(vault, "corrupted"), "not valid frontmatter\n");
 
     const result = regenerateActive(vault, {
+      policy: testRulePolicy,
       now: new Date("2026-05-15T10:00:00Z"),
       configPath: defaultConfigPath(),
     });
@@ -265,6 +289,7 @@ describe("regenerateActive — Most-applied (30d) section", () => {
   test("section absent when no apply-evidence events lie inside the window", () => {
     seedConfirmed("a", "Rule A", "medium");
     const result = regenerateActive(vault, {
+      policy: testRulePolicy,
       now: new Date("2026-05-20T00:00:00Z"),
       configPath: defaultConfigPath(),
     });
@@ -278,6 +303,7 @@ describe("regenerateActive — Most-applied (30d) section", () => {
     seedAppliedEvidence("pref-a", "2026-05-15T10:00:00Z");
     seedAppliedEvidence("pref-a", "2026-05-16T10:00:00Z");
     const result = regenerateActive(vault, {
+      policy: testRulePolicy,
       now: new Date("2026-05-20T00:00:00Z"),
       configPath: defaultConfigPath(),
     });
@@ -294,6 +320,7 @@ describe("regenerateActive — Most-applied (30d) section", () => {
     seedConfirmed("a", "Rule A unique principle body", "medium");
     seedAppliedEvidence("pref-a", "2026-05-15T10:00:00Z");
     regenerateActive(vault, {
+      policy: testRulePolicy,
       now: new Date("2026-05-20T00:00:00Z"),
       configPath: defaultConfigPath(),
     });
@@ -311,6 +338,7 @@ describe("regenerateActive — Most-applied (30d) section", () => {
     seedQuarantine("q", "Quarantined rule");
     seedAppliedEvidence("pref-a", "2026-05-15T10:00:00Z");
     regenerateActive(vault, {
+      policy: testRulePolicy,
       now: new Date("2026-05-20T00:00:00Z"),
       configPath: defaultConfigPath(),
     });
@@ -327,6 +355,7 @@ describe("regenerateActive — Most-applied (30d) section", () => {
     seedConfirmed("a", "Rule A", "medium");
     seedAppliedEvidence("pref-a", "2026-05-15T10:00:00Z");
     const first = regenerateActive(vault, {
+      policy: testRulePolicy,
       now: new Date("2026-05-20T00:00:00Z"),
       configPath: defaultConfigPath(),
     });
@@ -334,6 +363,7 @@ describe("regenerateActive — Most-applied (30d) section", () => {
     // Bump `now` so the frontmatter timestamp would differ if a write
     // happened. The body must be identical, so `changed: false`.
     const second = regenerateActive(vault, {
+      policy: testRulePolicy,
       now: new Date("2026-05-20T00:30:00Z"),
       configPath: defaultConfigPath(),
     });

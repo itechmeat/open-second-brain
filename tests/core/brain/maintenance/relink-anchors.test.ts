@@ -8,6 +8,7 @@
  * calling a model.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -151,7 +152,7 @@ function writePageSourcedSignal(input: {
             : { raw: "_(not provided)_" }),
       ...(input.rawCodec ? { rawCodec: true } : {}),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 
@@ -1145,6 +1146,7 @@ describe("the relink lane task registration", () => {
     });
     const before = inboxFiles().map((f) => readFileSync(join(brainDirs(vault).inbox, f), "utf8"));
     const set = buildLaneTasks({
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: process.env,
@@ -1195,6 +1197,7 @@ describe("the relink lane task registration", () => {
     });
     const file = inboxFiles()[0]!;
     const set = buildLaneTasks({
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: process.env,
@@ -1226,6 +1229,7 @@ describe("the relink lane task registration", () => {
 
   test("the surfaced report is undefined before the relink task has run", () => {
     const set = buildLaneTasks({
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: process.env,

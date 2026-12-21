@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * manifest. On a switched machine each must hand over the real one: of the
  * sources a run ingested, the census counts every one that reads back.
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -65,6 +66,7 @@ function ingestedSwitchedVault(): MigrationBench {
       },
       SNAPSHOT_GATE,
       {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,

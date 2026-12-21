@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * rules at the same confidence the slug used to decide which twenty a
  * session saw (the ones starting with "a" and "b").
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 
 import { readdirSync, readFileSync, rmSync } from "node:fs";
@@ -57,7 +58,10 @@ test("person rules first, then the newest at equal confidence, never the slug", 
   await rule(T + 7_200_000, "m-newer", { about: "environment" });
   await rule(T + 60_000, "z-person", { about: "person", facet: "tone" });
   setSystemTime();
-  const body = renderActive(env.vault, { configPath: defaultConfigPath() }).body;
+  const body = renderActive(env.vault, {
+    policy: testRulePolicy,
+    configPath: defaultConfigPath(),
+  }).body;
   const ids = [...body.matchAll(/^- `(pref-[a-z-]+)`/gmu)].map((m) => m[1]);
   expect(ids).toEqual(["pref-z-person", "pref-m-newer", "pref-b-older", "pref-a-first"]);
 });
@@ -80,6 +84,7 @@ test("a reader below local reach is ordered by shared records only", async () =>
   const ids = (withholdsPrivate: boolean) =>
     [
       ...renderActive(env.vault, {
+        policy: testRulePolicy,
         withholdsPrivate,
         configPath: defaultConfigPath(),
       }).body.matchAll(/^- `(pref-[a-z-]+)`/gmu),
@@ -104,7 +109,7 @@ test("the digest order reads no stream beyond what the digest read before it", a
   for (const name of readdirSync(store.deviceStateDir)) {
     if (name.startsWith("seen-shards")) rmSync(join(store.deviceStateDir, name), { force: true });
   }
-  activeDigestPathForRead(env.vault, { configPath: defaultConfigPath() });
+  activeDigestPathForRead(env.vault, { policy: testRulePolicy, configPath: defaultConfigPath() });
   const ledger = readdirSync(store.deviceStateDir)
     .filter((n) => n.startsWith("seen-shards"))
     .map((n) => readFileSync(join(store.deviceStateDir, n), "utf8"))

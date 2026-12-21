@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -88,6 +89,7 @@ describe("buildOperatorSummary - structural envelope", () => {
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -129,6 +131,7 @@ describe("buildOperatorSummary - structural envelope", () => {
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -170,6 +173,7 @@ describe("buildOperatorSummary - structural envelope", () => {
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -194,6 +198,7 @@ describe("buildOperatorSummary - structural envelope", () => {
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -224,6 +229,7 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -257,6 +263,7 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -285,6 +292,7 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -311,6 +319,7 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
           runDoctor(
             target,
             {
+              policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,
@@ -337,6 +346,7 @@ describe("renderOperatorSummaryMarkdown", () => {
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -365,6 +375,7 @@ describe("renderOperatorSummaryMarkdown", () => {
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,

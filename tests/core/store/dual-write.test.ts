@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * Every test runs against its own temp HOME, state base, vault and store
  * root under one named parent, removed in teardown.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import {
@@ -142,7 +143,11 @@ function seedPreference(slug: string, extra: Record<string, unknown> = {}): stri
       confidence: "high",
       ...extra,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   ).path;
 }
 
@@ -160,7 +165,7 @@ function writeSampleSignal(): { path: string; id: string } {
       scope: "coding",
       raw: "the user said so",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 
@@ -280,7 +285,12 @@ describe("flag on: each legacy write lands in both places with matching content"
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), authority: "model", configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        authority: "model",
+        configPath: defaultConfigPath(),
+      },
     );
     const byId = new Map(
       storeRecords()

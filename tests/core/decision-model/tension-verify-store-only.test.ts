@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * never sent.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -61,6 +62,7 @@ test("a shared tension held in the store is verified on a switched machine", asy
   });
   const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
   const out = await verifyTensions(vault, listTensions(vault), {
+    policy: testRulePolicy,
     noteWalk: TENSION_NOTE_WALK,
     configPath: defaultConfigPath(),
     markSource: processDirsEnv(),

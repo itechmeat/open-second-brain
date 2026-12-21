@@ -4,6 +4,7 @@
  * vault, per-agent + origin attribution, fail-soft mirroring.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -66,7 +67,12 @@ test("resolveSharedNamespace reads the config key; absent means off", () => {
 });
 
 test("mirrorSignal lands the signal in the shared vault with origin attribution", () => {
-  expect(mirrorSignal(shared, vault, SIGNAL_INPUT, { platformDirsEnv: processDirsEnv() })).toEqual({
+  expect(
+    mirrorSignal(shared, vault, SIGNAL_INPUT, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    }),
+  ).toEqual({
     outcome: MIRROR_OUTCOME.ok,
   });
   const inbox = join(shared, "Brain", "inbox");
@@ -88,7 +94,10 @@ test("mirrorSignal lands the signal in the shared vault with origin attribution"
 test("a broken shared namespace degrades to failed and says why", () => {
   rmSync(shared, { recursive: true, force: true });
   writeFileSync(shared, "not a directory");
-  const signal = mirrorSignal(shared, vault, SIGNAL_INPUT, { platformDirsEnv: processDirsEnv() });
+  const signal = mirrorSignal(shared, vault, SIGNAL_INPUT, {
+    policy: testRulePolicy,
+    platformDirsEnv: processDirsEnv(),
+  });
   expect(signal.outcome).toBe(MIRROR_OUTCOME.failed);
   expect(signal.reason).toBeDefined();
   expect(signal.reason).not.toBe("");
@@ -103,7 +112,10 @@ test("a broken shared namespace degrades to failed and says why", () => {
  * as `failed` sent the operator after the wrong fault.
  */
 test("a shared namespace pointing at the origin vault is misconfigured, not failed", () => {
-  const signal = mirrorSignal(vault, vault, SIGNAL_INPUT, { platformDirsEnv: processDirsEnv() });
+  const signal = mirrorSignal(vault, vault, SIGNAL_INPUT, {
+    policy: testRulePolicy,
+    platformDirsEnv: processDirsEnv(),
+  });
   expect(signal.outcome).toBe(MIRROR_OUTCOME.misconfigured);
   expect(signal.outcome).not.toBe(MIRROR_OUTCOME.failed);
   expect(signal.reason).toContain("shared_namespace");
@@ -224,7 +236,10 @@ test("unconfigured setups keep the previous result shape (no mirror key)", async
  */
 test("a shared vault with no legacy tree is a misconfigured mirror, and nothing is written", () => {
   rmSync(join(shared, "Brain"), { recursive: true, force: true });
-  const signal = mirrorSignal(shared, vault, SIGNAL_INPUT, { platformDirsEnv: processDirsEnv() });
+  const signal = mirrorSignal(shared, vault, SIGNAL_INPUT, {
+    policy: testRulePolicy,
+    platformDirsEnv: processDirsEnv(),
+  });
   expect(signal.outcome).toBe(MIRROR_OUTCOME.misconfigured);
   expect(signal.reason).toContain("store-only");
   expect(mirrorNote(shared, vault, { text: "hello", agent: "a" }).outcome).toBe(

@@ -9,6 +9,7 @@
  * before the parameter existed.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
@@ -108,6 +109,7 @@ function capture(
   return routeExtractedFacts(
     vault,
     {
+      policy: testRulePolicy,
       host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -217,6 +219,7 @@ describe("routeExtractedFacts link-derived attachment (F4/C2)", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        policy: testRulePolicy,
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
         env: process.env,

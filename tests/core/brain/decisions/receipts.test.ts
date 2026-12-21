@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -147,6 +148,7 @@ describe("lifecycle hook", () => {
       "body",
     );
     supersede({
+      policy: testRulePolicy,
       host: LIFECYCLE_HOST,
       vault,
       predecessor: "Brain/preferences/pref-old.md",

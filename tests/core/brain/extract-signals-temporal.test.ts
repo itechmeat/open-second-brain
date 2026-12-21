@@ -19,6 +19,7 @@
  *     active, and nothing downstream would say why.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
@@ -96,6 +97,7 @@ function commit(session: { id: string; principle: string }) {
       items: [{ topic: TOPIC, signal: "negative", principle: session.principle, confidence: 0.9 }],
     },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -133,10 +135,7 @@ test("the envelope asks for an end-only bound as an interval, never a lone date"
   const plan = planExtractSignals(
     vault,
     SESSIONS[0]!.id,
-    {
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   const head = plan.llmStep.prompt.slice(0, plan.llmStep.prompt.indexOf("\n\n"));
@@ -148,10 +147,7 @@ test("the envelope says an interval's end date is exclusive", () => {
   const plan = planExtractSignals(
     vault,
     SESSIONS[0]!.id,
-    {
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   const head = plan.llmStep.prompt.slice(0, plan.llmStep.prompt.indexOf("\n\n"));

@@ -13,6 +13,7 @@
  * The render side (template + JSON inlining) gets its own task.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -100,7 +101,11 @@ describe("collectExplorerData", () => {
         applied_count: 5,
         confidence: BRAIN_CONFIDENCE.high,
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       vault,
@@ -108,7 +113,11 @@ describe("collectExplorerData", () => {
         status: BRAIN_PREFERENCE_STATUS.unconfirmed,
         confirmed_at: null,
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       vault,
@@ -117,10 +126,15 @@ describe("collectExplorerData", () => {
         applied_count: 2,
         violated_count: 3,
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     // Create a fourth pref and retire it.
     writePreference(vault, basePref("dead"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -145,6 +159,7 @@ describe("collectExplorerData", () => {
   test("supersedes edge: from a pref pointing at a retired", () => {
     // First, write a base pref and retire it.
     writePreference(vault, basePref("old", { topic: "shared" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -166,7 +181,11 @@ describe("collectExplorerData", () => {
         status: BRAIN_PREFERENCE_STATUS.unconfirmed,
         confirmed_at: null,
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const g = collectExplorerData(vault, { ...hostInputs() });
     const supersedesEdges = g.edges.filter((e) => e.kind === "supersedes");
@@ -177,6 +196,7 @@ describe("collectExplorerData", () => {
 
   test("wikilink edges between preferences land as kind 'wikilink'; signal refs excluded", () => {
     writePreference(vault, basePref("a"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -190,7 +210,11 @@ describe("collectExplorerData", () => {
       basePref("b", {
         evidenced_by: ["[[pref-a]]", "[[sig-foo]]"],
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const g = collectExplorerData(vault, { ...hostInputs() });
     const wlEdges = g.edges.filter((e) => e.kind === "wikilink");
@@ -204,6 +228,7 @@ describe("collectExplorerData", () => {
 
   test("typed semantics metadata projects onto explorer nodes and edges", () => {
     writePreference(vault, basePref("base"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -214,7 +239,11 @@ describe("collectExplorerData", () => {
         memory_branch: "research",
         depends_on: ["[[pref-base]]"],
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     const g = collectExplorerData(vault, { ...hostInputs() });
@@ -231,10 +260,12 @@ describe("collectExplorerData", () => {
 
   test("output is byte-identical across two runs (modulo generated_at)", () => {
     writePreference(vault, basePref("alpha", { applied_count: 2 }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     writePreference(vault, basePref("beta"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -257,7 +288,11 @@ describe("collectExplorerData", () => {
         confidence: BRAIN_CONFIDENCE.low,
         confidence_value: null,
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const g = collectExplorerData(vault, { ...hostInputs() });
     const node = g.nodes.find((n) => n.id === "pref-legacy");
@@ -267,16 +302,19 @@ describe("collectExplorerData", () => {
 
   test("backlink_count matches buildBacklinkIndex output", () => {
     writePreference(vault, basePref("target"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     // Two sources, both reaching target via `evidenced_by` (the
     // canonical inter-pref reference field).
     writePreference(vault, basePref("source1", { evidenced_by: ["[[pref-target]]"] }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     writePreference(vault, basePref("source2", { evidenced_by: ["[[pref-target]]"] }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -294,14 +332,17 @@ describe("collectExplorerData", () => {
 
   test("stable ordering: nodes by (kind, id); edges by (source, target, kind)", () => {
     writePreference(vault, basePref("b-pref"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     writePreference(vault, basePref("a-pref"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     writePreference(vault, basePref("c-pref"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -327,6 +368,7 @@ describe("collectExplorerData", () => {
 describe("renderExportedHtml", () => {
   test("substitutes the placeholder exactly once with parseable JSON", () => {
     writePreference(vault, basePref("foo"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -350,7 +392,11 @@ describe("renderExportedHtml", () => {
       basePref("dollars", {
         principle: "Money is $100 or $$abc — keep this exact",
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const g = collectExplorerData(vault, { ...hostInputs() });
     const html = renderExportedHtml(g);
@@ -368,7 +414,11 @@ describe("renderExportedHtml", () => {
       basePref("script-close", {
         principle: "Never let </script><script>bad()</script> split the data block",
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const g = collectExplorerData(vault, { ...hostInputs() });
     const html = renderExportedHtml(g);
@@ -388,6 +438,7 @@ describe("renderExportedHtml", () => {
   // template edits.
   test("template ships keyboard-accessible listbox markup", () => {
     writePreference(vault, basePref("a11y"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -401,6 +452,7 @@ describe("renderExportedHtml", () => {
 
   test("template wires localStorage layout persistence", () => {
     writePreference(vault, basePref("store"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -418,6 +470,7 @@ describe("renderExportedHtml", () => {
   // the rename honest.
   test("keyboard handlers reference only live identifiers", () => {
     writePreference(vault, basePref("kb"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -455,12 +508,14 @@ describe("buildLiveServer JSON routes", () => {
       topArtifacts: [{ id: "pref-seed" }],
     });
     const server = buildLiveServer(vault, 0, {
+      policy: testRulePolicy,
       ...hostInputs(),
       configPath: defaultConfigPath(),
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             ...hostInputs(),
             readIndexStamp: attestationIndexStamp,
             configPath: defaultConfigPath(),
@@ -504,6 +559,7 @@ describe("buildLiveServer JSON routes", () => {
 
   test("serves /status.json from the operator snapshot with configPath threaded through", async () => {
     writePreference(vault, basePref("routed"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -516,11 +572,13 @@ describe("buildLiveServer JSON routes", () => {
       JSON.stringify({ active: "work", profiles: { work: { vault } } }),
     );
     const server = buildLiveServer(vault, 0, {
+      policy: testRulePolicy,
       ...hostInputs(),
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             ...hostInputs(),
             readIndexStamp: attestationIndexStamp,
             configPath: defaultConfigPath(),
@@ -549,12 +607,14 @@ describe("buildLiveServer JSON routes", () => {
     // The default machine config names no profile, so the profile lookup
     // reads as none.
     const bare = buildLiveServer(vault, 0, {
+      policy: testRulePolicy,
       ...hostInputs(),
       configPath: defaultConfigPath(),
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             ...hostInputs(),
             readIndexStamp: attestationIndexStamp,
             configPath: defaultConfigPath(),
@@ -576,12 +636,14 @@ describe("buildLiveServer JSON routes", () => {
 
   test("unknown routes still answer 404", async () => {
     const server = buildLiveServer(vault, 0, {
+      policy: testRulePolicy,
       ...hostInputs(),
       configPath: defaultConfigPath(),
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             ...hostInputs(),
             readIndexStamp: attestationIndexStamp,
             configPath: defaultConfigPath(),
@@ -608,12 +670,14 @@ describe("buildLiveServer JSON routes", () => {
     mkdirSync(join(vault, "Brain"), { recursive: true });
     writeFileSync(join(vault, "Brain", "reports"), "not a directory");
     const server = buildLiveServer(vault, 0, {
+      policy: testRulePolicy,
       ...hostInputs(),
       configPath: defaultConfigPath(),
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             ...hostInputs(),
             readIndexStamp: attestationIndexStamp,
             configPath: defaultConfigPath(),
@@ -641,12 +705,14 @@ describe("buildLiveServer JSON routes", () => {
     // carrying that hostname. The server itself must refuse it, on the
     // graph route and the new JSON routes alike.
     const server = buildLiveServer(vault, 0, {
+      policy: testRulePolicy,
       ...hostInputs(),
       configPath: defaultConfigPath(),
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             ...hostInputs(),
             readIndexStamp: attestationIndexStamp,
             configPath: defaultConfigPath(),
@@ -687,12 +753,14 @@ describe("buildLiveServer JSON routes", () => {
     // own site in Sec-Fetch-Site and Origin; it must not make the server
     // build the operator snapshot.
     const server = buildLiveServer(vault, 0, {
+      policy: testRulePolicy,
       ...hostInputs(),
       configPath: defaultConfigPath(),
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             ...hostInputs(),
             readIndexStamp: attestationIndexStamp,
             configPath: defaultConfigPath(),
@@ -725,16 +793,19 @@ describe("buildLiveServer JSON routes", () => {
 
   test("a loopback Host name with any port is accepted", async () => {
     writePreference(vault, basePref("hosted"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     const server = buildLiveServer(vault, 0, {
+      policy: testRulePolicy,
       ...hostInputs(),
       configPath: defaultConfigPath(),
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             ...hostInputs(),
             readIndexStamp: attestationIndexStamp,
             configPath: defaultConfigPath(),

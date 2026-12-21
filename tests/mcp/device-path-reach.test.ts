@@ -6,6 +6,7 @@
  * `store:<partition>/<path>` or `local:<path>`, or redacted; at local
  * reach the path stays as it is.
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -192,7 +193,7 @@ describe("brain_dream", () => {
           slug: `device-path-${i}`,
           scope: "coding",
         },
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       );
     }
   }

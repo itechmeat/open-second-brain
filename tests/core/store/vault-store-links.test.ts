@@ -6,6 +6,7 @@
  * say why (`safe-fs.ts`, `store-open.ts`). An explicit store root outside
  * the vault keeps accepting a linked partition folder.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
@@ -145,6 +146,7 @@ describe("the vault's store folder", () => {
       await runDoctor(
         a.vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,

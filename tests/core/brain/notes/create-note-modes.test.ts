@@ -22,6 +22,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * which stays untouched and green.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -189,6 +190,7 @@ function writtenNote(path: string): string {
 describe("createNote - the new options are byte-identical when absent", () => {
   test("with none of the options set the written bytes are the pre-feature golden", () => {
     const res = createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       ...BASELINE_INPUT,
       configPath: defaultConfigPath(),
@@ -207,6 +209,7 @@ describe("createNote - the new options are byte-identical when absent", () => {
     // produces when its condition is false, so an option threaded as an
     // explicit `undefined` must not become a different document.
     createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       ...BASELINE_INPUT,
       ifExists: undefined,
@@ -223,6 +226,7 @@ describe("createNote - the new options are byte-identical when absent", () => {
     // frontmatter-missing, which it still can because the origin-channel
     // stamp is merged after validation, not before it.
     const res = createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Bare.md",
       content: "just a body",
@@ -236,6 +240,7 @@ describe("createNote - the new options are byte-identical when absent", () => {
 
   test("with ifExists unset an existing target is still refused with the exists code", () => {
     createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Once.md",
       content: "first",
@@ -243,6 +248,7 @@ describe("createNote - the new options are byte-identical when absent", () => {
     });
     try {
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Notes/Once.md",
         content: "second",
@@ -258,6 +264,7 @@ describe("createNote - the new options are byte-identical when absent", () => {
 
   test("a create reports the created outcome alongside the frozen created flag", () => {
     const res = createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/New.md",
       content: "x",
@@ -279,12 +286,14 @@ describe("createNote - the new options are byte-identical when absent", () => {
 describe('createNote - ifExists: "skip"', () => {
   test("an existing target returns a skipped outcome a caller cannot read as a create", () => {
     createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Dup.md",
       content: "original",
       configPath: defaultConfigPath(),
     });
     const res: CreateNoteResult = createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Dup.md",
       content: "replacement",
@@ -302,6 +311,7 @@ describe('createNote - ifExists: "skip"', () => {
 
   test("a skip appends no note-write event: the log records writes, not calls", () => {
     createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Dup.md",
       content: "original",
@@ -309,6 +319,7 @@ describe('createNote - ifExists: "skip"', () => {
     });
     expect(listNoteWrites(vault).writes).toHaveLength(1);
     createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Dup.md",
       content: "replacement",
@@ -320,6 +331,7 @@ describe('createNote - ifExists: "skip"', () => {
 
   test("a skip leaves the vault tree byte-for-byte unchanged, directories included", () => {
     createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "A/B/C/Deep.md",
       content: "original",
@@ -327,6 +339,7 @@ describe('createNote - ifExists: "skip"', () => {
     });
     const before = snapshotTree(vault);
     const res = createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "A/B/C/Deep.md",
       content: "replacement",
@@ -339,6 +352,7 @@ describe('createNote - ifExists: "skip"', () => {
 
   test("a free target under skip is created normally", () => {
     const res = createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Fresh.md",
       content: "x",
@@ -352,6 +366,7 @@ describe('createNote - ifExists: "skip"', () => {
 
   test("an explicit refuse behaves exactly like the default", () => {
     createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/R.md",
       content: "first",
@@ -359,6 +374,7 @@ describe('createNote - ifExists: "skip"', () => {
     });
     expect(() =>
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Notes/R.md",
         content: "second",
@@ -371,6 +387,7 @@ describe('createNote - ifExists: "skip"', () => {
   test("skip does not relax any other refusal - traversal is still typed", () => {
     expect(() =>
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "../escape.md",
         ifExists: "skip",
@@ -383,6 +400,7 @@ describe('createNote - ifExists: "skip"', () => {
 describe("createNote - strict pre-write validation", () => {
   test("a valid document passes and is written", () => {
     const res = createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Good.md",
       frontmatter: { title: "Good", type: "note" },
@@ -396,6 +414,7 @@ describe("createNote - strict pre-write validation", () => {
   test("a document with no frontmatter is refused with the validator's coded violation", () => {
     try {
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Notes/Bad.md",
         content: "body only",
@@ -415,6 +434,7 @@ describe("createNote - strict pre-write validation", () => {
   test("a body carrying raw control characters is refused", () => {
     try {
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Notes/Ctrl.md",
         frontmatter: { title: "C" },
@@ -434,6 +454,7 @@ describe("createNote - strict pre-write validation", () => {
   test("a declared type outside the vault's page_types vocabulary is refused", () => {
     try {
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Notes/Typed.md",
         frontmatter: { title: "T", type: "not-a-declared-page-type" },
@@ -455,6 +476,7 @@ describe("createNote - strict pre-write validation", () => {
     // ran after rendering rather than before it.
     try {
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Notes/Tpl.md",
         template: "start {{body}} end",
@@ -476,6 +498,7 @@ describe("createNote - strict pre-write validation", () => {
 describe("createNote - template mode", () => {
   test("renders typed variables, a presence section and a list iteration into the body", () => {
     const res = createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Rendered.md",
       frontmatter: { title: "R" },
@@ -494,6 +517,7 @@ describe("createNote - template mode", () => {
 
   test("a template with no variables renders its literal text", () => {
     createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Lit.md",
       template: "plain body",
@@ -505,6 +529,7 @@ describe("createNote - template mode", () => {
   test("content and template together are refused rather than one silently winning", () => {
     try {
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Notes/Both.md",
         content: "a",
@@ -522,6 +547,7 @@ describe("createNote - template mode", () => {
   test("template variables without a template are refused", () => {
     expect(() =>
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Notes/Orphan.md",
         templateVariables: { a: "b" },
@@ -534,6 +560,7 @@ describe("createNote - template mode", () => {
   test("a malformed template is refused and writes nothing", () => {
     try {
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Notes/Broken.md",
         template: "{{#a}}x",
@@ -559,7 +586,11 @@ describe("write_batch keeps refusing an existing target", () => {
           { kind: "create_note", path: "Notes/Fresh.md", content: "x" },
           { kind: "create_note", path: "Notes/Taken.md", content: "y" },
         ],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
       throw new Error("expected throw");
     } catch (err) {
@@ -584,7 +615,11 @@ describe("write_batch keeps refusing an existing target", () => {
       applyWriteBatch(
         vault,
         [withSkip as unknown as Parameters<typeof applyWriteBatch>[1][number]],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       ),
     ).toThrow(WriteBatchError);
     expect(readFileSync(join(vault, "Notes/Taken.md"), "utf8")).toBe("original");

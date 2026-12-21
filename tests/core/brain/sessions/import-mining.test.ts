@@ -11,6 +11,7 @@
  * counters on the import result.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -95,6 +96,7 @@ describe("importSession - session entity mining", () => {
     ]);
 
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -122,6 +124,7 @@ describe("importSession - session entity mining", () => {
     ]);
 
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -140,6 +143,7 @@ describe("importSession - session entity mining", () => {
     const path = writeUserSession("mining-dry.jsonl", ["pin `SessionStore` here"]);
 
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -160,6 +164,7 @@ describe("importSession - session entity mining", () => {
     ]);
 
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -179,6 +184,7 @@ describe("importSession - session entity mining", () => {
     ]);
 
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -198,6 +204,7 @@ describe("importSession - session entity mining", () => {
     const path = writeUserSession("cron-export-1.jsonl", ["wire `SessionStore` here"]);
 
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -221,6 +228,7 @@ describe("importSession - session entity mining", () => {
     const path = writeUserSession("scratch-notes.jsonl", ["wire `SessionStore` here"]);
 
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -236,6 +244,7 @@ describe("importSession - session entity mining", () => {
   test("re-importing the session appends no duplicate mention rows", async () => {
     const path = writeUserSession("mining-reimport.jsonl", ["pin `SessionStore` here"]);
     await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -247,6 +256,7 @@ describe("importSession - session entity mining", () => {
     // row instead of appending a duplicate: the ledger stays one row per
     // mention no matter how often the directory import repeats.
     const second = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -259,6 +269,7 @@ describe("importSession - session entity mining", () => {
     expect(ledgerMentions().length).toBe(1);
 
     const third = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -280,6 +291,7 @@ describe("importSession - session entity mining", () => {
     const path = writeUserSession("mining-ledger-fail.jsonl", ["pin `SessionStore` here"]);
 
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -301,6 +313,7 @@ describe("importSession - session entity mining", () => {
     const path = writeUserSession("mining-cap.jsonl", [text]);
 
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",

@@ -16,6 +16,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  *     lesson by name, and stamps `lastPromotedAt` on what it wrote.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -89,7 +90,11 @@ function seedPreferredLesson(
       last_evidence_at: "2026-05-10T00:00:00Z",
       confidence: overrides.confidence ?? "high",
     } as Parameters<typeof writePreference>[1],
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   appendLogEvent(
     vault,

@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -45,11 +46,12 @@ test("a tombstoned preference is excluded from active.md but stays on disk for a
   const rel = writeConfirmedPref("keep-this");
   writeConfirmedPref("also-keep");
 
-  regenerateActive(vault, { configPath: defaultConfigPath() });
+  regenerateActive(vault, { policy: testRulePolicy, configPath: defaultConfigPath() });
   let active = readFileSync(brainActivePath(vault), "utf8");
   expect(active).toContain("always keep-this");
 
   tombstone({
+    policy: testRulePolicy,
     host: LIFECYCLE_HOST,
     vault,
     path: rel,
@@ -58,7 +60,7 @@ test("a tombstoned preference is excluded from active.md but stays on disk for a
     configPath: defaultConfigPath(),
   });
 
-  regenerateActive(vault, { configPath: defaultConfigPath() });
+  regenerateActive(vault, { policy: testRulePolicy, configPath: defaultConfigPath() });
   active = readFileSync(brainActivePath(vault), "utf8");
   expect(active).not.toContain("always keep-this");
   expect(active).toContain("always also-keep");

@@ -15,6 +15,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * release. Absence of an observer is not a feature flag.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -71,7 +72,7 @@ function seedPromotion(topic = "progress-topic"): void {
         slug: `${topic}-${i}`,
         scope: "writing",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
 }

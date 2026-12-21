@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -46,7 +47,11 @@ describe("buildRetentionReview", () => {
         violated_count: 0,
         last_evidence_at: "2026-05-20T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const retired = moveToRetired(
       vault,
@@ -71,7 +76,7 @@ describe("buildRetentionReview", () => {
         date: "2026-04-01",
         slug: "discarded-signal",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const activeSignal = signalPath(vault, "2026-04-01", "discarded-signal");
     const processedSignal = processedSignalPath(vault, "2026-04-01", "discarded-signal");

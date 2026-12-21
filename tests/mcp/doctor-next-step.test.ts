@@ -14,6 +14,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * generic one.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -100,7 +101,11 @@ describe("brain_doctor - the next command reaches an MCP caller", () => {
         status: "unconfirmed",
         evidenced_by: ["[[sig-does-not-exist]]"],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const payload = await callDoctor();
     const hit = issues(payload, "warnings").find((w) => w.code === "broken-wikilink");
@@ -120,7 +125,11 @@ describe("brain_doctor - the next command reaches an MCP caller", () => {
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const path = join(vault, "Brain", "preferences", "pref-mismatch.md");
     writeFileSync(
@@ -146,7 +155,11 @@ describe("brain_doctor - the next command reaches an MCP caller", () => {
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const path = join(vault, "Brain", "preferences", "pref-mismatch.md");
     writeFileSync(

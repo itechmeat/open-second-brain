@@ -10,6 +10,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * are driven directly on temp vaults.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -90,7 +91,11 @@ function pref(vault: string, over: Partial<WritePreferenceInput> & { slug: strin
       pinned: true,
       ...over,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -305,7 +310,12 @@ describe("preview", () => {
     expect(pack.integrity.problems.join("\n")).toContain("concepts/runbook.md");
     expect(pack.integrity.problems.join("\n")).toContain("concepts/extra.md");
     expect(() =>
-      installKnowledgePack(dest, pack, { platformDirsEnv: processDirsEnv() }, defaultConfigPath()),
+      installKnowledgePack(
+        dest,
+        pack,
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ),
     ).toThrow(KnowledgePackError);
     expect(existsSync(join(dest, OKF_REVIEW_REL))).toBe(false);
     expect(readdirSync(brainDirs(dest).preferences)).toEqual([]);
@@ -330,10 +340,7 @@ describe("install", () => {
     const result = installKnowledgePack(
       dest,
       readKnowledgePack(packDir),
-      {
-        platformDirsEnv: processDirsEnv(),
-        now,
-      },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), now },
       defaultConfigPath(),
     );
 
@@ -373,9 +380,7 @@ describe("install", () => {
     const result = installKnowledgePack(
       dest,
       readKnowledgePack(packDir),
-      {
-        platformDirsEnv: processDirsEnv(),
-      },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
 
@@ -461,6 +466,7 @@ describe("install", () => {
       dest,
       readKnowledgePack(packDir),
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-07-01T00:00:00Z"),
       },
@@ -540,9 +546,7 @@ describe("uninstall", () => {
     const result = installKnowledgePack(
       dest,
       readKnowledgePack(packDir),
-      {
-        platformDirsEnv: processDirsEnv(),
-      },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(result.preferences.installed.toSorted()).toEqual([
@@ -606,7 +610,7 @@ describe("uninstall", () => {
     installKnowledgePack(
       dest,
       readKnowledgePack(packDir),
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
 
@@ -656,7 +660,7 @@ describe("uninstall", () => {
     installKnowledgePack(
       dest,
       readKnowledgePack(packDir),
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     const [meta] = parseFrontmatter(join(dest, OKF_REVIEW_REL, "Notes", "forged.md"));

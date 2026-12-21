@@ -75,6 +75,7 @@
  * "before the final save" are the same boundary (nothing runs between the
  * claim and the save of `phase: done`), so one row covers both.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, spyOn } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -216,7 +217,7 @@ function setUp(): void {
       date: "2026-11-17",
       slug: "legacy-signal",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   signalPath = written.path;
   signalText = readFileSync(signalPath, "utf8");
@@ -427,7 +428,7 @@ function agentWrite(layout: Layout): void {
       date: "2026-11-18",
       slug: `oracle-${writes}`,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 

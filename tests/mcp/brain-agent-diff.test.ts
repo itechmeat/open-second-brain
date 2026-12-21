@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -83,7 +84,7 @@ function seedVault(): void {
       date: "2026-05-20",
       slug: "shared-claude",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   writeSignal(
     vault,
@@ -96,7 +97,7 @@ function seedVault(): void {
       date: "2026-05-21",
       slug: "shared-codex",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   writeSignal(
     vault,
@@ -109,7 +110,7 @@ function seedVault(): void {
       date: "2026-05-22",
       slug: "codex-only",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 

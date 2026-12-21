@@ -5,6 +5,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * so no persistent state mutates between invocations.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -53,6 +54,7 @@ describe("buildReviewCandidates", () => {
     const r = await buildReviewCandidates(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-05-27T12:00:00Z"),
         configPath: defaultConfigPath(),
@@ -72,6 +74,7 @@ describe("buildReviewCandidates", () => {
     const r = await buildReviewCandidates(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-05-27T12:00:00Z"),
         configPath: defaultConfigPath(),
@@ -90,6 +93,7 @@ describe("buildReviewCandidates", () => {
     await buildReviewCandidates(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-05-27T12:00:00Z"),
         configPath: defaultConfigPath(),
@@ -107,6 +111,7 @@ describe("buildReviewCandidates", () => {
     const a = await buildReviewCandidates(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-05-27T12:00:00Z"),
         configPath: defaultConfigPath(),
@@ -116,6 +121,7 @@ describe("buildReviewCandidates", () => {
     const b = await buildReviewCandidates(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-05-27T12:00:00Z"),
         configPath: defaultConfigPath(),
@@ -162,7 +168,11 @@ function seedPreference(slug: string, topic: string, principle: string): void {
       last_evidence_at: "2026-06-02T00:00:00Z",
       confidence: "low",
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -230,7 +240,12 @@ describe("buildReviewCandidates retire_siblings", () => {
     process.env[FLAG_ENV] = "1";
     const r = await buildReviewCandidates(
       vault,
-      { platformDirsEnv: processDirsEnv(), now: NOW, configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        configPath: defaultConfigPath(),
+      },
       defaultConfigPath(),
     );
     expect(r.retire_siblings).toEqual([LEXICAL]);
@@ -252,6 +267,7 @@ describe("buildReviewCandidates retire_siblings", () => {
       const r = await buildReviewCandidates(
         vault,
         {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           now: NOW,
           searchConfig: config,
@@ -287,6 +303,7 @@ describe("buildReviewCandidates retire_siblings", () => {
       const r = await buildReviewCandidates(
         vault,
         {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           now: NOW,
           searchConfig: config,
@@ -305,6 +322,7 @@ describe("buildReviewCandidates retire_siblings", () => {
     const r = await buildReviewCandidates(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: NOW,
         searchConfig: searchConfig(),
@@ -325,6 +343,7 @@ describe("buildReviewCandidates retire_siblings", () => {
     const r = await buildReviewCandidates(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: NOW,
         searchConfig: config,
@@ -347,6 +366,7 @@ describe("buildReviewCandidates retire_siblings", () => {
       const r = await buildReviewCandidates(
         vault,
         {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           now: NOW,
           searchConfig: config,
@@ -363,6 +383,7 @@ describe("buildReviewCandidates retire_siblings", () => {
     const on = await buildReviewCandidates(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: NOW,
         retireSiblingsEnabled: true,
@@ -375,6 +396,7 @@ describe("buildReviewCandidates retire_siblings", () => {
     const off = await buildReviewCandidates(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: NOW,
         retireSiblingsEnabled: false,
@@ -389,6 +411,7 @@ describe("buildReviewCandidates retire_siblings", () => {
     const r = await buildReviewCandidates(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: NOW,
         searchConfig: searchConfig(),

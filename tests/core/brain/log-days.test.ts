@@ -10,6 +10,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * capture appends beside the hook, and chasing it read the whole log a
  * second time.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
@@ -68,7 +69,12 @@ function switchedWithEvidence(): StoreEnv {
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        authority: "agent",
+        configPath: defaultConfigPath(),
+      },
     );
     appendApplyEvidence(
       e.vault,

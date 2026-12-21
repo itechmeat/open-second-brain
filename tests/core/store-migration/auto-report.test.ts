@@ -5,6 +5,7 @@
  * the store status block, `o2b brain upgrade --dry-run` and the session
  * start notices all word their answer from it.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -110,6 +111,7 @@ describe("autoMigrationReport", () => {
                 runDoctor(
                   bench.vault,
                   {
+                    policy: testRulePolicy,
                     protectToOwner: restrictToOwner,
                     platformDirsEnv: processDirsEnv(),
                     readIndexStamp: attestationIndexStamp,
@@ -221,6 +223,7 @@ const doctorFindings = () => {
   const result = runDoctor(
     bench.vault,
     {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -263,6 +266,7 @@ describe("a switched machine whose vault is not bound", () => {
       const warning = runDoctor(
         bench.vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,

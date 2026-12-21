@@ -21,6 +21,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * pure function of its inputs, so most of the suite needs no vault.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -849,7 +850,11 @@ describe("dream pass wiring (end to end)", () => {
           last_evidence_at: null,
           confidence_value: 0,
         },
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
     }
   }
@@ -940,7 +945,11 @@ describe("dream pass wiring (end to end)", () => {
         confidence_value: 0,
         visibility: ["private"],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       vault,
@@ -958,7 +967,11 @@ describe("dream pass wiring (end to end)", () => {
         last_evidence_at: null,
         confidence_value: 0,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     const summary = dream(vault, {
@@ -1027,6 +1040,7 @@ describe("dream pass wiring (end to end)", () => {
     // Tombstone the promoted file in place: the lifecycle keeps the bytes
     // on disk under `_status: tombstoned`, and the scan drops the record.
     tombstone({
+      policy: testRulePolicy,
       host: LIFECYCLE_HOST,
       vault,
       path: `Brain/preferences/pref-${slug}.md`,
@@ -1196,7 +1210,11 @@ describe("dream pass wiring (end to end)", () => {
         last_evidence_at: null,
         confidence_value: 0,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     const DAY3 = new Date("2026-07-21T10:00:00Z");
@@ -1292,7 +1310,11 @@ describe("dream pass wiring (end to end)", () => {
         last_evidence_at: null,
         confidence_value: 0,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     const summary = dream(vault, {
@@ -1355,7 +1377,11 @@ describe("the staging surfaces see a cross-topic promotion (finding 65)", () => 
         last_evidence_at: null,
         confidence_value: 0,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
   }
 
@@ -1381,12 +1407,17 @@ describe("the staging surfaces see a cross-topic promotion (finding 65)", () => 
           last_evidence_at: null,
           confidence_value: 0,
         },
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
     }
     const id = `pref-${expectedSlug("pref-alpha", "pref-beta")}`;
 
     const bundle = stageDream(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW_STAGED,
       configPath: defaultConfigPath(),
@@ -1426,10 +1457,15 @@ describe("the staging surfaces see a cross-topic promotion (finding 65)", () => 
           last_evidence_at: null,
           confidence_value: 0,
         },
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
     }
     const bundle = stageDream(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW_STAGED,
       configPath: defaultConfigPath(),
@@ -1443,6 +1479,7 @@ describe("the staging surfaces see a cross-topic promotion (finding 65)", () => 
     seedThird(vault);
 
     const validation = validateDreamBundle(vault, bundle.runId, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW_STAGED,
       configPath: defaultConfigPath(),
@@ -1473,13 +1510,18 @@ describe("the staging surfaces see a cross-topic promotion (finding 65)", () => 
           last_evidence_at: null,
           confidence_value: 0,
         },
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
     }
 
     const report = await buildReviewCandidates(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: NOW_STAGED,
         configPath: defaultConfigPath(),

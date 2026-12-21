@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * caller renders as "this is reversible"): it names the store records as
  * not covered. An unswitched machine's verdict is unchanged.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -52,6 +53,7 @@ test("a switched machine's recovery point does not claim the store records it la
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
 
   const done = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     confirm: true,
     now: NOW,
@@ -69,6 +71,7 @@ test("an unswitched machine's recovery point still covers the Brain tree", () =>
   const { vault } = bench;
   seed(vault);
   const done = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     confirm: true,
     now: NOW,

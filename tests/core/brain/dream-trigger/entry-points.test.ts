@@ -4,6 +4,7 @@
  * maintenance lane's dream task write the day record on the owner's
  * device, and nothing on a device that is not the owner.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -106,6 +107,7 @@ async function viaTool(): Promise<unknown> {
 
 async function viaLane(): Promise<unknown> {
   const set = buildLaneTasks({
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     env: process.env,

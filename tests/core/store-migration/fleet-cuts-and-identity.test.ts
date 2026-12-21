@@ -15,6 +15,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *    released by a person's retirement, and waited on again once it writes;
  *  - the cut such a device publishes, whatever its own removal setting.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
@@ -149,7 +150,7 @@ describe("a first machine whose run resumed after its migration-done", () => {
         date: "2026-11-24",
         slug: "late-b",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     fleet.syncVault("dev-b", "dev-a");
     fleet.syncVault("dev-a", "dev-b");

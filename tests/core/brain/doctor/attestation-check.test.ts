@@ -11,6 +11,7 @@
  * attestations at all is silent - there is no expectation to have missed.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
@@ -89,6 +90,7 @@ function append(count: number): void {
 
 function fixtureContext(now: Date): DoctorCheckContext {
   return {
+    policy: testRulePolicy,
     readIndexStamp: attestationIndexStamp,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),

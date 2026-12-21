@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * not reimplement them.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -61,7 +62,11 @@ describe("applyWriteBatch apply_evidence and append_log_line", () => {
           },
         },
       ],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     expect(res.applied).toBe(1);
     const only = res.results[0]!;
@@ -84,7 +89,11 @@ describe("applyWriteBatch apply_evidence and append_log_line", () => {
             },
           },
         ],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
       throw new Error("expected throw");
     } catch (err) {
@@ -110,7 +119,11 @@ describe("applyWriteBatch apply_evidence and append_log_line", () => {
             },
           },
         ],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       ),
     ).toThrow(WriteBatchError);
   });
@@ -119,7 +132,11 @@ describe("applyWriteBatch apply_evidence and append_log_line", () => {
     const res = applyWriteBatch(
       vault,
       [{ kind: "append_log_line", input: { text: "shipped v1.35.0", agent: "claude" } }],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     expect(res.applied).toBe(1);
     expect(res.results[0]!.kind).toBe("append_log_line");
@@ -128,6 +145,7 @@ describe("applyWriteBatch apply_evidence and append_log_line", () => {
   test("append_log_line with empty text aborts with a typed error", () => {
     try {
       applyWriteBatch(vault, [{ kind: "append_log_line", input: { text: "   " } }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       });
@@ -157,7 +175,11 @@ describe("applyWriteBatch mixed all-or-nothing", () => {
           },
         },
       ],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     expect(res.applied).toBe(3);
     expect(existsSync(join(vault, "Notes/A.md"))).toBe(true);
@@ -177,7 +199,11 @@ describe("applyWriteBatch mixed all-or-nothing", () => {
             input: { pref_id: "ghost", artifact: "[[x]]", result: "applied", agent: "claude" },
           },
         ],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       ),
     ).toThrow(WriteBatchError);
     // Op 0's note must NOT have been created because op 1 failed validation.
@@ -194,6 +220,7 @@ describe("applyWriteBatch request receipts for log-writing operations (t_b34439d
   test("the stored receipt holds a vault-relative log path and a retry rebuilds it under the vault", () => {
     writePref("test-first");
     const first = applyWriteBatch(vault, [EVIDENCE_OP], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       requestId: "evidence-1",
       configPath: defaultConfigPath(),
@@ -209,6 +236,7 @@ describe("applyWriteBatch request receipts for log-writing operations (t_b34439d
     expect(stored).not.toContain(vault);
 
     const retry = applyWriteBatch(vault, [EVIDENCE_OP], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       requestId: "evidence-1",
       configPath: defaultConfigPath(),

@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * record written before records carried a project (none stored) dedupes a
  * retry from a directory that names none.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 
@@ -47,12 +48,13 @@ function signal(v: string, origin?: RecordOrigin): ReturnType<typeof writeSignal
       idempotency_key: "retry-key-1",
       ...(origin !== undefined ? { origin } : {}),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 
 function checkpoint(v: string, origin?: RecordOrigin): ReturnType<typeof saveSessionCheckpoint> {
   return saveSessionCheckpoint(v, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     sessionId: "session-1",
     agent: "solo",
@@ -67,6 +69,7 @@ function batch(v: string, origin?: RecordOrigin): string {
     v,
     [{ kind: "append_log_line", input: { text: "Batch note", agent: "solo" } }],
     {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       requestId: "batch-1",
       ...(origin !== undefined ? { origin } : {}),

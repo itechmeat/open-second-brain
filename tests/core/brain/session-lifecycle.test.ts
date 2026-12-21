@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -34,6 +35,7 @@ describe("captureSessionLifecycleEvent", () => {
     };
 
     const first = await captureSessionLifecycleEvent(vault, payload, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
@@ -42,6 +44,7 @@ describe("captureSessionLifecycleEvent", () => {
       now: new Date("2026-05-30T10:00:00Z"),
     });
     const second = await captureSessionLifecycleEvent(vault, payload, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
@@ -81,6 +84,7 @@ describe("captureSessionLifecycleEvent", () => {
         ].join("\n"),
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -113,6 +117,7 @@ describe("captureSessionLifecycleEvent", () => {
         },
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -128,6 +133,7 @@ describe("captureSessionLifecycleEvent", () => {
 
   test("records malformed payloads without throwing", async () => {
     const result = await captureSessionLifecycleEvent(vault, null, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
@@ -149,6 +155,7 @@ describe("captureSessionLifecycleEvent", () => {
         vault,
         { hook_event_name: event, session_id: "session-lifecycle-only" },
         {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           configPath: defaultConfigPath(),

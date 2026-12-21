@@ -5,6 +5,7 @@
  * switched machine the signals are store records, so the index is built
  * from them, or the same rule is captured again on every run.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
@@ -40,7 +41,7 @@ test("the dedup index holds the store's signals on a vault with no Brain/", asyn
       slug: "use-tabs",
       dedup_hash: hash,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   expect(existsSync(join(env.vault, "Brain"))).toBe(false);
 
@@ -70,7 +71,7 @@ test("the store fold honours the hook deadline at its record boundaries", () => 
           principle: `Use tabs ${i}`,
         }),
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
   // A clock that advances one millisecond per look: the deadline passes

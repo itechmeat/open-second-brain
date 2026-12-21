@@ -11,6 +11,7 @@
  * read-only on both trees: the vault folder and the state root of this
  * test run, which the preload (`tests/setup.ts`) sets.
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../src/core/config.ts";
@@ -212,6 +213,7 @@ describe("1. A log's format is decided by its content", () => {
     let caught: unknown;
     try {
       await importSession(vault, path, {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -246,6 +248,7 @@ describe("3. An import is idempotent and a dry run writes nothing", () => {
     const vault = freshVault();
     const log = markerLog(mkTemp("o2b-sessions-promises-logs-"), "idempotent-import");
     const first = await importSession(vault, log, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: AGENT,
@@ -255,6 +258,7 @@ describe("3. An import is idempotent and a dry run writes nothing", () => {
     expect(first.signals_created).toBeGreaterThan(0);
     expect(signalNames(vault).length).toBe(first.signals_created);
     const second = await importSession(vault, log, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: AGENT,
@@ -268,6 +272,7 @@ describe("3. An import is idempotent and a dry run writes nothing", () => {
   test("a dry run into a fresh vault reports its counters and leaves every file byte-identical", async () => {
     const log = markerLog(mkTemp("o2b-sessions-promises-logs-"), "dry-run-import");
     const applied = await importSession(freshVault(), log, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: AGENT,
@@ -277,6 +282,7 @@ describe("3. An import is idempotent and a dry run writes nothing", () => {
     const vault = freshVault();
     const before = sortedEntries(snapshot(vault));
     const dry = await importSession(vault, log, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: AGENT,
@@ -324,6 +330,7 @@ describe("5. Vaults do not affect each other", () => {
 
     const importAndRecord = async (vault: string, log: string): Promise<number> => {
       const result = await importSession(vault, log, {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -373,6 +380,7 @@ describe("the pinned instant", () => {
     const vault = freshVault();
     const log = markerLog(mkTemp("o2b-sessions-promises-logs-"), "pinned-instant");
     const result = await importSession(vault, log, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: AGENT,

@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * records of an uninterrupted pass, with one set of audit events and one
  * spend of each allowance.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 
@@ -70,7 +71,11 @@ function busyBrain(): DreamReplayFixture {
         evidenced_by: [],
         scope: "coding",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
   pref("alpha-one", "deps", ALPHA);
   pref("alpha-two", "packaging", ALPHA);
@@ -94,7 +99,7 @@ function busyBrain(): DreamReplayFixture {
         slug,
         scope: "coding",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
   for (const day of [1, 2, 3]) {

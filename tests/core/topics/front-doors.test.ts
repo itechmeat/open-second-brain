@@ -10,6 +10,7 @@
  * the same way a real self-hosted provider is.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -373,6 +374,7 @@ describe("the dream front doors ask before a live pass", () => {
     process.env["OPEN_SECOND_BRAIN_CONFIG"] = otherConfig;
     delete process.env["OPEN_SECOND_BRAIN_STORE_ROOT"];
     const tasks = buildLaneTasks({
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: process.env,
@@ -407,6 +409,7 @@ describe("the dream front doors ask before a live pass", () => {
     const startedAfter: number[] = [];
     const before = server.requests.length;
     const tasks = buildLaneTasks({
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: process.env,

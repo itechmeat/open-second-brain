@@ -21,6 +21,7 @@
  *      MCP reading of the same census cannot drift.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -148,6 +149,7 @@ describe("censusSessionSignals - the sessions lane reads back its dedup hashes",
       marker("census-two", "Keep the second rule"),
     ]);
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "@t",
@@ -172,6 +174,7 @@ describe("censusSessionSignals - the sessions lane reads back its dedup hashes",
       marker("census-two", "Keep the second rule"),
     ]);
     await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "@t",
@@ -196,6 +199,7 @@ describe("censusSessionSignals - the sessions lane reads back its dedup hashes",
   test("the import result carries the census of what it claims to have written", async () => {
     const path = writeSessionFile("s.jsonl", [marker("census-rides", "Ride the result")]);
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "@t",
@@ -211,6 +215,7 @@ describe("censusSessionSignals - the sessions lane reads back its dedup hashes",
   test("a dry run claims nothing, so its census is complete over zero", async () => {
     const path = writeSessionFile("s.jsonl", [marker("census-dry", "Rehearse only")]);
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "@t",

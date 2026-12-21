@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * before the hand-over), and a live pass refuses before writing when the
  * host record is absent.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -85,7 +86,12 @@ describe("the dream pass step list", () => {
     };
     const summary = dream(
       vault,
-      { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-14T20:00:00Z"), configPath },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        now: new Date("2026-05-14T20:00:00Z"),
+        configPath,
+      },
       host,
     );
     expect(order).toEqual(["first", "last"]);
@@ -124,7 +130,12 @@ describe("the dream pass step list", () => {
     expect(() =>
       dream(
         vault,
-        { platformDirsEnv: processDirsEnv(), now: new Date("2026-05-14T20:00:00Z"), configPath },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          now: new Date("2026-05-14T20:00:00Z"),
+          configPath,
+        },
         host,
       ),
     ).toThrow("the step failed");
@@ -134,6 +145,7 @@ describe("the dream pass step list", () => {
   test("a live pass without its host record refuses before any write", () => {
     expect(() =>
       dream(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-05-14T20:00:00Z"),
         configPath,
@@ -144,6 +156,7 @@ describe("the dream pass step list", () => {
   test("a staged apply without its host record refuses before the owner check", () => {
     expect(() =>
       applyDreamBundle(vault, "no-such-run", {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-05-14T20:00:00Z"),
         configPath,
@@ -167,7 +180,12 @@ describe("the apply of accepted answers at the top of a live owner pass", () => 
       ownDream(d.e);
       dream(
         d.e.vault,
-        { platformDirsEnv: processDirsEnv(), now: onDay(31), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          now: onDay(31),
+          configPath: defaultConfigPath(),
+        },
         { boardHost: BOARD_HOST, passSteps, healEnrichment },
       );
       return apply.mock.calls.length;

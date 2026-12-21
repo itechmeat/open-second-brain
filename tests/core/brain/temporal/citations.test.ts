@@ -14,6 +14,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  *   - parsing is purely structural (no natural-language date parsing).
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -118,6 +119,7 @@ describe("scanCitations promotion", () => {
   test("a well-formed marker becomes a dated provenance event on the timeline", () => {
     writeMd("Notes/a.md", "Claim. [Source: Origin of Species, 1859-11-24]\n");
     const res = scanCitations(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       configPath: defaultConfigPath(),
@@ -136,11 +138,13 @@ describe("scanCitations promotion", () => {
   test("re-scanning does not duplicate (dedup on normalized name + date)", () => {
     writeMd("Notes/a.md", "[Source: Origin of Species, 1859-11-24]\n");
     scanCitations(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       configPath: defaultConfigPath(),
     });
     const second = scanCitations(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       configPath: defaultConfigPath(),
@@ -154,6 +158,7 @@ describe("scanCitations promotion", () => {
     writeMd("Notes/a.md", "[Source: Origin of Species, 1859-11-24]\n");
     writeMd("Notes/b.md", "[Source:   origin  of   species , 1859-11-24]\n");
     const res = scanCitations(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       configPath: defaultConfigPath(),
@@ -167,6 +172,7 @@ describe("scanCitations promotion", () => {
   test("malformed markers are reported explicitly and skipped", () => {
     writeMd("Notes/a.md", "[Source: Bad, 2026-13-40]\n[Source: NoComma 2026-01-01]\n");
     const res = scanCitations(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       configPath: defaultConfigPath(),
@@ -180,6 +186,7 @@ describe("scanCitations promotion", () => {
   test("notes without markers produce no events", () => {
     writeMd("Notes/a.md", "No provenance markers at all.\n");
     const res = scanCitations(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       configPath: defaultConfigPath(),
@@ -192,6 +199,7 @@ describe("scanCitations promotion", () => {
   test("dry run reports promotions without writing events", () => {
     writeMd("Notes/a.md", "[Source: Origin, 1859-11-24]\n");
     const res = scanCitations(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       dryRun: true,
@@ -204,6 +212,7 @@ describe("scanCitations promotion", () => {
   test("distinct dates for one source promote separate events", () => {
     writeMd("Notes/a.md", "[Source: Journal, 2020-01-01]\n[Source: Journal, 2021-01-01]\n");
     const res = scanCitations(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       configPath: defaultConfigPath(),

@@ -4,6 +4,7 @@
  * and a migration this machine has not run yet. Each reports its case,
  * stays silent otherwise, and writes nothing.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -83,6 +84,7 @@ function doctor(): ReturnType<typeof runDoctor> {
   return runDoctor(
     vault,
     {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -252,6 +254,7 @@ describe("both checks are read-only", () => {
     append(asDevice("dev-b"), { stream: "events", kind: "note" });
     const before = [storeRoot, join(parent, "state"), vault].map((root) => treeSnapshot(root));
     const ctx: DoctorCheckContext = {
+      policy: testRulePolicy,
       readIndexStamp: attestationIndexStamp,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,

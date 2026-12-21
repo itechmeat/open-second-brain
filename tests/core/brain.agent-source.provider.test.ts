@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * a normalized contribution stream for later query/diff layers.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -62,7 +63,7 @@ function seedVault(): void {
       scope: "brain",
       source: ["[[notes/agent-query.md]]"],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   writeSignal(
     tmp,
@@ -76,7 +77,7 @@ function seedVault(): void {
       slug: "agent-diff",
       scope: "brain",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   writePreference(
     tmp,
@@ -91,7 +92,11 @@ function seedVault(): void {
       confirmed_at: null,
       scope: "brain",
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   appendLogEvent(tmp, {
     timestamp: "2026-05-23T10:00:00Z",

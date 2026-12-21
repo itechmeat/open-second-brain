@@ -4,6 +4,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * watermark setter over `health.silence_before` in `_brain.yaml`.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -110,7 +111,12 @@ describe("o2b brain health-baseline", () => {
           evidenced_by: [],
           content_hash: "0".repeat(64),
         },
-        { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          overwrite: true,
+          configPath: defaultConfigPath(),
+        },
       );
     }
 

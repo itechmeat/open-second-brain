@@ -4,6 +4,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * (design D14 item 1, task 2.10): `brain upgrade` refuses there, and the
  * session-start maintenance skips the managed-file upgrade.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
@@ -81,7 +82,7 @@ describe("upgrade on a switched machine", () => {
         date: "2026-11-17",
         slug: "legacy-signal",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     switchDevice(env);
     const look = await runCli(["brain", "upgrade", "--dry-run", "--json", "--vault", env.vault]);

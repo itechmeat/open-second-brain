@@ -5,6 +5,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * rejected with a structured error.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -40,7 +41,11 @@ beforeEach(() => {
       last_evidence_at: "2026-05-22T00:00:00Z",
       confidence: "low",
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 });
 

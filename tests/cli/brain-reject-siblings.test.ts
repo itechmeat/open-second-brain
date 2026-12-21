@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * the key off its output is exactly what it was before.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -64,7 +65,11 @@ function seed(slug: string, topic: string, principle: string): void {
       last_evidence_at: "2026-06-02T00:00:00Z",
       confidence: "low",
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 

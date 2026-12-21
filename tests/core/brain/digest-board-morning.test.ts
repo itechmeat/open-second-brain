@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * "Board content stays out of shared and remote answers"; finding 8 of the
  * first post-cut check). The full digest: `digest-board.test.ts`.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
@@ -52,11 +53,15 @@ describe("the morning brief (12.3)", () => {
   test("without includePrivateBoard no board item; with it at local reach the questions", () => {
     const { d, ids } = quietBoard("o2b-morning-board-option-");
     const now = new Date();
-    const without = buildMorningBrief(d.e.vault, { now, topK: 10 }, defaultConfigPath());
+    const without = buildMorningBrief(
+      d.e.vault,
+      { policy: testRulePolicy, now, topK: 10 },
+      defaultConfigPath(),
+    );
     expect(holdsBoard(JSON.stringify(without), ids)).toEqual([]);
     const withBoard = buildMorningBrief(
       d.e.vault,
-      { now, topK: 10, includePrivateBoard: true },
+      { policy: testRulePolicy, now, topK: 10, includePrivateBoard: true },
       defaultConfigPath(),
     );
     for (const id of ids) expect(withBoard.text).toContain(`o2b brain board ack ${id}`);
@@ -76,10 +81,18 @@ describe("the morning brief (12.3)", () => {
   test("the profile document and idea discovery hold no card title, identity or count", () => {
     const { d, ids } = quietBoard("o2b-morning-board-callers-");
     const now = new Date();
-    const profile = buildProfileDoc(d.e.vault, { now }, defaultConfigPath());
+    const profile = buildProfileDoc(
+      d.e.vault,
+      { policy: testRulePolicy, now },
+      defaultConfigPath(),
+    );
     expect(holdsBoard(JSON.stringify(profile), ids)).toEqual([]);
     for (const withholdsPrivate of [false, true]) {
-      const ideas = discoverIdeas(d.e.vault, { now, withholdsPrivate }, defaultConfigPath());
+      const ideas = discoverIdeas(
+        d.e.vault,
+        { policy: testRulePolicy, now, withholdsPrivate },
+        defaultConfigPath(),
+      );
       expect(holdsBoard(JSON.stringify(ideas), ids)).toEqual([]);
     }
   });

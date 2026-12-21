@@ -11,6 +11,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * the seam keeps a thrower-supplied code untouched.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -196,7 +197,11 @@ describe("workspace refusals", () => {
         confidence_value: 0.8,
         owner: OWNER_A,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const { created } = createTriggers(vault, [candidate("pref-owned-by-a")], { now: TRIGGER_NOW });
     const hiddenId = created[0]!.id;

@@ -11,6 +11,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     the multi-runtime retry-after-crash case.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
@@ -54,13 +55,16 @@ function inboxFiles(): string[] {
 
 describe("writeSignal idempotency key", () => {
   test("no key writes byte-identically to the historical path", () => {
-    writeSignal(vault, baseSignal(), { platformDirsEnv: processDirsEnv() });
+    writeSignal(vault, baseSignal(), { policy: testRulePolicy, platformDirsEnv: processDirsEnv() });
     const withoutKey = readFileSync(join(brainDirs(vault).inbox, inboxFiles()[0]!), "utf8");
 
     // A separate vault, same input, no key at all.
     const vault2 = mkdtempSync(join(tmpdir(), "o2b-writer-idem2-"));
     bootstrapBrain(vault2);
-    const r2 = writeSignal(vault2, baseSignal(), { platformDirsEnv: processDirsEnv() });
+    const r2 = writeSignal(vault2, baseSignal(), {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     const other = readFileSync(r2.path, "utf8");
     rmSync(vault2, { recursive: true, force: true });
 
@@ -69,11 +73,13 @@ describe("writeSignal idempotency key", () => {
 
   test("same key + same payload dedupes to a single signal file", () => {
     const first = writeSignal(vault, baseSignal({ idempotency_key: "abc" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     expect(first.deduped).toBeUndefined();
 
     const second = writeSignal(vault, baseSignal({ idempotency_key: "abc" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     expect(second.deduped).toBe(true);
@@ -83,10 +89,12 @@ describe("writeSignal idempotency key", () => {
 
   test("same key + different payload throws payload_mismatch", () => {
     writeSignal(vault, baseSignal({ idempotency_key: "abc" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     expect(() =>
       writeSignal(vault, baseSignal({ idempotency_key: "abc", principle: "totally different" }), {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(IdempotencyPayloadMismatchError);
@@ -98,13 +106,13 @@ describe("writeSignal idempotency key", () => {
     writeSignal(
       vault,
       baseSignal({ idempotency_key: "retry", created_at: "2026-05-14T10:00:00Z" }),
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     // Fresh call, later wall-clock — a redelivery of the same logical write.
     const retry = writeSignal(
       vault,
       baseSignal({ idempotency_key: "retry", created_at: "2026-05-14T12:30:00Z" }),
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     expect(retry.deduped).toBe(true);
     expect(inboxFiles()).toHaveLength(1);
@@ -124,13 +132,18 @@ describe("writePreference idempotency key", () => {
       idempotency_key: "pref-key",
     };
     const first = writePreference(vault, base, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     const second = writePreference(
       vault,
       { ...base, created_at: "2026-05-14T12:00:00Z" },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     expect(second.deduped).toBe(true);
     expect(second.id).toBe(first.id);
@@ -148,6 +161,7 @@ describe("writePreference idempotency key", () => {
       idempotency_key: "pref-key-b",
     };
     writePreference(vault, base, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -155,7 +169,11 @@ describe("writePreference idempotency key", () => {
       writePreference(
         vault,
         { ...base, principle: "prefer Y" },
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       ),
     ).toThrow(IdempotencyPayloadMismatchError);
   });
@@ -173,6 +191,7 @@ describe("writePreference idempotency key", () => {
       owner: "alice",
     };
     writePreference(vault, base, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -182,7 +201,11 @@ describe("writePreference idempotency key", () => {
       writePreference(
         vault,
         { ...base, owner: "bob" },
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       ),
     ).toThrow(IdempotencyPayloadMismatchError);
   });
@@ -201,7 +224,11 @@ describe("appendApplyEvidence idempotency key", () => {
         status: "confirmed",
         evidenced_by: ["[[sig-1]]"],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
   });
 

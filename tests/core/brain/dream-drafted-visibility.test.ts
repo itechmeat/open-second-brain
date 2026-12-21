@@ -14,6 +14,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * remote reach.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -96,7 +97,7 @@ function seed(
       date: stamp.slice(0, 10),
       slug,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   if (tokens.length > 0) stampVisibility(path, tokens);
 }
@@ -118,7 +119,11 @@ function seedPreference(vault: string, slug: string): string {
       last_evidence_at: "2026-06-01T00:00:00Z",
       confidence: "medium",
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   return path;
 }

@@ -12,6 +12,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * changes no promotion outcome for signals still inside the window.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -81,7 +82,7 @@ function sig(
       slug: extra.slug ?? topic,
       ...(extra.expiration_date ? { expiration_date: extra.expiration_date } : {}),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   ).id;
 }
 
@@ -102,7 +103,11 @@ function confirmedPref(vault: string, slug: string, evidencedBy: ReadonlyArray<s
       last_evidence_at: "2026-06-25T00:00:00Z",
       confidence: "medium",
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 

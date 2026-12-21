@@ -11,6 +11,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * live (principle, scope).
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -60,7 +61,7 @@ describe("dream content_hash on promotion", () => {
           slug: `seed-${i}`,
           scope: "coding",
         },
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       );
     }
     const first = dream(vault, {

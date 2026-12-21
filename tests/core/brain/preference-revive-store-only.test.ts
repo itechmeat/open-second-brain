@@ -5,6 +5,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * unswitched machine writes beside the retired one), and a retire stays in
  * the partition the fold holds the preference in.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { join } from "node:path";
@@ -56,6 +57,7 @@ test("a create over a retired fold entry starts with no retire metadata", () => 
     body: { authority: "human", vault_id: null, device: "dev-a" },
   });
   const written = writePreference(env.vault, input, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     authority: "agent",
     configPath: defaultConfigPath(),
@@ -66,6 +68,7 @@ test("a create over a retired fold entry starts with no retire metadata", () => 
     superseded_by: "pref-other",
   });
   writePreference(env.vault, input, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     authority: "agent",
     configPath: defaultConfigPath(),
@@ -89,7 +92,12 @@ test("a create over a retired fold entry carries no field of the old life", () =
   const written = writePreference(
     env.vault,
     { ...input, slug: "old", scope: "work", aliases: ["old-name"] },
-    { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+      configPath: defaultConfigPath(),
+    },
   );
   moveToRetired(env.vault, written.path, "stale-no-evidence", {
     now: new Date("2026-11-07T12:00:00Z"),
@@ -98,7 +106,12 @@ test("a create over a retired fold entry carries no field of the old life", () =
   writePreference(
     env.vault,
     { ...input, slug: "old" },
-    { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+      configPath: defaultConfigPath(),
+    },
   );
   const meta = storePreferenceMeta("old")?.meta ?? {};
   expect(meta["scope"]).toBeUndefined();
@@ -130,6 +143,7 @@ test("an overwrite of a preference the fold holds as private stays in private", 
     env.vault,
     { ...input, slug: "held", principle: "reworded" },
     {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       authority: "agent",
       overwrite: true,
@@ -157,7 +171,12 @@ test("a preference the fold holds as private keeps its retire in private, and th
   const written = writePreference(
     env.vault,
     { ...input, slug: "held" },
-    { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+      configPath: defaultConfigPath(),
+    },
   );
   // A later record of the same preference sits in `private/` with no
   // `private:` field: the entity is private by partition alone.
@@ -209,7 +228,12 @@ test("a page rewrite that drops a field clears it in the fold", () => {
   writePreference(
     env.vault,
     { ...input, slug: "drop", scope: "work" },
-    { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+      configPath: defaultConfigPath(),
+    },
   );
   const page = storePreferencePages(env.vault).find((p) => p.slug === "drop")!;
   expect(page.meta["scope"]).toBe("work");
@@ -230,7 +254,12 @@ test("the timeline shows a retire the fold holds", () => {
   const written = writePreference(
     env.vault,
     { ...input, slug: "gone" },
-    { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+      configPath: defaultConfigPath(),
+    },
   );
   moveToRetired(env.vault, written.path, "stale-no-evidence", {
     now: new Date(Date.now() - 3_600_000),
@@ -254,12 +283,22 @@ test("a merge pointer to a live preference is resolved, and pref-x never points 
   writePreference(
     env.vault,
     { ...input, slug: "keep" },
-    { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+      configPath: defaultConfigPath(),
+    },
   );
   writePreference(
     env.vault,
     { ...input, slug: "drop" },
-    { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+      configPath: defaultConfigPath(),
+    },
   );
   setMergedInto(env.vault, "pref-drop", "pref-keep");
   expect(reportMergeChain(env.vault, "pref-drop").outcome).toBe("resolved");

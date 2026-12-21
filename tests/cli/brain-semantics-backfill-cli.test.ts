@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
@@ -70,6 +71,7 @@ async function bootstrap(): Promise<void> {
 test("brain semantics-backfill --json prints a dry-run proposal plan", async () => {
   await bootstrap();
   const old = writePreference(vault, basePref("old"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
@@ -78,6 +80,7 @@ test("brain semantics-backfill --json prints a dry-run proposal plan", async () 
     retired_by: "[[Brain/log/2026-06-01]]",
   });
   writePreference(vault, basePref("new", { supersedes: "[[ret-old]]" }), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });

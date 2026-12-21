@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -50,6 +51,7 @@ function basePref(
 
 function retire(slug: string, supersededBy?: string): string {
   const pref = writePreference(vault, basePref(slug), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
@@ -68,7 +70,11 @@ describe("planSemanticsBackfill", () => {
       basePref("new", {
         supersedes: "[[ret-old]]",
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     const plan = planSemanticsBackfill(vault);
@@ -94,7 +100,11 @@ describe("planSemanticsBackfill", () => {
       basePref("new", {
         supersedes: "[[ret-old]]",
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     const plan = planSemanticsBackfill(vault);
@@ -106,10 +116,12 @@ describe("planSemanticsBackfill", () => {
     retire("z-old");
     retire("a-old");
     writePreference(vault, basePref("z-new", { supersedes: "[[ret-z-old]]" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     writePreference(vault, basePref("a-new", { supersedes: "[[ret-a-old]]" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });

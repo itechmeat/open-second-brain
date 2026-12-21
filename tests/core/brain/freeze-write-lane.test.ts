@@ -12,6 +12,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * of itself.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -78,6 +79,7 @@ describe("the content lane while frozen", () => {
     freeze();
     expect(() =>
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "notes/frozen.md",
         content: "body",
@@ -91,6 +93,7 @@ describe("the content lane while frozen", () => {
     freeze();
     expect(() =>
       applyWriteBatch(vault, [{ kind: "create_note", path: "notes/batch.md", content: "body" }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       }),

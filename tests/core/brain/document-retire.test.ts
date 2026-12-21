@@ -19,6 +19,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * re-records the entry without the marker.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -130,6 +131,7 @@ describe("retireDocumentCopies", () => {
     const before = readFileSync(join(vault, citing), "utf8");
 
     const result = retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
@@ -171,6 +173,7 @@ describe("retireDocumentCopies", () => {
     const fingerprintBefore = readManifest(vault).entries["imports/a.md"]?.fingerprint;
 
     retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
@@ -192,6 +195,7 @@ describe("retireDocumentCopies", () => {
   test("the retired marker is the resurrect guard: a batch plan never queues the retired source", () => {
     const { canonical, retired } = seedPair();
     retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
@@ -228,6 +232,7 @@ describe("retireDocumentCopies", () => {
   test("a deliberate re-ingest re-admits the retired source", () => {
     const { canonical, retired } = seedPair();
     retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
@@ -248,6 +253,7 @@ describe("retireDocumentCopies", () => {
     const recordsBefore = listContinuityRecords(vault, { kind: "source_invalidation" }).length;
 
     retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
@@ -268,6 +274,7 @@ describe("retireDocumentCopies", () => {
   test("the retained source archive is still on disk after the run", () => {
     const { canonical, retired } = seedPair();
     retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
@@ -286,6 +293,7 @@ describe("retireDocumentCopies", () => {
     const pageBytes = statSync(join(vault, retired)).size;
 
     const result = retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
@@ -309,6 +317,7 @@ describe("retireDocumentCopies", () => {
         { path: retired, canonical },
       ],
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         agent: "tester",
         now: NOW,
@@ -338,6 +347,7 @@ describe("retireDocumentCopies", () => {
     writeFileSync(join(vault, namesake), "# Src b\n\nThe page the link really means.\n", "utf8");
 
     const result = retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
@@ -371,6 +381,7 @@ describe("retireDocumentCopies", () => {
     chmodSync(linksDir, 0o555);
     try {
       const result = retireDocumentCopies(vault, [{ path: retired, canonical }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         agent: "tester",
         now: NOW,
@@ -396,6 +407,7 @@ describe("retireDocumentCopies", () => {
       vault,
       [{ path: retired, canonical: "Brain/sources/src-missing.md" }],
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         agent: "tester",
         now: NOW,
@@ -419,6 +431,7 @@ describe("retireDocumentCopies", () => {
       vault,
       [{ path: "Brain/sources/src-nota-000000000000.md", canonical }],
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         agent: "tester",
         now: NOW,
@@ -434,6 +447,7 @@ describe("retireDocumentCopies", () => {
     const { canonical } = seedPair();
     expect(() =>
       retireDocumentCopies(vault, [{ path: canonical, canonical }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         agent: "t",
         now: NOW,
@@ -444,6 +458,7 @@ describe("retireDocumentCopies", () => {
 
   test("no copies means no snapshot and nothing at risk", () => {
     const result = retireDocumentCopies(vault, [], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
@@ -465,6 +480,7 @@ describe("retireDocumentCopies", () => {
     chmodSync(continuityDir, 0o555);
     try {
       const result = retireDocumentCopies(vault, [{ path: retired, canonical }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         agent: "tester",
         now: NOW,
@@ -488,6 +504,7 @@ describe("retireDocumentCopies", () => {
   test("the per-copy reason words the manifest outcome from what actually happened", () => {
     const { canonical, retired } = seedPair();
     retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
@@ -519,6 +536,7 @@ describe("retireDocumentCopies", () => {
         { path: "Brain/sources/src-b.md", canonical },
       ],
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         agent: "tester",
         now: NOW,
@@ -541,6 +559,7 @@ describe("retireDocumentCopies", () => {
     const { canonical, retired } = seedPair();
     rmSync(join(vault, ".open-second-brain", "ingest-manifest.json"));
     retireDocumentCopies(vault, [{ path: retired, canonical }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
@@ -567,6 +586,7 @@ describe("retireDocumentCopies", () => {
       createdAt: "2026-02-03T00:00:00Z",
     });
     retireDocumentCopies(vault, [{ path: keyless, canonical }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "tester",
       now: NOW,
@@ -611,6 +631,7 @@ describe("retireDocumentCopies", () => {
 
     try {
       const result = retireDocumentCopies(vault, [{ path: escaped, canonical }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         agent: "tester",
         now: NOW,

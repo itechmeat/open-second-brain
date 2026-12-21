@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * not re-fire.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -59,7 +60,11 @@ function seedPref(slug: string): void {
       last_evidence_at: "2026-05-10T00:00:00Z",
       confidence: "medium",
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -88,7 +93,7 @@ test("below threshold the dream output carries no rollup and writes no ledger", 
         date: "2026-05-14",
         slug: n,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
   const res = dream(vault, {

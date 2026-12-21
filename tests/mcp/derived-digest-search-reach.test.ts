@@ -23,6 +23,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * counts the root as reached.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -91,7 +92,11 @@ async function fixture(reserved = true): Promise<Fixture> {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   if (reserved) {
     const abs = join(vault, PRIVATE_PATH);
@@ -101,7 +106,7 @@ async function fixture(reserved = true): Promise<Fixture> {
   }
   mkdirSync(join(vault, "Notes"), { recursive: true });
   writeFileSync(join(vault, OPEN_PATH), `# Open\n\nThis page mentions ${OPEN_MARKER}.\n`);
-  regenerateActive(vault, { configPath: defaultConfigPath() });
+  regenerateActive(vault, { policy: testRulePolicy, configPath: defaultConfigPath() });
   await indexVault(
     resolveSearchConfig({
       protectToOwner: restrictToOwner,

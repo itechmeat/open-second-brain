@@ -12,6 +12,7 @@
  * fixture holds a real path of this machine, an account id or a real
  * transcript.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -227,6 +228,7 @@ describe("the head reaches the consumer", () => {
     mkdirSync(home, { recursive: true });
     const path = claudeMetadataLog(home, "s-import", "/proj", 1);
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -253,6 +255,7 @@ describe("the head reaches the consumer", () => {
         interrupted: true,
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),

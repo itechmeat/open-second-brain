@@ -9,6 +9,7 @@
  * `CHMOD_CANNOT_DENY` (root reads through any mode bits, and Windows maps
  * `chmod` onto the read-only attribute).
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -38,6 +39,7 @@ afterEach(() => {
 async function importOf(path: string): Promise<unknown> {
   try {
     return await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",

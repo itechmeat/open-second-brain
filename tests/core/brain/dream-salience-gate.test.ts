@@ -28,6 +28,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *      ignored.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
@@ -108,7 +109,11 @@ function makeVault(name: string, threshold: number | string | null): string {
         last_evidence_at: loud ? "2026-05-30T00:00:00Z" : null,
         confidence_value: loud ? 0.8 : 0,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
   }
   for (const day of ["2026-05-27", "2026-05-28", "2026-05-29", "2026-05-30"]) {

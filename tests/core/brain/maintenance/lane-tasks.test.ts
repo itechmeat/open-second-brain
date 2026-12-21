@@ -5,6 +5,7 @@
  * errors passed through and every per-task safeguard built lazily.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -56,6 +57,7 @@ function writeConfig(lines: ReadonlyArray<string>): void {
 
 function build(calls: LaneTask[] = [], signal?: AbortSignal) {
   return buildLaneTasks({
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     env: process.env,

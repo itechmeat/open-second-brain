@@ -12,6 +12,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * Before the fix a vault at mode 000 failed every one of these verbs and
  * left the hook silent, while a vault that was gone answered.
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, existsSync, renameSync } from "node:fs";
@@ -58,7 +59,11 @@ function switchedMachine(prefix: string): StoreEnv {
       evidenced_by: ["[[sig-x]]"],
       confidence_value: 0.9,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   return env;
 }

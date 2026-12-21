@@ -14,6 +14,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * fail on any disagreement in either direction.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -265,6 +266,7 @@ describe("write-guard placement is identical across the three appliers", () => {
 
     expect(
       applyRepair(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
         protectToOwner: restrictToOwner,
@@ -276,6 +278,7 @@ describe("write-guard placement is identical across the three appliers", () => {
     expect(
       (
         await applyHygienePlan(vault, emptyHygienePlan, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           resolveDeviceId,
           dryRun: true,
@@ -298,6 +301,7 @@ describe("write-guard placement is identical across the three appliers", () => {
 
     expect(() =>
       applyRepair(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
         protectToOwner: restrictToOwner,
@@ -308,6 +312,7 @@ describe("write-guard placement is identical across the three appliers", () => {
     ).toThrow(VaultIdentityMismatchError);
     await expect(
       applyHygienePlan(vault, emptyHygienePlan, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         resolveDeviceId,
         dryRun: false,

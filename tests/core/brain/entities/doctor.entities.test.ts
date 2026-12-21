@@ -4,6 +4,7 @@
  * `o2b brain entity prune` remedy - no new repair command, no new code.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -83,6 +84,7 @@ describe("doctor entity-label-malformed - lexicon reasons (recall-quality A3)", 
     const doctor = runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -107,6 +109,7 @@ describe("doctor entity-label-malformed - lexicon reasons (recall-quality A3)", 
     const doctor = runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -128,6 +131,7 @@ describe("doctor entity-label-malformed - lexicon reasons (recall-quality A3)", 
     const doctor = runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,

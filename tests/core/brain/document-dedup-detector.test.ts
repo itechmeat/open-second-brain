@@ -17,6 +17,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *   - scope keys keep folding: identical text in two scopes never groups.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -368,6 +369,7 @@ describe("detectDocumentDedup", () => {
     // directly similar to the canonical (B) and leave the transitive
     // member (A) on disk.
     return applyHygienePlan(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
       agent: "tester",

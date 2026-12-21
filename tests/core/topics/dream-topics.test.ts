@@ -5,6 +5,7 @@ import { shellWord } from "../../../src/core/shell-quote.ts";
  * view writer the summary lists the topic it created with the command
  * that undoes it, and the render that follows writes the topic's page.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { readdirSync, writeFileSync } from "node:fs";
@@ -128,7 +129,11 @@ describe("topic planning in a dream pass", () => {
     };
     const out = withTopicPass(
       stub,
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
       undefined,
       pass,
     );
@@ -256,6 +261,7 @@ describe("topic planning in a dream pass", () => {
       },
     };
     const out = withTopicPass(stub, {
+      policy: testRulePolicy,
       safeguard: expired,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
@@ -285,6 +291,7 @@ describe("topic planning in a dream pass", () => {
       },
     };
     const out = withTopicPass(stub, {
+      policy: testRulePolicy,
       safeguard: expiring,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
@@ -325,6 +332,7 @@ describe("topic planning in a dream pass", () => {
     expect(stub.changed).not.toBe(true);
     // A kept note's verdict is a write of its own: the note is settled.
     const out = withTopicPass(stub, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -354,6 +362,7 @@ describe("topic planning in a dream pass", () => {
         configPath: defaultConfigPath(),
       }),
       {
+        policy: testRulePolicy,
         now: later,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),

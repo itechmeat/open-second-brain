@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * round-trips body links and single relations.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -62,6 +63,7 @@ const GRAPH: {
 describe("importVaultGraph", () => {
   test("creates page stubs and round-trips links + single relations", () => {
     const res = importVaultGraph(vault, GRAPH, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       mode: "skip",
       configPath: defaultConfigPath(),
@@ -77,12 +79,14 @@ describe("importVaultGraph", () => {
 
   test("skip mode is idempotent and never overwrites", () => {
     importVaultGraph(vault, GRAPH, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       mode: "skip",
       configPath: defaultConfigPath(),
     });
     const before = readFileSync(join(vault, "Notes", "Alpha.md"), "utf8");
     const res = importVaultGraph(vault, GRAPH, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       mode: "skip",
       configPath: defaultConfigPath(),
@@ -96,6 +100,7 @@ describe("importVaultGraph", () => {
     mkdirSync(join(vault, "Notes"), { recursive: true });
     writeFileSync(join(vault, "Notes", "Beta.md"), "---\ntitle: Old\n---\nold body\n", "utf8");
     const res = importVaultGraph(vault, GRAPH, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       mode: "overwrite",
       configPath: defaultConfigPath(),
@@ -112,6 +117,7 @@ describe("importVaultGraph", () => {
       "utf8",
     );
     const res = importVaultGraph(vault, GRAPH, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       mode: "merge",
       configPath: defaultConfigPath(),
@@ -128,6 +134,7 @@ describe("importVaultGraph", () => {
       nodes: [{ id: "x", path: "../escape.md", title: "x", links: [], relations: {} }],
     };
     const res = importVaultGraph(vault, evil, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       mode: "overwrite",
       configPath: defaultConfigPath(),
@@ -148,6 +155,7 @@ describe("importVaultGraph", () => {
       ],
     };
     const res = importVaultGraph(vault, mixed as never, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       mode: "overwrite",
       configPath: defaultConfigPath(),
@@ -179,6 +187,7 @@ describe("importVaultGraph", () => {
         ],
       };
       const res = importVaultGraph(vault, hostile, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         mode,
         configPath: defaultConfigPath(),
@@ -215,6 +224,7 @@ describe("importVaultGraph", () => {
       ],
     };
     const res = importVaultGraph(vault, hostile, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       mode: "overwrite",
       configPath: defaultConfigPath(),
@@ -237,6 +247,7 @@ describe("importVaultGraph", () => {
       ],
     };
     const res = importVaultGraph(vault, graph, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       mode: "overwrite",
       configPath: defaultConfigPath(),
@@ -260,6 +271,7 @@ describe("importVaultGraph", () => {
         ],
       };
       const res = importVaultGraph(vault, graph, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         mode: "overwrite",
         configPath: defaultConfigPath(),

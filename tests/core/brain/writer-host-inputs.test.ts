@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * is written or answered, never resolving them against the running
  * process.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -84,6 +85,7 @@ const EMPTY_WALK = { roots: () => [], files: () => [] };
 /** Seeds the preference the evidence names, so the call is valid but for the input. */
 function seedPreference(vault: string): void {
   writePreference(vault, PREFERENCE, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });

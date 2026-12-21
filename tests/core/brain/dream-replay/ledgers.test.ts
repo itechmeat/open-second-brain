@@ -3,6 +3,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * The ledgers the pass keeps between windows, in the brain store (dream
  * replay task 4.1; spec "Coverage belongs to the brain").
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -56,7 +57,11 @@ function cluster(vault: string, slug: string, topic: string, principle: string):
       evidenced_by: [],
       scope: "coding",
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 

@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * and all three read back the same entries, collision suffix and overflow
  * archive included.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { existsSync } from "node:fs";
@@ -80,7 +81,7 @@ describe("dead-ends reach the lessons digest", () => {
       },
       SNAPSHOT_GATE,
     );
-    const rendered = renderLessonsForReader(null, {}, defaultConfigPath());
+    const rendered = renderLessonsForReader(null, { policy: testRulePolicy }, defaultConfigPath());
     expect(rendered.body).toContain("Global cache");
   });
 });

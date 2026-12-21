@@ -10,6 +10,7 @@
  * Retiring a missing / already-retired / non-signal id is a typed error.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -48,7 +49,7 @@ function seedSignal(slug: string, topic = slug): string {
       source_type: "extracted",
       dedup_hash: `hash-${slug}`,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   return res.id;
 }

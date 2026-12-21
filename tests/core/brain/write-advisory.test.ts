@@ -8,6 +8,7 @@
  * null result while the surrounding write still succeeds.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
@@ -52,7 +53,11 @@ function confirmPref(slug: string, principle: string, scope?: string): void {
       evidenced_by: ["[[sig-2026-07-18-seed]]"],
       ...(scope !== undefined ? { scope } : {}),
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -160,6 +165,7 @@ describe("adviseIncomingFeedback", () => {
     routeExtractedFacts(
       vault,
       {
+        policy: testRulePolicy,
         ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),

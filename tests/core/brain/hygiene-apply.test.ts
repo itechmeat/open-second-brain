@@ -10,6 +10,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * (never deletes).
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -86,6 +87,7 @@ describe("applyHygienePlan", () => {
     const plan = buildHygienePlan(report);
     expect(plan.selected.length).toBeGreaterThan(0);
     const result = await applyHygienePlan(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
       dryRun: true,
@@ -109,6 +111,7 @@ describe("applyHygienePlan", () => {
     });
     const plan = buildHygienePlan(report);
     const result = await applyHygienePlan(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
       agent: "tester",
@@ -180,6 +183,7 @@ describe("applyHygienePlan", () => {
     }
     const plan = buildHygienePlan({ ...report, findings: withVerdicts });
     const result = await applyHygienePlan(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
       agent: "hygiene",
@@ -210,6 +214,7 @@ describe("applyHygienePlan", () => {
       vault,
       { selected: [finding], excluded_review: [], unknown_ids: [] },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         resolveDeviceId,
         agent: "tester",

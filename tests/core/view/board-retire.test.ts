@@ -4,6 +4,7 @@
  * D19.5, D19.6, L4.6; spec board-vault-view "The family retires only its
  * own files", "The board files are owned names of the view").
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -213,6 +214,7 @@ describe("a name already taken", () => {
     const local = runDoctor(
       e.vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,

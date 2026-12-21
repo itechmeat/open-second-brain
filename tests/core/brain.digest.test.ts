@@ -10,6 +10,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * makes a vault root with Brain/ subdirs ready for writes.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -77,7 +78,7 @@ describe("empty-window", () => {
   test("collapses to a single-line Markdown notice and reports `empty: true`", () => {
     const res = renderDigest(
       tmp,
-      { storePagesIn, since: SINCE, until: UNTIL },
+      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     expect(res.empty).toBe(true);
@@ -88,6 +89,7 @@ describe("empty-window", () => {
     const res = renderDigest(
       tmp,
       {
+        policy: testRulePolicy,
         storePagesIn,
         since: SINCE,
         until: UNTIL,
@@ -118,12 +120,13 @@ describe("empty-window", () => {
 describe("New (unconfirmed, in trial) section", () => {
   test("includes unconfirmed prefs created in the window with signal count and trial deadline", () => {
     writePreference(tmp, basePref("no-internal-abbrev"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     const res = renderDigest(
       tmp,
-      { storePagesIn, since: SINCE, until: UNTIL },
+      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     expect(res.empty).toBe(false);
@@ -135,12 +138,13 @@ describe("New (unconfirmed, in trial) section", () => {
 
   test("omits unconfirmed prefs created outside the window", () => {
     writePreference(tmp, basePref("old", { created_at: "2026-04-01T00:00:00Z" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     const res = renderDigest(
       tmp,
-      { storePagesIn, since: SINCE, until: UNTIL },
+      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     expect(res.empty).toBe(true);
@@ -158,7 +162,11 @@ describe("Confirmed section", () => {
         applied_count: 1,
         last_evidence_at: "2026-05-14T11:00:00Z",
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     appendLogEvent(tmp, {
       timestamp: "2026-05-14T11:00:00Z",
@@ -172,7 +180,7 @@ describe("Confirmed section", () => {
     });
     const res = renderDigest(
       tmp,
-      { storePagesIn, since: SINCE, until: UNTIL },
+      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     expect(res.content).toContain("## Confirmed");
@@ -192,7 +200,11 @@ describe("Retired section", () => {
         created_at: "2026-02-12T05:00:00Z",
         last_evidence_at: "2026-02-12T05:00:00Z",
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     moveToRetired(tmp, w.path, "stale-no-evidence", {
       now: new Date("2026-05-14T05:00:00Z"),
@@ -200,7 +212,7 @@ describe("Retired section", () => {
     });
     const res = renderDigest(
       tmp,
-      { storePagesIn, since: SINCE, until: UNTIL },
+      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     expect(res.content).toContain("## Retired");
@@ -212,6 +224,7 @@ describe("Retired section", () => {
 
   test("non-stale reasons render without the days_stale parenthetical", () => {
     const w = writePreference(tmp, basePref("rebut-me"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -221,7 +234,7 @@ describe("Retired section", () => {
     });
     const res = renderDigest(
       tmp,
-      { storePagesIn, since: SINCE, until: UNTIL },
+      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     expect(res.content).toContain("[[ret-rebut-me|Principle for rebut-me]] — writing, rebutted");
@@ -233,6 +246,7 @@ describe("Markdown ↔ JSON parity", () => {
   test("a fixture with one of each section type renders consistently across formats", () => {
     // New (unconfirmed) — 'aaa' created in window.
     writePreference(tmp, basePref("aaa"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -244,7 +258,11 @@ describe("Markdown ↔ JSON parity", () => {
         confirmed_at: "2026-05-14T11:00:00Z",
         applied_count: 1,
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     appendLogEvent(tmp, {
       timestamp: "2026-05-14T11:00:00Z",
@@ -258,6 +276,7 @@ describe("Markdown ↔ JSON parity", () => {
     });
     // Retired — 'ccc' moved within window.
     const ccc = writePreference(tmp, basePref("ccc"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -266,10 +285,15 @@ describe("Markdown ↔ JSON parity", () => {
       retired_by: "[[Brain/log/2026-05-14]]",
     });
 
-    const md = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL }, defaultConfigPath());
+    const md = renderDigest(
+      tmp,
+      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
+      defaultConfigPath(),
+    );
     const j = renderDigest(
       tmp,
       {
+        policy: testRulePolicy,
         storePagesIn,
         since: SINCE,
         until: UNTIL,
@@ -294,16 +318,18 @@ describe("Markdown ↔ JSON parity", () => {
 describe("window filtering", () => {
   test("entries timestamped before `since` are excluded", () => {
     writePreference(tmp, basePref("before-window", { created_at: "2026-04-01T00:00:00Z" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     writePreference(tmp, basePref("inside-window"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     const res = renderDigest(
       tmp,
-      { storePagesIn, since: SINCE, until: UNTIL },
+      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     expect(res.content).toContain("[[pref-inside-window|");
@@ -313,12 +339,13 @@ describe("window filtering", () => {
   test("the upper bound is exclusive — until timestamp itself is dropped", () => {
     // created_at = until exactly → must be excluded.
     writePreference(tmp, basePref("on-the-edge", { created_at: UNTIL.toISOString() }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     const res = renderDigest(
       tmp,
-      { storePagesIn, since: SINCE, until: UNTIL },
+      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     expect(res.empty).toBe(true);
@@ -341,7 +368,7 @@ describe("graceful degradation for confidence shifts / contradictions", () => {
     });
     const res = renderDigest(
       tmp,
-      { storePagesIn, since: SINCE, until: UNTIL },
+      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     // Not empty — the dream event produces an agent_summary entry
@@ -363,6 +390,7 @@ describe("graceful degradation for confidence shifts / contradictions", () => {
     const res = renderDigest(
       tmp,
       {
+        policy: testRulePolicy,
         storePagesIn,
         since: SINCE,
         until: UNTIL,
@@ -384,13 +412,19 @@ describe("graceful degradation for confidence shifts / contradictions", () => {
 describe("`empty` flag semantics", () => {
   test("non-empty data yields empty=false; CLI can use this to skip output", () => {
     writePreference(tmp, basePref("alpha"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const md = renderDigest(tmp, { storePagesIn, since: SINCE, until: UNTIL }, defaultConfigPath());
+    const md = renderDigest(
+      tmp,
+      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
+      defaultConfigPath(),
+    );
     const js = renderDigest(
       tmp,
       {
+        policy: testRulePolicy,
         storePagesIn,
         since: SINCE,
         until: UNTIL,
@@ -406,14 +440,20 @@ describe("`empty` flag semantics", () => {
   test("default window is the last 24 hours when `since` is omitted", () => {
     const now = new Date("2026-05-14T20:00:00Z");
     writePreference(tmp, basePref("recent", { created_at: "2026-05-14T15:00:00Z" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     writePreference(tmp, basePref("old", { created_at: "2026-04-01T00:00:00Z" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const res = renderDigest(tmp, { storePagesIn, until: now }, defaultConfigPath());
+    const res = renderDigest(
+      tmp,
+      { policy: testRulePolicy, storePagesIn, until: now },
+      defaultConfigPath(),
+    );
     expect(res.content).toContain("[[pref-recent|");
     expect(res.content).not.toMatch(/\[\[pref-old[\]|]/);
   });
@@ -425,6 +465,7 @@ describe("validation", () => {
       renderDigest(
         tmp,
         {
+          policy: testRulePolicy,
           storePagesIn,
           since: new Date("2026-05-15T00:00:00Z"),
           until: new Date("2026-05-14T00:00:00Z"),
@@ -446,7 +487,11 @@ describe("top_applied / top_referenced sections", () => {
         violated_count: 1,
         confidence: "high",
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       tmp,
@@ -456,7 +501,11 @@ describe("top_applied / top_referenced sections", () => {
         applied_count: 5,
         confidence: "medium",
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       tmp,
@@ -467,7 +516,11 @@ describe("top_applied / top_referenced sections", () => {
         violated_count: 4,
         confidence: "low",
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       tmp,
@@ -476,7 +529,11 @@ describe("top_applied / top_referenced sections", () => {
         confirmed_at: "2026-05-01T00:00:00Z",
         applied_count: 0,
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     // Trigger a non-empty window so the markdown path renders (Top
@@ -485,6 +542,7 @@ describe("top_applied / top_referenced sections", () => {
     const r = renderDigest(
       tmp,
       {
+        policy: testRulePolicy,
         storePagesIn,
         since: new Date("2026-04-30T00:00:00Z"),
         until: new Date("2026-05-05T00:00:00Z"),
@@ -512,7 +570,11 @@ describe("top_applied / top_referenced sections", () => {
         confirmed_at: SINCE.toISOString(),
         applied_count: 7,
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       tmp,
@@ -522,11 +584,15 @@ describe("top_applied / top_referenced sections", () => {
         applied_count: 3,
         violated_count: 4,
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const r = renderDigest(
       tmp,
-      { storePagesIn, since: SINCE, until: UNTIL, format: "markdown" },
+      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL, format: "markdown" },
       defaultConfigPath(),
     );
     expect(r.content).toContain("## Top applied (2)");
@@ -543,7 +609,11 @@ describe("top_applied / top_referenced sections", () => {
         confirmed_at: SINCE.toISOString(),
         applied_count: 1,
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       tmp,
@@ -553,7 +623,11 @@ describe("top_applied / top_referenced sections", () => {
         applied_count: 1,
         evidenced_by: ["[[pref-target]]"],
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       tmp,
@@ -563,11 +637,15 @@ describe("top_applied / top_referenced sections", () => {
         applied_count: 1,
         evidenced_by: ["[[pref-target]]"],
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const r = renderDigest(
       tmp,
-      { storePagesIn, since: SINCE, until: UNTIL, format: "json" },
+      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL, format: "json" },
       defaultConfigPath(),
     );
     const json = JSON.parse(r.content) as DigestJson;
@@ -592,7 +670,11 @@ describe("merge_suggestions section (§12)", () => {
         applied_count: 3,
         confidence: "high",
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       tmp,
@@ -604,7 +686,11 @@ describe("merge_suggestions section (§12)", () => {
         applied_count: 2,
         confidence: "high",
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     // Drive a confirmed event inside the window so the markdown path
@@ -618,12 +704,16 @@ describe("merge_suggestions section (§12)", () => {
         confirmed_at: SINCE.toISOString(),
         applied_count: 1,
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     const md = renderDigest(
       tmp,
-      { storePagesIn, since: SINCE, until: UNTIL, format: "markdown" },
+      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL, format: "markdown" },
       defaultConfigPath(),
     );
     expect(md.content).toContain("## Merge suggestions");
@@ -633,7 +723,7 @@ describe("merge_suggestions section (§12)", () => {
 
     const json = renderDigest(
       tmp,
-      { storePagesIn, since: SINCE, until: UNTIL, format: "json" },
+      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL, format: "json" },
       defaultConfigPath(),
     );
     const parsed = JSON.parse(json.content) as DigestJson;
@@ -653,17 +743,21 @@ describe("merge_suggestions section (§12)", () => {
         confirmed_at: SINCE.toISOString(),
         applied_count: 1,
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const md = renderDigest(
       tmp,
-      { storePagesIn, since: SINCE, until: UNTIL, format: "markdown" },
+      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL, format: "markdown" },
       defaultConfigPath(),
     );
     expect(md.content).not.toContain("## Merge suggestions");
     const json = renderDigest(
       tmp,
-      { storePagesIn, since: SINCE, until: UNTIL, format: "json" },
+      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL, format: "json" },
       defaultConfigPath(),
     );
     const parsed = JSON.parse(json.content) as DigestJson;
@@ -685,7 +779,11 @@ describe("merge_suggestions section (§12)", () => {
         applied_count: 1,
         confidence: "high",
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       tmp,
@@ -697,11 +795,15 @@ describe("merge_suggestions section (§12)", () => {
         applied_count: 1,
         confidence: "high",
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const r = renderDigest(
       tmp,
-      { storePagesIn, since: SINCE, until: UNTIL, format: "markdown" },
+      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL, format: "markdown" },
       defaultConfigPath(),
     );
     expect(r.empty).toBe(true);

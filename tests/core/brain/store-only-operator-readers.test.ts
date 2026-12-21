@@ -6,6 +6,7 @@
  * legacy pages. A guard below fails when a reader answers "nothing" on a
  * switched machine that has data, the inventory's top reader risk.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
@@ -138,6 +139,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
       const result = runDoctor(
         vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -384,12 +386,14 @@ async function snapshotCounts(mode: MemoryMode, seed = true): Promise<unknown> {
     async (env) =>
       (
         await buildOperatorSnapshot(env.vault, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           doctorPass: (target, options) =>
             runDoctor(
               target,
               {
+                policy: testRulePolicy,
                 protectToOwner: restrictToOwner,
                 platformDirsEnv: processDirsEnv(),
                 readIndexStamp: attestationIndexStamp,
@@ -542,6 +546,7 @@ describe("legacy record listing order", () => {
               evidenced_by: [],
             },
             {
+              policy: testRulePolicy,
               platformDirsEnv: processDirsEnv(),
               authority: "agent",
               configPath: defaultConfigPath(),

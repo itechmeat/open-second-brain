@@ -5,6 +5,7 @@
  * closed, the dated device-local archive, the doctor naming devices still
  * on the legacy layout, and a legacy directory that comes back.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawn } from "node:child_process";
@@ -98,6 +99,7 @@ function doctorWarningCodes(vault: string): string[] {
   return runDoctor(
     vault,
     {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -130,6 +132,7 @@ describe("removing the legacy tree", () => {
     const result = runDoctor(
       a.vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -161,6 +164,7 @@ describe("removing the legacy tree", () => {
       runDoctor(
         a.vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -269,6 +273,7 @@ describe("removing the legacy tree", () => {
     const result = runDoctor(
       a.vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -650,6 +655,7 @@ describe("two first machines", () => {
     const warning = runDoctor(
       a.vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -666,6 +672,7 @@ describe("two first machines", () => {
       runDoctor(
         b.vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -691,6 +698,7 @@ describe("two first machines", () => {
       runDoctor(
         b.vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,

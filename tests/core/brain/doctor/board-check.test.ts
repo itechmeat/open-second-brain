@@ -8,6 +8,7 @@
  * anything (a spy shows `captureHealth` was not called). Each test opens one
  * store environment of its own.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import {
   afterEach,
@@ -118,6 +119,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
     const result = runDoctor(
       e.vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -145,6 +147,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
         runDoctor(
           e.vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -164,6 +167,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
         runDoctor(
           e.vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -186,6 +190,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
         runDoctor(
           e.vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -210,6 +215,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
         runDoctor(
           null,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -234,6 +240,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
         runDoctor(
           a.vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -262,6 +269,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
           runDoctor(
             e.vault,
             {
+              policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,
@@ -285,6 +293,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
         runDoctor(
           e.vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -298,6 +307,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
         runDoctor(
           e.vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,

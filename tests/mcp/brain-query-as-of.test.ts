@@ -13,6 +13,7 @@
  * schema descriptions still said "documents modified".
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -83,12 +84,13 @@ function signal(slug: string, overrides: Partial<WriteSignalInput> = {}): WriteS
 
 function seed(): void {
   writeSignal(vault, signal("lapsed", { expiration_date: LAPSED_EXPIRY }), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
   });
   writeSignal(
     vault,
     signal("evergreen", { created_at: "2026-05-02T00:00:00Z", date: "2026-05-02" }),
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 

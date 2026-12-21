@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * same record is dual-written, so a peer that switched already sees it.
  * A target the store does not hold is refused and nothing is written.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
@@ -98,9 +99,11 @@ describe("a switched machine with the legacy tree still on disk", () => {
     env = switchedWithTree();
     // Captured before the switch: the page and its dual-written record.
     const sig = writeSignal(env.vault, signalInput("forget-me"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     const kept = writeSignal(env.vault, signalInput("keep-me"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     switchDevice(env.storeRoot);
@@ -111,6 +114,7 @@ describe("a switched machine with the legacy tree still on disk", () => {
 
     const rel = `Brain/inbox/${sig.id}.md`;
     const res = tombstone({
+      policy: testRulePolicy,
       host: LIFECYCLE_HOST,
       vault: env.vault,
       path: rel,
@@ -138,6 +142,7 @@ describe("a switched machine with the legacy tree still on disk", () => {
     const count = records(env).length;
     expect(
       tombstone({
+        policy: testRulePolicy,
         host: LIFECYCLE_HOST,
         vault: env.vault,
         path: sig.id,
@@ -151,11 +156,13 @@ describe("a switched machine with the legacy tree still on disk", () => {
   test("a preference tombstoned by store:<id> leaves the active preferences and the digest", () => {
     env = switchedWithTree();
     writePreference(env.vault, prefInput("tabs-rule"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       authority: "agent",
       configPath: defaultConfigPath(),
     });
     writePreference(env.vault, prefInput("spaces-rule"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       authority: "agent",
       configPath: defaultConfigPath(),
@@ -163,6 +170,7 @@ describe("a switched machine with the legacy tree still on disk", () => {
     switchDevice(env.storeRoot);
     const before = brainOutsideLog(env.vault);
     const res = tombstone({
+      policy: testRulePolicy,
       host: LIFECYCLE_HOST,
       vault: env.vault,
       path: "store:pref-tabs-rule",
@@ -173,7 +181,11 @@ describe("a switched machine with the legacy tree still on disk", () => {
     expect(res.path).toBe("Brain/preferences/pref-tabs-rule.md");
     expect(brainOutsideLog(env.vault)).toEqual(before);
     expect(loadPreference(env.vault, "spaces-rule")).not.toBeNull();
-    const digest = renderActive(env.vault, { now: NOW, configPath: defaultConfigPath() }).body;
+    const digest = renderActive(env.vault, {
+      policy: testRulePolicy,
+      now: NOW,
+      configPath: defaultConfigPath(),
+    }).body;
     expect(digest).toContain("spaces-rule");
     expect(digest).not.toContain("tabs-rule");
   });
@@ -186,15 +198,23 @@ function switchedNoTree(): StoreEnv {
 describe("a switched machine whose legacy tree left the vault", () => {
   test("tombstone takes the legacy path, the bare id and store:<id>", () => {
     env = switchedNoTree();
-    const a = writeSignal(env.vault, signalInput("by-path"), { platformDirsEnv: processDirsEnv() });
-    const b = writeSignal(env.vault, signalInput("by-id"), { platformDirsEnv: processDirsEnv() });
+    const a = writeSignal(env.vault, signalInput("by-path"), {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
+    const b = writeSignal(env.vault, signalInput("by-id"), {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     const c = writeSignal(env.vault, signalInput("by-store"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
 
     tombstone({
+      policy: testRulePolicy,
       host: LIFECYCLE_HOST,
       vault: env.vault,
       path: `Brain/inbox/${a.id}.md`,
@@ -202,6 +222,7 @@ describe("a switched machine whose legacy tree left the vault", () => {
       configPath: defaultConfigPath(),
     });
     tombstone({
+      policy: testRulePolicy,
       host: LIFECYCLE_HOST,
       vault: env.vault,
       path: b.id,
@@ -209,6 +230,7 @@ describe("a switched machine whose legacy tree left the vault", () => {
       configPath: defaultConfigPath(),
     });
     tombstone({
+      policy: testRulePolicy,
       host: LIFECYCLE_HOST,
       vault: env.vault,
       path: `store:${c.id}`,
@@ -225,14 +247,17 @@ describe("a switched machine whose legacy tree left the vault", () => {
   test("supersede links the successor on the store record", () => {
     env = switchedNoTree();
     const a = writeSignal(env.vault, signalInput("old-fact"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     const b = writeSignal(env.vault, signalInput("new-fact"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
     const res = supersede({
+      policy: testRulePolicy,
       host: LIFECYCLE_HOST,
       vault: env.vault,
       predecessor: a.id,
@@ -249,9 +274,11 @@ describe("a switched machine whose legacy tree left the vault", () => {
   test("temporal-replace closes and opens the two store records at one instant", () => {
     env = switchedNoTree();
     const a = writeSignal(env.vault, signalInput("fact-before"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     const b = writeSignal(env.vault, signalInput("fact-after"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     switchDevice(env.storeRoot);
@@ -279,6 +306,7 @@ describe("a switched machine whose legacy tree left the vault", () => {
     const page = join(env.vault, "Brain", "dead-ends", "de-flaky-retry.md");
     writeLanePage(env.vault, page, { kind: "brain-dead-end", id: "de-flaky-retry" }, "Body.\n");
     tombstone({
+      policy: testRulePolicy,
       host: LIFECYCLE_HOST,
       vault: env.vault,
       path: "de-flaky-retry",
@@ -292,11 +320,13 @@ describe("a switched machine whose legacy tree left the vault", () => {
   test("correct --apply closes the store record's validity, writing no page", () => {
     env = switchedNoTree();
     const a = writeSignal(env.vault, signalInput("corrected-fact"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
     const res = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault: env.vault,
       target: `store:${a.id}`,
@@ -311,9 +341,11 @@ describe("a switched machine whose legacy tree left the vault", () => {
     expect(signalFrontmatter(env.vault, a.id)?.["valid_until"]).toBe("2026-11-21");
     expect(existsSync(join(env.vault, "Brain"))).toBe(false);
     const flat = writeSignal(env.vault, signalInput("flatly-wrong"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault: env.vault,
       target: flat.id,
@@ -330,6 +362,7 @@ describe("a switched machine whose legacy tree left the vault", () => {
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
     writePreference(env.vault, prefInput("human-rule"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       authority: "agent",
       configPath: defaultConfigPath(),
@@ -347,6 +380,7 @@ describe("a switched machine whose legacy tree left the vault", () => {
     const count = records(env).length;
     expect(() =>
       tombstone({
+        policy: testRulePolicy,
         host: LIFECYCLE_HOST,
         vault: env!.vault,
         path: "pref-human-rule",
@@ -361,9 +395,11 @@ describe("a switched machine whose legacy tree left the vault", () => {
   test("retire and expire, addressed by id, take store:<id> and the page path too", () => {
     env = switchedNoTree();
     const a = writeSignal(env.vault, signalInput("retire-by-store"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     const b = writeSignal(env.vault, signalInput("expire-by-path"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     switchDevice(env.storeRoot);
@@ -373,6 +409,7 @@ describe("a switched machine whose legacy tree left the vault", () => {
       readSignals({ vault: env.vault }, { states: "all" }).find((s) => s.id === a.id)?.state,
     ).toBe("retired");
     setExpiration(env.vault, `Brain/inbox/${b.id}.md`, "2026-12-01", {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
     });
     expect(signalFrontmatter(env.vault, b.id)?.["expiration_date"]).toBe("2026-12-01");
@@ -381,7 +418,10 @@ describe("a switched machine whose legacy tree left the vault", () => {
 
   test("a target the store does not hold is refused and nothing is written", () => {
     env = switchedNoTree();
-    writeSignal(env.vault, signalInput("present"), { platformDirsEnv: processDirsEnv() });
+    writeSignal(env.vault, signalInput("present"), {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     switchDevice(env.storeRoot);
     rmSync(join(env.vault, "Brain"), { recursive: true, force: true });
     const count = records(env).length;
@@ -392,6 +432,7 @@ describe("a switched machine whose legacy tree left the vault", () => {
     ]) {
       expect(() =>
         tombstone({
+          policy: testRulePolicy,
           host: LIFECYCLE_HOST,
           vault: env!.vault,
           path: ref,
@@ -408,9 +449,11 @@ describe("an unswitched machine", () => {
   test("tombstone writes the page and dual-writes the store record; the bare id resolves too", () => {
     env = makeStoreEnv("o2b-forget-legacy-", { dualWrite: true });
     const sig = writeSignal(env.vault, signalInput("legacy-forget"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     const res = tombstone({
+      policy: testRulePolicy,
       host: LIFECYCLE_HOST,
       vault: env.vault,
       path: sig.id,

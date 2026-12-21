@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -105,7 +106,11 @@ describe("buildSchemaReport", () => {
       basePref("research-pref", {
         schema_type: "research",
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writeSignal(
       vault,
@@ -119,7 +124,7 @@ describe("buildSchemaReport", () => {
         slug: "external",
         schema_type: "external",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     mkdirSync(join(vault, "Papers"), { recursive: true });
     writeFileSync(
@@ -184,6 +189,7 @@ describe("buildSchemaReport", () => {
       ["schema_version: 1", "schema:", "  preference_types: [research, decision]"].join("\n"),
     );
     writePreference(vault, basePref("research-pref", { schema_type: "research" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });

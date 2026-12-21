@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * for an unmarked vault.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -65,6 +66,7 @@ function stampMarker(relPath: string, line: string): void {
 describe("collectExplorerDenials", () => {
   test("an unmarked vault denies nothing", () => {
     writePreference(vault, basePref("plain"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -73,16 +75,19 @@ describe("collectExplorerDenials", () => {
 
   test("reserved preference and retired nodes are one sorted list, each with its key", () => {
     writePreference(vault, basePref("open"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     writePreference(vault, basePref("reserved"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     stampMarker("Brain/preferences/pref-reserved.md", "access: private");
 
     writePreference(vault, basePref("old"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -102,6 +107,7 @@ describe("collectExplorerDenials", () => {
 
   test("the formal reserved token denies under its own key", () => {
     writePreference(vault, basePref("formal", { visibility: ["private"] }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -111,6 +117,7 @@ describe("collectExplorerDenials", () => {
 
   test("an unparsable file denies nothing - the export refuses on it first", () => {
     writePreference(vault, basePref("good"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });

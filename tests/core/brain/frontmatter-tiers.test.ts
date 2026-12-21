@@ -11,6 +11,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * is never constrained.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -196,12 +197,14 @@ describe("writePreference integration", () => {
 
   test("a hand-added user field survives a framework rewrite", () => {
     const { path } = writePreference(vault, pref("Use spaces"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     const withUserKey = readFileSync(path, "utf8").replace("---\n", "---\nmy_note: hands off\n");
     writeFileSync(path, withUserKey);
     writePreference(vault, pref("Use spaces, always"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       overwrite: true,
       configPath: defaultConfigPath(),
@@ -213,12 +216,14 @@ describe("writePreference integration", () => {
 
   test("a hand-edited id makes the next framework rewrite throw", () => {
     const { path } = writePreference(vault, pref("Use spaces"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     writeFileSync(path, readFileSync(path, "utf8").replace("id: pref-spaces", "id: pref-tabs"));
     expect(() =>
       writePreference(vault, pref("Use spaces, v2"), {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         overwrite: true,
         configPath: defaultConfigPath(),

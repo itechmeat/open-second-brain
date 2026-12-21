@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * acceptance review). The morning brief and its other callers:
  * `digest-board-morning.test.ts`.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -103,7 +104,7 @@ describe("renderDigest and its readers (12.3)", () => {
     const { d, ids } = quietBoard("o2b-digest-board-render-", 2);
     const local = renderDigest(
       d.e.vault,
-      { storePagesIn, format: "markdown" },
+      { policy: testRulePolicy, storePagesIn, format: "markdown" },
       defaultConfigPath(),
     ).content;
     for (const id of ids) {
@@ -113,17 +114,13 @@ describe("renderDigest and its readers (12.3)", () => {
     }
     const remote = renderDigest(
       d.e.vault,
-      {
-        storePagesIn,
-        format: "markdown",
-        withholdsPrivate: true,
-      },
+      { policy: testRulePolicy, storePagesIn, format: "markdown", withholdsPrivate: true },
       defaultConfigPath(),
     ).content;
     expect(holdsBoard(remote, ids)).toEqual([]);
     const json = renderDigest(
       d.e.vault,
-      { storePagesIn, format: "json" },
+      { policy: testRulePolicy, storePagesIn, format: "json" },
       defaultConfigPath(),
     ).content;
     expect(holdsBoard(json, ids)).toEqual([]);
@@ -134,7 +131,7 @@ describe("renderDigest and its readers (12.3)", () => {
     const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local)?.text ?? "";
     const full = renderDigest(
       d.e.vault,
-      { storePagesIn, format: "markdown" },
+      { policy: testRulePolicy, storePagesIn, format: "markdown" },
       defaultConfigPath(),
     ).content;
     expect(notice).toContain("full: o2b brain digest");
@@ -190,7 +187,7 @@ describe("the digest snapshot holds no board question (finding 5 of the seventh 
       }
       const json = renderDigest(
         d.e.vault,
-        { storePagesIn, format: "json" },
+        { policy: testRulePolicy, storePagesIn, format: "json" },
         defaultConfigPath(),
       ).content;
       expect(holdsBoard(json, ids)).toEqual([]);

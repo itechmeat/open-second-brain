@@ -4,6 +4,7 @@
  * withholds it from a remote caller, whatever it names, and still shows it
  * to a local one. A shared event of the same day is shown to both.
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
@@ -37,10 +38,16 @@ describe("o2b://log/{date} on a switched machine", () => {
       });
     });
     const uri = "o2b://log/2026-06-01";
-    const remote = readResource({ vault: env.vault, reach: TRANSPORT_REACH.remote }, uri).text;
+    const remote = readResource(
+      { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.remote },
+      uri,
+    ).text;
     expect(remote).toContain("a shared note");
     expect(remote).not.toContain("a private note");
-    const local = readResource({ vault: env.vault, reach: TRANSPORT_REACH.local }, uri).text;
+    const local = readResource(
+      { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.local },
+      uri,
+    ).text;
     expect(local).toContain("a shared note");
     expect(local).toContain("a private note that names nothing");
   });
@@ -54,7 +61,10 @@ describe("o2b://log/{date} on a switched machine", () => {
       });
     });
     expect(() =>
-      readResource({ vault: env.vault, reach: TRANSPORT_REACH.remote }, "o2b://log/2026-06-02"),
+      readResource(
+        { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.remote },
+        "o2b://log/2026-06-02",
+      ),
     ).toThrow(/no log events for date/);
   });
 });
@@ -89,9 +99,15 @@ describe("o2b://digest/latest on a switched machine", () => {
       });
     });
     const uri = "o2b://digest/latest";
-    const remote = readResource({ vault: env.vault, reach: TRANSPORT_REACH.remote }, uri).text;
+    const remote = readResource(
+      { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.remote },
+      uri,
+    ).text;
     expect(remote).not.toContain("secret-agent");
-    const local = readResource({ vault: env.vault, reach: TRANSPORT_REACH.local }, uri).text;
+    const local = readResource(
+      { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.local },
+      uri,
+    ).text;
     expect(local).toContain("secret-agent");
   });
 });

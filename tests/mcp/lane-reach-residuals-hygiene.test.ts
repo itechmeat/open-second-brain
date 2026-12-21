@@ -22,6 +22,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * of both partitions; each case has a local control on its own store.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -138,6 +139,7 @@ function applyAt(
       e.vault,
       { selected: findings, excluded_review: [], unknown_ids: [] },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         resolveDeviceId,
         agent: AGENT,
@@ -217,10 +219,12 @@ const ACTIONS: ReadonlyArray<ActionCase> = [
     name: "merge",
     seed: (e) => {
       writePreference(e.vault, pref("zqhyg-keep", "Prefer the zqhyg way"), {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       });
       writePreference(e.vault, pref("zqhyg-drop", `Prefer the zqhyg way ${REGION}`), {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       });
@@ -251,6 +255,7 @@ const ACTIONS: ReadonlyArray<ActionCase> = [
       // A preference held in `private` links the copy: the retirement
       // would rewrite that link.
       writePreference(e.vault, pref("zqhyg-linker", `See [[zqhyg-copy]] ${REGION}`), {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       });

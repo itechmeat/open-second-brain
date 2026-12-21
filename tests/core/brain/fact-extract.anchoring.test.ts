@@ -4,6 +4,7 @@
  * skip never breaks the enclosing capture (per-fact containment).
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
@@ -87,6 +88,7 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        policy: testRulePolicy,
         ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
@@ -130,6 +132,7 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        policy: testRulePolicy,
         ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
@@ -167,6 +170,7 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
     routeExtractedFacts(
       vault,
       {
+        policy: testRulePolicy,
         ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
@@ -200,6 +204,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        policy: testRulePolicy,
         ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
@@ -227,6 +232,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        policy: testRulePolicy,
         ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
@@ -252,6 +258,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        policy: testRulePolicy,
         ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
@@ -280,6 +287,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        policy: testRulePolicy,
         ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),

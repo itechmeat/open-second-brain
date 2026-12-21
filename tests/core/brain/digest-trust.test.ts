@@ -5,6 +5,7 @@
  * trust input is threaded through.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -55,6 +56,7 @@ describe("digest trust integration", () => {
     const doctor = runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -79,6 +81,7 @@ describe("digest trust integration", () => {
     const r = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "json",
         doctorResult: doctor,
@@ -96,6 +99,7 @@ describe("digest trust integration", () => {
     const doctor = runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -109,6 +113,7 @@ describe("digest trust integration", () => {
     const r = renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         format: "markdown",
         doctorResult: doctor,
@@ -121,7 +126,11 @@ describe("digest trust integration", () => {
   });
 
   test("no trust inputs: digest stays bit-identical to v0.10.15 surface", () => {
-    const r = renderDigest(vault, { storePagesIn, format: "json" }, defaultConfigPath());
+    const r = renderDigest(
+      vault,
+      { policy: testRulePolicy, storePagesIn, format: "json" },
+      defaultConfigPath(),
+    );
     const payload = JSON.parse(r.content) as DigestJson;
     expect(payload.trust_verdict).toBeUndefined();
     expect(payload.uncertain_count).toBe(0);

@@ -6,6 +6,7 @@
  * `Brain/`.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -376,6 +377,7 @@ describe("extraction contract (t_586d5d8b)", () => {
     const recorded = readManifest(vault).contract;
 
     const plan = deleteBySource(vault, "doc.md", SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
     });
@@ -404,6 +406,7 @@ describe("extraction contract (t_586d5d8b)", () => {
     );
 
     const plan = deleteBySource(vault, "Inbox/a.md", SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
     });
@@ -649,6 +652,7 @@ describe("ingestSource integration", () => {
     };
 
     const first = ingestSource(vault, input, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -664,6 +668,7 @@ describe("ingestSource integration", () => {
     // now already exists, so it moves into the connections list — a legitimate
     // body change. Capture the steady-state bytes AFTER this pass.
     ingestSource(vault, input, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -674,6 +679,7 @@ describe("ingestSource integration", () => {
     // A further re-ingest of the byte-identical source is a true no-op: the
     // summary page is not rewritten (bytes only change when they would differ).
     ingestSource(vault, input, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -689,6 +695,7 @@ describe("ingestSource integration", () => {
       { sourcePath: "https://example.com/post", summary: "s", extraction },
       SNAPSHOT_GATE,
       {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,

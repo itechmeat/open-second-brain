@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * no byte is written under the vault. The unswitched
  * cases live in `merge.test.ts`.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
@@ -57,10 +58,12 @@ function pref(slug: string, signal: string): WritePreferenceInput {
 /** Keep and drop, their counters folded from 2 and 3 apply-evidence events. */
 function seedPair(): void {
   writePreference(env.vault, pref("keep", "[[sig-2026-05-01-keep]]"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
   writePreference(env.vault, pref("drop", "[[sig-2026-05-01-drop]]"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
@@ -90,6 +93,7 @@ describe("mergePreferences on a switched machine", () => {
     const auditBefore = ledgerRows(env.storeRoot, "private", "preference-audit").length;
 
     const plan = mergePreferences(env.vault, "pref-keep", "pref-drop", {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -117,6 +121,7 @@ describe("mergePreferences on a switched machine", () => {
   test("the keep carries the drop's counters after the merge, as on the legacy layout", () => {
     seedPair();
     mergePreferences(env.vault, "pref-keep", "pref-drop", {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),

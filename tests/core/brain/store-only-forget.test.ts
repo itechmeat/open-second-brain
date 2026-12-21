@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * records are gone from every store read afterwards, and nothing is
  * written into the vault's `Brain/`.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
@@ -93,6 +94,7 @@ test("delete_by_source removes the derived store records and writes no Brain/", 
   bench = switchedBench();
   const { vault } = bench;
   const preview = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     now: NOW,
   });
@@ -102,6 +104,7 @@ test("delete_by_source removes the derived store records and writes no Brain/", 
   ]);
 
   const done = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     confirm: true,
     now: NOW,
@@ -166,6 +169,7 @@ test.skipIf(CHMOD_CANNOT_DENY)(
       // The records derived from the source sit in the unreadable shard:
       // the trace cannot see them, and the run must say so.
       const done = deleteBySource(bench.vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         confirm: true,
         now: NOW,
@@ -193,6 +197,7 @@ test.skipIf(CHMOD_CANNOT_DENY)(
     // Once the shard reads again, a confirmed run finds and removes what
     // the incomplete one could not, and reports a complete forget.
     const again = deleteBySource(bench.vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
       now: NOW,

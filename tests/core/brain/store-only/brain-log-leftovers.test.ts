@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * `reliability-audit` ledger, and the secrets themselves to device-local
  * state. Unswitched, the same calls keep their vault files.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
@@ -94,7 +95,7 @@ function seedPromotion(vault: string): void {
         slug: `keep-vault-free-${i}`,
         scope: "coding",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
 }

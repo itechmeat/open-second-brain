@@ -11,6 +11,7 @@
  * The spawn of the worker itself (the one process a start may start) is
  * replaced by a stand-in, so no real worker runs here; it is counted.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -90,7 +91,7 @@ beforeEach(() => {
       date: "2026-11-17",
       slug: "legacy-signal",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 });
 

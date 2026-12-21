@@ -19,6 +19,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * control on the same kind of store.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -274,6 +275,7 @@ describe("an ingest on a fold that may miss a record writes no source archive", 
     try {
       withPrivateWithheld(true, () =>
         ingestSource(e.vault, extraction, SNAPSHOT_GATE, {
+          policy: testRulePolicy,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: AGENT,
           now: new Date(),
@@ -293,6 +295,7 @@ describe("an ingest on a fold that may miss a record writes no source archive", 
     seedPrivateDecision(e);
     dropPrivateEvents(e);
     const res = ingestSource(e.vault, extraction, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: AGENT,
       now: new Date(),

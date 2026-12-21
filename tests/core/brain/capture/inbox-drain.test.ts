@@ -10,6 +10,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * default and writes nothing; a rerun after apply is a no-op.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -88,6 +89,7 @@ function seed() {
 test("dry-run is the default: it classifies every capture and writes nothing", () => {
   seed();
   const report = drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -115,6 +117,7 @@ test("dry-run is the default: it classifies every capture and writes nothing", (
 test("apply routes each class and archives the processed captures", () => {
   seed();
   const report = drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -140,6 +143,7 @@ test("apply routes each class and archives the processed captures", () => {
 test("rerun after apply is a no-op via the processed-marker idempotency", () => {
   seed();
   drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -152,6 +156,7 @@ test("rerun after apply is a no-op via the processed-marker idempotency", () => 
   });
   const obligationsBefore = listObligations(vault, { now: NOW }).length;
   const rerun = drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -175,6 +180,7 @@ test("an idea whose slug already exists merges instead of forking", () => {
     provenance: prov(1),
   });
   drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -191,6 +197,7 @@ test("an idea whose slug already exists merges instead of forking", () => {
     provenance: prov(2),
   });
   const report = drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -217,6 +224,7 @@ test("an obligation marker without a title is unroutable and left in place", () 
     provenance: prov(1),
   });
   const report = drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -249,6 +257,7 @@ test("a route that succeeds but whose archive fails is a distinct state; a re-ru
   writeFileSync(processed, "blocker");
 
   const first = drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -270,6 +279,7 @@ test("a route that succeeds but whose archive fails is a distinct state; a re-ru
   // Clear the blocker; the re-run archives without re-appending the idea body.
   rmSync(processed, { force: true });
   const rerun = drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -315,6 +325,7 @@ describe("the drain's ingest route under a capacity cap", () => {
     });
     for (const apply of [false, true]) {
       const report = drainInbox(vault, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
         stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
         obligations: CAPTURE_DRAIN_OBLIGATIONS,
         admitIngest: evaluateIngestAdmission,
@@ -351,6 +362,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       provenance: prov(1),
     });
     const report = drainInbox(vault, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -379,6 +391,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       provenance: prov(1),
     });
     const report = drainInbox(vault, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -401,6 +414,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       provenance: prov(1),
     });
     drainInbox(vault, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -430,6 +444,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       provenance: prov(2),
     });
     const report = drainInbox(vault, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -453,6 +468,7 @@ test("an obligation marker defaults the cadence when none is given", () => {
     provenance: prov(1),
   });
   const report = drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -491,6 +507,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
     seedIdea();
     writeConfig(["note"]);
     const report = drainInbox(vault, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -520,6 +537,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
     seedIdea();
     writeConfig(["note"]);
     const report = drainInbox(vault, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -548,6 +566,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
     seedIdea();
     writeConfig(["note", "captured-idea"]);
     const report = drainInbox(vault, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -567,6 +586,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
   test("absent config fails open and the idea note is byte-shaped as today", () => {
     seedIdea();
     const report = drainInbox(vault, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -602,6 +622,7 @@ test("two ideas that differ only in their words outside the Latin script land in
     provenance: prov(2),
   });
   const report = drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -633,6 +654,7 @@ test("an idea whose words are a Windows device name never lands in a note named 
     provenance: prov(2),
   });
   const report = drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -663,6 +685,7 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
     provenance: prov(1),
   });
   drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -688,6 +711,7 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
     provenance: prov(3),
   });
   const report = drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -715,6 +739,7 @@ test("a replayed multiline idea resolves to the old Latin-only note that holds i
     provenance: prov(1),
   });
   drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -736,6 +761,7 @@ test("a replayed multiline idea resolves to the old Latin-only note that holds i
     provenance: prov(2),
   });
   const report = drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -760,6 +786,7 @@ test("a multiline idea replayed into its own note is not appended twice", () => 
     provenance: prov(1),
   });
   drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -776,6 +803,7 @@ test("a multiline idea replayed into its own note is not appended twice", () => 
     provenance: prov(2),
   });
   drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -800,6 +828,7 @@ test("an obligation marker whose title an older release stored under the Latin-o
     provenance: prov(1),
   });
   drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
@@ -820,6 +849,7 @@ test("an obligation marker whose title an older release stored under the Latin-o
     provenance: prov(2),
   });
   const report = drainInbox(vault, SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,

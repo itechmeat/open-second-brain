@@ -11,6 +11,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  *     unknown URIs / missing files / malformed slug-or-date arguments.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -196,9 +197,14 @@ describe("MCP resources — read o2b://preferences/active", () => {
         last_evidence_at: "2026-05-09T00:00:00Z",
         confidence: "medium",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     regenerateActive(vault, {
+      policy: testRulePolicy,
       now: new Date("2026-05-15T10:00:00Z"),
       configPath: defaultConfigPath(),
     });
@@ -233,7 +239,11 @@ describe("MCP resources — read o2b://preferences/active", () => {
         last_evidence_at: "2026-05-09T00:00:00Z",
         confidence: "low",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     const server = makeServer();
@@ -328,7 +338,11 @@ describe("MCP resources — read o2b://preference/{id}", () => {
         last_evidence_at: "2026-05-09T00:00:00Z",
         confidence: "low",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const server = makeServer();
     await initialize(server);
@@ -406,7 +420,7 @@ describe("MCP resources — read o2b://rule-topic/{slug} and its alias o2b://top
         slug: "ulid-like",
         scope: "writing",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const server = makeServer();
     await initialize(server);
@@ -427,7 +441,7 @@ describe("MCP resources — read o2b://rule-topic/{slug} and its alias o2b://top
         slug: "first",
         scope: "writing",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     writePreference(
       vault,
@@ -440,7 +454,11 @@ describe("MCP resources — read o2b://rule-topic/{slug} and its alias o2b://top
         status: "unconfirmed",
         evidenced_by: ["[[sig-2026-05-14-first]]"],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const server = makeServer();
     await initialize(server);
@@ -503,7 +521,11 @@ describe("MCP resources — read o2b://status", () => {
         evidenced_by: [],
         applied_count: 1,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     const server = makeServer();
@@ -573,7 +595,11 @@ describe("MCP resources — read o2b://backlinks/{id}", () => {
         evidenced_by: [],
         applied_count: 1,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       vault,
@@ -588,7 +614,11 @@ describe("MCP resources — read o2b://backlinks/{id}", () => {
         evidenced_by: ["[[pref-target]]"],
         applied_count: 1,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     const server = makeServer();

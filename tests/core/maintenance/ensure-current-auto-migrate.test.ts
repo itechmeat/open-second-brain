@@ -7,6 +7,7 @@
  * without waiting (the start never waits on the worker, by construction);
  * a fresh install starts nothing; a switched machine skips the step.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
@@ -116,7 +117,7 @@ beforeEach(() => {
       date: "2026-11-17",
       slug: "legacy-signal",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   lockPath = autoMigrationLockPath(vault);
   upgradeLockPath = selfHealUpgradeLockPath(vault);
@@ -628,6 +629,7 @@ describe("the managed-file upgrade and the migration", () => {
         runDoctor(
           vault,
           {
+            policy: testRulePolicy,
             ...doctorHost(),
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

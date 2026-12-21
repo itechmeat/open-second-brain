@@ -14,6 +14,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * reserved token.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -107,7 +108,7 @@ describe("the dream pass folds a marker into the preference it drafts", () => {
         date: SIGNAL_STAMP.slice(0, 10),
         slug,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     if (marker) stampMarker(path, "access: private");
   }
@@ -138,7 +139,11 @@ describe("the dream pass folds a marker into the preference it drafts", () => {
         last_evidence_at: "2026-06-01T00:00:00Z",
         confidence: "medium",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     // No evidence resolves the active sign, so a unanimous batch reads as
     // a rebuttal and drafts a `-rebut` preference from the signals.
@@ -178,7 +183,11 @@ describe("the cross-topic planner folds a marker into the rule it promotes", () 
           last_evidence_at: "2026-06-01T00:00:00Z",
           confidence: "medium",
         },
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
       if (marked) stampMarker(path, "access: private");
     }

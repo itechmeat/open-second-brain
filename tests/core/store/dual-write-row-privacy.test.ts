@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * Every test runs against its own temp HOME, state base, vault and store
  * root under one named parent, removed in teardown.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -97,7 +98,11 @@ function seedPreference(slug: string, extra: Record<string, unknown> = {}): void
       confidence: "high",
       ...extra,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -164,11 +169,13 @@ describe("idempotency receipts", () => {
     seedPreference("hush", { visibility: ["private"] });
     seedPreference("open");
     applyWriteBatch(vault, [evidence("pref-hush")], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       requestId: "batch-hush",
       configPath: defaultConfigPath(),
     });
     applyWriteBatch(vault, [evidence("pref-open")], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       requestId: "batch-open",
       configPath: defaultConfigPath(),
@@ -189,6 +196,7 @@ describe("idempotency receipts", () => {
     process.env["OPEN_SECOND_BRAIN_CONFIG"] = machineConfig;
     seedPreference("hush", { visibility: ["private"] });
     applyWriteBatch(vault, [evidence("pref-hush")], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       requestId: "batch-hush",
       configPath: batchConfig,
@@ -200,6 +208,7 @@ describe("idempotency receipts", () => {
   test("a log line naming a bare private preference id keeps its batch receipt out of shared", () => {
     seedPreference("hush", { visibility: ["private"] });
     applyWriteBatch(vault, [{ kind: "append_log_line", input: { text: "pref-hush" } }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       requestId: "batch-log",
       configPath: defaultConfigPath(),
@@ -228,6 +237,7 @@ describe("idempotency receipts", () => {
         },
       ],
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         requestId: "batch-secret-artifact",
         configPath: defaultConfigPath(),
@@ -261,6 +271,7 @@ describe("idempotency receipts", () => {
         },
       ],
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         requestId: "ret-unused",
         configPath: defaultConfigPath(),

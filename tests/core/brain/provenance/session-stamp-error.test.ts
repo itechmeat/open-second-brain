@@ -17,6 +17,7 @@
  * its own, and the accounting, not the stamp, is what is under test.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -74,6 +75,7 @@ describe("a stamp failure is reported against the signal page", () => {
     const { importSession } = await import(IMPORT_MODULE);
 
     const res = await importSession(vault, CLAUDE, {
+      policy: testRulePolicy,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
     });

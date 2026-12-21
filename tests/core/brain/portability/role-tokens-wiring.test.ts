@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * unchanged; the FIXED Brain machinery layout is never routed through it.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -46,6 +47,7 @@ describe("graph import token resolution", () => {
       nodes: [{ path: "{{projects}}/Foo.md", title: "Foo", links: [], relations: {} }],
     };
     const res = importVaultGraph(vault, graph, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       mode: "overwrite",
       configPath: defaultConfigPath(),
@@ -60,6 +62,7 @@ describe("graph import token resolution", () => {
       nodes: [{ path: "{{projects}}/Bar.md", title: "Bar", links: [], relations: {} }],
     };
     importVaultGraph(vault, graph, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       mode: "overwrite",
       configPath: defaultConfigPath(),
@@ -81,6 +84,7 @@ describe("scan-inline token resolution", () => {
     const res = await scanInline(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",

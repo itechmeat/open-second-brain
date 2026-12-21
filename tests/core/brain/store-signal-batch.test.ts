@@ -5,6 +5,7 @@
  * and a batch that fails leaves its signals live, so a rerun writes only
  * those, with no duplicate record.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
@@ -41,7 +42,7 @@ function signals(e: StoreEnv, count: number): string[] {
           date: "2026-11-06",
           slug: `batch-${n}`,
         },
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       ).id,
   );
 }

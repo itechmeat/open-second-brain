@@ -5,6 +5,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * `o2b brain doctor --remediate [--dry-run]`.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -57,7 +58,12 @@ function writeDriftedPref(slug: string): void {
       evidenced_by: [],
       content_hash: "0".repeat(64),
     },
-    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      overwrite: true,
+      configPath: defaultConfigPath(),
+    },
   );
 }
 

@@ -13,6 +13,7 @@
  * an apply is measured against the exact set of paths that changed.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
@@ -304,6 +305,7 @@ describe("the capture-scope archive finding on the CLI scan", () => {
       },
       SNAPSHOT_GATE,
       {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         platformDirsEnv: processDirsEnv(),
         agent: "test-agent",
@@ -376,6 +378,7 @@ describe("the doctor archive section", () => {
       },
       SNAPSHOT_GATE,
       {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         platformDirsEnv: processDirsEnv(),
         agent: "test-agent",

@@ -20,6 +20,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  *    where a closed vocabulary met a hand editor.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -103,6 +104,7 @@ describe("createNote merges the class server-side", () => {
   test("an mcp-tool write stamps the class and a caller-named class loses", () => {
     setOriginChannel(ORIGIN_CHANNEL.mcpTool);
     const res = createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/FromAgent.md",
       frontmatter: { title: "FromAgent", [CONTENT_CLASS_FIELD]: "operator" },
@@ -117,6 +119,7 @@ describe("createNote merges the class server-side", () => {
 
   test("a cli write stays byte-honest: unmarked, even when the caller names a class", () => {
     const res = createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/ByOperator.md",
       frontmatter: { title: "ByOperator", [CONTENT_CLASS_FIELD]: "prompt-derived" },
@@ -160,7 +163,11 @@ describe("an update cannot forge or strip the class", () => {
             frontmatter: { [CONTENT_CLASS_FIELD]: "operator" },
           },
         ],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
       throw new Error("expected throw");
     } catch (err) {
@@ -178,7 +185,11 @@ describe("an update cannot forge or strip the class", () => {
     applyWriteBatch(
       vault,
       [{ kind: "update_note", path: "Notes/Marked2.md", frontmatter: { status: "final" } }],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const written = readFileSync(join(vault, "Notes/Marked2.md"), "utf8");
     expect(written).toContain("status: final");

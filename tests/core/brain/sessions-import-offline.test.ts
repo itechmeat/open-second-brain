@@ -9,6 +9,7 @@
  * provider-credential variable.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
@@ -79,6 +80,7 @@ test("importSession completes and never reads provider credentials", async () =>
   (process as { env: NodeJS.ProcessEnv }).env = spy;
   try {
     const res = await importSession(tmp, CLAUDE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",

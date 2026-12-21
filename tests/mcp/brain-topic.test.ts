@@ -7,6 +7,7 @@
  * it. The server runs a remote call inside the withheld scope; these
  * tests call the handler inside the same scope.
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -117,7 +118,10 @@ describe("brain_topic", () => {
     expect(shown["page"]).toContain("Status: Waiting");
     expect(shown["page"]).toContain(", blocker: Sync conflicts on pinned.md");
     expect(
-      readResource({ vault: env.vault, reach: TRANSPORT_REACH.local }, `o2b://topic/${topic}`).text,
+      readResource(
+        { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.local },
+        `o2b://topic/${topic}`,
+      ).text,
     ).toBe(shown["page"] as string);
   });
 
@@ -159,7 +163,10 @@ describe("brain_topic", () => {
     const resource = (uri: string) => {
       let text: string;
       try {
-        text = readResource({ vault: env.vault, reach: TRANSPORT_REACH.remote }, uri).text;
+        text = readResource(
+          { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.remote },
+          uri,
+        ).text;
       } catch (err) {
         text = (err as Error).message;
       }
@@ -167,8 +174,10 @@ describe("brain_topic", () => {
     };
     expect(resource(`o2b://topic/${personal}`)).toBe(resource(`o2b://topic/${missing}`));
     expect(
-      readResource({ vault: env.vault, reach: TRANSPORT_REACH.local }, `o2b://topic/${personal}`)
-        .text,
+      readResource(
+        { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.local },
+        `o2b://topic/${personal}`,
+      ).text,
     ).toContain("# Health");
   });
 

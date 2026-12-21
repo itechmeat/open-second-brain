@@ -13,6 +13,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * classified" for good. These tests fail on that release.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 
@@ -166,6 +167,7 @@ test("a rule confirmed with private history reaches the Rules page", () => {
       evidenced_by: [],
     },
     {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       overwrite: true,
       authority: "agent",
@@ -233,6 +235,7 @@ test("a private edit that changes no state adds nothing to shared, and the page 
       evidenced_by: [],
     },
     {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       overwrite: true,
       authority: "agent",

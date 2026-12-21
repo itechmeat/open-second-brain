@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * close). The full digest, the morning brief and the session-start notice
  * say so, and the command offered for the deferred card is accepted.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import { quietCardQuestions, runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
@@ -71,16 +72,12 @@ describe("the quiet question on a card deferred until a condition", () => {
     const { d, todo, deferred } = quietPair("o2b-quiet-deferred-texts-");
     const digest = renderDigest(
       d.e.vault,
-      { storePagesIn, format: "markdown" },
+      { policy: testRulePolicy, storePagesIn, format: "markdown" },
       defaultConfigPath(),
     ).content;
     const brief = buildMorningBrief(
       d.e.vault,
-      {
-        now: new Date(),
-        topK: 10,
-        includePrivateBoard: true,
-      },
+      { policy: testRulePolicy, now: new Date(), topK: 10, includePrivateBoard: true },
       defaultConfigPath(),
     ).text;
     for (const text of [digest, brief]) {

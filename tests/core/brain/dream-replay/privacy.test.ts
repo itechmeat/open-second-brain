@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * records, and those go to `private` the way every other writer's
  * private-derived records do.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readdirSync, renameSync, writeFileSync } from "node:fs";
@@ -71,7 +72,7 @@ function privateBacklog(f: DreamReplayFixture, lateDay?: number): string[] {
         slug,
         scope: "coding",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     ids.push(written.id);
   }
@@ -286,7 +287,12 @@ describe("dream replay: private inputs stay out of shared", () => {
       `vault: ${f.vault}\n${STORE_ROOT_CONFIG_KEY}: ${join(f.parent, "no-store")}\n`,
     );
     delete process.env[STORE_ROOT_ENV];
-    const opts = { now, configPath: passConfig, platformDirsEnv: processDirsEnv() };
+    const opts = {
+      policy: testRulePolicy,
+      now,
+      configPath: passConfig,
+      platformDirsEnv: processDirsEnv(),
+    };
     const pass = openReplayPass(
       f.vault,
       openStore({ root: f.storeRoot, device: "dev-a" }),

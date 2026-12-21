@@ -14,6 +14,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * principles are there to count.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -68,7 +69,11 @@ function withheldPreference(vault: string, index: number): void {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   const path = join(vault, "Brain", "preferences", `pref-${slug}.md`);
   const text = readFileSync(path, "utf8");
@@ -94,7 +99,7 @@ function withheldSignal(vault: string, index: number): void {
       date,
       slug,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   const path = signalPath(vault, date, slug);
   const text = readFileSync(path, "utf8");

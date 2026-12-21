@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * nothing of the memory; the listing still works, and no `Brain/` folder
  * is written into the vault.
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -47,6 +48,7 @@ test("rollback and a live diff refuse on a switched vault; the listing still wor
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
   // A destructive operation on the switched machine takes a snapshot.
   const done = deleteBySource(vault, "notes/x.md", SOURCE_CLEANUP_EFFECTS, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     confirm: true,
   });

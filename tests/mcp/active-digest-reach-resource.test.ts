@@ -15,6 +15,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * and timestamps are normalised. A local read is still the file itself.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -84,7 +85,11 @@ function confirmed(vault: string, slug: string, principle: string): void {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -131,7 +136,11 @@ function staleFixture(withPrivate: boolean): Fixture {
       { deviceId: "" },
     );
   }
-  regenerateActive(vault, { now: GENERATED_AT, configPath: defaultConfigPath() });
+  regenerateActive(vault, {
+    policy: testRulePolicy,
+    now: GENERATED_AT,
+    configPath: defaultConfigPath(),
+  });
   confirmed(vault, "late", LATE_PRINCIPLE);
   return { base, vault };
 }
@@ -158,7 +167,10 @@ function normalise(f: Fixture, text: string): string {
 }
 
 function read(f: Fixture, reach: TransportReach): string {
-  return readResource({ vault: f.vault, agentName: "claude", reach }, ACTIVE_URI).text;
+  return readResource(
+    { policy: testRulePolicy, vault: f.vault, agentName: "claude", reach },
+    ACTIVE_URI,
+  ).text;
 }
 
 describe("the active digest resource over a stale file", () => {

@@ -7,6 +7,7 @@
  * target the store does not hold. `o2b brain signal retire` says the
  * signal stays searchable and names the verb that forgets it.
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, rmSync } from "node:fs";
@@ -92,6 +93,7 @@ describe("a switched vault with the legacy tree still on disk", () => {
   test("the CLI tombstone writes the store record, not the legacy page", async () => {
     env = makeStoreEnv("o2b-forget-cli-", { dualWrite: true });
     const sig = writeSignal(env.vault, signalInput("cli-forget"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     switchDevice(env.storeRoot);
@@ -117,6 +119,7 @@ describe("a switched vault with the legacy tree still on disk", () => {
   test("the MCP tombstone takes the bare id and writes the store record", async () => {
     env = makeStoreEnv("o2b-forget-mcp-", { dualWrite: true });
     const sig = writeSignal(env.vault, signalInput("mcp-forget"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     switchDevice(env.storeRoot);
@@ -134,6 +137,7 @@ describe("a switched vault whose legacy tree left", () => {
   test("the CLI takes store:<id> and refuses an id the store does not hold", async () => {
     env = makeStoreEnv("o2b-forget-cli-gone-", { dualWrite: true });
     const sig = writeSignal(env.vault, signalInput("cli-gone"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     switchDevice(env.storeRoot);
@@ -173,6 +177,7 @@ describe("a switched vault whose legacy tree left", () => {
   test("signal retire says the signal stays searchable and names the verb that forgets it", async () => {
     env = makeStoreEnv("o2b-forget-retire-", { dualWrite: true });
     const sig = writeSignal(env.vault, signalInput("retire-note"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     switchDevice(env.storeRoot);
@@ -187,6 +192,7 @@ describe("a switched vault whose legacy tree left", () => {
   test("4650588373: the retire note keeps the vault the retire was told to use", async () => {
     env = makeStoreEnv("o2b-forget-retire-vault-", { dualWrite: true });
     const sig = writeSignal(env.vault, signalInput("retire-vault"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     switchDevice(env.storeRoot);

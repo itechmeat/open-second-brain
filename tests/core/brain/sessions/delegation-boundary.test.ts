@@ -21,6 +21,7 @@
  * a `subagents/` sibling. Nothing here reads a home directory.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
@@ -133,6 +134,7 @@ describe("claude adapter — the sidechain discriminators", () => {
 describe("importSession — attribution across the delegation boundary", () => {
   test("--agent is honoured on a parent transcript, not overruled by the adapter", async () => {
     await importSession(tmp, PARENT_FIXTURE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: OPERATOR_AGENT,
@@ -143,6 +145,7 @@ describe("importSession — attribution across the delegation boundary", () => {
 
   test("a delegated turn is attributed to a derived sub-agent identity", async () => {
     await importSession(tmp, SUBAGENT_FIXTURE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: OPERATOR_AGENT,
@@ -156,6 +159,7 @@ describe("importSession — attribution across the delegation boundary", () => {
 
   test("a directory walk keeps the parent and its worker apart", async () => {
     const result = await importSessionPath(tmp, DELEGATION_DIR, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: OPERATOR_AGENT,
@@ -192,6 +196,7 @@ describe("importSession — attribution across the delegation boundary", () => {
         }
         atomicWriteFileSync(join(dirs.brain, "_brain.yaml"), DEFAULT_BRAIN_CONFIG_YAML);
         await importSession(vault, resolve("tests/fixtures/sessions", name), {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           agent: OPERATOR_AGENT,
@@ -210,6 +215,7 @@ describe("importSession — attribution across the delegation boundary", () => {
 describe("session recall — the continuity payload names both ids", () => {
   test("a delegated turn's session_turn record carries the agent id and the flag", async () => {
     await importSession(tmp, SUBAGENT_FIXTURE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: OPERATOR_AGENT,
@@ -229,6 +235,7 @@ describe("session recall — the continuity payload names both ids", () => {
 
   test("a parent turn's session_turn record carries neither", async () => {
     await importSession(tmp, PARENT_FIXTURE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: OPERATOR_AGENT,

@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * claude-memory modules directly.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -110,6 +111,7 @@ test("importClaudeMemory through an explicit backend matches the default path", 
   writeFileSync(join(memoryDir, "no_shouting_in_docs.md"), MEMORY_FILE);
 
   const baseline = importClaudeMemory({
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     vault,
     memoryDir,
@@ -118,6 +120,7 @@ test("importClaudeMemory through an explicit backend matches the default path", 
     configPath: defaultConfigPath(),
   });
   const viaBackend = importClaudeMemory({
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     vault,
     memoryDir,

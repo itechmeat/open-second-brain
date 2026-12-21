@@ -9,6 +9,7 @@
  *   - Non-session / non-signal files are ignored.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -50,7 +51,7 @@ function oldSessionSignal(slug: string, instant: string): string {
       valid_from: instant,
       recorded_at: instant,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   return path;
 }
@@ -106,7 +107,7 @@ describe("planAuthoredAtBackfill", () => {
         source_type: "session",
         // No valid_from / recorded_at → no turn instant.
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const result = planAuthoredAtBackfill(vault, { apply: true });
     expect(result.updated).toBe(0);
@@ -127,7 +128,7 @@ describe("planAuthoredAtBackfill", () => {
         source_type: "inline",
         valid_from: "2026-05-20T14:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const result = planAuthoredAtBackfill(vault, { apply: true });
     expect(result.scanned).toBe(0);

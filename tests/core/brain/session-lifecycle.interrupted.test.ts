@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
@@ -80,6 +81,7 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
         interrupted: true,
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -123,6 +125,7 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
         interrupted: true,
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -144,6 +147,7 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
         interrupted: true,
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -170,6 +174,7 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
         interrupted: true,
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -193,6 +198,7 @@ describe("captureSessionLifecycleEvent interrupted close", () => {
       vault,
       { hook_event_name: "SessionEnd", session_id: "session-clean" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),

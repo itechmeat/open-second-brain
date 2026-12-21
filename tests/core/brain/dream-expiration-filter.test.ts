@@ -18,6 +18,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * A lapsed signal must name neither.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -73,7 +74,7 @@ function seed(vault: string, topic: string, suffix: string, expiration?: string)
       slug: `${topic}-${suffix}`,
       ...(expiration ? { expiration_date: expiration } : {}),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 

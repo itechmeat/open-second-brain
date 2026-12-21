@@ -15,6 +15,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * retirement actually lands.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -162,6 +163,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
     );
 
     const result = await applyHygienePlan(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
       agent: "tester",
@@ -211,6 +213,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
     );
 
     const result = await applyHygienePlan(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
       dryRun: true,
@@ -244,6 +247,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
     const plan = buildHygienePlan(report, { ids: [finding.id] });
 
     const result = await applyHygienePlan(vault, plan, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
       agent: "tester",
@@ -299,6 +303,7 @@ describe("the retire deny consult answers for the credential subject", () => {
     const { canonical, retired, finding } = seedDeniedPair();
 
     const result = await applyHygienePlan(vault, planFor(finding), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
       agent: "tester",
@@ -339,6 +344,7 @@ describe("the retire deny consult answers for the credential subject", () => {
     const finding = scanRetireFinding();
 
     const result = await applyHygienePlan(vault, planFor(finding), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
       agent: "tester",

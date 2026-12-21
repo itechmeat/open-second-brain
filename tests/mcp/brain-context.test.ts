@@ -11,6 +11,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * tools/call → handler`) so registration drift is caught here too.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync } from "node:fs";
@@ -174,7 +175,11 @@ describe("brain_context tool — Brain present", () => {
         confidence: "medium",
         scope: "writing",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     // The verbatim-body contract is the LOCAL face (delivery-trust, lane
@@ -209,7 +214,11 @@ describe("brain_context tool — Brain present", () => {
         last_evidence_at: null,
         confidence: "medium",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     const server = new MCPServer({ vault, configPath });

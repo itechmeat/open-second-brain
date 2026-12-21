@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * key in the environment, and none of them calls it.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -85,6 +86,7 @@ async function exerciseSurfaces(): Promise<void> {
     vault,
     "sess-1",
     {
+      policy: testRulePolicy,
       now: new Date("2026-09-01T10:00:00Z"),
       platformDirsEnv: processDirsEnv(),
     },

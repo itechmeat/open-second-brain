@@ -6,6 +6,7 @@
  * autodetect failure, and the dry-run mode.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../src/core/config.ts";
@@ -51,6 +52,7 @@ afterEach(() => {
 describe("importSession", () => {
   test("creates signals from @o2b markers in claude user messages", async () => {
     const res = await importSession(tmp, CLAUDE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -62,6 +64,7 @@ describe("importSession", () => {
 
   test("creates signals from tool_use brain_feedback replays", async () => {
     const res = await importSession(tmp, CLAUDE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -87,6 +90,7 @@ describe("importSession", () => {
       ].join("\n"),
     );
     const res = await importSession(tmp, fixturePath, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -112,6 +116,7 @@ describe("importSession", () => {
       ].join("\n"),
     );
     const res = await importSession(tmp, fixturePath, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -126,6 +131,7 @@ describe("importSession", () => {
 
   test("is idempotent on re-run (zero new signals)", async () => {
     const first = await importSession(tmp, CLAUDE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -133,6 +139,7 @@ describe("importSession", () => {
     });
     expect(first.signals_created).toBeGreaterThan(0);
     const second = await importSession(tmp, CLAUDE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -148,6 +155,7 @@ describe("importSession", () => {
     // provenance (Syncthing peers on Mac/Android cannot resolve it):
     // the ref keys the session by basename, matching the recall DAG id.
     const res = await importSession(tmp, CLAUDE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -174,6 +182,7 @@ describe("importSession", () => {
 
   test("dry-run does not write signals", async () => {
     const res = await importSession(tmp, CLAUDE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -187,6 +196,7 @@ describe("importSession", () => {
 
   test("can also store imported turns in the session recall DAG", async () => {
     const res = await importSession(tmp, CLAUDE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -205,6 +215,7 @@ describe("importSession", () => {
 
   test("recall import stamps explicit lineage and stitches with the parent segment", async () => {
     const res = await importSession(tmp, CLAUDE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -234,6 +245,7 @@ describe("importSession", () => {
       lineage: { rootId: "ledger-root", parentId: "ledger-root", depth: 1, source: "crutch" },
     });
     const res = await importSession(tmp, CLAUDE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -248,6 +260,7 @@ describe("importSession", () => {
 
   test("supports filtered write mode by role", async () => {
     const res = await importSession(tmp, CLAUDE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -262,6 +275,7 @@ describe("importSession", () => {
 
   test("supports filtered write mode by text substring", async () => {
     const res = await importSession(tmp, CLAUDE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -275,6 +289,7 @@ describe("importSession", () => {
 
   test("handles the codex fixture", async () => {
     const res = await importSession(tmp, CODEX, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -286,6 +301,7 @@ describe("importSession", () => {
 
   test("handles the hermes fixture and stamps agent from session profile", async () => {
     const res = await importSession(tmp, HERMES, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -297,6 +313,7 @@ describe("importSession", () => {
 
   test("handles the opencode spool fixture", async () => {
     const res = await importSession(tmp, OPENCODE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -312,6 +329,7 @@ describe("importSession", () => {
     let caught: unknown;
     try {
       await importSession(tmp, junk, {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "test",
@@ -334,6 +352,7 @@ describe("importSession", () => {
       ].join("\n"),
     );
     const res = await importSession(tmp, fixturePath, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -349,6 +368,7 @@ describe("importSession", () => {
     // Should not throw — adapter chosen explicitly, iteration just
     // yields nothing.
     const res = await importSession(tmp, junk, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -381,6 +401,7 @@ describe("importSessionPath (directory walk)", () => {
       ].join("\n"),
     );
     const result = await importSessionPath(tmp, dir, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -403,6 +424,7 @@ describe("importSessionPath (directory walk)", () => {
       ].join("\n"),
     );
     const result = await importSessionPath(tmp, dir, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -433,6 +455,7 @@ describe("per-skill invocation telemetry", () => {
     writeSkillSession(fixture);
 
     const res = await importSession(tmp, fixture, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -453,6 +476,7 @@ describe("per-skill invocation telemetry", () => {
     writeSkillSession(fixture);
 
     const dry = await importSession(tmp, fixture, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -463,6 +487,7 @@ describe("per-skill invocation telemetry", () => {
     expect(deriveSkillUsage(tmp)).toEqual([]);
 
     await importSession(tmp, fixture, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -470,6 +495,7 @@ describe("per-skill invocation telemetry", () => {
     });
     // Re-importing the same session dedupes rather than double-counting.
     await importSession(tmp, fixture, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -499,6 +525,7 @@ describe("import-session is untouched by the model-mining lane", () => {
 
   test("every imported signal is stamped `session`, never `auto_extract`", async () => {
     await importSession(tmp, CLAUDE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -517,6 +544,7 @@ describe("import-session is untouched by the model-mining lane", () => {
   test("a second import over the same log leaves the inbox bytes unchanged", async () => {
     const now = new Date("2026-08-22T10:00:00Z");
     await importSession(tmp, CLAUDE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -525,6 +553,7 @@ describe("import-session is untouched by the model-mining lane", () => {
     });
     const before = inboxBytes();
     await importSession(tmp, CLAUDE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",

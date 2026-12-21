@@ -21,6 +21,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * the local control proves the withheld items are there to count.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
@@ -120,7 +121,11 @@ function consumer(vault: string, slug: string, principle: string, reserved: bool
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   const path = join(vault, "Brain", "preferences", `pref-${slug}.md`);
   appendFileSync(path, `\nSee [[${CLOSED_STATE}]].\n`);

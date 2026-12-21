@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * evidence counted, and a caller below local reach is shown what a
  * machine that holds only `shared` folds.
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { appendApplyEvidence } from "../../src/core/rules/apply-evidence.ts";
@@ -34,7 +35,12 @@ beforeEach(() => {
       status: "confirmed",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+      configPath: defaultConfigPath(),
+    },
   );
   appendApplyEvidence(
     env.vault,

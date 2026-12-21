@@ -1,3 +1,4 @@
+import { testRulePolicy } from "./rule-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
@@ -430,6 +431,7 @@ function runHistory(options: HistoryRunOptions): DreamHistoryResult {
         if (event.kind === "evidence" && event.device !== undefined) continue;
         if (event.kind === "preference")
           writePreference(env.vault, event.input, {
+            policy: testRulePolicy,
             platformDirsEnv: processDirsEnv(),
             configPath: defaultConfigPath(),
           });
@@ -448,7 +450,10 @@ function runHistory(options: HistoryRunOptions): DreamHistoryResult {
           );
         } else if (event.kind === "human") event.apply(env.vault, env.storeRoot);
         else if (event.kind === "signal")
-          writeSignal(env.vault, event.input, { platformDirsEnv: processDirsEnv() });
+          writeSignal(env.vault, event.input, {
+            policy: testRulePolicy,
+            platformDirsEnv: processDirsEnv(),
+          });
         else
           appendApplyEvidence(env.vault, event.input, {
             platformDirsEnv: processDirsEnv(),

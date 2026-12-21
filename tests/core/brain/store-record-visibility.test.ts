@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * visible. The answers equal those an unswitched machine gives for the
  * same preferences written as pages.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -51,6 +52,7 @@ function answers(mode: MemoryMode) {
     (env) => {
       for (const slug of ["open", "secret", "owned"]) {
         writePreference(env.vault, pref(slug), {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           authority: "agent",
           configPath: defaultConfigPath(),
@@ -105,7 +107,12 @@ describe("store record visibility with no vault", () => {
       const written = writePreference(
         null,
         { ...pref("hush"), principle: "keep <private>this</private> to me" },
-        { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          authority: "agent",
+          configPath: defaultConfigPath(),
+        },
       );
       moveToRetired(null, written.path, "stale-no-evidence", {
         now: new Date("2026-11-07T12:00:00Z"),

@@ -20,6 +20,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     continuity record is written).
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -82,6 +83,7 @@ function seedContaminatedVault(): { signalId: string } {
     },
     SNAPSHOT_GATE,
     {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "tester",
       now: NOW,
@@ -99,6 +101,7 @@ function seedContaminatedVault(): { signalId: string } {
     },
     SNAPSHOT_GATE,
     {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "tester",
       now: NOW,
@@ -119,7 +122,7 @@ function seedContaminatedVault(): { signalId: string } {
       slug: "bench-derived",
       source: [`[[${SOURCE}]]`],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 
   // An unrelated signal citing the legit source.
@@ -135,7 +138,7 @@ function seedContaminatedVault(): { signalId: string } {
       slug: "legit-derived",
       source: [`[[${OTHER_SOURCE}]]`],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 
   // A preference folded from the contaminated signal (transitive).
@@ -150,7 +153,11 @@ function seedContaminatedVault(): { signalId: string } {
       status: "confirmed",
       evidenced_by: [`[[${sig.id}]]`],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 
   // A shared daily log that merely MENTIONS the source. Deleting the whole
@@ -195,6 +202,7 @@ describe("deleteBySource — dry-run by default", () => {
   test("with no confirm, reports the blast radius and deletes nothing", () => {
     seedContaminatedVault();
     const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
     });
@@ -227,6 +235,7 @@ describe("deleteBySource — confirmed cleanup", () => {
   test("confirm (no includeOriginals) removes derived + index, preserves originals", () => {
     seedContaminatedVault();
     const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
       now: NOW,
@@ -260,6 +269,7 @@ describe("deleteBySource — confirmed cleanup", () => {
   test("confirm + includeOriginals also removes the original file", () => {
     seedContaminatedVault();
     const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
       includeOriginals: true,
@@ -280,12 +290,14 @@ describe("deleteBySource — confirmed cleanup", () => {
   test("re-running a confirmed cleanup is a safe no-op (idempotent)", () => {
     seedContaminatedVault();
     deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
       includeOriginals: true,
       now: NOW,
     });
     const second = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
       includeOriginals: true,
@@ -304,6 +316,7 @@ describe("deleteBySource - D1 snapshot gate", () => {
 
     // Learn which derived files will be deleted before running.
     const preview = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
     });
@@ -311,6 +324,7 @@ describe("deleteBySource - D1 snapshot gate", () => {
     expect(derivedPaths.length).toBeGreaterThan(0);
 
     const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
       now: NOW,
@@ -342,6 +356,7 @@ describe("deleteBySource - D1 snapshot gate", () => {
     seedContaminatedVault();
     const before = listSnapshots(vault).snapshots.length;
     const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
     });
@@ -354,6 +369,7 @@ describe("deleteBySource - D1 snapshot gate", () => {
     // A pristine vault with no derived material for this source.
     const before = listSnapshots(vault).snapshots.length;
     const plan = deleteBySource(vault, "imports/does-not-exist.md", SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
       now: NOW,
@@ -369,12 +385,14 @@ describe("deleteBySource — per-entry failure collection", () => {
   test("dry-run and clean confirmed runs report an empty failed array", () => {
     seedContaminatedVault();
     const dry = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
     });
     expect(dry.failed).toEqual([]);
 
     const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
       now: NOW,
@@ -391,6 +409,7 @@ describe("deleteBySource — per-entry failure collection", () => {
     // removing a file needs the write bit on its DIRECTORY, so a read-only
     // directory makes exactly that one removal fail.
     const preview = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
     });
@@ -399,6 +418,7 @@ describe("deleteBySource — per-entry failure collection", () => {
     chmodSync(blockedDir, 0o555);
     try {
       const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         confirm: true,
         now: NOW,
@@ -444,6 +464,7 @@ describe("deleteBySource — per-entry failure collection", () => {
     chmodSync(originalsDir, 0o555);
     try {
       const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         confirm: true,
         includeOriginals: true,
@@ -460,6 +481,7 @@ describe("deleteBySource — per-entry failure collection", () => {
       // The derived pages are still gone - the entry keeps them from being
       // rebuilt, it does not bring them back.
       const preview = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: NOW,
       });
@@ -493,7 +515,7 @@ describe("deleteBySource — shared preference via managed _evidenced_by (CR #12
         slug: "external-derived",
         source: [`[[${OTHER_SOURCE}]]`],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
 
     // A shared preference whose evidence lives in the MANAGED `_evidenced_by`
@@ -508,6 +530,7 @@ describe("deleteBySource — shared preference via managed _evidenced_by (CR #12
     );
 
     const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
       now: NOW,

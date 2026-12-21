@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -42,6 +43,7 @@ test("SessionEnd auto-clears that session's scoped focus only", async () => {
     vault,
     { hook_event_name: "SessionEnd", session_id: "sess-end-1" },
     {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
@@ -68,6 +70,7 @@ test("non-SessionEnd events never clear focus", async () => {
     vault,
     { hook_event_name: "UserPromptSubmit", session_id: "sess-live", prompt: "hello" },
     {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),

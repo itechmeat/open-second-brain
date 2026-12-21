@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * processed, only how review surfaces order them.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -93,7 +94,7 @@ function seedSignal(slug: string, principle: string): { id: string; relPath: str
       date: "2026-06-01",
       slug,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   return { id: res.id, relPath: `Brain/inbox/${res.id}.md` };
 }
@@ -155,6 +156,7 @@ describe("review-candidates novelty annotation", () => {
     const report = await buildReviewCandidates(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-06-02T10:00:00Z"),
         searchConfig: config,
@@ -174,6 +176,7 @@ describe("review-candidates novelty annotation", () => {
     const withConfig = await buildReviewCandidates(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-06-02T10:00:00Z"),
         searchConfig: config,
@@ -184,6 +187,7 @@ describe("review-candidates novelty annotation", () => {
     const without = await buildReviewCandidates(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-06-02T10:00:00Z"),
         configPath: defaultConfigPath(),

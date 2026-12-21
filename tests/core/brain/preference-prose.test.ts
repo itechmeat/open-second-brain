@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * preference's `text` field, a page rebuilt from the fold carries it as its
  * body, and a later agent write does not replace prose a human wrote.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -125,6 +126,7 @@ describe("prose once switched", () => {
   test("prose a human wrote survives a later agent rewrite", () => {
     env = switchedEnv();
     writePreference(env.vault, basePref, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       authority: "agent",
       configPath: defaultConfigPath(),
@@ -136,6 +138,7 @@ describe("prose once switched", () => {
       env.vault,
       { ...basePref, principle: "principle rule, reworded" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         overwrite: true,
         authority: "agent",
@@ -155,6 +158,7 @@ describe("prose once switched", () => {
   test("a retire keeps the prose and adds the Retired section", () => {
     env = switchedEnv();
     writePreference(env.vault, basePref, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       authority: "agent",
       configPath: defaultConfigPath(),

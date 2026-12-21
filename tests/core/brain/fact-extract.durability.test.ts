@@ -8,6 +8,7 @@
  * operator `brain_feedback` path (a direct `writeSignal`) is NOT gated.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
@@ -63,6 +64,7 @@ describe("routeExtractedFacts durability gate", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        policy: testRulePolicy,
         ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
@@ -105,6 +107,7 @@ describe("routeExtractedFacts durability gate", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        policy: testRulePolicy,
         ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
@@ -130,6 +133,7 @@ describe("routeExtractedFacts durability gate", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        policy: testRulePolicy,
         ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
@@ -166,7 +170,7 @@ describe("routeExtractedFacts durability gate", () => {
         date: "2026-07-18",
         slug: "fact-check",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     expect(res.id).toContain("sig-2026-07-18-fact-check");
     expect(inboxSignalNames().length).toBe(1);
@@ -176,6 +180,7 @@ describe("routeExtractedFacts durability gate", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        policy: testRulePolicy,
         ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
@@ -204,6 +209,7 @@ describe("routeExtractedFacts durability gate", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        policy: testRulePolicy,
         ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),

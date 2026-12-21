@@ -12,6 +12,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * may read it, so an identical pair is not an empty surface.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -181,7 +182,11 @@ function armRollup(vault: string): void {
       last_evidence_at: null,
       confidence_value: 0,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 

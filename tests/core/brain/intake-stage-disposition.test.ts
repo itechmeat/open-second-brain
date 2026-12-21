@@ -23,6 +23,7 @@
  * source still staged dedupes onto the open queue entries.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -271,6 +272,7 @@ describe("the manifest row owes the disposition verdict too", () => {
       { sourcePath: SOURCE, summary: "A summary.", extraction: SAMPLE },
       SNAPSHOT_GATE,
       {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "ingest-agent",
         now: NOW,
@@ -300,6 +302,7 @@ describe("the manifest row owes the disposition verdict too", () => {
       { sourcePath: SOURCE, summary: "A summary.", extraction: SAMPLE },
       SNAPSHOT_GATE,
       {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "ingest-agent",
         now: NOW,
@@ -333,6 +336,7 @@ describe("the manifest row owes the disposition verdict too", () => {
       { sourcePath: SOURCE, summary: "A summary.", extraction: SAMPLE },
       SNAPSHOT_GATE,
       {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "ingest-agent",
         now: NOW,
@@ -590,6 +594,7 @@ describe("the deny arm publishes nothing (pinned at the ingest pipeline)", () =>
         { sourcePath: SOURCE, summary: "A summary.", extraction: SAMPLE },
         SNAPSHOT_GATE,
         {
+          policy: testRulePolicy,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "ingest-agent",
           now: NOW,
