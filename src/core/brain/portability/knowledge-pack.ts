@@ -68,7 +68,7 @@ import {
 import { removeFile } from "../../sources/source-cleanup.ts";
 import { memoryEntities, memoryFoldGap } from "../../store/read/memory-ids.ts";
 import { VaultUnexaminableError } from "../../vault-unexaminable.ts";
-import { topicKey } from "../../claims/entities/topic-key.ts";
+import { topicKey } from "../../text/index.ts";
 import {
   collectExportRowsWithDenials,
   collectPreferenceRows,

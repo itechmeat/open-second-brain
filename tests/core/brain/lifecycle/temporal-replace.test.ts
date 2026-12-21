@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { parseFrontmatter, writeFrontmatter } from "../../../../src/core/vault.ts";
 import { readLogDay } from "../../../../src/core/brain/log-jsonl.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
-import { isValidAt } from "../../../../src/core/claims/index.ts";
+import { isValidAt } from "../../../../src/core/paths/index.ts";
 import {
   TemporalReplaceError,
   temporalReplace,

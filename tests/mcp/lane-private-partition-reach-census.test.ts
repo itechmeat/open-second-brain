@@ -240,6 +240,94 @@ describe("the census search on a small tree", () => {
     expect(site("src/core/lazy.ts::lazyWrite::writeLaneText")).toBeDefined();
   });
 
+  test("a claims operation called on the policy a rule writer receives is the edge of the import it replaces", () => {
+    const fixture = tree({
+      "src/mcp/handler.ts": handler(["saveByImport", "saveByPort"]),
+      "src/core/rules/claims-port.ts": [
+        'import type { listEnds } from "../claims/index.ts";',
+        "export interface RuleClaimsPort {",
+        "  readonly listEnds: typeof listEnds;",
+        "}",
+        "",
+      ].join("\n"),
+      "src/core/claims/index.ts": 'export { listEnds } from "./ends.ts";\n',
+      "src/core/claims/ends.ts": [
+        'import { listLaneFiles } from "../../store/lane-pages.ts";',
+        "export function listEnds(vault: string): string[] {",
+        '  return listLaneFiles(vault, "ends");',
+        "}",
+        "",
+      ].join("\n"),
+      "src/core/save.ts": [
+        'import { writeLaneText } from "../store/lane-pages.ts";',
+        'import { listEnds } from "./claims/index.ts";',
+        "export function saveByImport(vault: string): void {",
+        '  if (listEnds(vault).length === 0) writeLaneText(vault, "a.md", "x");',
+        "}",
+        "export function saveByPort(",
+        "  vault: string,",
+        "  opts: { readonly policy: { listEnds(v: string): string[] } },",
+        "): void {",
+        '  if (opts.policy.listEnds(vault).length === 0) writeLaneText(vault, "b.md", "y");',
+        "}",
+        "",
+      ].join("\n"),
+    });
+    const scanned = scanCensus(fixture);
+    const reads = (key: string): string[] | undefined =>
+      scanned.find((s) => s.key === key)?.laneReads;
+    // The static import is still counted, and the port call is the same edge.
+    expect(reads("src/core/save.ts::saveByImport::writeLaneText")).toContain(
+      "via:listEnds@ends.ts",
+    );
+    expect(reads("src/core/save.ts::saveByPort::writeLaneText")).toContain("via:listEnds@ends.ts");
+  });
+
+  test("a claims operation called on the policy across a line break is the same edge", () => {
+    const fixture = tree({
+      "src/mcp/split-handler.ts": [
+        'import { saveBySplitPort } from "../core/split.ts";',
+        "export function handle(vault: string): void {",
+        "  saveBySplitPort(vault);",
+        "}",
+        "",
+      ].join("\n"),
+      "src/core/rules/claims-port.ts": [
+        'import type { listEnds } from "../claims/index.ts";',
+        "export interface RuleClaimsPort {",
+        "  readonly listEnds: typeof listEnds;",
+        "}",
+        "",
+      ].join("\n"),
+      "src/core/claims/index.ts": 'export { listEnds } from "./ends.ts";\n',
+      "src/core/claims/ends.ts": [
+        'import { listLaneFiles } from "../../store/lane-pages.ts";',
+        "export function listEnds(vault: string): string[] {",
+        '  return listLaneFiles(vault, "ends");',
+        "}",
+        "",
+      ].join("\n"),
+      // No import of the claims door here: only the split port call names the read.
+      "src/core/split.ts": [
+        'import { writeLaneText } from "../store/lane-pages.ts";',
+        "export function saveBySplitPort(",
+        "  vault: string,",
+        "  opts: { readonly policy: { listEnds(v: string): string[] } },",
+        "): void {",
+        "  const ends = opts.policy",
+        "    .listEnds(vault)",
+        "    .filter((e) => e.length > 0);",
+        '  if (ends.length === 0) writeLaneText(vault, "c.md", "z");',
+        "}",
+        "",
+      ].join("\n"),
+    });
+    const site = scanCensus(fixture).find(
+      (s) => s.key === "src/core/split.ts::saveBySplitPort::writeLaneText",
+    );
+    expect(site?.laneReads).toContain("via:listEnds@ends.ts");
+  });
+
   test("a function passed as a value is followed, and a primitive passed as a value is a call", () => {
     const fixture = tree({
       "src/mcp/handler.ts": handler(["run", "sweep"]),

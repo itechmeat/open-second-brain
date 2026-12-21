@@ -42,7 +42,7 @@ import { excludeVerdict, keepVerdict, type RankAdjustVerdict } from "./rank-verd
 import { BRAIN_PREFERENCE_STATUS } from "../../brain/types.ts";
 import { RETRIEVAL_TRUST_REFUSAL_LANE, type RetrievalTrustRefusal } from "./retrieval-receipts.ts";
 import { hasUntrustedSourceMarker } from "./untrusted-provenance.ts";
-import { hasEntityContaminationMarker } from "../../claims/index.ts";
+import { hasEntityContaminationMarker } from "../../text/index.ts";
 
 /** Namespace name kernel 1 uses when attributing the gate's exclusions. */
 export const RETRIEVAL_TRUST_GATE_NAME = "trust_gate";

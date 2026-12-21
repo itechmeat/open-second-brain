@@ -99,7 +99,7 @@ const DEFAULT_DREAM_AGENT = "dream";
 
 export interface DreamApplyInput {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
+  readonly policy: import("../rules/index.ts").RuleCallerPort;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   readonly vault: string | null;

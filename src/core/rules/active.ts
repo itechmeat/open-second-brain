@@ -74,7 +74,8 @@ import {
 } from "../brain/types.ts";
 import { isoSecondAt } from "../paths/index.ts";
 import type { RulePolicyPort } from "../brain/policy/index.ts";
-import { chainVerdict, isPreferenceVisible, sortByProvenanceTrust } from "../claims/index.ts";
+import { chainVerdict, isPreferenceVisible } from "../paths/index.ts";
+import { sortByProvenanceTrust } from "../text/index.ts";
 
 /** The policy operations the active digest reads from its caller. */
 export type ActivePolicy = Pick<

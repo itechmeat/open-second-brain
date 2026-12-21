@@ -222,7 +222,7 @@ export function importBankBundle(
   opts: {
     platformDirsEnv: PlatformDirsEnv;
     /** The policy operations the restore reads from its caller. */
-    policy: import("../policy/index.ts").RulePolicyPort;
+    policy: import("../../rules/index.ts").RuleCallerPort;
     /** The warning sink of the caller for the permissions document read. */
     warn?: ((path: string, field: string, message: string) => void) | undefined;
     mode?: GraphImportMode;

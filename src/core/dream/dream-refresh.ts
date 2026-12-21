@@ -221,7 +221,7 @@ export function planRefresh(
   windowEvidence: WindowEvidence,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
-  policy: import("../brain/policy/index.ts").RulePolicyPort,
+  policy: import("../rules/index.ts").RuleCallerPort,
   /** Called before each preference (the pass's safeguard); planning writes nothing. */
   checkpoint: () => void = () => {},
   /** The warning sink of the caller for the permissions document read. */

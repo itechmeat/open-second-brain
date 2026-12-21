@@ -416,7 +416,7 @@ function regenerateDigestPages(
   vault: string | null,
   now: Date,
   configPath: string,
-  policy: import("../brain/policy/index.ts").RulePolicyPort,
+  policy: import("../rules/index.ts").RuleCallerPort,
 ): void {
   regenerateActiveQuiet(vault, { now, configPath, policy });
   regenerateLessonsQuiet(vault, configPath, { now, policy });

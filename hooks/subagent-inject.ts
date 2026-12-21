@@ -274,6 +274,9 @@ function scopedEvidencePaths(
   }
 }
 
+/** The options of the memory assembly. */
+type AssembleOptions = NonNullable<Parameters<typeof assembleActiveContext>[3]>;
+
 /**
  * Compose the carrier's payload: the same three lanes, joined the same
  * way, as the session-start preamble. The meter exists because the
@@ -287,6 +290,7 @@ function composeCarrierPayload(
   workspaceDir: string,
   measure: HostMeasure,
   pulseLine: string,
+  listDeadEnds: NonNullable<AssembleOptions["listDeadEnds"]>,
 ): CarrierPayload {
   const limits = resolveInjectionLimits(vault);
   const meter = createInjectionMeter(limits.injectBudgetChars);
@@ -317,7 +321,11 @@ function composeCarrierPayload(
   let memoryContext = "";
   let assembled = true;
   try {
-    memoryContext = assembleActiveContext(vault, memoryBudget, meter, { roomChars, measure });
+    memoryContext = assembleActiveContext(vault, memoryBudget, meter, {
+      roomChars,
+      measure,
+      listDeadEnds,
+    });
   } catch {
     memoryContext = "";
     assembled = false;
@@ -443,11 +451,16 @@ async function main(): Promise<void> {
   // The pulse line rides the SubagentStart delivery only, and only
   // on a machine whose brain store opens.
   const pulseLine = event === START_EVENT && storeOpens() ? PULSE_SUBAGENT_LINE : "";
+  // The lessons digest may render on demand inside the synchronous
+  // assembly, which reads the dead ends: the claims door loads here, at
+  // the entry, and its reader is passed in.
+  const { listDeadEnds } = await import("../src/core/claims/index.ts");
   const carrier = composeCarrierPayload(
     vault,
     workspaceDir,
     hostMeasureFor(detectHookRuntime(payload)),
     pulseLine,
+    listDeadEnds,
   );
   // Silent only when the ENTIRE payload is empty: an absent rules file is
   // no longer silence on a vault whose operator has learned preferences.

@@ -32,7 +32,7 @@ import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { cursorOffsetArg } from "./pagination.ts";
 import { shapeContribution } from "./query-serialize.ts";
 import { readAllLogEntries } from "../../core/search/query.ts";
-import { preferenceOwner } from "../../core/claims/owner-scoped-facts.ts";
+import { preferenceOwner } from "../../core/paths/index.ts";
 
 export async function toolBrainAgentDiff(
   ctx: ServerContext,

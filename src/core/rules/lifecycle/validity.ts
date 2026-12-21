@@ -15,7 +15,7 @@ export {
   VALID_FROM_KEY,
   VALID_UNTIL_KEY,
   type ValidityBounds,
-} from "../../claims/index.ts";
+} from "../../paths/index.ts";
 
 // ----- Constants ------------------------------------------------------------
 

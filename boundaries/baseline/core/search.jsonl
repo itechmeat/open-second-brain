@@ -11,7 +11,6 @@
 {"rule":"D1","file":"src/core/search/bench/phases.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/search/brain-store/changes-probe.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/search/brain-store/forgotten.ts","target":"src/core/rules/lifecycle/tombstone-read.ts"}
-{"rule":"D1","file":"src/core/search/correction-coupling.ts","target":"src/core/claims/truth/correction-coupling.ts"}
 {"rule":"D1","file":"src/core/search/cross-vault.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/search/dangling-targets.ts","target":"src/core/brain/policy/signals/codes.ts"}
 {"rule":"D1","file":"src/core/search/dangling-targets.ts","target":"src/core/brain/secrets/owner-protection.ts"}

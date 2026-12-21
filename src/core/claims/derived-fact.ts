@@ -15,6 +15,11 @@
  */
 
 import type { RulePolicyPort } from "../brain/policy/index.ts";
+import type {
+  FrontmatterTierConflictError,
+  mergeFrontmatterTiered,
+} from "./entities/frontmatter-tier-merge.ts";
+import type { loadSchemaPack } from "./schema-pack.ts";
 import { vaultRelative } from "../path-safety.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { preferencePath } from "../brain/paths.ts";
@@ -23,7 +28,7 @@ import {
   DERIVED_FACT_SURFACE,
   assertResponseShape,
 } from "../brain/response-shape.ts";
-import { asProvenanceLevel, type ProvenanceLevel } from "./truth/provenance-level.ts";
+import { asProvenanceLevel, type ProvenanceLevel } from "../text/index.ts";
 import { isoSecondAt } from "../paths/index.ts";
 
 export interface DeriveFactInput {
@@ -48,6 +53,13 @@ export interface DerivedPreferenceFields {
   readonly provenance: ProvenanceLevel;
 }
 
+/** The policy operations and the claims operations the preference write reads. */
+export type DerivedPreferencePolicy = RulePolicyPort & {
+  readonly loadSchemaPack: typeof loadSchemaPack;
+  readonly mergeFrontmatterTiered: typeof mergeFrontmatterTiered;
+  readonly FrontmatterTierConflictError: typeof FrontmatterTierConflictError;
+};
+
 /**
  * The memory reads and the preference write a derivation runs through.
  * Both belong to later modules (the memory pages and the rule lifecycle),
@@ -63,14 +75,14 @@ export interface DeriveFactHost {
     options: {
       readonly configPath: string;
       readonly platformDirsEnv: PlatformDirsEnv;
-      readonly policy: RulePolicyPort;
+      readonly policy: DerivedPreferencePolicy;
     },
   ) => unknown;
 }
 
 export interface DeriveFactOptions {
   /** The policy operations the preference write reads from its caller. */
-  readonly policy: RulePolicyPort;
+  readonly policy: DerivedPreferencePolicy;
   readonly now: Date;
   /** Platform directories of the host, forwarded to the preference write. */
   readonly platformDirsEnv: PlatformDirsEnv;

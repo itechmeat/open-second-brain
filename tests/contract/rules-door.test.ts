@@ -53,6 +53,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     values: ["buildCaptureBoundary"],
     types: ["CaptureBoundary", "SessionCaptureDecision"],
   },
+  "./claims-port.ts": { values: [], types: ["RuleCallerPort", "RuleClaimsPort"] },
   "./commitment.ts": { values: ["readCommitmentTier", "validateCommitmentTier"], types: [] },
   "./compiled-digest-path.ts": {
     values: ["compiledDigestPath", "digestCacheRoot", "digestsRenderedOnDemand"],

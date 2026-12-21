@@ -3,14 +3,12 @@
 {"rule":"D1","file":"src/core/brain/portability/export.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"src/core/brain/portability/graph.ts","target":"src/core/rules/gates/role-tokens.ts"}
 {"rule":"D1","file":"src/core/brain/portability/knowledge-pack.ts","target":"src/core/brain/policy/safety/context-guard.ts"}
-{"rule":"D1","file":"src/core/brain/portability/knowledge-pack.ts","target":"src/core/claims/entities/topic-key.ts"}
 {"rule":"D1","file":"src/core/brain/portability/knowledge-pack.ts","target":"src/core/rules/gates/recoverability.ts"}
 {"rule":"D1","file":"src/core/brain/portability/knowledge-pack.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/brain/portability/knowledge-pack.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"src/core/brain/portability/pack-stamp.ts","target":"src/core/rules/trust/pack-stamp-read.ts"}
 {"rule":"D1","file":"src/core/brain/portability/preference-restore.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/brain/portability/preference-restore.ts","target":"src/core/brain/policy/defaults.ts"}
-{"rule":"D1","file":"src/core/brain/portability/preference-restore.ts","target":"src/core/claims/entities/topic-key.ts"}
 {"rule":"D1","file":"src/core/brain/portability/preference-restore.ts","target":"src/core/rules/preference-txn.ts"}
 {"rule":"D1","file":"src/core/brain/portability/preference-restore.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"src/core/brain/portability/role-tokens.ts","target":"src/core/rules/gates/role-tokens.ts"}

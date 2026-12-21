@@ -21,11 +21,11 @@ import {
   type ChainLookup,
   type ChainLookupEntry,
   type ResolveChainTipResult,
-} from "../../claims/index.ts";
+} from "../../paths/index.ts";
 
 // The pure read side of the protocol (keys, state, predicate, link
-// normaliser and chain walk) lives with the claims, an earlier module that
-// reads it too; this module keeps the readers over the vault and the store.
+// normaliser and chain walk) lives in the paths kernel, which the claims
+// read too; this module keeps the readers over the vault and the store.
 
 /**
  * The bare memory id a caller's reference names, whichever form it takes:
@@ -192,16 +192,16 @@ export {
   isTombstoned,
   LIFECYCLE_STATUS_KEY,
   LIFECYCLE_STATUS_KEY_NORMALIZED,
+  readLifecycleState,
+  TOMBSTONE_REASON_KEY,
+  TOMBSTONED_AT_KEY,
+  type LifecycleState,
   MAX_CHAIN_DEPTH,
   normalizeChainLink,
-  readLifecycleState,
   readScalar,
   resolveChainTip,
   SUPERSEDED_BY_KEY,
-  TOMBSTONE_REASON_KEY,
-  TOMBSTONED_AT_KEY,
   type ChainLookup,
   type ChainLookupEntry,
-  type LifecycleState,
   type ResolveChainTipResult,
-} from "../../claims/index.ts";
+} from "../../paths/index.ts";

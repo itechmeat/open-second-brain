@@ -304,7 +304,10 @@ const READERS: ReadonlyArray<Reader> = [
   },
   {
     name: "hook injected context",
-    read: (env) => assembleActiveContext(env.vault, 20_000, createInjectionMeter(20_000)),
+    read: (env) =>
+      assembleActiveContext(env.vault, 20_000, createInjectionMeter(20_000), {
+        listDeadEnds: testRulePolicy.listDeadEnds,
+      }),
     holdsData: mentions(FIXTURE.confirmed),
   },
 ];
@@ -356,6 +359,24 @@ describe("compiled digests on a switched machine", () => {
       configPath: defaultConfigPath(),
     });
     expect(readFileSync(path, "utf8")).toBe(first);
+  });
+
+  test("the hook context refuses a lessons render on demand without the dead-ends reader", () => {
+    const assemble = (env: StoreEnv): unknown => {
+      useEnv(env);
+      try {
+        assembleActiveContext(env.vault, 20_000, createInjectionMeter(20_000));
+        return null;
+      } catch (err) {
+        return err;
+      }
+    };
+    // The legacy twin reads its lessons page and renders nothing on demand.
+    expect(assemble(own.legacy)).toBeNull();
+    const refused = assemble(own.switched);
+    expect(refused).toBeInstanceOf(TypeError);
+    expect((refused as Error).name).toBe("MissingDeadEndsReaderError");
+    expect((refused as Error).message).toContain("listDeadEnds");
   });
 
   test("brain_context serves the rendered digest", async () => {

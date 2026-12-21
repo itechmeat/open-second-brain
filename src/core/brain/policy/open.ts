@@ -90,6 +90,18 @@ export interface PolicySettingsGroup {
   resolveLessonsPromotionScopes: typeof import("./blocks/lessons.ts").resolveLessonsPromotionScopes;
   /** The explicit write-approval lane resolution of the write gate. */
   resolveWriteApprovalLane: typeof import("./write-gate.ts").resolveWriteApprovalLane;
+  /** Explicit-context notes block read, or its defaults when the file is absent. */
+  loadNotesConfigSafe: typeof import("./load.ts").loadNotesConfigSafe;
+  /** The health block defaults. */
+  BRAIN_HEALTH_DEFAULTS: typeof import("./blocks/health.ts").BRAIN_HEALTH_DEFAULTS;
+  /** The settings failure class. */
+  BrainConfigError: typeof import("./errors.ts").BrainConfigError;
+  /** The review lanes of the write gate. */
+  REVIEW_LANE: typeof import("./write-gate.ts").REVIEW_LANE;
+  /** The resolved link graph block of a settings value. */
+  resolveLinkGraph: typeof import("./blocks/link-graph.ts").resolveLinkGraph;
+  /** The link graph block defaults. */
+  BRAIN_LINK_GRAPH_DEFAULTS: typeof import("./blocks/link-graph.ts").BRAIN_LINK_GRAPH_DEFAULTS;
 }
 
 /** The permissions operation group. */
@@ -151,6 +163,8 @@ export interface PolicyProtectionGroup {
     readonly approved?: import("./protect.ts").ProtectCompute;
   }): import("./protect.ts").UnprotectResult;
   BrainProtectError: typeof BrainProtectError;
+  /** Guard a snippet before it enters an agent context. */
+  guardBrainContextSnippet: typeof import("./safety/context-guard.ts").guardBrainContextSnippet;
 }
 
 /** The vault scope operation group. */
@@ -163,6 +177,12 @@ export interface PolicyScopeGroup {
     relPath: string,
     scope: ReturnType<typeof import("./vault-scope/index.ts").resolveVaultScope>,
   ): ReturnType<typeof import("./vault-scope/index.ts").inspectPath>;
+  /** Match one vault-relative path against resolved scope rules. */
+  matchScope: typeof import("./vault-scope/index.ts").matchScope;
+  /** Whether a walk may descend into a vault-relative directory. */
+  mayDescend: typeof import("./vault-scope/index.ts").mayDescend;
+  /** Whether a path prefix covers a vault-relative path. */
+  pathCovers: typeof import("./vault-scope/defaults.ts").pathCovers;
 }
 
 /** The write binding operation group. */
@@ -171,6 +191,10 @@ export interface PolicyBindingGroup {
   writeBindingAdmits: typeof import("./write-binding/index.ts").writeBindingAdmits;
   /** Refuse a caller-named write path the binding, its own file or a named target forbids. */
   governCallerNamedWritePath: typeof import("./write-binding/index.ts").governCallerNamedWritePath;
+  /** Check one write against a resolved binding. */
+  checkWriteBinding: typeof import("./write-binding/index.ts").checkWriteBinding;
+  /** The refusal of a write to a governed path. */
+  GovernedPathWriteRefusedError: typeof import("./write-binding/index.ts").GovernedPathWriteRefusedError;
 }
 
 /** The policy operations another module receives from its caller. */
@@ -273,54 +297,66 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
           import("./defaults.ts"),
           import("./blocks/lessons.ts"),
           import("./write-gate.ts"),
+          import("./blocks/health.ts"),
+          import("./errors.ts"),
+          import("./blocks/link-graph.ts"),
         ]);
-      return load(loadModule, ([loadOps, writeOps, names, defaults, lessons, writeGate]) => {
-        const writeContext = (
-          write: Omit<
-            import("./settings-write.ts").BrainSettingsWriteContext,
-            "vault" | "configPath" | "store" | "warn"
-          >,
-        ) => {
-          const sink = requireWarn(ctx, "brain settings write");
-          return { ...readContext(), ...write, warn: sink };
-        };
-        return {
-          brainSettingsFromStore: guard(() => {
-            const configPath = requireConfigPath(ctx, "brainSettingsFromStore");
-            return loadOps.brainSettingsFromStore(ctx.vault, configPath, memo);
-          }),
-          loadBrainConfigDetailed: guard(() => {
-            const configPath = requireConfigPath(ctx, "loadBrainConfigDetailed");
-            return loadOps.loadBrainConfigDetailed(ctx.vault, configPath, memo);
-          }),
-          resolveSettingName: guard((raw: string) => names.resolveSettingName(raw)),
-          parseSettingValue: guard((raw: string) => names.parseSettingValue(raw)),
-          getBrainSetting: guard((name: string) => writeOps.getBrainSetting(readContext(), name)),
-          listBrainSettings: guard(() => writeOps.listBrainSettings(readContext())),
-          setBrainSetting: guard((write, name, value) => {
-            const prepared = writeContext(write);
-            return writeOps.setBrainSetting(prepared, name, value);
-          }),
-          unsetBrainSetting: guard((write, name) => {
-            const prepared = writeContext(write);
-            return writeOps.unsetBrainSetting(prepared, name);
-          }),
-          BrainSettingError: names.BrainSettingError,
-          loadBrainConfig: guard(loadOps.loadBrainConfig),
-          loadGuardrailsConfigSafe: guard(loadOps.loadGuardrailsConfigSafe),
-          writeSharedSettingEntries: guard(writeOps.writeSharedSettingEntries),
-          DEFAULT_BRAIN_CONFIG: defaults.DEFAULT_BRAIN_CONFIG,
-          loadBrainConfigDetailedAt: guard(loadOps.loadBrainConfigDetailed),
-          loadIntegrityConfigSafe: guard(loadOps.loadIntegrityConfigSafe),
-          loadIntegrityConfigForWrite: guard(loadOps.loadIntegrityConfigForWrite),
-          getBrainSettingAt: guard((vault, configPath, name) =>
-            writeOps.getBrainSetting({ vault, configPath }, name),
-          ),
-          carryOverBrainSetting: guard(writeOps.carryOverBrainSetting),
-          resolveLessonsPromotionScopes: guard(lessons.resolveLessonsPromotionScopes),
-          resolveWriteApprovalLane: guard(writeGate.resolveWriteApprovalLane),
-        };
-      });
+      return load(
+        loadModule,
+        ([loadOps, writeOps, names, defaults, lessons, writeGate, health, errors, linkGraph]) => {
+          const writeContext = (
+            write: Omit<
+              import("./settings-write.ts").BrainSettingsWriteContext,
+              "vault" | "configPath" | "store" | "warn"
+            >,
+          ) => {
+            const sink = requireWarn(ctx, "brain settings write");
+            return { ...readContext(), ...write, warn: sink };
+          };
+          return {
+            brainSettingsFromStore: guard(() => {
+              const configPath = requireConfigPath(ctx, "brainSettingsFromStore");
+              return loadOps.brainSettingsFromStore(ctx.vault, configPath, memo);
+            }),
+            loadBrainConfigDetailed: guard(() => {
+              const configPath = requireConfigPath(ctx, "loadBrainConfigDetailed");
+              return loadOps.loadBrainConfigDetailed(ctx.vault, configPath, memo);
+            }),
+            resolveSettingName: guard((raw: string) => names.resolveSettingName(raw)),
+            parseSettingValue: guard((raw: string) => names.parseSettingValue(raw)),
+            getBrainSetting: guard((name: string) => writeOps.getBrainSetting(readContext(), name)),
+            listBrainSettings: guard(() => writeOps.listBrainSettings(readContext())),
+            setBrainSetting: guard((write, name, value) => {
+              const prepared = writeContext(write);
+              return writeOps.setBrainSetting(prepared, name, value);
+            }),
+            unsetBrainSetting: guard((write, name) => {
+              const prepared = writeContext(write);
+              return writeOps.unsetBrainSetting(prepared, name);
+            }),
+            BrainSettingError: names.BrainSettingError,
+            loadBrainConfig: guard(loadOps.loadBrainConfig),
+            loadGuardrailsConfigSafe: guard(loadOps.loadGuardrailsConfigSafe),
+            writeSharedSettingEntries: guard(writeOps.writeSharedSettingEntries),
+            DEFAULT_BRAIN_CONFIG: defaults.DEFAULT_BRAIN_CONFIG,
+            loadBrainConfigDetailedAt: guard(loadOps.loadBrainConfigDetailed),
+            loadIntegrityConfigSafe: guard(loadOps.loadIntegrityConfigSafe),
+            loadIntegrityConfigForWrite: guard(loadOps.loadIntegrityConfigForWrite),
+            getBrainSettingAt: guard((vault, configPath, name) =>
+              writeOps.getBrainSetting({ vault, configPath }, name),
+            ),
+            carryOverBrainSetting: guard(writeOps.carryOverBrainSetting),
+            resolveLessonsPromotionScopes: guard(lessons.resolveLessonsPromotionScopes),
+            resolveWriteApprovalLane: guard(writeGate.resolveWriteApprovalLane),
+            loadNotesConfigSafe: guard(loadOps.loadNotesConfigSafe),
+            BRAIN_HEALTH_DEFAULTS: health.BRAIN_HEALTH_DEFAULTS,
+            BrainConfigError: errors.BrainConfigError,
+            REVIEW_LANE: writeGate.REVIEW_LANE,
+            resolveLinkGraph: guard(linkGraph.resolveLinkGraph),
+            BRAIN_LINK_GRAPH_DEFAULTS: linkGraph.BRAIN_LINK_GRAPH_DEFAULTS,
+          };
+        },
+      );
     },
 
     async permissions(): Promise<PolicyPermissionsGroup> {
@@ -392,45 +428,47 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
     },
 
     async protection(): Promise<PolicyProtectionGroup> {
-      return load(
-        () => import("./protect.ts"),
-        (protect) => {
-          const base = () => ({
-            vault: requireVault(ctx, "policy protection"),
-            ...(ctx.home !== undefined ? { home: ctx.home } : {}),
-          });
-          return {
-            printSnippet: guard((opts) => protect.printSnippet({ ...base(), ...opts })),
-            computeProtect: guard((opts) => protect.computeProtect({ ...base(), ...opts })),
-            applyProtect: guard((opts) => protect.applyProtect({ ...base(), ...opts })),
-            computeUnprotect: guard((opts) => protect.computeUnprotect({ ...base(), ...opts })),
-            unprotect: guard((opts) => protect.unprotect({ ...base(), ...opts })),
-            BrainProtectError: protect.BrainProtectError,
-          };
-        },
-      );
+      const loadModule = () =>
+        Promise.all([import("./protect.ts"), import("./safety/context-guard.ts")]);
+      return load(loadModule, ([protect, contextGuard]) => {
+        const base = () => ({
+          vault: requireVault(ctx, "policy protection"),
+          ...(ctx.home !== undefined ? { home: ctx.home } : {}),
+        });
+        return {
+          printSnippet: guard((opts) => protect.printSnippet({ ...base(), ...opts })),
+          computeProtect: guard((opts) => protect.computeProtect({ ...base(), ...opts })),
+          applyProtect: guard((opts) => protect.applyProtect({ ...base(), ...opts })),
+          computeUnprotect: guard((opts) => protect.computeUnprotect({ ...base(), ...opts })),
+          unprotect: guard((opts) => protect.unprotect({ ...base(), ...opts })),
+          BrainProtectError: protect.BrainProtectError,
+          guardBrainContextSnippet: guard(contextGuard.guardBrainContextSnippet),
+        };
+      });
     },
 
     async scope(): Promise<PolicyScopeGroup> {
-      return load(
-        () => import("./vault-scope/index.ts"),
-        (scope) => {
-          return {
-            resolveVaultScope: guard(() => {
-              const configPath = requireConfigPath(ctx, "resolveVaultScope");
-              return scope.resolveVaultScope(ctx.vault, configPath, memo);
-            }),
-            walkVaultScope: guard((rules) => {
-              const vault = requireVault(ctx, "walkVaultScope");
-              return scope.walkVaultScope(vault, rules);
-            }),
-            inspectPath: guard((relPath, rules) => {
-              const vault = requireVault(ctx, "inspectPath");
-              return scope.inspectPath(relPath, rules, vault);
-            }),
-          };
-        },
-      );
+      const loadModule = () =>
+        Promise.all([import("./vault-scope/index.ts"), import("./vault-scope/defaults.ts")]);
+      return load(loadModule, ([scope, defaults]) => {
+        return {
+          resolveVaultScope: guard(() => {
+            const configPath = requireConfigPath(ctx, "resolveVaultScope");
+            return scope.resolveVaultScope(ctx.vault, configPath, memo);
+          }),
+          walkVaultScope: guard((rules) => {
+            const vault = requireVault(ctx, "walkVaultScope");
+            return scope.walkVaultScope(vault, rules);
+          }),
+          inspectPath: guard((relPath, rules) => {
+            const vault = requireVault(ctx, "inspectPath");
+            return scope.inspectPath(relPath, rules, vault);
+          }),
+          matchScope: guard(scope.matchScope),
+          mayDescend: guard(scope.mayDescend),
+          pathCovers: guard(defaults.pathCovers),
+        };
+      });
     },
 
     async binding(): Promise<PolicyBindingGroup> {
@@ -445,6 +483,8 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
             }),
             writeBindingAdmits: guard(binding.writeBindingAdmits),
             governCallerNamedWritePath: guard(binding.governCallerNamedWritePath),
+            checkWriteBinding: guard(binding.checkWriteBinding),
+            GovernedPathWriteRefusedError: binding.GovernedPathWriteRefusedError,
           };
         },
       );

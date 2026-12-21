@@ -1,0 +1,249 @@
+/**
+ * The resolved load pins of every hook entry: each hook runs in a fresh
+ * process against a copy of the rules-output fixture with the minimal
+ * payload of its event, and its resolved `src/` files stay within the
+ * figure measured on this tree.
+ */
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  setDefaultTimeout,
+  setSystemTime,
+  test,
+} from "bun:test";
+import { rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { lingerGuardEnv } from "../helpers/hook-linger.ts";
+import { homeEnv } from "../helpers/platform.ts";
+import { PROCESS_MARK_ENV, markedProcesses } from "../helpers/process-mark.ts";
+import {
+  CONCISE_PREFERENCE_ID,
+  ROUTE_NOW_ISO,
+  copyFixture,
+  envFor,
+  makeFixture,
+  type Fixture,
+} from "../helpers/rules-output-fixture.ts";
+import { TRACE_TIMEOUT_MS, traceHookEntry } from "../helpers/route-load-trace.ts";
+
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+const CLI = join(import.meta.dir, "..", "..", "src", "cli", "main.ts");
+
+/** The longest the fixture's reindex may run: the trace helper's own child limit. */
+const REINDEX_TIMEOUT_MS = TRACE_TIMEOUT_MS;
+/**
+ * An indexed entry runs the reindex and then the trace, each up to its own
+ * child limit, so its test holds both and either child's named error
+ * precedes the test timeout.
+ */
+const INDEXED_TEST_TIMEOUT_MS = 2 * CLI_SPAWN_BUDGET_MS;
+
+interface HookPin {
+  readonly name: string;
+  readonly event: string;
+  readonly pin: number;
+  /** A row of its own when one entry is pinned on more than one route. */
+  readonly route?: string;
+  /** Payload fields beyond the minimal payload of the event. */
+  readonly extra?: Readonly<Record<string, unknown>>;
+  /** A file the route must load: proof that the run got past the entry's early gates. */
+  readonly reaches?: string;
+  /** The route must deliver the rendered memory context, not fail open to nothing. */
+  readonly rendersMemory?: true;
+  /**
+   * The fixture holds a current search index: the entry starts a detached
+   * rebuild of a missing one, a process that would outlive the trace.
+   */
+  readonly indexed?: true;
+}
+
+/** The claims door the memory entries load at their memory path. */
+const CLAIMS_DOOR = "src/core/claims/index.ts";
+
+/** The fixture preference the rendered active body carries. */
+const RENDERED_MEMORY_MARKER = CONCISE_PREFERENCE_ID;
+
+interface HookOutput {
+  readonly hookSpecificOutput?: { readonly additionalContext?: string };
+}
+
+/** The hook entries in event order with the measured figure of each. */
+const HOOKS: ReadonlyArray<HookPin> = [
+  // Measured on the inline capture route: the fixture hook disables deferred
+  // capture so no worker outlives the traced process, and the inline route
+  // loads the same figure (670) as the default deferred route at its exit.
+  { name: "session-capture", event: "UserPromptSubmit", pin: 670 },
+  { name: "recall-inject", event: "UserPromptSubmit", pin: 563 },
+  { name: "nav-inject", event: "UserPromptSubmit", pin: 543 },
+  { name: "neighbour-updates", event: "UserPromptSubmit", pin: 575 },
+  { name: "counterparty-brief", event: "UserPromptSubmit", pin: 257 },
+  { name: "pulse-reply", event: "UserPromptSubmit", pin: 551 },
+  { name: "reground-deliver", event: "UserPromptSubmit", pin: 165 },
+  { name: "post-write-reminder", event: "PostToolUse", pin: 84 },
+  { name: "subagent-inject", event: "PostToolUse", pin: 688 },
+  {
+    name: "subagent-inject",
+    event: "SubagentStart",
+    pin: 734,
+    route: "sub-agent delivery",
+    extra: { agent_id: "hook-load-pin-agent" },
+    reaches: CLAIMS_DOOR,
+    rendersMemory: true,
+  },
+  { name: "pretool-orient", event: "PreToolUse", pin: 219 },
+  { name: "pretool-host-backup", event: "PreToolUse", pin: 74 },
+  { name: "pulse-gate", event: "PreToolUse", pin: 76 },
+  {
+    name: "active-inject",
+    event: "SessionStart",
+    pin: 1015,
+    reaches: CLAIMS_DOOR,
+    rendersMemory: true,
+    indexed: true,
+  },
+  { name: "gap-agenda", event: "SessionStart", pin: 243 },
+  { name: "backlog-nudge", event: "SessionStart", pin: 176 },
+  { name: "log-catchup", event: "SessionStart", pin: 230 },
+  { name: "view-render", event: "SessionStart", pin: 504 },
+  { name: "stop-log-guardrail", event: "Stop", pin: 527 },
+  { name: "answer-quote-check", event: "Stop", pin: 272 },
+  { name: "hygiene-digest", event: "Stop", pin: 165 },
+  { name: "stop-advisory-deliver", event: "Stop", pin: 97 },
+  { name: "pulse-session-end", event: "SessionEnd", pin: 542 },
+  { name: "gap-promote", event: "SessionEnd", pin: 558 },
+];
+
+const SESSION_ID = "hook-load-pin-session";
+const PROMPT = "Review the current notes.";
+const TOOL_NAME = "Write";
+
+let template: Fixture;
+const fresh: Fixture[] = [];
+
+beforeAll(() => {
+  setSystemTime(new Date(ROUTE_NOW_ISO));
+  template = makeFixture("o2b-hook-load-template-");
+});
+afterEach(() => {
+  for (const f of fresh.splice(0)) rmSync(f.root, { recursive: true, force: true });
+});
+afterAll(() => {
+  setSystemTime();
+  if (template !== undefined) rmSync(template.root, { recursive: true, force: true });
+});
+
+function newFixture(hook: HookPin): Fixture {
+  const f = copyFixture(template);
+  fresh.push(f);
+  if (hook.indexed === true) buildSearchIndex(f);
+  return f;
+}
+
+/**
+ * The child hook's environment: the fixture's own paths, the background
+ * switches that keep a hook from starting workers that would outlive it
+ * (the deferred capture, freshen, repair, migration, dream and pulse
+ * watch service), and a mark every process it starts hands on, so a
+ * detached one is found after the hook has exited.
+ */
+function hookEnv(f: Fixture): Record<string, string> {
+  return {
+    ...homeEnv(f.root),
+    ...envFor(f),
+    HOME: f.root,
+    OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER: "0",
+    ...lingerGuardEnv(),
+    [PROCESS_MARK_ENV]: basename(f.root),
+  };
+}
+
+/**
+ * Build the fixture's search index: a session start on a store-only vault
+ * with no index starts a detached rebuild, a process that outlives the
+ * traced hook and writes into the fixture. With a current index the
+ * session start has nothing to repair. The index's folder is named after
+ * the vault's path, so each copy builds its own.
+ */
+function buildSearchIndex(f: Fixture): void {
+  const result = Bun.spawnSync(
+    [process.execPath, CLI, "search", "reindex", "--vault", f.vault, "--config", f.configPath],
+    {
+      cwd: f.root,
+      env: { ...hookEnv(f), PATH: process.env["PATH"] ?? "", TMPDIR: tmpdir() },
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: REINDEX_TIMEOUT_MS,
+    },
+  );
+  // The reindex answers the limit's stop signal and may still exit with a
+  // code, so the timeout is read from its own flag, never from the code.
+  if (result.exitedDueToTimeout === true) {
+    throw new Error(
+      `search reindex of the fixture did not finish within ${REINDEX_TIMEOUT_MS} ms: ${result.stderr.toString()}`,
+    );
+  }
+  if (result.exitCode !== 0) {
+    const ending =
+      result.exitCode === null ? `signal ${result.signalCode}` : `code ${result.exitCode}`;
+    throw new Error(
+      `search reindex of the fixture failed with ${ending}: ${result.stderr.toString()}`,
+    );
+  }
+}
+
+function payloadFor(hook: HookPin, f: Fixture): string {
+  const payload: Record<string, unknown> = {
+    hook_event_name: hook.event,
+    session_id: SESSION_ID,
+    cwd: f.root,
+  };
+  if (hook.event === "UserPromptSubmit") payload["prompt"] = PROMPT;
+  if (hook.event === "PostToolUse" || hook.event === "PreToolUse") {
+    payload["tool_name"] = TOOL_NAME;
+    payload["tool_input"] = { file_path: join(f.vault, "Brain", "note.md") };
+  }
+  return JSON.stringify({ ...payload, ...hook.extra });
+}
+
+describe("the load pins of the hook entries", () => {
+  for (const hook of HOOKS) {
+    const label = hook.route === undefined ? hook.name : `${hook.name} (${hook.route})`;
+    const timeout = hook.indexed === true ? INDEXED_TEST_TIMEOUT_MS : CLI_SPAWN_BUDGET_MS;
+    test(
+      `${label} loads within its pinned figure`,
+      () => {
+        const f = newFixture(hook);
+        const trace = traceHookEntry(
+          hook.name,
+          payloadFor(hook, f),
+          hookEnv(f),
+          f.root,
+          ROUTE_NOW_ISO,
+        );
+        expect(trace.exitCode).toBe(0);
+        // Nothing the run started outlives it: no process carrying the
+        // fixture's mark is alive (Linux lists them).
+        expect(markedProcesses(basename(f.root))).toEqual([]);
+        const files = trace.files;
+        console.log(`${label} loads ${files.length} src files`);
+        if (hook.reaches !== undefined) expect(files).toContain(hook.reaches);
+        if (hook.rendersMemory === true) {
+          expect(trace.stdout.trim()).not.toBe("");
+          const output = JSON.parse(trace.stdout) as HookOutput;
+          expect(output.hookSpecificOutput?.additionalContext ?? "").toContain(
+            RENDERED_MEMORY_MARKER,
+          );
+        }
+        expect(files.length).toBeLessThanOrEqual(hook.pin);
+      },
+      timeout,
+    );
+  }
+});

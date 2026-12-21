@@ -47,7 +47,6 @@
 {"rule":"D1","file":"src/core/delivery/digest-analysis.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/delivery/digest-brief.ts","target":"src/core/brain/policy/untrusted-source.ts"}
 {"rule":"D1","file":"src/core/delivery/digest-collect.ts","target":"src/core/brain/policy/config-exports.ts"}
-{"rule":"D1","file":"src/core/delivery/digest-collect.ts","target":"src/core/claims/owner-scoped-facts.ts"}
 {"rule":"D1","file":"src/core/delivery/digest-collect.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/delivery/digest-collect.ts","target":"src/core/rules/merge-candidates.ts"}
 {"rule":"D1","file":"src/core/delivery/digest-collect.ts","target":"src/core/rules/most-applied.ts"}

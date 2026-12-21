@@ -59,7 +59,7 @@ import { preferenceSlug, topicKey, type PlanState, type ScanResult } from "./dre
 import { RETIRED_ID_PREFIX } from "../brain/wikilink.ts";
 import type { RefreshResult } from "./dream-refresh.ts";
 import { JACCARD_MERGE_SUGGEST_THRESHOLD } from "../rules/merge-candidates.ts";
-import { preferenceOwner } from "../claims/owner-scoped-facts.ts";
+import { preferenceOwner } from "../paths/index.ts";
 import { crossTopicLedgerPath } from "../state/machine-state-paths.ts";
 import { jaccard, tokenise } from "../text/index.ts";
 import { isoDate } from "../brain/time.ts";

@@ -1,8 +1,8 @@
 /**
- * The resolve tracer of the route load pins: spawn one real CLI command
- * or one MCP tool call under a preload that records every module the
- * process resolves at the captured instant, and return the repo-relative
- * `src/` files with the
+ * The resolve tracer of the route load pins: spawn one real CLI command,
+ * one MCP tool call or one hook entry under a preload that records every
+ * module the process resolves at the captured instant, and return the
+ * repo-relative `src/` files with the
  * way the child ended, so a caller holds the measured route to the
  * outcome it captured: a child that failed early loads fewer files.
  */
@@ -14,6 +14,7 @@ import { CLI_SPAWN_BUDGET_MS } from "./cli-timeout.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..");
 const CLI = join(ROOT, "src", "cli", "main.ts");
+const HOOKS = join(ROOT, "hooks");
 const CHILD = join(ROOT, "tests", "helpers", "mcp-route-child.ts");
 
 const TRACER = `import { appendFileSync } from "node:fs";
@@ -46,7 +47,7 @@ export interface RouteTrace {
 }
 
 /** The longest one traced child may run: inside the test's own budget. */
-const TRACE_TIMEOUT_MS = CLI_SPAWN_BUDGET_MS - 5_000;
+export const TRACE_TIMEOUT_MS = CLI_SPAWN_BUDGET_MS - 5_000;
 
 function traceSpawn(
   script: string,
@@ -116,6 +117,16 @@ export function traceCliUnowned(
   now: string,
 ): RouteTrace {
   return traceSpawn(CLI, args, "", { ...env, TMPDIR: tmpdir() }, cwd, now);
+}
+
+export function traceHookEntry(
+  name: string,
+  input: string,
+  env: Record<string, string>,
+  cwd: string,
+  now: string,
+): RouteTrace {
+  return traceSpawn(join(HOOKS, `${name}.ts`), [], input, env, cwd, now);
 }
 
 export function traceMcpRoute(

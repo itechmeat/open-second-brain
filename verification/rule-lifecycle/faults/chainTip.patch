@@ -1,6 +1,6 @@
---- a/src/core/claims/truth/memory-lifecycle-state.ts
-+++ b/src/core/claims/truth/memory-lifecycle-state.ts
-@@ -138,7 +138,7 @@
+--- a/src/core/paths/visibility.ts
++++ b/src/core/paths/visibility.ts
+@@ -298,7 +298,7 @@
      if (entry === null) {
        // Reached an id the lookup cannot resolve (unknown start or a
        // dangling successor): the walk stops at the last known node.

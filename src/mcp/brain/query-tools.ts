@@ -41,7 +41,7 @@ import {
 } from "../../core/search/recall-telemetry.ts";
 import { loadGuardrailsConfigSafe } from "../../core/brain/policy/config-exports.ts";
 import { normalizeAgentScope } from "../../core/graph/agent-scope.ts";
-import { isPreferenceVisible } from "../../core/claims/owner-scoped-facts.ts";
+import { isPreferenceVisible, preferenceOwner } from "../../core/paths/index.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { logEntriesAtReach, recordRefs } from "../../core/brain/log-events-at-reach.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
@@ -70,7 +70,6 @@ import { readAllLogEntries } from "../../core/search/query.ts";
 import { memoryFolderPages } from "../../core/rules/memory-pages.ts";
 import { parseSignalPage } from "../../core/rules/signal.ts";
 import { parsePreferenceMeta, parseRetiredMeta } from "../../core/rules/preference.ts";
-import { preferenceOwner } from "../../core/claims/owner-scoped-facts.ts";
 
 // ----- delivery shaping (delivery-trust, lane A) ----------------------------
 //

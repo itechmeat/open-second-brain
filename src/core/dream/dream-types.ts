@@ -491,7 +491,7 @@ export function requireDreamHost(host: DreamHost | undefined): DreamHost {
 
 export interface DreamOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
+  readonly policy: import("../rules/index.ts").RuleCallerPort;
   /** Platform directories of the host, for preference and digest reads. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */

@@ -1,5 +1,8 @@
 /**
- * Content visibility scoping (typed graph semantics, unit 3).
+ * Content visibility scoping (typed graph semantics, unit 3), and the
+ * memory lifecycle state that removes a tombstoned or superseded memory
+ * from what consumers reach, with its `superseded_by` chain walk and the
+ * serve-with-correction verdict a serving surface acts on.
  *
  * A page may carry a `visibility:` frontmatter field (string or string
  * array) that scopes which consumers can reach it. The rule, defined
@@ -150,4 +153,238 @@ export function strictestVisibilityOf(
   lists: ReadonlyArray<ReadonlyArray<string>>,
 ): ReadonlyArray<string> {
   return lists.reduce<ReadonlyArray<string>>((acc, l) => strictestVisibility(acc, l), []);
+}
+
+// ----- Memory lifecycle state ----------------------------------------------
+
+/**
+ * Cross-type lifecycle status value (Belief lifecycle suite, t_7d5a3589).
+ * Written into the `_status` frontmatter slot by the tombstone/supersede
+ * lifecycle module to mark a memory of any type retired-in-place. Lives
+ * in the kernel (not in the lifecycle module) so `preference.ts` can tolerate the
+ * value on read without importing from `lifecycle/` - the design's
+ * one-directional import rule (lifecycle imports from types/preference,
+ * never the reverse).
+ */
+export const BRAIN_TOMBSTONE_STATUS = "tombstoned";
+
+/** On-disk frontmatter key holding a memory's operational status. */
+export const LIFECYCLE_STATUS_KEY = "_status";
+/** Normalized (un-prefixed) status key produced by `normalizeDerivedKeys`. */
+export const LIFECYCLE_STATUS_KEY_NORMALIZED = "status";
+/** Frontmatter key: ISO-8601 UTC second the tombstone was applied. */
+export const TOMBSTONED_AT_KEY = "tombstoned_at";
+/** Frontmatter key: operator-supplied tombstone reason. */
+export const TOMBSTONE_REASON_KEY = "tombstone_reason";
+
+// ----- Lifecycle state ------------------------------------------------------
+
+export interface LifecycleState {
+  readonly tombstoned: boolean;
+  /** ISO-8601 UTC second, or `null` when not tombstoned. */
+  readonly tombstonedAt: string | null;
+  readonly tombstoneReason: string | null;
+  /** Normalized successor wikilink (`[[...]]`), or `null`. */
+  readonly supersededBy: string | null;
+}
+
+/**
+ * Read the lifecycle state carried by a raw frontmatter map (the output
+ * of {@link parseFrontmatter}). Tolerant of both the `_status` on-disk
+ * shape and the normalized `status` shape so it works whether the caller
+ * passed raw or `normalizeDerivedKeys`-processed frontmatter.
+ */
+export function readLifecycleState(meta: Readonly<Record<string, unknown>>): LifecycleState {
+  const status =
+    readScalar(meta, LIFECYCLE_STATUS_KEY) ?? readScalar(meta, LIFECYCLE_STATUS_KEY_NORMALIZED);
+  const tombstoned = status === BRAIN_TOMBSTONE_STATUS;
+  return {
+    tombstoned,
+    tombstonedAt: readScalar(meta, TOMBSTONED_AT_KEY),
+    tombstoneReason: readScalar(meta, TOMBSTONE_REASON_KEY),
+    supersededBy: readScalar(meta, SUPERSEDED_BY_KEY),
+  };
+}
+
+/**
+ * True when a raw frontmatter map marks a tombstoned memory. This is the
+ * shared exclusion predicate wired into recall / inject / active.md /
+ * dream so a tombstoned (or superseded-non-tip, which is tombstoned with
+ * a `superseded_by` pointer) entry stops appearing.
+ */
+export function isTombstoned(meta: Readonly<Record<string, unknown>>): boolean {
+  return readLifecycleState(meta).tombstoned;
+}
+
+/** Frontmatter key: wikilink to the successor that replaced this entry. */
+export const SUPERSEDED_BY_KEY = "superseded_by";
+/**
+ * Hard cap on chain-walk depth. Guards against a pathological or
+ * cyclic `superseded_by` graph turning {@link resolveChainTip} into an
+ * unbounded loop; far beyond any realistic supersession depth.
+ */
+export const MAX_CHAIN_DEPTH = 64;
+
+// ----- Scalar read ----------------------------------------------------------
+
+export function readScalar(meta: Readonly<Record<string, unknown>>, key: string): string | null {
+  const value = meta[key];
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
+// ----- Link normalization ---------------------------------------------------
+
+/**
+ * Reduce a wikilink / bare id / basename to its bare identifier: strip
+ * the `[[ ]]` fence and any `|alias` display suffix, then the `.md`
+ * extension and directory components. Returns the trimmed identifier.
+ */
+export function normalizeChainLink(raw: string): string {
+  let value = raw.trim();
+  const fence = /^\[\[([^\]]+)\]\]$/.exec(value);
+  if (fence) value = fence[1]!.trim();
+  const pipe = value.indexOf("|");
+  if (pipe >= 0) value = value.slice(0, pipe).trim();
+  // Drop directory components and the markdown extension so a stored
+  // vault-relative path and a bare basename resolve to the same node.
+  const slash = Math.max(value.lastIndexOf("/"), value.lastIndexOf("\\"));
+  if (slash >= 0) value = value.slice(slash + 1);
+  if (value.toLowerCase().endsWith(".md")) value = value.slice(0, -3);
+  return value;
+}
+
+// ----- Chain resolution -----------------------------------------------------
+
+export interface ChainLookupEntry {
+  /** Successor wikilink / id, or `null` when this node is a tip. */
+  readonly supersededBy: string | null;
+}
+
+/** Resolve a normalized node id to its chain entry, or `null` if unknown. */
+export type ChainLookup = (link: string) => ChainLookupEntry | null;
+
+export interface ResolveChainTipResult {
+  /** Normalized identifier of the resolved tip. */
+  readonly tip: string;
+  /** Number of successor hops walked from the start. */
+  readonly steps: number;
+  /** True when a cycle short-circuited the walk. */
+  readonly cycle: boolean;
+  /**
+   * True when every hop resolved to a known node. `false` when the walk
+   * stopped at an id the lookup could not resolve (dangling successor).
+   */
+  readonly resolvedAll: boolean;
+}
+
+/**
+ * Walk a chain of `superseded_by` links from `start` to its live tip.
+ * Pure: the caller supplies the {@link ChainLookup}, so this is unit- and
+ * property-testable without disk. Cycle- and depth-guarded.
+ */
+export function resolveChainTip(
+  start: string,
+  lookup: ChainLookup,
+  opts: { readonly maxDepth?: number } = {},
+): ResolveChainTipResult {
+  const maxDepth = opts.maxDepth ?? MAX_CHAIN_DEPTH;
+  const visited = new Set<string>();
+  let current = normalizeChainLink(start);
+  let steps = 0;
+  visited.add(current);
+
+  while (steps < maxDepth) {
+    const entry = lookup(current);
+    if (entry === null) {
+      // Reached an id the lookup cannot resolve (unknown start or a
+      // dangling successor): the walk stops at the last known node.
+      return { tip: current, steps, cycle: false, resolvedAll: false };
+    }
+    if (entry.supersededBy === null || entry.supersededBy === "") {
+      return { tip: current, steps, cycle: false, resolvedAll: true };
+    }
+    const next = normalizeChainLink(entry.supersededBy);
+    if (visited.has(next)) {
+      return { tip: current, steps, cycle: true, resolvedAll: true };
+    }
+    visited.add(next);
+    current = next;
+    steps++;
+  }
+  // Depth cap reached without terminating: treat as a pathological chain.
+  return { tip: current, steps, cycle: true, resolvedAll: true };
+}
+
+// ----- Serve-with-correction coupling --------------------------------------
+
+/** The verdict a serving surface acts on for one retired-but-serveable row. */
+export type CouplingVerdict =
+  | { readonly action: "serve_coupled"; readonly correctionPath: string }
+  | { readonly action: "drop" };
+
+export interface CouplingInput {
+  /**
+   * Path of the retired-but-serveable row's page. Caller context, not a
+   * verdict input: the predicate never reads it - the verdict turns on
+   * the successor fields alone - while callers carry the path into the
+   * receipts and records they write once the verdict is in. It stays on
+   * the input so every surface hands one shape and the pairing of
+   * predecessor to verdict is visible at the call site.
+   */
+  readonly predecessorPath: string;
+  /** Chain-tip successor path from resolveChainTip/buildChainLookup, null when unresolved. */
+  readonly successorPath: string | null;
+  /** True when the successor page is readable at the caller's reach. */
+  readonly successorReadable: boolean;
+}
+
+/** Action values, spelled once so the fail-closed default is visible here. */
+const SERVE_COUPLED = "serve_coupled" as const;
+const DROP = "drop" as const;
+
+/**
+ * Decide whether a retired-but-serveable row may be served. Resolved AND
+ * readable successor yields `serve_coupled` carrying the correction path;
+ * every other combination drops the row. Pure and deterministic.
+ */
+export function couplingVerdict(input: CouplingInput): CouplingVerdict {
+  if (input.successorPath === null || !input.successorReadable) {
+    return { action: DROP };
+  }
+  return { action: SERVE_COUPLED, correctionPath: input.successorPath };
+}
+
+/**
+ * The slice of `resolveChainTip`'s result a verdict needs - structural,
+ * so the Brain serving surfaces can hand one over without this module
+ * importing the lifecycle's types.
+ */
+export interface ChainResolution {
+  /** False when the walk stopped at an id the lookup could not resolve. */
+  readonly resolvedAll: boolean;
+  /** True when a cycle or the depth cap short-circuited the walk. */
+  readonly cycle: boolean;
+  /** Normalized identifier of the chain tip the walk stopped on. */
+  readonly tip: string;
+}
+
+/**
+ * The one mapping from a resolved chain to the verdict, shared by every
+ * Brain serving surface: a chain that resolved on every hop to its tip
+ * serves the row beside that tip; a dangling hop, a cycle or a depth-cap
+ * stop is an unresolved correction and drops the row fail-closed. The
+ * caller's readability composition is folded into the chain lookup it
+ * built (a page the caller may not read is not indexed), so a fully
+ * resolved chain is by construction readable at the caller's reach.
+ */
+export function chainVerdict(
+  predecessorPath: string,
+  resolution: ChainResolution,
+): CouplingVerdict {
+  const resolved = resolution.resolvedAll && !resolution.cycle;
+  return couplingVerdict({
+    predecessorPath,
+    successorPath: resolved ? resolution.tip : null,
+    successorReadable: resolved,
+  });
 }

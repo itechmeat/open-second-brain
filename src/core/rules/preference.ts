@@ -39,7 +39,7 @@
  *      only, so nothing under `Brain/` changes.
  */
 
-import { requireRulePolicy } from "./write-disposition.ts";
+import { requireRulePolicyMembers } from "./write-disposition.ts";
 import type { StorePreference } from "../store/read/store-entities.ts";
 import { canonicalJson } from "../integrity/index.ts";
 import { legacyVaultOf } from "../brain/no-vault.ts";
@@ -154,14 +154,8 @@ import {
 } from "../brain/idempotency-ledger.ts";
 import { appendPrefAudit } from "./pref-audit.ts";
 import { PREF_AUDIT_OP } from "../brain/types.ts";
-import {
-  FrontmatterTierConflictError,
-  asProvenanceLevel,
-  loadSchemaPack,
-  mergeFrontmatterTiered,
-  topicKey,
-  type ProvenanceLevel,
-} from "../claims/index.ts";
+import type { RuleClaimsPort } from "./claims-port.ts";
+import { asProvenanceLevel, topicKey, type ProvenanceLevel } from "../text/index.ts";
 
 /** The policy operations the preference writer reads from its caller. */
 export type PreferencePolicy = Pick<
@@ -170,7 +164,27 @@ export type PreferencePolicy = Pick<
   | "loadIntegrityConfigSafe"
   | "loadPermissionsDocumentFor"
   | "appendDecisionLedger"
->;
+> &
+  Pick<
+    RuleClaimsPort,
+    "loadSchemaPack" | "mergeFrontmatterTiered" | "FrontmatterTierConflictError"
+  >;
+
+/** Every member of {@link PreferencePolicy}, checked before the writer reads or writes. */
+const PREFERENCE_POLICY_KEYS: Readonly<Record<keyof PreferencePolicy, true>> = {
+  loadIntegrityConfigForWrite: true,
+  loadIntegrityConfigSafe: true,
+  loadPermissionsDocumentFor: true,
+  appendDecisionLedger: true,
+  loadSchemaPack: true,
+  mergeFrontmatterTiered: true,
+  FrontmatterTierConflictError: true,
+};
+
+/** The policy members the preference writer requires of its caller. */
+export const PREFERENCE_POLICY_MEMBERS: ReadonlyArray<keyof PreferencePolicy> = Object.keys(
+  PREFERENCE_POLICY_KEYS,
+) as Array<keyof PreferencePolicy>;
 
 // ----- Errors ---------------------------------------------------------------
 
@@ -501,7 +515,7 @@ export function writePreference(
   options: WritePreferenceOptions,
 ): WritePreferenceResult {
   requirePlatformDirsEnv(options?.platformDirsEnv, "writePreference");
-  requireRulePolicy(options?.policy, "writePreference");
+  requireRulePolicyMembers(options?.policy, "writePreference", PREFERENCE_POLICY_MEMBERS);
   // Vault-identity guard (context-integrity-gates, Unit J). This writer
   // reaches the tree through `preferencePath`, not `brainDirs`, so
   // `brainDirsForWrite` cannot cover it - the assertion has to sit at
@@ -614,12 +628,12 @@ function writeJudgedPreference(
     // file or schema pack falls back to the plain framework write.
     try {
       const [existingMeta] = parseFrontmatter(path);
-      metadata = mergeFrontmatterTiered(existingMeta, metadata, {
+      metadata = options.policy.mergeFrontmatterTiered(existingMeta, metadata, {
         kind: "brain-preference",
-        pack: loadSchemaPack(vault),
+        pack: options.policy.loadSchemaPack(vault),
       });
     } catch (exc) {
-      if (exc instanceof FrontmatterTierConflictError) throw exc;
+      if (exc instanceof options.policy.FrontmatterTierConflictError) throw exc;
     }
     // Content-level idempotency: skip the rename when the file would
     // be byte-identical. Keeps the dream invariant "a no-op rerun
@@ -1226,12 +1240,12 @@ export function wouldRewritePreference(
     let metadata = rendered;
     try {
       const [existingMeta] = parseFrontmatter(path);
-      metadata = mergeFrontmatterTiered(existingMeta, rendered, {
+      metadata = policy.mergeFrontmatterTiered(existingMeta, rendered, {
         kind: "brain-preference",
-        pack: loadSchemaPack(vault),
+        pack: policy.loadSchemaPack(vault),
       });
     } catch (exc) {
-      if (exc instanceof FrontmatterTierConflictError) throw exc;
+      if (exc instanceof policy.FrontmatterTierConflictError) throw exc;
     }
     const next = formatFrontmatter(metadata, body);
     const prev = readFileSync(path, "utf8");

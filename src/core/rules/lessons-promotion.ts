@@ -73,13 +73,14 @@ import {
 } from "../brain/types.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { machineStatePath } from "../state/machine-state.ts";
-import { listDeadEnds } from "../claims/index.ts";
+import type { RuleClaimsPort } from "./claims-port.ts";
 
 /** The policy operations lesson promotion reads from its caller. */
 export type LessonsPromotionPolicy = Pick<
   RulePolicyPort,
   "loadBrainConfig" | "resolveLessonsPromotionScopes"
->;
+> &
+  Pick<RuleClaimsPort, "listDeadEnds">;
 
 export { LESSONS_PROMOTION_SCOPES_CONFIG_KEY };
 
@@ -810,7 +811,7 @@ export function gatherLessonsPromotionInputs(
   configPath: string,
 ): LessonsPromotionInputs {
   const preferences = readActivePreferencesForPromotion(vault);
-  const deadEnds = listDeadEnds(vault).entries;
+  const deadEnds = opts.policy.listDeadEnds(vault).entries;
 
   let halfLifeDays = LESSONS_HALF_LIFE_DAYS_DEFAULT;
   let corroborationMin = LESSONS_CORROBORATION_MIN_DEFAULT;

@@ -537,7 +537,7 @@ export const REPAIR_FIXER_CODES: ReadonlySet<string> = Object.freeze(
 
 export interface PlanRepairOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../policy/index.ts").RulePolicyPort;
+  readonly policy: import("../../rules/index.ts").RuleCallerPort;
   readonly protectToOwner: OwnerProtection;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
@@ -642,7 +642,7 @@ function collectDoctorIssues(
   platformDirsEnv: PlatformDirsEnv,
   readIndexStamp: (vault: string) => string | null,
   configPath: string,
-  policy: import("../policy/index.ts").RulePolicyPort,
+  policy: import("../../rules/index.ts").RuleCallerPort,
 ): ReadonlyArray<DoctorIssue> {
   const doctor = runDoctor(
     vault,
@@ -702,7 +702,7 @@ export interface RepairOutcome {
 
 export interface ApplyRepairOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../policy/index.ts").RulePolicyPort;
+  readonly policy: import("../../rules/index.ts").RuleCallerPort;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly readIndexStamp: (vault: string) => string | null;

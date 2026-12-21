@@ -37,14 +37,14 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 /** The resolved files each tool loads in a fresh process on this head. */
 const HEAD_PINS: Readonly<Record<string, number>> = {
-  brain_feedback: 1727,
-  brain_apply_evidence: 1727,
-  brain_expire: 1727,
-  brain_retention: 1727,
-  brain_audit: 1727,
-  brain_extract_signals: 1727,
-  brain_lifecycle: 1727,
-  brain_rules: 1727,
+  brain_feedback: 1699,
+  brain_apply_evidence: 1699,
+  brain_expire: 1721,
+  brain_retention: 1699,
+  brain_audit: 1699,
+  brain_extract_signals: 1721,
+  brain_lifecycle: 1699,
+  brain_rules: 1699,
 };
 
 /** The resolved files each tool loaded on the base, before the door. */
@@ -60,11 +60,11 @@ const BASE_PINS: Readonly<Record<string, number>> = {
 };
 
 /**
- * The unrelated request sharing the evidence handler file. The head figure
- * is 10 files above the base: the claims door closure the rule writers'
- * static claims door import adds, stated in the design of the change.
+ * The unrelated request sharing the evidence handler file. The rule writers
+ * take the claims operations from their caller, so the rules door loads no
+ * claims code and the head figure is below the base.
  */
-const BRAIN_NOTE_PIN = 1699;
+const BRAIN_NOTE_PIN = 1671;
 const BRAIN_NOTE_BASE = 1689;
 const BRAIN_NOTE_ARGS = { text: "route pin note" };
 
