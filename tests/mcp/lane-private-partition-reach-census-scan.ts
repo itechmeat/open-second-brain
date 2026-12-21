@@ -65,7 +65,7 @@
  */
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
 import { rulesOpenerForms, rulesOpenerRefusalMessage } from "../helpers/rules-opener-forms.ts";
 import { lexSource } from "../helpers/source-lexer.ts";
@@ -78,6 +78,9 @@ export interface CensusRoots {
 
 const REPO = resolve(import.meta.dir, "..", "..");
 const ROOTS: CensusRoots = { repo: REPO, src: join(REPO, "src") };
+
+/** A file's path relative to the repository, with forward slashes on every platform. */
+const repoRelative = (file: string): string => relative(REPO, file).split(sep).join("/");
 
 /** The durable write primitives the census searches for. */
 export const WRITE_PRIMITIVES = [
@@ -477,8 +480,29 @@ const DYNAMIC_NAMESPACE =
   /const\s+([A-Za-z0-9_$]+)\s*=\s*await\s+import\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g;
 
 /** The modules an opener loads together: `const [a, b] = await Promise.all([import("./a.ts"), import("./b.ts")])`. */
-const PROMISE_ALL_IMPORTS =
-  /const\s*\[([^\]]*)\]\s*=\s*await\s+Promise\.all\(\[((?:\s*import\(\s*["'][^"']+["']\s*\)\s*,?)+)\s*\]\)/g;
+const PROMISE_ALL_IMPORTS = /const\s*\[([^\]]*)\]\s*=\s*await\s+Promise\.all\(\[([^[\]]*)\]\)/g;
+/** One literal dynamic import inside a Promise.all list. */
+const PROMISE_ALL_IMPORT = /import\(\s*["']([^"']+)["']\s*\)/g;
+/** The whitespace before the first import of a Promise.all list. */
+const IMPORT_LIST_LEAD = /^[ \t\r\n]*$/;
+/** The comma and whitespace after an import of a Promise.all list. */
+const IMPORT_LIST_GAP = /^[ \t\r\n]*(?:,[ \t\r\n]*)?$/;
+
+/**
+ * The specifiers of a Promise.all list whose items are all literal dynamic
+ * imports separated by commas, or null when the list holds anything else.
+ */
+function promiseAllImportSpecifiers(list: string): string[] | null {
+  const matches = [...list.matchAll(PROMISE_ALL_IMPORT)];
+  if (matches.length === 0) return null;
+  let cursor = 0;
+  for (const m of matches) {
+    const gap = list.slice(cursor, m.index);
+    if (!(cursor === 0 ? IMPORT_LIST_LEAD : IMPORT_LIST_GAP).test(gap)) return null;
+    cursor = m.index + m[0].length;
+  }
+  return IMPORT_LIST_GAP.test(list.slice(cursor)) ? matches.map((m) => m[1]!) : null;
+}
 
 /** A member of a loaded module on one line: `writeSignal: signal.writeSignal,`. */
 const MEMBER_LINE =
@@ -632,7 +656,7 @@ function linksOf(file: string, door: string): ModuleLinks {
   if (file !== door && file !== opener && forms.refusals.length > 0) {
     throw new Error(
       forms.refusals
-        .map((refusal) => rulesOpenerRefusalMessage(relative(REPO, file), refusal))
+        .map((refusal) => rulesOpenerRefusalMessage(repoRelative(file), refusal))
         .join("\n"),
     );
   }
@@ -643,7 +667,7 @@ function linksOf(file: string, door: string): ModuleLinks {
         defects
           .map(
             (defect) =>
-              `${relative(REPO, file)}:${defect.line + 1}: the rules opener is used in a form the census does not follow: ${defect.form}`,
+              `${repoRelative(file)}:${defect.line + 1}: the rules opener is used in a form the census does not follow: ${defect.form}`,
           )
           .join("\n"),
       );
@@ -680,13 +704,15 @@ function linksOf(file: string, door: string): ModuleLinks {
   // A member `name: mod.member` of a module the file loads by a literal dynamic import forwards that name.
   const loaded = new Map<string, string>();
   for (const m of src.matchAll(PROMISE_ALL_IMPORTS)) {
+    const specs = promiseAllImportSpecifiers(m[2]!);
+    if (specs === null) continue;
     const locals = m[1]!.split(",").map((x) => x.trim());
     // Every import keeps its position, so a package import binds its local to nothing.
-    const specs = [...m[2]!.matchAll(/import\(\s*["']([^"']+)["']\s*\)/g)].map((x) =>
-      /^\.{1,2}\//.test(x[1]!) ? x[1]! : undefined,
-    );
+    const relativeSpecs = specs.map((spec) => (/^\.{1,2}\//.test(spec) ? spec : undefined));
+
     locals.forEach((local, i) => {
-      const target = specs[i] === undefined ? null : moduleFile(file, specs[i]!);
+      const spec = relativeSpecs[i];
+      const target = spec === undefined ? null : moduleFile(file, spec);
       if (target !== null) loaded.set(local, target);
     });
   }
@@ -782,7 +808,7 @@ function callGraph(
   const forwarded = (file: string, line: number, member: string): void => {
     if (linkOf(opener).reexports.has(member)) return;
     throw new Error(
-      `${relative(REPO, file)}:${line + 1}: the rules opener is used in a form the census does not follow: the member ${member} is not one of its members`,
+      `${repoRelative(file)}:${line + 1}: the rules opener is used in a form the census does not follow: the member ${member} is not one of its members`,
     );
   };
   for (const file of modules) ensureFile(file);
@@ -901,7 +927,7 @@ export function scanCensus(roots: CensusRoots = ROOTS): CensusSite[] {
   const sites = new Map<string, CensusSite>();
   for (const file of modules) {
     const lines = source(file).split("\n");
-    const rel = relative(roots.repo, file).split("\\").join("/");
+    const rel = relative(roots.repo, file).split(sep).join("/");
     const writeSpellings = spellingsIn(file, WRITE_PRIMITIVES);
     for (const list of byFile.get(file)!.values()) {
       for (const node of list) {
