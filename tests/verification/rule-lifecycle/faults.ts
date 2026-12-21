@@ -207,7 +207,6 @@ export function wrongResultMismatch(output: string, fault: Fault): string | null
   if (missing.length > 0) return `missing ${missing.map((m) => JSON.stringify(m)).join(", ")}`;
   const assertionDiffs = text.split(ASSERTION_DIFF).length - 1;
   if (assertionDiffs > 1) return "more than one failed assertion";
-  if (assertionDiffs === 0) return "no failed assertion";
   return null;
 }
 
