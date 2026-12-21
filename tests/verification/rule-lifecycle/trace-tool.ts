@@ -143,7 +143,9 @@ export function writeTraces(dir: string, traces: ReadonlyArray<Trace>): void {
 export function readTraces(dir: string): Map<string, Trace> {
   if (!existsSync(dir)) throw new TraceError(`no trace directory ${dir}`);
   const kept = new Map<string, Trace>();
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+  for (const entry of readdirSync(dir, { withFileTypes: true }).toSorted((a, b) =>
+    a.name.localeCompare(b.name),
+  )) {
     if (!entry.isFile() || !entry.name.endsWith(TRACE_EXTENSION)) {
       throw new TraceError(`${entry.name} is not a trace file`);
     }

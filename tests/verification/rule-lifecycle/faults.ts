@@ -53,7 +53,7 @@ export const FAULTS: ReadonlyArray<Fault> = [
     row: "retireKeeps",
     test: "replay retireKeeps",
     wrongResult: {
-      trace: "retireKeeps-witness",
+      trace: "retireKeeps-left",
       expected: '"exists": true,',
       received: '"exists": false,',
     },
@@ -63,7 +63,7 @@ export const FAULTS: ReadonlyArray<Fault> = [
     row: "retiredStays",
     test: "replay retiredStays",
     wrongResult: {
-      trace: "retiredStays-witness",
+      trace: "retiredStays-merge-after",
       expected: '"mergeResult": "keep-not-found",',
       received: '"mergeResult": "confirmed",',
     },
@@ -73,9 +73,9 @@ export const FAULTS: ReadonlyArray<Fault> = [
     row: "ownerWins",
     test: "replay ownerWins",
     wrongResult: {
-      trace: "ownerWins-witness",
-      expected: '"statusWinner": "H",',
-      received: '"statusWinner": "RM",',
+      trace: "ownerWins-create-new",
+      expected: '"statusAuth": "agent",',
+      received: '"statusAuth": "human",',
     },
   },
   {
@@ -83,9 +83,9 @@ export const FAULTS: ReadonlyArray<Fault> = [
     row: "mergeOnce",
     test: "replay mergeOnce",
     wrongResult: {
-      trace: "mergeOnce-witness",
-      expected: '"cA2": 1,',
-      received: '"cA2": 2,',
+      trace: "mergeOnce-other-between",
+      expected: '"cB1": 0,',
+      received: '"cB1": 1,',
     },
   },
   {
@@ -93,7 +93,7 @@ export const FAULTS: ReadonlyArray<Fault> = [
     row: "chainTip",
     test: "replay chainTip",
     wrongResult: {
-      trace: "chainTip-witness",
+      trace: "chainTip-cycle",
       expected: '"resolvedAll": false,',
       received: '"resolvedAll": true,',
     },
@@ -103,7 +103,7 @@ export const FAULTS: ReadonlyArray<Fault> = [
     row: "stateOnly",
     test: "replay stateOnly",
     wrongResult: {
-      trace: "stateOnly-source-before",
+      trace: "stateOnly-right",
       expected: '"statusWinnerKind": "content",',
       received: '"statusWinnerKind": "state",',
     },
@@ -113,9 +113,9 @@ export const FAULTS: ReadonlyArray<Fault> = [
     row: "stateOnly",
     test: "replay stateOnly",
     wrongResult: {
-      trace: "stateOnly-witness",
-      expected: '"ruleExists": false,',
-      received: '"ruleExists": true,',
+      trace: "stateOnly-crash",
+      expected: '"statusWinnerKind": "state",',
+      received: '"statusWinnerKind": "content",',
     },
   },
   {
@@ -123,7 +123,7 @@ export const FAULTS: ReadonlyArray<Fault> = [
     row: "strikeGate",
     test: "replay strikeGate",
     wrongResult: {
-      trace: "strikeGate-write-later",
+      trace: "strikeGate-boundary-plus15",
       expected: '"outcome": "accepted",',
       received: '"outcome": "refused",',
     },
