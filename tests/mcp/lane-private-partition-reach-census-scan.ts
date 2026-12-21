@@ -489,6 +489,9 @@ function claimsPortOf(src: string): ClaimsPort | null {
   return { door, members };
 }
 
+/** A block or line comment of an interface body. */
+const COMMENT = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+
 /** A policy operation a caller supplies: the policy file and the function it stands for. */
 interface PolicyMember {
   readonly file: string;
@@ -525,12 +528,17 @@ function policyPortOf(src: string): ReadonlyMap<string, PolicyMember> {
   for (const m of declarations.matchAll(wrapped)) {
     out.set(m[1]!, { file: resolve(dir, m[2]!), name: m[3]! });
   }
-  const aliased =
-    /^\s+readonly\s+([A-Za-z0-9_$]+)\s*:\s*Policy[A-Za-z]*Group\["([A-Za-z0-9_$]+)"\]\s*;/gm;
-  for (const m of declarations.matchAll(aliased)) {
-    const target = out.get(m[2]!);
-    if (target === undefined) {
-      throw new Error(`the policy port member ${m[1]} names no function the census can follow`);
+  const port = /^export interface RulePolicyPort \{\n([\s\S]*?)^\}/m.exec(declarations)?.[1] ?? "";
+  const aliased = /^readonly\s+([A-Za-z0-9_$]+)\s*:\s*Policy[A-Za-z]*Group\["([A-Za-z0-9_$]+)"\]$/;
+  for (const member of port.replace(COMMENT, "").split(";")) {
+    const declared = member.trim();
+    if (declared === "") continue;
+    const m = aliased.exec(declared);
+    const target = m === null ? undefined : out.get(m[2]!);
+    if (m === null || target === undefined) {
+      throw new Error(
+        `the policy port member "${declared}" names no function the census can follow`,
+      );
     }
     if (!out.has(m[1]!)) out.set(m[1]!, target);
   }

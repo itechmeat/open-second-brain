@@ -1023,7 +1023,8 @@ await helper(vault, rules);`),
   });
 
   test("a port member that names a wrapped group member is an edge, and one that resolves to nothing is refused", () => {
-    const portTree = (groupMember: string): ReturnType<typeof tree> =>
+    const GROUP_ALIAS = 'readonly appendRow: PolicyLedgerGroup["appendRowAt"];';
+    const portTree = (groupMember: string, portMember = GROUP_ALIAS): ReturnType<typeof tree> =>
       tree({
         "src/mcp/handler.ts": handler(["saveByRulePort"]),
         "src/core/brain/policy/open.ts": [
@@ -1033,7 +1034,7 @@ await helper(vault, rules);`),
           `  ) => ${groupMember};`,
           "}",
           "export interface RulePolicyPort {",
-          '  readonly appendRow: PolicyLedgerGroup["appendRowAt"];',
+          `  ${portMember}`,
           "}",
           'export const loadLedger = () => import("./ledger.ts");',
           "",
@@ -1056,14 +1057,21 @@ await helper(vault, rules);`),
           "",
         ].join("\n"),
       });
-    const wrapped = scanCensus(portTree('ReturnType<typeof import("./ledger.ts").appendRow>'));
+    const WRAPPED = 'ReturnType<typeof import("./ledger.ts").appendRow>';
+    const wrapped = scanCensus(portTree(WRAPPED));
     expect(
       wrapped.find((s) => s.key === "src/core/brain/policy/ledger.ts::appendRow::writeLaneText")
         ?.handlers,
     ).toEqual(["handle"]);
-    expect(() => scanCensus(portTree("void"))).toThrow(
-      "the policy port member appendRow names no function the census can follow",
-    );
+    expect(() => scanCensus(portTree("void"))).toThrow("names no function the census can follow");
+    for (const inline of [
+      "readonly appendRow: (vault: string) => void;",
+      "appendRow(vault: string): void;",
+    ]) {
+      expect(() => scanCensus(portTree(WRAPPED, inline))).toThrow(
+        "names no function the census can follow",
+      );
+    }
   });
 
   test("a function passed as a value is followed, and a primitive passed as a value is a call", () => {
