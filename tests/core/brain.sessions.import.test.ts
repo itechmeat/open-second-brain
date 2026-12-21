@@ -378,6 +378,27 @@ describe("importSession", () => {
     expect(res.format).toBe("claude");
     expect(res.signals_created).toBe(0);
   });
+
+  test("a signal write that fails is reported as writeSignal failed with its message", async () => {
+    const failingLane: typeof testRulePolicy = {
+      ...testRulePolicy,
+      resolveWriteApprovalLane: () => {
+        throw new Error("write approval lane unreadable");
+      },
+    };
+    const res = await importSession(tmp, CLAUDE, {
+      policy: failingLane,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "test",
+      platformDirsEnv: processDirsEnv(),
+    });
+    expect(res.signals_created).toBe(0);
+    expect(res.errors.length).toBeGreaterThan(0);
+    for (const row of res.errors) {
+      expect(row.message).toBe("writeSignal failed: write approval lane unreadable");
+    }
+  });
 });
 
 describe("importSessionPath (directory walk)", () => {

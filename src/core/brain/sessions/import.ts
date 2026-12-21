@@ -585,7 +585,7 @@ export async function importSession(
     } catch (err) {
       errors.push({
         path: absPath,
-        message: `rules.writeSignal failed: ${(err as Error).message ?? String(err)}`,
+        message: `writeSignal failed: ${(err as Error).message ?? String(err)}`,
       });
     }
   };
