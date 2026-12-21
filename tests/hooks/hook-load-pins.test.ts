@@ -30,14 +30,14 @@ import {
   makeFixture,
   type Fixture,
 } from "../helpers/rules-output-fixture.ts";
-import { traceHookEntry } from "../helpers/route-load-trace.ts";
+import { TRACE_TIMEOUT_MS, traceHookEntry } from "../helpers/route-load-trace.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const CLI = join(import.meta.dir, "..", "..", "src", "cli", "main.ts");
 
 /** The longest the fixture's reindex may run: the trace helper's own child limit. */
-const REINDEX_TIMEOUT_MS = CLI_SPAWN_BUDGET_MS - 5_000;
+const REINDEX_TIMEOUT_MS = TRACE_TIMEOUT_MS;
 /**
  * An indexed entry runs the reindex and then the trace, each up to its own
  * child limit, so its test holds both and either child's named error
@@ -182,13 +182,19 @@ function buildSearchIndex(f: Fixture): void {
       timeout: REINDEX_TIMEOUT_MS,
     },
   );
-  if (result.exitCode === null) {
+  // The reindex answers the limit's stop signal and may still exit with a
+  // code, so the timeout is read from its own flag, never from the code.
+  if (result.exitedDueToTimeout === true) {
     throw new Error(
       `search reindex of the fixture did not finish within ${REINDEX_TIMEOUT_MS} ms: ${result.stderr.toString()}`,
     );
   }
   if (result.exitCode !== 0) {
-    throw new Error(`search reindex of the fixture failed: ${result.stderr.toString()}`);
+    const ending =
+      result.exitCode === null ? `signal ${result.signalCode}` : `code ${result.exitCode}`;
+    throw new Error(
+      `search reindex of the fixture failed with ${ending}: ${result.stderr.toString()}`,
+    );
   }
 }
 

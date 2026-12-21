@@ -47,7 +47,7 @@ export interface RouteTrace {
 }
 
 /** The longest one traced child may run: inside the test's own budget. */
-const TRACE_TIMEOUT_MS = CLI_SPAWN_BUDGET_MS - 5_000;
+export const TRACE_TIMEOUT_MS = CLI_SPAWN_BUDGET_MS - 5_000;
 
 function traceSpawn(
   script: string,
