@@ -116,13 +116,31 @@ beforeAll(() => {
   setSystemTime(new Date(ROUTE_NOW_ISO));
   template = makeFixture("o2b-hook-load-template-");
 });
-afterEach(async () => {
+async function removeFresh(): Promise<void> {
+  let failure: unknown;
   for (const f of fresh.splice(0)) {
-    // A SessionStart on an initialised store-only vault with no search index
-    // spawns a detached reindex whose process holds the fixture as its cwd;
-    // wait for it to finish before removing the tree.
-    await waitForSelfHealChildren(f.vault);
-    rmSync(f.root, REMOVE_TREE);
+    try {
+      // A SessionStart on an initialised store-only vault with no search
+      // index spawns a detached reindex whose process holds the fixture
+      // as its cwd; wait for it to finish before removing the tree.
+      await waitForSelfHealChildren(f.vault);
+    } catch (error) {
+      failure ??= error;
+    } finally {
+      rmSync(f.root, REMOVE_TREE);
+    }
+  }
+  if (failure !== undefined) throw failure;
+}
+
+afterEach(async () => {
+  // The suite pins the mocked clock for the traces; the wait's deadline is
+  // wall time, so teardown runs on the real clock and restores the pin.
+  setSystemTime();
+  try {
+    await removeFresh();
+  } finally {
+    setSystemTime(new Date(ROUTE_NOW_ISO));
   }
 });
 afterAll(() => {
