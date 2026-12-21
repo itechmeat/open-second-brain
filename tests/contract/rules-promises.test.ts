@@ -5,7 +5,6 @@
  * of the module that declares it.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { join } from "node:path";
 
 import * as rules from "../../src/core/rules/index.ts";
 import { resolveChainTip } from "../../src/core/claims/index.ts";
@@ -17,7 +16,6 @@ import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { LIFECYCLE_HOST } from "../helpers/lifecycle-host.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 
-const T0 = new Date("2026-11-01T10:00:00.000Z");
 const T1 = new Date("2026-11-02T10:00:00.000Z");
 const T2 = new Date("2026-11-03T10:00:00.000Z");
 const DAY = 86_400_000;
@@ -203,9 +201,11 @@ describe("promise 3: a merge copies each evidence record once", () => {
     expect(keep?.counters.violated_count).toBe(1);
     const copies = keep?.history.filter((r) => r.kind === "preference-evidence") ?? [];
     expect(copies).toHaveLength(2);
-    expect(new Set(copies.map((r) => r.body["merged_from"]))).toEqual(
-      new Set([copies[0]?.body["merged_from"], copies[1]?.body["merged_from"]]),
-    );
+    const dropEvidence = (prefState(e, "drop")?.history ?? [])
+      .filter((r) => r.kind === "preference-evidence")
+      .map((r) => r.id);
+    expect(dropEvidence).toHaveLength(2);
+    expect(copies.map((r) => r.body["merged_from"]).toSorted()).toEqual(dropEvidence.toSorted());
     expect(rules.preferencePresence(e.vault, "drop", e.configPath)).toBe("retired");
     expect(() =>
       rules.mergePreferences(e.vault, "pref-keep", "pref-drop", {
@@ -272,7 +272,12 @@ describe("promise 4: a chain walk names a live tip only when it is one", () => {
     });
     expect(first.id).toBe("pref-first");
     const lookup = rules.buildChainLookup(e.vault);
-    expect(resolveChainTip("pref-second", lookup).resolvedAll).toBe(true);
+    expect(resolveChainTip("pref-first", lookup)).toEqual({
+      tip: "pref-second",
+      steps: 1,
+      cycle: false,
+      resolvedAll: true,
+    });
   });
 });
 
