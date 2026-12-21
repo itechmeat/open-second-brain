@@ -286,9 +286,9 @@ describe("the asker through the door", () => {
         ...requestOf("topic_route", "route_0"),
         use: "not_a_use",
       } as unknown as DecisionAskRequest),
-    ).rejects.toThrow(/use/);
+    ).rejects.toThrow("ask requires use to be a decision-model use");
     await expect(asker.ask({ ...requestOf("topic_route", "route_0"), id: "" })).rejects.toThrow(
-      /id/,
+      "ask requires id to be a non-empty string",
     );
     expect(provider.requests).toHaveLength(0);
     expect(listDecisionModelCalls(dir.vault)).toHaveLength(0);

@@ -430,7 +430,10 @@ function importsNoteContentPrimitive(text: string): boolean {
       if (new RegExp(`(?<![\\w$])${alias}\\.${identifier}\\b`).test(text)) return true;
     }
     // The namespace destructured in a second statement: `const { a } = door;`.
-    const fromAlias = new RegExp(`(?:const|let|var)\\s*\\{([^}]*)\\}\\s*=\\s*${alias}\\s*;`, "g");
+    const fromAlias = new RegExp(
+      `(?:const|let|var)\\s*\\{([^}]*)\\}\\s*=\\s*${alias}(?![\\w$.])`,
+      "g",
+    );
     for (const destructure of text.matchAll(fromAlias)) {
       const names = destructuredNames(destructure[1]!);
       if ([...names].some((name) => CLAIMS_DOOR_IDENTIFIERS.has(name))) return true;
@@ -1043,7 +1046,7 @@ describe("the census can fail", () => {
       text:
         "export async function h() {\n" +
         '  const door = await import("../../core/claims/index.ts");\n' +
-        `  const { ${identifier}: read } = door;\n` +
+        `  const { ${identifier}: read } = door\n` +
         "  return read;\n" +
         "}\n" +
         'export const T = [{ name: "brain_synthetic_two_step", handler: h }];\n',
