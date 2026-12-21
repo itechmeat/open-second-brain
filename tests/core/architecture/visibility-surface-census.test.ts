@@ -1067,6 +1067,10 @@ const RULES_HANDLE_FORMS: ReadonlyArray<{
     form: "a member passed on as a value",
     body: (id) => `const rules = ${RULES_LOAD}.signals();\nreturn run(rules.${id});`,
   },
+  {
+    form: "a member compared with another value",
+    body: (id) => `const rules = ${RULES_LOAD}.signals();\nreturn rules.${id} !== undefined;`,
+  },
 ];
 
 /** Uses of the rules opener the census cannot follow: each fails it, naming the line. */
@@ -1149,6 +1153,21 @@ const RULES_HANDLE_REFUSALS: ReadonlyArray<{
   {
     form: "a member of a bound group read on another line",
     body: `const rules = ${RULES_LOAD}.signals();\nreturn rules\n  .x(vault)\n  .filter(Boolean);`,
+    line: 3,
+  },
+  {
+    form: "a member chain on a bound group",
+    body: `const rules = ${RULES_LOAD}.signals();\nreturn rules.x.call(undefined, vault);`,
+    line: 3,
+  },
+  {
+    form: "a computed member chain on a bound group",
+    body: `const rules = ${RULES_LOAD}.signals();\nreturn rules.x["call"](undefined, vault);`,
+    line: 3,
+  },
+  {
+    form: "a member alias handed to call",
+    body: `const { x: read } = ${RULES_LOAD}.signals();\nreturn read.call(undefined, vault);`,
     line: 3,
   },
 ];
