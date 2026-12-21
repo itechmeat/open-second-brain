@@ -621,6 +621,49 @@ await helper(vault, rules);`),
         files: rulesTree(handleBody(`await (await ${load}.signals()).notAMember(vault);`)),
         line: 2,
       },
+      {
+        form: "a group method taken off a bound handle",
+        files: rulesTree(
+          handleBody(
+            `const opened = ${load};\nconst get = opened.signals;\nconst rules = await get();\nrules.writeSignal(vault);`,
+          ),
+        ),
+        line: 3,
+      },
+      {
+        form: "a bound handle destructured",
+        files: rulesTree(
+          handleBody(
+            `const opened = ${load};\nconst { signals } = opened;\nconst rules = await signals();\nrules.writeSignal(vault);`,
+          ),
+        ),
+        line: 3,
+      },
+      {
+        form: "a bound group destructured into a rest element",
+        files: rulesTree(
+          handleBody(
+            `const rules = ${load}.signals();\nconst { ...copy } = rules;\ncopy.writeSignal(vault);`,
+          ),
+        ),
+        line: 3,
+      },
+      {
+        form: "a bound group chosen by a ternary",
+        files: rulesTree(
+          handleBody(
+            `const rules = ${load}.signals();\nconst ops = vault === "" ? rules : null;\nops?.writeSignal(vault);`,
+          ),
+        ),
+        line: 3,
+      },
+      {
+        form: "a member of a bound group read on another line",
+        files: rulesTree(
+          handleBody(`const rules = ${load}.signals();\nrules\n  .writeSignal(vault);`),
+        ),
+        line: 3,
+      },
     ];
     for (const { form, files, line } of refused) {
       let message = "no refusal";

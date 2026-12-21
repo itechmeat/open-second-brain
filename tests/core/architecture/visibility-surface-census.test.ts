@@ -1111,6 +1111,31 @@ const RULES_HANDLE_REFUSALS: ReadonlyArray<{
     body: `const door = await import(vault);\nconst rules = await door.openRules().signals();\nreturn rules.x;`,
     line: 3,
   },
+  {
+    form: "a group method taken off a bound handle",
+    body: `const handle = ${RULES_LOAD};\nconst get = handle.signals;\nconst rules = await get();\nreturn rules.x;`,
+    line: 3,
+  },
+  {
+    form: "a bound handle destructured",
+    body: `const handle = ${RULES_LOAD};\nconst { signals } = handle;\nconst rules = await signals();\nreturn rules.x;`,
+    line: 3,
+  },
+  {
+    form: "a bound group destructured into a rest element",
+    body: `const rules = ${RULES_LOAD}.signals();\nconst { ...copy } = rules;\nreturn copy.x;`,
+    line: 3,
+  },
+  {
+    form: "a bound group chosen by a ternary",
+    body: `const rules = ${RULES_LOAD}.signals();\nconst ops = vault === "" ? rules : null;\nreturn ops?.x;`,
+    line: 3,
+  },
+  {
+    form: "a member of a bound group read on another line",
+    body: `const rules = ${RULES_LOAD}.signals();\nreturn rules\n  .x(vault)\n  .filter(Boolean);`,
+    line: 3,
+  },
 ];
 
 describe("the census can fail", () => {

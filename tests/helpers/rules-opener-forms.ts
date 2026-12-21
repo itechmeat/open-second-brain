@@ -26,9 +26,13 @@
  * form that is no type reference (`(await import("<door>"))["openRules"]`
  * hides the name behind a computed key), and a name bound by a followed
  * form and read as a whole
- * value: passed to a call, assigned, returned, read by a computed member.
- * A member read as `name.<member>`, a destructuring of a bound group
- * (`const { writeSignal } = rules`) and a member passed on
+ * value: passed to a call, assigned, returned, read by a computed member,
+ * a ternary's branch, a rest element of a destructuring. A handle is read
+ * only by a group method called on it (`handle.evidence` taken as a value,
+ * or destructured, is refused), and a member of a bound group is read on
+ * the line of the group's name (`rules\n  .writeSignal(...)` is refused).
+ * A member read as `name.<member>`, a destructuring of named members of a
+ * bound group (`const { writeSignal } = rules`) and a member passed on
  * (`helper(rules.writeSignal)`) are reads of one member, which both
  * censuses follow as they did.
  *
@@ -84,6 +88,10 @@ const BINDING_BEFORE = new RegExp(
 );
 /** The members of a promise, which a chain on a group load reads, not the group. */
 const PROMISE_MEMBERS: ReadonlySet<string> = new Set(["then", "catch", "finally"]);
+/** A member read on a bound group, written on the line of the group's name: `rules.writeSignal`. */
+const GROUP_MEMBER_READ = new RegExp(`^\\.${ID}`);
+/** A group method called on a bound handle: `handle.signals(`. */
+const HANDLE_GROUP_CALL = new RegExp(`^\\s*\\.\\s*${ID}\\s*\\(`);
 /** How far before an opener call its binding may start. */
 const BINDING_WINDOW = 400;
 
@@ -246,22 +254,26 @@ export function rulesOpenerForms(
     spans.push([Math.max(0, start - BINDING_WINDOW) + binding.index, afterGroup]);
   }
 
-  // A name bound by a followed form is read by member, never as a whole value.
+  // A name bound by a followed form is read by member, never as a whole value. A group's
+  // member is read on the line of its name, as both censuses read it; a handle is read
+  // only by calling a group method on it, never by taking the method as a value.
   const readers: ReadonlyArray<{
     readonly names: ReadonlySet<string>;
     readonly next: RegExp;
     readonly what: string;
+    readonly destructured: boolean;
   }> = [
-    { names: memberNamespaces, next: /^\s*\./, what: "a bound group" },
-    { names: handles, next: /^\s*\./, what: "a bound handle" },
-    { names: new Set(doorNames.keys()), next: /^\s*\./, what: "a bound door" },
+    { names: memberNamespaces, next: GROUP_MEMBER_READ, what: "a bound group", destructured: true },
+    { names: handles, next: HANDLE_GROUP_CALL, what: "a bound handle", destructured: false },
+    { names: new Set(doorNames.keys()), next: /^\s*\./, what: "a bound door", destructured: false },
     {
       names: new Set([...aliases].filter((a) => a !== "openRules")),
       next: /^\s*\(/,
       what: "a bound opener",
+      destructured: false,
     },
   ];
-  for (const { names, next, what } of readers) {
+  for (const { names, next, what, destructured } of readers) {
     for (const name of names) {
       for (const m of code.matchAll(
         new RegExp(`${WHOLE}${escapeRegex(name)}(?![A-Za-z0-9_$])`, "g"),
@@ -270,8 +282,15 @@ export function rulesOpenerForms(
         const after = code.slice(m.index + m[0].length);
         const before = code.slice(0, m.index);
         if (next.test(after)) continue;
-        // An object key, a parameter or a type annotation (`rules: ...`), or the right side of a destructuring.
-        if (/^\s*:/.test(after) || new RegExp(`\\}\\s*${TYPE}=\\s*$`).test(before)) continue;
+        if (/^\s+\./.test(after)) {
+          refuse(m.index, `a member of ${what} (\`${name}\`) is read on another line`);
+          continue;
+        }
+        // An object key, a parameter or a type annotation (`rules: ...`), never a ternary's branch.
+        if (/^\s*:/.test(after) && !/\?\s*$/.test(before)) continue;
+        // The right side of a destructuring of named members of a bound group, no rest element.
+        const pattern = new RegExp(`\\{([^{}]*)\\}\\s*${TYPE}=\\s*$`).exec(before);
+        if (destructured && pattern !== null && !pattern[1]!.includes("...")) continue;
         refuse(m.index, `${what} (\`${name}\`) is read as a whole value`);
       }
     }
