@@ -109,17 +109,19 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
       resolveConfiguredSecret,
     );
     const policy = await openRulePolicy();
-    const provider =
-      decisionModel !== null && rules.extractPrefilterActive(decisionModel)
-        ? (await import("../../../core/decision-model/index.ts")).makeDecisionProvider(
-            decisionModel,
-            process.env,
-            restrictToOwner,
-            resolveConfiguredSecret,
-            vault,
-          )
-        : null;
     if (rawPayload === null) {
+      // Only the plan consults the decision model, so only the plan builds
+      // its provider: a commit never resolves the model's key.
+      const provider =
+        decisionModel !== null && rules.extractPrefilterActive(decisionModel)
+          ? (await import("../../../core/decision-model/index.ts")).makeDecisionProvider(
+              decisionModel,
+              process.env,
+              restrictToOwner,
+              resolveConfiguredSecret,
+              vault,
+            )
+          : null;
       const plan = await rules.planExtractSignalsPrefiltered(
         vault,
         sessionRef,

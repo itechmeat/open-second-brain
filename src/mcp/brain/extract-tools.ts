@@ -64,20 +64,22 @@ async function toolBrainExtractSignals(
         decisionThresholdsPathFor(callerEnv(), defaultConfigPath()),
         resolveConfiguredSecret,
       );
-      const provider =
-        decisionModel !== null && rules.extractPrefilterActive(decisionModel)
-          ? (await import("../../core/decision-model/index.ts")).makeDecisionProvider(
-              decisionModel,
-              callerEnv(),
-              ctx.protectToOwner,
-              resolveConfiguredSecret,
-              ctx.vault,
-            )
-          : null;
       // Below local reach a store failure is named without its raised
       // message, which carries the absolute host path.
       const closeHostErrors = contextReach(ctx) !== TRANSPORT_REACH.local;
       if (args["items"] === undefined) {
+        // Only the plan consults the decision model, so only the plan builds
+        // its provider, under the owner protection the plan applies.
+        const provider =
+          decisionModel !== null && rules.extractPrefilterActive(decisionModel)
+            ? (await import("../../core/decision-model/index.ts")).makeDecisionProvider(
+                decisionModel,
+                callerEnv(),
+                restrictToOwner,
+                resolveConfiguredSecret,
+                ctx.vault,
+              )
+            : null;
         const plan = await rules.planExtractSignalsPrefiltered(
           ctx.vault,
           session,
