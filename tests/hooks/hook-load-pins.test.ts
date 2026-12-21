@@ -36,6 +36,15 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const CLI = join(import.meta.dir, "..", "..", "src", "cli", "main.ts");
 
+/** The longest the fixture's reindex may run: the trace helper's own child limit. */
+const REINDEX_TIMEOUT_MS = CLI_SPAWN_BUDGET_MS - 5_000;
+/**
+ * An indexed entry runs the reindex and then the trace, each up to its own
+ * child limit, so its test holds both and either child's named error
+ * precedes the test timeout.
+ */
+const INDEXED_TEST_TIMEOUT_MS = 2 * CLI_SPAWN_BUDGET_MS;
+
 interface HookPin {
   readonly name: string;
   readonly event: string;
@@ -170,9 +179,14 @@ function buildSearchIndex(f: Fixture): void {
       env: { ...hookEnv(f), PATH: process.env["PATH"] ?? "", TMPDIR: tmpdir() },
       stdout: "pipe",
       stderr: "pipe",
-      timeout: CLI_SPAWN_BUDGET_MS - 5_000,
+      timeout: REINDEX_TIMEOUT_MS,
     },
   );
+  if (result.exitCode === null) {
+    throw new Error(
+      `search reindex of the fixture did not finish within ${REINDEX_TIMEOUT_MS} ms: ${result.stderr.toString()}`,
+    );
+  }
   if (result.exitCode !== 0) {
     throw new Error(`search reindex of the fixture failed: ${result.stderr.toString()}`);
   }
@@ -195,30 +209,35 @@ function payloadFor(hook: HookPin, f: Fixture): string {
 describe("the load pins of the hook entries", () => {
   for (const hook of HOOKS) {
     const label = hook.route === undefined ? hook.name : `${hook.name} (${hook.route})`;
-    test(`${label} loads within its pinned figure`, () => {
-      const f = newFixture(hook);
-      const trace = traceHookEntry(
-        hook.name,
-        payloadFor(hook, f),
-        hookEnv(f),
-        f.root,
-        ROUTE_NOW_ISO,
-      );
-      expect(trace.exitCode).toBe(0);
-      // Nothing the run started outlives it: no process carrying the
-      // fixture's mark is alive (Linux lists them).
-      expect(markedProcesses(basename(f.root))).toEqual([]);
-      const files = trace.files;
-      console.log(`${label} loads ${files.length} src files`);
-      if (hook.reaches !== undefined) expect(files).toContain(hook.reaches);
-      if (hook.rendersMemory === true) {
-        expect(trace.stdout.trim()).not.toBe("");
-        const output = JSON.parse(trace.stdout) as HookOutput;
-        expect(output.hookSpecificOutput?.additionalContext ?? "").toContain(
-          RENDERED_MEMORY_MARKER,
+    const timeout = hook.indexed === true ? INDEXED_TEST_TIMEOUT_MS : CLI_SPAWN_BUDGET_MS;
+    test(
+      `${label} loads within its pinned figure`,
+      () => {
+        const f = newFixture(hook);
+        const trace = traceHookEntry(
+          hook.name,
+          payloadFor(hook, f),
+          hookEnv(f),
+          f.root,
+          ROUTE_NOW_ISO,
         );
-      }
-      expect(files.length).toBeLessThanOrEqual(hook.pin);
-    });
+        expect(trace.exitCode).toBe(0);
+        // Nothing the run started outlives it: no process carrying the
+        // fixture's mark is alive (Linux lists them).
+        expect(markedProcesses(basename(f.root))).toEqual([]);
+        const files = trace.files;
+        console.log(`${label} loads ${files.length} src files`);
+        if (hook.reaches !== undefined) expect(files).toContain(hook.reaches);
+        if (hook.rendersMemory === true) {
+          expect(trace.stdout.trim()).not.toBe("");
+          const output = JSON.parse(trace.stdout) as HookOutput;
+          expect(output.hookSpecificOutput?.additionalContext ?? "").toContain(
+            RENDERED_MEMORY_MARKER,
+          );
+        }
+        expect(files.length).toBeLessThanOrEqual(hook.pin);
+      },
+      timeout,
+    );
   }
 });
