@@ -79,6 +79,10 @@ import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
 /** Subsystem name the resolution sweeps report an unreadable path under. */
 export const ORPHAN_SESSION_SITE = "brain.doctor.orphanSession";
 
+/** What the resolution sweeps can no longer claim for a path they could not read. */
+export const ORPHAN_SESSION_CONSEQUENCE =
+  "session_ref values could not be resolved against it, so no orphan statement about them is trustworthy";
+
 /** The capture writer's stand-in identity for a payload that named no session. */
 const NO_SESSION_STAND_IN = "unknown";
 
@@ -168,8 +172,7 @@ export function collectKnownSessionIds(
   const uncertain: UncertainEntry[] = [];
   const swept: SweptPath = {
     site: ORPHAN_SESSION_SITE,
-    consequence:
-      "session_ref values could not be resolved against it, so no orphan statement about them is trustworthy",
+    consequence: ORPHAN_SESSION_CONSEQUENCE,
     uncertain,
   };
   // The stand-in is vocabulary, not a session: see the module docblock.

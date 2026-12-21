@@ -47,6 +47,7 @@ import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { routeSignalState } from "../../rules/signal-state.ts";
 import {
   collectKnownSessionIds,
+  ORPHAN_SESSION_CONSEQUENCE,
   ORPHAN_SESSION_SITE,
   scanOrphanedSessionRefs,
   signalFoldGap,
@@ -151,8 +152,7 @@ export function runOrphanRepair(vault: string, opts: OrphanRepairOptions): Orpha
   const logUncertain: UncertainEntry[] = [];
   const logSwept: SweptPath = {
     site: ORPHAN_SESSION_SITE,
-    consequence:
-      "session_ref values could not be resolved against it, so no orphan statement about them is trustworthy",
+    consequence: ORPHAN_SESSION_CONSEQUENCE,
     uncertain: logUncertain,
   };
   const logSnapshot = readLogEntries(vault, logSwept);
