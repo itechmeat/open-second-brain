@@ -845,7 +845,8 @@ function applyPendingSignal(
     if (existsSync(dest)) throw new PendingApplyConflictError(id, dest);
   }
   if (dryRun) return { id, path: dest, dryRun: true };
-  signalWrites(opts.policy).routeSignalState({
+  const policy = signalWrites(opts.policy);
+  policy.routeSignalState({
     vault,
     id,
     state: "approved",
@@ -971,7 +972,8 @@ export function rejectPendingLane(
     // A rejected signal is a `signal-state` record (task 2.10): the file
     // move on an unswitched machine plus the dual write, the record only
     // once switched.
-    signalWrites(opts.policy).routeSignalState({
+    const policy = signalWrites(opts.policy);
+    policy.routeSignalState({
       vault,
       id,
       state: "rejected",

@@ -118,8 +118,8 @@ function run(f: Fixture, args: ReadonlyArray<string>) {
   return traceCliRoute(args, envFor(f), f.root, ROUTE_NOW_ISO);
 }
 
-/** A session awaiting review, opened and submitted through the command line. */
-function parkedSession(f: Fixture): { readonly id: string; readonly body: string } {
+/** A session opened with review required, and the body file a test submits to it. */
+function openedSession(f: Fixture): { readonly id: string; readonly body: string } {
   const opened = run(f, [
     "brain",
     "session",
@@ -158,7 +158,7 @@ describe("the routes that load the operations of the notes files at their demand
 
   test("brain session submit loads within its pinned figure", () => {
     const f = newFixture();
-    const { id, body } = parkedSession(f);
+    const { id, body } = openedSession(f);
     const trace = run(f, ["brain", "session", "submit", id, "--file", body, "--json"]);
     expect(trace.exitCode).toBe(0);
     expect(JSON.parse(trace.stdout)).toMatchObject({ ok: true, status: "needs-review" });
@@ -168,7 +168,7 @@ describe("the routes that load the operations of the notes files at their demand
 
   test("brain session approve loads within its pinned figure", () => {
     const f = newFixture();
-    const { id, body } = parkedSession(f);
+    const { id, body } = openedSession(f);
     expect(run(f, ["brain", "session", "submit", id, "--file", body, "--json"]).exitCode).toBe(0);
     const trace = run(f, ["brain", "session", "approve", id, "--json"]);
     expect(trace.exitCode).toBe(0);
