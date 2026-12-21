@@ -20,17 +20,7 @@
  * blocks are preserved verbatim; media embeds are never rewritten.
  */
 
-export type WikiLinkFormat = "preserve" | "full" | "short";
-
-export const WIKI_LINK_FORMATS: ReadonlyArray<WikiLinkFormat> = Object.freeze([
-  "preserve",
-  "full",
-  "short",
-]);
-
-export function isWikiLinkFormat(value: string): value is WikiLinkFormat {
-  return (WIKI_LINK_FORMATS as ReadonlyArray<string>).includes(value);
-}
+import type { WikiLinkFormat } from "../../text/index.ts";
 
 /** Fenced blocks and inline code spans stay verbatim on the rewrite path:
  * the regions every link reader masks. */
@@ -59,17 +49,14 @@ function stripMd(path: string): string {
  */
 type SuffixIndex = ReadonlyMap<string, ReadonlyArray<string>>;
 
-/**
- * Built once per run and memoized on the `knownPaths` array identity:
- * `links normalize` walks the vault once and passes the same array to
- * every {@link normalizeWikilinks} call, so the index is built one time
- * and reused across all files instead of O(files × links) rebuilds.
- */
-const SUFFIX_INDEX_MEMO = new WeakMap<ReadonlyArray<string>, SuffixIndex>();
+/** A reused suffix index over one list of known pages. */
+export interface WikilinkIndex {
+  readonly bySuffix: SuffixIndex;
+}
 
-function suffixIndex(knownPaths: ReadonlyArray<string>): SuffixIndex {
-  const cached = SUFFIX_INDEX_MEMO.get(knownPaths);
-  if (cached) return cached;
+type WikilinkKnown = ReadonlyArray<string> | WikilinkIndex;
+
+function buildSuffixIndex(knownPaths: ReadonlyArray<string>): SuffixIndex {
   const bySuffix = new Map<string, string[]>();
   for (const raw of knownPaths) {
     const page = stripMd(raw);
@@ -83,8 +70,18 @@ function suffixIndex(knownPaths: ReadonlyArray<string>): SuffixIndex {
       else bySuffix.set(key, [page]);
     }
   }
-  SUFFIX_INDEX_MEMO.set(knownPaths, bySuffix);
-  return bySuffix;
+  const frozen = new Map<string, ReadonlyArray<string>>();
+  for (const [key, list] of bySuffix) frozen.set(key, Object.freeze([...list]));
+  return frozen;
+}
+
+/** Build one immutable suffix index for a known-page list. */
+export function buildWikilinkIndex(knownPaths: ReadonlyArray<string>): WikilinkIndex {
+  return Object.freeze({ bySuffix: buildSuffixIndex(knownPaths) });
+}
+
+function asWikilinkIndex(known: WikilinkKnown): WikilinkIndex {
+  return Array.isArray(known) ? buildWikilinkIndex(known) : (known as WikilinkIndex);
 }
 
 /**
@@ -93,15 +90,15 @@ function suffixIndex(knownPaths: ReadonlyArray<string>): SuffixIndex {
  * `alpha`; two pages ending in `beta` yield `deep/beta` /
  * `archive/beta`.
  */
-export function shortestUniqueSuffix(path: string, knownPaths: ReadonlyArray<string>): string {
-  const index = suffixIndex(knownPaths);
+export function shortestUniqueSuffix(path: string, known: WikilinkKnown): string {
+  const index = asWikilinkIndex(known);
   const segments = path.split("/");
   for (let take = 1; take <= segments.length; take += 1) {
     const suffix = segments.slice(segments.length - take).join("/");
     // `path`'s own bucket entry is always present; a clash is any OTHER
     // page sharing the suffix — identical to the old
     // `others.filter(p => p !== path).some(...)`.
-    const bucket = index.get(suffix);
+    const bucket = index.bySuffix.get(suffix);
     const clash = bucket !== undefined && bucket.some((p) => p !== path);
     if (!clash) return suffix;
   }
@@ -113,13 +110,10 @@ export function shortestUniqueSuffix(path: string, knownPaths: ReadonlyArray<str
  * path match or a `/`-aligned suffix match. Returns the full page
  * path, "ambiguous", or null when nothing matches.
  */
-function resolveTarget(
-  targetSide: string,
-  knownPaths: ReadonlyArray<string>,
-): string | "ambiguous" | null {
+function resolveTarget(targetSide: string, index: WikilinkIndex): string | "ambiguous" | null {
   const target = stripMd(targetSide.trim());
   if (target === "") return null;
-  const matches = suffixIndex(knownPaths).get(target);
+  const matches = index.bySuffix.get(target);
   if (matches === undefined) return null;
   if (matches.length === 1) return matches[0]!;
   if (matches.length > 1) return "ambiguous";
@@ -132,11 +126,7 @@ interface BodyRewrite {
   readonly ambiguous: string | null;
 }
 
-function rewriteBody(
-  body: string,
-  mode: WikiLinkFormat,
-  knownPaths: ReadonlyArray<string>,
-): BodyRewrite {
+function rewriteBody(body: string, mode: WikiLinkFormat, index: WikilinkIndex): BodyRewrite {
   if (mode === "preserve") return { body, changed: false, ambiguous: null };
 
   // Split decorations off verbatim: pipe binds tighter than hash in
@@ -148,12 +138,12 @@ function rewriteBody(
   const anchorPart = hashIdx >= 0 ? beforeAlias.slice(hashIdx) : "";
   const targetSide = hashIdx >= 0 ? beforeAlias.slice(0, hashIdx) : beforeAlias;
 
-  const resolved = resolveTarget(targetSide, knownPaths);
+  const resolved = resolveTarget(targetSide, index);
   if (resolved === null) return { body, changed: false, ambiguous: null };
   if (resolved === "ambiguous") {
     return { body, changed: false, ambiguous: targetSide.trim() };
   }
-  const formatted = mode === "full" ? resolved : shortestUniqueSuffix(resolved, knownPaths);
+  const formatted = mode === "full" ? resolved : shortestUniqueSuffix(resolved, index);
   if (formatted === targetSide.trim()) return { body, changed: false, ambiguous: null };
   return { body: `${formatted}${anchorPart}${aliasPart}`, changed: true, ambiguous: null };
 }
@@ -162,9 +152,10 @@ function rewriteBody(
 export function formatWikilinkBody(
   body: string,
   mode: WikiLinkFormat,
-  knownPaths: ReadonlyArray<string>,
+  known: WikilinkKnown,
 ): string {
-  return rewriteBody(body, mode, knownPaths).body;
+  if (mode === "preserve") return body;
+  return rewriteBody(body, mode, asWikilinkIndex(known)).body;
 }
 
 /**
@@ -175,11 +166,12 @@ export function formatWikilinkBody(
 export function normalizeWikilinks(
   content: string,
   mode: WikiLinkFormat,
-  knownPaths: ReadonlyArray<string>,
+  known: WikilinkKnown,
 ): NormalizeResult {
   if (mode === "preserve") {
     return Object.freeze({ content, changed: 0, ambiguous: Object.freeze([]) });
   }
+  const index = asWikilinkIndex(known);
   let changed = 0;
   const ambiguous = new Set<string>();
 
@@ -187,7 +179,7 @@ export function normalizeWikilinks(
     segment.replace(RICH_WIKILINK_RE, (match: string, body: string, offset: number) => {
       // Media embeds (`![[...]]`) are renders, not references.
       if (offset > 0 && segment[offset - 1] === "!") return match;
-      const rewrite = rewriteBody(body, mode, knownPaths);
+      const rewrite = rewriteBody(body, mode, index);
       if (rewrite.ambiguous !== null) ambiguous.add(rewrite.ambiguous);
       if (!rewrite.changed) return match;
       changed += 1;

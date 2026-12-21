@@ -20,7 +20,7 @@ import { memoryFromStore, storePageInPreferenceFolders } from "../../rules/memor
 import { parseFrontmatter } from "../../vault.ts";
 import { buildBacklinkIndex, type BacklinkRef } from "./backlinks.ts";
 import { brainDirs } from "../paths.ts";
-import { isoSecond } from "../time.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 import { normaliseWikilinkTarget } from "../wikilink.ts";
 import { findUnlinkedMentions, type MentionRef } from "./unlinked-mentions.ts";
 import { requireVaultAdapter, WIKILINK_AUDIT } from "../../vault-adapter/index.ts";
@@ -46,6 +46,8 @@ export interface ConceptClusterEnvelope {
 }
 
 export interface BuildConceptClusterOptions {
+  /** Observation instant in Unix milliseconds. */
+  readonly nowMs: number;
   /** When true, populate `unlinkedMentions[]`. Default `false`. */
   readonly includeUnlinked?: boolean;
   /** Cap on unlinked-mention rows when included. Default `100`. */
@@ -78,7 +80,7 @@ export interface BuildConceptClusterOptions {
 export function buildConceptCluster(
   vaultOrNull: string | null,
   targetId: string,
-  opts: BuildConceptClusterOptions = {},
+  opts: BuildConceptClusterOptions,
 ): ConceptClusterEnvelope {
   const vault = requireVaultAdapter(vaultOrNull, WIKILINK_AUDIT.conceptCluster);
   const normalised = normaliseWikilinkTarget(targetId);
@@ -119,7 +121,7 @@ export function buildConceptCluster(
     targetTitle,
     linkers: Object.freeze(linkers) as ReadonlyArray<ConceptLinker>,
     unlinkedMentions,
-    generatedAt: isoSecond(),
+    generatedAt: isoSecondAt({ nowMs: opts.nowMs }),
   });
 }
 

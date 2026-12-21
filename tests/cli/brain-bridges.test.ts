@@ -6,7 +6,7 @@
  */
 
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -102,6 +102,50 @@ test("accept writes related into the source and is idempotent", async () => {
   expect(JSON.parse(again.stdout)).toMatchObject({ changed: false });
 });
 
+test("accept resolves a vault given relative to the working directory", async () => {
+  const r = await runCli(
+    ["brain", "bridges", "accept", "a-note.md", "b-note.md", "--vault", "vault", "--json"],
+    { cwd: tmp },
+  );
+  expect(r.stderr).toBe("");
+  expect(r.returncode).toBe(0);
+  expect(JSON.parse(r.stdout)).toMatchObject({ changed: true, related: ["[[b-note]]"] });
+  expect(readFileSync(join(vault, "a-note.md"), "utf-8")).toContain("[[b-note]]");
+});
+
+test("accept refuses a link the schema pack forbids with exit 1 and writes nothing", async () => {
+  writeFileSync(
+    join(vault, "Brain", "_brain.yaml"),
+    [
+      "schema_version: 1",
+      "schema:",
+      "  page_types: [paper, person]",
+      "  link_types:",
+      "    - related",
+      "  link_constraints:",
+      "    - related=paper->paper",
+    ].join("\n") + "\n",
+  );
+  const sourceText = "---\ntype: paper\n---\n\n# Paper\n\nBody.\n";
+  writeFileSync(join(vault, "paper.md"), sourceText);
+  writeFileSync(join(vault, "person.md"), "---\ntype: person\n---\n\n# Person\n\nBody.\n");
+  const r = await runCli([
+    "brain",
+    "bridges",
+    "accept",
+    "paper.md",
+    "person.md",
+    "--vault",
+    vault,
+    "--json",
+  ]);
+  expect(r.returncode).toBe(1);
+  expect(`${r.stdout}${r.stderr}`).toContain(
+    "link constraint violation: related paper->person is not allowed",
+  );
+  expect(readFileSync(join(vault, "paper.md"), "utf8")).toBe(sourceText);
+});
+
 test("dismiss persists and reports repeats", async () => {
   const first = await runCli([
     "brain",
@@ -126,6 +170,24 @@ test("dismiss persists and reports repeats", async () => {
   ]);
   expect(JSON.parse(again.stdout)).toMatchObject({ added: false });
 });
+
+test.skipIf(process.platform !== "win32")(
+  "accept refuses a drive-relative path with exit 1",
+  async () => {
+    const r = await runCli([
+      "brain",
+      "bridges",
+      "accept",
+      "C:note.md",
+      "b-note.md",
+      "--vault",
+      vault,
+      "--json",
+    ]);
+    expect(r.returncode).toBe(1);
+    expect(`${r.stdout}${r.stderr}`).toContain("drive-relative note path");
+  },
+);
 
 test("usage errors exit 2", async () => {
   const r = await runCli(["brain", "bridges", "accept", "only-one.md", "--vault", vault]);

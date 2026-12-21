@@ -242,6 +242,7 @@ async function toolBrainConceptSynthesis(
   // the title and an empty cluster. A private log event links nothing.
   const refs = requestRefView(ctx);
   const cluster = buildConceptCluster(ctx.vault, targetId, {
+    nowMs: Date.now(),
     includeUnlinked,
     ownerScope: gatedOwnerScopeView(
       ctx.vault,

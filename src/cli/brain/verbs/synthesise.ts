@@ -23,6 +23,7 @@ export async function cmdBrainSynthesise(argv: string[]): Promise<number> {
   const target = normaliseWikilinkTarget(id);
 
   const cluster = buildConceptCluster(vault, target, {
+    nowMs: Date.now(),
     includeUnlinked: flags["include-unlinked"] === true,
   });
 

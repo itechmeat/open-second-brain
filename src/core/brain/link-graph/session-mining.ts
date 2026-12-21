@@ -14,8 +14,8 @@
  *                         raw turn text (pinned equivalent in
  *                         session-mining.test.ts);
  *   - `path`            - separator-plus-extension shapes, in BOTH slash
- *                         directions, relativized against the home
- *                         directory before the key is minted (never a
+ *                         directions, relativized against the supplied
+ *                         home directory before the key is minted (never a
  *                         host absolute path - the design's rule, which
  *                         also keeps host usernames out of the ledger,
  *                         the hallways artifact and promoted pages);
@@ -46,20 +46,19 @@
  *
  * The ledger write is one `session_entity_mention` continuity record per
  * (family, key, sessionRef), deduped within an import run through the
- * caller-owned `seen` set - SEEDED from the mention rows already on disk
- * on the run's first turn, so a re-imported transcript folds to dedupe
+ * dedupe set of the run's handle ({@link openSessionMining}) - SEEDED from
+ * the mention rows already on disk on the run's first turn, so a
+ * re-imported transcript folds to dedupe
  * counters instead of appending duplicate rows. Rows are append-only; the
  * hallways pass folds duplicates out at the same granularity, so a
  * re-imported transcript folds to the same mention set either way - the
  * seed keeps the ledger itself from growing on every re-import.
  */
 
-import { homedir } from "node:os";
-
 import { privateRegionTexts, redactRawOutput, redactSpecifierCredentials } from "../../redactor.ts";
 import { appendContinuityRecord, listContinuityRecords } from "../../audit/continuity/store.ts";
 import type { ContinuityRecordKind } from "../../audit/continuity/types.ts";
-import { isoSecond } from "../time.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 
 /** The precision detector families, in scan order. */
 export const SESSION_MINING_FAMILIES = Object.freeze([
@@ -103,36 +102,9 @@ export const MAX_MINING_SCAN_CHARS = 4000;
  * counts each in `capOverflow` (counted, never silent), while
  * already-seen keys keep deduping as usual. The count is per
  * (family, key) within one sessionRef, tracked across the importing
- * run's turns through the caller-owned dedupe set.
+ * run's turns through the run's dedupe set.
  */
 export const MAX_MINED_KEYS_PER_SESSION = 512;
-
-/**
- * Per-session distinct-key counts for caller-owned dedupe sets, keyed by
- * the set itself (one importing run owns one set; a new run brings a
- * fresh one, so nothing leaks across runs). A count is seeded by one
- * scan of the set and then maintained by THIS module's writes - a caller
- * that mutated the set behind the module's back would read a stale
- * count, and nothing in the tree does.
- */
-const sessionKeyBudgets = new WeakMap<Set<string>, Map<string, number>>();
-
-/** The budget map for one dedupe set, created on first use. */
-function sessionBudgets(seen: Set<string>): Map<string, number> {
-  let budgets = sessionKeyBudgets.get(seen);
-  if (budgets === undefined) {
-    budgets = new Map();
-    sessionKeyBudgets.set(seen, budgets);
-  }
-  return budgets;
-}
-
-/**
- * Run-scoped seed marker: a dedupe set that has already read the ledger
- * once never reads it again, so the seeding cost is one fold per
- * importing run, not per session or per turn.
- */
-const seededRuns = new WeakSet<Set<string>>();
 
 /**
  * Seed a fresh run's dedupe set from the mention rows already on disk.
@@ -140,7 +112,7 @@ const seededRuns = new WeakSet<Set<string>>();
  * re-imported transcript appended its full mention set again - up to the
  * per-session cap of duplicate rows each time, growing the ledger without
  * limit under repeated directory imports. The seed restores the
- * caller-owned set to the state the first run left it in: one id per
+ * run's set to the state the first run left it in: one id per
  * (family, key, sessionRef), and per-session budgets that count the rows
  * already written. Seeding is fail-open: a broken read leaves the run
  * acting like the first, and the appends surface their own failures
@@ -251,13 +223,12 @@ const HOST_HOME_RE = /^(?:\/(?:home|Users)\/[^/\\]+|[A-Za-z]:\\Users\\[^\\]+)(?=
  * Replace a candidate path's host home prefix with `~` before the key is
  * minted: the design forbids host absolute paths in mined keys, and a
  * username inside one would reach `hallways.md` and promoted pages.
- * The caller's actual home directory counts first (it covers /root, /Users
+ * The supplied home directory counts first (it covers /root, /Users
  * under a matching env and every custom HOME); the textual conventions
  * above catch a home spelled for another user or another machine. A path
  * under no home - a project-relative one, or /usr/... - keeps its form.
  */
-function homeRelativizedPath(candidate: string): string {
-  const home = homedir();
+function homeRelativizedPath(candidate: string, home: string): string {
   if (home.length > 1) {
     for (const sep of ["/", "\\"]) {
       const prefix = `${home}${sep}`;
@@ -363,8 +334,8 @@ function overlaps(span: Span, ranges: ReadonlyArray<Span>): boolean {
  * Mine one admitted turn's raw text. Deterministic: same text, same
  * mentions in the same order. Deduped within the turn at (family, key).
  */
-export function mineTurnEntities(text: string): ReadonlyArray<MinedMention> {
-  return scanTurn(text).mentions;
+export function mineTurnEntities(text: string, home: string): ReadonlyArray<MinedMention> {
+  return scanTurn(text, home).mentions;
 }
 
 interface TurnScan {
@@ -373,7 +344,7 @@ interface TurnScan {
   readonly secretRefused: number;
 }
 
-function scanTurn(text: string): TurnScan {
+function scanTurn(text: string, home: string): TurnScan {
   if (!text || text.trim().length === 0) return { mentions: [], secretRefused: 0 };
   const lines = text
     .split(/\r?\n/)
@@ -482,7 +453,7 @@ function scanTurn(text: string): TurnScan {
     const pathCandidate = run.replace(/\.+$/u, "");
     const tail = pathCandidate.split(/[\\/]/u).pop() ?? "";
     if (/[\\/]/u.test(pathCandidate) && /\.[A-Za-z0-9]{1,12}$/u.test(tail)) {
-      push("path", homeRelativizedPath(pathCandidate));
+      push("path", homeRelativizedPath(pathCandidate, home));
       continue;
     }
     // A qualified identifier: two or more segments joined by dots or a
@@ -512,7 +483,6 @@ function hasInternalUppercase(segment: string): boolean {
 // ----- Ledger write ----------------------------------------------------------
 
 export interface MineTurnInput {
-  readonly vault: string;
   /** Raw admitted turn text, BEFORE payload externalization. */
   readonly text: string;
   /** Portable session identity (transcript basename), never a host path. */
@@ -523,12 +493,6 @@ export interface MineTurnInput {
   readonly now: Date;
   /** Forecast only: nothing is written, counts land in `withheld`. */
   readonly dryRun?: boolean;
-  /**
-   * The importing run's dedupe set of {@link miningDedupeId} strings -
-   * owned by the caller across turns and files, so one session folds to
-   * one record per (family, key).
-   */
-  readonly seen: Set<string>;
 }
 
 export interface MinedTurnOutcome {
@@ -572,33 +536,99 @@ const EMPTY_OUTCOME: MinedTurnOutcome = Object.freeze({
   capOverflow: 0,
 });
 
+/** What opens one importing run's miner: the vault it writes and the home it abbreviates. */
+export interface SessionMiningOpenOptions {
+  readonly vault: string;
+  /** The host home directory, read once by the run's host. */
+  readonly home: string;
+}
+
 /**
- * Mine one turn and fold its mentions into the continuity ledger. A turn
- * whose text carries a `<private>` region is withheld WHOLE - a mention
- * is provenance, and provenance minted from private text must not exist.
+ * One importing run's miner. It owns the run's dedupe set of
+ * {@link miningDedupeId} strings, the per-session key budgets and the
+ * ledger seed, so one session folds to one record per (family, key)
+ * across turns and files, and nothing leaks into another run.
  */
-export function mineAndRecordTurn(vault: string, input: MineTurnInput): MinedTurnOutcome {
-  if (privateRegionTexts(input.text).length > 0) {
-    return Object.freeze({ ...EMPTY_OUTCOME, privateWithheld: 1 });
+export interface SessionMiningRun {
+  /**
+   * Mine one turn and fold its mentions into the continuity ledger. A
+   * turn whose text carries a `<private>` region is withheld WHOLE - a
+   * mention is provenance, and provenance minted from private text must
+   * not exist. Throws once the run is closed.
+   */
+  mineAndRecordTurn(input: MineTurnInput): MinedTurnOutcome;
+  /** End the run and drop its state; a repeated close does nothing. */
+  close(): void;
+}
+
+/** The refusal of a miner opened without a home directory. */
+const SESSION_MINING_HOME_MISSING = "session mining: a home directory is required";
+
+/** The refusal of a turn handed to a closed miner. */
+const SESSION_MINING_CLOSED = "session mining: the run is closed";
+
+/**
+ * Open one importing run's miner. A missing home refuses here, before
+ * the run's first append.
+ */
+export function openSessionMining(opts: SessionMiningOpenOptions): SessionMiningRun {
+  const { vault, home } = opts;
+  if (typeof home !== "string" || home.length === 0) {
+    throw new TypeError(SESSION_MINING_HOME_MISSING);
   }
+  const seen = new Set<string>();
+  /**
+   * Per-session distinct-key counts. A count is seeded by one scan of the
+   * set and then maintained by this run's writes.
+   */
+  const budgets = new Map<string, number>();
+  /**
+   * Seed marker: the run reads the ledger once, so the seeding cost is
+   * one fold per importing run, not per session or per turn.
+   */
+  let seeded = false;
+  let closed = false;
+  return Object.freeze({
+    mineAndRecordTurn(input: MineTurnInput): MinedTurnOutcome {
+      if (closed) throw new Error(SESSION_MINING_CLOSED);
+      if (privateRegionTexts(input.text).length > 0) {
+        return Object.freeze({ ...EMPTY_OUTCOME, privateWithheld: 1 });
+      }
+      if (!seeded) {
+        seeded = true;
+        seedSeenFromLedger(vault, seen, budgets);
+      }
+      return recordTurn(vault, home, input, seen, budgets);
+    },
+    close(): void {
+      if (closed) return;
+      closed = true;
+      seen.clear();
+      budgets.clear();
+    },
+  });
+}
+
+function recordTurn(
+  vault: string,
+  home: string,
+  input: MineTurnInput,
+  seen: Set<string>,
+  budgets: Map<string, number>,
+): MinedTurnOutcome {
   let extracted = 0;
   let deduped = 0;
   let withheld = 0;
   let ledgerFailed = 0;
   let capOverflow = 0;
-  const budgets = sessionBudgets(input.seen);
-  if (!seededRuns.has(input.seen)) {
-    seededRuns.add(input.seen);
-    seedSeenFromLedger(input.vault, input.seen, budgets);
-  }
   const cached = budgets.get(input.sessionRef);
-  let budget = cached ?? countSeenKeysForSession(input.seen, input.sessionRef);
+  let budget = cached ?? countSeenKeysForSession(seen, input.sessionRef);
   budgets.set(input.sessionRef, budget);
-  const scan = scanTurn(input.text);
+  const scan = scanTurn(input.text, home);
   const secretRefused = scan.secretRefused;
   for (const mention of scan.mentions) {
     const id = miningDedupeId(mention.family, mention.key, input.sessionRef);
-    if (input.seen.has(id)) {
+    if (seen.has(id)) {
       deduped++;
       continue;
     }
@@ -609,7 +639,7 @@ export function mineAndRecordTurn(vault: string, input: MineTurnInput): MinedTur
       continue;
     }
     if (input.dryRun === true) {
-      input.seen.add(id);
+      seen.add(id);
       budget++;
       budgets.set(input.sessionRef, budget);
       withheld++;
@@ -636,7 +666,7 @@ export function mineAndRecordTurn(vault: string, input: MineTurnInput): MinedTur
       ledgerFailed++;
       continue;
     }
-    input.seen.add(id);
+    seen.add(id);
     budget++;
     budgets.set(input.sessionRef, budget);
     extracted++;
@@ -660,7 +690,7 @@ export function mineAndRecordTurn(vault: string, input: MineTurnInput): MinedTur
 function mentionTimestamp(turnTimestamp: string | undefined, now: Date): string {
   if (turnTimestamp) {
     const ms = Date.parse(turnTimestamp);
-    if (Number.isFinite(ms) && ms > 0 && ms <= now.getTime()) return isoSecond(new Date(ms));
+    if (Number.isFinite(ms) && ms > 0 && ms <= now.getTime()) return isoSecondAt({ nowMs: ms });
   }
-  return isoSecond(now);
+  return isoSecondAt({ nowMs: now.getTime() });
 }

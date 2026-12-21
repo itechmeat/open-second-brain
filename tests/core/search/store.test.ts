@@ -129,6 +129,54 @@ test("open in read mode succeeds after writer creates the file", async () => {
   await r.close();
 });
 
+test("slot values close in insertion order before the database, once, and refuse after close", async () => {
+  const store = await Store.open(makeConfig(), { mode: "write", loadVec: false });
+  const closed: string[] = [];
+  const slotOf = (name: string) => ({
+    close() {
+      // The database is still open while each slot value closes.
+      closed.push(`${name}:${store.schemaVersion()}`);
+    },
+  });
+  const first = Symbol("first");
+  const second = Symbol("second");
+  let created = 0;
+  const a = store.slot(first, () => {
+    created += 1;
+    return slotOf("first");
+  });
+  expect(store.slot(first, () => slotOf("other"))).toBe(a);
+  store.slot(second, () => slotOf("second"));
+  expect(created).toBe(1);
+  await store.close();
+  expect(closed).toEqual([`first:${LATEST_SCHEMA_VERSION}`, `second:${LATEST_SCHEMA_VERSION}`]);
+  await store.close();
+  expect(closed).toHaveLength(2);
+  expect(() => store.slot(first, () => slotOf("late"))).toThrow("store is closed");
+});
+
+test("a slot value that fails to close still lets the other values and the database close", async () => {
+  const config = makeConfig();
+  const store = await Store.open(config, { mode: "write", loadVec: false });
+  const closed: string[] = [];
+  store.slot(Symbol("failing"), () => ({
+    close() {
+      throw new Error("slot close failed");
+    },
+  }));
+  store.slot(Symbol("later"), () => ({
+    close() {
+      closed.push("later");
+    },
+  }));
+  await expect(store.close()).rejects.toThrow("slot close failed");
+  expect(closed).toEqual(["later"]);
+  // The database closed: the writer lock is free for the next writer.
+  const next = await Store.open(config, { mode: "write", loadVec: false });
+  expect(next.schemaVersion()).toBe(LATEST_SCHEMA_VERSION);
+  await next.close();
+});
+
 test("upsertDocument is unique on path; second call updates same id", async () => {
   const store = await Store.open(makeConfig(), { mode: "write", loadVec: false });
   const id1 = store.upsertDocument({

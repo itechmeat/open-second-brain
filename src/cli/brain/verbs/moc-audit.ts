@@ -20,12 +20,26 @@ export async function cmdBrainMocAudit(argv: string[]): Promise<number> {
   if (!id) return fail("brain moc-audit requires a hub note id");
   const hub = normaliseWikilinkTarget(id);
 
+  const { openPolicy } = await import("../../../core/brain/policy/index.ts");
+  const policy = openPolicy({ vault: null, configPath: "unused" });
   let report;
   try {
-    report = auditMoc(vault, hub, { configPath: config });
+    const { loadBrainConfig, resolveLinkGraph, BRAIN_LINK_GRAPH_DEFAULTS, DEFAULT_BRAIN_CONFIG } =
+      await policy.settings();
+    report = auditMoc(vault, hub, {
+      configPath: config,
+      settings: {
+        loadBrainConfig,
+        resolveLinkGraph,
+        BRAIN_LINK_GRAPH_DEFAULTS,
+        DEFAULT_BRAIN_CONFIG,
+      },
+    });
   } catch (err) {
     if (err instanceof MocAuditError) return fail(`brain moc-audit: ${err.message}`);
     throw err;
+  } finally {
+    policy.close();
   }
 
   if (flags["json"]) {

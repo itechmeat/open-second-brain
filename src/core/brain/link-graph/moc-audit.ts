@@ -30,11 +30,7 @@ import { matchFrontmatterBlock } from "../../vault.ts";
 import { buildBacklinkIndex } from "./backlinks.ts";
 import { ownerScopeView } from "../owner-scope-view.ts";
 import { brainDirs, vaultRelative } from "../paths.ts";
-import {
-  BRAIN_LINK_GRAPH_DEFAULTS,
-  loadBrainConfig,
-  resolveLinkGraph,
-} from "../policy/config-exports.ts";
+import type { PolicyHandle } from "../policy/index.ts";
 import { normaliseWikilinkTarget } from "../wikilink.ts";
 import { extractWikilinkRichBodies, parseWikilinkRich } from "./parse-wikilink.ts";
 import { requireVaultAdapter, WIKILINK_AUDIT } from "../../vault-adapter/index.ts";
@@ -74,12 +70,55 @@ export interface MocAuditReport {
   };
 }
 
+/**
+ * The settings members the hub thresholds read, taken by the caller from
+ * one policy handle: the read stays lazy and keeps its fallback to the
+ * shipped defaults whenever the configuration read fails. A closed handle
+ * or a port that lacks a member is a fault of the caller, refused before
+ * the read and never answered with the defaults.
+ */
+export type LinkGraphSettingsPort = Pick<
+  Awaited<ReturnType<PolicyHandle["settings"]>>,
+  "loadBrainConfig" | "resolveLinkGraph" | "BRAIN_LINK_GRAPH_DEFAULTS" | "DEFAULT_BRAIN_CONFIG"
+>;
+
+/** The members of {@link LinkGraphSettingsPort} a threshold read calls. */
+const SETTINGS_OPERATIONS = ["loadBrainConfig", "resolveLinkGraph"] as const;
+
+/** The members of {@link LinkGraphSettingsPort} a threshold read takes as values. */
+const SETTINGS_VALUES = ["BRAIN_LINK_GRAPH_DEFAULTS", "DEFAULT_BRAIN_CONFIG"] as const;
+
+/**
+ * Refuse a settings port that lacks a member or whose policy handle is
+ * closed, before the configuration is read. The open check calls the
+ * handle's guarded `resolveLinkGraph` on the shipped settings, a pure
+ * call that a closed handle refuses with its own error.
+ */
+function assertSettingsPortOpen(settings: LinkGraphSettingsPort): void {
+  if (settings === null || typeof settings !== "object") {
+    throw new TypeError("the hub thresholds require the settings members from their caller");
+  }
+  for (const name of SETTINGS_OPERATIONS) {
+    if (typeof settings[name] !== "function") {
+      throw new TypeError(`the hub thresholds require ${name} from their caller`);
+    }
+  }
+  for (const name of SETTINGS_VALUES) {
+    if (settings[name] === null || typeof settings[name] !== "object") {
+      throw new TypeError(`the hub thresholds require ${name} from their caller`);
+    }
+  }
+  settings.resolveLinkGraph(settings.DEFAULT_BRAIN_CONFIG);
+}
+
 export interface AuditMocOptions {
   /** The machine config path host or entry code resolved. */
   readonly configPath: string /** When set, skip the `link_graph` config lookup and use this. */;
   readonly minOutboundLinks?: number;
   /** When set, skip the `link_graph` config lookup and use this. */
   readonly minLinkRatio?: number;
+  /** The settings members the `link_graph` config lookup reads. */
+  readonly settings: LinkGraphSettingsPort;
   /**
    * Owner scope the cluster is filtered against
    * (a-label-is-not-a-boundary, U3). Absent / `null` filters nothing.
@@ -187,19 +226,27 @@ export function isHubBody(
 /**
  * The hub thresholds this vault's `link_graph` config resolves to, falling
  * back to the shipped defaults when the config cannot be read - the same
- * resolution `auditMoc` performs for its own audit.
+ * resolution `auditMoc` performs for its own audit. Every failure of the
+ * configuration read falls back; a closed handle or a port that lacks a
+ * member throws before the read.
  */
-export function resolveHubThresholds(vault: string, configPath: string): HubBodyThresholds {
+export function resolveHubThresholds(
+  vault: string,
+  configPath: string,
+  settings: LinkGraphSettingsPort,
+): HubBodyThresholds {
+  assertSettingsPortOpen(settings);
   let cfg;
   try {
-    cfg = loadBrainConfig(vault, configPath);
+    cfg = settings.loadBrainConfig(vault, configPath);
   } catch {
     cfg = null;
   }
-  const lg = cfg ? resolveLinkGraph(cfg) : null;
+  const lg = cfg ? settings.resolveLinkGraph(cfg) : null;
+  const defaults = settings.BRAIN_LINK_GRAPH_DEFAULTS;
   return {
-    minOutbound: lg ? lg.moc_min_outbound_links : BRAIN_LINK_GRAPH_DEFAULTS.moc_min_outbound_links,
-    minRatio: lg ? lg.moc_min_link_ratio : BRAIN_LINK_GRAPH_DEFAULTS.moc_min_link_ratio,
+    minOutbound: lg ? lg.moc_min_outbound_links : defaults.moc_min_outbound_links,
+    minRatio: lg ? lg.moc_min_link_ratio : defaults.moc_min_link_ratio,
   };
 }
 
@@ -372,7 +419,7 @@ function resolveThresholds(
       minRatio: opts.minLinkRatio,
     };
   }
-  const resolved = resolveHubThresholds(vault, configPath);
+  const resolved = resolveHubThresholds(vault, configPath, opts.settings);
   return {
     minOutbound: opts.minOutboundLinks ?? resolved.minOutbound,
     minRatio: opts.minLinkRatio ?? resolved.minRatio,

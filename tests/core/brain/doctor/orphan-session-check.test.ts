@@ -38,6 +38,7 @@ import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { readAllLogRecords } from "../../../../src/core/brain/doctor/records.ts";
+import { readLogSnapshot } from "../../../../src/core/brain/notes/record-reads.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
@@ -48,6 +49,16 @@ import { attestationIndexStamp } from "../../../../src/core/search/attestation-i
 let tmp: string;
 let vault: string;
 let locked: string[];
+
+const NOW_MS = Date.parse("2026-06-02T00:00:00Z");
+
+function logSnapshotOf(root: string) {
+  const snapshot = readLogSnapshot(root);
+  return {
+    entries: snapshot.records.flatMap((record) => record.entries),
+    unreadableDays: snapshot.unreadableDays,
+  };
+}
 
 beforeEach(() => {
   tmp = mkdtempSync(join(tmpdir(), "o2b-orphan-session-"));
@@ -261,7 +272,7 @@ describe("an unreadable log day is uncertainty, not an orphan", () => {
       );
       expect((result.warnings ?? []).filter((i) => i.code === ORPHAN_SESSION_REF_CODE)).toEqual([]);
       expect((result.uncertain ?? []).some((u) => u.message.includes("2026-06-01"))).toBe(true);
-      const universe = collectKnownSessionIds(vault);
+      const universe = collectKnownSessionIds(vault, logSnapshotOf(vault), NOW_MS);
       expect(universe.complete).toBe(false);
       expect(universe.uncertain.length).toBeGreaterThan(0);
     },
@@ -306,7 +317,7 @@ describe("the ref grammar, as the repair shares it", () => {
       agent: "tester",
       body: { event: "end", session_id: "sess-logged" },
     });
-    const universe = collectKnownSessionIds(vault);
+    const universe = collectKnownSessionIds(vault, logSnapshotOf(vault), NOW_MS);
     expect(universe.ids.has("sess-cont")).toBe(true);
     expect(universe.ids.has("sess-logged")).toBe(true);
     expect(universe.complete).toBe(true);

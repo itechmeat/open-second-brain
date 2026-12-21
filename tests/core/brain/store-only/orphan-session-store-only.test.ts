@@ -25,6 +25,7 @@ import {
   OrphanRepairStoreUnreadableError,
   runOrphanRepair,
 } from "../../../../src/core/brain/link-graph/orphan-repair.ts";
+import { collectKnownSessionIds } from "../../../../src/core/brain/link-graph/session-refs.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { storeSignal } from "../../../../src/core/rules/signal-state.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
@@ -34,6 +35,7 @@ import { openStore } from "../../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 
 let env: StoreEnv | undefined;
+const NOW_MS = Date.parse("2026-06-02T00:00:00Z");
 afterEach(() => {
   env?.cleanup();
   env = undefined;
@@ -87,11 +89,12 @@ test("the check names and the repair detaches an orphaned store signal on a vaul
     expect.stringContaining("session:sess-gone#turn-1"),
   ]);
 
-  const plan = runOrphanRepair(env.vault);
+  const plan = runOrphanRepair(env.vault, { nowMs: NOW_MS });
   expect(plan.decisions.map((d) => [d.session_ref, d.action])).toEqual([
     ["session:sess-gone#turn-1", "detach"],
   ]);
   const applied = runOrphanRepair(env.vault, {
+    nowMs: NOW_MS,
     apply: true,
     confirm: ORPHAN_REPAIR_CONFIRM_PHRASE,
   });
@@ -100,8 +103,30 @@ test("the check names and the repair detaches an orphaned store signal on a vaul
   expect(kept?.frontmatter["session_ref"]).toBeUndefined();
   expect(kept?.frontmatter["topic"]).toBe("orphan-lane");
   expect(orphanIssues(env.vault)).toEqual([]);
-  expect(runOrphanRepair(env.vault).decisions).toEqual([]);
+  expect(runOrphanRepair(env.vault, { nowMs: NOW_MS }).decisions).toEqual([]);
   expect(existsSync(join(env.vault, "Brain"))).toBe(false);
+});
+
+test("the store lifecycle read ends on the UTC day of the supplied instant, inclusive", () => {
+  env = makeStoreEnv("o2b-orphan-store-day-", { legacyTree: false });
+  appendLogEvent(env.vault, {
+    timestamp: "2026-06-02T23:59:59Z",
+    eventType: "session-lifecycle",
+    body: { agent: "@tester", event: "SessionStart", session_id: "sess-same-day" },
+  });
+  appendLogEvent(env.vault, {
+    timestamp: "2026-06-03T00:00:01Z",
+    eventType: "session-lifecycle",
+    body: { agent: "@tester", event: "SessionStart", session_id: "sess-next-day" },
+  });
+  // No log snapshot entries: only the store lifecycle read supplies ids.
+  const noLog = { entries: [], unreadableDays: [] };
+  const onTheDay = collectKnownSessionIds(env.vault, noLog, Date.parse("2026-06-02T00:00:00Z"));
+  expect(onTheDay.complete).toBe(true);
+  expect(onTheDay.ids.has("sess-same-day")).toBe(true);
+  expect(onTheDay.ids.has("sess-next-day")).toBe(false);
+  const nextDay = collectKnownSessionIds(env.vault, noLog, Date.parse("2026-06-03T00:00:00Z"));
+  expect(nextDay.ids.has("sess-next-day")).toBe(true);
 });
 
 test("the repair detaches nothing while a signal lifecycle shard cannot be read", () => {
@@ -137,7 +162,11 @@ test("the repair detaches nothing while a signal lifecycle shard cannot be read"
   expect(issues.filter((issue) => issue.code === ORPHAN_SESSION_REF_CODE)).toEqual([]);
   expect(uncertain.length).toBeGreaterThan(0);
   expect(() =>
-    runOrphanRepair(env!.vault, { apply: true, confirm: ORPHAN_REPAIR_CONFIRM_PHRASE }),
+    runOrphanRepair(env!.vault, {
+      nowMs: NOW_MS,
+      apply: true,
+      confirm: ORPHAN_REPAIR_CONFIRM_PHRASE,
+    }),
   ).toThrow(OrphanRepairStoreUnreadableError);
   expect(storeSignal(id)?.frontmatter["session_ref"]).toBe("session:sess-gone#turn-1");
 });

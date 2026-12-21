@@ -20,24 +20,26 @@
  * nothing.
  */
 
-import { basename, join, relative } from "node:path";
+import { basename, join, relative, resolve } from "node:path";
 
 import type { LinkGraphStore } from "./graph-store.ts";
-import { linkConstraintAllows } from "../../claims/schema-pack.ts";
 import { assertLaneWriteAtReach } from "../../store/lane-reach-guard.ts";
 import { normalizeRelationTarget } from "../../graph/frontmatter-relations.ts";
 import { toPosix } from "../../path-safety.ts";
-import { isoSecond } from "../time.ts";
-import { matchScope, resolveVaultScope } from "../policy/vault-scope/index.ts";
+import { isoSecondAt, resolveNotePathIn } from "../../paths/index.ts";
+import type { PolicyHandle, Safeguard, VaultScopeRules } from "../policy/index.ts";
 import {
   formatFrontmatter,
   listVaultPages,
   parseFrontmatter,
   writeFrontmatterAtomic,
 } from "../../vault.ts";
-import { ENTITY_STATUS_SCOPE, vaultPageInStatusScope } from "../../claims/entities/page-scope.ts";
-import { resolveNotePath } from "../note-path.ts";
-import type { SchemaPack } from "../../claims/schema-pack.ts";
+import type {
+  ENTITY_STATUS_SCOPE,
+  linkConstraintAllows,
+  SchemaPack,
+  vaultPageInStatusScope,
+} from "../../claims/index.ts";
 import { OPERATION, progressCounter, withProgress, type ProgressCounter } from "../progress.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 import { assertLaneWrite, readLaneText, writeLaneText } from "../../store/lane-pages.ts";
@@ -77,7 +79,7 @@ export interface DiscoverBridgesOptions {
    * Cooperative deadline (t_06784b8d): checkpointed at entry and once
    * per scanned candidate document.
    */
-  readonly safeguard?: import("../policy/safeguard.ts").Safeguard;
+  readonly safeguard?: Safeguard;
   /**
    * Live progress observer (nothing-runs-unwatched, U1). Emitted at the
    * same boundaries the deadline is checked at; absence means nobody
@@ -256,7 +258,7 @@ export function writeBridgeProposals(
   const content = formatFrontmatter(
     {
       kind: "brain-bridge-proposals",
-      generated_at: isoSecond(opts.now),
+      generated_at: isoSecondAt({ nowMs: opts.now.getTime() }),
       proposals: report.proposals.length,
       scanned_candidates: report.scannedCandidates,
     },
@@ -313,6 +315,58 @@ function noteId(relPath: string): string {
 }
 
 /**
+ * What accepting a bridge takes from its caller: the scope members of one
+ * policy handle and the claims operations, composed where the accept is
+ * handled from the policy and claims doors.
+ *
+ * The members decide only what the policy and claims modules decide: the
+ * scope and entity status of the namesakes that choose the spelling of
+ * the link, and whether the schema pack allows the link. Every other
+ * refusal of an accept (the vault identity guard, a path outside the
+ * vault, through a link or not, a missing endpoint) is decided inside
+ * {@link acceptBridge} and no member can skip it. A missing member
+ * refuses before anything is read or written.
+ */
+export interface BridgeAcceptPort {
+  /** The schema pack whose `related` link constraints the accept honors. */
+  readonly pack?: SchemaPack;
+  /** Match one vault-relative path against resolved scope rules. */
+  readonly matchScope: Awaited<ReturnType<PolicyHandle["scope"]>>["matchScope"];
+  /**
+   * Resolve the vault's scope rules. Called once per accept, after both
+   * endpoints are validated, exactly where the basename census needs them.
+   */
+  readonly resolveScopeRules: () => VaultScopeRules;
+  readonly linkConstraintAllows: typeof linkConstraintAllows;
+  readonly vaultPageInStatusScope: typeof vaultPageInStatusScope;
+  readonly ENTITY_STATUS_SCOPE: typeof ENTITY_STATUS_SCOPE;
+}
+
+/** The members of {@link BridgeAcceptPort} an accept cannot run without. */
+const BRIDGE_ACCEPT_OPERATIONS = [
+  "matchScope",
+  "resolveScopeRules",
+  "linkConstraintAllows",
+  "vaultPageInStatusScope",
+] as const;
+
+/** Refuse a port with a missing member, before any read or write. */
+function assertBridgeAcceptPort(port: BridgeAcceptPort): void {
+  if (port === null || typeof port !== "object") {
+    throw new TypeError("acceptBridge requires its operations from its caller");
+  }
+  for (const name of BRIDGE_ACCEPT_OPERATIONS) {
+    if (typeof port[name] !== "function") {
+      throw new TypeError(`acceptBridge requires ${name} from its caller`);
+    }
+  }
+  const scope = port.ENTITY_STATUS_SCOPE as { readonly readable?: unknown } | undefined;
+  if (scope === null || typeof scope !== "object" || scope.readable === undefined) {
+    throw new TypeError("acceptBridge requires ENTITY_STATUS_SCOPE from its caller");
+  }
+}
+
+/**
  * Accept one proposal: append `related: "[[target]]"` to the source
  * note's frontmatter. Idempotent (normalised target comparison);
  * validates both endpoints exist inside the vault; honors a schema
@@ -323,21 +377,24 @@ function noteId(relPath: string): string {
  */
 export function acceptBridge(
   vault: string,
-  configPath: string,
   source: string,
   target: string,
-  opts: { readonly pack?: SchemaPack } = {},
+  opts: BridgeAcceptPort,
 ): AcceptBridgeResult {
+  assertBridgeAcceptPort(opts);
   // The link is written into the source note's frontmatter, a vault write
   // like any other: frozen vault, wrong store and running migration refuse.
   assertVaultIdentityForWrite(vault);
-  const sourceAbs = resolveNotePath(vault, source, { mustExist: true });
-  resolveNotePath(vault, target, { mustExist: true });
+  // The note context wants a fully qualified root; a vault named relative
+  // to the working directory (`--vault ./notes`) is resolved here, once.
+  const notes = { vaultRoot: resolve(vault) };
+  const sourceAbs = resolveNotePathIn(notes, source, { mustExist: true });
+  resolveNotePathIn(notes, target, { mustExist: true });
 
   const [meta, body] = parseFrontmatter(sourceAbs);
   const targetBase = noteId(target);
   const targetFull = target.replace(/\.md$/u, "");
-  const ambiguous = countBasenameMatches(vault, targetBase, target, configPath) > 1;
+  const ambiguous = countBasenameMatches(vault, targetBase, target, opts) > 1;
   const link = `[[${ambiguous ? targetFull : targetBase}]]`;
 
   const current = meta["related"];
@@ -360,9 +417,9 @@ export function acceptBridge(
   if (opts.pack && Object.keys(opts.pack.link_constraints).length > 0) {
     const sourceType = frontmatterType(meta);
     const targetType = frontmatterType(
-      parseFrontmatter(resolveNotePath(vault, target, { mustExist: true }))[0],
+      parseFrontmatter(resolveNotePathIn(notes, target, { mustExist: true }))[0],
     );
-    if (!linkConstraintAllows(opts.pack.link_constraints, "related", sourceType, targetType)) {
+    if (!opts.linkConstraintAllows(opts.pack.link_constraints, "related", sourceType, targetType)) {
       const declared = opts.pack.link_constraints["related"] ?? [];
       throw new Error(
         `link constraint violation: related ${sourceType ?? "?"}->${targetType ?? "?"} is not allowed ` +
@@ -410,11 +467,14 @@ function countBasenameMatches(
   vault: string,
   base: string,
   target: string,
-  configPath: string,
+  port: Pick<
+    BridgeAcceptPort,
+    "matchScope" | "resolveScopeRules" | "vaultPageInStatusScope" | "ENTITY_STATUS_SCOPE"
+  >,
 ): number {
   // Resolved once, above the loop: one existsSync + YAML load per
   // accept, which is per operator action.
-  const rules = resolveVaultScope(vault, configPath).rules;
+  const rules = port.resolveScopeRules();
   const targetRel = toPosix(target);
   let count = 0;
   for (const page of listVaultPages(vault, { reach: MAINTENANCE_LANE_REACH })) {
@@ -429,8 +489,8 @@ function countBasenameMatches(
       count++;
       continue;
     }
-    if (!vaultPageInStatusScope(page.metadata, ENTITY_STATUS_SCOPE.readable)) continue;
-    if (!matchScope(pageRel, rules).inScope) continue;
+    if (!port.vaultPageInStatusScope(page.metadata, port.ENTITY_STATUS_SCOPE.readable)) continue;
+    if (!port.matchScope(pageRel, rules).inScope) continue;
     count++;
   }
   return count;

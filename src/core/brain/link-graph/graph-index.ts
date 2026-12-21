@@ -11,9 +11,9 @@
  * because the revision bump invalidates the cached snapshot.
  *
  * In-memory only - never persisted to SQLite. Read-only and
- * deterministic: identical index, identical snapshot. The cache is a
- * WeakMap keyed on the Store instance, so a closed/garbage-collected
- * store drops its snapshot with it.
+ * deterministic: identical index, identical snapshot. The snapshot is
+ * held in a slot of the open store (`LinkGraphStore.slot`), so closing
+ * the store releases it with the store's other slot values.
  */
 
 import type { LinkGraphStore } from "./graph-store.ts";
@@ -52,20 +52,37 @@ export interface GraphSnapshot {
   readonly edgeCount: number;
 }
 
-/** Per-Store memo: rebuilt only when the index revision moves. */
-const SNAPSHOT_CACHE = new WeakMap<LinkGraphStore, GraphSnapshot>();
+/** The store slot that holds the snapshot for the lifetime of one open index. */
+const SNAPSHOT_SLOT = Symbol("link-graph snapshot");
+
+/** The latest snapshot of one store, rebuilt only when the index revision moves. */
+interface SnapshotHolder {
+  snapshot: GraphSnapshot | undefined;
+  close(): void;
+}
+
+function newSnapshotHolder(): SnapshotHolder {
+  const holder: SnapshotHolder = {
+    snapshot: undefined,
+    close() {
+      holder.snapshot = undefined;
+    },
+  };
+  return holder;
+}
 
 /**
  * Return the link-graph snapshot for `store`, building it once and
  * reusing it until the store's index revision changes.
  */
 export function getGraphSnapshot(store: LinkGraphStore): GraphSnapshot {
-  const cached = SNAPSHOT_CACHE.get(store);
+  const holder = store.slot(SNAPSHOT_SLOT, newSnapshotHolder);
+  const cached = holder.snapshot;
   if (cached !== undefined && cached.revision === store.indexRevision()) {
     return cached;
   }
   const snapshot = buildGraphSnapshot(store);
-  SNAPSHOT_CACHE.set(store, snapshot);
+  holder.snapshot = snapshot;
   return snapshot;
 }
 

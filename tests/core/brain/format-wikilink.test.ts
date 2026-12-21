@@ -10,6 +10,7 @@
 import { expect, test } from "bun:test";
 
 import {
+  buildWikilinkIndex,
   formatWikilinkBody,
   normalizeWikilinks,
   shortestUniqueSuffix,
@@ -22,6 +23,8 @@ const PAGES = [
   "Projects/gamma",
 ] as const;
 
+const PAGES_INDEX = buildWikilinkIndex(PAGES);
+
 // ── shortestUniqueSuffix ────────────────────────────────────────────────────
 
 test("shortestUniqueSuffix returns the basename when unique", () => {
@@ -33,20 +36,21 @@ test("shortestUniqueSuffix grows until the suffix is unambiguous", () => {
   expect(shortestUniqueSuffix("Brain/archive/beta", PAGES)).toBe("archive/beta");
 });
 
-test("shortestUniqueSuffix: memoized index stays correct across repeated calls and a 3-way basename clash", () => {
+test("shortestUniqueSuffix: one built index answers repeated calls and a 3-way basename clash", () => {
   const pages = [
     "a/x/beta",
     "b/y/beta",
     "c/z/beta", // three pages share basename `beta`; each needs 2 segments
     "solo/gamma",
   ];
-  // Repeated calls reuse the memoized suffix index built from `pages`.
-  expect(shortestUniqueSuffix("a/x/beta", pages)).toBe("x/beta");
-  expect(shortestUniqueSuffix("b/y/beta", pages)).toBe("y/beta");
-  expect(shortestUniqueSuffix("a/x/beta", pages)).toBe("x/beta"); // no corruption on reuse
-  expect(shortestUniqueSuffix("solo/gamma", pages)).toBe("gamma");
-  // A fresh array with identical content rebuilds the index and agrees.
-  expect(shortestUniqueSuffix("c/z/beta", [...pages])).toBe("z/beta");
+  // The links walk builds the index once and reuses it for every link.
+  const index = buildWikilinkIndex(pages);
+  expect(shortestUniqueSuffix("a/x/beta", index)).toBe("x/beta");
+  expect(shortestUniqueSuffix("b/y/beta", index)).toBe("y/beta");
+  expect(shortestUniqueSuffix("a/x/beta", index)).toBe("x/beta"); // no corruption on reuse
+  expect(shortestUniqueSuffix("solo/gamma", index)).toBe("gamma");
+  // The array form builds a call-local index and agrees.
+  expect(shortestUniqueSuffix("c/z/beta", pages)).toBe("z/beta");
 });
 
 // ── formatWikilinkBody ──────────────────────────────────────────────────────
@@ -150,9 +154,33 @@ test("a backtick or tilde fence closed by a longer run ends at the end of that r
     const content = [open, "[[alpha]] in a fence stays", close, "After [[alpha]].", tail].join(
       "\n",
     );
-    const result = normalizeWikilinks(content, "full", PAGES);
+    const result = normalizeWikilinks(content, "full", PAGES_INDEX);
     expect(result.content).toContain("[[alpha]] in a fence stays");
     expect(result.content).toContain("After [[Brain/notes/alpha]].");
     expect(result.changed).toBe(1);
+  }
+});
+
+test("the format vocabulary belongs to the text door, not to the normalizer", async () => {
+  const normalizer: Record<string, unknown> =
+    await import("../../../src/core/brain/link-graph/format-wikilink.ts");
+  const text = await import("../../../src/core/text/index.ts");
+  for (const name of ["WIKI_LINK_FORMATS", "isWikiLinkFormat"]) {
+    expect(name in normalizer).toBe(false);
+  }
+  expect(text.WIKI_LINK_FORMATS).toEqual(["preserve", "full", "short"]);
+  expect(Object.isFrozen(text.WIKI_LINK_FORMATS)).toBe(true);
+  expect(text.WIKI_LINK_FORMATS.every((format) => text.isWikiLinkFormat(format))).toBe(true);
+  expect(text.isWikiLinkFormat("relative")).toBe(false);
+});
+
+test("normalizeWikilinks gives equal output for the array form and the index form", () => {
+  const content = "See [[alpha]], [[beta]], [[deep/beta]] and [[gamma|G]].";
+  const index = buildWikilinkIndex(PAGES);
+  expect(Object.isFrozen(index)).toBe(true);
+  for (const mode of ["preserve", "full", "short"] as const) {
+    expect(normalizeWikilinks(content, mode, index)).toEqual(
+      normalizeWikilinks(content, mode, PAGES),
+    );
   }
 });

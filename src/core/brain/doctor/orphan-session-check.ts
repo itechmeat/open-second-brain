@@ -94,10 +94,14 @@ export const orphanSessionCheck: DoctorCheck = {
       consequence: SIGNALS_CONSEQUENCE,
       uncertain: out.uncertain,
     };
-    const universe = collectKnownSessionIds(ctx.vault, {
-      entries: ctx.logs.flatMap((r) => r.entries),
-      unreadableDays: ctx.unreadableLogDays ?? [],
-    });
+    const universe = collectKnownSessionIds(
+      ctx.vault,
+      {
+        entries: ctx.logs.flatMap((r) => r.entries),
+        unreadableDays: ctx.unreadableLogDays ?? [],
+      },
+      ctx.now.getTime(),
+    );
     if (!universe.complete) {
       // The id set is partial. Folding the gap into the stream and
       // reporting nothing is the only honest answer: a finding here

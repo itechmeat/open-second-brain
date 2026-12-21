@@ -5,6 +5,8 @@
  */
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
+import type { BridgeAcceptPort } from "../../src/core/brain/link-graph/bridge-discovery.ts";
+import type { LinkGraphSettingsPort } from "../../src/core/brain/link-graph/moc-audit.ts";
 
 const policy = openPolicy({ vault: null, configPath: "unused" });
 const binding = await policy.binding();
@@ -79,4 +81,33 @@ export function unconfirmedWindowDays(vault: string, configPath: string): number
   } catch {
     return settings.DEFAULT_BRAIN_CONFIG.dream.unconfirmed_window_days;
   }
+}
+
+/** The settings members the link graph hub thresholds read (`LinkGraphSettingsPort`). */
+export const linkGraphSettings: LinkGraphSettingsPort = Object.freeze({
+  loadBrainConfig: settings.loadBrainConfig,
+  resolveLinkGraph: settings.resolveLinkGraph,
+  BRAIN_LINK_GRAPH_DEFAULTS: settings.BRAIN_LINK_GRAPH_DEFAULTS,
+  DEFAULT_BRAIN_CONFIG: settings.DEFAULT_BRAIN_CONFIG,
+});
+
+/**
+ * What a bridge accept takes from its caller, composed the way the accept
+ * handlers compose it: the scope members of a policy handle opened for the
+ * vault and the claims operations. Take one per accept: the handle's run
+ * memo keeps the settings it read.
+ */
+export async function bridgeAcceptContext(
+  vault: string,
+  configPath: string,
+): Promise<BridgeAcceptPort> {
+  const claims = await import("../../src/core/claims/index.ts");
+  const vaultScope = await openPolicy({ vault, configPath }).scope();
+  return {
+    matchScope: vaultScope.matchScope,
+    resolveScopeRules: () => vaultScope.resolveVaultScope().rules,
+    linkConstraintAllows: claims.linkConstraintAllows,
+    vaultPageInStatusScope: claims.vaultPageInStatusScope,
+    ENTITY_STATUS_SCOPE: claims.ENTITY_STATUS_SCOPE,
+  };
 }
