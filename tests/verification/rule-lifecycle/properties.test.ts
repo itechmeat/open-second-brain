@@ -43,7 +43,7 @@ describe("rule lifecycle properties", () => {
         const count = Math.floor(rand() * 4);
         const auth = rand() < 0.5 ? "agent" : "human";
         const slug = `rk-${seed}`;
-        const written = dev.write(slug, words, { authority: auth, topic: "property" });
+        dev.write(slug, words, { authority: auth, topic: "property" });
         for (let i = 0; i < count; i += 1)
           dev.evidence(slug, "applied", new Date(T1.getTime() + i * 1000));
         dev.retire(slug, auth === "human" ? "user-rejected" : "stale-no-evidence", auth, T2);
@@ -62,7 +62,6 @@ describe("rule lifecycle properties", () => {
         expect(prefState(dev, gone)?.exists ?? false).toBe(false);
         expect(rules.preferencePresence(dev.env.vault, gone, dev.env.configPath)).toBe("absent");
         forgotten += 1;
-        void written;
       }
       expect(kept).toBeGreaterThanOrEqual(10);
       expect(forgotten).toBeGreaterThanOrEqual(10);
@@ -185,14 +184,12 @@ describe("rule lifecycle properties", () => {
               overwrite: true,
               topic: "property",
             });
-            // A human write of words at the higher authority cannot revive a status retired by the owner.
-            const ownerStatus = `ow-owner-status-${tag}`;
-            dev.write(ownerStatus, "Rule words", { authority: "model", topic: "property" });
-            dev.retire(ownerStatus, "user-rejected", "human", T2);
+            dev.retire(status, "user-rejected", "human", T2);
           }
           expect(rules.preferencePresence(dev.env.vault, status, dev.env.configPath)).toBe(
-            ownerFirst ? "retired" : "active",
+            "retired",
           );
+          expect(prefState(dev, status)?.fields["retired_reason"]).toBe("user-rejected");
           statusBothOrders += 1;
 
           const subject = `ow-subject-${tag}`;
@@ -200,19 +197,25 @@ describe("rule lifecycle properties", () => {
             authority: "agent",
             topic: "property",
           });
-          dev.classify(`pref-${subject}`, "person", "tone", "human", "owner", T1);
-          const outcome = dev.classify(
-            `pref-${subject}`,
-            "person",
-            "working-style",
-            "agent",
-            "agent-a",
-            T2,
-          );
-          expect(outcome).toBe("owner-holds");
-          expect(
-            rules.readRuleSubjects(dev.env.configPath)?.subjects.get(`pref-${subject}`)?.facet,
-          ).toBe("tone");
+          if (ownerFirst) {
+            dev.classify(`pref-${subject}`, "person", "tone", "human", "owner", T1);
+            const outcome = dev.classify(
+              `pref-${subject}`,
+              "person",
+              "working-style",
+              "agent",
+              "agent-a",
+              T2,
+            );
+            expect(outcome).toBe("owner-holds");
+          } else {
+            dev.classify(`pref-${subject}`, "project", "alpha", "agent", "agent-a", T1);
+            dev.classify(`pref-${subject}`, "person", "tone", "human", "owner", T2);
+          }
+          const held = rules.readRuleSubjects(dev.env.configPath)?.subjects.get(`pref-${subject}`);
+          expect(held?.about).toBe("person");
+          expect(held?.facet).toBe("tone");
+          expect(held?.authority).toBe("human");
           subjectBothOrders += 1;
         }
       }
@@ -425,6 +428,7 @@ describe("rule lifecycle properties", () => {
     let accepted = 0;
     let boundaries = 0;
     let outside = 0;
+    let belowLimit = 0;
     const inWindow = [-30 * DAY, -15 * DAY, 0, DAY];
     const outWindow = [-31 * DAY, DAY + 1];
     const expectedIn = (offsets: ReadonlyArray<number>) =>
@@ -443,10 +447,12 @@ describe("rule lifecycle properties", () => {
           const slug = `sg-${seed}-${side}`;
           const agent = `agent-${seed}-${side}`;
           dev.write(slug, `Plain rule ${seed} ${side}`, { authority: "agent", topic: "property" });
-          const pool = side === "gated" ? inWindow : outWindow;
+          // The open side holds one strike inside the window and one outside:
+          // one below the limit of two, so a gate that refuses early is caught.
+          const second = side === "gated" ? inWindow : outWindow;
           const offsets = [
-            pool[Math.floor(rand() * pool.length)]!,
-            pool[Math.floor(rand() * pool.length)]!,
+            inWindow[Math.floor(rand() * inWindow.length)]!,
+            second[Math.floor(rand() * second.length)]!,
           ];
           for (const offset of offsets) {
             dev.appendRaw("rule-strike", {
@@ -460,6 +466,7 @@ describe("rule lifecycle properties", () => {
             if (offset < -30 * DAY || offset > DAY) outside += 1;
           }
           const shouldRefuse = expectedIn(offsets) >= 2;
+          if (expectedIn(offsets) === 1) belowLimit += 1;
           const outcome = dev.checkSubject({
             preference: `pref-${slug}`,
             about: "person",
@@ -505,6 +512,7 @@ describe("rule lifecycle properties", () => {
       expect(accepted).toBeGreaterThanOrEqual(10);
       expect(boundaries).toBeGreaterThanOrEqual(10);
       expect(outside).toBeGreaterThanOrEqual(10);
+      expect(belowLimit).toBeGreaterThanOrEqual(10);
     } finally {
       dev.cleanup();
     }
