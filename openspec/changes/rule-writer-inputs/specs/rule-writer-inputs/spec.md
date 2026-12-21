@@ -128,7 +128,7 @@ The rows of `docs/module-catalogue.json` and the tables of `docs/module-catalogu
 #### Scenario: A render on demand without the reader
 
 - **WHEN** `assembleActiveContext` reaches a lessons digest rendered on demand with no `listDeadEnds` option
-- **THEN** the render throws `MissingDeadEndsReaderError` naming the missing option, the lessons body read does not swallow it, and the entry degrades to its last good context
+- **THEN** the render throws `MissingDeadEndsReaderError` naming the missing option, the lessons body read does not swallow it, and the entry fails open: `active-inject` degrades to its last good context and `subagent-inject` sends its rules and pulse lanes with an empty memory block
 
 ### Requirement: Hook entries keep their traced load pins
 
