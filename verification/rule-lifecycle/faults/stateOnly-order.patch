@@ -1,0 +1,10 @@
+--- a/src/core/rules/rule-state-place.ts
++++ b/src/core/rules/rule-state-place.ts
+@@ -346,5 +346,5 @@
+     return [...records];
+   }
+   const shared = sharedRuleState(id, configPath, checked);
+-  return shared === null ? [...records] : [...ruleStateRecords(records, shared), ...records];
+-}
++  return shared === null ? [...records] : [...records, ...ruleStateRecords(records, shared)];
++}

@@ -1,3 +1,4 @@
+import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `brain_unlinked_mentions` (task 3.19): the scanner that names vault
@@ -95,7 +96,12 @@ export async function toolBrainUnlinkedMentions(
   const pageSize = limit ?? UNLINKED_MENTIONS_DEFAULT_LIMIT;
   const mentions = findUnlinkedMentions(ctx.vault, targetId, {
     limit: offset + pageSize + 1,
-    ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()).scope,
+    ownerScope: gatedOwnerScopeView(
+      ctx.vault,
+      ctx.agentName,
+      defaultConfigPath(),
+      OWNER_SCOPE_DELIVERY_POLICY,
+    ).scope,
     reachView: reachView(ctx.vault, contextReach(ctx)),
   });
   const page = pageSlice(mentions, offset, pageSize);

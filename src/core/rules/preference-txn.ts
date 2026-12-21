@@ -258,6 +258,7 @@ export function writePreferenceTxn(
         candidate,
         options.platformDirsEnv,
         options.configPath,
+        options.policy,
         options.warn,
       );
     const inputWithDefaults: WritePreferenceInput = willChange

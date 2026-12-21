@@ -3,14 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
-import { isHarnessId } from "../../../core/rules/scoped-rules.ts";
-import {
-  clearOperatorRules,
-  OperatorRuleTargetError,
-  readOperatorRules,
-  writeOperatorRules,
-  type OperatorRuleTarget,
-} from "../../../core/rules/standing-rules-write.ts";
+import type { OperatorRuleTarget } from "../../../core/rules/index.ts";
 import { laneVaultRoot } from "../../../core/store/lane-pages.ts";
 import { readStdinText } from "../../stdin.ts";
 import {
@@ -42,6 +35,7 @@ const USAGE =
  * `Brain/standing-rules.md` (or the scoped file) as an editor would.
  */
 export async function cmdBrainStandingRules(argv: string[]): Promise<number> {
+  const rules = await import("../../../core/rules/index.ts");
   const sub = argv[0];
   if (sub === undefined || sub === "-h" || sub === "--help") {
     process.stdout.write(`${USAGE}\n`);
@@ -74,7 +68,7 @@ export async function cmdBrainStandingRules(argv: string[]): Promise<number> {
   }
   const axis = scopes[0];
   const value = axis === undefined ? null : normalizeFlagString(flags[axis])!;
-  if (axis === "harness" && !isHarnessId(value)) {
+  if (axis === "harness" && !rules.isHarnessId(value)) {
     return usageError(`brain standing-rules: unknown harness id '${value}'`);
   }
   const target: OperatorRuleTarget =
@@ -85,7 +79,7 @@ export async function cmdBrainStandingRules(argv: string[]): Promise<number> {
   const vault = laneVaultRoot(configured);
   try {
     if (sub === "show") {
-      const text = readOperatorRules(vault, target, processDirsEnv());
+      const text = rules.readOperatorRules(vault, target, processDirsEnv());
       if (json) okJson({ present: text !== null, text: text ?? "" });
       else if (text === null) ok("no standing rules");
       else process.stdout.write(text.endsWith("\n") ? text : `${text}\n`);
@@ -98,13 +92,13 @@ export async function cmdBrainStandingRules(argv: string[]): Promise<number> {
         return usageError("brain standing-rules set needs exactly one of --file <path>, --stdin");
       }
       const text = file !== null ? readFileSync(file, "utf8") : await readStdinText();
-      writeOperatorRules(vault, target, text);
+      rules.writeOperatorRules(vault, target, text);
       if (json) okJson({ written: true });
       else ok(`standing rules set (${describe(target)})`);
       return 0;
     }
     if (sub === "clear") {
-      const removed = clearOperatorRules(
+      const removed = rules.clearOperatorRules(
         vault,
         target,
         processDirsEnv(),
@@ -115,7 +109,7 @@ export async function cmdBrainStandingRules(argv: string[]): Promise<number> {
       return 0;
     }
   } catch (exc) {
-    if (exc instanceof OperatorRuleTargetError)
+    if (exc instanceof rules.OperatorRuleTargetError)
       return usageError(`brain standing-rules: ${exc.message}`);
     return fail(`standing-rules ${sub} failed: ${(exc as Error).message ?? exc}`);
   }

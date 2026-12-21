@@ -49,9 +49,9 @@ import { sha256Hex } from "../integrity/index.ts";
 import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
 import { buildSessionTurnIndex } from "../audit/continuity/session-turns.ts";
 import { acquireLockSyncWithRetry, ingestLockRemedy } from "../brain/sync-lockfile.ts";
-import { isoSecond } from "../brain/time.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { machineStatePath } from "../state/machine-state.ts";
+import { isoSecondAt } from "../paths/index.ts";
 
 /** Only ledger schema this build understands. Anything else is refused. */
 export const SESSION_MINING_LEDGER_SCHEMA_VERSION = 1 as const;
@@ -283,7 +283,7 @@ export function recordSessionMiningOutcome(
       sessionId: record.sessionId,
       minedContentHash: record.minedContentHash,
       outcome: { ...record.outcome },
-      recordedAt: isoSecond(now),
+      recordedAt: isoSecondAt({ nowMs: now.getTime() }),
     };
     // One store pass for the whole prune, mirroring the import ledger's
     // one-existsSync-per-entry idiom: a full turn listing per entry here

@@ -10,6 +10,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * The string form keeps its exact behavior: same text, no report.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -52,7 +53,11 @@ function seed(slug: string, principle: string): void {
       confidence_value: 0.8,
       pinned: false,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -62,7 +67,7 @@ describe("createBrain llms-txt export", () => {
     seed("reserved", "Reserved principle");
     stampMarker("reserved", "access: private");
 
-    const brain = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE);
+    const brain = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE, testRulePolicy);
     const detail = brain.exportPreferencesLlmsTxtDetailed();
     expect(detail.text).toContain("pref-open");
     expect(detail.text).toContain("Open principle");
@@ -77,7 +82,7 @@ describe("createBrain llms-txt export", () => {
     seed("reserved", "Reserved principle");
     stampMarker("reserved", "access: private");
 
-    const brain = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE);
+    const brain = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE, testRulePolicy);
     expect(brain.exportPreferencesLlmsTxt()).toBe(brain.exportPreferencesLlmsTxtDetailed().text);
     expect(brain.exportPreferencesLlmsTxt()).not.toContain("pref-reserved");
   });
@@ -88,6 +93,7 @@ describe("createBrain llms-txt export", () => {
       vault,
       defaultConfigPath(),
       () => SNAPSHOT_GATE,
+      testRulePolicy,
     ).exportPreferencesLlmsTxtDetailed();
     expect(detail.omitted).toEqual([]);
     expect(detail.text).toContain("pref-plain");

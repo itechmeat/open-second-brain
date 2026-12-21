@@ -1,4 +1,5 @@
-import { contextVault } from "../tool-contract.ts";
+import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
+import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Lifecycle review: pre-dream intent review, retention lifecycle, dream dry-run preview, and staleness scan.
@@ -15,7 +16,6 @@ import { buildTimelineIndex } from "../../core/brain/temporal/build-index.ts";
 import { findStaleEntries } from "../../core/brain/temporal/stale-watch.ts";
 import { loadTemporalConfigSafe } from "../../core/brain/policy/config-exports.ts";
 import { buildIntentReview } from "../../core/brain/intent-review.ts";
-import { buildRetentionReview, summarizeRetention } from "../../core/rules/retention.ts";
 import { buildReviewCandidates } from "../../core/brain/review-candidates.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
@@ -39,7 +39,7 @@ import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
  */
 function reviewView(ctx: ServerContext): ArtifactRefView {
   return everyArtifactRefView(
-    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(ctx.vault, contextReach(ctx)),
   );
 }
@@ -80,8 +80,9 @@ async function toolBrainRetention(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const rules = await import("../../core/rules/index.ts");
   const nowDate = coerceIsoDate(args, "now");
-  const report = buildRetentionReview(ctx.vault, nowDate ? { now: nowDate } : {});
+  const report = rules.buildRetentionReview(ctx.vault, nowDate ? { now: nowDate } : {});
   // Each recommendation names a retired preference or a processed signal
   // by id and by vault-relative path (a-label-is-not-a-boundary, U3). The
   // summary is counted again over the kept rows: a count of withheld ones
@@ -91,7 +92,7 @@ async function toolBrainRetention(
   return {
     schema_version: report.schema_version,
     generated_at: report.generated_at,
-    summary: view.filtersNothing ? report.summary : summarizeRetention(recommendations),
+    summary: view.filtersNothing ? report.summary : rules.summarizeRetention(recommendations),
     recommendations: recommendations.map((recommendation) => ({
       id: recommendation.id,
       artifact_type: recommendation.artifact_type,
@@ -139,6 +140,7 @@ async function toolBrainReviewCandidates(
   const report = await buildReviewCandidates(
     ctx.vault,
     {
+      policy: await openRulePolicy(),
       configPath: ctx.configPath ?? defaultConfigPath(),
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),

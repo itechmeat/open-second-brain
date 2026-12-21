@@ -1,4 +1,5 @@
-import { contextVault } from "../tool-contract.ts";
+import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
+import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Note lifecycle MCP tool: `brain_note_lifecycle` (B2, t_9571a47f).
@@ -431,7 +432,12 @@ async function toolBrainScaffoldStub(
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         limit: Number.MAX_SAFE_INTEGER,
-        ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()).scope,
+        ownerScope: gatedOwnerScopeView(
+          ctx.vault,
+          ctx.agentName,
+          defaultConfigPath(),
+          OWNER_SCOPE_DELIVERY_POLICY,
+        ).scope,
         ...(readable !== undefined ? { readable } : {}),
       },
       defaultConfigPath(),
@@ -476,6 +482,7 @@ async function toolBrainScaffoldStub(
   const readable = readableAtContextReachOrUndefined(ctx);
   try {
     const res = scaffoldStub(ctx.vault, {
+      policy: await openRulePolicy(),
       ...(readable !== undefined ? { readable } : {}),
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),

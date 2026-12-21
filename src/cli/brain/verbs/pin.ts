@@ -1,7 +1,15 @@
 import { resolveAgentName } from "../../../core/config.ts";
 import { setPinned } from "../../../core/delivery/pin.ts";
 import { BrainPreferenceNotFoundError } from "../../../core/rules/apply-evidence.ts";
-import { brainVerbContext, fail, normalizeFlagString, ok, okJson, parse } from "../helpers.ts";
+import {
+  brainVerbContext,
+  fail,
+  normalizeFlagString,
+  ok,
+  okJson,
+  parse,
+  openRulePolicy,
+} from "../helpers.ts";
 
 async function pinOrUnpin(argv: string[], value: boolean): Promise<number> {
   const { flags } = parse(argv, {
@@ -21,7 +29,8 @@ async function pinOrUnpin(argv: string[], value: boolean): Promise<number> {
   const agent = resolveAgentName(config);
 
   try {
-    const out = setPinned(vault, id, value, { configPath: config, agent });
+    const policy = await openRulePolicy();
+    const out = setPinned(vault, id, value, { policy, configPath: config, agent });
     const slug = id.replace(/^pref-/, "");
     const label = value ? "pinned" : "unpinned";
     const idemLabel = value ? "already pinned" : "already unpinned";

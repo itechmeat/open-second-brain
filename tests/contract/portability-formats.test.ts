@@ -6,6 +6,7 @@
  * and digest are checked with the written-out form of the design, not
  * through the module, before anything is masked.
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -45,7 +46,12 @@ const UNMASKED_PACK_ENTRIES = new Set(["okf.json", "index.md", "preferences.json
 type Json = Record<string, unknown>;
 
 function brainOf(vault: string) {
-  return createBrain(vault, join(dirname(vault), "config.yaml"), () => SNAPSHOT_GATE);
+  return createBrain(
+    vault,
+    join(dirname(vault), "config.yaml"),
+    () => SNAPSHOT_GATE,
+    testRulePolicy,
+  );
 }
 
 const FUNCTIONS: PortabilityFixtureFunctions = {

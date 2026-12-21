@@ -78,7 +78,15 @@ import type { EmbeddingSpendPreview } from "../../../core/search/indexer.ts";
 import { resolveSearchConfig } from "../../../core/search/search-config.ts";
 import { onInterrupt } from "../../interrupt.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
-import { MAINTENANCE_USAGE, brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import {
+  MAINTENANCE_USAGE,
+  brainVerbContext,
+  fail,
+  ok,
+  okJson,
+  parse,
+  openRulePolicy,
+} from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
@@ -386,6 +394,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       // bypasses a positive gate for this run and is recorded on the
       // receipt when it did override one.
       const lane = buildLaneTasks({
+        policy: await openRulePolicy(),
         env: process.env,
         o2bCommand,
         boardHost: BOARD_HOST,

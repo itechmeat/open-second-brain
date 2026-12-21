@@ -1,4 +1,5 @@
-import { contextVault } from "../tool-contract.ts";
+import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
+import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The per-view brief handlers (task 3.19): the morning brief, the
@@ -103,9 +104,11 @@ export async function toolBrainMorningBrief(
   const now = new Date();
   const agentScope = coerceAgentScope(ctx, args, true);
   const readable = readableAtContextReachOrUndefined(ctx);
+  const policy = await openRulePolicy();
   const brief = buildMorningBrief(
     ctx.vault,
     {
+      policy,
       now,
       topK,
       ...(agentScope !== undefined ? { agentScope } : {}),
@@ -227,6 +230,7 @@ export async function toolBrainDigest(
   // beside them already withhold. With no rule live the predicate is
   // absent and the render stays byte-identical to the unfiltered one.
   const restricted = contextReach(ctx) !== TRANSPORT_REACH.local;
+  const policy = await openRulePolicy();
   // The enforced ownership scope (null unless
   // `integrity.owner_scope_delivery` is `fail` with a resolved identity)
   // decides the snapshot boundary below, beside the reach.
@@ -234,11 +238,13 @@ export async function toolBrainDigest(
     ctx.vault,
     agentScope,
     defaultConfigPath(),
+    policy,
   ).enforcedScope;
   const renderFor = (renderFormat: DigestFormat, readable?: (rel: string) => boolean) =>
     renderDigest(
       ctx.vault,
       {
+        policy,
         storePagesIn,
         ...(since ? { since } : {}),
         until: effectiveUntil,
@@ -324,7 +330,7 @@ export function periodRowsAtReach(
   window: { readonly since: string; readonly until: string },
 ): PeriodRowsView | null {
   const refs = everyArtifactRefView(
-    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     requestRefView(ctx),
   );
   if (refs.filtersNothing) return null;
@@ -570,12 +576,14 @@ export async function toolBrainOperatorSummary(
 
   let dreamSummary;
   let dreamError: string | undefined;
+  const policy = await openRulePolicy();
   if (includeDream) {
     try {
       // The one view behind this dispatcher that runs a consolidation
       // pass. It is a DRY RUN, and it still walks the whole Brain tree,
       // so it is the slow half of an operator summary on a large vault.
       dreamSummary = dream(ctx.vault, {
+        policy,
         configPath: ctx.configPath ?? defaultConfigPath(),
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
@@ -601,7 +609,7 @@ export async function toolBrainOperatorSummary(
   // dream's own warning, uncertain and quarantined counts are taken over
   // the whole Brain layer and name no record.
   const view = everyArtifactRefView(
-    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(ctx.vault, contextReach(ctx)),
   );
   const readable = readableAtContextReachOrUndefined(ctx);
@@ -677,7 +685,9 @@ export async function toolBrainToday(
   // Obligation pages, pledge pages and open-loop notes are listed only
   // when the caller may read them, before the totals.
   const readable = readableAtContextReachOrUndefined(ctx);
+  const policy = await openRulePolicy();
   const dashboard = buildTodayDashboard(ctx.vault, {
+    policy,
     configPath: ctx.configPath ?? defaultConfigPath(),
     platformDirsEnv: processDirsEnv(),
     now: new Date(),

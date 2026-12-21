@@ -31,6 +31,7 @@ import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
  *     as an empty ledger.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
@@ -154,7 +155,7 @@ test("phase one carries exactly one spine envelope over the user turns", () => {
   const plan = planExtractSignals(
     vault,
     SESSION,
-    { now: NOW, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   expect(plan.sessionId).toBe(SESSION);
@@ -177,16 +178,13 @@ test("the envelope is deterministic for a fixed set of turns", () => {
   const first = planExtractSignals(
     vault,
     SESSION,
-    { now: NOW, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   const second = planExtractSignals(
     vault,
     SESSION,
-    {
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   expect(second.llmStep).toEqual(first.llmStep);
@@ -197,7 +195,7 @@ test("a session with no imported turns is refused by name", () => {
     planExtractSignals(
       vault,
       "sess-missing",
-      { now: NOW, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     ),
   ).toThrow(ExtractSignalsError);
@@ -205,7 +203,7 @@ test("a session with no imported turns is refused by name", () => {
     planExtractSignals(
       vault,
       "sess-missing",
-      { now: NOW, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     ),
   ).toThrow(/sess-missing/);
@@ -217,7 +215,7 @@ test("a session whose turns are all non-user is refused by name", () => {
     planExtractSignals(
       vault,
       "sess-quiet",
-      { now: NOW, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     ),
   ).toThrow(/user/);
@@ -235,7 +233,7 @@ test("a session the capture boundary ignores is refused by name", () => {
     planExtractSignals(
       vault,
       "cron-nightly",
-      { now: NOW, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     ),
   ).toThrow(/cron-nightly/);
@@ -243,7 +241,7 @@ test("a session the capture boundary ignores is refused by name", () => {
     planExtractSignals(
       vault,
       "cron-nightly",
-      { now: NOW, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     ),
   ).toThrow(/ignore/);
@@ -259,6 +257,7 @@ test("an over-cap payload is refused naming the cap and the count", () => {
       SESSION,
       { items },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -285,6 +284,7 @@ test("an under-floor item is refused naming the floor and the value", () => {
       SESSION,
       { items: [item({ confidence: low })] },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -309,6 +309,7 @@ test("a structurally malformed payload is refused by the shape layer", () => {
       SESSION,
       { items: [{ topic: "t", signal: "sideways", principle: "p", confidence: 0.9 }] },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -329,6 +330,7 @@ test("a conforming payload writes auto_extract signals into the inbox", () => {
       items: [item(), item({ topic: "module-names", principle: "Never abbreviate module names." })],
     },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -352,6 +354,7 @@ test("the durability denylist rejects an item by name rather than dropping it", 
     SESSION,
     { items: [item(), item({ topic: "noise", principle: "temporary scratch note" })] },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -376,6 +379,7 @@ test("the durability denylist is read from the default config, not the explicit 
     SESSION,
     { items: [item({ topic: "noise", principle: "temporary scratch note" })] },
     {
+      policy: testRulePolicy,
       configPath: explicitConfig,
       env: process.env,
       agent: "tester",
@@ -400,6 +404,7 @@ test("the same denylist file rejects the item once it is the default config", ()
     SESSION,
     { items: [item({ topic: "noise", principle: "temporary scratch note" })] },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -418,6 +423,7 @@ test("write approval on stages every item into pending and writes no inbox file"
     SESSION,
     { items: [item()] },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -439,6 +445,7 @@ test("a repeated payload dedups against the signals already on disk", () => {
     SESSION,
     payload,
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -452,6 +459,7 @@ test("a repeated payload dedups against the signals already on disk", () => {
     SESSION,
     payload,
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -477,6 +485,7 @@ test("a mid-loop write failure names what is already on disk and what failed", (
       SESSION,
       { items },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -506,6 +515,7 @@ test("the new source_type round-trips and an unknown member is still refused", (
     SESSION,
     { items: [item()] },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -545,6 +555,7 @@ test("a completed commit reports its accounting in the shared vocabulary", () =>
     SESSION,
     { items: [item(), item({ topic: "no-abbrev", principle: "Never abbreviate a module name." })] },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -565,6 +576,7 @@ test("a deduped or gate-rejected item is not counted as an attempted write", () 
     SESSION,
     { items: [item(), item({ topic: "noise", principle: "temporary scratch note" })] },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -587,6 +599,7 @@ test("a mid-loop write failure reports attempted, written and missing plus the f
       SESSION,
       { items },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -616,6 +629,7 @@ test("a commit that lands nothing never reads as a success", () => {
       SESSION,
       { items },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -644,6 +658,7 @@ test("a partial write leaves a durable dead letter naming the unwritten items", 
       SESSION,
       { items },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -684,7 +699,7 @@ test("a mined turn carries the stored timestamp verbatim into its transcript lin
   const plan = planExtractSignals(
     vault,
     SESSION,
-    { now: NOW, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   expect(plan.turnsMined.map((t) => t.timestamp)).toEqual([
@@ -708,10 +723,7 @@ test("a turn without a stored timestamp renders bare and never borrows the clock
   const plan = planExtractSignals(
     vault,
     "sess-undated",
-    {
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   expect(plan.turnsMined.map((t) => t.timestamp)).toEqual([""]);
@@ -738,7 +750,7 @@ test("the envelope instruction carries the five hygiene rules", () => {
   const plan = planExtractSignals(
     vault,
     SESSION,
-    { now: NOW, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   const head = instruction(plan.llmStep.prompt);
@@ -755,7 +767,7 @@ test("the hygiene rules name categories and quote no example words", () => {
   const plan = planExtractSignals(
     vault,
     SESSION,
-    { now: NOW, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   const head = instruction(plan.llmStep.prompt);
@@ -800,6 +812,7 @@ test("a payload that repeats a topic is refused whole, naming both indices", () 
       SESSION,
       { items },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -827,6 +840,7 @@ test("distinct topics pass the duplicate-topic rule", () => {
     SESSION,
     { items: [item(), item({ topic: "module-names", principle: "Never abbreviate modules." })] },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -854,7 +868,7 @@ function seedTombstone(): void {
   const full = planExtractSignals(
     vault,
     SESSION,
-    { now: NOW, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   recordSessionMiningOutcome(
@@ -874,10 +888,12 @@ test("a matching tombstone suppresses the plan with the recorded breakdown", asy
     vault,
     SESSION,
     {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       now: NOW,
       decisionModel: null,
+      provider: null,
 
       env: process.env,
       resolveSecret: resolveNamedSecret,
@@ -895,10 +911,12 @@ test("a matching tombstone suppresses the plan with the recorded breakdown", asy
     vault,
     SESSION,
     {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       now: NOW,
       decisionModel: null,
+      provider: null,
       env: process.env,
       resolveSecret: resolveNamedSecret,
     },
@@ -914,10 +932,12 @@ test("a re-import that changes the turns re-opens the session", async () => {
     vault,
     SESSION,
     {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       now: NOW,
       decisionModel: null,
+      provider: null,
       env: process.env,
       resolveSecret: resolveNamedSecret,
     },
@@ -937,10 +957,12 @@ test("a corrupt mining ledger refuses the plan by name", async () => {
       vault,
       SESSION,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         now: NOW,
         decisionModel: null,
+        provider: null,
         env: process.env,
         resolveSecret: resolveNamedSecret,
       },
@@ -992,7 +1014,7 @@ function commitAnsweringPlan(
   const plan = planExtractSignals(
     vault,
     SESSION,
-    { now: NOW, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   const res = commitExtractedSignals(
@@ -1000,6 +1022,7 @@ function commitAnsweringPlan(
     SESSION,
     { items },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -1082,6 +1105,7 @@ test("a partial-write failure records nothing - a failed run is not a barren one
       SESSION,
       { items: [item({ topic: "module:names" })] },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: "tester",
@@ -1099,7 +1123,7 @@ test("a relayed plan hash the session outgrew records nothing and names why", ()
   const plan = planExtractSignals(
     vault,
     SESSION,
-    { now: NOW, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   importTurns(SESSION, [turn("t9", "user", "Imported after the plan was built.")]);
@@ -1108,6 +1132,7 @@ test("a relayed plan hash the session outgrew records nothing and names why", ()
     SESSION,
     { items: [] },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -1127,7 +1152,7 @@ test("a turn imported between plan and commit is not suppressed unseen", async (
   const plan = planExtractSignals(
     vault,
     SESSION,
-    { now: NOW, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   importTurns(SESSION, [turn("t9", "user", "Imported after the plan was built.")]);
@@ -1136,6 +1161,7 @@ test("a turn imported between plan and commit is not suppressed unseen", async (
     SESSION,
     { items: [] },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -1151,10 +1177,12 @@ test("a turn imported between plan and commit is not suppressed unseen", async (
     vault,
     SESSION,
     {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       now: NOW,
       decisionModel: null,
+      provider: null,
       env: process.env,
       resolveSecret: resolveNamedSecret,
     },
@@ -1170,10 +1198,12 @@ function surfacePlan(): ReturnType<typeof planExtractSignalsPrefiltered> {
     vault,
     SESSION,
     {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       now: NOW,
       decisionModel: null,
+      provider: null,
       env: process.env,
       resolveSecret: resolveNamedSecret,
     },
@@ -1190,6 +1220,7 @@ function commitWithoutRelay(
     SESSION,
     { items },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -1281,6 +1312,7 @@ test("a survey the plan cannot record is named on the plan, and the relay still 
     SESSION,
     { items: [] },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -1329,7 +1361,7 @@ test("a ledger write failure on a successful commit is named, never thrown", () 
   const plan = planExtractSignals(
     vault,
     SESSION,
-    { now: NOW, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   seedCorruptLedger();
@@ -1338,6 +1370,7 @@ test("a ledger write failure on a successful commit is named, never thrown", () 
     SESSION,
     { items: [] },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -1357,7 +1390,7 @@ test("a yield-bearing commit names a ledger failure too - it records like any ot
   const plan = planExtractSignals(
     vault,
     SESSION,
-    { now: NOW, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   seedCorruptLedger();
@@ -1366,6 +1399,7 @@ test("a yield-bearing commit names a ledger failure too - it records like any ot
     SESSION,
     { items: [item()] },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -1406,10 +1440,12 @@ test("below local reach a survey store failure names no host path", async () => 
     vault,
     SESSION,
     {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       now: NOW,
       decisionModel: null,
+      provider: null,
       closeHostErrors: true,
       env: process.env,
       resolveSecret: resolveNamedSecret,
@@ -1422,6 +1458,7 @@ test("below local reach a survey store failure names no host path", async () => 
     SESSION,
     { items: [] },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",

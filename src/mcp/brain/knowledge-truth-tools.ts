@@ -1,3 +1,4 @@
+import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import type { StatedClaim } from "../../core/claims/index.ts";
 import { join, relative } from "node:path";
 import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
@@ -27,7 +28,7 @@ import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
-import { contextReach, contextVault } from "../tool-contract.ts";
+import { contextReach, contextVault, openRulePolicy } from "../tool-contract.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { unknownOperationError } from "../coerce.ts";
 import { vaultRelativeSafe } from "./shared.ts";
@@ -191,10 +192,13 @@ export async function toolBrainTruth(
     } catch (exc) {
       throw new MCPError(INVALID_PARAMS, `brain_truth events: ${(exc as Error).message}`);
     }
+    const policy = await openRulePolicy();
+    const ownerView = gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), policy);
+    const reach = contextReach(ctx);
     return claimEventsReport(
       ctx.vault,
-      ctx.agentName,
-      contextReach(ctx),
+      everyArtifactRefView(ownerView, reachView(ctx.vault, reach)),
+      reach,
       {
         entity: optionalStr("entity"),
         sinceMs: bounds.sinceMs,
@@ -202,7 +206,6 @@ export async function toolBrainTruth(
         limit,
       },
       { outcomes: listContextPackOutcomes, evidence: listContextPackEvidence },
-      defaultConfigPath(),
     );
   }
 
@@ -315,7 +318,7 @@ export async function toolBrainTruth(
   // the totals and the collision pairs alike, exactly as it is from the
   // event list.
   const view = everyArtifactRefView(
-    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(ctx.vault, contextReach(ctx)),
   );
   const allEvents = readClaimEvents(ctx.vault).events;

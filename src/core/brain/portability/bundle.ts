@@ -221,6 +221,8 @@ export function importBankBundle(
   bundle: BankBundleInput,
   opts: {
     platformDirsEnv: PlatformDirsEnv;
+    /** The policy operations the restore reads from its caller. */
+    policy: import("../policy/index.ts").RulePolicyPort;
     /** The warning sink of the caller for the permissions document read. */
     warn?: ((path: string, field: string, message: string) => void) | undefined;
     mode?: GraphImportMode;
@@ -244,6 +246,7 @@ export function importBankBundle(
     platformDirsEnv: opts.platformDirsEnv,
     configPath,
     mode: opts.mode ?? "skip",
+    policy: opts.policy,
   });
   // An absent section carried nothing. A present section that is not an
   // array carried SOMETHING unreadable, so it travels as a single row and
@@ -251,6 +254,7 @@ export function importBankBundle(
   // be the same silent drop this unit removes.
   const preferenceRows = preferenceSection(bundle.preferences);
   const preferences = restorePreferences(vault, preferenceRows, {
+    policy: opts.policy,
     platformDirsEnv: opts.platformDirsEnv,
     warn: opts.warn,
     ...(opts.agent !== undefined ? { agent: opts.agent } : {}),

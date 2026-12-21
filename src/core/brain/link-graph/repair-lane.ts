@@ -152,6 +152,8 @@ export interface RepairReport {
 }
 
 export interface RepairLaneOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../policy/index.ts").RulePolicyPort;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, forwarded to a missing-target scaffold. */
@@ -323,6 +325,7 @@ export function runRepairLane(
           opts.platformDirsEnv,
           opts.configPath,
           opts.warn,
+          opts.policy,
         )
       ) {
         decide("skip-missing-target");
@@ -388,10 +391,12 @@ function scaffoldMissingTarget(
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
   warn: ((path: string, field: string, message: string) => void) | undefined,
+  policy: import("../policy/index.ts").RulePolicyPort,
 ): boolean {
   try {
     return (
       scaffoldStub(vault, {
+        policy,
         configPath: configPath,
         target,
         path: target,

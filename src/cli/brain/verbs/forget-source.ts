@@ -16,7 +16,7 @@ import { permissionWarningSinkFor } from "../../../core/runtime/permission-warni
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { deleteBySource } from "../../../core/sources/source-cleanup.ts";
 import { CountGuardError, assertExpectedCount } from "../../../core/brain/count-guard.ts";
-import { brainVerbContext, fail, info, ok, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, fail, info, ok, okJson, parse, openRulePolicy } from "../helpers.ts";
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 import { storeUnreachable } from "../../../core/upkeep/governance/store-unreachable.ts";
 
@@ -64,6 +64,7 @@ export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
       },
       {
         confirm: false,
+        policy: await openRulePolicy(),
         includeOriginals,
         now,
         platformDirsEnv: processDirsEnv(),
@@ -89,6 +90,7 @@ export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
           { snapshotGate: defaultConfigSnapshotGate(), storeUnreachable },
           {
             confirm: true,
+            policy: await openRulePolicy(),
             includeOriginals,
             now,
             platformDirsEnv: processDirsEnv(),

@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * result and that the source CRUD lifecycle works end to end through it.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -40,29 +41,38 @@ afterEach(() => {
 
 describe("createBrain", () => {
   test("exposes the bound vault", () => {
-    expect(createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE).vault).toBe(vault);
+    expect(createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE, testRulePolicy).vault).toBe(
+      vault,
+    );
   });
 
   test("exportBank delegates to the bank exporter", () => {
     writeFileSync(join(vault, "Note.md"), "---\ntitle: Note\n---\nlinks [[Other]].\n");
-    const bundle = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE).exportBank();
+    const bundle = createBrain(
+      vault,
+      defaultConfigPath(),
+      () => SNAPSHOT_GATE,
+      testRulePolicy,
+    ).exportBank();
     expect(bundle.schema).toBe(BANK_BUNDLE_SCHEMA_VERSION);
     expect(bundle.graph.nodes.some((n) => n.id === "Note")).toBe(true);
   });
 
   test("exportGraph / importGraph round-trip through the façade", () => {
     writeFileSync(join(vault, "Note.md"), "---\ntitle: Note\n---\nlinks [[Other]].\n");
-    const brain = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE);
+    const brain = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE, testRulePolicy);
     const graph = brain.exportGraph();
     const dest = mkdtempSync(join(tmpdir(), "o2b-sdk-dest-"));
     try {
-      const result = createBrain(dest, defaultConfigPath(), () => SNAPSHOT_GATE).importGraph(
-        graph,
-        {
-          platformDirsEnv: processDirsEnv(),
-          mode: "skip",
-        },
-      );
+      const result = createBrain(
+        dest,
+        defaultConfigPath(),
+        () => SNAPSHOT_GATE,
+        testRulePolicy,
+      ).importGraph(graph, {
+        platformDirsEnv: processDirsEnv(),
+        mode: "skip",
+      });
       expect(result.created).toContain("Note.md");
     } finally {
       rmSync(dest, { recursive: true, force: true });
@@ -74,6 +84,7 @@ describe("createBrain", () => {
       vault,
       defaultConfigPath(),
       () => SNAPSHOT_GATE,
+      testRulePolicy,
     ).exportPreferencesJson();
     expect(out.schema).toBeDefined();
     expect(Array.isArray(out.preferences)).toBe(true);
@@ -83,8 +94,11 @@ describe("createBrain", () => {
     // The facade outlives its calls; a gate it kept would run the second
     // deletion behind the point the first one took.
     const configPath = join(configHome, "config.yaml");
-    const brain = createBrain(vault, configPath, () =>
-      oneRecoveryPointGate(() => ({ configPath })),
+    const brain = createBrain(
+      vault,
+      configPath,
+      () => oneRecoveryPointGate(() => ({ configPath })),
+      testRulePolicy,
     );
     mkdirSync(join(vault, "Articles"), { recursive: true });
     for (const name of ["a", "b"]) {
@@ -96,6 +110,7 @@ describe("createBrain", () => {
           extraction: { entities: [], relations: [] },
         },
         {
+          policy: testRulePolicy,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           platformDirsEnv: processDirsEnv(),
           agent: "claude",
@@ -111,7 +126,7 @@ describe("createBrain", () => {
   });
 
   test("an ingest without options refuses by the platform directories it lacks", () => {
-    const brain = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE);
+    const brain = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE, testRulePolicy);
     const input = { sourcePath: "Articles/x.md", summary: "summary x" };
     expect(() =>
       brain.ingestSource(
@@ -122,7 +137,7 @@ describe("createBrain", () => {
   });
 
   test("source CRUD lifecycle: ingest -> list -> get -> delete", () => {
-    const brain = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE);
+    const brain = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE, testRulePolicy);
     // The source file must exist for the ingest to read as trusted
     // (GitHub #160); an absent one quarantines the entities it introduces.
     mkdirSync(join(vault, "Articles"), { recursive: true });
@@ -134,6 +149,7 @@ describe("createBrain", () => {
         extraction: { entities: [{ category: "concept", name: "Topic" }], relations: [] },
       },
       {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         platformDirsEnv: processDirsEnv(),
         agent: "claude",
@@ -154,7 +170,13 @@ describe("createBrain", () => {
   });
 
   test("createNote writes a vault note through the façade", () => {
-    const res = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE).createNote({
+    const res = createBrain(
+      vault,
+      defaultConfigPath(),
+      () => SNAPSHOT_GATE,
+      testRulePolicy,
+    ).createNote({
+      policy: testRulePolicy,
       path: "Notes/Sdk.md",
       platformDirsEnv: processDirsEnv(),
       frontmatter: { title: "Sdk" },

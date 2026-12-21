@@ -57,9 +57,8 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/constants.ts | domain | SETTING_DREAM_APPLY_DRAFTS, SETTING_DREAM_AUTO | core/dream | symbols-gone | Daily pass setting keys |
 | src/core/store/constants.ts | domain | PULSE_OWNER_SETTINGS, SETTING_PULSE_PROJECT_NAMES, SETTING_PULSE_PROJECT_ORDER, SETTING_PULSE_TURN_REMINDER | core/pulse | symbols-gone | Pulse setting keys, project names and order |
 | src/core/store/constants.ts | domain | SETTING_REPAIRS_OFF | core/repairs | symbols-gone | Repairs setting key |
-| src/core/store/constants.ts | domain | EVIDENCE_RESULTS, EvidenceResult, PREFERENCE_COUNTER_FIELDS, PREFERENCE_EVIDENCE_KIND, PREFERENCE_REMOVE_KIND, PREFERENCE_SET_KIND, SETTING_RULES_STRIKE_LIMIT, SIGNAL_KIND | core/rules | symbols-gone | Preference and signal record kinds and the rules setting key |
 | src/core/store/constants.ts | host | STORE_DUAL_WRITE_CONFIG_KEY, STORE_DUAL_WRITE_ENV, STORE_ROOT_CONFIG_KEY, STORE_ROOT_ENV | core/runtime | symbols-gone | Configuration keys and environment names the host reads |
-| src/core/store/constants.ts | domain | OWNER_SETTINGS, SETTING_ENTRY_KIND, SETTING_KEYS, SETTING_SET_KIND, SETTING_UNSET_KIND, SettingKey | core/store-engine | symbols-gone | Shared setting record kinds and the setting key list |
+| src/core/store/constants.ts | domain | EVIDENCE_RESULTS, EvidenceResult, OWNER_SETTINGS, PREFERENCE_COUNTER_FIELDS, PREFERENCE_EVIDENCE_KIND, PREFERENCE_REMOVE_KIND, PREFERENCE_SET_KIND, SETTING_ENTRY_KIND, SETTING_KEYS, SETTING_RULES_STRIKE_LIMIT, SETTING_SET_KIND, SETTING_UNSET_KIND, SIGNAL_KIND, SettingKey | core/store-engine | symbols-gone | Shared setting record kinds and the setting key list; storage folds the file itself for its digests and entity reads |
 | src/core/store/constants.ts | portable | AUTHORITIES, AUTHORITY_FIELD, Authority, BLOB_REF_BYTES_KEY, BLOB_REF_KEY, BLOB_TEMP_PREFIX, COMPACTED_KIND, DAY_MS, DEVICE_RETIRE_KIND, DIGEST_COMPARE_WINDOW_DAYS, DIGEST_ROSTER_WINDOW_DAYS, DIGEST_SILENCE_DAYS, DUAL_WRITE_RECORD_KINDS, DUAL_WRITE_STATUS_FILE, ENVELOPE_FIELDS, EXPIRATION_DATE_FIELD, EnvelopeField, FOLD_RECORD_KINDS, GC_HINT_EVERY, LEDGER_STREAM, MOVE_INTO_VAULT_COMMAND, SEEN_SHARDS_FILE, SETTING_SILENT_DEVICE_DAYS, STATE_DIGEST_FOLDS, STATE_DIGEST_KIND, STATE_DIGEST_REQUIRED_FOLDS, STORE_BLOBS_DIR, STORE_BLOB_MAX_BYTES, STORE_BODY_MAX_DEPTH, STORE_CLOCK_DIR, STORE_DEFAULT_DIR, STORE_FORMAT_FILE, STORE_FORMAT_VERSION, STORE_IDENTITY_FILE, STORE_LINE_CAP_BYTES, STORE_LOCKS_DIR, STORE_PARTITIONS, STORE_RECORD_KINDS, STORE_RELOCATED_FILE, STORE_RELOCATING_FILE, STORE_SHARD_EXT, STORE_STATE_DIR, STORE_STREAMS, STORE_TMP_DIR, STORE_VAULT_DIR, StateDigestFold, StorePartition, StoreStream, VAULT_ID_FIELD | core/store-engine | symbols-gone | Format vocabulary and storage facts the engine takes once they are separated from feature keys |
 | src/core/store/constants.ts | domain | SETTING_TOPIC_MIN_NOTES, SETTING_TOPIC_MIN_NOTE_DAYS, SETTING_TOPIC_MIN_NOTE_SESSIONS, SETTING_TOPIC_MIN_RECORDS, SETTING_TOPIC_MIN_SESSIONS, SETTING_TOPIC_QUIET_DAYS | core/topics | symbols-gone | Topic setting keys |
 | src/core/store/constants.ts | domain | SETTING_VIEW_ABOUT_ME_LIMIT | core/view | symbols-gone | View setting key |
@@ -73,19 +72,18 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/dual-write-records.ts | domain | DUAL_WRITE_LEDGERS, auditRowRecord, ledgerRowRecord, logEventRecord | core/audit | symbols-gone | Log, audit and ledger row builders |
 | src/core/store/dual-write-records.ts | domain | truthClaimRowRecord | core/claims | symbols-gone | Truth claim row builder |
 | src/core/store/dual-write-records.ts | domain | pinnedRecord | core/delivery | symbols-gone | Pinned context dual-write builder |
-| src/core/store/dual-write-records.ts | domain | MERGED_FROM_FIELD, SIGNAL_RAW_SHAPE_FIELD, SignalRawShape, preferenceEvidenceRecord, preferenceFields, preferenceSetRecord, signalRawShape, signalRecord | core/rules | symbols-gone | Preference and signal dual-write builders |
-| src/core/store/dual-write-records.ts | domain | RowPartition, isPrivateFrontmatter, isPrivatePageFile, isPrivatePreference | core/store-engine | symbols-gone | Row placement and private content decisions |
+| src/core/store/dual-write-records.ts | domain | MERGED_FROM_FIELD, RowPartition, SIGNAL_RAW_SHAPE_FIELD, SignalRawShape, isPrivateFrontmatter, isPrivatePageFile, isPrivatePreference, preferenceEvidenceRecord, preferenceFields, preferenceSetRecord, signalRawShape, signalRecord | core/store-engine | symbols-gone | Row placement and private content decisions; storage folds the file itself for its digests and entity reads |
 | src/core/store/dual-write.ts | domain | authorityFromOrigin | core/audit | symbols-gone | Attribution from the origin channel |
 | src/core/store/dual-write.ts | domain | Located, failedOnlyInShared | core/store-engine | symbols-gone | Placement of a record and the privacy of a failure report |
 | src/core/store/dual-write.ts | portable | DualWriteBuild, DualWriteContext, DualWriteRecord, DualWriteStatus, StoreIdentity, appendStoreRecords, builtRecords, dualWrite, isDualWriteEnabled, isSameStore, readDualWriteStatus, storeFor | core/store-engine | symbols-gone | Dual write of store records; reads the configuration flag and caches open handles |
 | src/core/store/envelope.ts | compatibility | * | core/store-engine | file-gone | Legacy record building, the shared envelope check and its error re-export; device id predicate from host configuration |
 | src/core/store/fold-pinned.ts | domain | * | core/delivery | unit-declared:core/delivery | Pinned context fold |
-| src/core/store/fold-preferences.ts | domain | * | core/rules | unit-declared:core/rules | Preference fold; keeps a fold cache |
+| src/core/store/fold-preferences.ts | domain | * | core/store-engine | file-gone | Preference fold; keeps a fold cache; storage folds the file itself for its digests and entity reads |
 | src/core/store/fold-setting-lists.ts | domain | * | core/store-engine | file-gone | List setting fold of the shared setting decisions |
 | src/core/store/fold-settings.ts | domain | PULSE_PROJECT_ORDER_MAX, isPulseOrderId | core/pulse | symbols-gone | Pulse project order validation |
 | src/core/store/fold-settings.ts | domain | SETTING_KEY_RE, SETTING_RULES, SettingsFold, foldSettings, settingSeeded, settingValue, settingsFingerprint | core/store-engine | symbols-gone | Setting fold and validators of the shared setting decisions |
 | src/core/store/fold-settings.ts | portable | SILENT_DEVICE_DAYS_MAX | core/store-engine | symbols-gone | Bound of the silent device setting of the roster |
-| src/core/store/fold-signals.ts | domain | * | core/rules | unit-declared:core/rules | Signal fold and lifecycle |
+| src/core/store/fold-signals.ts | domain | * | core/store-engine | file-gone | Signal fold and lifecycle; storage folds the file itself for its digests and entity reads |
 | src/core/store/fold.ts | compatibility | * | core/store-engine | file-gone | Record preparation shared with the door and the register machinery folds use |
 | src/core/store/format-doc.ts | compatibility | * | core/store-engine | file-gone | Re-exports the format text leaf beside writeFormatDoc, which writes through the kernel file helper |
 | src/core/store/freeze-gate.ts | portable | * | core/store-engine | file-gone | Freeze marker lookup of the mandatory write checks; caches the marker |
@@ -116,25 +114,23 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/partition-leave.ts | domain | BOARD_HTML_LOCK_MARK, BoardDeparture, BoardIndexHome, boardHtmlLockTarget, clearStaleBoardLockMark, purgeLostBoardHtml, removeBoardHtml, takeBoardHtmlLock | core/board | symbols-gone | Board page cleanup a partition leave runs |
 | src/core/store/partition-leave.ts | portable | LeavePartitionResult, PartitionDepartureMissingError, PartitionLeaveRefusal, leavePartition | core/store-engine | symbols-gone | Partition leave with its supplied cleanup operations |
 | src/core/store/partition-view.ts | portable | * | core/store-engine | file-gone | Record by record view of one held partition for the store checks |
-| src/core/store/preference-fields.ts | domain | * | core/rules | unit-declared:core/rules | Record representation of a preference that storage readers use today |
+| src/core/store/preference-fields.ts | domain | * | core/store-engine | file-gone | Record representation of a preference that storage readers use today; storage folds the file itself for its digests and entity reads |
 | src/core/store/private-page.ts | domain | * | core/store-engine | file-gone | Private page rule |
 | src/core/store/private-region.ts | domain | * | core/store-engine | file-gone | Private region test of dual writes |
 | src/core/store/process-lock.ts | host | * | core/runtime | unit-declared:core/runtime | Process locks with holder metadata and process probes |
 | src/core/store/read/events-mark.ts | domain | * | core/dream | unit-declared:core/dream | Time-window mark of events |
 | src/core/store/read/ledger-rows.ts | domain | * | core/audit | unit-declared:core/audit | Ledger row projection |
 | src/core/store/read/log-events.ts | domain | * | core/audit | unit-declared:core/audit | Log event projection |
-| src/core/store/read/memory-ids.ts | domain | SIGNAL_FOLDER, memoryEntities, memoryFromStore, memoryRelOf, memorySource, preferencePageRel, signalPageRel, storeMemoryRel | core/rules | symbols-gone | Memory ids and page paths of preferences and signals |
-| src/core/store/read/memory-ids.ts | domain | memoryFoldGap | core/store-engine | symbols-gone | Fail-closed decision on an incomplete memory fold |
+| src/core/store/read/memory-ids.ts | domain | * | core/store-engine | file-gone | Fail-closed decision on an incomplete memory fold; storage folds the file itself for its digests and entity reads |
 | src/core/store/read/pinned.ts | domain | * | core/delivery | unit-declared:core/delivery | Typed read of pinned context |
-| src/core/store/read/preferences.ts | domain | * | core/rules | unit-declared:core/rules | Typed read of preferences |
+| src/core/store/read/preferences.ts | domain | * | core/store-engine | file-gone | Typed read of preferences; storage folds the file itself for its digests and entity reads |
 | src/core/store/read/protection-store.ts | domain | * | core/store-engine | file-gone | Fail-closed protection read; an unavailable shared partition is never an empty result |
 | src/core/store/read/read-context.ts | domain | * | core/store-engine | file-gone | Source decision of a facade read |
 | src/core/store/read/read-view.ts | domain | * | core/dream | unit-declared:core/dream | Time-window read view; keeps an ambient view |
 | src/core/store/read/shards-from.ts | portable | * | core/store-engine | file-gone | Generic offsets and prefix digests; replay supplies its byte boundaries |
-| src/core/store/read/signals.ts | domain | * | core/rules | unit-declared:core/rules | Typed read of signals |
-| src/core/store/read/store-entities.ts | domain | HeldEntities, StoreEntities, StoreEntitiesOptions, StorePreference, StoreReadLimit, StoreSignal, holdStoreEntities, readEntitiesOf, readStoreEntities | core/rules | symbols-gone | Entity cache of preferences and signals |
+| src/core/store/read/signals.ts | domain | * | core/store-engine | file-gone | Typed read of signals; storage folds the file itself for its digests and entity reads |
 | src/core/store/read/store-entities.ts | host | configuredStore | core/runtime | symbols-gone | Configured store lookup |
-| src/core/store/read/store-entities.ts | domain | countersAtReach, countersForShared | core/store-engine | symbols-gone | Counters at the caller reach |
+| src/core/store/read/store-entities.ts | domain | HeldEntities, StoreEntities, StoreEntitiesOptions, StorePreference, StoreReadLimit, StoreSignal, countersAtReach, countersForShared, holdStoreEntities, readEntitiesOf, readStoreEntities | core/store-engine | symbols-gone | Counters at the caller reach; storage folds the file itself for its digests and entity reads |
 | src/core/store/read/stream-read.ts | compatibility | * | core/store-engine | file-gone | Legacy stream reader; records seen shards and own-append evidence |
 | src/core/store/read/viewed-read.ts | domain | * | core/dream | unit-declared:core/dream | Stream read under a time-window view; keeps a cache |
 | src/core/store/reader.ts | compatibility | * | core/store-engine | file-gone | Legacy shard reader over the path reads; raises the floor of the default resource object |
@@ -142,7 +138,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/relocation-marker.ts | host | relocationRunning, waitForRelocation | core/runtime | symbols-gone | Bounded relocation wait bound into the engine through the lock services |
 | src/core/store/relocation-marker.ts | compatibility | FollowedRelocation, RelocatedMarker, RelocationMarkerRead, RelocationOf, RelocationRefused, followRelocation, readRelocatedMarker, readRelocationMarker, relocatedRootOf, relocationLockTarget, relocationOf, relocationUnavailableReason | core/store-engine | symbols-gone | Relocation marker reads re-exported beside the lock target |
 | src/core/store/relocation-target.ts | compatibility | * | core/store-engine | file-gone | Legacy one-hop relocation reads |
-| src/core/store/removal-backlog.ts | domain | * | core/rules | unit-declared:core/rules | Removal tracking of tombstoned entities |
+| src/core/store/removal-backlog.ts | domain | * | core/store-engine | file-gone | Removal tracking of tombstoned entities; storage folds the file itself for its digests and entity reads |
 | src/core/store/removal-marker.ts | portable | * | core/store-engine | file-gone | Device-local marker of a legacy-tree removal and the archive path of a kept legacy file, computed from the device state directory |
 | src/core/store/repair-records.ts | domain | * | core/repairs | unit-declared:core/repairs | Repair undo and quarantine folds |
 | src/core/store/requirement-gate.ts | portable | * | core/store-engine | file-gone | Append refusal of record kinds a store requirement reserves for a newer version |
@@ -151,7 +147,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/session-paths-clear.ts | portable | * | core/store-engine | file-gone | Device-local transcript path index names and the clear of its file when the private partition leaves |
 | src/core/store/setting-grammar.ts | domain | normalizeSchemaToken, splitCompoundSchemaKey | core/claims | symbols-gone | Schema key grammar |
 | src/core/store/setting-grammar.ts | domain | PULSE_LINE_BREAK_CHARS, PULSE_NAMES_MAX, PULSE_NAME_MARKS_MAX, PULSE_NAME_MAX, PULSE_NAME_SEPARATOR, PulseNameEntry, isPulseGroupKey, pulseNameEntryProblem, pulseNameProblem, pulseNamesValueProblem, pulseTrimName, splitPulseNameEntry | core/pulse | symbols-gone | Pulse project name grammar |
-| src/core/store/setting-grammar.ts | domain | SCOPED_RULE_KEY_MAX_CHARS, scopedRuleKey | core/rules | symbols-gone | Scoped rule key grammar |
+| src/core/store/setting-grammar.ts | domain | SCOPED_RULE_KEY_MAX_CHARS, scopedRuleKey | core/store-engine | symbols-gone | Scoped rule key grammar; storage folds the file itself for its digests and entity reads |
 | src/core/store/shard-list.ts | compatibility | * | core/store-engine | file-gone | Legacy shard listing over the path reads |
 | src/core/store/shard-quarantine-write.ts | compatibility | * | core/store-engine | file-gone | Legacy quarantine ledger writes |
 | src/core/store/shard-quarantine.ts | compatibility | * | core/store-engine | file-gone | Legacy quarantine ledger reads; caches loaded ledgers |

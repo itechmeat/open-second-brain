@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * promotion history lives in the device-local state, never under
  * `Brain/`.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -60,6 +61,7 @@ describe("claude memory re-import once switched", () => {
     writeFileSync(join(memDir, "feedback_x.md"), memory("Body v1."), "utf8");
     const run = (at: Date) =>
       importClaudeMemory({
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         vault: env!.vault,
         memoryDir: memDir!,
@@ -82,6 +84,7 @@ describe("claude memory re-import once switched", () => {
     writeFileSync(join(memDir, "feedback_x.md"), memory("Body v1."), "utf8");
     const run = (at: Date) =>
       importClaudeMemory({
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         vault: env!.vault,
         memoryDir: memDir!,
@@ -136,6 +139,7 @@ describe("host memory promotion once switched", () => {
             explicit,
             configPath ?? defaultConfigPath(),
             processDirsEnv(),
+            testRulePolicy,
           ),
         existingPreferencePageText,
         writePreferencePageText,
@@ -166,6 +170,7 @@ describe("host memory promotion once switched", () => {
             explicit,
             configPath ?? defaultConfigPath(),
             processDirsEnv(),
+            testRulePolicy,
           ),
         existingPreferencePageText,
         writePreferencePageText,
@@ -207,6 +212,7 @@ describe("host memory promotion once switched", () => {
             explicit,
             configPath ?? defaultConfigPath(),
             processDirsEnv(),
+            testRulePolicy,
           ),
         existingPreferencePageText,
         writePreferencePageText,
@@ -242,6 +248,7 @@ describe("host memory promotion once switched", () => {
             explicit,
             configPath ?? defaultConfigPath(),
             processDirsEnv(),
+            testRulePolicy,
           ),
         existingPreferencePageText,
         writePreferencePageText,

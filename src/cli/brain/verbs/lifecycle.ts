@@ -17,16 +17,15 @@
  */
 
 import { defaultConfigPath, resolveDeviceId } from "../../../core/config.ts";
-import { correct } from "../../../core/rules/lifecycle/correction.ts";
 import { claimGraphStorePages } from "./claims.ts";
-import { curatorSlices } from "../../../core/rules/lifecycle/curator.ts";
-import { temporalReplace } from "../../../core/rules/lifecycle/temporal-replace.ts";
 import {
-  resolveChainTipInVault,
-  supersede,
-  tombstone,
-} from "../../../core/rules/lifecycle/tombstone.ts";
-import { normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+  normalizeFlagString,
+  ok,
+  okJson,
+  openRulePolicy,
+  parse,
+  resolveBrainVault,
+} from "../helpers.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import { appendDecisionChangeReceipt } from "../../../core/commitments/decisions/receipts.ts";
 import { retargetWikilinks } from "../../../core/upkeep/page-dedup.ts";
@@ -63,6 +62,7 @@ function renderCuratorRows(
 }
 
 export async function cmdBrainLifecycle(argv: string[]): Promise<number> {
+  const rules = await import("../../../core/rules/index.ts");
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     config: { type: "string" },
@@ -90,6 +90,7 @@ export async function cmdBrainLifecycle(argv: string[]): Promise<number> {
   const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
   const explicitAgent = normalizeFlagString(flags["agent"]);
   const wantsJson = flags["json"] === true;
+  const policy = await openRulePolicy();
 
   try {
     switch (action) {
@@ -103,7 +104,8 @@ export async function cmdBrainLifecycle(argv: string[]): Promise<number> {
           return usageError("brain lifecycle tombstone requires --reason <text>");
         }
         const supersededBy = normalizeFlagString(flags["superseded-by"]);
-        const res = tombstone({
+        const res = rules.tombstone({
+          policy,
           host: LIFECYCLE_HOST,
           vault,
           path,
@@ -131,7 +133,8 @@ export async function cmdBrainLifecycle(argv: string[]): Promise<number> {
           return usageError("brain lifecycle supersede requires <predecessor> <successor>");
         }
         const reason = normalizeFlagString(flags["reason"]);
-        const res = supersede({
+        const res = rules.supersede({
+          policy,
           host: LIFECYCLE_HOST,
           vault,
           predecessor,
@@ -167,7 +170,7 @@ export async function cmdBrainLifecycle(argv: string[]): Promise<number> {
             "brain lifecycle temporal-replace requires --at <ISO-8601 instant or YYYY-MM-DD>",
           );
         }
-        const res = temporalReplace({
+        const res = rules.temporalReplace({
           host: LIFECYCLE_HOST,
           vault,
           predecessor,
@@ -200,7 +203,8 @@ export async function cmdBrainLifecycle(argv: string[]): Promise<number> {
         const flatlyWrong = flags["flatly-wrong"] === true;
         // Dry run is the DEFAULT; --apply runs the sweep for real.
         const dryRun = flags["apply"] !== true;
-        const res = correct({
+        const res = rules.correct({
+          policy,
           vault,
           host: { ...LIFECYCLE_HOST, claimGraphStorePages, resolveDeviceId },
           target,
@@ -250,7 +254,7 @@ export async function cmdBrainLifecycle(argv: string[]): Promise<number> {
         if (id === undefined) {
           return usageError("brain lifecycle tip requires an id");
         }
-        const res = resolveChainTipInVault(vault, id);
+        const res = rules.resolveChainTipInVault(vault, id);
         if (wantsJson) {
           okJson({
             tip: res.tip,
@@ -269,7 +273,7 @@ export async function cmdBrainLifecycle(argv: string[]): Promise<number> {
         if (highUseMin !== undefined && (!Number.isFinite(highUseMin) || highUseMin < 0)) {
           return usageError("brain lifecycle curator --high-use-min must be a non-negative number");
         }
-        const slices = curatorSlices(vault, highUseMin !== undefined ? { highUseMin } : {});
+        const slices = rules.curatorSlices(vault, highUseMin !== undefined ? { highUseMin } : {});
         if (wantsJson) {
           okJson({
             injected_never_used: renderCuratorRows(slices.injectedNeverUsed),

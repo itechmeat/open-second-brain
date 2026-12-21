@@ -20,6 +20,7 @@ import type {
 import { BrainConfigError } from "../errors.ts";
 import { describe, requireArrayField, requirePositiveInteger } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
+import { BRAIN_SESSIONS_DEFAULTS, resolveSessions } from "../../../paths/index.ts";
 
 const BLOCK = "sessions";
 
@@ -32,11 +33,7 @@ const PAYLOAD_KEYS = ["payload_max_inline_chars", "payload_max_text_chars"] as c
  * mean every session and message is captured - the pre-boundary
  * behaviour, bit-identical.
  */
-export const BRAIN_SESSIONS_DEFAULTS: ResolvedBrainSessionsConfig = Object.freeze({
-  ignore_patterns: Object.freeze([]) as ReadonlyArray<string>,
-  stateless_patterns: Object.freeze([]) as ReadonlyArray<string>,
-  ignore_message_patterns: Object.freeze([]) as ReadonlyArray<string>,
-}) as ResolvedBrainSessionsConfig;
+export { BRAIN_SESSIONS_DEFAULTS, resolveSessions };
 
 /**
  * Default payload-registry thresholds.
@@ -55,21 +52,6 @@ export const BRAIN_SESSION_PAYLOAD_DEFAULTS: ResolvedSessionPayloadPolicy = Obje
   max_inline_chars: 512,
   max_text_chars: 32_000,
 });
-
-/** Merge a parsed `sessions` block (or `undefined`) with the defaults. */
-export function resolveSessions(cfg: BrainConfig): ResolvedBrainSessionsConfig {
-  const block = cfg.sessions;
-  if (block === undefined) return BRAIN_SESSIONS_DEFAULTS;
-  return Object.freeze({
-    ignore_patterns: Object.freeze([...(block.ignore_patterns ?? [])]) as ReadonlyArray<string>,
-    stateless_patterns: Object.freeze([
-      ...(block.stateless_patterns ?? []),
-    ]) as ReadonlyArray<string>,
-    ignore_message_patterns: Object.freeze([
-      ...(block.ignore_message_patterns ?? []),
-    ]) as ReadonlyArray<string>,
-  }) as ResolvedBrainSessionsConfig;
-}
 
 /** The payload-registry thresholds of a parsed config, defaults filled. */
 export function resolveSessionPayloadPolicy(cfg: BrainConfig): ResolvedSessionPayloadPolicy {

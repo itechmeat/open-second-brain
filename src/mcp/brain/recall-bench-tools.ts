@@ -1,3 +1,4 @@
+import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The recall-quality tools (task 3.19): `brain_benchmark`, `brain_tune`
@@ -68,7 +69,7 @@ function callerVisibleTelemetry(
   const local = contextReach(ctx) === TRANSPORT_REACH.local;
   const refs = everyArtifactRefView(
     requestRefView(ctx),
-    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
   );
   if (local && refs.filtersNothing) return records;
   const hiddenRef = (ref: unknown): boolean =>
@@ -318,7 +319,12 @@ export async function toolBrainRecallTelemetry(
     // rule: a total that still counted it would leak its number.
     const refs = everyArtifactRefView(
       requestRefView(ctx),
-      gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
+      gatedOwnerScopeView(
+        ctx.vault,
+        ctx.agentName,
+        defaultConfigPath(),
+        OWNER_SCOPE_DELIVERY_POLICY,
+      ),
     );
     const rates = [...observedReuseRates(ctx.vault).entries()];
     const artifacts = (refs.filtersNothing ? rates : rates.filter(([key]) => refs.visible(key)))
@@ -386,7 +392,12 @@ export async function toolBrainRecallTelemetry(
     // analytics rule). A local caller filters nothing, by construction.
     const refs = everyArtifactRefView(
       requestRefView(ctx),
-      gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
+      gatedOwnerScopeView(
+        ctx.vault,
+        ctx.agentName,
+        defaultConfigPath(),
+        OWNER_SCOPE_DELIVERY_POLICY,
+      ),
     );
     const report = computeDeadWeight(ctx.vault, ctx.configPath ?? defaultConfigPath(), {
       ...(filter.since !== undefined ? { since: filter.since } : {}),

@@ -1,27 +1,22 @@
 # Spec Delta
 
-## MODIFIED Requirements
+## ADDED Requirements
 
-### Requirement: The door preserves demand points
+### Requirement: The policy handle serves the rule lifecycle by stated members
 
-The door SHALL expose only its pinned values and whole-statement types: synchronous safeguard operations, the protection target names, the lessons defaults and the lessons promotion scopes key from a leaf with no imports, and a synchronous `openPolicy` whose handle has seven independently loaded groups and `close()`. A group SHALL expose only the listed members. Loading the door SHALL read and write nothing; opening a handle or loading a group SHALL resolve no store, writing agent or device.
+The door of `core/brain/policy` SHALL add for `core/rules` only three whole-statement types, one handle method and nine group members, and no value export. Each member SHALL take its vault and configuration path from its arguments. The pure facts the rule lifecycle reads SHALL come from the kernel doors, so the static closure of the policy door SHALL NOT grow.
 
-#### Scenario: Session discovery needs only the operation name
+#### Scenario: The door inventory is checked
 
-- **WHEN** discovery imports `OPERATION` through the door
-- **THEN** the import loads no settings writer, permission ledger, freeze writer, protection implementation or vault walker
+- **WHEN** the values, whole-statement types, handle methods and group members of the policy door are compared with the pinned inventory
+- **THEN** the added types are `RulePolicyPort`, `PermissionDecision` and `LessonsPromotionScopesResolution`, the added method is `rulePolicy`, the settings group adds `loadBrainConfigDetailedAt`, `loadIntegrityConfigSafe`, `loadIntegrityConfigForWrite`, `getBrainSettingAt`, `carryOverBrainSetting`, `resolveLessonsPromotionScopes` and `resolveWriteApprovalLane`, the permissions group adds `loadPermissionsDocumentForAt`, the ledger group adds `appendDecisionLedgerAt`, and the door exports no new value
 
-#### Scenario: A permission table is requested
+#### Scenario: The port is opened
 
-- **WHEN** a caller opens the permissions group for a dry run
-- **THEN** the caller can load and resolve the document without opening the ledger group or publishing a record
+- **WHEN** a caller calls `rulePolicy` on an open handle
+- **THEN** the settings, permissions and ledger groups load at that demand point and the result holds exactly the members `RulePolicyPort` names
 
-#### Scenario: An unknown protection target on a machine without a vault
+#### Scenario: The door is loaded
 
-- **WHEN** `brain protect` or `brain unprotect` receives an unknown target and no vault is configured
-- **THEN** the command reports the unknown target with the supported targets, as before, without resolving a vault or opening a handle
-
-#### Scenario: Lesson promotion takes its defaults
-
-- **WHEN** a file of `core/rules` imports the lessons defaults and the lessons promotion scopes key through the door
-- **THEN** each binding is the one `policy/blocks/lessons.ts` re-exports from its leaf, the door test lists every added name, and every load point that loaded the door gains that leaf and no other file
+- **WHEN** the static closure of the policy door is measured
+- **THEN** it equals the closure the policy load test pins, unchanged by this change

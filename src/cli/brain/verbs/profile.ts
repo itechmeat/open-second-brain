@@ -6,7 +6,7 @@
 
 import { defaultConfigPath } from "../../../core/config.ts";
 import { isProfileStale, writeProfileDoc } from "../../../core/brain/profile-doc.ts";
-import { fail, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import { fail, ok, okJson, parse, resolveBrainVault, openRulePolicy } from "../helpers.ts";
 
 const DEFAULT_STALE_SECONDS = 3600;
 
@@ -36,7 +36,11 @@ export async function cmdBrainProfile(argv: string[]): Promise<number> {
       else ok("profile is fresh (use --force to regenerate)");
       return 0;
     }
-    const result = writeProfileDoc(vault, { now }, defaultConfigPath());
+    const result = writeProfileDoc(
+      vault,
+      { now, policy: await openRulePolicy() },
+      defaultConfigPath(),
+    );
     if (json) {
       okJson({
         ok: true,

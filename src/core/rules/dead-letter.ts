@@ -77,9 +77,9 @@ import {
   type ReconciliationReport,
 } from "../reconciliation-report.ts";
 import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
-import { isoSecond } from "../brain/time.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { machineStatePath } from "../state/machine-state.ts";
+import { isoSecondAt } from "../paths/index.ts";
 
 /**
  * Only schema version currently WRITTEN. Parsing is strict per version
@@ -289,7 +289,7 @@ export function recordDeadLetter(vault: string, input: RecordDeadLetterInput): D
   const record: DeadLetterRecord = Object.freeze({
     ...body,
     id,
-    recorded_at: isoSecond(now),
+    recorded_at: isoSecondAt({ nowMs: now.getTime() }),
   });
   atomicWriteFileSync(deadLetterPath(vault, id), `${JSON.stringify(serialize(record), null, 2)}\n`);
   return record;

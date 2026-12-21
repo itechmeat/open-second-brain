@@ -26,7 +26,7 @@ import {
   SCOPED_RULES_MAX_CHARS_DEFAULT,
   SCOPED_RULES_MAX_CHARS_MAX,
   SCOPED_RULES_MAX_CHARS_MIN,
-} from "../brain/policy/rule-caps.ts";
+} from "../paths/index.ts";
 
 export { SCOPED_RULES_MAX_CHARS_DEFAULT, SCOPED_RULES_MAX_CHARS_MAX, SCOPED_RULES_MAX_CHARS_MIN };
 import {

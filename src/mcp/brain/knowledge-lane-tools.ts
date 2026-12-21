@@ -1,3 +1,4 @@
+import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
@@ -49,7 +50,7 @@ import { laneVault } from "./lane-vault.ts";
 import { buildForesight, FORESIGHT_HORIZON_DAYS } from "../../core/brain/temporal/foresight.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
-import { contextReach, reindexStartInput } from "../tool-contract.ts";
+import { contextReach, reindexStartInput, openRulePolicy } from "../tool-contract.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
@@ -79,7 +80,7 @@ export function laneVisible(ctx: ServerContext, vault: string): (rel: string) =>
   // rule must be asked of it too - the same composed view every sibling
   // reader applies.
   const view = everyArtifactRefView(
-    gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath()),
+    gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(vault, contextReach(ctx)),
   );
   return (rel) => view.visible(rel);
@@ -269,7 +270,7 @@ export async function toolBrainBridges(
       return { exists: false, proposals: 0 };
     }
     const view = everyArtifactRefView(
-      gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath()),
+      gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
       reachView(vault, contextReach(ctx)),
     );
     const visible = (rows ?? []).filter((row) => view.row(row.source, row.target)).length;
@@ -345,7 +346,12 @@ export async function toolBrainBridges(
     // page is withheld whole under `integrity.owner_scope_delivery: fail`,
     // exactly as the reach rule withholds one end below local reach.
     const view = everyArtifactRefView(
-      gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
+      gatedOwnerScopeView(
+        ctx.vault,
+        ctx.agentName,
+        defaultConfigPath(),
+        OWNER_SCOPE_DELIVERY_POLICY,
+      ),
       reachView(ctx.vault, contextReach(ctx)),
     );
     return {
@@ -474,7 +480,12 @@ export async function toolBrainClusters(
     // clustering the visible half of a link graph would produce different
     // communities per caller and write them over each other.
     const view = everyArtifactRefView(
-      gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
+      gatedOwnerScopeView(
+        ctx.vault,
+        ctx.agentName,
+        defaultConfigPath(),
+        OWNER_SCOPE_DELIVERY_POLICY,
+      ),
       reachView(ctx.vault, contextReach(ctx)),
     );
     const visible = view.keep(communities, (c) => c.members.map((m) => m.path));
@@ -537,7 +548,12 @@ export async function toolBrainMocAudit(
     // (a-label-is-not-a-boundary, U3, recon C4).
     const report = auditMoc(ctx.vault, targetId, {
       configPath: ctx.configPath ?? defaultConfigPath(),
-      ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()).scope,
+      ownerScope: gatedOwnerScopeView(
+        ctx.vault,
+        ctx.agentName,
+        defaultConfigPath(),
+        OWNER_SCOPE_DELIVERY_POLICY,
+      ).scope,
       readable: readableAtContextReach(ctx),
       withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
     });
@@ -639,7 +655,12 @@ export async function toolBrainDiarize(
       // candidates exactly as an absent one.
       {
         now: new Date(),
-        ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()).scope,
+        ownerScope: gatedOwnerScopeView(
+          ctx.vault,
+          ctx.agentName,
+          defaultConfigPath(),
+          OWNER_SCOPE_DELIVERY_POLICY,
+        ).scope,
         readable: readableAtContextReach(ctx),
       },
     );
@@ -670,10 +691,10 @@ export async function toolBrainDiarize(
 
 // ----- brain_idea_discovery (Workspace Insight Suite) ------------------------
 
-export function toolBrainIdeaDiscovery(
+export async function toolBrainIdeaDiscovery(
   ctx: ServerContext,
   args: Record<string, unknown>,
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
   const cap = coercePositiveInteger("brain_idea_discovery", "cap", args["cap"]) ?? 5;
   if (cap > 50) {
     throw new MCPError(INVALID_PARAMS, "brain_idea_discovery: cap must be at most 50");
@@ -684,7 +705,12 @@ export function toolBrainIdeaDiscovery(
   // sentence spells one out, so an unscoped ranking named another owner's
   // notes (a-label-is-not-a-boundary, U3). Filtered BEFORE the trigger
   // pass so a hidden artifact cannot be enqueued either.
-  const view = gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath());
+  const view = gatedOwnerScopeView(
+    ctx.vault,
+    ctx.agentName,
+    defaultConfigPath(),
+    OWNER_SCOPE_DELIVERY_POLICY,
+  );
   // A page the caller may not read at its reach is left out of the walk
   // itself, before the ranking and the cap, so the list is the one a vault
   // without that page would give.
@@ -692,6 +718,7 @@ export function toolBrainIdeaDiscovery(
     discoverIdeas(
       ctx.vault,
       {
+        policy: await openRulePolicy(),
         now,
         cap,
         include: readableAtContextReach(ctx),

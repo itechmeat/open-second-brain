@@ -242,7 +242,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./truth/collision.ts": { values: ["collisionCandidates", "detectAgentCollisions"], types: [] },
   "./truth/conflicts.ts": { values: ["computeTruthStateWithConflicts"], types: [] },
   "./truth/contamination.ts": {
-    values: ["checkEntityContamination"],
+    values: ["checkEntityContamination", "hasEntityContaminationMarker"],
     types: ["ContaminationEntityLike"],
   },
   "./truth/correction-coupling.ts": {
@@ -257,6 +257,22 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   },
   "./truth/ingest.ts": { values: ["claimsFromAssertion"], types: [] },
   "./truth/merge-guard.ts": { values: ["guardEntityMerge"], types: ["GuardEntityLike"] },
+  "./truth/memory-lifecycle-state.ts": {
+    values: [
+      "LIFECYCLE_STATUS_KEY",
+      "LIFECYCLE_STATUS_KEY_NORMALIZED",
+      "MAX_CHAIN_DEPTH",
+      "SUPERSEDED_BY_KEY",
+      "TOMBSTONED_AT_KEY",
+      "TOMBSTONE_REASON_KEY",
+      "isTombstoned",
+      "normalizeChainLink",
+      "readLifecycleState",
+      "readScalar",
+      "resolveChainTip",
+    ],
+    types: ["ChainLookup", "ChainLookupEntry", "LifecycleState", "ResolveChainTipResult"],
+  },
   "./truth/provenance-level.ts": {
     values: ["PROVENANCE_LEVELS", "asProvenanceLevel", "provenanceTrustRank"],
     types: ["ProvenanceLevel"],
@@ -282,8 +298,8 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./truth/validity.ts": { values: ["isValidityPoint"], types: [] },
 };
 
-const VALUE_COUNT = 167;
-const TYPE_COUNT = 44;
+const VALUE_COUNT = 179;
+const TYPE_COUNT = 48;
 const PRIVATE_NAMES = ["__clearEntityIndexCache", "__clearEntityLexiconCache"] as const;
 /** The compiler codes of an import of a name a module does not export. */
 const MISSING_EXPORT = [2305, 2724];

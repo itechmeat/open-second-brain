@@ -102,6 +102,7 @@ import { assertStagedTargetsAtReach, stageForReview } from "./pending/pending-la
 import {
   decideWriteDisposition,
   substrateSubject,
+  type WriteDispositionPolicy,
   type WriteSubject,
 } from "../../rules/write-disposition.ts";
 
@@ -164,6 +165,8 @@ export const CREATE_NOTE_IF_EXISTS = Object.freeze(["refuse", "skip"] as const);
 export type CreateNoteIfExists = (typeof CREATE_NOTE_IF_EXISTS)[number];
 
 export interface CreateNoteInput {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: WriteDispositionPolicy;
   /** Platform directories of the host, for the agent, config and view reads. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Vault-relative target path; must end in `.md`. */
@@ -902,6 +905,7 @@ function createNoteInScope(
     vault,
     REVIEW_LANE.notes,
     input.platformDirsEnv,
+    input.policy,
     // The credential-minted subject wins over the config resolution
     // (write-side-trust, Task 7); resolveAgentName stays the stdio and
     // CLI fallback.

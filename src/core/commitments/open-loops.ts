@@ -99,6 +99,8 @@ export interface OpenLoopScan {
 }
 
 export interface ScanOpenLoopsOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, for the note roots read. */
@@ -159,7 +161,13 @@ interface CloseRecord {
  * result rather than an error - there is simply nothing to walk.
  */
 export function scanOpenLoops(vault: string, opts: ScanOpenLoopsOptions): OpenLoopScan {
-  const roots = resolveNoteRoots(vault, opts.configPath, opts.platformDirsEnv, opts.paths);
+  const roots = resolveNoteRoots(
+    vault,
+    opts.configPath,
+    opts.platformDirsEnv,
+    opts.policy,
+    opts.paths,
+  );
   if (roots.length === 0) return emptyScan();
 
   const rules = buildNoteWalkRules(vault, opts.configPath, opts.exclude);

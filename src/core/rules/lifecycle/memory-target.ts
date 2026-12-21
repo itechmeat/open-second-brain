@@ -43,7 +43,7 @@ import { basename, join, posix, relative, resolve, sep } from "node:path";
 import type { FrontmatterMap } from "../../types.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { BRAIN_LOG_REL, BRAIN_ROOT_REL } from "../../brain/path-constants.ts";
-import { resolveNotePath } from "../../brain/note-path.ts";
+import { resolveNotePathIn } from "../../paths/index.ts";
 import {
   MEMORY_FOLDERS,
   memoryFolderRel,
@@ -525,7 +525,7 @@ export function resolveMemoryTarget(
     let resolved: string;
     try {
       // `readable` is asked before the note is read.
-      resolved = resolveNotePath(vault, spelled, {
+      resolved = resolveNotePathIn({ vaultRoot: vault }, spelled, {
         mustExist: true,
         ...(options.readable !== undefined ? { readable: options.readable } : {}),
       });
@@ -562,7 +562,7 @@ export function resolveMemoryTarget(
   // the vault is refused, never read or written.
   let resolved: string;
   try {
-    resolved = resolveNotePath(vault, toPosixRel(vault, found), {
+    resolved = resolveNotePathIn({ vaultRoot: vault }, toPosixRel(vault, found), {
       mustExist: true,
       ...(options.readable !== undefined ? { readable: options.readable } : {}),
     });

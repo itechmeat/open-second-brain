@@ -115,3 +115,14 @@ export function extractTagValues(cleaned: string): string[] {
   }
   return out;
 }
+
+/**
+ * The labels a note's frontmatter carries: the validated string entries
+ * of its `labels` array. One definition for the claims label writes and
+ * the decision model's label reports, which re-export it by name.
+ */
+export function readLabels(metadata: Record<string, unknown>): string[] {
+  const raw = metadata["labels"];
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((entry): entry is string => typeof entry === "string");
+}

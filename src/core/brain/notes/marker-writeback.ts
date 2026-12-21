@@ -196,6 +196,8 @@ export interface MarkerWritebackReport {
 }
 
 export interface MarkerWritebackOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../policy/index.ts").RulePolicyPort;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, for the note title resolution. */
@@ -272,7 +274,13 @@ export async function applyMarkerWritebacks(
       // ---- 1. Resolve the target, fail-closed. -------------------------
       let resolvedPath: string;
       try {
-        resolvedPath = resolveNoteTarget(vault, rawTarget, opts.platformDirsEnv, opts.configPath);
+        resolvedPath = resolveNoteTarget(
+          vault,
+          rawTarget,
+          opts.platformDirsEnv,
+          opts.configPath,
+          opts.policy,
+        );
       } catch (err) {
         if (err instanceof NoteTitleResolutionError) {
           entries.push(

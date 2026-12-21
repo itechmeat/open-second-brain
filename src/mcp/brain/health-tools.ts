@@ -1,3 +1,4 @@
+import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
 /**
@@ -30,7 +31,7 @@ import { buildOperatorSnapshot } from "../../core/brain/temporal/operator-snapsh
 import { foldSemanticHealthVerdict } from "../../core/brain/doctor/health/reconcile.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import type { DoctorIssue } from "../../core/brain/types.ts";
-import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
+import { type ServerContext, type ToolDefinition, openRulePolicy } from "../tool-contract.ts";
 import { coerceBool, coerceFormat } from "../coerce.ts";
 import { redactErrorForCaller } from "../error-redaction.ts";
 import { toolPath } from "./device-path.ts";
@@ -85,6 +86,7 @@ async function toolBrainDoctor(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const policy = await openRulePolicy();
   // `null` on a server with no vault: the pass runs the store-side checks
   // (design D14). A repair rewrites the legacy tree and reads `ctx.vault`,
   // which refuses with `vault_required` there.
@@ -111,6 +113,7 @@ async function toolBrainDoctor(
       throw new Error("brain_doctor: cannot combine strict (read-only) with repair + apply");
     }
     const outcome = applyRepair(ctx.vault, {
+      policy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       readIndexStamp: attestationIndexStamp,
@@ -142,7 +145,12 @@ async function toolBrainDoctor(
       // caller both read and REWROTE another owner's preferences
       // (a-label-is-not-a-boundary, U3). The scope bounds the plan, so
       // the write is bounded too, not just the report.
-      ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()).scope,
+      ownerScope: gatedOwnerScopeView(
+        ctx.vault,
+        ctx.agentName,
+        defaultConfigPath(),
+        OWNER_SCOPE_DELIVERY_POLICY,
+      ).scope,
       // And by the caller's reach: a record it cannot read there is
       // neither planned nor written, and counts toward nothing.
       reach: contextReach(ctx),
@@ -154,6 +162,7 @@ async function toolBrainDoctor(
   const result = runDoctor(
     vault,
     {
+      policy,
       env: callerEnv(),
       strict,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -193,7 +202,7 @@ async function toolBrainDoctor(
   // malformed private preference answers as an absent one.
   const reach = contextReach(ctx);
   const view = everyArtifactRefView(
-    gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath()),
+    gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(vault, reach),
   );
   /** Generic over the three streams: they share the naming fields, not a type. */
@@ -354,6 +363,7 @@ async function toolBrainHealth(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const policy = await openRulePolicy();
   const format = coerceFormat(args);
   // The detectors run over the records this caller may read: a concept
   // gap is a term and its frequency taken over principle TEXT, so the
@@ -365,6 +375,7 @@ async function toolBrainHealth(
     ctx.vault,
     {
       configPath: defaultConfigPath(),
+      policy,
       env: callerEnv(),
       ...(readable !== undefined ? { readable } : {}),
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -385,7 +396,7 @@ async function toolBrainHealth(
   // the caller cannot read is named by no finding, so a family member
   // reserved against remote reads drops its finding as an absent one would.
   const view = everyArtifactRefView(
-    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(ctx.vault, contextReach(ctx)),
   );
   const contradictions = view.keep(sh?.contradictions ?? [], (c) => [c.aId, c.bId]);
@@ -451,16 +462,18 @@ async function toolBrainStatus(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const policy = await openRulePolicy();
   const format = coerceFormat(args);
   // The hygiene count keeps the findings `brain_hygiene` would list for
   // this caller - the owner and reach views, ANDed over each finding's
   // targets - so a page the caller may not read moves it no more than an
   // absent page does.
   const findingView = everyArtifactRefView(
-    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(ctx.vault, contextReach(ctx)),
   );
   const snapshot = await buildOperatorSnapshot(ctx.vault, {
+    policy,
     platformDirsEnv: processDirsEnv(),
     warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
     protectToOwner: restrictToOwner,
@@ -469,6 +482,7 @@ async function toolBrainStatus(
         target,
         {
           configPath: defaultConfigPath(),
+          policy,
           env: callerEnv(),
           ...options,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

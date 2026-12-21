@@ -6,7 +6,7 @@
  * identically.
  */
 
-import { everyArtifactRefView, type ArtifactRefView } from "../../brain/artifact-ref-view.ts";
+import type { ArtifactRefView } from "../../brain/artifact-ref-view.ts";
 import {
   isOperatorRuleItem,
   isRuleOnlyInjection,
@@ -14,8 +14,6 @@ import {
 import { normalizeEntityName } from "../entities/canonical.ts";
 import { listEntities } from "../entities/registry.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../entities/status-scope.ts";
-import { gatedOwnerScopeView } from "../../brain/owner-scope-view.ts";
-import { reachView } from "../../brain/reach-view.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../graph/transport-reach.ts";
 import {
   loadClaimProvenanceIndex,
@@ -69,7 +67,7 @@ export function statedClaimEntities(vault: string): ReadonlyArray<{
  */
 export function claimEventsReport(
   vault: string,
-  agentName: string | undefined,
+  view: ArtifactRefView,
   reach: TransportReach,
   query: {
     readonly entity?: string;
@@ -78,15 +76,10 @@ export function claimEventsReport(
     readonly limit: number;
   },
   ledgers: ContextPackLedgerReads,
-  configPath: string,
 ): Record<string, unknown> {
   requireContextPackLedgerReads(ledgers);
   const entityFilter =
     query.entity !== undefined && query.entity.trim() !== "" ? query.entity : undefined;
-  const view = everyArtifactRefView(
-    gatedOwnerScopeView(vault, agentName, configPath),
-    reachView(vault, reach),
-  );
   const matched = matchClaimEvents(readClaimEvents(vault).events, {
     ...(entityFilter !== undefined ? { entity: entityFilter } : {}),
     sinceMs: query.sinceMs,

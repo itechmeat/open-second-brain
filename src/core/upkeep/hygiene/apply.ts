@@ -49,6 +49,8 @@ import type { HygieneFinding } from "./types.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 
 export interface HygieneApplyOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../../brain/policy/index.ts").RulePolicyPort;
   /** Platform directories of the host, for preference writes and retirements. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
@@ -110,6 +112,7 @@ async function executeFinding(
         throw new Error("merge finding must carry exactly two targets");
       }
       const plan = mergePreferences(vault, keep, drop, {
+        policy: opts.policy,
         configPath: opts.configPath,
         now: opts.now,
         agentName: opts.agent,
@@ -151,7 +154,7 @@ async function executeFinding(
     }
     case "recompile": {
       const page = finding.targets[0];
-      const plan = planRecompile(vault, { configPath: opts.configPath });
+      const plan = planRecompile(vault, { configPath: opts.configPath, policy: opts.policy });
       const scoped = Object.freeze({
         entries: Object.freeze(plan.entries.filter((entry) => entry.page === page)),
       });
@@ -159,6 +162,7 @@ async function executeFinding(
         configPath: opts.configPath,
         agent: opts.agent,
         now: opts.now,
+        policy: opts.policy,
       });
       if (result.errors.length > 0) throw new Error(result.errors[0]!.message);
       return Object.freeze({
@@ -194,6 +198,7 @@ async function executeFinding(
         throw new Error("retire finding names no retired copy besides the canonical");
       }
       const result = retireDocumentCopies(vault, copies, {
+        policy: opts.policy,
         configPath: opts.configPath,
         agent: opts.agent,
         now: opts.now,
@@ -281,7 +286,7 @@ export async function applyHygienePlan(
   let onlyReachRefusals = true;
   for (const finding of plan.selected) {
     try {
-      assertHygieneActionAtReach(vault, finding, opts.now, opts.configPath);
+      assertHygieneActionAtReach(vault, finding, opts.now, opts.configPath, opts.policy);
       applied.push(await executeFinding(vault, finding, opts, snapshotGate));
     } catch (error) {
       if (!(error instanceof LaneEntryWithheldError)) onlyReachRefusals = false;

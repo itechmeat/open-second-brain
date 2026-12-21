@@ -113,7 +113,7 @@ test("an empty vault grounds the note in a NAMED emptiness, not a failure", () =
   const report = planDesignNote(vault, TOPIC, {
     reads: DESIGN_NOTE_READS,
     now: NOW,
-    ownerScope: null,
+    ownerVisible: () => true,
   });
   expect(report.llmStep.status).toBe(NEEDS_LLM_STEP);
   expect(report.grounding.emptyStores.length).toBe(3);
@@ -176,7 +176,7 @@ test("the report carries exactly one envelope, naming the note it will become", 
   const report = planDesignNote(vault, TOPIC, {
     reads: DESIGN_NOTE_READS,
     now: NOW,
-    ownerScope: null,
+    ownerVisible: () => true,
   });
   expect(report.llmStep.step).toBe("design-note");
   expect(report.llmStep.target_path).toBe(report.targetPath);
@@ -268,7 +268,7 @@ test("non-Latin topics keep their words, so two same-day notes do not collide", 
   const plan = planDesignNote(vault, ideographTopic!, {
     reads: DESIGN_NOTE_READS,
     now: NOW,
-    ownerScope: null,
+    ownerVisible: () => true,
   });
   expect(plan.slug).toBe(ideographTopic!);
   expect(plan.targetPath).toBe(`Brain/decisions/design-2026-08-22-${ideographTopic}.md`);

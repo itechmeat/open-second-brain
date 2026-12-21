@@ -10,7 +10,7 @@ import { defaultConfigPath } from "../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
-import { type ServerContext, type ToolDefinition } from "../tool-contract.ts";
+import { type ServerContext, type ToolDefinition, openRulePolicy } from "../tool-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { AGENT_SCOPE_ARG_NAME, AGENT_SCOPE_SCHEMA } from "../coerce.ts";
 import { dispatchByView, localizeEnvelope } from "./shared.ts";
@@ -46,13 +46,15 @@ const BRIEF_VIEW_HANDLERS: Readonly<
   weekly: toolBrainWeeklySynthesis,
   monthly: toolBrainMonthlyReview,
   // The operator view runs the doctor pass, bound here beside the view.
-  operator: (ctx, args, onProgress) =>
-    toolBrainOperatorSummary(
+  operator: async (ctx, args, onProgress) => {
+    const policy = await openRulePolicy();
+    return toolBrainOperatorSummary(
       (target, options) =>
         runDoctor(
           target,
           {
             configPath: defaultConfigPath(),
+            policy,
             env: callerEnv(),
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -65,7 +67,8 @@ const BRIEF_VIEW_HANDLERS: Readonly<
       ctx,
       args,
       onProgress,
-    ),
+    );
+  },
   digest: toolBrainDigest,
   today: toolBrainToday,
 });

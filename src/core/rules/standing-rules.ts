@@ -78,8 +78,8 @@ export {
   STANDING_RULES_MAX_CHARS_DEFAULT,
   STANDING_RULES_MAX_CHARS_MAX,
   STANDING_RULES_MAX_CHARS_MIN,
-} from "../brain/policy/rule-caps.ts";
-import { STANDING_RULES_MAX_CHARS_DEFAULT } from "../brain/policy/rule-caps.ts";
+} from "../paths/index.ts";
+import { STANDING_RULES_MAX_CHARS_DEFAULT } from "../paths/index.ts";
 
 /**
  * Budget-section key for the single section the cap operates on. The

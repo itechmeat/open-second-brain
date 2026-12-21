@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -47,6 +48,7 @@ function stage(slug: string): string {
       dedup_hash: `hash-${slug}`,
     },
     processDirsEnv(),
+    testRulePolicy,
   );
   return res.id;
 }

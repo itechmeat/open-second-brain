@@ -4,6 +4,7 @@
  * name with a `TypeError` before any read or write, instead of falling
  * back to the process's own config.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { deriveFact } from "../../../src/core/claims/derived-fact.ts";
@@ -71,6 +72,7 @@ describe("a missing config path refuses by name", () => {
         env!.vault,
         { slug: "s", topic: "t", principle: "p", premises: ["pref-a"], level: "deduced" },
         {
+          policy: testRulePolicy,
           unconfirmedWindowDays: unconfirmedWindowDays(env!.vault, MISSING),
           now: new Date("2026-12-01T00:00:00Z"),
           platformDirsEnv: processDirsEnv(),
@@ -92,7 +94,9 @@ describe("a missing config path refuses by name", () => {
     env = makeStoreEnv("o2b-cfg-refuse-lessons-");
     const path = compiledDigestPath(env.vault, "lessons");
     const before = existsSync(path);
-    expect(() => regenerateLessons(env!.vault, MISSING)).toThrow(TypeError);
+    expect(() => regenerateLessons(env!.vault, MISSING, { policy: testRulePolicy })).toThrow(
+      TypeError,
+    );
     expect(existsSync(path)).toBe(before);
   });
 });

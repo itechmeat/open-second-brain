@@ -150,6 +150,7 @@ function gradeFile(
   now: Date,
   configPath: string,
   env: Readonly<Record<string, string | undefined>>,
+  policy: import("../../rules/lessons-promotion.ts").LessonsPromotionPolicy,
 ): Grade | null {
   // Defense in depth beside candidateFiles: any caller handing this
   // grader a ledger-supplied string gets the same fixed-list guard
@@ -191,6 +192,7 @@ function gradeFile(
       now,
       configPath,
       env,
+      policy,
     },
     configPath,
   );
@@ -231,6 +233,7 @@ export function lessonsBlockStates(
     readonly now?: Date;
     readonly configPath: string;
     readonly env: Readonly<Record<string, string | undefined>>;
+    readonly policy: import("../../rules/lessons-promotion.ts").LessonsPromotionPolicy;
   },
 ): ReadonlyArray<LessonsBlockStateRow> {
   let ledger: ReadonlyArray<LessonApprovalRow>;
@@ -259,7 +262,7 @@ export function lessonsBlockStates(
   }
   for (const file of candidates) {
     try {
-      const grade = gradeFile(vault, file, ledger, now, opts.configPath, opts.env);
+      const grade = gradeFile(vault, file, ledger, now, opts.configPath, opts.env, opts.policy);
       if (grade !== null) {
         rows.push({
           file,
@@ -299,7 +302,7 @@ export const lessonsBlockCheck: DoctorCheck = {
     for (const file of candidateFiles(ledger)) {
       let grade: Grade | null;
       try {
-        grade = gradeFile(ctx.vault, file, ledger, ctx.now, ctx.configPath, ctx.env);
+        grade = gradeFile(ctx.vault, file, ledger, ctx.now, ctx.configPath, ctx.env, ctx.policy);
       } catch (err) {
         out.issues.push({
           severity: "warning",

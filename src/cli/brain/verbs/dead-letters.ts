@@ -72,6 +72,7 @@ import {
   parse,
   resolveBrainAgent,
   usageError,
+  openRulePolicy,
 } from "../helpers.ts";
 
 const USAGE =
@@ -114,11 +115,15 @@ interface RowView {
   readonly command: string | null;
 }
 
-function rowView(vault: string, record: DeadLetterRecord): RowView {
+function rowView(
+  vault: string,
+  record: DeadLetterRecord,
+  policy: import("../../../core/brain/policy/index.ts").RulePolicyPort,
+): RowView {
   const c = classifyDeadLetter(
     vault,
     record,
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), policy },
     defaultConfigPath(),
   );
   return {
@@ -168,7 +173,7 @@ function rowJson(
 
 // ----- list ------------------------------------------------------------------
 
-function deadLettersList(argv: string[]): number {
+async function deadLettersList(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
     vault: { type: "string" },
     json: { type: "boolean" },
@@ -183,7 +188,8 @@ function deadLettersList(argv: string[]): number {
   // a typed exit 1, never an uncaught crash.
   let views: ReturnType<typeof rowView>[];
   try {
-    views = listDeadLetters(vault).map((record) => rowView(vault, record));
+    const policy = await openRulePolicy();
+    views = listDeadLetters(vault).map((record) => rowView(vault, record, policy));
   } catch (err) {
     if (err instanceof DeadLetterError) return refused(err.message, asJson);
     throw err;
@@ -217,7 +223,7 @@ function deadLettersList(argv: string[]): number {
 
 // ----- show ------------------------------------------------------------------
 
-function deadLettersShow(argv: string[]): number {
+async function deadLettersShow(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     json: { type: "boolean" },
@@ -243,7 +249,8 @@ function deadLettersShow(argv: string[]): number {
   if (record === null) {
     return unknownId(id);
   }
-  const view = rowView(vault, record);
+  const policy = await openRulePolicy();
+  const view = rowView(vault, record, policy);
 
   if (asJson) {
     okJson({ ok: true, letter: rowJson(view, { includePayload: true }) });
@@ -276,7 +283,7 @@ function deadLettersShow(argv: string[]): number {
 
 // ----- recover ---------------------------------------------------------------
 
-function deadLettersRecover(argv: string[]): number {
+async function deadLettersRecover(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     agent: { type: "string" },
@@ -332,10 +339,12 @@ function deadLettersRecover(argv: string[]): number {
 
   try {
     if (!apply) {
+      const policy = await openRulePolicy();
       const plan = planRecovery(
         vault,
         record,
         {
+          policy,
           configPath: config ?? defaultConfigPath(),
           env: process.env,
           platformDirsEnv: processDirsEnv(),
@@ -373,10 +382,12 @@ function deadLettersRecover(argv: string[]): number {
     // FIRST, before anything is written (the freeze names `o2b brain
     // unfreeze` as its exit).
     assertVaultIdentityForWrite(vault);
+    const policy = await openRulePolicy();
     const res = applyRecovery(
       vault,
       record,
       {
+        policy,
         agent: resolveBrainAgent(flags, config),
         configPath: config ?? defaultConfigPath(),
         env: process.env,

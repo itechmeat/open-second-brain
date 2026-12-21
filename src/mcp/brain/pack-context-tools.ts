@@ -1,3 +1,4 @@
+import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `brain_context_pack` (task 3.19): the composed context the agent
@@ -308,7 +309,12 @@ export async function toolBrainContextPack(
       ? await withSearchErrorsOnWire(() => {
           const owners = ownerScopeView(
             ctx.vault,
-            resolveOwnerScopeDelivery(ctx.vault, agentScope, defaultConfigPath()).enforcedScope,
+            resolveOwnerScopeDelivery(
+              ctx.vault,
+              agentScope,
+              defaultConfigPath(),
+              OWNER_SCOPE_DELIVERY_POLICY,
+            ).enforcedScope,
           );
           return loadBeliefSemanticRelevance(
             resolveSearchConfig({

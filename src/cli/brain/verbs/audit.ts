@@ -1,4 +1,3 @@
-import { readPrefAudit, renderPrefAudit } from "../../../core/rules/pref-audit.ts";
 import { stripBrainIdPrefix } from "../../../core/brain/wikilink.ts";
 import { brainVerbContext, fail, parse } from "../helpers.ts";
 
@@ -9,6 +8,7 @@ import { brainVerbContext, fail, parse } from "../helpers.ts";
  * `<slug>` argument is normalised to the same file. Read-only.
  */
 export async function cmdBrainAudit(argv: string[]): Promise<number> {
+  const rules = await import("../../../core/rules/index.ts");
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     json: { type: "boolean" },
@@ -25,7 +25,7 @@ export async function cmdBrainAudit(argv: string[]): Promise<number> {
 
   let result;
   try {
-    result = readPrefAudit(vault, prefId);
+    result = rules.readPrefAudit(vault, prefId);
   } catch (exc) {
     return fail(`audit failed: ${(exc as Error).message ?? exc}`);
   }
@@ -33,7 +33,7 @@ export async function cmdBrainAudit(argv: string[]): Promise<number> {
   if (flags["json"]) {
     process.stdout.write(JSON.stringify({ pref_id: prefId, ...result }, null, 2) + "\n");
   } else {
-    process.stdout.write(renderPrefAudit(prefId, result.records) + "\n");
+    process.stdout.write(rules.renderPrefAudit(prefId, result.records) + "\n");
   }
   return 0;
 }

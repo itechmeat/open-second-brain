@@ -14,6 +14,7 @@
  * provenance/provenance.ts and the recall trust-ordering helper).
  */
 
+import type { RulePolicyPort } from "../brain/policy/index.ts";
 import { vaultRelative } from "../path-safety.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { preferencePath } from "../brain/paths.ts";
@@ -59,11 +60,17 @@ export interface DeriveFactHost {
   readonly writePreference: (
     vault: string,
     fields: DerivedPreferenceFields,
-    options: { readonly configPath: string; readonly platformDirsEnv: PlatformDirsEnv },
+    options: {
+      readonly configPath: string;
+      readonly platformDirsEnv: PlatformDirsEnv;
+      readonly policy: RulePolicyPort;
+    },
   ) => unknown;
 }
 
 export interface DeriveFactOptions {
+  /** The policy operations the preference write reads from its caller. */
+  readonly policy: RulePolicyPort;
   readonly now: Date;
   /** Platform directories of the host, forwarded to the preference write. */
   readonly platformDirsEnv: PlatformDirsEnv;
@@ -213,6 +220,7 @@ export function deriveFact(
     {
       configPath,
       platformDirsEnv: opts.platformDirsEnv,
+      policy: opts.policy,
     },
   );
 

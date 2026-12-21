@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8897185 bytes
-# Maximum unpacked size: 30277492 bytes
+# Maximum packed size: 8913738 bytes
+# Maximum unpacked size: 30354172 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1372,7 +1372,10 @@ src/core/paths/index.ts
 src/core/paths/log-event-kinds.ts
 src/core/paths/module.json
 src/core/paths/note-path.ts
+src/core/paths/permission-resolve.ts
 src/core/paths/platform-dirs.ts
+src/core/paths/policy-errors.ts
+src/core/paths/policy-vocabulary.ts
 src/core/paths/privacy-markers.ts
 src/core/paths/schema-vocab.ts
 src/core/paths/scoped-rule-axis.ts
@@ -1384,6 +1387,7 @@ src/core/paths/skill-benchmark-path.ts
 src/core/paths/stance.ts
 src/core/paths/time.ts
 src/core/paths/transport-reach.ts
+src/core/paths/vault-map-document.ts
 src/core/paths/vault-pointer.ts
 src/core/paths/view-target.ts
 src/core/paths/visibility.ts
@@ -1510,6 +1514,7 @@ src/core/rules/gates/view-board.ts
 src/core/rules/gates/view-guard.ts
 src/core/rules/gates/view-names.ts
 src/core/rules/gates/view-paths.ts
+src/core/rules/index.ts
 src/core/rules/lessons-promotion.ts
 src/core/rules/lessons.ts
 src/core/rules/lifecycle/correction.ts
@@ -1528,6 +1533,7 @@ src/core/rules/memory-page-records.ts
 src/core/rules/memory-pages.ts
 src/core/rules/merge-candidates.ts
 src/core/rules/merge.ts
+src/core/rules/module.json
 src/core/rules/most-applied.ts
 src/core/rules/pref-audit.ts
 src/core/rules/preference-body.ts
@@ -2146,6 +2152,7 @@ src/core/text/slug.ts
 src/core/text/tag-value.ts
 src/core/text/tags.ts
 src/core/text/untrusted-source.ts
+src/core/text/write-refusal-exit.ts
 src/core/topics/actions.ts
 src/core/topics/candidates.ts
 src/core/topics/constants.ts

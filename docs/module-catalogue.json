@@ -189,17 +189,12 @@
       "groups": [],
       "hypothesis": true,
       "allow": [
-        "core/audit",
         "core/brain/policy",
         "core/brain/secrets",
         "core/claims",
         "core/decision-model",
-        "core/egress",
-        "core/fs",
-        "core/graph",
         "core/integrity",
         "core/paths",
-        "core/store-engine",
         "core/text"
       ]
     },
@@ -700,7 +695,7 @@
         "core/brain/host-memory-*.ts"
       ],
       "hypothesis": true,
-      "allow": ["core/brain/policy", "core/claims", "core/paths"],
+      "allow": ["core/brain/policy", "core/claims", "core/paths", "core/rules"],
       "intended": [
         "core/audit",
         "core/board",
@@ -711,7 +706,6 @@
         "core/egress",
         "core/fs",
         "core/integrity",
-        "core/rules",
         "core/runtime",
         "core/search",
         "core/snapshots",

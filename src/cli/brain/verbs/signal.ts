@@ -10,12 +10,6 @@
  */
 
 import {
-  InvalidSignalIdError,
-  retireSignal,
-  SignalAlreadyRetiredError,
-  SignalNotFoundError,
-} from "../../../core/rules/signal-retire.ts";
-import {
   brainVerbContext,
   fail,
   normalizeFlagString,
@@ -31,13 +25,14 @@ export async function cmdBrainSignal(argv: string[]): Promise<number> {
   const rest = argv.slice(1);
   switch (sub) {
     case "retire":
-      return signalRetire(rest);
+      return await signalRetire(rest);
     default:
       return usageError("brain signal requires a subcommand: retire <id> --reason <text>");
   }
 }
 
-function signalRetire(argv: string[]): number {
+async function signalRetire(argv: string[]): Promise<number> {
+  const rules = await import("../../../core/rules/index.ts");
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     reason: { type: "string" },
@@ -52,7 +47,7 @@ function signalRetire(argv: string[]): number {
   const { config, vault } = brainVerbContext(flags);
   const agent = resolveBrainAgent(flags, config);
   try {
-    const res = retireSignal(vault, positional[0]!, {
+    const res = rules.retireSignal(vault, positional[0]!, {
       reason,
       agent,
       now: new Date(),
@@ -83,9 +78,9 @@ function signalRetire(argv: string[]): number {
     return 0;
   } catch (exc) {
     if (
-      exc instanceof SignalNotFoundError ||
-      exc instanceof SignalAlreadyRetiredError ||
-      exc instanceof InvalidSignalIdError
+      exc instanceof rules.SignalNotFoundError ||
+      exc instanceof rules.SignalAlreadyRetiredError ||
+      exc instanceof rules.InvalidSignalIdError
     ) {
       process.stderr.write(`${exc.message}\n`);
       return 2;

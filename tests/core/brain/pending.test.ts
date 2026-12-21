@@ -9,6 +9,7 @@
  * missing / already-processed id is a typed error, never a silent no-op.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -74,6 +75,7 @@ describe("routeExtractedFacts staging decision", () => {
     const res = routeExtractedFacts(
       vault,
       {
+        policy: testRulePolicy,
         ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
@@ -97,6 +99,7 @@ describe("routeExtractedFacts staging decision", () => {
     const res = routeExtractedFacts(
       vault,
       {
+        policy: testRulePolicy,
         ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
@@ -123,6 +126,7 @@ describe("routeExtractedFacts staging decision", () => {
     routeExtractedFacts(
       inboxVault,
       {
+        policy: testRulePolicy,
         ...ambientGuardrails(inboxVault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
@@ -140,6 +144,7 @@ describe("routeExtractedFacts staging decision", () => {
     routeExtractedFacts(
       vault,
       {
+        policy: testRulePolicy,
         ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
@@ -174,6 +179,7 @@ describe("routeExtractedFacts staging decision", () => {
       routeExtractedFacts(
         vault,
         {
+          policy: testRulePolicy,
           ...ambientGuardrails(vault, defaultConfigPath()),
           host: FACT_ROUTE_HOST,
           ...base,
@@ -188,6 +194,7 @@ describe("routeExtractedFacts staging decision", () => {
       routeExtractedFacts(
         vault,
         {
+          policy: testRulePolicy,
           ...ambientGuardrails(vault, defaultConfigPath()),
           host: FACT_ROUTE_HOST,
           ...base,
@@ -219,6 +226,7 @@ describe("stagePendingSignal", () => {
         dedup_hash: "abc123",
       },
       processDirsEnv(),
+      testRulePolicy,
     );
     expect(res.id).toBe("sig-2026-07-18-fact-url");
     expect(existsSync(res.path)).toBe(true);
@@ -242,6 +250,7 @@ describe("listPending", () => {
         dedup_hash: "abc123",
       },
       processDirsEnv(),
+      testRulePolicy,
     );
     const items = listPending(vault);
     expect(items.length).toBe(1);
@@ -272,6 +281,7 @@ describe("applyPending", () => {
         raw: "entities: ent-projects-techmeat",
       },
       processDirsEnv(),
+      testRulePolicy,
     );
     const before = readFileSync(staged.path, "utf8");
 
@@ -306,6 +316,7 @@ describe("applyPending", () => {
         slug: "fact-url",
       },
       processDirsEnv(),
+      testRulePolicy,
     );
     applyPending(vault, staged.id, SNAPSHOT_GATE);
     expect(() => applyPending(vault, staged.id, SNAPSHOT_GATE)).toThrow(PendingSignalNotFoundError);
@@ -326,6 +337,7 @@ describe("rejectPending", () => {
         slug: "fact-url",
       },
       processDirsEnv(),
+      testRulePolicy,
     );
     const rejected = rejectPending(vault, staged.id, "not useful", SNAPSHOT_GATE, { now: NOW });
     expect(existsSync(staged.path)).toBe(false);

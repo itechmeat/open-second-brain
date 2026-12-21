@@ -28,26 +28,32 @@ import {
   resolveDefaultConfigPath,
   type PlatformDirsEnv,
 } from "../paths/index.ts";
-import { loadPermissionsDocumentFor } from "../brain/policy/permissions/document-source.ts";
-import type { PermissionAction } from "../brain/policy/permissions/document.ts";
-import { appendDecisionLedger } from "../brain/policy/permissions/ledger.ts";
-import type { PermissionDecision } from "../brain/policy/permissions/resolve.ts";
+import type {
+  PermissionAction,
+  PermissionDecision,
+  ReviewLane,
+  RulePolicyPort,
+} from "../brain/policy/index.ts";
+import { resolvePermission } from "../paths/index.ts";
+
+/** The policy operations the disposition resolver reads from its caller. */
+export type WriteDispositionPolicy = Pick<
+  RulePolicyPort,
+  "loadPermissionsDocumentFor" | "resolveWriteApprovalLane" | "appendDecisionLedger"
+>;
 import { substrateSubject, type WriteSubject } from "../audit/receipts/types.ts";
 
 export { substrateSubject, type WriteSubject } from "../audit/receipts/types.ts";
-import { resolvePermission } from "../brain/policy/permissions/resolve.ts";
-import { WRITE_REFUSAL_NEXT_COMMAND } from "../brain/policy/write-refusal-exit.ts";
+import { WRITE_REFUSAL_NEXT_COMMAND } from "../text/index.ts";
 import {
+  REVIEW_LANE,
   WRITE_APPROVAL_ENABLED_CONFIG_KEY,
   WRITE_APPROVAL_ENABLED_ENV_KEY,
   WRITE_APPROVAL_INGEST_CONFIG_KEY,
   WRITE_APPROVAL_INGEST_ENV_KEY,
   WRITE_APPROVAL_NOTES_CONFIG_KEY,
   WRITE_APPROVAL_NOTES_ENV_KEY,
-  REVIEW_LANE,
-  type ReviewLane,
-  resolveWriteApprovalLane,
-} from "../brain/policy/write-gate.ts";
+} from "../paths/index.ts";
 
 // ----- Typed refusals -------------------------------------------------------
 
@@ -219,6 +225,19 @@ function decidingSource(
 }
 
 /** The document action a review lane's writes answer under. */
+/**
+ * Refuse a writer call that names no policy operations, before any read
+ * or write: a caller reached through an untyped path would otherwise fail
+ * later with a message about the settings file it never read.
+ */
+export function requireRulePolicy(policy: unknown, entry: string): void {
+  if (policy === null || typeof policy !== "object") {
+    throw new TypeError(
+      `${entry} requires its policy operations from the caller; missing the policy option`,
+    );
+  }
+}
+
 function documentActionFor(lane: ReviewLane): PermissionAction {
   return lane === REVIEW_LANE.ingest ? "ingest" : "write";
 }
@@ -238,9 +257,10 @@ function recordDispositionRow(
   subject: WriteSubject,
   action: PermissionAction,
   opts: ResolveWriteDispositionOptions,
+  policy: WriteDispositionPolicy,
   decision: PermissionDecision,
 ): void {
-  const appended = appendDecisionLedger(vault, {
+  const appended = policy.appendDecisionLedger(vault, {
     ts: (opts.now ?? new Date()).toISOString(),
     actor: subject.agent,
     via: subject.via,
@@ -287,16 +307,25 @@ export function decideWriteDisposition(
   vault: string | null,
   lane: ReviewLane,
   platformDirsEnv: PlatformDirsEnv,
+  policy: WriteDispositionPolicy,
   subject?: WriteSubject,
   opts: ResolveWriteDispositionOptions = {},
 ): DecidedWriteDisposition {
   // The permissions document is the operator's shared setting (or the
   // legacy file on an unswitched machine); with none, the lane's toggle
   // decides. A machine with no vault still reads the setting.
-  const { document } = loadPermissionsDocumentFor(vault, opts.configPath, opts.warn ?? (() => {}));
+  const { document } = policy.loadPermissionsDocumentFor(
+    vault,
+    opts.configPath,
+    opts.warn ?? (() => {}),
+  );
   if (document === null) {
     const env = platformDirsEnv.env;
-    const on = resolveWriteApprovalLane(lane, resolveDefaultConfigPath(platformDirsEnv), env);
+    const on = policy.resolveWriteApprovalLane(
+      lane,
+      resolveDefaultConfigPath(platformDirsEnv),
+      env,
+    );
     const disposition: WriteDisposition = Object.freeze({
       verdict: on ? "stage" : "publish",
       source: decidingSource(lane, env, pluginConfigData(platformDirsEnv)),
@@ -314,7 +343,8 @@ export function decideWriteDisposition(
     action,
     opts.target,
   );
-  const recordRow = () => recordDispositionRow(vault, effectiveSubject, action, opts, decision);
+  const recordRow = () =>
+    recordDispositionRow(vault, effectiveSubject, action, opts, policy, decision);
   if (decision.verdict === "deny") {
     return {
       verdict: "refuse",
@@ -377,10 +407,11 @@ export function resolveWriteDisposition(
   vault: string | null,
   lane: ReviewLane,
   platformDirsEnv: PlatformDirsEnv,
+  policy: WriteDispositionPolicy,
   subject?: WriteSubject,
   opts: ResolveWriteDispositionOptions = {},
 ): WriteDisposition {
-  return decideWriteDisposition(vault, lane, platformDirsEnv, subject, opts).record();
+  return decideWriteDisposition(vault, lane, platformDirsEnv, policy, subject, opts).record();
 }
 
 /**
@@ -403,10 +434,15 @@ export function refuseDocumentDeny(
   vault: string,
   lane: ReviewLane,
   platformDirsEnv: PlatformDirsEnv,
+  policy: WriteDispositionPolicy,
   subject?: WriteSubject,
   opts: ResolveWriteDispositionOptions = {},
 ): void {
-  const { document } = loadPermissionsDocumentFor(vault, opts.configPath, opts.warn ?? (() => {}));
+  const { document } = policy.loadPermissionsDocumentFor(
+    vault,
+    opts.configPath,
+    opts.warn ?? (() => {}),
+  );
   if (document === null) return;
   const effectiveSubject: WriteSubject = subject ?? {
     agent: resolveAgentNameWith(platformDirsEnv, opts.configPath),
@@ -420,7 +456,7 @@ export function refuseDocumentDeny(
     opts.target,
   );
   if (decision.verdict !== "deny") return;
-  recordDispositionRow(vault, effectiveSubject, action, opts, decision);
+  recordDispositionRow(vault, effectiveSubject, action, opts, policy, decision);
   throw new WriteRefusedError({
     agent: effectiveSubject.agent,
     via: effectiveSubject.via,

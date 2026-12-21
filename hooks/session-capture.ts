@@ -246,8 +246,12 @@ async function capture(
 ): Promise<void> {
   // Normalize grok's camelCase payload to the internal snake_case shape so the
   // lifecycle capture reads the same fields it does for Claude Code and Codex.
+  const { openPolicy } = await import("../src/core/brain/policy/index.ts");
+  const policyHandle = openPolicy({ vault, configPath: defaultConfigPath() });
   try {
+    const policy = await policyHandle.rulePolicy();
     await captureSessionLifecycleEvent(vault, normalizeHookPayload(payload), {
+      policy,
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(vault),
       protectToOwner: restrictToOwner,
@@ -270,6 +274,8 @@ async function capture(
       return;
     }
     throw err;
+  } finally {
+    policyHandle.close();
   }
 }
 

@@ -40,6 +40,8 @@ export interface IdeaCandidate {
 }
 
 export interface DiscoverIdeasOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("./policy/index.ts").RulePolicyPort;
   readonly now: Date;
   /** Ranked candidates returned. Default 5. */
   readonly cap?: number;
@@ -214,6 +216,7 @@ export function discoverIdeas(
         topK: 0,
         lookbackDays: opts.lookbackDays ?? 30,
         withholdsPrivate: opts.withholdsPrivate === true,
+        policy: opts.policy,
       },
       configPath,
     ).openQuestions;

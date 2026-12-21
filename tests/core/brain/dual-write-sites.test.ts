@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * cleared after each test, so an operator-channel test cannot leak into
  * the next one.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -126,6 +127,7 @@ describe("signals", () => {
         slug: "staged",
       },
       processDirsEnv(),
+      testRulePolicy,
     );
     const record = storeRecords().find((r) => r.kind === SIGNAL_KIND);
     expect(record?.body["staged"]).toBe(true);
@@ -139,7 +141,11 @@ describe("a private preference keeps its trail in the private partition", () => 
       vault,
       preferenceInput("hidden", { visibility: ["private"] }),
       [],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
       undefined,
       { agent: "claude" },
     );
@@ -160,7 +166,11 @@ describe("a private preference keeps its trail in the private partition", () => 
       vault,
       preferenceInput("hidden-count", { visibility: ["private"] }),
       [],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
       undefined,
       { agent: "claude" },
     );
@@ -178,7 +188,11 @@ describe("a private preference keeps its trail in the private partition", () => 
       vault,
       preferenceInput("hidden-here", { visibility: ["private"] }),
       [],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
       undefined,
       { agent: "claude" },
     );
@@ -192,6 +206,7 @@ describe("a private preference keeps its trail in the private partition", () => 
 
   test("its evidence", () => {
     writePreference(vault, preferenceInput("hidden-ev", { visibility: ["private"] }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -247,6 +262,7 @@ describe("an informal privacy marker on disk decides the partition at every site
   // page as private just like `visibility: private`.
   test("evidence and its log event", () => {
     const { path } = writePreference(vault, preferenceInput("by-hand-ev"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -272,11 +288,15 @@ describe("an informal privacy marker on disk decides the partition at every site
 
   test("a pin", () => {
     const { path } = writePreference(vault, preferenceInput("by-hand-pin"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     markByHand(path, "confidentiality: secret");
-    setPinned(vault, "pref-by-hand-pin", true, { configPath: defaultConfigPath() });
+    setPinned(vault, "pref-by-hand-pin", true, {
+      policy: testRulePolicy,
+      configPath: defaultConfigPath(),
+    });
     expect(storeRecords("shared").filter(isPin)).toEqual([]);
     expect(storeRecords("private").filter(isPin).length).toBe(1);
   });
@@ -286,7 +306,11 @@ describe("an informal privacy marker on disk decides the partition at every site
       vault,
       preferenceInput("by-hand-ret"),
       [],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
       undefined,
       {
         agent: "claude",
@@ -315,13 +339,18 @@ describe("an informal privacy marker on disk decides the partition at every site
           confirmed_at: "2026-05-02T00:00:00Z",
         }),
         [],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
         undefined,
         { agent: "claude" },
       );
     }
     markByHand(join(vault, "Brain", "preferences", "pref-keep-mark.md"), "access: private");
     mergePreferences(vault, "pref-keep-mark", "pref-drop-mark", {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-11-06T12:00:00Z"),
       agentName: "operator",
@@ -333,6 +362,7 @@ describe("an informal privacy marker on disk decides the partition at every site
 
   test("an unmarked page with an unrelated access value stays shared", () => {
     const { path } = writePreference(vault, preferenceInput("by-hand-team"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -358,6 +388,7 @@ describe("authority of preference fields", () => {
   test("an operator write leaves the derived fields to the dream pass", () => {
     setOriginChannel("cli");
     writePreference(vault, preferenceInput("by-operator", { scope: "coding" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -371,6 +402,7 @@ describe("authority of preference fields", () => {
         confirmed_at: "2026-05-02T00:00:00Z",
       }),
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         overwrite: true,
         authority: "agent",
@@ -390,6 +422,7 @@ describe("authority of preference fields", () => {
 
   test("an operator retire decides the status and keeps the preference's identity", () => {
     const { path } = writePreference(vault, preferenceInput("rejected"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -414,10 +447,14 @@ describe("authority of preference fields", () => {
 
   test("a pin carries the preference's scope", () => {
     writePreference(vault, preferenceInput("scoped", { scope: "writing" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    setPinned(vault, "pref-scoped", true, { configPath: defaultConfigPath() });
+    setPinned(vault, "pref-scoped", true, {
+      policy: testRulePolicy,
+      configPath: defaultConfigPath(),
+    });
     const pin = storeRecords()
       .filter((r) => r.kind === PREFERENCE_SET_KIND)
       .find((r) => Object.keys(r.body["fields"] as object).join() === "pinned");
@@ -539,7 +576,11 @@ function mergeWithPrivateDrop(holdPrivate: boolean): void {
         confirmed_at: "2026-05-02T00:00:00Z",
       }),
       [],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
       undefined,
       { agent: "claude" },
     );
@@ -547,6 +588,7 @@ function mergeWithPrivateDrop(holdPrivate: boolean): void {
   markByHand(join(vault, "Brain", "preferences", "pref-drop-secret.md"), "access: private");
   if (!holdPrivate) dropPrivatePartition();
   mergePreferences(vault, "pref-keep-open", "pref-drop-secret", {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     now: new Date("2026-11-06T12:00:00Z"),
     agentName: "operator",
@@ -557,10 +599,14 @@ function mergeWithPrivateDrop(holdPrivate: boolean): void {
 describe("a log event that names a private page stays out of shared", () => {
   test("the log event of a pin on a private preference", () => {
     writePreference(vault, preferenceInput("pinned-secret", { visibility: ["private"] }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    setPinned(vault, "pref-pinned-secret", true, { configPath: defaultConfigPath() });
+    setPinned(vault, "pref-pinned-secret", true, {
+      policy: testRulePolicy,
+      configPath: defaultConfigPath(),
+    });
     expect(logEvents("shared")).toEqual([]);
     expect(logEvents("private").length).toBeGreaterThan(0);
   });
@@ -591,6 +637,7 @@ describe("a log event that names a private page stays out of shared", () => {
 
   test("on a machine without the private partition it is refused and counted", () => {
     writePreference(vault, preferenceInput("named-secret", { visibility: ["private"] }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -678,6 +725,7 @@ describe("a log event that names a private page stays out of shared", () => {
 
   test("an event naming open pages and non-page artifacts stays shared", () => {
     writePreference(vault, preferenceInput("open-rule"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -737,7 +785,11 @@ describe("audit rows go to private when this machine holds it, else shared", () 
       vault,
       preferenceInput("open"),
       [],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
       undefined,
       { agent: "claude" },
     );
@@ -751,7 +803,11 @@ describe("audit rows go to private when this machine holds it, else shared", () 
       vault,
       preferenceInput("open"),
       [],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
       undefined,
       { agent: "claude" },
     );

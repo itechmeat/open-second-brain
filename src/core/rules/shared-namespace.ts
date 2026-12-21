@@ -46,10 +46,9 @@ import { basename, resolve } from "node:path";
 import { isDualWriteEnabled } from "../store/dual-write.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
-import { resolveSharedNamespaceWith, type PlatformDirsEnv } from "../paths/index.ts";
+import { resolveSharedNamespaceWith, type PlatformDirsEnv, isoSecondAt } from "../paths/index.ts";
 import { appendLogEvent } from "../brain/log.ts";
 import { writeSignal, type WriteSignalInput, type WriteSignalOptions } from "./signal.ts";
-import { isoSecond } from "../brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
 
 /** Shared-namespace root from explicit host inputs (see core/paths). */
@@ -248,7 +247,7 @@ export function mirrorNote(
     appendLogEvent(
       sharedVault,
       {
-        timestamp: isoSecond(input.now ?? new Date()),
+        timestamp: isoSecondAt({ nowMs: (input.now ?? new Date()).getTime() }),
         eventType: BRAIN_LOG_EVENT_KIND.note,
         body: {
           text: input.text,

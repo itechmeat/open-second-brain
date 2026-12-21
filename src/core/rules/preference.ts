@@ -39,9 +39,9 @@
  *      only, so nothing under `Brain/` changes.
  */
 
+import { requireRulePolicy } from "./write-disposition.ts";
 import type { StorePreference } from "../store/read/store-entities.ts";
 import { canonicalJson } from "../integrity/index.ts";
-import { loadPermissionsDocumentFor } from "../brain/policy/permissions/document-source.ts";
 import { legacyVaultOf } from "../brain/no-vault.ts";
 import type { Authority } from "../store/constants.ts";
 import { authorityFromOrigin, dualWrite, type DualWriteRecord } from "../store/dual-write.ts";
@@ -90,17 +90,13 @@ import {
 } from "./preference-body.ts";
 import { requireObsidianTagValue, scopeTagValues, topicTagValue } from "../brain/tag-syntax.ts";
 import { BrainParseError } from "../brain/parse-error.ts";
-import {
-  FrontmatterTierConflictError,
-  mergeFrontmatterTiered,
-} from "../claims/entities/frontmatter-tier-merge.ts";
-import { loadSchemaPack } from "../claims/schema-pack.ts";
+
 import { DEFAULT_RELATION_TYPES, type DefaultRelationType } from "../graph/relation-vocab.ts";
 import {
   isKnownSchemaToken,
   validateSchemaToken,
   type BrainSchemaVocabulary,
-} from "../claims/schema-vocab.ts";
+} from "../paths/index.ts";
 import {
   brainDirsForWrite,
   brainDirsOf,
@@ -111,7 +107,7 @@ import {
   isValidSlug,
   validateSlug,
 } from "../brain/paths.ts";
-import { topicKey } from "../claims/entities/topic-key.ts";
+
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { OWNER_UNRESOLVED, normalizeAgentScope, ownerStampFor } from "../graph/agent-scope.ts";
 import { normalizeAgentArgument } from "../agent-identity.ts";
@@ -123,14 +119,9 @@ import {
 } from "../paths/index.ts";
 import { DEGRADATION_CODE } from "../integrity/index.ts";
 import { GATE_MODE } from "../integrity/index.ts";
-import {
-  loadIntegrityConfigForWrite,
-  loadIntegrityConfigSafe,
-} from "../brain/policy/config-exports.ts";
-import { appendDecisionLedger } from "../brain/policy/permissions/ledger.ts";
+import type { RulePolicyPort } from "../brain/policy/index.ts";
 import { OWNER_SCOPE_WRITES_KEY, refuseCrossOwnerWrite } from "./trust/owner-write-gate.ts";
 import { substrateSubject, type WriteSubject } from "../audit/receipts/types.ts";
-import { asProvenanceLevel, type ProvenanceLevel } from "../claims/truth/provenance-level.ts";
 import { sanitisePrinciple } from "../brain/text/sanitize-principle.ts";
 import {
   BRAIN_CONFIDENCE,
@@ -163,6 +154,23 @@ import {
 } from "../brain/idempotency-ledger.ts";
 import { appendPrefAudit } from "./pref-audit.ts";
 import { PREF_AUDIT_OP } from "../brain/types.ts";
+import {
+  FrontmatterTierConflictError,
+  asProvenanceLevel,
+  loadSchemaPack,
+  mergeFrontmatterTiered,
+  topicKey,
+  type ProvenanceLevel,
+} from "../claims/index.ts";
+
+/** The policy operations the preference writer reads from its caller. */
+export type PreferencePolicy = Pick<
+  RulePolicyPort,
+  | "loadIntegrityConfigForWrite"
+  | "loadIntegrityConfigSafe"
+  | "loadPermissionsDocumentFor"
+  | "appendDecisionLedger"
+>;
 
 // ----- Errors ---------------------------------------------------------------
 
@@ -393,6 +401,8 @@ export interface WritePreferenceOptions {
    * config-derived identity.
    */
   readonly subject?: WriteSubject;
+  /** The policy operations the module takes from its caller. */
+  readonly policy: PreferencePolicy;
   /** The warning sink of the caller for the permissions document read. */
   readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /**
@@ -491,6 +501,7 @@ export function writePreference(
   options: WritePreferenceOptions,
 ): WritePreferenceResult {
   requirePlatformDirsEnv(options?.platformDirsEnv, "writePreference");
+  requireRulePolicy(options?.policy, "writePreference");
   // Vault-identity guard (context-integrity-gates, Unit J). This writer
   // reaches the tree through `preferencePath`, not `brainDirs`, so
   // `brainDirsForWrite` cannot cover it - the assertion has to sit at
@@ -567,6 +578,7 @@ function writeJudgedPreference(
     input,
     options.configPath,
     options.platformDirsEnv,
+    options.policy,
     options.subject,
     options.warn,
   );
@@ -849,6 +861,7 @@ function withResolvedOwner(
   input: WritePreferenceInput,
   configPath: string,
   platformDirsEnv: PlatformDirsEnv,
+  policy: PreferencePolicy,
   subject?: WriteSubject,
   warn?: ((path: string, field: string, message: string) => void) | undefined,
 ): WritePreferenceInput {
@@ -858,6 +871,7 @@ function withResolvedOwner(
     input.owner,
     configPath,
     platformDirsEnv,
+    policy,
     subject,
     warn,
   );
@@ -886,14 +900,16 @@ export function resolvedOwnerFor(
   explicit: string | undefined,
   configPath: string,
   platformDirsEnv: PlatformDirsEnv,
+  policy: PreferencePolicy,
   subject?: WriteSubject,
   warn?: ((path: string, field: string, message: string) => void) | undefined,
 ): string | undefined {
   const given = explicit?.trim();
-  if (given) return gateNamedOwner(vault, path, given, configPath, platformDirsEnv, subject, warn);
+  if (given)
+    return gateNamedOwner(vault, path, given, configPath, platformDirsEnv, policy, subject, warn);
   let mode: string;
   try {
-    mode = loadIntegrityConfigForWrite(vault, configPath).owner_scope_delivery;
+    mode = policy.loadIntegrityConfigForWrite(vault, configPath).owner_scope_delivery;
   } catch (err) {
     throw new Error(
       `preference owner cannot be resolved: Brain/_brain.yaml exists but could not be ` +
@@ -967,6 +983,7 @@ function gateNamedOwner(
   given: string,
   configPath: string,
   platformDirsEnv: PlatformDirsEnv,
+  policy: PreferencePolicy,
   subject?: WriteSubject,
   warn?: ((path: string, field: string, message: string) => void) | undefined,
 ): string {
@@ -974,10 +991,10 @@ function gateNamedOwner(
   // (write-side-trust, Task 7): a token's owner gate answers for the
   // token's agent, never for whoever the process config names.
   const resolved = subject?.agent ?? resolveAgentNameWith(platformDirsEnv, configPath);
-  const gateMode = loadIntegrityConfigSafe(vault, configPath).owner_scope_writes;
+  const gateMode = policy.loadIntegrityConfigSafe(vault, configPath).owner_scope_writes;
   // The permissions document: the operator's shared setting, or the legacy
   // file on an unswitched machine (document-source.ts).
-  const { document } = loadPermissionsDocumentFor(vault, configPath, warn ?? (() => {}));
+  const { document } = policy.loadPermissionsDocumentFor(vault, configPath, warn ?? (() => {}));
   const verdict = refuseCrossOwnerWrite({
     explicitOwner: given,
     resolvedIdentity: resolved,
@@ -991,7 +1008,7 @@ function gateNamedOwner(
     );
   }
   if (gateMode === GATE_MODE.warn) {
-    logWatchedOwnerWrite(vault, path, given, resolved, subject?.via ?? "config");
+    logWatchedOwnerWrite(vault, path, given, resolved, policy, subject?.via ?? "config");
   }
   return given;
 }
@@ -1007,12 +1024,13 @@ function logWatchedOwnerWrite(
   path: string,
   given: string,
   resolved: string,
+  policy: PreferencePolicy,
   via: WriteSubject["via"] = "config",
 ): void {
   const named = normalizeAgentScope(given);
   const identity = normalizeAgentScope(normalizeAgentArgument(resolved) ?? undefined);
   if (named === null || identity === null || named === identity) return;
-  appendDecisionLedger(vault, {
+  policy.appendDecisionLedger(vault, {
     ts: new Date().toISOString(),
     actor: resolved,
     via,
@@ -1143,6 +1161,7 @@ export function wouldRewritePreference(
   input: WritePreferenceInput,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
+  policy: PreferencePolicy,
   warn?: ((path: string, field: string, message: string) => void) | undefined,
 ): boolean {
   const slug = validateSlug(input.slug);
@@ -1159,6 +1178,7 @@ export function wouldRewritePreference(
         input,
         configPath,
         platformDirsEnv,
+        policy,
         undefined,
         warn,
       );
@@ -1189,6 +1209,7 @@ export function wouldRewritePreference(
       input,
       configPath,
       platformDirsEnv,
+      policy,
       undefined,
       warn,
     );

@@ -17,7 +17,6 @@ import { isStoreOnly } from "../../core/store/store-only.ts";
 import { loadPermissionsDocumentFor } from "../../core/brain/policy/permissions/document-source.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { resolveAgentName } from "../../core/config.ts";
-import { resolveEffectiveScope, signalRecordExists, writeSignal } from "../../core/rules/signal.ts";
 import { computePayloadHash, lookupKey, rememberKey } from "../../core/brain/idempotency-ledger.ts";
 import { preferencePathOf } from "../../core/brain/paths.ts";
 import { ROUTE_STAGE, timeStageSync } from "../../core/route-scope.ts";
@@ -29,14 +28,7 @@ import {
   type WriteConflictAdvisory,
 } from "../../core/brain/notes/write-advisory.ts";
 import { loadFeedbackDefaultScopeSafe } from "../../core/brain/policy/config-exports.ts";
-import {
-  loadPreference,
-  preferencePresence,
-  resolvePreferenceSlug,
-  writePreference,
-} from "../../core/rules/preference.ts";
 import { sha256Hex } from "../../core/integrity/index.ts";
-import { normalizeExpirationDate } from "../../core/rules/expiration.ts";
 import { validateBrainFeedbackInput } from "../../core/brain/sessions/validate-feedback.ts";
 import { isoDate, isoSecond } from "../../core/brain/time.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
@@ -46,11 +38,6 @@ import {
   type BrainSignalSign,
 } from "../../core/brain/types.ts";
 import { appendLogEvent } from "../../core/brain/log.ts";
-import {
-  mirrorReportFields,
-  mirrorSignal,
-  resolveSharedNamespace,
-} from "../../core/rules/shared-namespace.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import {
@@ -60,23 +47,19 @@ import {
 } from "../../core/brain/notes/pending/pending-lanes.ts";
 import { nextCommandField, requireNextStep } from "../../core/brain/next-step.ts";
 import { resolvePermission } from "../../core/brain/policy/permissions/resolve.ts";
-import { substrateSubject } from "../../core/rules/write-disposition.ts";
 import { computeDedupHash } from "../../core/brain/dedup-hash.ts";
-import { contextVault, type ServerContext } from "../tool-contract.ts";
+import type {
+  RuleSubjectInput,
+  RuleSubjectRead,
+  RuleSubjectRefusedError,
+  SubjectWrite,
+} from "../../core/rules/index.ts";
+import { contextVault, type ServerContext, openRulePolicy } from "../tool-contract.ts";
 import { refuseAgentClaim } from "./agent-claim.ts";
 import { ownerQuoteOfSession } from "./owner-quote.ts";
 import { coerceStr, coerceIsoDate } from "../coerce.ts";
 import { toolPath } from "./device-path.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
-import {
-  checkSubject,
-  recordSubject,
-  RuleSubjectRefusedError,
-  subjectOf,
-  type SubjectWrite,
-} from "../../core/rules/rule-subject-write.ts";
-import type { RuleSubjectInput } from "../../core/rules/rule-subject.ts";
-import type { RuleSubjectRead } from "../../core/rules/rule-subject-store.ts";
 
 /** The MCP refusal of a subject the rule pages refuse (`rule-subject-write.ts`). */
 function subjectRefusal(err: RuleSubjectRefusedError): MCPError {
@@ -113,15 +96,21 @@ export function writeRefusedToMcp(tool: string, err: WriteRefusedError): MCPErro
  * filesystem-safe basename; a topic whose rule an older release filed
  * under the Latin-only slug keeps that slug, so a re-recorded topic meets
  * its existing rule instead of minting a second one
- * (`resolvePreferenceSlug`).
+ * (`rules.resolvePreferenceSlug`).
  */
 export function deriveSlug(
   vault: string | null,
   topic: string,
-  configPath?: string,
-  readable?: (rel: string) => boolean,
+  configPath: string | undefined,
+  readable: ((rel: string) => boolean) | undefined,
+  resolveSlug: (
+    vault: string | null,
+    topic: string,
+    configPath?: string,
+    readable?: (rel: string) => boolean,
+  ) => string,
 ): string {
-  return resolvePreferenceSlug(vault, topic, configPath, readable);
+  return resolveSlug(vault, topic, configPath, readable);
 }
 
 /** How a result names a record written with no vault. */
@@ -217,6 +206,7 @@ export async function toolBrainFeedback(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const rules = await import("../../core/rules/index.ts");
   // `null` on a server with no vault: the writes are store records (D14).
   const vault = contextVault(ctx);
   // A store-only machine (no vault, or a switched one with a vault) wrote
@@ -230,7 +220,7 @@ export async function toolBrainFeedback(
   // session-replay (sessions/import.ts) and the MCP live path now go
   // through the same validator so rule shape cannot drift between the
   // two surfaces.
-  const validated = validateBrainFeedbackInput(args);
+  const validated = await validateBrainFeedbackInput(args);
   if (!validated.ok) {
     throw new MCPError(INVALID_PARAMS, validated.reason);
   }
@@ -248,13 +238,13 @@ export async function toolBrainFeedback(
   // leaves its rule unclassified, never about the person.
   let ruleSubject: RuleSubjectInput | null;
   try {
-    ruleSubject = subjectOf({
+    ruleSubject = rules.subjectOf({
       about: args["about"],
       facet: args["facet"],
       project: args["project"],
     });
   } catch (err) {
-    if (err instanceof RuleSubjectRefusedError) throw subjectRefusal(err);
+    if (err instanceof rules.RuleSubjectRefusedError) throw subjectRefusal(err);
     throw err;
   }
 
@@ -290,7 +280,7 @@ export async function toolBrainFeedback(
       permissionWarningSinkFor(vault, ctx.configPath),
     );
     if (document !== null) {
-      const decision = resolvePermission(document, substrateSubject(subject), "write");
+      const decision = resolvePermission(document, rules.substrateSubject(subject), "write");
       if (decision.verdict !== "allow") {
         throw new MCPError(
           INVALID_PARAMS,
@@ -332,7 +322,7 @@ export async function toolBrainFeedback(
   let expires: string | undefined;
   if (expiresRaw !== null && expiresRaw !== undefined) {
     try {
-      expires = normalizeExpirationDate(expiresRaw);
+      expires = rules.normalizeExpirationDate(expiresRaw);
     } catch (err) {
       throw new MCPError(INVALID_PARAMS, `brain_feedback: expires: ${(err as Error).message}`);
     }
@@ -349,13 +339,16 @@ export async function toolBrainFeedback(
     topic,
     ctx.configPath ?? defaultConfigPath(),
     readableAtContextReachOrUndefined(ctx),
+    rules.resolvePreferenceSlug,
   );
   // The slug is the topic's identity. Below local reach it is also looked
   // up on the whole fold: when a rule for this topic is held in `private`
   // under another slug (one an older release gave it), the call gets the
   // fixed refusal before any write instead of minting a second rule.
   if (privateWithheld()) {
-    const whole = withPrivateShown(() => deriveSlug(vault, topic, ctx.configPath ?? undefined));
+    const whole = withPrivateShown(() =>
+      deriveSlug(vault, topic, ctx.configPath ?? undefined, undefined, rules.resolvePreferenceSlug),
+    );
     // A forced confirmation also writes the rule at the caller's own slug.
     const met = [...(whole !== slug ? [whole] : []), ...(forceConfirmed ? [slug] : [])];
     if (met.some((s) => preferenceSlugHeldInPrivate(vault, s, ctx.configPath ?? undefined))) {
@@ -392,9 +385,9 @@ export async function toolBrainFeedback(
   let subjectRead: RuleSubjectRead | null = null;
   if (subjectWrite !== null) {
     try {
-      subjectRead = checkSubject(subjectWrite);
+      subjectRead = rules.checkSubject(subjectWrite);
     } catch (err) {
-      if (err instanceof RuleSubjectRefusedError) throw subjectRefusal(err);
+      if (err instanceof rules.RuleSubjectRefusedError) throw subjectRefusal(err);
       throw err;
     }
   }
@@ -404,8 +397,10 @@ export async function toolBrainFeedback(
   // scope so the signal, its mirror, and any force-confirmed preference
   // all land on the same scope.
   const defaultScope = loadFeedbackDefaultScopeSafe(vault, defaultConfigPath());
-  const effectiveScope = resolveEffectiveScope(scope, defaultScope);
+  const effectiveScope = rules.resolveEffectiveScope(scope, defaultScope);
+  const policy = await openRulePolicy();
   const writeOpts = {
+    policy,
     platformDirsEnv: processDirsEnv(),
     warn: permissionWarningSinkFor(vault, ctx.configPath),
     ...(defaultScope !== undefined ? { defaultScope } : {}),
@@ -449,7 +444,7 @@ export async function toolBrainFeedback(
   };
   let sigResult;
   try {
-    sigResult = writeSignal(vault, signalInput, {
+    sigResult = rules.writeSignal(vault, signalInput, {
       ...writeOpts,
       // The review disposition always answers for THIS tool's resolved
       // identity: the credential-minted subject when the transport minted
@@ -487,7 +482,7 @@ export async function toolBrainFeedback(
   // retry path can resume it: same payload, same stamps, same writer.
   const writeConfirmedPreference = (): { path: string; id: string } =>
     timeStageSync(ROUTE_STAGE.preferenceWrite, () =>
-      writePreference(
+      rules.writePreference(
         vault,
         {
           slug,
@@ -521,6 +516,7 @@ export async function toolBrainFeedback(
         // (write-side-trust, Task 7) so the gate and the stamp answer for
         // the token's agent.
         {
+          policy,
           configPath: ctx.configPath ?? defaultConfigPath(),
           ...(identity !== undefined ? { subject: identity } : {}),
           platformDirsEnv: processDirsEnv(),
@@ -570,7 +566,7 @@ export async function toolBrainFeedback(
     // Positive evidence this capture is unfinished: the marker pair from
     // a force-confirmed original, with the same payload as THIS retry,
     // and a signal that still exists on disk / in the store.
-    const presence = preferencePresence(vault, slug, ctx.configPath ?? undefined);
+    const presence = rules.preferencePresence(vault, slug, ctx.configPath ?? undefined);
     const resumable =
       markerKey !== undefined &&
       doneKey !== undefined &&
@@ -580,7 +576,7 @@ export async function toolBrainFeedback(
       // A rule the user retired in the crash window stays retired: the
       // resume must not write a fresh confirmed rule beside it.
       presence !== "retired" &&
-      signalRecordExists(vault, sigResult.path, sigResult.id, ctx.configPath ?? undefined);
+      rules.signalRecordExists(vault, sigResult.path, sigResult.id, ctx.configPath ?? undefined);
     if (resumable && presence === "active") {
       // The crash landed AFTER the preference write but BEFORE the DONE
       // marker: the rule the original call wrote is already active. An
@@ -590,7 +586,7 @@ export async function toolBrainFeedback(
       // existing rule). A rule that exists under this slug but does not
       // match the payload is not this capture's write, so it falls
       // through to the resume below and surfaces the conflict.
-      const existing = loadPreference(vault, slug, {
+      const existing = rules.loadPreference(vault, slug, {
         ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
       });
       // An active rule under this slug proves nothing on its own: a rule
@@ -697,12 +693,12 @@ export async function toolBrainFeedback(
   }
   // t_936a1a61: fail-soft mirror into the shared namespace AFTER the
   // primary write; `mirror` is reported only when the key is configured.
-  const sharedNamespace = resolveSharedNamespace(processDirsEnv(), ctx.configPath);
+  const sharedNamespace = rules.resolveSharedNamespace(processDirsEnv(), ctx.configPath);
   // The mirror copies from a vault, so there is none without one.
   const mirror =
     sharedNamespace === null || vault === null
       ? undefined
-      : mirrorSignal(sharedNamespace, vault, signalInput, writeOpts, ctx.configPath);
+      : rules.mirrorSignal(sharedNamespace, vault, signalInput, writeOpts, ctx.configPath);
 
   try {
     timeStageSync(ROUTE_STAGE.logAppend, () =>
@@ -751,7 +747,7 @@ export async function toolBrainFeedback(
   if (forceConfirmed) {
     // Leave the PENDING capture marker BEFORE the write: the signal and
     // its own receipt have already landed, so a crash or refusal inside
-    // `writePreference` leaves PENDING without DONE - the positive mark
+    // `rules.writePreference` leaves PENDING without DONE - the positive mark
     // a deduped retry reads to finish this capture (see the deduped
     // branch above). Fail-soft: without a client key there is nothing to
     // mark, and a marker that cannot be stored only costs the repair.
@@ -771,7 +767,7 @@ export async function toolBrainFeedback(
   let aboutRecorded: boolean | undefined;
   if (subjectWrite !== null) {
     try {
-      recordSubject(subjectWrite, subjectRead);
+      rules.recordSubject(subjectWrite, subjectRead);
       aboutRecorded = true;
     } catch (err) {
       aboutRecorded = false;
@@ -791,13 +787,13 @@ export async function toolBrainFeedback(
     kind: prefResult ? "preference" : "signal",
     about: ruleSubject?.about ?? "unclassified",
     ...(aboutRecorded !== undefined ? { about_recorded: aboutRecorded } : {}),
-    ...mirrorReportFields(mirror),
+    ...rules.mirrorReportFields(mirror),
     ...(advisory !== null ? { advisory } : {}),
     // Same key and same resolution as the CLI's `--json` renderer, from
     // the one composer: an agent that learns the exit on one surface
     // reads it on the other.
     ...captureRoutingHintField(routingHint),
-    // Write-side trust (Task 6): the gate resolved inside writeSignal, so
+    // Write-side trust (Task 6): the gate resolved inside rules.writeSignal, so
     // the receipt says which directory the bytes actually landed in. An
     // agent that reads `staged: true` knows the signal is awaiting review
     // under `Brain/pending/`, not recalled from `Brain/inbox/`. The

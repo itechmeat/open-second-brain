@@ -1,3 +1,4 @@
+import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import type { ClaimGraph, ClaimGraphStorePages, ClaimNode } from "../../core/claims/index.ts";
 type ClaimsDoor = typeof import("../../core/claims/index.ts");
 import { defaultConfigPath } from "../../core/config.ts";
@@ -91,7 +92,12 @@ export async function toolBrainClaims(
   // At the caller's reach a row is asked over every record it names: its
   // page, its id under the pref- and ret- spellings, and the records that
   // superseded or contest it.
-  const owner = gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath());
+  const owner = gatedOwnerScopeView(
+    ctx.vault,
+    ctx.agentName,
+    defaultConfigPath(),
+    OWNER_SCOPE_DELIVERY_POLICY,
+  );
   const reach = reachView(ctx.vault, contextReach(ctx));
   // The delivery binding (delivery-trust, lane A): one reach resolution
   // and one frontmatter cache for every principle this tool returns.

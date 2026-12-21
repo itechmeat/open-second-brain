@@ -35,16 +35,6 @@ import { permissionWarningSinkFor } from "../../../core/runtime/permission-warni
 import { readFileSync } from "node:fs";
 import { loadDedupIndex } from "../../../core/audit/dedup-telemetry.ts";
 
-import {
-  commitExtractedSignals,
-  ExtractSignalsError,
-} from "../../../core/rules/extract-signals.ts";
-import {
-  EXTRACT_MINING_TOMBSTONE_SKIP_REASON,
-  planExtractSignalsPrefiltered,
-  recordExtractPrefilterCommit,
-  resolveExtractPrefilterConfig,
-} from "../../../core/rules/extract-signals-prefilter.ts";
 import { resolveTokenImpactLedgerEnabled, defaultConfigPath } from "../../../core/config.ts";
 import { ResponseCheckError } from "../../../core/brain/response-checks.ts";
 import { ResponseShapeError } from "../../../core/brain/response-shape.ts";
@@ -63,6 +53,7 @@ import {
   parse,
   resolveBrainAgent,
   usageError,
+  openRulePolicy,
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
@@ -71,14 +62,15 @@ const USAGE =
   "usage: o2b brain extract-signals <session-ref> [--payload <json> | --payload-file <path>] " +
   "[--surveyed-turns-hash <sha256>] [--force] [--agent <name>] [--vault <path>] [--json]";
 
-/** Refusals the operator caused, reported without a stack. */
-const NAMED_REFUSALS = [ExtractSignalsError, ResponseShapeError, ResponseCheckError] as const;
-
-function isNamedRefusal(err: unknown): err is Error {
-  return NAMED_REFUSALS.some((type) => err instanceof type);
-}
-
 export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
+  const rules = await import("../../../core/rules/index.ts");
+  const namedRefusals = [
+    rules.ExtractSignalsError,
+    ResponseShapeError,
+    ResponseCheckError,
+  ] as const;
+  const isNamedRefusal = (err: unknown): err is Error =>
+    namedRefusals.some((type) => err instanceof type);
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     agent: { type: "string" },
@@ -107,7 +99,7 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
           ? readFileSync(flags["payload-file"] as string, "utf8")
           : null;
 
-    const decisionModel = resolveExtractPrefilterConfig(
+    const decisionModel = rules.resolveExtractPrefilterConfig(
       vault,
       config,
       restrictToOwner,
@@ -116,17 +108,30 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
       decisionThresholdsPathFor(process.env, defaultConfigPath()),
       resolveConfiguredSecret,
     );
+    const policy = await openRulePolicy();
+    const provider =
+      decisionModel !== null && rules.extractPrefilterActive(decisionModel)
+        ? (await import("../../../core/decision-model/index.ts")).makeDecisionProvider(
+            decisionModel,
+            process.env,
+            restrictToOwner,
+            resolveConfiguredSecret,
+            vault,
+          )
+        : null;
     if (rawPayload === null) {
-      const plan = await planExtractSignalsPrefiltered(
+      const plan = await rules.planExtractSignalsPrefiltered(
         vault,
         sessionRef,
         {
+          policy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           env: process.env,
           resolveSecret: resolveConfiguredSecret,
           now: new Date(),
           decisionModel,
+          provider,
           tokenImpactEnabled: decisionModel !== null && resolveTokenImpactLedgerEnabled(config),
           // The re-mine escape: bypass the zero-yield tombstone for this one
           // plan call (no payload here, so this IS the plan call).
@@ -188,7 +193,7 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
       }
       ok(`session: ${plan.sessionId} (${plan.turnsScanned} imported turn(s))`);
       if (plan.skipped !== undefined) {
-        if (plan.skipped.reason === EXTRACT_MINING_TOMBSTONE_SKIP_REASON) {
+        if (plan.skipped.reason === rules.EXTRACT_MINING_TOMBSTONE_SKIP_REASON) {
           const outcome = plan.skipped.miningOutcome!;
           // The recorded breakdown is the evidence, so every field is
           // rendered from the record, never asserted from a hardcoded
@@ -246,11 +251,12 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
       throw error;
     }
     const now = new Date();
-    const res = commitExtractedSignals(
+    const res = rules.commitExtractedSignals(
       vault,
       sessionRef,
       payload,
       {
+        policy,
         agent: resolveBrainAgent(flags, config),
         configPath: config ?? defaultConfigPath(),
         env: process.env,
@@ -267,7 +273,7 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
       },
       defaultConfigPath(),
     );
-    recordExtractPrefilterCommit(vault, decisionModel, res, now);
+    rules.recordExtractPrefilterCommit(vault, decisionModel, res, now);
     if (asJson) {
       okJson({
         ok: true,

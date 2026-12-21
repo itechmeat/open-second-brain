@@ -12,7 +12,7 @@ import {
 } from "../../../core/commitments/triggers/store.ts";
 import { renderOpenDecisionsBriefSection } from "../../../core/commitments/decisions/brief.ts";
 import { parseOptionalNumberFlag } from "../../coerce.ts";
-import { brainVerbContext, fail, localTimeFields, parse } from "../helpers.ts";
+import { brainVerbContext, fail, localTimeFields, parse, openRulePolicy } from "../helpers.ts";
 
 /**
  * `o2b brain morning-brief` - render a read-only session-start summary:
@@ -56,6 +56,7 @@ export async function cmdBrainMorningBrief(argv: string[]): Promise<number> {
     brief = buildMorningBrief(
       vault,
       {
+        policy: await openRulePolicy(),
         now: new Date(),
         topK: topKFlag.value ?? 10,
         lookbackDays: lookbackFlag.value ?? 7,

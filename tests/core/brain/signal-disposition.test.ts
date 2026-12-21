@@ -13,6 +13,7 @@
  * the staging path (`targetDir` set) never re-enters the gate it feeds.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -70,7 +71,7 @@ describe("writeSignal under a permissions document", () => {
     writeDoc("version: 1\ndefault_action: deny\n");
     let refused: WriteRefusedError | undefined;
     try {
-      writeSignal(vault, INPUT, { platformDirsEnv: processDirsEnv() });
+      writeSignal(vault, INPUT, { policy: testRulePolicy, platformDirsEnv: processDirsEnv() });
     } catch (err) {
       refused = err instanceof WriteRefusedError ? err : undefined;
     }
@@ -98,7 +99,10 @@ describe("writeSignal under a permissions document", () => {
       "version: 1\ndefault_action: allow\nagents:\n  claude:\n    write: allow\n  bob:\n    write: deny\n",
     );
     // The config identity is allowed: the signal publishes.
-    const res = writeSignal(vault, INPUT, { platformDirsEnv: processDirsEnv() });
+    const res = writeSignal(vault, INPUT, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(res.staged).toBe(false);
     expect(res.path.replaceAll("\\", "/")).toContain("Brain/inbox");
     // A credential-minted subject the document denies is refused with the
@@ -108,7 +112,11 @@ describe("writeSignal under a permissions document", () => {
       writeSignal(
         vault,
         { ...INPUT, slug: "prefer-tests-bob" },
-        { platformDirsEnv: processDirsEnv(), subject: { agent: "bob", via: "token" } },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          subject: { agent: "bob", via: "token" },
+        },
       );
     } catch (err) {
       refused = err instanceof WriteRefusedError ? err : undefined;
@@ -123,7 +131,10 @@ describe("writeSignal under a permissions document", () => {
 
   test("an ask stages into the signals queue with one row naming the publish target", () => {
     writeDoc("version: 1\ndefault_action: ask\n");
-    const res = writeSignal(vault, INPUT, { platformDirsEnv: processDirsEnv() });
+    const res = writeSignal(vault, INPUT, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(res.staged).toBe(true);
     expect(res.path.replaceAll("\\", "/")).toContain("Brain/pending");
     expect(existsSync(res.path)).toBe(true);
@@ -141,7 +152,10 @@ describe("writeSignal under a permissions document", () => {
 
   test("an allow publishes with no row unless record_allows asks for one", () => {
     writeDoc("version: 1\ndefault_action: allow\n");
-    const res = writeSignal(vault, INPUT, { platformDirsEnv: processDirsEnv() });
+    const res = writeSignal(vault, INPUT, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(res.staged).toBe(false);
     expect(res.path.replaceAll("\\", "/")).toContain("Brain/inbox");
     expect(queryDecisionLedger(vault)).toEqual([]);
@@ -149,7 +163,7 @@ describe("writeSignal under a permissions document", () => {
     const second = writeSignal(
       vault,
       { ...INPUT, slug: "prefer-tests-2" },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     expect(second.staged).toBe(false);
     const rows = queryDecisionLedger(vault, { verdict: "allow" });
@@ -164,15 +178,15 @@ describe("writeSignal under a permissions document", () => {
 
   test("an unreadable document fails closed by name", () => {
     writeDoc("version: 1\ndefault_action: nonsense\n");
-    expect(() => writeSignal(vault, INPUT, { platformDirsEnv: processDirsEnv() })).toThrow(
-      PermissionsDocumentError,
-    );
+    expect(() =>
+      writeSignal(vault, INPUT, { policy: testRulePolicy, platformDirsEnv: processDirsEnv() }),
+    ).toThrow(PermissionsDocumentError);
     expect(inboxFiles()).toEqual([]);
   });
 
   test("the staging path never re-enters the gate it feeds", () => {
     writeDoc("version: 1\ndefault_action: deny\n");
-    const res = stagePendingSignal(vault, INPUT, processDirsEnv());
+    const res = stagePendingSignal(vault, INPUT, processDirsEnv(), testRulePolicy);
     // The queue's own staging write lands even though the document denies
     // every write: the caller that feeds the queue is not re-gated by it.
     expect(existsSync(res.path)).toBe(true);

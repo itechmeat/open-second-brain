@@ -14,7 +14,10 @@ import { fail, parse, resolveBrainVault } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { readBlockedRelationRows } from "../../../core/search/link-constraints.ts";
-import { refuseDocumentDeny } from "../../../core/rules/write-disposition.ts";
+import {
+  refuseDocumentDeny,
+  type WriteDispositionPolicy,
+} from "../../../core/rules/write-disposition.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import { signalPageRaw, storePagesIn } from "../../../core/rules/memory-pages.ts";
 import {
@@ -45,15 +48,19 @@ const SCHEMA_REPORT_READS: Omit<SchemaReportReads, "loadBrainConfig"> = {
  * (`SchemaMutationHost`): the agent and the platform directories of the
  * default configuration and process, as the apply read them itself.
  */
-const SCHEMA_MUTATION_HOST: Omit<SchemaMutationHost, "writeSharedSettingEntries"> = {
-  refuseDocumentDeny: (vault, lane, platformDirsEnv, subject, opts) =>
-    refuseDocumentDeny(vault, lane, platformDirsEnv, subject, {
-      ...opts,
-      warn: permissionWarningSinkFor(vault, defaultConfigPath()),
-    }),
-  resolveAgentName: () => resolveAgentName(),
-  platformDirsEnv: () => processDirsEnv(),
-};
+function schemaMutationHost(
+  policy: WriteDispositionPolicy,
+): Omit<SchemaMutationHost, "writeSharedSettingEntries"> {
+  return {
+    refuseDocumentDeny: (vault, lane, platformDirsEnv, subject, opts) =>
+      refuseDocumentDeny(vault, lane, platformDirsEnv, policy, subject, {
+        ...opts,
+        warn: permissionWarningSinkFor(vault, defaultConfigPath()),
+      }),
+    resolveAgentName: () => resolveAgentName(),
+    platformDirsEnv: () => processDirsEnv(),
+  };
+}
 
 /**
  * The schema command: the settings read and the shared settings write it
@@ -65,6 +72,7 @@ export async function cmdBrainSchema(argv: string[]): Promise<number> {
   const policy = openPolicy({ vault: null, configPath: defaultConfigPath() });
   try {
     const settings = await policy.settings();
+    const rulePolicy = await policy.rulePolicy();
     return await runBrainSchema(
       argv,
       {
@@ -72,7 +80,7 @@ export async function cmdBrainSchema(argv: string[]): Promise<number> {
         loadBrainConfig: settings.loadBrainConfig,
       },
       {
-        ...SCHEMA_MUTATION_HOST,
+        ...schemaMutationHost(rulePolicy),
         writeSharedSettingEntries: settings.writeSharedSettingEntries,
       },
     );

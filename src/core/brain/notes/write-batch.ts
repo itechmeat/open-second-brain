@@ -62,7 +62,11 @@ import { appendBrainNote, type AppendBrainNoteInput } from "./note.ts";
 import { ORIGIN_CHANNEL, ORIGIN_CHANNEL_FIELD, originChannelStamp } from "../../origin-channel.ts";
 import { CONTENT_CLASS_FIELD } from "../../origin-channel.ts";
 import { preferencePath, validateSlug } from "../paths.ts";
-import { refuseDocumentDeny, type WriteSubject } from "../../rules/write-disposition.ts";
+import {
+  refuseDocumentDeny,
+  type WriteDispositionPolicy,
+  type WriteSubject,
+} from "../../rules/write-disposition.ts";
 import { REVIEW_LANE } from "../policy/write-gate.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { VaultUnexaminableError } from "../../vault-unexaminable.ts";
@@ -415,6 +419,8 @@ interface PlannedOperation {
 
 /** Facts the kernel needs that are not part of any single operation. */
 export interface ApplyWriteBatchOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: WriteDispositionPolicy;
   /** Platform directories of the host, for the create, signal and review reads. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
@@ -839,6 +845,7 @@ function projectCreateNote(
             ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
             ...(opts.subject !== undefined ? { subject: opts.subject } : {}),
             platformDirsEnv: opts.platformDirsEnv,
+            policy: opts.policy,
             storePrivate: privacy,
             warn: opts.warn,
           },
@@ -999,7 +1006,7 @@ function projectUpdateNote(
   // denies cannot rewrite it either - mutation is not a door around the
   // rule that refused the create. An ask and an allow change nothing
   // here: no row, no stage, the update proceeds exactly as before.
-  refuseDocumentDeny(vault, REVIEW_LANE.notes, opts.platformDirsEnv, opts.subject, {
+  refuseDocumentDeny(vault, REVIEW_LANE.notes, opts.platformDirsEnv, opts.policy, opts.subject, {
     target: target.relPath,
     // The no-subject fallback answers for the principal THIS config
     // declares - the same one the owner gate below resolves against.
@@ -1171,7 +1178,7 @@ function projectAppendNote(
   // The same deny-only consult the update runs (write-side trust): an
   // append mutates an admitted note, so the document's deny refuses it,
   // while an ask and an allow leave the append exactly as it was.
-  refuseDocumentDeny(vault, REVIEW_LANE.notes, opts.platformDirsEnv, opts.subject, {
+  refuseDocumentDeny(vault, REVIEW_LANE.notes, opts.platformDirsEnv, opts.policy, opts.subject, {
     target: target.relPath,
     // The no-subject fallback answers for the principal THIS config
     // declares, like the update's consult above.

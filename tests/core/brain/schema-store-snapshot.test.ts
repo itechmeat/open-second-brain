@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * attest. A record under a schema list key that holds no list is rejected
  * by the fold, so it can never hide the stored list.
  */
+import { refuseDocumentDenyWithTestPolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -48,7 +49,7 @@ import { writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts"
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
-  refuseDocumentDeny,
+  refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
   resolveAgentName: () => resolveAgentName(),
   platformDirsEnv: () => processDirsEnv(),
   writeSharedSettingEntries,

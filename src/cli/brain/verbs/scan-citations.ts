@@ -1,9 +1,18 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { scanCitations } from "../../../core/brain/temporal/citations.ts";
-import { brainVerbContext, fail, info, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
+import {
+  brainVerbContext,
+  fail,
+  info,
+  ok,
+  okJson,
+  parse,
+  resolveBrainAgent,
+  openRulePolicy,
+} from "../helpers.ts";
 
-export function cmdBrainScanCitations(argv: string[]): number {
+export async function cmdBrainScanCitations(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
     vault: { type: "string" },
     "dry-run": { type: "boolean" },
@@ -19,6 +28,7 @@ export function cmdBrainScanCitations(argv: string[]): number {
   let result;
   try {
     result = scanCitations(vault, {
+      policy: await openRulePolicy(),
       configPath: defaultConfigPath(),
       platformDirsEnv: processDirsEnv(),
       agent,

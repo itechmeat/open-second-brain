@@ -16,6 +16,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * name rather than truncated into a collision.
  */
 
+import { testRulePolicy, refuseDocumentDenyWithTestPolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -161,7 +162,7 @@ describe("encodePendingTargetPath / decodePendingTargetPath", () => {
 describe("resolveWriteDisposition (write-approval keys)", () => {
   test("every lane publishes when no key is set", () => {
     for (const lane of ["signals", "notes", "ingest"] as const) {
-      const d = resolveWriteDisposition(vault, lane, processDirsEnv());
+      const d = resolveWriteDisposition(vault, lane, processDirsEnv(), testRulePolicy);
       expect(d.verdict).toBe("publish");
       expect(d.source).toBe("write_approval.enabled");
     }
@@ -173,7 +174,7 @@ describe("resolveWriteDisposition (write-approval keys)", () => {
       configPath,
       `vault: ${vault}\nagent_name: test-agent\nwrite_approval.notes: true\n`,
     );
-    const d = resolveWriteDisposition(vault, "notes", processDirsEnv());
+    const d = resolveWriteDisposition(vault, "notes", processDirsEnv(), testRulePolicy);
     expect(d.verdict).toBe("stage");
     expect(d.source).toBe("write_approval.notes");
   });
@@ -181,7 +182,7 @@ describe("resolveWriteDisposition (write-approval keys)", () => {
   test("the master key stages every lane and names the link that decided", () => {
     setEnv("OPEN_SECOND_BRAIN_WRITE_APPROVAL_ENABLED", "true");
     for (const lane of ["signals", "notes", "ingest"] as const) {
-      const d = resolveWriteDisposition(vault, lane, processDirsEnv());
+      const d = resolveWriteDisposition(vault, lane, processDirsEnv(), testRulePolicy);
       expect(d.verdict).toBe("stage");
       expect(d.source).toBe("OPEN_SECOND_BRAIN_WRITE_APPROVAL_ENABLED");
     }
@@ -189,7 +190,7 @@ describe("resolveWriteDisposition (write-approval keys)", () => {
 
   test("an env-decided lane names its env twin as source", () => {
     enableIngest();
-    const d = resolveWriteDisposition(vault, "ingest", processDirsEnv());
+    const d = resolveWriteDisposition(vault, "ingest", processDirsEnv(), testRulePolicy);
     expect(d.verdict).toBe("stage");
     expect(d.source).toBe("OPEN_SECOND_BRAIN_WRITE_APPROVAL_INGEST_ENABLED");
   });
@@ -277,6 +278,7 @@ describe("listPendingLane", () => {
         slug: "fact-url",
       },
       processDirsEnv(),
+      testRulePolicy,
     );
     stageForReview(vault, "notes", "Notes/Zed.md", () => "zed bytes");
     stageForReview(vault, "ingest", "Brain/sources/src-a-bcdef1234567.md", () => "summary");
@@ -421,6 +423,7 @@ describe("applyPendingLane", () => {
         slug: "compat",
       },
       processDirsEnv(),
+      testRulePolicy,
     );
     const applied = applyPendingLane(vault, staged.id, SNAPSHOT_GATE);
     expect(applied.path.startsWith(brainDirs(vault).inbox)).toBe(true);
@@ -520,6 +523,7 @@ describe("rejectPendingLane", () => {
         slug: "reject-compat",
       },
       processDirsEnv(),
+      testRulePolicy,
     );
     const rejected = rejectPendingLane(vault, staged.id, "nope", SNAPSHOT_GATE);
     const [meta] = parseFrontmatter(rejected.path);
@@ -574,7 +578,9 @@ describe("resolveWriteDisposition under a permissions document", () => {
     const subject = { agent: "claude", via: "config" as const };
     let refused: WriteRefusedError | undefined;
     try {
-      resolveWriteDisposition(vault, "notes", processDirsEnv(), subject, { target: "Notes/X.md" });
+      resolveWriteDisposition(vault, "notes", processDirsEnv(), testRulePolicy, subject, {
+        target: "Notes/X.md",
+      });
     } catch (err) {
       refused = err instanceof WriteRefusedError ? err : undefined;
     }
@@ -599,7 +605,7 @@ describe("resolveWriteDisposition under a permissions document", () => {
 
   test("an ask default stages and records exactly one row naming the rule", () => {
     writeDoc("version: 1\ndefault_action: ask\n");
-    const disposition = resolveWriteDisposition(vault, "notes", processDirsEnv(), {
+    const disposition = resolveWriteDisposition(vault, "notes", processDirsEnv(), testRulePolicy, {
       agent: "claude",
       via: "config",
     });
@@ -613,16 +619,30 @@ describe("resolveWriteDisposition under a permissions document", () => {
   test("an allow publishes with no row unless the document records allows", () => {
     writeDoc("version: 1\ndefault_action: allow\n");
     const subject = { agent: "claude", via: "config" as const };
-    const quiet = resolveWriteDisposition(vault, "notes", processDirsEnv(), subject, {
-      target: "Notes/Quiet.md",
-    });
+    const quiet = resolveWriteDisposition(
+      vault,
+      "notes",
+      processDirsEnv(),
+      testRulePolicy,
+      subject,
+      {
+        target: "Notes/Quiet.md",
+      },
+    );
     expect(quiet.verdict).toBe("publish");
     expect(quiet.source).toBe("default");
     expect(queryDecisionLedger(vault)).toHaveLength(0);
     writeDoc("version: 1\ndefault_action: allow\nledger:\n  record_allows: true\n");
-    const loud = resolveWriteDisposition(vault, "notes", processDirsEnv(), subject, {
-      target: "Notes/Loud.md",
-    });
+    const loud = resolveWriteDisposition(
+      vault,
+      "notes",
+      processDirsEnv(),
+      testRulePolicy,
+      subject,
+      {
+        target: "Notes/Loud.md",
+      },
+    );
     expect(loud.verdict).toBe("publish");
     const rows = queryDecisionLedger(vault);
     expect(rows).toHaveLength(1);
@@ -649,15 +669,22 @@ describe("resolveWriteDisposition under a permissions document", () => {
       ].join("\n") + "\n",
     );
     const subject = { agent: "claude", via: "config" as const };
-    const admitted = resolveWriteDisposition(vault, "notes", processDirsEnv(), subject, {
-      target: "Notes/Zed.md",
-    });
+    const admitted = resolveWriteDisposition(
+      vault,
+      "notes",
+      processDirsEnv(),
+      testRulePolicy,
+      subject,
+      {
+        target: "Notes/Zed.md",
+      },
+    );
     expect(admitted.verdict).toBe("publish");
     expect(admitted.source).toBe("entry:admit-zed");
     // A different target stays under the default and refuses.
     let refused: WriteRefusedError | undefined;
     try {
-      resolveWriteDisposition(vault, "notes", processDirsEnv(), subject, {
+      resolveWriteDisposition(vault, "notes", processDirsEnv(), testRulePolicy, subject, {
         target: "Notes/Other.md",
       });
     } catch (err) {
@@ -687,7 +714,7 @@ describe("resolveWriteDisposition under a permissions document", () => {
         "    role: reviewers",
       ].join("\n") + "\n",
     );
-    const disposition = resolveWriteDisposition(vault, "notes", processDirsEnv(), {
+    const disposition = resolveWriteDisposition(vault, "notes", processDirsEnv(), testRulePolicy, {
       agent: "claude",
       via: "config",
     });
@@ -703,13 +730,15 @@ describe("resolveWriteDisposition under a permissions document", () => {
     enableNotes();
     writeDoc("version: 1\ndefault_action: allow\n");
     expect(
-      resolveWriteDisposition(vault, "notes", processDirsEnv(), { agent: "claude", via: "config" })
-        .verdict,
+      resolveWriteDisposition(vault, "notes", processDirsEnv(), testRulePolicy, {
+        agent: "claude",
+        via: "config",
+      }).verdict,
     ).toBe("publish");
     // Lane key on, document ask: still stage, but the deciding source is
     // the document's rule, never the lane key.
     writeDoc("version: 1\ndefault_action: ask\n");
-    const staged = resolveWriteDisposition(vault, "notes", processDirsEnv(), {
+    const staged = resolveWriteDisposition(vault, "notes", processDirsEnv(), testRulePolicy, {
       agent: "claude",
       via: "config",
     });
@@ -720,14 +749,17 @@ describe("resolveWriteDisposition under a permissions document", () => {
   test("an unreadable document fails closed instead of publishing", () => {
     writeDoc("version: 2\ndefault_action: allow\n");
     expect(() =>
-      resolveWriteDisposition(vault, "notes", processDirsEnv(), { agent: "claude", via: "config" }),
+      resolveWriteDisposition(vault, "notes", processDirsEnv(), testRulePolicy, {
+        agent: "claude",
+        via: "config",
+      }),
     ).toThrow(PermissionsDocumentError);
     expect(queryDecisionLedger(vault)).toHaveLength(0);
   });
 
   test("an absent document keeps the Task 9 arm and writes no rows", () => {
     enableNotes();
-    const disposition = resolveWriteDisposition(vault, "notes", processDirsEnv(), {
+    const disposition = resolveWriteDisposition(vault, "notes", processDirsEnv(), testRulePolicy, {
       agent: "claude",
       via: "config",
     });
@@ -774,7 +806,7 @@ describe("the no-subject fallback resolves the caller's configPath", () => {
     );
     let refused: WriteRefusedError | undefined;
     try {
-      refuseDocumentDeny(vault, "notes", processDirsEnv(), undefined, {
+      refuseDocumentDeny(vault, "notes", processDirsEnv(), testRulePolicy, undefined, {
         target: "Notes/X.md",
         configPath: altConfig,
       });
@@ -795,7 +827,7 @@ describe("the no-subject fallback resolves the caller's configPath", () => {
     writeDoc("version: 1\ndefault_action: deny\n");
     let refused: WriteRefusedError | undefined;
     try {
-      resolveWriteDisposition(vault, "notes", processDirsEnv(), undefined, {
+      resolveWriteDisposition(vault, "notes", processDirsEnv(), testRulePolicy, undefined, {
         target: "Notes/Y.md",
         configPath: altConfig,
       });
@@ -825,6 +857,7 @@ describe("the no-subject fallback resolves the caller's configPath", () => {
     let refused: WriteRefusedError | undefined;
     try {
       applyWriteBatch(vault, [{ kind: "update_note", path: "Notes/Any.md", body: "rewritten" }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: altConfig,
       });
@@ -849,6 +882,7 @@ describe("createNote under a permissions document", () => {
     writeFileSync(DOC_PATH(), "version: 1\ndefault_action: deny\n", "utf8");
     expect(() =>
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Notes/Denied.md",
         content: "x",
@@ -866,6 +900,7 @@ describe("createNote under a permissions document", () => {
   test("an ask default stages the create and records exactly one row", () => {
     writeFileSync(DOC_PATH(), "version: 1\ndefault_action: ask\n", "utf8");
     const res = createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Ask First.md",
       content: "reviewed bytes",
@@ -916,7 +951,7 @@ describe("disposition ledger rows that cannot land", () => {
     }) as typeof process.stderr.write;
     let disposition: ReturnType<typeof resolveWriteDisposition>;
     try {
-      disposition = resolveWriteDisposition(vault, "notes", processDirsEnv(), {
+      disposition = resolveWriteDisposition(vault, "notes", processDirsEnv(), testRulePolicy, {
         agent: "claude",
         via: "config",
       });

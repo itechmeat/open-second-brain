@@ -33,10 +33,10 @@ import type { PlatformDirsEnv } from "../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import type { SchemaPack } from "./schema-pack.ts";
 
-import { readLabels } from "../decision-model/index.ts";
 import { resolveNotePathIn } from "../paths/index.ts";
+import { readLabels } from "../text/index.ts";
 
-export { readLabels } from "../decision-model/index.ts";
+export { readLabels } from "../text/index.ts";
 
 export const LABEL_ENTITY_CATEGORY = "label";
 

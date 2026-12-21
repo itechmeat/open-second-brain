@@ -11,6 +11,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * change disguised as a fix.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -93,7 +94,11 @@ function makePref(slug: string, owner?: string): void {
       confidence_value: 0.8,
       ...(owner !== undefined ? { owner } : {}),
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -102,6 +107,7 @@ function renderAll(agentScope?: string): Record<string, string> {
   // The DELIVERY surface for active.md is the render, never the write:
   // `regenerateActive` writes one shared file for the whole vault.
   const active = renderActive(vault, {
+    policy: testRulePolicy,
     now: NOW,
     ...scopeArg(agentScope),
     configPath: defaultConfigPath(),
@@ -126,12 +132,13 @@ function renderAll(agentScope?: string): Record<string, string> {
     ).text,
     morningBrief: buildMorningBrief(
       vault,
-      { now: NOW, topK: 10, ...scopeArg(agentScope) },
+      { policy: testRulePolicy, now: NOW, topK: 10, ...scopeArg(agentScope) },
       defaultConfigPath(),
     ).text,
     digest: renderDigest(
       vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         now: NOW,
         until: NOW,
@@ -242,20 +249,28 @@ test("gate warn reports the isolation without withholding anything", () => {
 
 test("resolveOwnerScopeDelivery narrows only under fail", () => {
   setGate(GATE_MODE.fail);
-  expect(resolveOwnerScopeDelivery(vault, OWNER_A, defaultConfigPath()).enforcedScope).toBe(
-    OWNER_A,
-  );
-  expect(resolveOwnerScopeDelivery(vault, undefined, defaultConfigPath()).enforcedScope).toBeNull();
+  expect(
+    resolveOwnerScopeDelivery(vault, OWNER_A, defaultConfigPath(), testRulePolicy).enforcedScope,
+  ).toBe(OWNER_A);
+  expect(
+    resolveOwnerScopeDelivery(vault, undefined, defaultConfigPath(), testRulePolicy).enforcedScope,
+  ).toBeNull();
 
   setGate(GATE_MODE.warn);
-  expect(resolveOwnerScopeDelivery(vault, OWNER_A, defaultConfigPath()).enforcedScope).toBeNull();
-  expect(resolveOwnerScopeDelivery(vault, OWNER_A, defaultConfigPath()).requestedScope).toBe(
-    OWNER_A,
-  );
+  expect(
+    resolveOwnerScopeDelivery(vault, OWNER_A, defaultConfigPath(), testRulePolicy).enforcedScope,
+  ).toBeNull();
+  expect(
+    resolveOwnerScopeDelivery(vault, OWNER_A, defaultConfigPath(), testRulePolicy).requestedScope,
+  ).toBe(OWNER_A);
 
   setGate(GATE_MODE.off);
-  expect(resolveOwnerScopeDelivery(vault, OWNER_A, defaultConfigPath()).enforcedScope).toBeNull();
-  expect(resolveOwnerScopeDelivery(vault, OWNER_A, defaultConfigPath()).requestedScope).toBeNull();
+  expect(
+    resolveOwnerScopeDelivery(vault, OWNER_A, defaultConfigPath(), testRulePolicy).enforcedScope,
+  ).toBeNull();
+  expect(
+    resolveOwnerScopeDelivery(vault, OWNER_A, defaultConfigPath(), testRulePolicy).requestedScope,
+  ).toBeNull();
 });
 
 test("the collector drops an unreadable page under an active scope", () => {
@@ -346,6 +361,7 @@ test("a retired memory keeps its owner on every delivery surface", () => {
   });
 
   const asB = renderActive(vault, {
+    policy: testRulePolicy,
     now: NOW,
     agentScope: OWNER_B,
     configPath: defaultConfigPath(),
@@ -355,13 +371,21 @@ test("a retired memory keeps its owner on every delivery surface", () => {
   expect(
     renderDigest(
       vault,
-      { storePagesIn, now: NOW, until: NOW, format: "json", agentScope: OWNER_B },
+      {
+        policy: testRulePolicy,
+        storePagesIn,
+        now: NOW,
+        until: NOW,
+        format: "json",
+        agentScope: OWNER_B,
+      },
       defaultConfigPath(),
     ).content,
   ).not.toContain("owned-by-a");
 
   // Its own owner still sees it - the memory is withheld, not destroyed.
   const asA = renderActive(vault, {
+    policy: testRulePolicy,
     now: NOW,
     agentScope: OWNER_A,
     configPath: defaultConfigPath(),
@@ -379,6 +403,7 @@ test("with the gate off a retired memory reaches every caller as before", () => 
   });
 
   const asB = renderActive(vault, {
+    policy: testRulePolicy,
     now: NOW,
     agentScope: OWNER_B,
     configPath: defaultConfigPath(),

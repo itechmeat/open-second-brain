@@ -35,6 +35,7 @@ import { isoSecond } from "../../core/brain/time.ts";
 import type { UpgradePlan } from "../../core/maintenance/upgrade.ts";
 import { noVaultRoot } from "../../core/runtime/platform-dirs.ts";
 import { servedVault, configuredVaultMissing } from "../../core/store/store-only.ts";
+import type { RulePolicyPort } from "../../core/brain/policy/index.ts";
 
 import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";
 import {
@@ -260,4 +261,20 @@ export function localTimeFields(configPath: string | null): Record<string, strin
   const tz = resolveTimezone(configPath ?? undefined);
   if (tz === null) return {};
   return { timezone: tz, local_time: formatLocalTimestamp(isoSecond(new Date()), tz) };
+}
+
+/**
+ * The policy operations a brain verb hands to a later module: the door and
+ * its handle groups load at the demand point, never at the load of this
+ * facade.
+ *
+ * The handle is not closed, on purpose: the members of the port are
+ * guarded by it and would refuse every call after a close, and they take
+ * their vault and configuration path as arguments, so they never fill
+ * the handle's run memo, the one thing a close releases.
+ */
+export async function openRulePolicy(): Promise<RulePolicyPort> {
+  const { openPolicy } = await import("../../core/brain/policy/index.ts");
+  const handle = openPolicy({ vault: null, configPath: "unused" });
+  return handle.rulePolicy();
 }

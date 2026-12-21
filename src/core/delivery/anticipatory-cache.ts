@@ -38,7 +38,7 @@ import {
   searchSessionRecall,
   type SessionRecallHit,
 } from "../upkeep/hygiene/session-recall-search.ts";
-import { loadBrainConfig } from "../brain/policy/config-exports.ts";
+import { loadBrainConfig, loadIntegrityConfigSafe } from "../brain/policy/config-exports.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
@@ -266,7 +266,9 @@ export function anticipatoryCachePath(
   rootSessionId: string,
   agentScope?: string | null,
 ): string {
-  const scope = resolveOwnerScopeDelivery(vault, agentScope ?? undefined, configPath).enforcedScope;
+  const scope = resolveOwnerScopeDelivery(vault, agentScope ?? undefined, configPath, {
+    loadIntegrityConfigSafe,
+  }).enforcedScope;
   const key = safeCacheKey(scope === null ? rootSessionId : `${rootSessionId}\u0000${scope}`);
   return machineStatePath(vault, BRAIN_ANTICIPATORY_REL, `${key}.json`);
 }

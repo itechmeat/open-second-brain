@@ -98,6 +98,8 @@ const DAY_MS = 24 * 3600 * 1000;
 const DEFAULT_DREAM_AGENT = "dream";
 
 export interface DreamApplyInput {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   readonly vault: string | null;
@@ -277,6 +279,7 @@ function writePreferences(
       {
         overwrite: false,
         authority: DREAM_AUTHORITY,
+        policy: input.policy,
         platformDirsEnv: input.platformDirsEnv,
         configPath: input.configPath,
         warn: input.warn,
@@ -325,6 +328,7 @@ function writePreferences(
       {
         overwrite: false,
         authority: DREAM_AUTHORITY,
+        policy: input.policy,
         platformDirsEnv: input.platformDirsEnv,
         configPath: input.configPath,
         warn: input.warn,
@@ -393,6 +397,7 @@ function writePreferences(
       {
         overwrite: true,
         authority: DREAM_AUTHORITY,
+        policy: input.policy,
         platformDirsEnv: input.platformDirsEnv,
         configPath: input.configPath,
         warn: input.warn,

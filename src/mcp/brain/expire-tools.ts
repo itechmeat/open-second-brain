@@ -7,15 +7,9 @@ import { defaultConfigPath } from "../../core/config.ts";
  * FEEDBACK_TOOLS surface.
  */
 
-import {
-  ExpirationTargetNotFoundError,
-  ExpirationValueError,
-  InvalidExpirationTargetError,
-  setExpiration,
-} from "../../core/rules/expiration-set.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
-import { type ServerContext } from "../tool-contract.ts";
+import { type ServerContext, openRulePolicy } from "../tool-contract.ts";
 import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
 import { codeForError } from "../tool-error-codes.ts";
 import { coerceStr } from "../coerce.ts";
@@ -39,6 +33,7 @@ export async function toolBrainExpire(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const rules = await import("../../core/rules/index.ts");
   const id = coerceStr(args, "id", true)!;
   const expires = coerceStr(args, "expires", true)!;
   const agent = coerceStr(args, "agent", false);
@@ -56,7 +51,8 @@ export async function toolBrainExpire(
   // anything is written.
   const readable = readableAtContextReachOrUndefined(ctx);
   try {
-    const res = setExpiration(ctx.vault, id, expires, {
+    const res = rules.setExpiration(ctx.vault, id, expires, {
+      policy: await openRulePolicy(),
       configPath: ctx.configPath ?? defaultConfigPath(),
       ...(effectiveAgent ? { agent: effectiveAgent } : {}),
       ...(readable !== undefined ? { readable } : {}),
@@ -75,9 +71,9 @@ export async function toolBrainExpire(
     // path. They keep their own class name as the reported code, read
     // from the boundary registry's classification rather than `err.name`.
     if (
-      err instanceof ExpirationValueError ||
-      err instanceof ExpirationTargetNotFoundError ||
-      err instanceof InvalidExpirationTargetError
+      err instanceof rules.ExpirationValueError ||
+      err instanceof rules.ExpirationTargetNotFoundError ||
+      err instanceof rules.InvalidExpirationTargetError
     ) {
       throw new MCPError(INVALID_PARAMS, `${EXPIRE_TOOL}: ${err.message}`, {
         code: codeForError(err),

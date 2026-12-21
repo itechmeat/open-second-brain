@@ -441,6 +441,8 @@ export interface LiveServerHandle {
  * lookups.
  */
 export interface LiveServerOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("./policy/index.ts").RulePolicyPort;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
@@ -480,6 +482,7 @@ export function buildLiveServer(
 ): LiveServerHandle {
   const configPath = options.configPath;
   const snapshotOptions = {
+    policy: options.policy,
     doctorPass: options.doctorPass,
     protectToOwner: options.protectToOwner,
     platformDirsEnv: options.platformDirsEnv,

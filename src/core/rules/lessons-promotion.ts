@@ -47,12 +47,12 @@
 
 import { existsSync, readFileSync } from "node:fs";
 
-import { discoverConfigAt } from "../paths/index.ts";
+import { discoverConfigAt, isoSecondAt } from "../paths/index.ts";
 import { LESSONS_PROMOTION_SCOPES_ENV_KEY } from "../paths/index.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { RULES_BLOCK_ID, RULES_BLOCK_MARKERS, type RulesBlockId } from "./trust/rules-block-id.ts";
 import { computeContentHash } from "../integrity/index.ts";
-import { listDeadEnds } from "../claims/dead-ends.ts";
+
 import { LESSON_TIER, computeLessons, type LessonEntry, type LessonTier } from "./lessons.ts";
 import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
 import { brainDirs } from "../brain/paths.ts";
@@ -63,12 +63,9 @@ import {
   LESSONS_HALF_LIFE_DAYS_DEFAULT,
   LESSONS_LIMIT_DEFAULT,
   LESSONS_PROMOTION_SCOPES_CONFIG_KEY,
-  resolveLessonsPromotionScopes,
-  type LessonsPromotionScopesResolution,
-} from "../brain/policy/blocks/lessons.ts";
-import { loadBrainConfig } from "../brain/policy/config-exports.ts";
+} from "../paths/index.ts";
+import type { LessonsPromotionScopesResolution, RulePolicyPort } from "../brain/policy/index.ts";
 import { acquireLockSyncWithRetry, ingestLockRemedy } from "../brain/sync-lockfile.ts";
-import { isoSecond } from "../brain/time.ts";
 import {
   BRAIN_PREFERENCE_STATUS,
   type BrainConfidence,
@@ -76,14 +73,15 @@ import {
 } from "../brain/types.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { machineStatePath } from "../state/machine-state.ts";
+import { listDeadEnds } from "../claims/index.ts";
+
+/** The policy operations lesson promotion reads from its caller. */
+export type LessonsPromotionPolicy = Pick<
+  RulePolicyPort,
+  "loadBrainConfig" | "resolveLessonsPromotionScopes"
+>;
 
 export { LESSONS_PROMOTION_SCOPES_CONFIG_KEY };
-export {
-  LESSONS_PROMOTION_SCOPES_ORIGIN,
-  resolveLessonsPromotionScopes,
-  type LessonsPromotionScopesOrigin,
-  type LessonsPromotionScopesResolution,
-} from "../brain/policy/blocks/lessons.ts";
 
 // ----- Promotion scope resolution (malformed values refuse by name) ---------
 
@@ -126,6 +124,7 @@ function isBracketShapedListValue(raw: string): boolean {
 export function resolvePromotionScopesStrict(
   configPath: string,
   envRecord: Readonly<Record<string, string | undefined>>,
+  policy: LessonsPromotionPolicy,
 ): LessonsPromotionScopesResolution {
   const remedy =
     'set a comma-separated list (for example "backend, testing") or remove the key; ' +
@@ -148,7 +147,7 @@ export function resolvePromotionScopesStrict(
       raw,
     );
   }
-  return resolveLessonsPromotionScopes(configPath, envRecord);
+  return policy.resolveLessonsPromotionScopes(configPath, envRecord);
 }
 
 // ----- Promotion qualification ----------------------------------------------
@@ -498,9 +497,13 @@ export function renderLessonsBlockBody(
  * A config that cannot be read resolves the shared default - config
  * errors are doctor's surface, and this is a bound, not a veto.
  */
-export function lessonsBlockLimit(vault: string, configPath: string): number {
+export function lessonsBlockLimit(
+  vault: string,
+  configPath: string,
+  policy: LessonsPromotionPolicy,
+): number {
   try {
-    const cfg = loadBrainConfig(vault, configPath);
+    const cfg = policy.loadBrainConfig(vault, configPath);
     return cfg.lessons?.limit ?? LESSONS_LIMIT_DEFAULT;
   } catch {
     return LESSONS_LIMIT_DEFAULT;
@@ -719,7 +722,11 @@ export function markLessonPromoted(vault: string, prefId: string, promotedAt: Da
       );
     }
     const next = serializeLedger(
-      rows.map((r) => (r.prefId === prefId ? { ...r, lastPromotedAt: isoSecond(promotedAt) } : r)),
+      rows.map((r) =>
+        r.prefId === prefId
+          ? { ...r, lastPromotedAt: isoSecondAt({ nowMs: promotedAt.getTime() }) }
+          : r,
+      ),
     );
     if (existsSync(path) && readFileSync(path, "utf8") === next) return;
     atomicWriteFileSync(path, next);
@@ -774,6 +781,8 @@ export interface LessonsPromotionInputs {
 }
 
 export interface GatherLessonsPromotionInputsOptions {
+  /** The policy operations the module takes from its caller. */
+  readonly policy: LessonsPromotionPolicy;
   /** Wall clock for the recency decay. Defaults to `new Date()`. */
   readonly now?: Date;
   /**
@@ -807,7 +816,7 @@ export function gatherLessonsPromotionInputs(
   let corroborationMin = LESSONS_CORROBORATION_MIN_DEFAULT;
   let limit = LESSONS_LIMIT_DEFAULT;
   try {
-    const cfg = loadBrainConfig(vault, configPath);
+    const cfg = opts.policy.loadBrainConfig(vault, configPath);
     if (cfg.lessons) {
       halfLifeDays = cfg.lessons.half_life_days ?? halfLifeDays;
       corroborationMin = cfg.lessons.corroboration_min ?? corroborationMin;
@@ -827,7 +836,7 @@ export function gatherLessonsPromotionInputs(
   // by name here (see resolvePromotionScopesStrict) rather than reading
   // as an unset key. Callers surface the refusal; the doctor's per-file
   // catches fold it into their named warnings.
-  const scopes = resolvePromotionScopesStrict(opts.configPath, opts.env);
+  const scopes = resolvePromotionScopesStrict(opts.configPath, opts.env, opts.policy);
   return { preferences, lessons, scopes };
 }
 
@@ -873,6 +882,8 @@ export interface LessonsBlockPlan {
 }
 
 export interface PlanLessonsBlockOptions {
+  /** The policy operations the module takes from its caller. */
+  readonly policy: LessonsPromotionPolicy;
   /** The o2b config file scopes resolve against, and its environment record. Required. */
   readonly configPath: string;
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -897,6 +908,7 @@ export function planLessonsBlock(
     vault,
     {
       ...(opts.now !== undefined ? { now: opts.now } : {}),
+      policy: opts.policy,
       configPath: opts.configPath,
       env: opts.env,
     },
@@ -920,7 +932,9 @@ export function planLessonsBlock(
   const render =
     qualified.length === 0
       ? null
-      : renderLessonsBlockWithDrops(qualified, { limit: lessonsBlockLimit(vault, configPath) });
+      : renderLessonsBlockWithDrops(qualified, {
+          limit: lessonsBlockLimit(vault, configPath, opts.policy),
+        });
   return {
     file,
     body: render === null ? null : render.body,

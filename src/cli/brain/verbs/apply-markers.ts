@@ -27,7 +27,15 @@ import {
   resolveNoteRoots,
   walkMarkdownFiles,
 } from "../../../core/brain/notes/note-walk.ts";
-import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
+import {
+  brainVerbContext,
+  fail,
+  ok,
+  okJson,
+  openRulePolicy,
+  parse,
+  resolveBrainAgent,
+} from "../helpers.ts";
 
 /** 1 MiB read cap, matching `scanInline`'s size limit for note walks. */
 const MAX_FILE_SIZE_BYTES = 1024 * 1024;
@@ -78,6 +86,7 @@ export async function cmdBrainApplyMarkers(argv: string[]): Promise<number> {
   const agent = resolveBrainAgent(flags, config);
   const apply = flags["apply"] === true;
   const asJson = flags["json"] === true;
+  const policy = await openRulePolicy();
 
   let report;
   try {
@@ -87,7 +96,7 @@ export async function cmdBrainApplyMarkers(argv: string[]): Promise<number> {
     // / walk failure exits through the same operational-error path as an
     // engine failure, instead of escaping the verb's clean handling.
     const explicitPaths = (flags["path"] as string[] | undefined) ?? [];
-    const roots = resolveNoteRoots(vault, config, processDirsEnv(), explicitPaths);
+    const roots = resolveNoteRoots(vault, config, processDirsEnv(), policy, explicitPaths);
     const rules = buildNoteWalkRules(vault, config);
     const files: string[] = [];
     for (const file of walkMarkdownFiles(vault, roots, rules, {
@@ -97,6 +106,7 @@ export async function cmdBrainApplyMarkers(argv: string[]): Promise<number> {
     }
     // The attribute write takes an absolute vault root (the claims door).
     report = await applyMarkerWritebacks(absoluteVaultRoot(vault), {
+      policy,
       configPath: config,
       files,
       apply,

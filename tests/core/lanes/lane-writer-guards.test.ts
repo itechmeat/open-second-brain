@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * guard, and a writer whose records belong together writes them as one
  * operation in one partition.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -140,6 +141,7 @@ describe("a staged signal's reject on a store-only machine", () => {
         slug: "reject-me",
       },
       processDirsEnv(),
+      testRulePolicy,
     );
     holdMigrationGate(vault, "leftover");
     rejectPending(vault, staged.id, "not a rule", SNAPSHOT_GATE);
@@ -295,9 +297,18 @@ describe("the profile page on a store-only machine", () => {
         status: "confirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        authority: "agent",
+        configPath: defaultConfigPath(),
+      },
     );
-    const result = writeProfileDoc(vault, { now: NOW }, defaultConfigPath());
+    const result = writeProfileDoc(
+      vault,
+      { policy: testRulePolicy, now: NOW },
+      defaultConfigPath(),
+    );
     expect(result.path).toBe(PROFILE_STORE_NAME);
     expect(result.markerPath).toBeNull();
     const profile = (partition: "shared" | "private") =>

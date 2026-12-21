@@ -1,3 +1,4 @@
+import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The context receipt tools of the pack family (task 3.19):
@@ -441,7 +442,12 @@ export async function toolBrainEventTrace(
       ...(keepPrivate === true ? { keepPrivate: true } : {}),
       // The event body is echoed verbatim and log payloads carry
       // artifact paths (a-label-is-not-a-boundary, U3).
-      ownerScope: gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()).scope,
+      ownerScope: gatedOwnerScopeView(
+        ctx.vault,
+        ctx.agentName,
+        defaultConfigPath(),
+        OWNER_SCOPE_DELIVERY_POLICY,
+      ).scope,
       // A note-write body carries the page's whole-file digest and byte
       // size, so an event naming a page the caller may not read at its
       // reach is dropped exactly as an event about an absent page is.

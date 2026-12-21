@@ -28,7 +28,10 @@ interface Forwarded {
 
 /** The inventory of the design section "Door", widened by the three types its consumers need. */
 const INVENTORY: Readonly<Record<string, Forwarded>> = {
-  "./open.ts": { values: ["openPolicy"], types: ["PolicyContext", "PolicyHandle"] },
+  "./open.ts": {
+    values: ["openPolicy"],
+    types: ["PolicyContext", "PolicyHandle", "RulePolicyPort"],
+  },
   "./safeguard.ts": {
     values: [
       "OPERATION",
@@ -60,13 +63,14 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./signals/consent.ts": { values: [], types: ["LaneConsentVerdict"] },
   "./vault-scope/defaults.ts": { values: [], types: ["VaultPathRule", "VaultScopeRules"] },
   "./write-gate.ts": { values: [], types: ["ReviewLane"] },
-  "./permissions/resolve.ts": { values: [], types: ["PermissionSubject"] },
+  "./permissions/resolve.ts": { values: [], types: ["PermissionDecision", "PermissionSubject"] },
   "./signals/naming.ts": { values: [], types: ["DoctorIssueNaming"] },
   "./embedding-sunset.ts": { values: [], types: ["EmbeddingSunsetDeclaration"] },
+  "./blocks/lessons.ts": { values: [], types: ["LessonsPromotionScopesResolution"] },
 };
 
 const VALUE_COUNT = 9;
-const TYPE_COUNT = 20;
+const TYPE_COUNT = 23;
 
 /** A name an inner file of the module exports and the door keeps out. */
 const PRIVATE_NAME = "loadPermissionsDocument";
@@ -85,6 +89,13 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "listBrainSettings",
     "loadBrainConfig",
     "loadBrainConfigDetailed",
+    "loadBrainConfigDetailedAt",
+    "loadIntegrityConfigSafe",
+    "loadIntegrityConfigForWrite",
+    "getBrainSettingAt",
+    "carryOverBrainSetting",
+    "resolveLessonsPromotionScopes",
+    "resolveWriteApprovalLane",
     "loadGuardrailsConfigSafe",
     "parseSettingValue",
     "resolveSettingName",
@@ -92,8 +103,13 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "unsetBrainSetting",
     "writeSharedSettingEntries",
   ],
-  permissions: ["PermissionsDocumentError", "loadPermissionsDocumentFor", "resolvePermission"],
-  ledger: ["appendDecisionLedger", "queryDecisionLedger"],
+  permissions: [
+    "PermissionsDocumentError",
+    "loadPermissionsDocumentFor",
+    "loadPermissionsDocumentForAt",
+    "resolvePermission",
+  ],
+  ledger: ["appendDecisionLedger", "appendDecisionLedgerAt", "queryDecisionLedger"],
   freeze: ["assertVaultNotFrozen", "freezeVault", "readFreezeMarker", "unfreezeVault"],
   protection: [
     "BrainProtectError",
@@ -273,6 +289,7 @@ describe("the door of core/brain/policy", () => {
         "protection",
         "scope",
         "binding",
+        "rulePolicy",
         "close",
       ]),
     );

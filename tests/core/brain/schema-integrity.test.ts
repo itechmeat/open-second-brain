@@ -1,3 +1,4 @@
+import { refuseDocumentDenyWithTestPolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -33,7 +34,7 @@ import { writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts"
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
-  refuseDocumentDeny,
+  refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
   resolveAgentName: () => resolveAgentName(),
   platformDirsEnv: () => processDirsEnv(),
   writeSharedSettingEntries,

@@ -124,6 +124,7 @@ export function createBrain(
   vault: string,
   configPath: string,
   snapshotGateForCall: () => DestructiveSnapshotGate,
+  policy: import("./policy/index.ts").RulePolicyPort,
 ): BrainSdk {
   return {
     vault,
@@ -133,12 +134,12 @@ export function createBrain(
       importBankBundle(
         vault,
         bundle,
-        { ...opts, warn: permissionWarningSinkFor(vault, configPath) },
+        { ...opts, policy, warn: permissionWarningSinkFor(vault, configPath) },
         configPath,
       ),
 
     exportGraph: () => exportVaultGraph(vault),
-    importGraph: (graph, opts) => importVaultGraph(vault, graph, { ...opts, configPath }),
+    importGraph: (graph, opts) => importVaultGraph(vault, graph, { ...opts, policy, configPath }),
 
     exportPreferencesJson: () => exportPreferencesJson(vault),
     exportPreferencesLlmsTxt: () => exportPreferencesLlmsTxt(vault),

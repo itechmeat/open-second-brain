@@ -231,6 +231,8 @@ export interface SourceCleanupPlan {
 }
 
 export interface DeleteBySourceOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../rules/write-disposition.ts").WriteDispositionPolicy;
   /** Platform directories of the host, for the review-disposition read. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
@@ -890,7 +892,7 @@ export function deleteBySource(
   // no permissions document this is a no-op and the cleanup proceeds
   // exactly as before.
   if (confirm) {
-    refuseDocumentDeny(vault, REVIEW_LANE.ingest, opts.platformDirsEnv, opts.subject, {
+    refuseDocumentDeny(vault, REVIEW_LANE.ingest, opts.platformDirsEnv, opts.policy, opts.subject, {
       target: canonical,
       ...(opts.now !== undefined ? { now: opts.now } : {}),
       warn: opts.warn,

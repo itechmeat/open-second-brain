@@ -2,7 +2,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { loadVaultMap } from "../../../core/brain/portability/role-tokens.ts";
 import { parseFlags } from "../../argparse.ts";
-import { resolveBrainVault } from "../../brain/helpers.ts";
+import { openRulePolicy, resolveBrainVault } from "../../brain/helpers.ts";
 import { fail, info, writeJson } from "../../output.ts";
 
 /**
@@ -23,7 +23,7 @@ export async function cmdVaultMap(argv: ReadonlyArray<string>): Promise<number> 
   }
 
   try {
-    const map = loadVaultMap(vault, processDirsEnv(), defaultConfigPath());
+    const map = loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), await openRulePolicy());
     if (flags["json"]) {
       writeJson(map);
       return 0;

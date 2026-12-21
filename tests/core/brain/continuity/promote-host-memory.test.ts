@@ -5,6 +5,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * preference pages, dry-run first, sealed with an approval digest.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -70,7 +71,14 @@ function promotionDeps() {
       explicit: string | undefined,
       configPath: string | undefined,
     ) =>
-      resolvedOwnerFor(vault, path, explicit, configPath ?? defaultConfigPath(), processDirsEnv()),
+      resolvedOwnerFor(
+        vault,
+        path,
+        explicit,
+        configPath ?? defaultConfigPath(),
+        processDirsEnv(),
+        testRulePolicy,
+      ),
     existingPreferencePageText,
     writePreferencePageText,
     takeSnapshot,
@@ -175,6 +183,7 @@ describe("promoteHostMemory", () => {
       undefined,
       defaultConfigPath(),
       processDirsEnv(),
+      testRulePolicy,
     );
 
     const res = promoteHostMemory(

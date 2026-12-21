@@ -20,6 +20,9 @@ import { join } from "node:path";
 
 import { appendClaimEvent } from "../../../../src/core/claims/truth/store.ts";
 import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
+import { ownerScopeView } from "../../../../src/core/brain/owner-scope-view.ts";
+import { everyArtifactRefView } from "../../../../src/core/brain/artifact-ref-view.ts";
+import { reachView } from "../../../../src/core/brain/reach-view.ts";
 import { claimEventsReport } from "../../../../src/core/claims/truth/claim-events-report.ts";
 
 // The counters live beside forwarding mocks installed over the three
@@ -131,7 +134,7 @@ describe("provenance hydration reads each ledger once per report", () => {
     counting = true;
     const body = claimEventsReport(
       vault,
-      undefined,
+      everyArtifactRefView(ownerScopeView(vault, null), reachView(vault, TRANSPORT_REACH.local)),
       TRANSPORT_REACH.local,
       {
         sinceMs: null,
@@ -139,7 +142,6 @@ describe("provenance hydration reads each ledger once per report", () => {
         limit: 200,
       },
       LEDGERS,
-      defaultConfigPath(),
     );
     counting = false;
     // The hydration is real - every sampled row carries its receipt -
@@ -176,7 +178,7 @@ describe("provenance hydration reads each ledger once per report", () => {
     counting = true;
     const body = claimEventsReport(
       vault,
-      undefined,
+      everyArtifactRefView(ownerScopeView(vault, null), reachView(vault, TRANSPORT_REACH.local)),
       TRANSPORT_REACH.local,
       {
         sinceMs: null,
@@ -184,7 +186,6 @@ describe("provenance hydration reads each ledger once per report", () => {
         limit: 200,
       },
       LEDGERS,
-      defaultConfigPath(),
     );
     counting = false;
     expect(body["total"]).toBe(1);

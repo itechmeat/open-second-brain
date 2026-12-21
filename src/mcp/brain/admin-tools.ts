@@ -1,4 +1,4 @@
-import { contextVault } from "../tool-contract.ts";
+import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Administration: label vocabulary, frontmatter tier guard, secret custody, and the quiet-window maintenance lane.
@@ -212,6 +212,7 @@ async function toolBrainMaintenance(
   // no banner, `force_cost` recorded on the receipt - cannot drift between
   // the two surfaces. Declared custom tasks ride after the built-ins.
   const lane = buildLaneTasks({
+    policy: await openRulePolicy(),
     env: callerEnv(),
     o2bCommand,
     boardHost: BOARD_HOST,

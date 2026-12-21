@@ -72,6 +72,8 @@ export class ScaffoldStubError extends Error {
 }
 
 export interface ScaffoldStubInput {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../policy/index.ts").RulePolicyPort;
   /** Platform directories of the host, forwarded to the note creation. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
@@ -151,11 +153,12 @@ function assertMissing(
   readable: ((rel: string) => boolean) | undefined,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
+  policy: import("../policy/index.ts").RulePolicyPort,
 ): void {
   const shown = (rel: string): boolean => readable === undefined || readable(rel);
   let resolved: string | null = null;
   try {
-    resolved = resolveNoteTitle(vault, target, platformDirsEnv, configPath);
+    resolved = resolveNoteTitle(vault, target, platformDirsEnv, configPath, policy);
   } catch (err) {
     if (err instanceof NoteTitleResolutionError) {
       if (err.code === "ambiguous") {
@@ -243,7 +246,14 @@ export function scaffoldStub(vault: string, input: ScaffoldStubInput): ScaffoldS
   if (target.length === 0) {
     throw new ScaffoldStubError("empty_target", "scaffold target must not be empty");
   }
-  assertMissing(vault, target, input.readable, input.platformDirsEnv, input.configPath);
+  assertMissing(
+    vault,
+    target,
+    input.readable,
+    input.platformDirsEnv,
+    input.configPath,
+    input.policy,
+  );
 
   const path = input.path ?? `${target}${MARKDOWN_SUFFIX}`;
   const sources = Object.freeze([...(input.sources ?? [])].toSorted());
@@ -267,6 +277,7 @@ export function scaffoldStub(vault: string, input: ScaffoldStubInput): ScaffoldS
   }
 
   const created = createNote(vault, {
+    policy: input.policy,
     configPath: input.configPath,
     path,
     frontmatter,

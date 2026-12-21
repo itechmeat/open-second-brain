@@ -17,6 +17,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * normalised, and a local read must still name the reserved principle.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -100,7 +101,11 @@ function confirmed(vault: string, slug: string, principle: string): void {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -178,7 +183,7 @@ function fixture(withPrivate: boolean, evidenceAgeMs = EVIDENCE_AGE_MS): Fixture
     );
     reserve(vault, vaultRelative(deadEnd.entry.path, vault));
   }
-  regenerateLessons(vault, defaultConfigPath());
+  regenerateLessons(vault, defaultConfigPath(), { policy: testRulePolicy });
   return { base, configPath, vault };
 }
 
@@ -225,7 +230,10 @@ async function appliedEventsCounted(f: Fixture, reach: TransportReach): Promise<
 }
 
 function resource(f: Fixture, reach: TransportReach, uri: string): string {
-  return normalise(f, readResource({ vault: f.vault, agentName: "claude", reach }, uri).text);
+  return normalise(
+    f,
+    readResource({ policy: testRulePolicy, vault: f.vault, agentName: "claude", reach }, uri).text,
+  );
 }
 
 describe("the activity and lessons digests treat a withheld record as absent at remote reach", () => {
@@ -393,7 +401,12 @@ describe("the activity and lessons digests treat a withheld record as absent at 
     const onDisk = readFileSync(join(f.vault, "Brain", "lessons.md"), "utf8");
     const stamp = /^generated_at: .+$/m.exec(onDisk)![0];
     const remote = readResource(
-      { vault: f.vault, agentName: "claude", reach: TRANSPORT_REACH.remote },
+      {
+        policy: testRulePolicy,
+        vault: f.vault,
+        agentName: "claude",
+        reach: TRANSPORT_REACH.remote,
+      },
       LESSONS_URI,
     ).text;
     expect(remote).toContain(stamp);
@@ -404,7 +417,7 @@ describe("the activity and lessons digests treat a withheld record as absent at 
     expect(await briefDigest(f, TRANSPORT_REACH.local, "markdown")).toContain(MARKER);
     expect(resource(f, TRANSPORT_REACH.local, DIGEST_URI)).toContain(MARKER);
     const lessons = readResource(
-      { vault: f.vault, agentName: "claude", reach: TRANSPORT_REACH.local },
+      { policy: testRulePolicy, vault: f.vault, agentName: "claude", reach: TRANSPORT_REACH.local },
       LESSONS_URI,
     ).text;
     expect(lessons).toContain(MARKER);

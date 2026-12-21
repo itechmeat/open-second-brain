@@ -122,6 +122,8 @@ export interface ReviewCandidatesReport {
 }
 
 export interface BuildReviewCandidatesOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("./policy/index.ts").RulePolicyPort;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string /** Platform directories of the host, forwarded to the dream pass. */;
   readonly platformDirsEnv: PlatformDirsEnv;
@@ -198,6 +200,7 @@ export async function buildReviewCandidates(
   let scannedPreferences: ReadonlyArray<PreferenceRecord> = [];
   const summary = dream(vault, {
     configPath: opts.configPath,
+    policy: opts.policy,
     dryRun: true,
     platformDirsEnv: opts.platformDirsEnv,
     warn: opts.warn,

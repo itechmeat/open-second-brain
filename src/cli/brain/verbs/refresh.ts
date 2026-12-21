@@ -13,7 +13,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
  */
 
 import { executeRecompile, planRecompile } from "../../../core/brain/recompile.ts";
-import { brainVerbContext, fail, parse, resolveBrainAgent } from "../helpers.ts";
+import { brainVerbContext, fail, parse, resolveBrainAgent, openRulePolicy } from "../helpers.ts";
 
 export async function cmdBrainRefresh(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -32,13 +32,16 @@ export async function cmdBrainRefresh(argv: string[]): Promise<number> {
   let result;
   try {
     const now = new Date();
+    const policy = await openRulePolicy();
     plan = planRecompile(vault, {
       configPath: defaultConfigPath(),
+      policy,
       now,
       includeActiveDigest: true,
     });
     result = await executeRecompile(vault, plan, defaultConfigSnapshotGate(), {
       configPath: defaultConfigPath(),
+      policy,
       dryRun: Boolean(flags["dry-run"]),
       agent: resolveBrainAgent(flags, config),
       now,

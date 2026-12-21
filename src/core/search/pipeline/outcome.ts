@@ -465,11 +465,17 @@ export async function probeRetrievalCorpus(
     const { resolveNoteRoots } = await import("../../brain/notes/note-walk.ts");
     const config = resolveConfig();
     const status = await indexStatus(config);
+    const { openPolicy } = await import("../../brain/policy/index.ts");
+    const policyHandle = openPolicy({
+      vault: config.vault,
+      configPath: config.configPath ?? "",
+    });
+    const policy = await policyHandle.rulePolicy();
     // No vault: no note roots to cover (design D14).
     const authorizedRoots =
       config.vault === null
         ? []
-        : resolveNoteRoots(config.vault, config.configPath!, config.platformDirsEnv);
+        : resolveNoteRoots(config.vault, config.configPath!, config.platformDirsEnv, policy);
     // Skip the second open when there is nothing it could answer: no
     // index to read, or no note root the operator authorized.
     const indexedRoots =

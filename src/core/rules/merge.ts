@@ -22,6 +22,7 @@
  * recompute counters.
  */
 
+import { requireRulePolicy } from "./write-disposition.ts";
 import { eventTimeOf } from "../store/read/read-view.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { join } from "node:path";
@@ -36,11 +37,11 @@ import {
 import { storeWrite } from "../store/store-write.ts";
 
 import { regenerateActiveQuiet } from "./active.ts";
+import type { RulePolicyPort } from "../brain/policy/index.ts";
 import { preferencesStoreOnly, storePreferenceEntry } from "./preference-store.ts";
 import { countersForShared } from "../store/read/store-entities.ts";
 import { computeContentHash } from "../integrity/index.ts";
-import { buildEntityIndex } from "../claims/entities/index-builder.ts";
-import { guardEntityMerge, type GuardEntityLike } from "../claims/truth/merge-guard.ts";
+
 import { resolveAppendShardId } from "../brain/ledger-shards.ts";
 import { appendLogEvent, logShardWikilink } from "../brain/log.ts";
 import { brainDirs, preferencePath } from "../brain/paths.ts";
@@ -52,11 +53,13 @@ import {
   preferencePresence,
   writePreference,
 } from "./preference.ts";
-import { isoDate, isoSecond } from "../brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_RETIRED_REASON, PREF_AUDIT_OP } from "../brain/types.ts";
 import { renderPrefLink } from "../brain/wikilink.ts";
 import { privateWithheld, withPrivateShown } from "../store/caller-reach.ts";
 import { LaneEntryWithheldError } from "../store/lane-reach-guard.ts";
+import { isoDateAt } from "../paths/index.ts";
+import { isoSecondAt } from "../paths/index.ts";
+import { buildEntityIndex, guardEntityMerge, type GuardEntityLike } from "../claims/index.ts";
 
 export type BrainMergeErrorCode =
   | "same-id"
@@ -79,6 +82,8 @@ export class BrainMergeError extends Error {
 }
 
 export interface MergeOptions {
+  /** The policy operations the module takes from its caller. */
+  readonly policy: RulePolicyPort;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string /** Platform directories of the host, for the agent-identity read. */;
   readonly platformDirsEnv: PlatformDirsEnv;
@@ -114,6 +119,7 @@ export function mergePreferences(
   dropId: string,
   opts: MergeOptions,
 ): MergePlan {
+  requireRulePolicy(opts?.policy, "mergePreferences");
   if (keepId === dropId) {
     throw new BrainMergeError("same-id", `keep and drop refer to the same preference '${keepId}'`);
   }
@@ -320,6 +326,7 @@ export function mergePreferences(
     },
     {
       overwrite: true,
+      policy: opts.policy,
       platformDirsEnv: opts.platformDirsEnv,
       configPath: opts.configPath,
     },
@@ -389,7 +396,7 @@ export function mergePreferences(
   const shardId = resolveAppendShardId();
   moveToRetired(vault, dropPath, BRAIN_RETIRED_REASON.mergedInto, {
     now,
-    retired_by: logShardWikilink(isoDate(now), shardId),
+    retired_by: logShardWikilink(isoDateAt({ nowMs: now.getTime() }), shardId),
     superseded_by: supersededBy,
     audit: { agent: opts.agentName ?? "merge" },
   });
@@ -429,7 +436,7 @@ export function mergePreferences(
   appendLogEvent(
     vault,
     {
-      timestamp: isoSecond(now),
+      timestamp: isoSecondAt({ nowMs: now.getTime() }),
       eventType: BRAIN_LOG_EVENT_KIND.merge,
       body: {
         keep: renderPrefLink({ id: keep.id, principle: keep.principle }),
@@ -448,7 +455,7 @@ export function mergePreferences(
   // The digest is a page of the legacy tree; a store-only machine renders
   // it on demand (design D14 item 7).
   if (!preferencesStoreOnly(vault))
-    regenerateActiveQuiet(vault, { configPath: opts.configPath, now });
+    regenerateActiveQuiet(vault, { configPath: opts.configPath, now, policy: opts.policy });
 
   return plan;
 }

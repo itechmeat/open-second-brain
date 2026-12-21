@@ -16,6 +16,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * aborts before any write, including the snapshot.
  */
 
+import { testRulePolicy, refuseDocumentDenyWithTestPolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -138,7 +139,7 @@ describe("compactReceiptLedgers", () => {
     const result = compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
       now: NOW,
@@ -194,7 +195,7 @@ describe("compactReceiptLedgers", () => {
     const result = compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
       now: NOW,
@@ -230,7 +231,7 @@ describe("compactReceiptLedgers", () => {
     const result = compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
       now: NOW,
@@ -260,7 +261,7 @@ describe("compactReceiptLedgers", () => {
     const result = compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.metrics, name: "storage_usage.jsonl" }],
       now: NOW,
@@ -301,7 +302,7 @@ describe("compactReceiptLedgers", () => {
     const result = compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.metrics, name: "storage_usage.jsonl" }],
       now: NOW,
@@ -325,7 +326,7 @@ describe("compactReceiptLedgers", () => {
     const result = compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
       now: NOW,
@@ -347,7 +348,7 @@ describe("compactReceiptLedgers", () => {
     const result = compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
       now: NOW,
@@ -366,7 +367,7 @@ describe("compactReceiptLedgers", () => {
       compactReceiptLedgers(vault, {
         platformDirsEnv: processDirsEnv(),
         resolveAgent: () => resolveAgentName(),
-        refuseDocumentDeny,
+        refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
         withDestructiveSnapshot,
         shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
         now: NOW,
@@ -384,7 +385,7 @@ describe("compactReceiptLedgers", () => {
     compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
       now: NOW,
@@ -395,7 +396,7 @@ describe("compactReceiptLedgers", () => {
     const result = compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
       now: NOW,
@@ -417,7 +418,7 @@ describe("compactReceiptLedgers", () => {
     const result = compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
       now: NOW,
@@ -435,7 +436,7 @@ describe("compactReceiptLedgers", () => {
     const preview = compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-07.jsonl" }],
       now: NOW,
@@ -462,7 +463,7 @@ describe("compactReceiptLedgers", () => {
     const result = compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [
         { family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-07.jsonl" },
@@ -506,7 +507,7 @@ describe("compactReceiptLedgers", () => {
     const result = compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.metrics, name: "storage_usage.jsonl" }],
       now: NOW,
@@ -549,7 +550,7 @@ describe("compactReceiptLedgers", () => {
       const result = compactReceiptLedgers(vault, {
         platformDirsEnv: processDirsEnv(),
         resolveAgent: () => resolveAgentName(),
-        refuseDocumentDeny,
+        refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
         withDestructiveSnapshot,
         shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
         now: NOW,
@@ -580,7 +581,7 @@ describe("compactReceiptLedgers", () => {
     const first = compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
       now: NOW,
@@ -596,7 +597,7 @@ describe("compactReceiptLedgers", () => {
     const result = compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
       now: NOW,
@@ -636,7 +637,7 @@ describe("compactReceiptLedgers", () => {
     compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.metrics, name: "storage_usage.jsonl" }],
       now: NOW,
@@ -650,7 +651,7 @@ describe("compactReceiptLedgers", () => {
     const result = compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.metrics, name: "storage_usage.jsonl" }],
       now: NOW,
@@ -703,7 +704,7 @@ describe("compactReceiptLedgers", () => {
       const result = compactReceiptLedgers(vault, {
         platformDirsEnv: processDirsEnv(),
         resolveAgent: () => resolveAgentName(),
-        refuseDocumentDeny,
+        refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
         withDestructiveSnapshot,
         shards: [{ family: RECEIPT_LEDGER_FAMILY.metrics, name: "storage_usage.jsonl" }],
         now: NOW,
@@ -733,7 +734,7 @@ describe("compactReceiptLedgers", () => {
       const result = compactReceiptLedgers(vault, {
         platformDirsEnv: processDirsEnv(),
         resolveAgent: () => resolveAgentName(),
-        refuseDocumentDeny,
+        refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
         withDestructiveSnapshot,
         shards: [
           { family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.telescope.jsonl" },
@@ -756,7 +757,7 @@ describe("compactReceiptLedgers", () => {
       const preview = compactReceiptLedgers(vault, {
         platformDirsEnv: processDirsEnv(),
         resolveAgent: () => resolveAgentName(),
-        refuseDocumentDeny,
+        refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
         withDestructiveSnapshot,
         shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.telescope.jsonl" }],
         now: NOW,
@@ -779,7 +780,7 @@ describe("compactReceiptLedgers", () => {
     compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
       now: NOW,
@@ -793,7 +794,7 @@ describe("compactReceiptLedgers", () => {
     const result = compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [
         { family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-07.jsonl" },
@@ -836,7 +837,7 @@ describe("compactReceiptLedgers", () => {
     const result = compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [
         { family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-07.jsonl" },
@@ -864,7 +865,7 @@ describe("compactReceiptLedgers", () => {
         const result = compactReceiptLedgers(vault, {
           platformDirsEnv: processDirsEnv(),
           resolveAgent: () => resolveAgentName(),
-          refuseDocumentDeny,
+          refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
           withDestructiveSnapshot,
           shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
           now: NOW,
@@ -888,7 +889,7 @@ describe("compactReceiptLedgers", () => {
       compactReceiptLedgers(vault, {
         platformDirsEnv: processDirsEnv(),
         resolveAgent: () => resolveAgentName(),
-        refuseDocumentDeny,
+        refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
         withDestructiveSnapshot,
         shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "../metrics/x.jsonl" }],
         now: NOW,
@@ -909,7 +910,7 @@ describe("compactReceiptLedgers", () => {
       compactReceiptLedgers(vault, {
         platformDirsEnv: processDirsEnv(),
         resolveAgent: () => resolveAgentName(),
-        refuseDocumentDeny,
+        refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
         withDestructiveSnapshot,
         shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
         now: NOW,
@@ -932,7 +933,7 @@ describe("compactReceiptLedgers", () => {
         resolved += 1;
         return "test-agent";
       },
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
       now: NOW,
@@ -959,7 +960,7 @@ describe("compactReceiptLedgers", () => {
       compactReceiptLedgers(vault, {
         platformDirsEnv: processDirsEnv(),
         resolveAgent: () => resolveAgentName(),
-        refuseDocumentDeny,
+        refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
         withDestructiveSnapshot,
         shards: [],
         now: NOW,

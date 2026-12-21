@@ -85,6 +85,7 @@ import {
   parse,
   parseOptionalIsoDate,
   requireBrainVaultFor,
+  openRulePolicy,
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
@@ -206,6 +207,7 @@ async function brainDream(argv: string[]): Promise<number> {
     json: { type: "boolean" },
   });
   const asJson = flags["json"] === true;
+  const policy = await openRulePolicy();
   const action = positional[0] ?? "run";
   if (!ACTIONS.has(action)) {
     process.stderr.write(`${USAGE}\n`);
@@ -408,6 +410,7 @@ async function brainDream(argv: string[]): Promise<number> {
   try {
     if (action === "stage") {
       const bundle = stageDream(vaultFor(`dream ${action}`), {
+        policy,
         now: now ?? new Date(),
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(vault, config),
@@ -433,6 +436,7 @@ async function brainDream(argv: string[]): Promise<number> {
     if (action === "validate" || action === "apply") {
       const runId = positional[1]!;
       const stageOpts = {
+        policy,
         // `apply` runs the pass live; `stage` and `validate` dry-run it.
         host: dreamPassHost(
           BOARD_HOST,
@@ -483,6 +487,7 @@ async function brainDream(argv: string[]): Promise<number> {
     if (action === "retriage") {
       const runId = positional[1]!;
       const outcome = retriageDreamBundle(vaultFor(`dream ${action}`), runId, {
+        policy,
         now: now ?? new Date(),
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(vault, config),
@@ -584,6 +589,7 @@ async function brainDream(argv: string[]): Promise<number> {
       const preview = dream(
         vault,
         {
+          policy,
           configPath: defaultConfigPath(),
           ...(now !== null ? { now } : {}),
           platformDirsEnv: processDirsEnv(),
@@ -692,6 +698,7 @@ async function brainDream(argv: string[]): Promise<number> {
       summary = dream(
         vault,
         {
+          policy,
           ...(now !== null ? { now } : {}),
           platformDirsEnv: processDirsEnv(),
           warn: permissionWarningSinkFor(vault, config),

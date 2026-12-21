@@ -1,3 +1,4 @@
+import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The agent-attribution and provenance tools of the query family (task
@@ -10,7 +11,6 @@ import { defaultConfigPath } from "../../core/config.ts";
 
 import { buildBacklinkIndex } from "../../core/brain/link-graph/backlinks.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
-import { readPrefAudit } from "../../core/rules/pref-audit.ts";
 import { aggregateSources } from "../../core/brain/portability/sources.ts";
 import { brainArtifactSlug, normaliseWikilinkTarget } from "../../core/brain/wikilink.ts";
 import { diffAgentSources, type AgentSourceDiffMode } from "../../core/audit/agent-source/diff.ts";
@@ -32,15 +32,13 @@ import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { cursorOffsetArg } from "./pagination.ts";
 import { shapeContribution } from "./query-serialize.ts";
 import { readAllLogEntries } from "../../core/search/query.ts";
-import { memoryFolderPages } from "../../core/rules/memory-pages.ts";
-import { parseSignalPage } from "../../core/rules/signal.ts";
-import { parsePreferenceMeta, parseRetiredMeta } from "../../core/rules/preference.ts";
 import { preferenceOwner } from "../../core/claims/owner-scoped-facts.ts";
 
 export async function toolBrainAgentDiff(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const rules = await import("../../core/rules/index.ts");
   const mode = coerceAgentDiffMode(args, "mode");
   const topic = coerceStr(args, "topic", false);
   const query = coerceStr(args, "query", false);
@@ -51,7 +49,12 @@ export async function toolBrainAgentDiff(
   // tool declares no such argument, so it takes the GATED server
   // identity, which is `null` unless the operator set
   // `integrity.owner_scope_delivery: fail` (a-label-is-not-a-boundary, U3).
-  const ownerScope = gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()).scope;
+  const ownerScope = gatedOwnerScopeView(
+    ctx.vault,
+    ctx.agentName,
+    defaultConfigPath(),
+    OWNER_SCOPE_DELIVERY_POLICY,
+  ).scope;
   const limit = coerceInt(args, "limit", 50, 1, 500);
   const offset = cursorOffsetArg("brain_agent_diff", args);
   // Like `brain_agent_query`, the page is cut at this layer: the core
@@ -64,10 +67,10 @@ export async function toolBrainAgentDiff(
     ctx.vault,
     {
       readAllLogEntries,
-      memoryFolderPages,
-      parseSignalPage,
-      parsePreferenceMeta,
-      parseRetiredMeta,
+      memoryFolderPages: rules.memoryFolderPages,
+      parseSignalPage: rules.parseSignalPage,
+      parsePreferenceMeta: rules.parsePreferenceMeta,
+      parseRetiredMeta: rules.parseRetiredMeta,
       preferenceOwner,
     },
     {
@@ -150,7 +153,8 @@ export async function toolBrainBacklinks(
   // argument exists on this tool, and under `off` the view hides nothing.
   const index = buildBacklinkIndex(
     ctx.vault,
-    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()).scope,
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY)
+      .scope,
     {
       withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
     },
@@ -200,6 +204,7 @@ export async function toolBrainAudit(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const rules = await import("../../core/rules/index.ts");
   const raw = coerceStr(args, "pref_id", true)!;
   // The trail is keyed by the original `pref-<slug>` id, and the shared
   // fold in `wikilink.ts` is what reduces every spelling of a reference
@@ -218,7 +223,7 @@ export async function toolBrainAudit(
   if (!recordReadable(requestRefView(ctx), prefId)) {
     return { pref_id: prefId, count: 0, records: [], warnings: [] };
   }
-  const { records, warnings } = readPrefAudit(ctx.vault, prefId);
+  const { records, warnings } = rules.readPrefAudit(ctx.vault, prefId);
   return {
     pref_id: prefId,
     count: records.length,

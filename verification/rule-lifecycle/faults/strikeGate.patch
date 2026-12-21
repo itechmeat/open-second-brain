@@ -1,0 +1,12 @@
+--- a/src/core/rules/rule-subject.ts
++++ b/src/core/rules/rule-subject.ts
+@@ -367,8 +367,7 @@
+   agent: string,
+   now: number,
+ ): RuleStrike[] {
+-  const since = now - RULE_STRIKE_WINDOW_DAYS * DAY_MS;
+-  return strikes.filter((s) => s.agent === agent && s.at >= since && s.at <= now + DAY_MS);
++  return strikes.filter((s) => s.agent === agent);
+ }
+ 
+ /**

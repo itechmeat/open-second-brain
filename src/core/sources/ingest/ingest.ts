@@ -133,6 +133,8 @@ export interface IngestSourceInput {
 }
 
 export interface IngestSourceOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../../rules/write-disposition.ts").WriteDispositionPolicy;
   readonly agent: string;
   readonly now: Date;
   /**
@@ -420,6 +422,7 @@ export function ingestSource(
     vault,
     REVIEW_LANE.ingest,
     opts.platformDirsEnv,
+    opts.policy,
     opts.subject ?? (opts.agent !== undefined ? { agent: opts.agent, via: "config" } : undefined),
     { target: summaryPath, ...(opts.now !== undefined ? { now: opts.now } : {}), warn: opts.warn },
   );

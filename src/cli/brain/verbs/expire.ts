@@ -20,14 +20,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
  * rewriting a preference.
  */
 
-import {
-  EXPIRATION_CLEAR,
-  ExpirationTargetNotFoundError,
-  ExpirationValueError,
-  InvalidExpirationTargetError,
-  setExpiration,
-  type SetExpirationResult,
-} from "../../../core/rules/expiration-set.ts";
+import type { SetExpirationResult } from "../../../core/rules/index.ts";
 import { CliError } from "../../argparse.ts";
 import {
   brainVerbContext,
@@ -36,11 +29,8 @@ import {
   okJson,
   parse,
   resolveBrainAgent,
+  openRulePolicy,
 } from "../helpers.ts";
-
-const USAGE =
-  `usage: o2b brain expire <id> --expires <YYYY-MM-DD|ISO-8601|${EXPIRATION_CLEAR}> ` +
-  "[--agent <name>] [--vault <path>] [--json]";
 
 /** Refuse by name, exit 2, on whichever stream the caller is reading. */
 function refuse(message: string, asJson: boolean): number {
@@ -65,6 +55,10 @@ function renderJson(res: SetExpirationResult): Record<string, unknown> {
 }
 
 export async function cmdBrainExpire(argv: string[]): Promise<number> {
+  const rules = await import("../../../core/rules/index.ts");
+  const USAGE =
+    `usage: o2b brain expire <id> --expires <YYYY-MM-DD|ISO-8601|${rules.EXPIRATION_CLEAR}> ` +
+    "[--agent <name>] [--vault <path>] [--json]";
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     expires: { type: "string" },
@@ -94,7 +88,8 @@ export async function cmdBrainExpire(argv: string[]): Promise<number> {
   }
 
   try {
-    const res = setExpiration(context.vault, id, expires, {
+    const res = rules.setExpiration(context.vault, id, expires, {
+      policy: await openRulePolicy(),
       configPath: defaultConfigPath(),
       agent: resolveBrainAgent(flags, context.config),
     });
@@ -103,14 +98,14 @@ export async function cmdBrainExpire(argv: string[]): Promise<number> {
       const what = res.expiration === null ? "cleared" : `expires ${res.expiration}`;
       ok(`${res.id}: ${what}${res.changed ? "" : " (unchanged)"}`);
       ok(`  path: ${res.path}`);
-      ok(`  previous: ${res.previous ?? EXPIRATION_CLEAR}`);
+      ok(`  previous: ${res.previous ?? rules.EXPIRATION_CLEAR}`);
     }
     return 0;
   } catch (exc) {
     if (
-      exc instanceof ExpirationValueError ||
-      exc instanceof ExpirationTargetNotFoundError ||
-      exc instanceof InvalidExpirationTargetError
+      exc instanceof rules.ExpirationValueError ||
+      exc instanceof rules.ExpirationTargetNotFoundError ||
+      exc instanceof rules.InvalidExpirationTargetError
     ) {
       return refuse((exc as Error).message, asJson);
     }

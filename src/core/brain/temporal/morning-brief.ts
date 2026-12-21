@@ -64,6 +64,8 @@ export interface MorningBrief {
 }
 
 export interface MorningBriefOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../../brain/policy/index.ts").RulePolicyPort;
   readonly now: Date;
   /** Max confirmed preferences to consider (highest-confidence first). */
   readonly topK: number;
@@ -118,6 +120,7 @@ function collectConfirmed(
   agentScope: string | undefined,
   readable: ((rel: string) => boolean) | undefined,
   configPath: string,
+  policy: import("../../brain/policy/index.ts").RulePolicyPort,
 ): ConfirmedPref[] {
   const dir = brainDirs(vault).preferences;
   const out: ConfirmedPref[] = [];
@@ -125,7 +128,7 @@ function collectConfirmed(
   // (context-integrity-gates, Unit A); the confirmed-status filter is
   // this surface's own and stays here.
   for (const { name, pref } of collectPreferences(dir, {
-    ownerScope: resolveOwnerScopeDelivery(vault, agentScope, configPath),
+    ownerScope: resolveOwnerScopeDelivery(vault, agentScope, configPath, policy),
   }).entries) {
     if (pref.status !== BRAIN_PREFERENCE_STATUS.confirmed) continue;
     if (readable !== undefined && !readable(posix.join(BRAIN_PREFERENCES_REL, name))) continue;
@@ -227,13 +230,17 @@ export function buildMorningBrief(
 ): MorningBrief {
   const lookbackDays = opts.lookbackDays ?? 7;
 
-  const ranked = collectConfirmed(vault, opts.agentScope, opts.readable, configPath).toSorted(
-    (a, b) => {
-      if (b.confidence !== a.confidence) return b.confidence - a.confidence;
-      if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? 1 : -1;
-      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-    },
-  );
+  const ranked = collectConfirmed(
+    vault,
+    opts.agentScope,
+    opts.readable,
+    configPath,
+    opts.policy,
+  ).toSorted((a, b) => {
+    if (b.confidence !== a.confidence) return b.confidence - a.confidence;
+    if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? 1 : -1;
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
   const topPrefs = ranked.slice(0, Math.max(0, opts.topK));
 
   const { openQuestions, notes } = scanRecentLog(

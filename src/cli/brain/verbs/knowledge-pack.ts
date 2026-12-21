@@ -37,7 +37,16 @@ import {
   EGRESS_REDACTION_NOTICE,
   redactForEgress,
 } from "../../../core/egress/guard.ts";
-import { brainVerbContext, fail, info, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
+import {
+  brainVerbContext,
+  fail,
+  info,
+  ok,
+  okJson,
+  parse,
+  resolveBrainAgent,
+  openRulePolicy,
+} from "../helpers.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 
@@ -183,7 +192,7 @@ function previewPack(argv: string[]): number {
   return preview.integrity.verified ? 0 : 1;
 }
 
-function installPack(argv: string[]): number {
+async function installPack(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     agent: { type: "string" },
@@ -196,6 +205,7 @@ function installPack(argv: string[]): number {
     vault,
     readKnowledgePack(dir),
     {
+      policy: await openRulePolicy(),
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(vault, config),
       agent: resolveBrainAgent(flags, config),

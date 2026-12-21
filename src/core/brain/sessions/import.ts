@@ -68,7 +68,7 @@ import { loadDedupIndex } from "../../audit/dedup-telemetry.ts";
 import { censusSessionSignals, type ImportCensus } from "../import-census.ts";
 import { appendContinuityRecord } from "../../audit/continuity/store.ts";
 import { discoverMarkersDetailed, isFeedbackMarker } from "../notes/inline.ts";
-import { FACT_ROUTE_HOST, writeSignal } from "../../rules/signal.ts";
+
 import { stampPromptDerivedLine } from "../../sources/provenance/content-class.ts";
 import { importSessionRecall } from "../session-recall.ts";
 import { isoDateAt, isoSecondAt } from "../../paths/index.ts";
@@ -95,7 +95,7 @@ import {
   type SessionTurn,
 } from "./types.ts";
 import { validateBrainFeedbackInput } from "./validate-feedback.ts";
-import { buildCaptureBoundary, type SessionCaptureDecision } from "../../rules/capture-boundary.ts";
+import type { SessionCaptureDecision } from "../../rules/index.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { emitIngestDedupReport } from "../../audit/dedup-telemetry.ts";
 import { mineAndRecordTurn } from "../link-graph/session-mining.ts";
@@ -104,6 +104,8 @@ import { resolveSessionLineage } from "../../audit/lineage/resolve.ts";
 import type { SessionLineage } from "../../audit/lineage/types.ts";
 
 export interface ImportSessionOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../../brain/policy/index.ts").RulePolicyPort;
   /** Agent identity stamped on signals when the turn has no own agent. */
   readonly agent: string;
   /**
@@ -134,7 +136,7 @@ export interface ImportSessionOptions {
   /**
    * Vault portability suite (v0.22.0). When true, session-imported
    * signals store their raw body through the deterministic codec
-   * (`writeSignal({ rawCodec: true })`). Default off -> verbatim bodies.
+   * (`rules.writeSignal({ rawCodec: true })`). Default off -> verbatim bodies.
    */
   readonly rawCodec?: boolean;
   /** When true, also store normalized turns in the continuity-backed session recall DAG. */
@@ -402,6 +404,7 @@ export async function importSession(
   path: string,
   opts: ImportSessionOptions,
 ): Promise<ImportSessionResult> {
+  const rules = await import("../../rules/index.ts");
   if (!existsSync(path)) {
     throw new SessionImportError("IO", `session file does not exist: ${path}`);
   }
@@ -474,7 +477,7 @@ export async function importSession(
     opts.filterRoles && opts.filterRoles.length > 0 ? new Set(opts.filterRoles) : null;
   const filterNeedle = opts.filterTextIncludes?.trim().toLowerCase() ?? null;
 
-  // Inline helper that wraps the writeSignal call with the consistent
+  // Inline helper that wraps the rules.writeSignal call with the consistent
   // shape every session-imported signal shares.
   const emit = (input: {
     topic: string;
@@ -513,7 +516,7 @@ export async function importSession(
       opts.preserveEventTime === true,
     );
     try {
-      const res = writeSignal(
+      const res = rules.writeSignal(
         vault,
         {
           topic: input.topic,
@@ -550,7 +553,7 @@ export async function importSession(
             : {}),
           ...(opts.rawCodec === true ? { rawCodec: true } : {}),
         },
-        { platformDirsEnv: opts.platformDirsEnv, warn: opts.warn },
+        { platformDirsEnv: opts.platformDirsEnv, warn: opts.warn, policy: opts.policy },
       );
       // A session-replayed signal is prompt-derived material by
       // definition - it is a turn of an agent conversation - so the
@@ -560,7 +563,7 @@ export async function importSession(
       // bytes this call just wrote; a deduped write (empty path) has
       // nothing new to stamp. The stamp failing never loses the signal:
       // the error surfaces by name in this import's errors, separate
-      // from the writeSignal arm so neither stage can be mistaken for
+      // from the rules.writeSignal arm so neither stage can be mistaken for
       // the other.
       if (res.path !== "") {
         try {
@@ -582,7 +585,7 @@ export async function importSession(
     } catch (err) {
       errors.push({
         path: absPath,
-        message: `writeSignal failed: ${(err as Error).message ?? String(err)}`,
+        message: `rules.writeSignal failed: ${(err as Error).message ?? String(err)}`,
       });
     }
   };
@@ -590,9 +593,9 @@ export async function importSession(
   // Capture boundary (Memory Integrity Suite): classify the session
   // FIRST. An ignored file imports nothing; a stateless file is
   // scanned read-only (no signals, no recall records, no facts).
-  const boundary = buildCaptureBoundary(
+  const boundary = rules.buildCaptureBoundary(
     vault,
-    { platformDirsEnv: opts.platformDirsEnv },
+    { platformDirsEnv: opts.platformDirsEnv, policy: opts.policy },
     opts.configPath,
   );
   // A dream session's transcript (its first user message is the session
@@ -745,9 +748,10 @@ export async function importSession(
         vault,
         {
           ...ambient,
-          host: FACT_ROUTE_HOST,
+          host: rules.FACT_ROUTE_HOST,
           platformDirsEnv: opts.platformDirsEnv,
           warn: opts.warn,
+          policy: opts.policy,
           facts,
           agent: agentLabelForTurn(turn, opts.agent),
           now,
@@ -854,7 +858,7 @@ export async function importSession(
         }
       }
       if (call.name !== "brain_feedback") continue;
-      const validated = validateBrainFeedbackInput(call.input);
+      const validated = await validateBrainFeedbackInput(call.input);
       if (!validated.ok) {
         malformed++;
         continue;

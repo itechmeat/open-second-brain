@@ -41,14 +41,7 @@
 
 import { basename } from "node:path";
 
-import { selectMinedTurns } from "../../rules/extract-signals.ts";
-import { buildCaptureBoundary, type CaptureBoundary } from "../../rules/capture-boundary.ts";
-import {
-  minedTurnsHash,
-  readSessionMiningLedger,
-  type MinedTurnMaterial,
-  type SessionMiningEntry,
-} from "../../rules/session-mining-ledger.ts";
+import type { CaptureBoundary, MinedTurnMaterial, SessionMiningEntry } from "../../rules/index.ts";
 import type { Safeguard } from "../policy/index.ts";
 import { buildSessionTurnIndex, type SessionTurnIndex } from "../session-recall.ts";
 import { readSessionLedger } from "./discover.ts";
@@ -88,6 +81,8 @@ export interface SessionMiningCensus {
 }
 
 export interface BuildMiningCensusOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../../brain/policy/index.ts").RulePolicyPort;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string /** Platform directories of the host, for the capture boundary's config read. */;
   readonly platformDirsEnv: PlatformDirsEnv;
@@ -111,15 +106,16 @@ export interface BuildMiningCensusOptions {
  * not verify one of its two sources must not report a clean backlog as if
  * the state were empty.
  */
-export function buildMiningCensus(
+export async function buildMiningCensus(
   vault: string,
   opts: BuildMiningCensusOptions,
-): SessionMiningCensus {
+): Promise<SessionMiningCensus> {
+  const rules = await import("../../rules/index.ts");
   const importedEntries = readSessionLedger(vault).entries;
-  const miningEntries = readSessionMiningLedger(vault).entries;
-  const boundary = buildCaptureBoundary(
+  const miningEntries = rules.readSessionMiningLedger(vault).entries;
+  const boundary = rules.buildCaptureBoundary(
     vault,
-    { platformDirsEnv: opts.platformDirsEnv },
+    { platformDirsEnv: opts.platformDirsEnv, policy: opts.policy },
     opts.configPath,
   );
   const turns = opts.turns ?? buildSessionTurnIndex(vault);
@@ -128,10 +124,10 @@ export function buildMiningCensus(
   // imported from two machines' layouts); its state is a fact about the
   // identity, so it is classified once and applied to every path entry.
   const stateByIdentity = new Map<string, SessionDistillationState | "refused">();
-  const stateOf = (identity: string): SessionDistillationState | "refused" => {
+  const stateOf = async (identity: string): Promise<SessionDistillationState | "refused"> => {
     const cached = stateByIdentity.get(identity);
     if (cached !== undefined) return cached;
-    const state = classifySession(vault, boundary, turns, miningEntries, identity);
+    const state = await classifySession(vault, boundary, turns, miningEntries, identity, rules);
     stateByIdentity.set(identity, state);
     return state;
   };
@@ -163,7 +159,7 @@ export function buildMiningCensus(
     // the explicit recall id the import recorded when it pinned one
     // (--recall-session-id), else the log's basename.
     const identity = entry.session_id ?? basename(path);
-    const state = stateOf(identity);
+    const state = await stateOf(identity);
     const row = rowOf(entry.runtime);
     row.imported += 1;
     if (state === "refused") {
@@ -208,16 +204,17 @@ export function buildMiningCensus(
  * exactly what the plan would mine and cannot drift from it. `boundary` and
  * `index` are injectable so a caller walking many sessions builds each once.
  */
-export function minedTurnMaterial(
+export async function minedTurnMaterial(
   vault: string,
   sessionId: string,
   boundary: CaptureBoundary,
   index?: SessionTurnIndex,
-): ReadonlyArray<MinedTurnMaterial> | null {
+): Promise<ReadonlyArray<MinedTurnMaterial> | null> {
+  const rules = await import("../../rules/index.ts");
   if (boundary.sessionDecision(sessionId) !== "capture") return null;
   const turns = (index ?? buildSessionTurnIndex(vault)).turnsFor(sessionId);
   if (turns.length === 0) return null;
-  const mined = selectMinedTurns(boundary, turns);
+  const mined = rules.selectMinedTurns(boundary, turns);
   return mined.length === 0 ? null : mined;
 }
 
@@ -225,17 +222,18 @@ export function minedTurnMaterial(
  * Classify one session identity: the plan's own refusal order (boundary
  * decision, zero imported turns, zero user turns), then the mining join.
  */
-function classifySession(
+async function classifySession(
   vault: string,
-  boundary: ReturnType<typeof buildCaptureBoundary>,
+  boundary: CaptureBoundary,
   turns: SessionTurnIndex,
   miningEntries: Readonly<Record<string, SessionMiningEntry>>,
   identity: string,
-): SessionDistillationState | "refused" {
-  const material = minedTurnMaterial(vault, identity, boundary, turns);
+  rules: typeof import("../../rules/index.ts"),
+): Promise<SessionDistillationState | "refused"> {
+  const material = await minedTurnMaterial(vault, identity, boundary, turns);
   if (material === null) return "refused";
   const entry = miningEntries[identity];
-  if (entry === undefined || entry.minedContentHash !== minedTurnsHash(material)) {
+  if (entry === undefined || entry.minedContentHash !== rules.minedTurnsHash(material)) {
     return "undistilled";
   }
   return entry.outcome.written + entry.outcome.staged > 0 ? "distilled" : "known-nothing-new";

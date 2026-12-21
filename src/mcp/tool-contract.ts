@@ -21,6 +21,7 @@ import type { ToolCeilingKind } from "../core/runtime/host-facts.ts";
 import type { HarnessId } from "../core/rules/scoped-rules.ts";
 import type { OwnerProtection } from "../core/brain/secrets/owner-protection.ts";
 import type { ReindexStartInput } from "../core/search/types.ts";
+import type { RulePolicyPort } from "../core/brain/policy/index.ts";
 
 export interface ToolCapabilityEntry {
   readonly name: string;
@@ -390,4 +391,20 @@ export function reindexStartInput(): ReindexStartInput {
       spawnFreshenChild(args);
     },
   };
+}
+
+/**
+ * The policy operations a tool of this server hands to a later module: the
+ * door and its handle groups load at the demand point, never at the load of
+ * this contract module.
+ *
+ * The handle is not closed, on purpose: the members of the port are
+ * guarded by it and would refuse every call after a close, and they take
+ * their vault and configuration path as arguments, so they never fill
+ * the handle's run memo, the one thing a close releases.
+ */
+export async function openRulePolicy(): Promise<RulePolicyPort> {
+  const { openPolicy } = await import("../core/brain/policy/index.ts");
+  const handle = openPolicy({ vault: null, configPath: "unused" });
+  return handle.rulePolicy();
 }

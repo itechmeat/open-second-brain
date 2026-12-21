@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * `tests/core/brain/note-title-resolver.test.ts`.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -63,14 +64,14 @@ describe("normalisePrefix", () => {
 describe("resolveNoteRoots", () => {
   test("explicit paths override notes.read_paths", () => {
     writeConfig("\nnotes:\n  read_paths:\n    - Daily\n");
-    expect(resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv(), ["Journal"])).toEqual([
-      "Journal",
-    ]);
+    expect(
+      resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv(), testRulePolicy, ["Journal"]),
+    ).toEqual(["Journal"]);
   });
 
   test("falls back to notes.read_paths when no explicit paths", () => {
     writeConfig("\nnotes:\n  read_paths:\n    - Daily\n    - Journal\n");
-    expect(resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv())).toEqual([
+    expect(resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv(), testRulePolicy)).toEqual([
       "Daily",
       "Journal",
     ]);
@@ -78,14 +79,16 @@ describe("resolveNoteRoots", () => {
 
   test("blank explicit entries are dropped so config still wins", () => {
     writeConfig("\nnotes:\n  read_paths:\n    - Daily\n");
-    expect(resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv(), ["  "])).toEqual([
-      "Daily",
-    ]);
+    expect(
+      resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv(), testRulePolicy, ["  "]),
+    ).toEqual(["Daily"]);
   });
 
   test("no configured read paths yields an empty root list", () => {
     writeConfig("");
-    expect(resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv())).toEqual([]);
+    expect(resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv(), testRulePolicy)).toEqual(
+      [],
+    );
   });
 });
 

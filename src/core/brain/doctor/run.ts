@@ -731,6 +731,7 @@ function runArchivedTreePass(
     config = undefined;
   }
   const ctx: DoctorCheckContext = {
+    policy: opts.policy,
     vault,
     now: opts.now ?? new Date(),
     config,
@@ -894,6 +895,7 @@ function resolveContext(
   // the order it has always had.
   let logSnapshot: LogSnapshot;
   return {
+    policy: opts.policy,
     vault,
     now: opts.now ?? new Date(),
     config,

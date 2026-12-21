@@ -20,6 +20,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     trip as a modeled avoided inference.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -140,7 +141,7 @@ function offPlan() {
   return planExtractSignals(
     vault,
     SESSION,
-    { now: NOW, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
 }
@@ -162,6 +163,7 @@ describe("off", () => {
         vault,
         SESSION,
         {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           now: NOW,
@@ -241,6 +243,7 @@ describe("shadow", () => {
       vault,
       SESSION,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         now: NOW,
@@ -254,11 +257,7 @@ describe("shadow", () => {
     const full = planExtractSignals(
       vault,
       SESSION,
-      {
-        now: NOW,
-        sourceTurnHint: true,
-        platformDirsEnv: processDirsEnv(),
-      },
+      { policy: testRulePolicy, now: NOW, sourceTurnHint: true, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(JSON.stringify(plan)).toBe(JSON.stringify(full));
@@ -294,6 +293,7 @@ describe("enforce", () => {
       vault,
       SESSION,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         now: NOW,
@@ -324,6 +324,7 @@ describe("enforce", () => {
       vault,
       SESSION,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         now: NOW,
@@ -344,6 +345,7 @@ describe("enforce", () => {
       vault,
       SESSION,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         now: NOW,
@@ -379,6 +381,7 @@ describe("enforce", () => {
       vault,
       SESSION,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         now: NOW,
@@ -402,6 +405,7 @@ describe("enforce", () => {
       vault,
       SESSION,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         now: NOW,
@@ -427,6 +431,7 @@ describe("budget split", () => {
       vault,
       SESSION,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         now: NOW,
@@ -465,6 +470,7 @@ describe("budget split", () => {
       vault,
       "sess-big",
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         now: NOW,
@@ -500,6 +506,7 @@ describe("failure", () => {
           vault,
           SESSION,
           {
+            policy: testRulePolicy,
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
             now: NOW,
@@ -514,6 +521,7 @@ describe("failure", () => {
           vault,
           SESSION,
           {
+            policy: testRulePolicy,
             now: NOW,
             sourceTurnHint: true,
             platformDirsEnv: processDirsEnv(),
@@ -538,6 +546,7 @@ describe("failure", () => {
       vault,
       SESSION,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         now: NOW,
@@ -554,6 +563,7 @@ describe("failure", () => {
       vault,
       SESSION,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         now: NOW,
@@ -584,6 +594,7 @@ test("private regions never reach the provider", async () => {
     vault,
     "sess-private",
     {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       now: NOW,
@@ -616,10 +627,7 @@ function seedTombstone(
   const full = planExtractSignals(
     vault,
     sessionId,
-    {
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   recordSessionMiningOutcome(
@@ -637,6 +645,7 @@ describe("mining tombstone", () => {
       vault,
       SESSION,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         now: NOW,
@@ -668,6 +677,7 @@ describe("mining tombstone", () => {
         vault,
         SESSION,
         {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           now: NOW,
@@ -698,6 +708,7 @@ describe("mining tombstone", () => {
       vault,
       SESSION,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         now: NOW,
@@ -741,6 +752,7 @@ describe("mining tombstone", () => {
         vault,
         "sess-quiet",
         {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           now: NOW,
@@ -763,10 +775,7 @@ describe("mining tombstone", () => {
     const full = planExtractSignals(
       vault,
       SESSION,
-      {
-        now: NOW,
-        platformDirsEnv: processDirsEnv(),
-      },
+      { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     recordSessionMiningOutcome(
@@ -783,6 +792,7 @@ describe("mining tombstone", () => {
       vault,
       SESSION,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         now: NOW,
@@ -811,10 +821,12 @@ describe("mining tombstone", () => {
           vault,
           SESSION,
           {
+            policy: testRulePolicy,
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
             now: NOW,
             decisionModel: null,
+            provider: null,
             force,
             env: process.env,
             resolveSecret: resolveNamedSecret,

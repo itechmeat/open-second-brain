@@ -49,6 +49,7 @@ export function readActive(ctx: ResourceContext, uri: string, view: RequestView)
   try {
     path = activeDigestPathForRead(ctx.vault, {
       configPath: ctx.configPath ?? defaultConfigPath(),
+      policy: ctx.policy,
     });
   } catch (err) {
     throw new MCPError(INTERNAL_ERROR, `active digest render failed: ${(err as Error).message}`);
@@ -61,7 +62,10 @@ export function readActive(ctx: ResourceContext, uri: string, view: RequestView)
   // read of a missing file.
   if (!existsSync(path)) {
     try {
-      regenerateActive(ctx.vault, { configPath: ctx.configPath ?? defaultConfigPath() });
+      regenerateActive(ctx.vault, {
+        configPath: ctx.configPath ?? defaultConfigPath(),
+        policy: ctx.policy,
+      });
     } catch (err) {
       throw new MCPError(
         INTERNAL_ERROR,
@@ -75,6 +79,7 @@ export function readActive(ctx: ResourceContext, uri: string, view: RequestView)
   const text = readActiveForReader(
     ctx.vault,
     {
+      policy: ctx.policy,
       ...(view.refs.filtersNothing ? {} : { readable: view.refs.visible }),
       ...(view.ownerScope !== null ? { agentScope: view.ownerScope } : {}),
       restricted: view.reach !== TRANSPORT_REACH.local,
@@ -99,7 +104,9 @@ export function readLessons(ctx: ResourceContext, uri: string, view: RequestView
     // of every partition (the write rule); a reader below local reach is
     // served its own render below, never this file.
     path = withPrivateShown(() =>
-      lessonsDigestPathForRead(ctx.vault, ctx.configPath ?? defaultConfigPath()),
+      lessonsDigestPathForRead(ctx.vault, ctx.configPath ?? defaultConfigPath(), {
+        policy: ctx.policy,
+      }),
     );
   } catch (err) {
     throw new MCPError(INTERNAL_ERROR, `lessons digest render failed: ${(err as Error).message}`);
@@ -109,7 +116,9 @@ export function readLessons(ctx: ResourceContext, uri: string, view: RequestView
   // once so the resource is always meaningful, but never on every read.
   if (!existsSync(path)) {
     try {
-      withPrivateShown(() => regenerateLessons(ctx.vault, ctx.configPath ?? defaultConfigPath()));
+      withPrivateShown(() =>
+        regenerateLessons(ctx.vault, ctx.configPath ?? defaultConfigPath(), { policy: ctx.policy }),
+      );
     } catch (err) {
       throw new MCPError(
         INTERNAL_ERROR,
@@ -129,6 +138,7 @@ export function readLessons(ctx: ResourceContext, uri: string, view: RequestView
     : renderLessonsForReader(
         ctx.vault,
         {
+          policy: ctx.policy,
           readable: view.refs.visible,
           ...(view.refs.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
           ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
@@ -146,6 +156,7 @@ export function readDigestLatest(
   const rendered = renderDigest(
     ctx.vault,
     {
+      policy: ctx.policy,
       storePagesIn,
       format: "markdown",
       ...(view.refs.filtersNothing ? {} : { readable: view.refs.visible }),

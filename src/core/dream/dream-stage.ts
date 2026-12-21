@@ -175,6 +175,8 @@ export interface DreamBundleInfo {
 }
 
 export interface DreamStageOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
   /** Platform directories of the host, forwarded to the dream pass. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
@@ -423,6 +425,7 @@ export function stageDream(vault: string, opts: DreamStageOptions): DreamStageBu
       configPath: opts.configPath,
       platformDirsEnv: opts.platformDirsEnv,
       warn: opts.warn,
+      policy: opts.policy,
       dryRun: true,
       ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
       ...(opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {}),
@@ -599,6 +602,7 @@ export function validateDreamBundle(
       configPath: opts.configPath,
       platformDirsEnv: opts.platformDirsEnv,
       warn: opts.warn,
+      policy: opts.policy,
       dryRun: true,
       ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
       ...(opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {}),
@@ -644,6 +648,7 @@ export function applyDreamBundle(
       configPath: opts.configPath,
       platformDirsEnv: opts.platformDirsEnv,
       warn: opts.warn,
+      policy: opts.policy,
       ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
       ...(opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {}),
       ...(opts.agentName !== undefined ? { agentName: opts.agentName } : {}),

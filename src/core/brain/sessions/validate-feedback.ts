@@ -12,7 +12,6 @@
  * envelope (`MCPError` for MCP, soft warning for import).
  */
 
-import { assessRuleQuality } from "../../rules/trust/assess-rule-quality.ts";
 import { BRAIN_SIGNAL_SIGN } from "../types.ts";
 
 export interface ValidatedFeedback {
@@ -54,7 +53,8 @@ function optionalStringArray(value: unknown): ReadonlyArray<string> | null | "IN
   return out;
 }
 
-export function validateBrainFeedbackInput(input: unknown): ValidationResult {
+export async function validateBrainFeedbackInput(input: unknown): Promise<ValidationResult> {
+  const rules = await import("../../rules/index.ts");
   if (input === null || input === undefined || typeof input !== "object") {
     return { ok: false, reason: "brain_feedback input must be a non-null object" };
   }
@@ -86,7 +86,7 @@ export function validateBrainFeedbackInput(input: unknown): ValidationResult {
   // not block submission - the operator may still write a long or filler-
   // heavy principle if they accept the trade-off. The detector is
   // language-agnostic by construction (codepoint shape only).
-  const quality = assessRuleQuality(principle);
+  const quality = rules.assessRuleQuality(principle);
   if (quality.severity === "reject") {
     return {
       ok: false,

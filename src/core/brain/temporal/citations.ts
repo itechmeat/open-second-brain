@@ -40,6 +40,8 @@ export type { CitationMarker, CitationParseResult, MalformedCitation } from "../
 const MAX_FILE_SIZE_BYTES = 1_048_576;
 
 export interface ScanCitationsOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../../brain/policy/index.ts").RulePolicyPort;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, for the note roots read. */
@@ -149,7 +151,13 @@ function scanCitationsInPass(vault: string, opts: ScanCitationsOptions): Citatio
   let promoted = 0;
   let deduped = 0;
 
-  const roots = resolveNoteRoots(vault, opts.configPath, opts.platformDirsEnv, opts.paths);
+  const roots = resolveNoteRoots(
+    vault,
+    opts.configPath,
+    opts.platformDirsEnv,
+    opts.policy,
+    opts.paths,
+  );
   if (roots.length === 0) {
     return freezeResult({
       scanned,

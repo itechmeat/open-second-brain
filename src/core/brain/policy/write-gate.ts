@@ -29,43 +29,30 @@
 
 import { discoverConfigAt } from "../../paths/index.ts";
 
-/** Config key / env twin for the master write-approval toggle (default off). */
-export const WRITE_APPROVAL_ENABLED_CONFIG_KEY = "write_approval.enabled";
-export const WRITE_APPROVAL_ENABLED_ENV_KEY = "OPEN_SECOND_BRAIN_WRITE_APPROVAL_ENABLED";
-
-/** Config key / env twin for the notes lane. Absent falls back to the master. */
-export const WRITE_APPROVAL_NOTES_CONFIG_KEY = "write_approval.notes";
-export const WRITE_APPROVAL_NOTES_ENV_KEY = "OPEN_SECOND_BRAIN_WRITE_APPROVAL_NOTES_ENABLED";
-
-/** Config key / env twin for the ingest lane. Absent falls back to the master. */
-export const WRITE_APPROVAL_INGEST_CONFIG_KEY = "write_approval.ingest";
-export const WRITE_APPROVAL_INGEST_ENV_KEY = "OPEN_SECOND_BRAIN_WRITE_APPROVAL_INGEST_ENABLED";
-
-/**
- * The lanes a write can be reviewed through. A closed vocabulary: the
- * lane name is both the config-key selector and the `Brain/pending/`
- * subdirectory a staged document lands in.
- */
-export const REVIEW_LANE = Object.freeze({
-  signals: "signals",
-  notes: "notes",
-  ingest: "ingest",
-} as const);
-
-/** Review-lane union. */
-export type ReviewLane = (typeof REVIEW_LANE)[keyof typeof REVIEW_LANE];
-
-/** Every review lane, in registry order. */
-export const REVIEW_LANES: ReadonlyArray<ReviewLane> = Object.freeze([
-  REVIEW_LANE.signals,
-  REVIEW_LANE.notes,
-  REVIEW_LANE.ingest,
-]);
-
-/** Narrow an unvalidated config or argument value to a {@link ReviewLane}. */
-export function isReviewLane(value: unknown): value is ReviewLane {
-  return typeof value === "string" && (REVIEW_LANES as ReadonlyArray<string>).includes(value);
-}
+import {
+  REVIEW_LANE,
+  REVIEW_LANES,
+  WRITE_APPROVAL_ENABLED_CONFIG_KEY,
+  WRITE_APPROVAL_ENABLED_ENV_KEY,
+  WRITE_APPROVAL_INGEST_CONFIG_KEY,
+  WRITE_APPROVAL_INGEST_ENV_KEY,
+  WRITE_APPROVAL_NOTES_CONFIG_KEY,
+  WRITE_APPROVAL_NOTES_ENV_KEY,
+  isReviewLane,
+  type ReviewLane,
+} from "../../paths/index.ts";
+export {
+  REVIEW_LANE,
+  REVIEW_LANES,
+  WRITE_APPROVAL_ENABLED_CONFIG_KEY,
+  WRITE_APPROVAL_ENABLED_ENV_KEY,
+  WRITE_APPROVAL_INGEST_CONFIG_KEY,
+  WRITE_APPROVAL_INGEST_ENV_KEY,
+  WRITE_APPROVAL_NOTES_CONFIG_KEY,
+  WRITE_APPROVAL_NOTES_ENV_KEY,
+  isReviewLane,
+  type ReviewLane,
+};
 
 /** The config key and env twin that decide one lane. */
 const LANE_KEYS: Readonly<Record<ReviewLane, { readonly config: string; readonly env: string }>> =

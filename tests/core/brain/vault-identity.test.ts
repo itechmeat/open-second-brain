@@ -10,6 +10,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * live process is unambiguous and refuses.
  */
 
+import { testRulePolicy, refuseDocumentDenyWithTestPolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
@@ -126,7 +127,7 @@ import { governWritePath, writeSharedSettingEntries } from "../../helpers/policy
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
-  refuseDocumentDeny,
+  refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
   resolveAgentName: () => resolveAgentName(),
   platformDirsEnv: () => processDirsEnv(),
   writeSharedSettingEntries,
@@ -476,7 +477,11 @@ describe("the guard fires on Brain write paths", () => {
   const CASES: ReadonlyArray<WriteCase> = [
     {
       name: "writeSignal",
-      write: (v) => void writeSignal(v, SIGNAL_INPUT, { platformDirsEnv: processDirsEnv() }),
+      write: (v) =>
+        void writeSignal(v, SIGNAL_INPUT, {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+        }),
     },
     {
       name: "appendLogEvent",
@@ -490,31 +495,36 @@ describe("the guard fires on Brain write paths", () => {
     },
     {
       name: "retireSignal",
-      seed: (v) => void writeSignal(v, SIGNAL_INPUT, { platformDirsEnv: processDirsEnv() }),
+      seed: (v) =>
+        void writeSignal(v, SIGNAL_INPUT, {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+        }),
       write: (v) => void retireSignal(v, "sig-2026-07-26-guard-topic", { reason: "obsolete" }),
     },
     {
       name: "stagePendingSignal",
-      write: (v) => void stagePendingSignal(v, SIGNAL_INPUT, processDirsEnv()),
+      write: (v) => void stagePendingSignal(v, SIGNAL_INPUT, processDirsEnv(), testRulePolicy),
     },
     {
       name: "applyPending",
-      seed: (v) => void stagePendingSignal(v, SIGNAL_INPUT, processDirsEnv()),
+      seed: (v) => void stagePendingSignal(v, SIGNAL_INPUT, processDirsEnv(), testRulePolicy),
       write: (v) => void applyPending(v, "sig-2026-07-26-guard-topic", SNAPSHOT_GATE),
     },
     {
       name: "rejectPending",
-      seed: (v) => void stagePendingSignal(v, SIGNAL_INPUT, processDirsEnv()),
+      seed: (v) => void stagePendingSignal(v, SIGNAL_INPUT, processDirsEnv(), testRulePolicy),
       write: (v) =>
         void rejectPending(v, "sig-2026-07-26-guard-topic", "not durable", SNAPSHOT_GATE),
     },
     {
       name: "regenerateActive",
-      write: (v) => void regenerateActive(v, { configPath: defaultConfigPath() }),
+      write: (v) =>
+        void regenerateActive(v, { policy: testRulePolicy, configPath: defaultConfigPath() }),
     },
     {
       name: "regenerateLessons",
-      write: (v) => void regenerateLessons(v, defaultConfigPath()),
+      write: (v) => void regenerateLessons(v, defaultConfigPath(), { policy: testRulePolicy }),
     },
     {
       // Every watchdog run appends an audit record under `Brain/log/`,
@@ -533,6 +543,7 @@ describe("the guard fires on Brain write paths", () => {
       name: "writePreference",
       write: (v) =>
         void writePreference(v, PREF_INPUT, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           configPath: defaultConfigPath(),
         }),
@@ -541,11 +552,15 @@ describe("the guard fires on Brain write paths", () => {
       name: "setPinned",
       seed: (v) =>
         void writePreference(v, PREF_INPUT, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           configPath: defaultConfigPath(),
         }),
       write: (v) =>
-        void setPinned(v, `pref-${PREF_INPUT.slug}`, true, { configPath: defaultConfigPath() }),
+        void setPinned(v, `pref-${PREF_INPUT.slug}`, true, {
+          policy: testRulePolicy,
+          configPath: defaultConfigPath(),
+        }),
     },
     {
       name: "appendPrefAudit",
@@ -725,7 +740,11 @@ describe("the guard fires on Brain write paths", () => {
         void applyWriteBatch(
           v,
           [{ kind: "create_note", path: "guard-note.md", content: "guarded" }],
-          { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+          {
+            policy: testRulePolicy,
+            platformDirsEnv: processDirsEnv(),
+            configPath: defaultConfigPath(),
+          },
         ),
     },
 
@@ -842,6 +861,7 @@ describe("the guard fires on Brain write paths", () => {
       seed: (v) => void writeGuardPage(v),
       write: async (v) => {
         await applyHygienePlan(v, archivePlan(guardPagePath(v)), {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           resolveDeviceId,
           agent: "test-agent",
@@ -886,6 +906,7 @@ describe("the guard fires on Brain write paths", () => {
       name: "createNote",
       write: (v) =>
         void createNote(v, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           path: "notes/guard-created.md",
           content: "x",
@@ -1127,6 +1148,7 @@ describe("the guard stays off read paths", () => {
         void runDoctor(
           v,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -1288,7 +1310,10 @@ describe("writeSignal review gate", () => {
 
   test("gate off writes to the inbox with staged false", () => {
     setGate(false);
-    const res = writeSignal(vault, GATED_INPUT, { platformDirsEnv: processDirsEnv() });
+    const res = writeSignal(vault, GATED_INPUT, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(res.staged).toBe(false);
     expect(res.path.startsWith(brainDirs(vault).inbox)).toBe(true);
     expect(existsSync(brainDirs(vault).pending)).toBe(false);
@@ -1296,7 +1321,10 @@ describe("writeSignal review gate", () => {
 
   test("gate on stages into Brain/pending with staged true", () => {
     setGate(true);
-    const res = writeSignal(vault, GATED_INPUT, { platformDirsEnv: processDirsEnv() });
+    const res = writeSignal(vault, GATED_INPUT, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(res.staged).toBe(true);
     expect(res.path.startsWith(brainDirs(vault).pending)).toBe(true);
     expect(readdirSync(brainDirs(vault).pending).filter((f) => f.endsWith(".md"))).toEqual([
@@ -1315,13 +1343,13 @@ describe("writeSignal review gate", () => {
     const direct = writeSignal(
       vault,
       { ...GATED_INPUT, slug: "byte-compare" },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     setGate(true);
     const staged = writeSignal(
       vault,
       { ...GATED_INPUT, slug: "byte-compare" },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     expect(staged.id).toBe(direct.id);
     expect(readFileSync(staged.path, "utf8")).toBe(readFileSync(direct.path, "utf8"));
@@ -1336,7 +1364,7 @@ describe("writeSignal review gate", () => {
         slug: "dedup-under-gate",
         idempotency_key: "gate-dedup-1",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     expect(first.staged).toBe(true);
     const second = writeSignal(
@@ -1346,7 +1374,7 @@ describe("writeSignal review gate", () => {
         slug: "dedup-under-gate",
         idempotency_key: "gate-dedup-1",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     expect(second.deduped).toBe(true);
     expect(second.staged).toBe(false);
@@ -1358,6 +1386,7 @@ describe("writeSignal review gate", () => {
       vault,
       { ...GATED_INPUT, slug: "explicit-stage" },
       processDirsEnv(),
+      testRulePolicy,
     );
     // Exactly one staged document, written by the explicit path: the gate
     // would have routed an ungated write to the same directory, but the

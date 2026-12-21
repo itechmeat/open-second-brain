@@ -24,6 +24,7 @@
  * vocabulary, nothing touched.
  */
 
+import type { RulePolicyPort } from "../../brain/policy/index.ts";
 import { resolvePreferenceSlug, writePreference } from "../../rules/preference.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 import {
@@ -53,6 +54,8 @@ export const ROUTED_MARKER_KINDS: ReadonlySet<MarkerKind> = new Set<MarkerKind>(
 
 /** Where the marker was found, and the clock to stamp the artifact with. */
 export interface CaptureRouteContext {
+  /** The policy operations the preference write reads from its caller. */
+  readonly policy: RulePolicyPort;
   /** Platform directories of the host, for a fact marker's preference write. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Wikilink to the source note, e.g. `[[Daily/2026-07-27]]`. */
@@ -176,6 +179,7 @@ function routeFactMarker(
     {
       now: ctx.now,
       platformDirsEnv: ctx.platformDirsEnv,
+      policy: ctx.policy,
       host: { memoryPageExists, writePreference },
       unconfirmedWindowDays: ctx.unconfirmedWindowDays,
     },

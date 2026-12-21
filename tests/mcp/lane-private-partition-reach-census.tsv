@@ -2,7 +2,7 @@
 # One row per <file>::<function>::<primitive>, tab-separated: key, class, note, reviewed calls (the
 # number of calls of the primitive in the function when the row was reviewed; a call added later
 # fails the test until the row is reviewed again). Kept true by
-# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 253
+# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 256
 # lane-private-partition-reach-census.test.ts; the classes are listed there.
 src/core/audit/attestation/record.ts::writeAttestationRecord::atomicCreateFileSyncExclusive	no-lane-decision	-	1
 src/core/audit/attestation/record.ts::writeStoreAttestation::storeWrite	no-lane-decision	-	1
@@ -262,10 +262,13 @@ src/core/rules/preference.ts::writeStorePreference::storeWrite	b-fixed	brain_fee
 src/core/rules/rule-subject-summary.ts::writeRuleSummary::atomicWriteFileSync	a-shown	the device-local summary of the rule subjects (change about-me) the session start reads: counts of rules not yet classified and held back, and strikes by agent name, never a rule's text; written after brain_rules classify and check and by the nightly pass; the read the scan lists is the callers' own beside the chain (the dream pass and the view render pass above it), which does not feed it	1
 src/core/rules/session-mining-ledger.ts::recordSessionMiningOutcome::atomicWriteFileSync	no-lane-decision	-	1
 src/core/rules/session-mining-surveys.ts::writeSurveys::atomicWriteFileSync	no-lane-decision	-	1
+src/core/rules/signal-retire.ts::retireSignal::unlinkSync	not-reachable	an operator command writer (o2b brain signal, o2b brain standing-rules); the MCP handlers import the rules door, which names it, but no tool calls it	1
 src/core/rules/signal-state.ts::removeStoreSignal::storeWrite	b-guarded	its deleteBySource caller decides the member list on the whole fold and refuses a private member (ruling 5); its hygiene caller is judged per action on the whole fold (members-at-reach.ts, change lane-reach-residuals R11)	1
 src/core/rules/signal-state.ts::writeStoreSignalStates::storeWrite	not-reachable	no handler reaches this dream-state write in-process below local reach: brain_dream serves only a dry run (dream-tools.ts reach gate), brain_maintenance run and brain_dream_owner take or release are local only, the operator summary, the brief views and the review candidates call dream with dryRun, and the day check starts a detached worker outside the caller's scope	1
 src/core/rules/signal.ts::writeJudgedSignal::storeWrite	b-fixed	written after brain_feedback resolves the slug on the whole fold; a rule held in private under another slug is the fixed refusal before the signal (-identity-preference.test.ts)	1
 src/core/rules/signal.ts::writeVaultlessSignal::storeWrite	b-fixed	written after brain_feedback resolves the slug on the whole fold; a rule held in private under another slug is the fixed refusal before the signal (-identity-preference.test.ts)	1
+src/core/rules/standing-rules-write.ts::clearOperatorRules::removeLanePage	not-reachable	an operator command writer (o2b brain signal, o2b brain standing-rules); the MCP handlers import the rules door, which names it, but no tool calls it	1
+src/core/rules/standing-rules-write.ts::writeOperatorRules::writeLaneText	not-reachable	an operator command writer (o2b brain signal, o2b brain standing-rules); the MCP handlers import the rules door, which names it, but no tool calls it	1
 src/core/runtime/device-config.ts::placeDeviceTokens::atomicWriteFileSync	no-lane-decision	-	1
 src/core/runtime/device-config.ts::placeDeviceTokens::writeFileSync	no-lane-decision	-	1
 src/core/runtime/device-config.ts::removeDeviceTokens::renameSync	no-lane-decision	-	1

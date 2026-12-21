@@ -42,6 +42,7 @@
  * is not a preview.
  */
 
+import type { RulePolicyPort } from "../../brain/policy/index.ts";
 import { readFileSync } from "node:fs";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { relative, sep } from "node:path";
@@ -65,6 +66,8 @@ import { BRAIN_SIGNAL_SOURCE_TYPE } from "../types.ts";
 const MAX_FILE_SIZE_BYTES = 1_048_576; // 1 MiB
 
 export interface ScanInlineOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: RulePolicyPort;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, forwarded to the signal writer. */
@@ -181,7 +184,13 @@ export async function scanInline(
   // the agent never walks the vault without an operator opt-in.
   // v0.22.0: read-path `{{role}}` tokens are resolved inside
   // resolveNoteRoots via the optional vault-map.
-  const roots = resolveNoteRoots(vault, opts.configPath, opts.platformDirsEnv, opts.paths);
+  const roots = resolveNoteRoots(
+    vault,
+    opts.configPath,
+    opts.platformDirsEnv,
+    opts.policy,
+    opts.paths,
+  );
   if (roots.length === 0) {
     return Object.freeze({
       scanned: 0,
@@ -301,7 +310,7 @@ export async function scanInline(
             dedup_hash: hash,
             ...(marker.note ? { raw: marker.note } : {}),
           },
-          { platformDirsEnv: opts.platformDirsEnv, warn: opts.warn },
+          { platformDirsEnv: opts.platformDirsEnv, policy: opts.policy, warn: opts.warn },
         );
         dedupIndex.set(hash, { id: res.id, path: res.path });
         rewriteOps.push({ marker, signalId: res.id });
@@ -330,6 +339,7 @@ export async function scanInline(
       sourceRef: `[[${vaultRelSource}]]`,
       now,
       platformDirsEnv: opts.platformDirsEnv,
+      policy: opts.policy,
       skillProposals: opts.skillProposals,
       unconfirmedWindowDays: windowDays,
     };

@@ -43,6 +43,8 @@ export interface ProfileDoc {
 }
 
 export interface ProfileDocOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("./policy/index.ts").RulePolicyPort;
   readonly now: Date;
   /** Max preferences listed; default 10. */
   readonly topK?: number;
@@ -91,7 +93,11 @@ export function buildProfileDoc(
   configPath: string,
 ): ProfileDoc {
   const generatedAt = opts.now.toISOString();
-  const brief = buildMorningBrief(vault, { now: opts.now, topK: opts.topK ?? 10 }, configPath);
+  const brief = buildMorningBrief(
+    vault,
+    { now: opts.now, topK: opts.topK ?? 10, policy: opts.policy },
+    configPath,
+  );
 
   const { confirmed, signals, logDays } = profileCounts(vault);
 

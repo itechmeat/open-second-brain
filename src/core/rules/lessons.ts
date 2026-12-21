@@ -42,7 +42,7 @@ import { readerRefView, type ArtifactRefView } from "../brain/artifact-ref-view.
 import { storeRecordRefView } from "./store-record-visibility.ts";
 import { laneVaultRoot } from "../store/lane-pages.ts";
 import { decayWeight } from "../audit/continuity/usage-signal.ts";
-import { listDeadEnds, type DeadEndEntry } from "../claims/dead-ends.ts";
+
 import { logEntryAtReach } from "../brain/log-events-at-reach.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
 import { brainDirsForWrite, brainDirsOf, brainLessonsPath, vaultRelative } from "../brain/paths.ts";
@@ -54,9 +54,7 @@ import {
   LESSONS_CORROBORATION_MIN_DEFAULT,
   LESSONS_HALF_LIFE_DAYS_DEFAULT,
   LESSONS_LIMIT_DEFAULT,
-  loadBrainConfig,
-} from "../brain/policy/config-exports.ts";
-import { isoSecond } from "../brain/time.ts";
+} from "../paths/index.ts";
 import { normaliseWikilinkTarget } from "../brain/wikilink.ts";
 import {
   BRAIN_APPLY_RESULT,
@@ -64,6 +62,12 @@ import {
   BRAIN_PREFERENCE_STATUS,
   type BrainPreference,
 } from "../brain/types.ts";
+import { isoSecondAt } from "../paths/index.ts";
+import type { RulePolicyPort } from "../brain/policy/index.ts";
+import { listDeadEnds, type DeadEndEntry } from "../claims/index.ts";
+
+/** The policy operation the lessons digest reads from its caller. */
+export type LessonsPolicy = Pick<RulePolicyPort, "loadBrainConfig">;
 
 const FRONTMATTER_KIND = "brain-lessons";
 
@@ -363,6 +367,8 @@ function round4(n: number): number {
 // ----- Regeneration (mirrors active.ts) ------------------------------------
 
 export interface RegenerateLessonsOptions {
+  /** The policy operations the module takes from its caller. */
+  readonly policy: LessonsPolicy;
   /** Wall clock for `generated_at`. Defaults to `new Date()`. */
   readonly now?: Date;
 }
@@ -383,6 +389,8 @@ export interface LessonCounts {
 
 /** Who is reading the shared lessons digest. */
 export interface LessonsReaderOptions {
+  /** The policy operations the module takes from its caller. */
+  readonly policy: LessonsPolicy;
   /**
    * May this reader see the record at a vault-relative path? A preference
    * or dead-end it answers `false` for is treated as absent, and so is
@@ -447,7 +455,7 @@ function renderLessons(
   let corroborationMin = LESSONS_CORROBORATION_MIN_DEFAULT;
   let limit = LESSONS_LIMIT_DEFAULT;
   try {
-    const cfg = loadBrainConfig(vault, configPath);
+    const cfg = opts.policy.loadBrainConfig(vault, configPath);
     if (cfg.lessons) {
       halfLifeDays = cfg.lessons.half_life_days ?? halfLifeDays;
       corroborationMin = cfg.lessons.corroboration_min ?? corroborationMin;
@@ -502,14 +510,18 @@ function renderLessons(
 export function regenerateLessons(
   vault: string | null,
   configPath: string,
-  opts: RegenerateLessonsOptions = {},
+  opts: RegenerateLessonsOptions,
 ): RegenerateLessonsResult {
   if (typeof configPath !== "string") {
     throw new TypeError("regenerateLessons requires the config path from host or entry code");
   }
   const now = opts.now ?? new Date();
   const path = compiledDigestPath(vault, "lessons");
-  const rendered = renderLessons(vault, { now, generatedAt: isoSecond(now) }, configPath);
+  const rendered = renderLessons(
+    vault,
+    { now, generatedAt: isoSecondAt({ nowMs: now.getTime() }), policy: opts.policy },
+    configPath,
+  );
   const existingBody = readExistingBody(path);
   const changed = existingBody === null || existingBody !== rendered.body.trim();
   if (changed) {
@@ -540,7 +552,8 @@ export function renderLessonsForReader(
     {
       ...opts,
       now,
-      generatedAt: generatedAt ?? isoSecond(now),
+      generatedAt: generatedAt ?? isoSecondAt({ nowMs: now.getTime() }),
+      policy: opts.policy,
     },
     configPath,
   );
@@ -554,7 +567,7 @@ export function renderLessonsForReader(
 export function lessonsDigestPathForRead(
   vault: string | null,
   configPath: string,
-  opts: RegenerateLessonsOptions = {},
+  opts: RegenerateLessonsOptions,
 ): string {
   if (vault !== null && !digestsRenderedOnDemand(vault)) return brainLessonsPath(vault);
   // The cached generation stands while a render at its own instant still
@@ -567,7 +580,7 @@ export function lessonsDigestPathForRead(
     if (stamp !== null && !Number.isNaN(stampMs)) {
       const atStamp = renderLessons(
         vault,
-        { now: new Date(stampMs), generatedAt: stamp },
+        { now: new Date(stampMs), generatedAt: stamp, policy: opts.policy },
         configPath,
       );
       if (readExistingBody(path) === atStamp.body.trim()) return path;
@@ -585,7 +598,7 @@ export function lessonsDigestPathForRead(
 export function regenerateLessonsQuiet(
   vault: string | null,
   configPath: string,
-  opts: RegenerateLessonsOptions = {},
+  opts: RegenerateLessonsOptions,
 ): void {
   try {
     regenerateLessons(vault, configPath, opts);

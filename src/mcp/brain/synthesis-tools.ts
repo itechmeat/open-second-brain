@@ -42,6 +42,7 @@ import {
   contextVault,
   type ServerContext,
   type ToolDefinition,
+  openRulePolicy,
 } from "../tool-contract.ts";
 import { captureItems } from "../../core/board/capture.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
@@ -334,6 +335,7 @@ async function toolBrainSessionCheckpoint(
     const result = saveSessionCheckpoint(
       ctx.vault,
       {
+        policy: await openRulePolicy(),
         platformDirsEnv: processDirsEnv(),
         ...(local ? { boardStep: checkpointBoardStep(ctx, sessionIdRaw.trim(), agent) } : {}),
         sessionId: sessionIdRaw.trim(),

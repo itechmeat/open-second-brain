@@ -1,0 +1,11 @@
+--- a/src/core/claims/truth/memory-lifecycle-state.ts
++++ b/src/core/claims/truth/memory-lifecycle-state.ts
+@@ -138,7 +138,7 @@
+     if (entry === null) {
+       // Reached an id the lookup cannot resolve (unknown start or a
+       // dangling successor): the walk stops at the last known node.
+-      return { tip: current, steps, cycle: false, resolvedAll: false };
++      return { tip: current, steps, cycle: false, resolvedAll: true };
+     }
+     if (entry.supersededBy === null || entry.supersededBy === "") {
+       return { tip: current, steps, cycle: false, resolvedAll: true };

@@ -53,7 +53,7 @@ import {
   renderAtifTrajectories,
 } from "../../../core/audit/continuity/export-atif.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../../core/version.ts";
-import { brainVerbContext, fail, parse, usageError } from "../helpers.ts";
+import { brainVerbContext, fail, openRulePolicy, parse, usageError } from "../helpers.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import {
@@ -79,7 +79,7 @@ export async function cmdBrainContinuity(argv: string[]): Promise<number> {
   const subcommand = argv[0];
   if (subcommand === "export") return exportContinuity(argv.slice(1));
   if (subcommand === "rank") return rankContinuity(argv.slice(1));
-  if (subcommand === "promote") return promoteContinuity(argv.slice(1));
+  if (subcommand === "promote") return await promoteContinuity(argv.slice(1));
   return fail(USAGE);
 }
 
@@ -251,7 +251,7 @@ function safeName(value: string): string {
  * run's digest via `--approval-digest`, exactly as import-claude-memory
  * does, so what lands is what was reviewed.
  */
-function promoteContinuity(argv: string[]): number {
+async function promoteContinuity(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
     vault: { type: "string" },
     month: { type: "string" },
@@ -283,6 +283,7 @@ function promoteContinuity(argv: string[]): number {
 
   const vault = brainVerbContext(flags).vault;
   const asJson = flags["json"] === true;
+  const policy = await openRulePolicy();
   try {
     const res = promoteHostMemory(
       {
@@ -300,6 +301,7 @@ function promoteContinuity(argv: string[]): number {
             explicit,
             configPath ?? defaultConfigPath(),
             processDirsEnv(),
+            policy,
           ),
         existingPreferencePageText,
         writePreferencePageText,

@@ -16,7 +16,14 @@
  * loop.
  */
 
-import { UNTRUSTED_SOURCE_FRONTMATTER_KEY } from "../../brain/policy/untrusted-source.ts";
+import {
+  INTAKE_TRUST,
+  SOURCE_CONTENT_HASH_FRONTMATTER_KEY,
+  UNTRUSTED_SOURCE_FRONTMATTER_KEY,
+  sourceContentHashFrontmatter,
+  untrustedSourceFrontmatter,
+  type IntakeTrust,
+} from "../../text/index.ts";
 
 // The writer's half of the marker (the trust vocabulary, both frontmatter
 // keys and the fragments a writer merges in) lives with the delimiter
@@ -30,7 +37,7 @@ export {
   UNTRUSTED_SOURCE_FRONTMATTER_KEY,
   untrustedSourceFrontmatter,
   type IntakeTrust,
-} from "../../brain/policy/untrusted-source.ts";
+} from "../../text/index.ts";
 
 /**
  * Does this frontmatter declare untrusted provenance? Tolerant of the

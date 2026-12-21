@@ -1,0 +1,11 @@
+--- a/src/core/rules/preference.ts
++++ b/src/core/rules/preference.ts
+@@ -2094,7 +2094,7 @@
+     return preferenceStoreRecords(
+       oldId,
+       lifecycle,
+-      opts.authority ?? authorityFromOrigin(),
++      "human",
+       heldPrivate || preferencePrivacy(vault, lifecycle)(),
+       RETIRE_DECIDED_FIELDS,
+       undefined,

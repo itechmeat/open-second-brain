@@ -43,7 +43,6 @@ import {
   type MemoryPatch,
   type MemoryTarget,
 } from "./memory-target.ts";
-import { isoSecond } from "../../brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../brain/types.ts";
 import type { TemporalReplaceHost } from "./host.ts";
 import { SUPERSEDED_BY_KEY } from "./tombstone-read.ts";
@@ -54,8 +53,9 @@ import {
   VALID_FROM_KEY,
   VALID_UNTIL_KEY,
 } from "./validity.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 
-export * from "./validity.ts";
+export { TemporalReplaceError };
 
 export interface TemporalReplaceInput {
   readonly vault: string;
@@ -162,7 +162,7 @@ export function temporalReplace(input: TemporalReplaceInput): TemporalReplaceRes
 
   const explicitAgent = normalizeAgentArgument(input.agent ?? null);
   const agent = explicitAgent ?? input.host.resolveAgentName(input.configPath);
-  const loggedAt = isoSecond(new Date());
+  const loggedAt = isoSecondAt({ nowMs: Date.now() });
   withOperationPrivacy(isPrivate, () =>
     appendLogEvent(
       input.vault,

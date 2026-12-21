@@ -22,6 +22,7 @@
  * Nothing here writes either.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
@@ -95,6 +96,7 @@ function writeSession(
 /** Import one log (with recall, so turns reach continuity) and record it. */
 async function importOne(path: string): Promise<string> {
   await importSession(vault, path, {
+    policy: testRulePolicy,
     configPath: defaultConfigPath(),
     env: process.env,
     agent: "tester",
@@ -118,7 +120,7 @@ function minedMaterial(sessionId: string): ReadonlyArray<{
 }> {
   const boundary = buildCaptureBoundary(
     vault,
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   return listSessionRawTurns(vault, sessionId)
@@ -138,10 +140,7 @@ function mineBarren(sessionId: string): void {
   const plan = planExtractSignals(
     vault,
     sessionId,
-    {
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   commitExtractedSignals(
@@ -149,6 +148,7 @@ function mineBarren(sessionId: string): void {
     sessionId,
     { items: [] },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -169,10 +169,7 @@ function mineYield(sessionId: string): void {
   const plan = planExtractSignals(
     vault,
     sessionId,
-    {
-      now: NOW,
-      platformDirsEnv: processDirsEnv(),
-    },
+    { policy: testRulePolicy, now: NOW, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
   );
   commitExtractedSignals(
@@ -189,6 +186,7 @@ function mineYield(sessionId: string): void {
       ],
     },
     {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -201,8 +199,9 @@ function mineYield(sessionId: string): void {
 }
 
 describe("buildMiningCensus", () => {
-  test("a vault that imported nothing reports zero everywhere", () => {
-    const census = buildMiningCensus(vault, {
+  test("a vault that imported nothing reports zero everywhere", async () => {
+    const census = await buildMiningCensus(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -216,7 +215,8 @@ describe("buildMiningCensus", () => {
 
   test("an imported, never-mined session is undistilled", async () => {
     await importOne(writeSession("alpha.jsonl", [{ role: "user", text: "ship the parser" }]));
-    const census = buildMiningCensus(vault, {
+    const census = await buildMiningCensus(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -232,7 +232,8 @@ describe("buildMiningCensus", () => {
   test("a mined session with accepted yield on current content is distilled", async () => {
     await importOne(writeSession("alpha.jsonl", [{ role: "user", text: "ship the parser" }]));
     mineYield("alpha.jsonl");
-    const census = buildMiningCensus(vault, {
+    const census = await buildMiningCensus(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -244,7 +245,8 @@ describe("buildMiningCensus", () => {
   test("a mined session that yielded nothing accepted is known-nothing-new, not undistilled", async () => {
     await importOne(writeSession("alpha.jsonl", [{ role: "user", text: "ship the parser" }]));
     mineBarren("alpha.jsonl");
-    const census = buildMiningCensus(vault, {
+    const census = await buildMiningCensus(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -258,10 +260,13 @@ describe("buildMiningCensus", () => {
     await importOne(path);
     mineYield("alpha.jsonl");
     expect(
-      buildMiningCensus(vault, {
-        platformDirsEnv: processDirsEnv(),
-        configPath: defaultConfigPath(),
-      }).distilled,
+      (
+        await buildMiningCensus(vault, {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        })
+      ).distilled,
     ).toBe(1);
 
     // A second turn lands in the same log (an edit, or a resume), and the
@@ -285,7 +290,8 @@ describe("buildMiningCensus", () => {
     await importOne(path);
     expect(minedMaterial("alpha.jsonl").length).toBe(2);
 
-    const census = buildMiningCensus(vault, {
+    const census = await buildMiningCensus(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -301,7 +307,8 @@ describe("buildMiningCensus", () => {
     );
     const path = writeSession("blocked-one.jsonl", [{ role: "user", text: "ship the parser" }]);
     recordSessionImports(vault, [{ path, runtime: SESSION_RUNTIME_ID.claudeCode }]);
-    const census = buildMiningCensus(vault, {
+    const census = await buildMiningCensus(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -313,7 +320,8 @@ describe("buildMiningCensus", () => {
   test("a ledger entry whose session has no imported turns is excluded", async () => {
     const path = writeSession("never-imported.jsonl", [{ role: "user", text: "ship the parser" }]);
     recordSessionImports(vault, [{ path, runtime: SESSION_RUNTIME_ID.claudeCode }]);
-    const census = buildMiningCensus(vault, {
+    const census = await buildMiningCensus(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -326,7 +334,8 @@ describe("buildMiningCensus", () => {
     await importOne(
       writeSession("assistant-only.jsonl", [{ role: "assistant", text: "build done" }]),
     );
-    const census = buildMiningCensus(vault, {
+    const census = await buildMiningCensus(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -362,10 +371,13 @@ describe("buildMiningCensus", () => {
     ) as { entries: Record<string, { minedContentHash: string }> };
     expect(ledger.entries["alpha.jsonl"]?.minedContentHash).toBe(reduced);
     expect(
-      buildMiningCensus(vault, {
-        platformDirsEnv: processDirsEnv(),
-        configPath: defaultConfigPath(),
-      }).distilled,
+      (
+        await buildMiningCensus(vault, {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        })
+      ).distilled,
     ).toBe(1);
   });
 
@@ -375,10 +387,13 @@ describe("buildMiningCensus", () => {
     );
     mineYield("alpha.jsonl");
     expect(
-      buildMiningCensus(vault, {
-        platformDirsEnv: processDirsEnv(),
-        configPath: defaultConfigPath(),
-      }).distilled,
+      (
+        await buildMiningCensus(vault, {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        })
+      ).distilled,
     ).toBe(1);
 
     // The log moves (a rotated store, another machine's layout): the import
@@ -391,7 +406,8 @@ describe("buildMiningCensus", () => {
     renameSync(first, moved);
     recordSessionImports(vault, [{ path: moved, runtime: SESSION_RUNTIME_ID.claudeCode }]);
 
-    const census = buildMiningCensus(vault, {
+    const census = await buildMiningCensus(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -405,6 +421,7 @@ describe("buildMiningCensus", () => {
     // basename as a session the plan would refuse.
     const path = writeSession("pinned.jsonl", [{ role: "user", text: "ship the parser" }]);
     await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -417,7 +434,8 @@ describe("buildMiningCensus", () => {
       { path, runtime: SESSION_RUNTIME_ID.claudeCode, sessionId: "pinned-session" },
     ]);
     expect(
-      buildMiningCensus(vault, {
+      await buildMiningCensus(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       }),
@@ -428,7 +446,8 @@ describe("buildMiningCensus", () => {
 
     mineYield("pinned-session");
     expect(
-      buildMiningCensus(vault, {
+      await buildMiningCensus(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       }),
@@ -449,7 +468,8 @@ describe("buildMiningCensus", () => {
     // entry proves the rows split rather than merge.
     recordSessionImports(vault, [{ path: beta, runtime: SESSION_RUNTIME_ID.codex }]);
 
-    const census = buildMiningCensus(vault, {
+    const census = await buildMiningCensus(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -464,19 +484,20 @@ describe("buildMiningCensus", () => {
     expect(codex?.undistilled).toBe(0);
   });
 
-  test("a corrupt mining record refuses by name", () => {
+  test("a corrupt mining record refuses by name", async () => {
     const dir = join(vault, DERIVED_STORE_DIR);
     mkdirSync(dir, { recursive: true });
     writeFileSync(sessionMiningLedgerPath(vault), "{ this is not json", "utf8");
-    expect(() =>
+    await expect(
       buildMiningCensus(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       }),
-    ).toThrow(/session mining ledger is corrupted JSON/);
+    ).rejects.toThrow(/session mining ledger is corrupted JSON/);
   });
 
-  test("an unknown mining-record schema version refuses by name", () => {
+  test("an unknown mining-record schema version refuses by name", async () => {
     const dir = join(vault, DERIVED_STORE_DIR);
     mkdirSync(dir, { recursive: true });
     writeFileSync(
@@ -484,27 +505,29 @@ describe("buildMiningCensus", () => {
       JSON.stringify({ schema_version: 99, entries: {} }),
       "utf8",
     );
-    expect(() =>
+    await expect(
       buildMiningCensus(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       }),
-    ).toThrow(/schema_version 99 not supported/);
+    ).rejects.toThrow(/schema_version 99 not supported/);
   });
 
-  test("a corrupt import ledger refuses by name", () => {
+  test("a corrupt import ledger refuses by name", async () => {
     const dir = join(vault, DERIVED_STORE_DIR);
     mkdirSync(dir, { recursive: true });
     writeFileSync(sessionLedgerPath(vault), "{ this is not json", "utf8");
-    expect(() =>
+    await expect(
       buildMiningCensus(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       }),
-    ).toThrow(/session import ledger is corrupted JSON/);
+    ).rejects.toThrow(/session import ledger is corrupted JSON/);
   });
 
-  test("the census reads the continuity store a fixed number of times, whatever the backlog size", () => {
+  test("the census reads the continuity store a fixed number of times, whatever the backlog size", async () => {
     // A census that re-read the store once per imported session costs
     // sessions x store - quadratic in the backlog - and spends the whole
     // SessionStart hook budget on a realistic sweep. Seed a few sessions
@@ -540,10 +563,11 @@ describe("buildMiningCensus", () => {
     };
     // The spied reader is the continuity store's full listing - the one
     // whole-store read the census is allowed to make, once per build.
-    const storeReads = (): number => {
+    const storeReads = async (): Promise<number> => {
       const spy = spyOn(continuityStore, "listContinuityRecords");
       try {
-        buildMiningCensus(vault, {
+        await buildMiningCensus(vault, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           configPath: defaultConfigPath(),
         });
@@ -554,23 +578,29 @@ describe("buildMiningCensus", () => {
     };
 
     seed(3, 0);
-    const small = storeReads();
+    const small = await storeReads();
     // A census that stopped reading the store would pass the equality
     // below vacuously at zero.
     expect(small).toBeGreaterThan(0);
     expect(
-      buildMiningCensus(vault, {
-        platformDirsEnv: processDirsEnv(),
-        configPath: defaultConfigPath(),
-      }).undistilled,
+      (
+        await buildMiningCensus(vault, {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        })
+      ).undistilled,
     ).toBe(3);
     seed(300, 3);
-    const large = storeReads();
+    const large = await storeReads();
     expect(
-      buildMiningCensus(vault, {
-        platformDirsEnv: processDirsEnv(),
-        configPath: defaultConfigPath(),
-      }).undistilled,
+      (
+        await buildMiningCensus(vault, {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        })
+      ).undistilled,
     ).toBe(303);
     expect(large).toBe(small);
   });

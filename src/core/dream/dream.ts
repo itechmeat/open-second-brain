@@ -412,9 +412,14 @@ function uniqueNoVaultRunId(base: string): string {
  * `Brain/lessons.md` on an unswitched machine, the device-local cache on
  * a store-only one (design D14 item 7), which this warms.
  */
-function regenerateDigestPages(vault: string | null, now: Date, configPath: string): void {
-  regenerateActiveQuiet(vault, { now, configPath });
-  regenerateLessonsQuiet(vault, configPath, { now });
+function regenerateDigestPages(
+  vault: string | null,
+  now: Date,
+  configPath: string,
+  policy: import("../brain/policy/index.ts").RulePolicyPort,
+): void {
+  regenerateActiveQuiet(vault, { now, configPath, policy });
+  regenerateLessonsQuiet(vault, configPath, { now, policy });
 }
 
 /** What one window of a pass runs with (design D1). */
@@ -577,7 +582,7 @@ function dreamRun(
       requireDreamHost(host ?? undefined).healEnrichment,
     );
   }
-  regenerateDigestPages(vault, now, configPath);
+  regenerateDigestPages(vault, now, configPath, opts.policy);
   return {
     ...replayed.summary,
     windows: {
@@ -686,6 +691,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
       context.evidence,
       opts.platformDirsEnv,
       configPath,
+      opts.policy,
       checkpoint,
       opts.warn,
     );
@@ -756,7 +762,13 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
     // the ladder is planned before the `changed` gate, and the runId
     // collision path below re-plans - so an eager build paid that walk on
     // every dry run that fires nothing, and twice on a collision.
-    const linkCandidates = memoizedLinkCandidates(vault, opts.agentName, opts.readable, configPath);
+    const linkCandidates = memoizedLinkCandidates(
+      vault,
+      opts.agentName,
+      opts.readable,
+      configPath,
+      opts.policy,
+    );
 
     // Count-triggered fact rollup ladder (S3): pure counters over the
     // ADMITTED fact artifacts (preferences) against the persisted per-tier
@@ -807,6 +819,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
               opts.agentName,
               opts.readable,
               configPath,
+              opts.policy,
             ),
           };
         })();
@@ -844,7 +857,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
     reconciliation.entries.length === 0 &&
     (resume?.unrecoverable ?? run.unrecoverable ?? 0) === 0
   ) {
-    if (!dryRun && !run.replay) regenerateDigestPages(vault, now, configPath);
+    if (!dryRun && !run.replay) regenerateDigestPages(vault, now, configPath, opts.policy);
     // A run that changed nothing still finished (`dream` ends the stream
     // after the tail steps). Reporting it as an unterminated stream would
     // make an idempotent rerun - the common case - indistinguishable from
@@ -914,6 +927,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
       handle.checkpoint(WORKRUN_PHASE.closeComplete);
       const applied = applyDreamPlan({
         vault,
+        policy: opts.policy,
         platformDirsEnv: opts.platformDirsEnv,
         warn: opts.warn,
         configPath,
@@ -1059,7 +1073,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
     // this run creates no further archives - and the gate is where the
     // refusal and the removal list are reported, so a second prune here
     // would be a second rule for one directory.
-    if (!run.replay) regenerateDigestPages(vault, now, configPath);
+    if (!run.replay) regenerateDigestPages(vault, now, configPath, opts.policy);
   }
 
   // Pre-finalize safeguard checkpoint (no-dead-ends, Unit E). Everything

@@ -1,4 +1,3 @@
-import { buildRetentionReview } from "../../../core/rules/retention.ts";
 import { CliError, brainVerbContext, parse } from "../helpers.ts";
 
 /**
@@ -7,6 +6,7 @@ import { CliError, brainVerbContext, parse } from "../helpers.ts";
  * Recommendation-only lifecycle review over retired preferences and processed signals.
  */
 export async function cmdBrainRetention(argv: string[]): Promise<number> {
+  const rules = await import("../../../core/rules/index.ts");
   const { flags } = parse(argv, {
     vault: { type: "string" },
     now: { type: "string" },
@@ -14,7 +14,7 @@ export async function cmdBrainRetention(argv: string[]): Promise<number> {
   });
   const { vault } = brainVerbContext(flags);
   const now = parseNow(flags["now"]);
-  const report = buildRetentionReview(vault, now ? { now } : {});
+  const report = rules.buildRetentionReview(vault, now ? { now } : {});
 
   if (flags["json"]) {
     process.stdout.write(JSON.stringify(report, null, 2) + "\n");

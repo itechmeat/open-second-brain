@@ -1,5 +1,4 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { mergePreferences, BrainMergeError } from "../../../core/rules/merge.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import {
   brainVerbContext,
@@ -8,10 +7,12 @@ import {
   okJson,
   parse,
   readSingleLine,
+  openRulePolicy,
   resolveBrainAgent,
 } from "../helpers.ts";
 
 export async function cmdBrainMerge(argv: string[]): Promise<number> {
+  const rules = await import("../../../core/rules/index.ts");
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     "dry-run": { type: "boolean" },
@@ -27,10 +28,12 @@ export async function cmdBrainMerge(argv: string[]): Promise<number> {
   const dryRun = flags["dry-run"] === true;
   const force = flags["force"] === true;
   const wantJson = flags["json"] === true;
+  const policy = await openRulePolicy();
 
   let plan;
   try {
-    plan = mergePreferences(vault, keepId, dropId, {
+    plan = rules.mergePreferences(vault, keepId, dropId, {
+      policy,
       configPath: defaultConfigPath(),
       now: new Date(),
       agentName: agent,
@@ -39,7 +42,7 @@ export async function cmdBrainMerge(argv: string[]): Promise<number> {
       platformDirsEnv: processDirsEnv(),
     });
   } catch (exc) {
-    if (exc instanceof BrainMergeError) return fail(`brain merge: ${exc.message}`);
+    if (exc instanceof rules.BrainMergeError) return fail(`brain merge: ${exc.message}`);
     return fail(`brain merge: failed to plan merge: ${(exc as Error).message ?? exc}`);
   }
 
@@ -83,7 +86,8 @@ export async function cmdBrainMerge(argv: string[]): Promise<number> {
   }
 
   try {
-    mergePreferences(vault, keepId, dropId, {
+    rules.mergePreferences(vault, keepId, dropId, {
+      policy,
       configPath: defaultConfigPath(),
       now: new Date(),
       agentName: agent,
@@ -91,7 +95,7 @@ export async function cmdBrainMerge(argv: string[]): Promise<number> {
       platformDirsEnv: processDirsEnv(),
     });
   } catch (exc) {
-    if (exc instanceof BrainMergeError) return fail(`brain merge: ${exc.message}`);
+    if (exc instanceof rules.BrainMergeError) return fail(`brain merge: ${exc.message}`);
     return fail(`brain merge: failed to commit merge: ${(exc as Error).message ?? exc}`);
   }
 

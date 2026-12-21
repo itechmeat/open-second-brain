@@ -12,6 +12,7 @@
  * think to look.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -65,6 +66,7 @@ function stageOne(topic: string): string {
       slug: topic,
     },
     processDirsEnv(),
+    testRulePolicy,
   ).id;
 }
 

@@ -12,6 +12,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * own voice, and the log reader is the log lane, so none of them shape.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -59,7 +60,7 @@ function serverCtx(reach: TransportReach): ServerContext {
 }
 
 function resourceCtx(reach: TransportReach): ResourceContext {
-  return { vault, reach };
+  return { policy: testRulePolicy, vault, reach };
 }
 
 function fenced(label: string, body: string): string {
@@ -120,7 +121,11 @@ beforeEach(() => {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   writePreference(
     vault,
@@ -139,7 +144,11 @@ beforeEach(() => {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   stamp("Brain/preferences/pref-agented.md", "origin_channel: mcp-tool\n");
   // One dead-end, so the lessons corpus carries a stored-record lesson
@@ -155,8 +164,8 @@ beforeEach(() => {
     },
     SNAPSHOT_GATE,
   );
-  regenerateActive(vault, { configPath: defaultConfigPath() });
-  regenerateLessons(vault, defaultConfigPath());
+  regenerateActive(vault, { policy: testRulePolicy, configPath: defaultConfigPath() });
+  regenerateLessons(vault, defaultConfigPath(), { policy: testRulePolicy });
   appendLogEvent(
     vault,
     {
@@ -265,7 +274,11 @@ describe("o2b:// resource readers", () => {
         confidence: BRAIN_CONFIDENCE.high,
         confidence_value: 0.8,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     stamp("Brain/preferences/pref-cliobjection.md", "origin_channel: cli\n");
     writeSignal(
@@ -279,7 +292,7 @@ describe("o2b:// resource readers", () => {
         date: "2026-05-04",
         slug: "cliobjection-negative",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
 
     const local = readResource(resourceCtx(TRANSPORT_REACH.local), "o2b://topic/cliobjection");
@@ -358,7 +371,11 @@ describe("o2b:// resource readers", () => {
         confidence: BRAIN_CONFIDENCE.high,
         confidence_value: 0.8,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const local = readResource(resourceCtx(TRANSPORT_REACH.local), "o2b://digest/latest");
     const remote = readResource(resourceCtx(TRANSPORT_REACH.remote), "o2b://digest/latest");

@@ -244,7 +244,7 @@ export { collisionCandidates, detectAgentCollisions } from "./truth/collision.ts
 
 export { computeTruthStateWithConflicts } from "./truth/conflicts.ts";
 
-export { checkEntityContamination } from "./truth/contamination.ts";
+export { checkEntityContamination, hasEntityContaminationMarker } from "./truth/contamination.ts";
 
 export type { ContaminationEntityLike } from "./truth/contamination.ts";
 
@@ -288,6 +288,27 @@ export type { ProvenanceLevel } from "./truth/provenance-level.ts";
 export { StatedClaimsRefusal, appendStatedClaims } from "./truth/stated-claims.ts";
 
 export type { StatedClaim } from "./truth/stated-claims.ts";
+
+export {
+  LIFECYCLE_STATUS_KEY,
+  LIFECYCLE_STATUS_KEY_NORMALIZED,
+  MAX_CHAIN_DEPTH,
+  SUPERSEDED_BY_KEY,
+  TOMBSTONED_AT_KEY,
+  TOMBSTONE_REASON_KEY,
+  isTombstoned,
+  normalizeChainLink,
+  readLifecycleState,
+  readScalar,
+  resolveChainTip,
+} from "./truth/memory-lifecycle-state.ts";
+
+export type {
+  ChainLookup,
+  ChainLookupEntry,
+  LifecycleState,
+  ResolveChainTipResult,
+} from "./truth/memory-lifecycle-state.ts";
 
 export {
   CLAIMS_GRAMMAR,

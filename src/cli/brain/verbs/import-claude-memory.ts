@@ -5,7 +5,7 @@ import {
   getMemoryBackend,
   resolveMemoryBackend,
 } from "../../../core/brain/agent-backend/registry.ts";
-import { resolveBrainVault } from "../helpers.ts";
+import { resolveBrainVault, openRulePolicy } from "../helpers.ts";
 
 export async function cmdBrainImportClaudeMemory(argv: string[]): Promise<number> {
   const config = defaultConfigPath();
@@ -134,6 +134,7 @@ export async function cmdBrainImportClaudeMemory(argv: string[]): Promise<number
       backendId !== undefined ? getMemoryBackend(backendId) : resolveMemoryBackend(config);
     const memDir = memory ?? backend.discoverMemoryDir(vault);
     const res = importClaudeMemory({
+      policy: await openRulePolicy(),
       vault,
       memoryDir: memDir,
       mode,
