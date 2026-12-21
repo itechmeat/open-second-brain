@@ -18,7 +18,8 @@
  *     each naming the provider and model that attempted or answered it;
  *   - the per-route latency component for MCP route metrics.
  *
- * It never throws. A degrade is returned as a typed reason and the use
+ * It never throws for a well-formed call; a missing required input throws a
+ * TypeError naming it. A degrade is returned as a typed reason and the use
  * applies its own failure policy (context uses fall back to the
  * deterministic result; advisory uses omit their field).
  */
@@ -38,13 +39,13 @@ import {
   resolvedProviderEntries,
   type ResolvedDecisionModelConfig,
 } from "./config.ts";
-import type { ResolvedDecisionProvider } from "./config-types.ts";
+import type { ResolveDecisionSecret, ResolvedDecisionProvider } from "./config-types.ts";
 import { noteDecisionLatency } from "./latency.ts";
 import { makeEntryDecisionProvider } from "./provider.ts";
 import { emitDecisionModelCall, todaySpendUsd } from "./record.ts";
 import { attemptTimeoutMs } from "./request-floor.ts";
 import { estimateTokens } from "./state.ts";
-import { type OwnerProtection, requireOwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../brain/secrets/index.ts";
 
 /** Estimated cost of requests in flight in this process, per vault. */
 const IN_FLIGHT_USD = new Map<string, number>();
@@ -109,7 +110,10 @@ export interface RunDecisionOptions<C> {
    * adapter. Defaults to the configured chain, first entry first.
    */
   readonly provider?: DecisionProvider;
-  readonly env?: Readonly<Record<string, string | undefined>>;
+  /** The caller's environment; required, with no process fallback. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** The named-secret resolve supplied beside the environment. */
+  readonly resolveSecret: ResolveDecisionSecret;
   /**
    * Vault whose custody store backs a `$secret:NAME` key value at the use
    * site. Absent, the key value is read from `env` exactly as before the
@@ -164,6 +168,14 @@ interface ChainOptions {
   readonly modeOverride?: Exclude<DecisionModelMode, "off">;
 }
 
+function requireOwnerProtection(protectToOwner: OwnerProtection | undefined): void {
+  if (typeof protectToOwner !== "function") {
+    throw new TypeError(
+      "owner protection is required: supply the current-user restriction from host or entry code",
+    );
+  }
+}
+
 /**
  * The chain of attempts for one call, in configured order. An entry the
  * factory cannot build (no endpoint, a missing key) is skipped: it is
@@ -177,6 +189,7 @@ function buildChain(
   opts: ChainOptions,
   env: Readonly<Record<string, string | undefined>>,
   protectToOwner: OwnerProtection,
+  resolveSecret: ResolveDecisionSecret,
   secretsVault: string | null | undefined,
 ): ReadonlyArray<ChainAttempt> {
   if (opts.provider !== undefined) {
@@ -191,6 +204,7 @@ function buildChain(
       { allowInsecureHttp: cfg.allowInsecureHttp, timeoutMs: cfg.timeoutMs },
       env,
       protectToOwner,
+      resolveSecret,
       secretsVault,
     );
     if (adapter === null) continue;
@@ -222,17 +236,35 @@ export async function runDecision<C>(
 ): Promise<DecisionRunResult<C>> {
   // Required before the chain is built: an injected provider skips the
   // custody read that would otherwise demand it, so the run checks it here.
+  if (opts === null || typeof opts !== "object") {
+    throw new TypeError("runDecision requires env from the caller");
+  }
   requireOwnerProtection(opts.protectToOwner);
+  if (opts.env === null || typeof opts.env !== "object") {
+    throw new TypeError("runDecision requires env from the caller");
+  }
+  if (typeof opts.resolveSecret !== "function") {
+    throw new TypeError("runDecision requires resolveSecret from the caller");
+  }
   const cfg = opts.config;
   const configured = decisionModelModeFor(cfg, use);
   if (configured === "off" || cfg === null || cfg === undefined) return { status: "off" };
   const mode = opts.modeOverride ?? configured;
-  const env = opts.env ?? process.env;
+  const env = opts.env;
   const budgetMs = opts.timeoutMs ?? cfg.timeoutMs;
   // With the floor the budget runs from here, so preparation counts,
   // the construction of the provider chain included.
   const floorDeadline = opts.requestFloor === true ? Date.now() + budgetMs : null;
-  const chain = buildChain(cfg, use, mode, opts, env, opts.protectToOwner, opts.secretsVault);
+  const chain = buildChain(
+    cfg,
+    use,
+    mode,
+    opts,
+    env,
+    opts.protectToOwner,
+    opts.resolveSecret,
+    opts.secretsVault,
+  );
   if (chain.length === 0 || chain[0] === undefined) return { status: "off" };
   const primary = chain[0];
   const now = opts.now ?? (() => new Date());

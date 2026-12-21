@@ -55,6 +55,7 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { changedPaths, treeEntries, digestVaultTree } from "../../helpers/vault-digest.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { memoryPageExists } from "../../../src/core/rules/memory-pages.ts";
+import { unconfirmedWindowDays } from "../../helpers/policy-capabilities.ts";
 
 // The premise read and the preference write the caller supplies (`DeriveFactHost`).
 const DERIVE_FACT_HOST = { memoryPageExists, writePreference };
@@ -177,7 +178,12 @@ function writeThroughEveryCoreWriter(vault: string): void {
       level: "deduced",
       premises: ["pref-premise"],
     },
-    { platformDirsEnv: processDirsEnv(), host: DERIVE_FACT_HOST, now: NOW },
+    {
+      unconfirmedWindowDays: unconfirmedWindowDays(vault, defaultConfigPath()),
+      platformDirsEnv: processDirsEnv(),
+      host: DERIVE_FACT_HOST,
+      now: NOW,
+    },
     defaultConfigPath(),
   );
   writePreference(

@@ -45,11 +45,21 @@ import { discoverSkills, type SkillEntry } from "../../../src/core/surface/skill
 import { activeDecisionConfig } from "../../helpers/fake-decision-provider.ts";
 import { REPORT_READS } from "../../helpers/report-reads.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 
 /** The decision-backed attachment with the host owner protection supplied. */
 const attachWithDecision = (
-  opts: Omit<Parameters<typeof buildSkillAttachmentWithDecision>[0], "protectToOwner">,
-) => buildSkillAttachmentWithDecision({ ...opts, protectToOwner: restrictToOwner });
+  opts: Omit<
+    Parameters<typeof buildSkillAttachmentWithDecision>[0],
+    "protectToOwner" | "env" | "resolveSecret"
+  >,
+) =>
+  buildSkillAttachmentWithDecision({
+    ...opts,
+    protectToOwner: restrictToOwner,
+    env: process.env,
+    resolveSecret: resolveNamedSecret,
+  });
 
 const QUERY = "cut a release and write the changelog for the project";
 

@@ -21,6 +21,7 @@ import { routeExtractedFacts, type ExtractedFact } from "../../../src/core/claim
 import type { DedupIndexEntry } from "../../../src/core/brain/dedup-hash.ts";
 import { ideographs } from "../../helpers/unicode-samples.ts";
 import { FACT_ROUTE_HOST } from "../../../src/core/rules/signal.ts";
+import { ambientGuardrails } from "../../helpers/policy-capabilities.ts";
 
 let vault: string;
 let configHome: string;
@@ -86,6 +87,7 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -128,6 +130,7 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -164,6 +167,7 @@ describe("routeExtractedFacts anchoring with a junk-label node", () => {
     routeExtractedFacts(
       vault,
       {
+        ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -196,6 +200,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -222,6 +227,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -246,6 +252,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -273,6 +280,7 @@ describe("routeExtractedFacts separator-tolerant anchoring (F3)", () => {
     const result = routeExtractedFacts(
       vault,
       {
+        ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
         env: process.env,

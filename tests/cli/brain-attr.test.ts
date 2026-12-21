@@ -89,6 +89,31 @@ test("assign writes the attribute, show renders it, remove drops it", async () =
   expect(removed.attributes).toEqual([]);
 });
 
+test("a relative --vault resolves against the working directory for assign and remove", async () => {
+  // The claims door takes absolute vault roots: the command line makes a
+  // relative root absolute before the write reaches it.
+  const relativeVault = ["--vault", "vault", "--json"];
+  const assign = await runCli(
+    ["brain", "attr", "Notes/paper.md", "status=queued", ...relativeVault],
+    {
+      cwd: tmp,
+    },
+  );
+  expect(assign.stderr).toBe("");
+  expect(assign.returncode).toBe(0);
+  expect(readFileSync(join(vault, "Notes", "paper.md"), "utf8")).toContain("status=queued");
+
+  const remove = await runCli(
+    ["brain", "attr", "Notes/paper.md", "--remove", "status", ...relativeVault],
+    {
+      cwd: tmp,
+    },
+  );
+  expect(remove.stderr).toBe("");
+  expect(remove.returncode).toBe(0);
+  expect(readFileSync(join(vault, "Notes", "paper.md"), "utf8")).not.toContain("status=queued");
+});
+
 test("an undeclared field is a usage error teaching the vocabulary", async () => {
   const result = await runCli(["brain", "attr", "Notes/paper.md", "rating=5", "--vault", vault]);
   expect(result.returncode).toBe(2);

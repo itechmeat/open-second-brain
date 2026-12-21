@@ -1,41 +1,21 @@
+import type {
+  BrainSchemaReport,
+  SchemaMutationHost,
+  SchemaPackIntegrity,
+  SchemaReportFinding,
+  SchemaReportReads,
+} from "../../../core/claims/index.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { resolveSearchConfig } from "../../../core/search/search-config.ts";
-import {
-  applySchemaAdminMutations,
-  buildSchemaGraph,
-  buildSchemaLint,
-  buildSchemaStats,
-  buildSchemaSyncResult,
-  explainSchemaToken,
-  parseSchemaMutationPayloads,
-  reviewSchemaOrphans,
-} from "../../../core/claims/schema-admin.ts";
-import {
-  assessSchemaPackIntegrity,
-  SCHEMA_PACK_INTEGRITY,
-  type SchemaPackIntegrity,
-} from "../../../core/claims/schema-integrity.ts";
-import {
-  previewSchemaMutations,
-  SCHEMA_ADOPT_ONLY_UNSWITCHED,
-} from "../../../core/claims/schema-mutate.ts";
 import { formatStampMismatch } from "../../../core/integrity/index.ts";
-import {
-  buildSchemaReport,
-  type BrainSchemaReport,
-  type SchemaReportFinding,
-} from "../../../core/claims/schema-report.ts";
-import { SCHEMA_VOCAB_CATEGORIES } from "../../../core/claims/schema-vocab.ts";
 import { isStoreOnly } from "../../../core/store/store-only.ts";
 import { fail, parse, resolveBrainVault } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { readBlockedRelationRows } from "../../../core/search/link-constraints.ts";
-import type { SchemaMutationHost } from "../../../core/claims/schema-mutate.ts";
 import { refuseDocumentDeny } from "../../../core/rules/write-disposition.ts";
 import { resolveAgentName } from "../../../core/config.ts";
-import type { SchemaReportReads } from "../../../core/claims/schema-report.ts";
 import { signalPageRaw, storePagesIn } from "../../../core/rules/memory-pages.ts";
 import {
   parsePreference,
@@ -49,7 +29,7 @@ import { parseSignal, parseStoreSignal } from "../../../core/rules/signal.ts";
  * The memory page reads and parsers the schema report counts types
  * through (`SchemaReportReads`).
  */
-const SCHEMA_REPORT_READS: SchemaReportReads = {
+const SCHEMA_REPORT_READS: Omit<SchemaReportReads, "loadBrainConfig"> = {
   storePagesIn,
   signalPageRaw,
   parsePreference: (path) => parsePreference(path),
@@ -65,7 +45,7 @@ const SCHEMA_REPORT_READS: SchemaReportReads = {
  * (`SchemaMutationHost`): the agent and the platform directories of the
  * default configuration and process, as the apply read them itself.
  */
-const SCHEMA_MUTATION_HOST: SchemaMutationHost = {
+const SCHEMA_MUTATION_HOST: Omit<SchemaMutationHost, "writeSharedSettingEntries"> = {
   refuseDocumentDeny: (vault, lane, platformDirsEnv, subject, opts) =>
     refuseDocumentDeny(vault, lane, platformDirsEnv, subject, {
       ...opts,
@@ -75,7 +55,53 @@ const SCHEMA_MUTATION_HOST: SchemaMutationHost = {
   platformDirsEnv: () => processDirsEnv(),
 };
 
+/**
+ * The schema command: the settings read and the shared settings write it
+ * hands to claims come from the settings group of a policy handle opened
+ * here, closed when the command returns.
+ */
 export async function cmdBrainSchema(argv: string[]): Promise<number> {
+  const { openPolicy } = await import("../../../core/brain/policy/index.ts");
+  const policy = openPolicy({ vault: null, configPath: defaultConfigPath() });
+  try {
+    const settings = await policy.settings();
+    return await runBrainSchema(
+      argv,
+      {
+        ...SCHEMA_REPORT_READS,
+        loadBrainConfig: settings.loadBrainConfig,
+      },
+      {
+        ...SCHEMA_MUTATION_HOST,
+        writeSharedSettingEntries: settings.writeSharedSettingEntries,
+      },
+    );
+  } finally {
+    policy.close();
+  }
+}
+
+async function runBrainSchema(
+  argv: string[],
+  reportReads: SchemaReportReads,
+  mutationHost: SchemaMutationHost,
+): Promise<number> {
+  const {
+    applySchemaAdminMutations,
+    assessSchemaPackIntegrity,
+    buildSchemaGraph,
+    buildSchemaLint,
+    buildSchemaReport,
+    buildSchemaStats,
+    buildSchemaSyncResult,
+    explainSchemaToken,
+    parseSchemaMutationPayloads,
+    previewSchemaMutations,
+    reviewSchemaOrphans,
+    SCHEMA_ADOPT_ONLY_UNSWITCHED,
+    SCHEMA_PACK_INTEGRITY,
+    SCHEMA_VOCAB_CATEGORIES,
+  } = await import("../../../core/claims/index.ts");
   const subcommands = new Set([
     "report",
     "stats",
@@ -116,18 +142,25 @@ export async function cmdBrainSchema(argv: string[]): Promise<number> {
   try {
     switch (subcommand) {
       case "report": {
-        const report = buildSchemaReport(vault, SCHEMA_REPORT_READS, defaultConfigPath());
+        const report = buildSchemaReport(vault, reportReads, defaultConfigPath());
         // The report used to describe the ontology without saying whether
         // it is still the ontology that was applied. An intact pack, a
         // hand-edited one, and one nothing ever sealed rendered the same.
         const integrity = assessSchemaPackIntegrity(vault);
         if (flags["json"]) return writeJson({ ...report, integrity });
-        process.stdout.write(renderSchemaReportText(report, integrity));
+        process.stdout.write(
+          renderSchemaReportText(
+            report,
+            integrity,
+            SCHEMA_VOCAB_CATEGORIES,
+            SCHEMA_PACK_INTEGRITY.modified,
+          ),
+        );
         return 0;
       }
       case "stats":
         return writeResult(
-          buildSchemaStats(vault, SCHEMA_REPORT_READS, defaultConfigPath()),
+          buildSchemaStats(vault, reportReads, defaultConfigPath()),
           Boolean(flags["json"]),
           renderGenericText,
         );
@@ -137,7 +170,7 @@ export async function cmdBrainSchema(argv: string[]): Promise<number> {
             vault,
             {
               readBlockedRelationRows,
-              reportReads: SCHEMA_REPORT_READS,
+              reportReads,
               dbPath: resolveSearchConfig({
                 protectToOwner: restrictToOwner,
                 platformDirsEnv: processDirsEnv(),
@@ -156,14 +189,14 @@ export async function cmdBrainSchema(argv: string[]): Promise<number> {
         const token = positional[0];
         if (!token) throw new Error("schema explain requires a token");
         return writeResult(
-          explainSchemaToken(vault, token, SCHEMA_REPORT_READS, defaultConfigPath()),
+          explainSchemaToken(vault, token, reportReads, defaultConfigPath()),
           Boolean(flags["json"]),
           renderGenericText,
         );
       }
       case "orphans":
         return writeResult(
-          reviewSchemaOrphans(vault, SCHEMA_REPORT_READS, defaultConfigPath()),
+          reviewSchemaOrphans(vault, reportReads, defaultConfigPath()),
           Boolean(flags["json"]),
           renderGenericText,
         );
@@ -196,7 +229,7 @@ export async function cmdBrainSchema(argv: string[]): Promise<number> {
         const reason = flags["reason"] as string | undefined;
         const result = await applySchemaAdminMutations(vault, mutations, {
           configPath: defaultConfigPath(),
-          host: SCHEMA_MUTATION_HOST,
+          host: mutationHost,
           actor: flags["actor"] as string,
           ...(reason !== undefined ? { reason } : {}),
           // The operator's own change (store-only machines write it as a
@@ -249,23 +282,37 @@ function renderGenericText(value: unknown): string {
  * mismatch rendering, so it reads the same here as on every other
  * integrity surface.
  */
-function renderIntegrityLines(integrity: SchemaPackIntegrity): ReadonlyArray<string> {
+function renderIntegrityLines(
+  integrity: SchemaPackIntegrity,
+  modified: string,
+): ReadonlyArray<string> {
   const reason =
     integrity.unverified_reason === undefined ? "" : ` (${integrity.unverified_reason})`;
   const lines = [`integrity: ${integrity.status}${reason}`];
-  if (integrity.status === SCHEMA_PACK_INTEGRITY.modified) {
+  if (integrity.status === modified) {
     for (const mismatch of integrity.mismatches) lines.push(`  ${formatStampMismatch(mismatch)}`);
   }
   return lines;
 }
 
-function renderSchemaReportText(report: BrainSchemaReport, integrity: SchemaPackIntegrity): string {
-  const lines = ["brain schema", "", ...renderIntegrityLines(integrity), "", "vocabulary:"];
-  for (const category of SCHEMA_VOCAB_CATEGORIES) {
+function renderSchemaReportText(
+  report: BrainSchemaReport,
+  integrity: SchemaPackIntegrity,
+  categories: ReadonlyArray<keyof BrainSchemaReport["vocabulary"]>,
+  modified: string,
+): string {
+  const lines = [
+    "brain schema",
+    "",
+    ...renderIntegrityLines(integrity, modified),
+    "",
+    "vocabulary:",
+  ];
+  for (const category of categories) {
     lines.push(`  ${category}: ${report.vocabulary[category].join(", ") || "(none)"}`);
   }
   lines.push("", "usage:");
-  for (const category of SCHEMA_VOCAB_CATEGORIES) {
+  for (const category of categories) {
     const usage = report.usage[category].map((item) => `${item.token} x${item.count}`).join(", ");
     lines.push(`  ${category} usage: ${usage || "(none)"}`);
   }

@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The ordered provider chain (`decision_model_providers`, issue #264):
@@ -81,10 +83,13 @@ describe("decision_model_providers resolution", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: CHAIN_ENV,
         config: chainConfig(),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(CHAIN_ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -105,7 +110,7 @@ describe("decision_model_providers resolution", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: CHAIN_ENV,
         config: {
           decision_model_enabled: "true",
@@ -113,6 +118,9 @@ describe("decision_model_providers resolution", () => {
           decision_model_uses: "rerank:shadow",
         },
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(CHAIN_ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -125,10 +133,13 @@ describe("decision_model_providers resolution", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: CHAIN_ENV,
         config: chainConfig({ decision_model_provider: "openrouter" }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(CHAIN_ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -141,10 +152,13 @@ describe("decision_model_providers resolution", () => {
     const unknown = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: CHAIN_ENV,
         config: chainConfig({ decision_model_providers: "compatible,somewhere" }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(CHAIN_ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -154,10 +168,13 @@ describe("decision_model_providers resolution", () => {
     const duplicate = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: CHAIN_ENV,
         config: chainConfig({ decision_model_providers: "typesafe,typesafe" }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(CHAIN_ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -169,10 +186,13 @@ describe("decision_model_providers resolution", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: CHAIN_ENV,
         config: chainConfig({ decision_model_providers: " , " }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(CHAIN_ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -184,10 +204,13 @@ describe("decision_model_providers resolution", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: CHAIN_ENV,
         config: chainConfig({ decision_model_providers: "typesafe,compatible" }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(CHAIN_ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -199,7 +222,7 @@ describe("decision_model_providers resolution", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: CHAIN_ENV,
         config: chainConfig({
           decision_model_providers: "typesafe,compatible",
@@ -208,6 +231,9 @@ describe("decision_model_providers resolution", () => {
           decision_model_providers_compatible_env_key: FALLBACK_KEY_VAR,
         }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(CHAIN_ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -222,10 +248,13 @@ describe("decision_model_providers resolution", () => {
     const none = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: {},
         config: chainConfig(),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor({}, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -233,10 +262,16 @@ describe("decision_model_providers resolution", () => {
     const secondHasKey = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: { TYPESAFE_API_KEY: fakeCredential("O2B_TEST_CHAIN") } as NodeJS.ProcessEnv,
         config: chainConfig(),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(
+          { TYPESAFE_API_KEY: fakeCredential("O2B_TEST_CHAIN") } as NodeJS.ProcessEnv,
+          defaultConfigPath(),
+        ),
       },
       defaultConfigPath(),
     );
@@ -250,11 +285,13 @@ describe("decision_model_providers resolution", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: CHAIN_ENV,
         config: chainConfig(),
         vault: null,
         thresholdsPath: null,
+
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -282,7 +319,7 @@ describe("chain fallback in runDecision", () => {
       const cfg = resolveDecisionModelConfig(
         {
           protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           env: CHAIN_ENV,
           config: chainConfig({
             decision_model_base_url: "http://127.0.0.1:1",
@@ -292,6 +329,9 @@ describe("chain fallback in runDecision", () => {
             decision_model_uses: "rerank:shadow",
           }),
           vault,
+
+          resolveSecret: resolveNamedSecret,
+          thresholdsPath: decisionThresholdsPathFor(CHAIN_ENV, defaultConfigPath()),
         },
         defaultConfigPath(),
       );
@@ -300,6 +340,8 @@ describe("chain fallback in runDecision", () => {
         protectToOwner: restrictToOwner,
         config: cfg,
         env: CHAIN_ENV,
+
+        resolveSecret: resolveNamedSecret,
       });
       expect(result.status).toBe("ok");
       // The result names the entry that answered, not the first one.
@@ -331,7 +373,7 @@ describe("chain fallback in runDecision", () => {
       const cfg = resolveDecisionModelConfig(
         {
           protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           env: CHAIN_ENV,
           config: chainConfig({
             decision_model_base_url: hang.url,
@@ -341,6 +383,9 @@ describe("chain fallback in runDecision", () => {
             decision_model_timeout_ms: "500",
           }),
           vault,
+
+          resolveSecret: resolveNamedSecret,
+          thresholdsPath: decisionThresholdsPathFor(CHAIN_ENV, defaultConfigPath()),
         },
         defaultConfigPath(),
       );
@@ -349,6 +394,8 @@ describe("chain fallback in runDecision", () => {
         protectToOwner: restrictToOwner,
         config: cfg,
         env: CHAIN_ENV,
+
+        resolveSecret: resolveNamedSecret,
       });
       const elapsed = Date.now() - started;
       expect(result.status).toBe("ok");
@@ -377,7 +424,7 @@ describe("chain fallback in runDecision", () => {
       const cfg = resolveDecisionModelConfig(
         {
           protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           env: CHAIN_ENV,
           config: chainConfig({
             decision_model_base_url: hang.url,
@@ -386,6 +433,9 @@ describe("chain fallback in runDecision", () => {
             decision_model_uses: "rerank:shadow",
           }),
           vault,
+
+          resolveSecret: resolveNamedSecret,
+          thresholdsPath: decisionThresholdsPathFor(CHAIN_ENV, defaultConfigPath()),
         },
         defaultConfigPath(),
       );
@@ -398,6 +448,8 @@ describe("chain fallback in runDecision", () => {
         env: CHAIN_ENV,
         timeoutMs: MIN_REQUEST_MS * 2 - 1,
         requestFloor: true,
+
+        resolveSecret: resolveNamedSecret,
       });
       expect(result).toMatchObject({ status: "degraded", reason: "timeout" });
       expect(hang.requests).toHaveLength(1);
@@ -420,7 +472,7 @@ describe("chain fallback in runDecision", () => {
       const cfg = resolveDecisionModelConfig(
         {
           protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           env: CHAIN_ENV,
           config: chainConfig({
             decision_model_base_url: refusing.url,
@@ -429,6 +481,9 @@ describe("chain fallback in runDecision", () => {
             decision_model_uses: "rerank:shadow",
           }),
           vault,
+
+          resolveSecret: resolveNamedSecret,
+          thresholdsPath: decisionThresholdsPathFor(CHAIN_ENV, defaultConfigPath()),
         },
         defaultConfigPath(),
       );
@@ -436,6 +491,8 @@ describe("chain fallback in runDecision", () => {
         protectToOwner: restrictToOwner,
         config: cfg,
         env: CHAIN_ENV,
+
+        resolveSecret: resolveNamedSecret,
       });
       expect(result).toMatchObject({ status: "degraded", reason: "http_401" });
       expect(next.requests).toHaveLength(0);
@@ -453,7 +510,7 @@ describe("chain fallback in runDecision", () => {
       const cfg = resolveDecisionModelConfig(
         {
           protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           env: { TYPESAFE_API_KEY: fakeCredential("O2B_TEST_CHAIN") } as NodeJS.ProcessEnv,
           config: chainConfig({
             decision_model_providers: "compatible,typesafe",
@@ -465,6 +522,12 @@ describe("chain fallback in runDecision", () => {
             decision_model_uses: "rerank:shadow",
           }),
           vault,
+
+          resolveSecret: resolveNamedSecret,
+          thresholdsPath: decisionThresholdsPathFor(
+            { TYPESAFE_API_KEY: fakeCredential("O2B_TEST_CHAIN") } as NodeJS.ProcessEnv,
+            defaultConfigPath(),
+          ),
         },
         defaultConfigPath(),
       );
@@ -473,6 +536,8 @@ describe("chain fallback in runDecision", () => {
         protectToOwner: restrictToOwner,
         config: cfg,
         env: { TYPESAFE_API_KEY: fakeCredential("O2B_TEST_CHAIN") } as NodeJS.ProcessEnv,
+
+        resolveSecret: resolveNamedSecret,
       });
       expect(result.status).toBe("ok");
       const records = listDecisionModelCalls(vault);
@@ -488,11 +553,14 @@ describe("check with a chain", () => {
   test("the report lists the order and per-entry key state without any request", async () => {
     const report = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: chainConfig(),
         vault: null,
         env: CHAIN_ENV,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(CHAIN_ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -514,7 +582,7 @@ describe("check with a chain", () => {
     try {
       const report = await buildDecisionModelCheck(
         {
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           protectToOwner: restrictToOwner,
           config: chainConfig({
             decision_model_base_url: deadUrl,
@@ -525,6 +593,9 @@ describe("check with a chain", () => {
           vault,
           env: CHAIN_ENV,
           ping: true,
+
+          resolveSecret: resolveNamedSecret,
+          thresholdsPath: decisionThresholdsPathFor(CHAIN_ENV, defaultConfigPath()),
         },
         defaultConfigPath(),
       );
@@ -548,7 +619,7 @@ describe("check with a chain", () => {
     await dead.close();
     const report = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: chainConfig({
           decision_model_base_url: deadUrl,
@@ -559,6 +630,9 @@ describe("check with a chain", () => {
         vault: null,
         env: CHAIN_ENV,
         ping: true,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(CHAIN_ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );

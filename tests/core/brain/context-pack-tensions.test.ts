@@ -10,7 +10,7 @@ import {
   persistTension,
   resolveTension,
 } from "../../../src/core/claims/tensions.ts";
-import type { NoteContradictionFinding } from "../../../src/core/brain/policy/stance.ts";
+import type { NoteContradictionFinding } from "../../../src/core/paths/index.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";

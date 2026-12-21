@@ -15,19 +15,7 @@
  */
 
 import { defaultConfigPath } from "../../../core/config.ts";
-import {
-  allClaims,
-  buildClaimGraph,
-  currentTruth,
-  loadClaimGraph,
-  rebuildClaimGraph,
-  truthAt,
-  whatContests,
-  whatReplaced,
-  type ClaimGraph,
-  type ClaimGraphStorePages,
-  type ClaimNode,
-} from "../../../core/claims/claim-graph.ts";
+import type { ClaimGraph, ClaimGraphStorePages, ClaimNode } from "../../../core/claims/index.ts";
 import { storeRecordPages } from "../../../core/rules/memory-pages.ts";
 import {
   brainVaultFor,
@@ -68,12 +56,20 @@ function renderNode(n: ClaimNode): Record<string, unknown> {
 export const claimGraphStorePages: ClaimGraphStorePages = (vault) =>
   storeRecordPages(vault, { signalStates: "all" });
 
-/** Load the persisted projection, or build a fresh in-memory one. */
-function resolveGraph(vault: string): ClaimGraph {
-  return loadClaimGraph(vault) ?? buildClaimGraph(vault, { storePages: claimGraphStorePages });
-}
-
 export async function cmdBrainClaims(argv: string[]): Promise<number> {
+  const {
+    allClaims,
+    buildClaimGraph,
+    currentTruth,
+    loadClaimGraph,
+    rebuildClaimGraph,
+    truthAt,
+    whatContests,
+    whatReplaced,
+  } = await import("../../../core/claims/index.ts");
+  // Load the persisted projection, or build a fresh in-memory one.
+  const resolveGraph = (vault: string): ClaimGraph =>
+    loadClaimGraph(vault) ?? buildClaimGraph(vault, { storePages: claimGraphStorePages });
   const { flags } = parse(argv, {
     vault: { type: "string" },
     config: { type: "string" },

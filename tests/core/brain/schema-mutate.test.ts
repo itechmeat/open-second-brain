@@ -29,12 +29,14 @@ import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
   refuseDocumentDeny,
   resolveAgentName: () => resolveAgentName(),
   platformDirsEnv: () => processDirsEnv(),
+  writeSharedSettingEntries,
 };
 
 // The legacy day log and ledgers are read under their un-sharded names.

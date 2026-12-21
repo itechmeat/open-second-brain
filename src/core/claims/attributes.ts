@@ -14,12 +14,12 @@
  */
 
 import { parseFrontmatter, writeFrontmatterAtomic } from "../vault.ts";
-import { resolveNotePath } from "../brain/note-path.ts";
-import { governCallerNamedWritePath } from "../brain/policy/write-binding/index.ts";
+import type { CallerNamedWriteCheck } from "./labels.ts";
 import { assertStandingRulesNotTargeted } from "../brain/paths.ts";
 import { normalizeSchemaToken } from "./schema-vocab.ts";
 import type { SchemaPack } from "./schema-pack.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
+import { resolveNotePathIn } from "../paths/index.ts";
 
 /**
  * Surfaces for the caller-named governance refusal. The CLI `brain attr`
@@ -43,6 +43,18 @@ export class AttributeVocabularyError extends Error {
   }
 }
 
+/** Refuse a call without the caller-named write check, before any effect. */
+function requireWriteCheck(
+  opts: { readonly governWritePath?: unknown } | undefined,
+  entry: string,
+): CallerNamedWriteCheck {
+  const check = opts?.governWritePath;
+  if (typeof check !== "function") {
+    throw new TypeError(`${entry} requires the caller-named write check from the caller`);
+  }
+  return check as CallerNamedWriteCheck;
+}
+
 export interface AttributeAssignment {
   readonly type: string;
   readonly field: string;
@@ -53,10 +65,14 @@ export interface AssignNoteAttributeOptions {
   readonly field: string;
   readonly value: string;
   readonly pack: SchemaPack;
+  /** The caller-named write check; see {@link CallerNamedWriteCheck}. */
+  readonly governWritePath: CallerNamedWriteCheck;
 }
 
 export interface RemoveNoteAttributeOptions {
   readonly field: string;
+  /** The caller-named write check; see {@link CallerNamedWriteCheck}. */
+  readonly governWritePath: CallerNamedWriteCheck;
 }
 
 export interface NoteAttributeResult {
@@ -145,6 +161,7 @@ export function assignNoteAttribute(
   opts: AssignNoteAttributeOptions,
   configPath: string,
 ): NoteAttributeResult {
+  const governWritePath = requireWriteCheck(opts, "assignNoteAttribute");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   // The note-target envelope's walls, applied at this seam because the
@@ -153,8 +170,8 @@ export function assignNoteAttribute(
   // name, the declared write binding is enforced. Run before the type
   // read so a refused target performs no I/O at all.
   assertStandingRulesNotTargeted(vault, relPath, ATTR_ASSIGN_SURFACE);
-  governCallerNamedWritePath(vault, relPath, ATTR_ASSIGN_SURFACE, configPath);
-  const path = resolveNotePath(vault, relPath);
+  governWritePath(vault, relPath, ATTR_ASSIGN_SURFACE, configPath);
+  const path = resolveNotePathIn({ vaultRoot: vault }, relPath);
   const [metadata, body] = parseFrontmatter(path);
   const rawType = metadata["type"];
   if (typeof rawType !== "string" || normalizeSchemaToken(rawType).length === 0) {
@@ -180,14 +197,15 @@ export function removeNoteAttribute(
   opts: RemoveNoteAttributeOptions,
   configPath: string,
 ): RemoveNoteAttributeResult {
+  const governWritePath = requireWriteCheck(opts, "removeNoteAttribute");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   // Removal rewrites the same frontmatter with the same overwrite, so it
   // is the same write and takes the same refusals.
   assertStandingRulesNotTargeted(vault, relPath, ATTR_REMOVE_SURFACE);
-  governCallerNamedWritePath(vault, relPath, ATTR_REMOVE_SURFACE, configPath);
+  governWritePath(vault, relPath, ATTR_REMOVE_SURFACE, configPath);
   const field = normalizeSchemaToken(opts.field);
-  const path = resolveNotePath(vault, relPath);
+  const path = resolveNotePathIn({ vaultRoot: vault }, relPath);
   const [metadata, body] = parseFrontmatter(path);
   const existing = readAttributeEntries(metadata);
   const next = existing.filter((entry) => !entry.startsWith(`${field}=`));

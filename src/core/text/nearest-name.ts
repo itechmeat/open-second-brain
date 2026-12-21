@@ -3,7 +3,7 @@
  * (evidence-at-the-boundary, task C3).
  *
  * Nothing in this repository measured string distance before this
- * module: `core/brain/similarity.ts` is word-set Jaccard, which scores
+ * module: `similarity.ts` is word-set Jaccard, which scores
  * `quiery` against `query` at zero because they share no whole word, and
  * `cli/argparse.ts` rejected an unknown flag with no suggestion at all.
  * So a caller who mistyped an argument name got either silence or a

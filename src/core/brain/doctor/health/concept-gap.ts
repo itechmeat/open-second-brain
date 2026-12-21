@@ -14,7 +14,7 @@
  */
 
 import { extractEntities } from "../../../search/entities.ts";
-import { tokenise } from "../../similarity.ts";
+import { tokenise } from "../../../text/index.ts";
 import { parseIsoUtc } from "./iso-time.ts";
 
 export interface ConceptGapFinding {

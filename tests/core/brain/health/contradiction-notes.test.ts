@@ -16,7 +16,7 @@ import { BRAIN_SIGNAL_SIGN } from "../../../../src/core/brain/types.ts";
 import {
   detectNoteContradictions,
   type NoteForContradiction,
-} from "../../../../src/core/brain/policy/stance.ts";
+} from "../../../../src/core/paths/index.ts";
 
 function note(
   over: Partial<NoteForContradiction> & Pick<NoteForContradiction, "id" | "text">,

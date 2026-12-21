@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Folds never call a model (task 4.1, the "Verify" line): the topic
@@ -134,10 +136,13 @@ describe("folds never call a model", () => {
       const cfg = resolveDecisionModelConfig(
         {
           protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           env: process.env,
           config: discoverConfig().data,
           vault: null,
+
+          resolveSecret: resolveNamedSecret,
+          thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
         },
         defaultConfigPath(),
       );

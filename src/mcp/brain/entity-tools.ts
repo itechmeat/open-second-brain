@@ -6,16 +6,8 @@
  * BRAIN_TOOLS surface.
  */
 
-import {
-  EntityAmbiguityError,
-  getEntity,
-  listEntities,
-} from "../../core/claims/entities/registry.ts";
-import { validateEntityCategory } from "../../core/claims/entities/canonical.ts";
-import {
-  BRAIN_ENTITY_STATUS_VALUES,
-  isBrainEntityStatus,
-} from "../../core/claims/entities/types.ts";
+import { BRAIN_ENTITY_STATUS_VALUES } from "../../core/claims/entities/types.ts";
+import type { BrainEntity } from "../../core/claims/index.ts";
 import { switchProfile, listProfiles } from "../../core/brain/portability/profiles.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 import { MCPError } from "../protocol.ts";
@@ -26,9 +18,7 @@ import { coerceStr } from "../coerce.ts";
 import { laneVault } from "./lane-vault.ts";
 
 /** Serialize one entity for the MCP payload (no absolute paths). */
-function entityToPayload(
-  entity: import("../../core/claims/entities/types.ts").BrainEntity,
-): Record<string, unknown> {
+function entityToPayload(entity: BrainEntity): Record<string, unknown> {
   return {
     id: entity.id,
     category: entity.category,
@@ -49,6 +39,13 @@ async function toolBrainEntity(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const {
+    EntityAmbiguityError,
+    getEntity,
+    isBrainEntityStatus,
+    listEntities,
+    validateEntityCategory,
+  } = await import("../../core/claims/index.ts");
   // Argument validation happens at the boundary so INVALID_PARAMS is
   // reserved for genuine client-input errors; unexpected registry
   // failures (malformed entity file, I/O) surface as INTERNAL_ERROR.

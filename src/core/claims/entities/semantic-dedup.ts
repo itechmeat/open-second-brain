@@ -21,14 +21,14 @@
 
 import { pluginConfigData, type PlatformDirsEnv } from "../../paths/index.ts";
 import { envOrConfig, parseBool, parseFloat01 } from "../../validate.ts";
-import { jaccard, tokenise } from "../../brain/similarity.ts";
+import { jaccard, tokenise } from "../../text/index.ts";
 import { buildEntityIndex } from "./index-builder.ts";
 import { normalizeEntityName } from "./canonical.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "./status-scope.ts";
 import { providerProducesVectors } from "../../egress/provider-vectors.ts";
 import type { BrainEntity } from "./types.ts";
 import { parseLanePage, vaultOfBrainPath } from "../../store/lane-pages.ts";
-import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../../brain/secrets/index.ts";
 
 /**
  * Cosine threshold for the embedding layer. Default deliberately high so

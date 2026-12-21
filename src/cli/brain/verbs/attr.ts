@@ -10,23 +10,51 @@ import { defaultConfigPath } from "../../../core/config.ts";
  * errors.
  */
 
-import {
-  assignNoteAttribute,
-  AttributeVocabularyError,
-  readAttributes,
-  removeNoteAttribute,
-} from "../../../core/claims/attributes.ts";
-import { loadSchemaPack } from "../../../core/claims/schema-pack.ts";
 import { resolveNotePath } from "../../../core/brain/note-path.ts";
 import { parseFrontmatter } from "../../../core/vault.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import { absoluteVaultRoot } from "../../../core/runtime/connection-context.ts";
 
 const USAGE =
   "usage: o2b brain attr <path> <field>=<value> | " +
   "o2b brain attr <path> --remove <field> | " +
   "o2b brain attr <path> --show  [--vault <path>] [--json]";
 
+/**
+ * The caller-named write check of the policy module for `vault`, taken from
+ * the binding group of a policy handle opened at this demand point; the
+ * handle is closed once the write returns.
+ */
+async function withWriteCheck<T>(
+  vault: string,
+  run: (
+    governWritePath: (
+      vault: string,
+      relPath: string,
+      surface: string,
+      configPath: string,
+    ) => string,
+  ) => T,
+): Promise<T> {
+  const { openPolicy } = await import("../../../core/brain/policy/index.ts");
+  const policy = openPolicy({ vault, configPath: defaultConfigPath() });
+  try {
+    const binding = await policy.binding();
+    return run(binding.governCallerNamedWritePath);
+  } finally {
+    policy.close();
+  }
+}
+
 export async function cmdBrainAttr(argv: string[]): Promise<number> {
+  const {
+    AttributeVocabularyError,
+    assignNoteAttribute,
+    loadSchemaPack,
+    readAttributes,
+    removeNoteAttribute,
+  } = await import("../../../core/claims/index.ts");
+
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     remove: { type: "string" },
@@ -45,6 +73,9 @@ export async function cmdBrainAttr(argv: string[]): Promise<number> {
   }
 
   const { vault } = brainVerbContext(flags);
+  // The claims door takes an absolute vault root; a relative --vault is
+  // resolved here, where the working folder is the process's own.
+  const noteRoot = absoluteVaultRoot(vault);
 
   try {
     if (show) {
@@ -62,7 +93,14 @@ export async function cmdBrainAttr(argv: string[]): Promise<number> {
 
     const pack = loadSchemaPack(vault);
     if (remove !== undefined) {
-      const result = removeNoteAttribute(vault, relPath, { field: remove }, defaultConfigPath());
+      const result = await withWriteCheck(vault, (governWritePath) =>
+        removeNoteAttribute(
+          noteRoot,
+          relPath,
+          { field: remove, governWritePath },
+          defaultConfigPath(),
+        ),
+      );
       if (asJson) okJson({ ...result });
       else if (result.removed) ok(`attribute removed: ${remove}`);
       else ok(`attribute not present: ${remove}`);
@@ -74,15 +112,18 @@ export async function cmdBrainAttr(argv: string[]): Promise<number> {
       process.stderr.write(`brain attr: assignment must be <field>=<value>\n${USAGE}\n`);
       return 2;
     }
-    const result = assignNoteAttribute(
-      vault,
-      relPath,
-      {
-        field: assignment!.slice(0, eq),
-        value: assignment!.slice(eq + 1),
-        pack,
-      },
-      defaultConfigPath(),
+    const result = await withWriteCheck(vault, (governWritePath) =>
+      assignNoteAttribute(
+        noteRoot,
+        relPath,
+        {
+          field: assignment!.slice(0, eq),
+          value: assignment!.slice(eq + 1),
+          pack,
+          governWritePath,
+        },
+        defaultConfigPath(),
+      ),
     );
     if (asJson) okJson({ ...result });
     else {

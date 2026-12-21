@@ -40,7 +40,6 @@ import { EXCLUDED_DIRS, listVaultPages, parseFrontmatter } from "../../vault.ts"
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 import { BRAIN_ROOT_REL } from "../../brain/paths.ts";
 import { stampKey } from "../../fs/index.ts";
-import { isoSecond } from "../../brain/time.ts";
 import {
   deriveDatasetHash,
   readDerivedArtifact,
@@ -50,6 +49,7 @@ import {
 import type { EntityLexiconHandle } from "./canonical.ts";
 import { laneEntryClockMs, lanePagesInStore, readLaneText } from "../../store/lane-pages.ts";
 import { withPrivateShown } from "../../store/caller-reach.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 
 /** Schema tag of the lexicon payload shape. */
 export const ENTITY_LEXICON_SCHEMA_VERSION = "o2b.entity-lexicon.v1";
@@ -270,7 +270,7 @@ export function deriveEntityLexiconFromPaths(
   for (const [token, e] of ranked) capped[token] = e;
   return {
     schema: ENTITY_LEXICON_SCHEMA_VERSION,
-    generated_at: isoSecond(opts.now ?? new Date()),
+    generated_at: isoSecondDate(opts.now ?? new Date()),
     dataset_hash,
     corpus_scope: ENTITY_LEXICON_CORPUS_SCOPE,
     caseful,
@@ -449,4 +449,9 @@ function resolveLexiconWhole(vault: string): EntityLexiconHandle | null {
   }
   RESOLVE_CACHE.set(root, { key, handle });
   return handle;
+}
+
+function isoSecondDate(value: Date): string {
+  if (!Number.isFinite(value.getTime())) value.toISOString();
+  return isoSecondAt({ nowMs: value.getTime() });
 }

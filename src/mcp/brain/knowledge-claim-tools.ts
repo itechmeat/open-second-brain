@@ -1,3 +1,5 @@
+import type { ClaimGraph, ClaimGraphStorePages, ClaimNode } from "../../core/claims/index.ts";
+type ClaimsDoor = typeof import("../../core/claims/index.ts");
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The claim-ledger surface of the knowledge family (task 3.19):
@@ -15,19 +17,6 @@ import { privateWithheld, withPrivateShown } from "../../core/store/caller-reach
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
 import { deliveryView } from "./reach-events.ts";
-import {
-  allClaims,
-  buildClaimGraph,
-  currentTruth,
-  loadClaimGraph,
-  rebuildClaimGraph,
-  truthAt,
-  whatContests,
-  whatReplaced,
-  type ClaimGraph,
-  type ClaimGraphStorePages,
-  type ClaimNode,
-} from "../../core/claims/claim-graph.ts";
 import { storeRecordPages } from "../../core/rules/memory-pages.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -69,18 +58,30 @@ export const claimGraphStorePages: ClaimGraphStorePages = (vault) =>
   storeRecordPages(vault, { signalStates: "all" });
 
 /** Load the persisted claim graph, or build a fresh in-memory one. */
-export function resolveClaimGraph(vault: string): ClaimGraph {
-  return loadClaimGraph(vault) ?? buildClaimGraph(vault, { storePages: claimGraphStorePages });
+function resolveGraphWith(door: ClaimsDoor, vault: string): ClaimGraph {
+  return (
+    door.loadClaimGraph(vault) ?? door.buildClaimGraph(vault, { storePages: claimGraphStorePages })
+  );
 }
 
 /**
  * Claim-graph query surface: current truth (default), truth at an
  * instant, history, what replaced X, what contests X, or rebuild.
  */
-export function toolBrainClaims(
+export async function toolBrainClaims(
   ctx: ServerContext,
   args: Record<string, unknown>,
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
+  const door = await import("../../core/claims/index.ts");
+  const {
+    allClaims,
+    buildClaimGraph,
+    currentTruth,
+    rebuildClaimGraph,
+    truthAt,
+    whatContests,
+    whatReplaced,
+  } = door;
   const operation = coerceStr(args, "operation", false) ?? "current";
   // A claim row carries the artifact's id, its vault-relative path, its
   // topic AND its full principle text - the sharpest counter-example in
@@ -111,7 +112,7 @@ export function toolBrainClaims(
   const graph = (): ClaimGraph =>
     privateWithheld()
       ? buildClaimGraph(ctx.vault, { keep: shown, storePages: claimGraphStorePages })
-      : resolveClaimGraph(ctx.vault);
+      : resolveGraphWith(door, ctx.vault);
   switch (operation) {
     case "rebuild": {
       // The stored projection serves every later caller, a local one

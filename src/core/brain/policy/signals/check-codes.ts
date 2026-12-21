@@ -33,7 +33,7 @@ export const STORE_SHARD_CORRUPT_LINE_CODE = "store-shard-corrupt-line";
  * registration is built from, so the two cannot drift.
  */
 export const ENTITY_QUOTE_VARIANT_COLLISION_CODE = "entity-quote-variant-collision";
-export const ENTITY_QUOTE_VARIANT_COLLISION_COMMAND = "o2b brain entity archive <name>";
+export { ENTITY_QUOTE_VARIANT_COLLISION_COMMAND } from "../../../text/index.ts";
 
 /** The newest reading is past the warn band of the configured storage cap. */
 export const STORAGE_CAPACITY_WARN_CODE = "storage-capacity-warn";

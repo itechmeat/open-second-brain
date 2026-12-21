@@ -45,7 +45,6 @@ import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "./status-scope.ts";
 import { HYGIENE_AUDIT_DIR } from "../../brain/audit-dirs.ts";
 import { brainDirs, vaultRelative } from "../../brain/paths.ts";
 import { appendLogEvent } from "../../brain/log.ts";
-import { isoSecond } from "../../brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../../brain/types.ts";
 import {
   assertLaneWrite,
@@ -54,6 +53,7 @@ import {
   removeLanePage,
   writeLanePage,
 } from "../../store/lane-pages.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 
 /** Why an entity merge refused, as a stable code an operator scripts on. */
 export type EntityMergeErrorCode =
@@ -503,7 +503,7 @@ export function applyEntityMerge(
   const index = buildEntityIndex(vault);
   const keep = index.entities.find((e) => e.id === plan.keep_id)!;
   const drop = index.entities.find((e) => e.id === plan.drop_id)!;
-  const stamp = isoSecond(opts.now ?? new Date());
+  const stamp = isoSecondDate(opts.now ?? new Date());
 
   // The other entities whose relation edges name the dropped page: the
   // merge rewrites each of them to point at the survivor.
@@ -684,4 +684,9 @@ export function applyEntityMerge(
       verified_hash: verified,
     });
   });
+}
+
+function isoSecondDate(value: Date): string {
+  if (!Number.isFinite(value.getTime())) value.toISOString();
+  return isoSecondAt({ nowMs: value.getTime() });
 }

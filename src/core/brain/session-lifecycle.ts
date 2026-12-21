@@ -228,6 +228,29 @@ export function isBrainFeedbackToolName(name: string | undefined): boolean {
 const BRAIN_FEEDBACK_TOOL = "brain_feedback";
 
 /**
+ * The ambient guardrails of `vault` as the fact router takes them, read
+ * through the settings group of a policy handle opened at this point
+ * (`loadGuardrailsConfigSafe`: the defaults when the settings file is
+ * absent, the named error when it cannot be read).
+ */
+async function ambientGuardrails(
+  vault: string,
+  configPath: string,
+): Promise<{ readonly ambientWriteback: boolean; readonly ambientTtlDays: number }> {
+  const { openPolicy } = await import("./policy/index.ts");
+  const policy = openPolicy({ vault, configPath });
+  try {
+    const guardrails = (await policy.settings()).loadGuardrailsConfigSafe(vault, configPath);
+    return {
+      ambientWriteback: guardrails.ambient_writeback,
+      ambientTtlDays: guardrails.ambient_ttl_days,
+    };
+  } finally {
+    policy.close();
+  }
+}
+
+/**
  * Whether capturing this event may need the signal dedup index - the
  * one step whose cost grows with the vault: a read and a frontmatter
  * parse of every `Brain/inbox/sig-*.md` and `processed/sig-*.md`. On a
@@ -465,6 +488,7 @@ export async function captureSessionLifecycleEvent(
       const routed = routeExtractedFacts(
         vault,
         {
+          ...(await ambientGuardrails(vault, opts.configPath)),
           host: FACT_ROUTE_HOST,
           platformDirsEnv: opts.platformDirsEnv,
           warn: opts.warn,
@@ -559,6 +583,7 @@ export async function captureSessionLifecycleEvent(
           const routed = routeExtractedFacts(
             vault,
             {
+              ...(await ambientGuardrails(vault, opts.configPath)),
               host: FACT_ROUTE_HOST,
               platformDirsEnv: opts.platformDirsEnv,
               warn: opts.warn,

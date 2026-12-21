@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
+import { resolveConfiguredSecret } from "../../core/config.ts";
 /**
  * Diagnostics: Brain invariant checks and the semantic-health report.
  *
@@ -232,7 +234,10 @@ async function toolBrainDoctor(
           {
             configPath: ctx.configPath ?? defaultConfigPath(),
             protectToOwner: ctx.protectToOwner,
-            platformDirsEnv: processDirsEnv(),
+            markSource: processDirsEnv(),
+            env: callerEnv(),
+            thresholdsPath: decisionThresholdsPathFor(callerEnv(), defaultConfigPath()),
+            resolveSecret: resolveConfiguredSecret,
           },
           defaultConfigPath(),
         );

@@ -43,6 +43,7 @@ import {
 } from "./ask-prose.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
+import type { ResolveDecisionSecret } from "../decision-model/index.ts";
 
 export { fencedLineMask } from "./ask-prose.ts";
 
@@ -59,7 +60,10 @@ export interface AskVerdictInput {
   readonly remainingMs: number;
   /** An injected provider (tests): the whole chain. */
   readonly provider?: DecisionProvider;
-  readonly env?: Readonly<Record<string, string | undefined>>;
+  /** The caller's environment; required, with no process fallback. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** The named-secret resolve supplied beside the environment. */
+  readonly resolveSecret: ResolveDecisionSecret;
 }
 
 /** A function that gives the verdict; the production one calls the model. */
@@ -108,8 +112,10 @@ export function askVerdictInput(
   answer: string,
   prompt: string | null,
   protectToOwner: OwnerProtection,
+  env: Readonly<Record<string, string | undefined>>,
+  resolveSecret: ResolveDecisionSecret,
 ): AskVerdictInput {
-  return askVerdictRequest(answer, prompt, protectToOwner).input;
+  return askVerdictRequest(answer, prompt, protectToOwner, env, resolveSecret).input;
 }
 
 /**
@@ -121,6 +127,8 @@ export function askVerdictRequest(
   answer: string,
   prompt: string | null,
   protectToOwner: OwnerProtection,
+  env: Readonly<Record<string, string | undefined>>,
+  resolveSecret: ResolveDecisionSecret,
 ): { readonly input: AskVerdictInput; readonly lastLine: string } {
   const parts = closingParts(answer, PULSE_ASK_LIMITS.answerClipChars);
   return {
@@ -129,6 +137,8 @@ export function askVerdictRequest(
       prompt: openingProse(prompt),
       remainingMs: PULSE_ASK_DECISION_WAIT_MS,
       protectToOwner,
+      env,
+      resolveSecret,
     },
     lastLine: parts.lastLine,
   };
@@ -165,12 +175,13 @@ export async function runAskVerdict(
       {
         config: cfg,
         protectToOwner: input.protectToOwner,
+        env: input.env,
+        resolveSecret: input.resolveSecret,
         timeoutMs: budgetMs,
         requestFloor: true,
         // The provider resolves a `$secret:NAME` key through the same vault.
         secretsVault: cfg.vault,
         ...(input.provider !== undefined ? { provider: input.provider } : {}),
-        ...(input.env !== undefined ? { env: input.env } : {}),
         recordDetails: (response) => ({
           verdict:
             response === null
@@ -214,11 +225,12 @@ export function judgeAnswer(
   options: {
     readonly protectToOwner: OwnerProtection;
     readonly provider?: DecisionProvider;
-    readonly env?: Readonly<Record<string, string | undefined>>;
+    readonly env: Readonly<Record<string, string | undefined>>;
+    readonly resolveSecret: ResolveDecisionSecret;
   },
 ): Promise<AskVerdict | null> {
   return runAskVerdict(cfg, {
-    ...askVerdictInput(answer, prompt, options.protectToOwner),
+    ...askVerdictInput(answer, prompt, options.protectToOwner, options.env, options.resolveSecret),
     ...options,
   });
 }
@@ -236,16 +248,32 @@ function modelVerdict(
 }
 
 /**
- * The decision config of the operator's config file, never throwing: an
+ * The decision config of the operator's config file, never throwing for a well-formed call: an
  * unreadable file is no config (the use stays off).
  */
 export function askVerdictConfig(
   configPath: string,
   vault: string | null,
   protectToOwner: OwnerProtection,
-  platformDirsEnv: PlatformDirsEnv,
-  env: Readonly<Record<string, string | undefined>> | undefined,
+  markSource: PlatformDirsEnv | null,
+  env: Readonly<Record<string, string | undefined>>,
+  resolveSecret: ResolveDecisionSecret,
 ): ResolvedDecisionModelConfig | null {
+  if (env === null || typeof env !== "object") {
+    throw new TypeError("askVerdictConfig requires env from the caller");
+  }
+  if (markSource !== null && (markSource === undefined || typeof markSource !== "object")) {
+    throw new TypeError("askVerdictConfig requires markSource from the caller");
+  }
+  if (typeof resolveSecret !== "function") {
+    throw new TypeError("askVerdictConfig requires resolveSecret from the caller");
+  }
+  if (typeof protectToOwner !== "function") {
+    throw new TypeError("askVerdictConfig requires protectToOwner from the caller");
+  }
+  // The inputs are checked above; a configuration that cannot be read or
+  // resolved (a custody read that fails, for one) leaves the use off, so
+  // the question-mark rule of the caller still runs.
   try {
     const discovered = discoverConfig(configPath);
     return resolveDecisionModelConfig(
@@ -253,16 +281,14 @@ export function askVerdictConfig(
         config: discovered.data,
         vault,
         protectToOwner,
-        platformDirsEnv,
+        markSource,
+        resolveSecret,
+        env: env as NodeJS.ProcessEnv,
         // A `$secret:NAME` key value resolves through the vault's custody
         // store; a plain key is unchanged.
         secretsVault: vault,
-        // An explicit config reads the thresholds store beside it, as the
-        // CLI does; with none the resolution finds the default one.
-        ...(configPath !== undefined
-          ? { thresholdsPath: decisionThresholdsPath(discovered.path) }
-          : {}),
-        ...(env !== undefined ? { env: env as NodeJS.ProcessEnv } : {}),
+        // The thresholds store beside the configuration file discovered.
+        thresholdsPath: decisionThresholdsPath(discovered.path),
       },
       configPath,
     );

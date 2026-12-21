@@ -140,10 +140,7 @@ export function isOperatorOnlySetting(block: string, field?: string): boolean {
   return OPERATOR_ONLY_SETTINGS.has(field === undefined ? block : `${block}.${field}`);
 }
 
-/** The setting key a shared field becomes. */
-export function brainSettingKey(block: string, field?: string): string {
-  return field === undefined ? `brain.${block}` : `brain.${block}.${field}`;
-}
+export { brainSettingKey } from "../../text/index.ts";
 
 /** The machine-config key a device field maps to. */
 export function brainConfigKey(block: string, field?: string): string {

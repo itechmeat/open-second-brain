@@ -1,0 +1,3 @@
+{
+  "src/core/brain/secrets/index.ts": ["src/core/brain/secrets/secret-resolver.ts"]
+}

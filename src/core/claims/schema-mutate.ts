@@ -19,7 +19,8 @@ import { withFileLock } from "../reliability/lock.ts";
 import { brainConfigPath, brainDirsForWrite } from "../brain/paths.ts";
 import { applySchemaMutationsToStore } from "./schema-mutate-store.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
-import { REVIEW_LANE, type ReviewLane } from "../brain/policy/write-gate.ts";
+import type { ReviewLane } from "../brain/policy/index.ts";
+import type { SharedSettingsWrite } from "./schema-pack-store.ts";
 import type { WriteSubject } from "../audit/receipts/types.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import {
@@ -143,6 +144,11 @@ export interface SchemaMutationHost {
   ) => void;
   readonly resolveAgentName: () => string;
   readonly platformDirsEnv: () => PlatformDirsEnv;
+  /**
+   * The shared settings batch write of the policy module, from the settings
+   * group of a policy handle the command opens (store-only machines).
+   */
+  readonly writeSharedSettingEntries: SharedSettingsWrite;
 }
 
 export interface ApplySchemaMutationsOptions {
@@ -286,7 +292,9 @@ export async function applySchemaMutations(
   // dry-run preview below stays a read and stays ungated.
   opts.host.refuseDocumentDeny(
     vault,
-    REVIEW_LANE.ingest,
+    // The ingest review lane: the policy door names the lanes as a type,
+    // so a renamed lane fails the type check here.
+    "ingest" satisfies ReviewLane,
     opts.host.platformDirsEnv(),
     opts.subject,
     {
@@ -307,6 +315,7 @@ export async function applySchemaMutations(
       next: (current) => applyMutationsToPack(current, mutations),
       resolveAgentName: opts.host.resolveAgentName,
       platformDirsEnv: opts.host.platformDirsEnv,
+      writeSharedSettingEntries: opts.host.writeSharedSettingEntries,
     });
   }
   const configPath = brainConfigPath(vault);

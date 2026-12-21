@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../../core/decision-model/config.ts";
+import { resolveConfiguredSecret } from "../../../core/config.ts";
 /**
  * `o2b brain extract-signals <session-ref>` (t_1dace26d): mine durable
  * taste signals out of an already-imported session's user turns.
@@ -111,6 +113,8 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
       restrictToOwner,
       processDirsEnv(),
       process.env,
+      decisionThresholdsPathFor(process.env, defaultConfigPath()),
+      resolveConfiguredSecret,
     );
     if (rawPayload === null) {
       const plan = await planExtractSignalsPrefiltered(
@@ -119,6 +123,8 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
         {
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
+          env: process.env,
+          resolveSecret: resolveConfiguredSecret,
           now: new Date(),
           decisionModel,
           tokenImpactEnabled: decisionModel !== null && resolveTokenImpactLedgerEnabled(config),

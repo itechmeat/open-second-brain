@@ -4,7 +4,7 @@
  * file may read downward, kept below both.
  */
 
-import type { RecallInjectFault } from "../decision-model/reports/recall-inject.ts";
+import type { RecallInjectFault } from "../decision-model/index.ts";
 import type { RecallSource } from "../brain/portability/recall-sources.ts";
 import type { RecallSliceSpec } from "../brain/types.ts";
 import type { RetrievalDegradationCode } from "./retrieval-trail.ts";

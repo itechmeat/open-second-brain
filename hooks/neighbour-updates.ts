@@ -40,7 +40,10 @@ import { existsSync, writeSync } from "node:fs";
 import { basename } from "node:path";
 
 import { readDeviceId, resolveAgentName } from "../src/core/config.ts";
-import { resolveDecisionModelConfig } from "../src/core/decision-model/config.ts";
+import {
+  decisionThresholdsPathFor,
+  resolveDecisionModelConfig,
+} from "../src/core/decision-model/config.ts";
 import { discoverConfig } from "../src/core/config.ts";
 import { runNeighbourRelevant } from "../src/core/delivery/agent-context/neighbour-relevant.ts";
 import {
@@ -81,6 +84,8 @@ import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
+const { resolveNamedSecret: hookResolveSecret } =
+  await import("../src/core/brain/secrets/index.ts");
 
 /** The whole lane's budget: the decision request gets the rest of it. */
 export const LANE_BUDGET_MS = 1500;
@@ -275,20 +280,26 @@ async function main(): Promise<void> {
     }
 
     const remaining = neighbourDecisionWaitMs(ceilingMs, Date.now() - startedAt);
+    const env = process.env;
     const decision = await runNeighbourRelevant({
       protectToOwner: restrictToOwner,
       config: resolveDecisionModelConfig(
         {
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           protectToOwner: restrictToOwner,
           config: discoverConfig().data,
           vault: target.hasVault ? target.vault : null,
+          env,
+          thresholdsPath: decisionThresholdsPathFor(env, defaultConfigPath()),
+          resolveSecret: hookResolveSecret,
         },
         defaultConfigPath(),
       ),
       candidates,
       prompt,
       remainingMs: remaining,
+      env,
+      resolveSecret: hookResolveSecret,
     });
     // A candidate the model judged under enforce passes on its answer;
     // one it did not judge (withheld as private, cut to fit the state

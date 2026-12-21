@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The eval surfaces (cycle 20261020, card t_4e1681b3, task C4): the
@@ -38,7 +40,6 @@ import { resetDecisionSpendCache } from "../../../src/core/decision-model/record
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { REPORT_READS } from "../../helpers/report-reads.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { recallInjectFilterOutcome } from "../../../src/core/delivery/recall-inject.ts";
 
 let tmp: string;
@@ -122,12 +123,14 @@ const CHECK_CONFIG = {
 function checkWith(markSource: PlatformDirsEnv | null) {
   return buildDecisionModelCheck(
     {
-      platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       config: { ...CHECK_CONFIG },
       vault,
       markSource,
       thresholdsPath: null,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     },
     defaultConfigPath(),
   );
@@ -149,6 +152,9 @@ describe("the check's measured tuning state", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const report = await checkWith(stateEnv);
     const spec = decisionEvalSpecFor("rerank")!;
@@ -173,16 +179,21 @@ describe("the check's measured tuning state", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const spec = decisionEvalSpecFor("rerank")!;
     const elsewhere = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: { ...CHECK_CONFIG, decision_model_id: "fake-model-2" },
         vault,
         markSource: stateEnv,
         thresholdsPath: null,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -197,12 +208,14 @@ describe("the check's measured tuning state", () => {
     // The same holds when only the base URL moved and the model stayed.
     const movedUrl = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: { ...CHECK_CONFIG, decision_model_base_url: "http://127.0.0.1:10" },
         vault,
         markSource: stateEnv,
         thresholdsPath: null,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );
@@ -217,6 +230,9 @@ describe("the check's measured tuning state", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const path = decisionModelTuningMarkPath(stateEnv, "laya", "rerank");
     const valid = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
@@ -230,7 +246,6 @@ describe("the check's measured tuning state", () => {
     // A hosted Jev-family route carries the baseline profile by preset.
     const baseline = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: {
           decision_model_enabled: "true",
@@ -240,6 +255,12 @@ describe("the check's measured tuning state", () => {
         vault,
         markSource: stateEnv,
         env: { AI_GATEWAY_API_KEY: "unused" } as unknown as NodeJS.ProcessEnv,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(
+          { AI_GATEWAY_API_KEY: "unused" } as unknown as NodeJS.ProcessEnv,
+          defaultConfigPath(),
+        ),
       },
       defaultConfigPath(),
     );
@@ -248,7 +269,6 @@ describe("the check's measured tuning state", () => {
 
     const noProfile = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: {
           decision_model_enabled: "true",
@@ -259,6 +279,10 @@ describe("the check's measured tuning state", () => {
         },
         vault,
         markSource: stateEnv,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -275,6 +299,9 @@ describe("the check's cached eval grades", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     appendContinuityRecord(vault, {
       kind: "decision_model_eval_grade",
@@ -311,6 +338,9 @@ describe("the report's eval section", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     await runDecisionModelEval("rerank", {
       recallInjectFilterOutcome,
@@ -318,6 +348,9 @@ describe("the report's eval section", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: () => 0.01 }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     appendContinuityRecord(vault, {
       kind: "decision_model_eval_grade",

@@ -1,5 +1,6 @@
 #!/usr/bin/env -S bun
 import { defaultConfigPath } from "../src/core/config.ts";
+import { resolveNamedSecret } from "../src/core/brain/secrets/index.ts";
 /**
  * Measure the `pulse_ask` decision use over the closing lines of
  * `tests/hooks/fixtures/pulse-ask-closings.ts` with the decision model of
@@ -61,7 +62,14 @@ if (vault !== null && lookAtDirectory(vault) !== "present") {
   );
   process.exit(2);
 }
-const cfg = askVerdictConfig(config, vault, restrictToOwner, processDirsEnv(), process.env);
+const cfg = askVerdictConfig(
+  config,
+  vault,
+  restrictToOwner,
+  processDirsEnv(),
+  process.env,
+  resolveNamedSecret,
+);
 if (cfg === null || cfg.status !== "active") {
   console.error(
     `No active decision model in this machine's config (status: ${cfg?.status ?? "unreadable"}). Nothing was sent.`,
@@ -97,6 +105,8 @@ async function verdicts(cases: ReadonlyArray<ClosingCase>): Promise<Map<string, 
     // oxlint-disable-next-line no-await-in-loop -- one request at a time, as the hook sends them
     const verdict = await judgeAnswer(cfg, c.closing, c.prompt ?? null, {
       protectToOwner: restrictToOwner,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     out.set(c.id, verdict ?? "no-verdict");
   }

@@ -20,6 +20,7 @@ export {
   resolveNotePathIn,
 } from "./context.ts";
 export type { NoteContext, TimeContext } from "./context.ts";
+export { SecretReferenceError, isSecretReferenceValue } from "./secret-reference.ts";
 export { WRITE_LANE } from "./freeze-lane.ts";
 export type { WriteLane } from "./freeze-lane.ts";
 export { HARNESS_ID, HARNESS_IDS, isHarnessId } from "./harness.ts";
@@ -211,3 +212,34 @@ export {
 } from "./sharded-file-name.ts";
 export { destinationRefusal, destinationRefused } from "./destination-refusal.ts";
 export type { DestinationRefusalOptions } from "./destination-refusal.ts";
+export { BRAIN_HEALTH_DEFAULTS } from "./health-defaults.ts";
+export {
+  DEFAULT_SCHEMA_VOCAB,
+  SCHEMA_VOCAB_CATEGORIES,
+  SchemaVocabularyError,
+  isKnownSchemaToken,
+  resolveSchemaVocabulary,
+  validateSchemaDeclarations,
+  validateSchemaToken,
+} from "./schema-vocab.ts";
+export type {
+  BrainSchemaDeclarations,
+  BrainSchemaVocabulary,
+  SchemaVocabularyCategory,
+} from "./schema-vocab.ts";
+export {
+  DEFAULT_NEGATION_MARKERS,
+  deriveNoteStance,
+  detectNoteContradictions,
+  extractSpan,
+  stanceJudgeable,
+} from "./stance.ts";
+export type {
+  DetectNoteContradictionsOptions,
+  NoteContradictionFinding,
+  NoteForContradiction,
+} from "./stance.ts";
+export { BRAIN_LOG_EVENT_KIND } from "./log-event-kinds.ts";
+export { BRAIN_SIGNAL_SIGN } from "./signal-sign.ts";
+export type { BrainSignalSign } from "./signal-sign.ts";
+export type { ResolvedBrainHealthConfig } from "./health-defaults.ts";

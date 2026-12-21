@@ -23,8 +23,12 @@
 
 import { randomUUID } from "node:crypto";
 
-import { discoverConfig, resolveVault } from "../../config.ts";
-import { decisionModelModeFor, resolveDecisionModelConfig } from "../../decision-model/config.ts";
+import { discoverConfig, resolveConfiguredSecret, resolveVault } from "../../config.ts";
+import {
+  decisionModelModeFor,
+  decisionThresholdsPathFor,
+  resolveDecisionModelConfig,
+} from "../../decision-model/config.ts";
 import type { ResolvedDecisionModelConfig } from "../../decision-model/config-types.ts";
 import type {
   DecisionChoiceQuestion,
@@ -64,7 +68,7 @@ import {
   type TakenItem,
 } from "./queue.ts";
 import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../../paths/index.ts";
 
 /** The agent an answer of this executor names. */
 export const DECISION_EXECUTOR_AGENT = "decision-model";
@@ -283,13 +287,19 @@ export async function runDecisionExecutor(
   configPath: string,
 ): Promise<DecisionExecutorResult> {
   const clock = options.clock ?? Date.now;
+  const env = options.env ?? process.env;
   const cfg = resolveDecisionModelConfig(
     {
-      env: options.env ?? process.env,
+      env,
       config: discoverConfig(options.configPath).data,
       vault: queue.vault ?? resolveVault(options.configPath),
       protectToOwner: options.protectToOwner,
-      platformDirsEnv: options.platformDirsEnv,
+      markSource: options.platformDirsEnv,
+      thresholdsPath: decisionThresholdsPathFor(
+        env,
+        resolveDefaultConfigPath(options.platformDirsEnv),
+      ),
+      resolveSecret: resolveConfiguredSecret,
     },
     configPath,
   );
@@ -350,13 +360,14 @@ export async function runDecisionExecutor(
       {
         config: cfg,
         protectToOwner: options.protectToOwner,
+        env,
+        resolveSecret: resolveConfiguredSecret,
         onRequest: () => {
           asked[operation] += 1;
         },
         timeoutMs: Math.max(0, Math.min(cfg.timeoutMs, options.until - clock())),
         requestFloor: true,
         ...(options.provider !== undefined ? { provider: options.provider } : {}),
-        ...(options.env !== undefined ? { env: options.env } : {}),
         // The record of the answer (shadow too, for tuning): identifiers
         // and numbers only, the option key chosen or the probability of yes.
         recordDetails: (response) => {

@@ -26,7 +26,7 @@ import { resolveOpenAiCompatEndpoint } from "../embeddings/provider-resolve.ts";
 import type { BrainSearchResult, ResolvedRerankConfig } from "../types.ts";
 import { makeRerankProvider } from "./provider.ts";
 import type { RerankProvider } from "./contract.ts";
-import type { DecisionProvider } from "../../decision-model/contract.ts";
+import type { DecisionProvider } from "../../decision-model/index.ts";
 import type { DecisionRerankExtras } from "./decision-model.ts";
 import {
   RERANK_FAILURE_CATEGORY,
@@ -36,7 +36,8 @@ import {
 } from "./failure.ts";
 import { classifyRerankSunset, rerankSunsetHasPassed } from "./sunset.ts";
 import type { EmbeddingSunsetSurvey } from "../embeddings/sunset.ts";
-import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../../brain/secrets/index.ts";
+import type { ResolveDecisionSecret } from "../../decision-model/index.ts";
 
 /** Fixed-precision so the reason string is stable for a given score. */
 function fmtScore(x: number): string {
@@ -68,8 +69,10 @@ export interface ApplyCrossEncoderRerankOptions {
   readonly protectToOwner: OwnerProtection;
   /** Inject a provider (tests / alternate backends). Defaults to the HTTP one. */
   readonly provider?: RerankProvider;
-  /** Environment map for env-key resolution; defaults to `process.env`. */
-  readonly env?: Readonly<Record<string, string | undefined>>;
+  /** The caller's environment; required, with no process fallback. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** The named-secret resolve supplied beside the environment. */
+  readonly resolveSecret: ResolveDecisionSecret;
   /** Per-request timeout override for the default provider. */
   readonly timeoutMs?: number;
   /**
@@ -209,7 +212,8 @@ export async function applyCrossEncoderRerank(
         : {}),
       ...(opts.onDecisionFallback !== undefined ? { onFallback: opts.onDecisionFallback } : {}),
       ...(opts.decisionProvider !== undefined ? { provider: opts.decisionProvider } : {}),
-      ...(opts.env !== undefined ? { env: opts.env } : {}),
+      env: opts.env,
+      resolveSecret: opts.resolveSecret,
       ...(opts.onDecisionExtras !== undefined ? { onExtras: opts.onDecisionExtras } : {}),
       ...(opts.resolveMeta !== undefined ? { resolveMeta: opts.resolveMeta } : {}),
       ...(opts.decisionModeOverride !== undefined
@@ -238,7 +242,7 @@ export async function applyCrossEncoderRerank(
           model: config.model,
           envKey: config.envKey,
           apiKey: config.apiKey,
-          ...(opts.env !== undefined ? { env: opts.env } : {}),
+          env: opts.env,
           ...(config.allowInsecureHttp === true ? { allowInsecureHttp: true } : {}),
         },
         "search_rerank",

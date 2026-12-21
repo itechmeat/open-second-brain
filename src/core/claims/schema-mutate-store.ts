@@ -69,6 +69,7 @@ import {
   STORE_SCHEMA_PACK_SOURCE,
   type SchemaDecidingRecord,
   writeSchemaPackToStore,
+  type SharedSettingsWrite,
 } from "./schema-pack-store.ts";
 
 /** Device-local lock of a store-only schema apply (under the stores state dir). */
@@ -107,6 +108,11 @@ export interface StoreSchemaApplyOptions {
    * (`processDirsEnv()`), read by the host when the lock is taken.
    */
   readonly platformDirsEnv: () => PlatformDirsEnv;
+  /**
+   * The shared settings batch write of the policy module, which the
+   * command takes from the settings group of a policy handle.
+   */
+  readonly writeSharedSettingEntries: SharedSettingsWrite;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
 }
@@ -122,6 +128,11 @@ export async function applySchemaMutationsToStore(
   if (typeof opts?.resolveAgentName !== "function" || typeof opts.platformDirsEnv !== "function") {
     throw new TypeError(
       "applySchemaMutationsToStore: the agent and platform directory reads are required",
+    );
+  }
+  if (typeof opts.writeSharedSettingEntries !== "function") {
+    throw new TypeError(
+      "applySchemaMutationsToStore: the shared settings write is required from the caller",
     );
   }
   assertStoreContentWrite(vault);
@@ -159,6 +170,7 @@ export async function applySchemaMutationsToStore(
               forgetDreamOwnerCheck: () => {
                 /* this write carries only schema entries, never dream.auto, so the dream forget cannot fire here */
               },
+              writeSharedSettingEntries: opts.writeSharedSettingEntries,
             },
             renderSchemaBlock(nextPack),
             renderSchemaBlock(currentPack),

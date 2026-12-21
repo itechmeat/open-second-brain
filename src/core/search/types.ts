@@ -13,7 +13,10 @@
  * before is still exported from this path.
  */
 
-import type { ResolvedDecisionModelConfig } from "../decision-model/config-types.ts";
+import type {
+  ResolvedDecisionModelConfig,
+  ResolveDecisionSecret,
+} from "../decision-model/config-types.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { DecisionAnswerableSignal } from "../decision-model/contract.ts";
@@ -2043,6 +2046,10 @@ export interface ResolvedSearchConfig {
   readonly ownerProtection: OwnerProtection;
   /** Platform directories handed to this resolution, carried likewise. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The caller environment the resolution read, carried to its rerank stage. */
+  readonly env: NodeJS.ProcessEnv;
+  /** The named-secret resolve supplied beside the environment. */
+  readonly resolveSecret: ResolveDecisionSecret;
   readonly dbPath: string;
   /**
    * The brain store this index catches up from before every read (design

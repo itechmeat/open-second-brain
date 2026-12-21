@@ -234,9 +234,44 @@ export const ANSWERABLE_HIGH = 0.8;
 
 // ----- skills (skills_attach two-stage selection) -----------------------------
 
-export * from "./questions-skills.ts";
+export {
+  SKILLS_FINAL_MIN,
+  SKILLS_NEEDS_ANY_MIN,
+  SKILLS_QUESTIONS,
+  SKILLS_SHORTLIST_MAX,
+  SKILLS_STAGE1_CLIP_CHARS,
+  SKILLS_STAGE2_CLIP_CHARS,
+  SKILLS_STAGE2_MAX_FINALISTS,
+  SKILLS_STAGE2_MIN_REMAINING_MS,
+  SKILLS_TURN_CLIP_CHARS,
+} from "./questions-skills.ts";
 
-export * from "./questions-topics.ts";
+export {
+  DREAM_TOPIC_USES,
+  EVENT_KIND_MIN,
+  EVENT_KIND_OPTIONS,
+  EVENT_KIND_QUESTIONS,
+  HEAD_SELECT_DROP_BELOW,
+  HEAD_SELECT_QUESTIONS,
+  HUMAN_READABLE_HIDE_BELOW,
+  HUMAN_READABLE_QUESTIONS,
+  MILESTONE_DONE_MIN,
+  MILESTONE_DONE_QUESTIONS,
+  NEIGHBOUR_INJECT_MIN,
+  NEIGHBOUR_RELEVANT_QUESTIONS,
+  QUESTION_RESOLVED_MIN,
+  QUESTION_RESOLVED_QUESTIONS,
+  TOPIC_DECISION_LIMITS,
+  TOPIC_NEW_QUESTIONS,
+  TOPIC_NEW_VETO_BELOW,
+  TOPIC_ROUTE_MIN,
+  TOPIC_ROUTE_QUESTIONS,
+  TOPIC_SAME_MIN,
+  TOPIC_SAME_QUESTIONS,
+  TOPIC_USES,
+  TOPIC_USE_QUESTION_VERSION,
+} from "./questions-topics.ts";
+export type { EventKindOption, TopicUse } from "./questions-topics.ts";
 
 // ----- extract_prefilter (turn pre-filter before brain_extract_signals) -------
 

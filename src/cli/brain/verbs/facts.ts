@@ -11,20 +11,24 @@
 
 import { readFileSync } from "node:fs";
 
-import { decomposeAtomicFacts } from "../../../core/claims/atomic-facts.ts";
-import { buildEntityIndex } from "../../../core/claims/entities/index-builder.ts";
-import { resolveEntityLexicon } from "../../../core/claims/entities/lexicon.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
-import { claimsFromAssertion } from "../../../core/claims/truth/ingest.ts";
-import { appendClaimEvent } from "../../../core/claims/truth/store.ts";
 import { resolveDeviceId } from "../../../core/config.ts";
 import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
+import { absoluteVaultRoot } from "../../../core/runtime/connection-context.ts";
 
 const USAGE =
   "usage: o2b brain facts decompose (--file <path> | --text <text>) " +
   "[--ingest --entity E] [--agent N] [--vault <path>] [--json]";
 
 export async function cmdBrainFacts(argv: string[]): Promise<number> {
+  const {
+    appendClaimEvent,
+    buildEntityIndex,
+    claimsFromAssertion,
+    decomposeAtomicFacts,
+    resolveEntityLexicon,
+  } = await import("../../../core/claims/index.ts");
+
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     file: { type: "string" },
@@ -52,6 +56,8 @@ export async function cmdBrainFacts(argv: string[]): Promise<number> {
     return 2;
   }
   const { config, vault } = brainVerbContext(flags);
+  // The claims door takes an absolute vault root.
+  const noteRoot = absoluteVaultRoot(vault);
 
   try {
     let text: string;
@@ -92,7 +98,7 @@ export async function cmdBrainFacts(argv: string[]): Promise<number> {
           source: sourceRef,
         });
         for (const claim of claims) {
-          appendClaimEvent(vault, claim, { resolveDeviceId });
+          appendClaimEvent(noteRoot, claim, { resolveDeviceId });
           ingested++;
         }
       }

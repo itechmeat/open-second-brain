@@ -339,6 +339,22 @@ var init_context = __esm(() => {
   init_time();
 });
 
+// src/core/paths/secret-reference.ts
+function isSecretReferenceValue(value) {
+  return typeof value === "string" && value.trimStart().startsWith(REFERENCE_PREFIX);
+}
+var SecretReferenceError, REFERENCE_PREFIX = "$secret:";
+var init_secret_reference = __esm(() => {
+  SecretReferenceError = class SecretReferenceError extends Error {
+    nameValue;
+    constructor(message, nameValue) {
+      super(message);
+      this.name = "SecretReferenceError";
+      this.nameValue = nameValue;
+    }
+  };
+});
+
 // src/core/paths/freeze-lane.ts
 var WRITE_LANE;
 var init_freeze_lane = __esm(() => {
@@ -1330,6 +1346,22 @@ var init_semver = __esm(() => {
   VERSION_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
 });
 
+// src/core/text/neutralize-untrusted.ts
+var INJECTION_CONTROL_CHARS;
+var init_neutralize_untrusted = __esm(() => {
+  INJECTION_CONTROL_CHARS = new RegExp("[" + "\\u0000-\\u0008\\u000B-\\u001F" + "\\u007F-\\u009F" + "\\u200B-\\u200F\\u2060\\u202A-\\u202E\\u2066-\\u2069\\uFEFF" + "]", "gu");
+});
+
+// src/core/text/untrusted-source.ts
+var init_untrusted_source = __esm(() => {
+  init_neutralize_untrusted();
+});
+// src/core/text/similarity.ts
+var TOKEN_STOPWORDS;
+var init_similarity = __esm(() => {
+  TOKEN_STOPWORDS = new Set;
+});
+
 // src/core/text/index.ts
 var init_text = __esm(() => {
   init_citation_markers();
@@ -1345,6 +1377,9 @@ var init_text = __esm(() => {
   init_tag_value();
   init_chunk_tokens();
   init_semver();
+  init_untrusted_source();
+  init_similarity();
+  init_neutralize_untrusted();
 });
 
 // src/core/paths/host-memory-facts.ts
@@ -1387,11 +1422,127 @@ var init_destination_refusal = __esm(() => {
   init_board_host();
 });
 
+// src/core/paths/health-defaults.ts
+var BRAIN_HEALTH_DEFAULTS;
+var init_health_defaults = __esm(() => {
+  BRAIN_HEALTH_DEFAULTS = Object.freeze({
+    contradiction_jaccard: 0.5,
+    concept_gap_min_frequency: 3,
+    stale_claim_max_age_days: 180,
+    remediation_step_cap: 20,
+    materialize_max_age_days: 30,
+    silence_before: null
+  });
+});
+
+// src/core/paths/log-event-kinds.ts
+var BRAIN_LOG_EVENT_KIND;
+var init_log_event_kinds = __esm(() => {
+  BRAIN_LOG_EVENT_KIND = {
+    dream: "dream",
+    feedback: "feedback",
+    applyEvidence: "apply-evidence",
+    forceConfirmed: "force-confirmed",
+    reject: "reject",
+    promote: "promote",
+    retire: "retire",
+    notedRedundant: "noted-redundant",
+    skipCorruptedFrontmatter: "skip-corrupted-frontmatter",
+    pin: "pin",
+    unpin: "unpin",
+    rollback: "rollback",
+    snapshot: "snapshot",
+    signalSuppressed: "signal-suppressed",
+    scanInline: "scan-inline",
+    importSession: "import-session",
+    merge: "merge",
+    upgrade: "upgrade",
+    importClaudeMemory: "import-claude-memory",
+    promoteHostMemory: "promote-host-memory",
+    note: "note",
+    sessionLifecycle: "session-lifecycle",
+    reconcile: "reconcile",
+    writeSession: "write-session",
+    entityAnchorSkip: "entity-anchor-skip",
+    attributeWrite: "attribute-write",
+    durabilitySkip: "durability-skip",
+    ambientWithheld: "ambient-withheld",
+    writeConflictAdvisory: "write-conflict-advisory",
+    captureRoutingHint: "capture-routing-hint",
+    signalRetire: "signal-retire",
+    tombstone: "tombstone",
+    temporalReplace: "temporal-replace",
+    chainDecay: "chain-decay",
+    decisionRecord: "decision-record",
+    decisionOutcome: "decision-outcome",
+    decisionRating: "decision-rating",
+    decisionChangeReceipt: "decision-change-receipt",
+    decisionOpen: "decision-open",
+    decisionResolved: "decision-resolved",
+    decisionDiscarded: "decision-discarded",
+    authoredAtBackfill: "authored-at-backfill",
+    tension: "tension",
+    sourceCitation: "source-citation",
+    doctorRepair: "doctor-repair",
+    vectorBackfill: "vector-backfill",
+    eventAnchorBackfill: "event-anchor-backfill",
+    expirationSet: "expiration-set",
+    freeze: "freeze",
+    unfreeze: "unfreeze",
+    writeRefused: "write-refused",
+    noteWrite: "note-write",
+    lessonsApproved: "lessons-approved",
+    lessonsDenied: "lessons-denied",
+    lessonsPromoted: "lessons-promoted",
+    storeMigrationDone: "store-migration-done"
+  };
+});
+
+// src/core/paths/schema-vocab.ts
+var SCHEMA_VOCAB_CATEGORIES, DEFAULT_SCHEMA_VOCAB;
+var init_schema_vocab = __esm(() => {
+  init_log_event_kinds();
+  init_text();
+  SCHEMA_VOCAB_CATEGORIES = Object.freeze([
+    "preference_types",
+    "signal_types",
+    "page_types",
+    "log_event_kinds"
+  ]);
+  DEFAULT_SCHEMA_VOCAB = Object.freeze({
+    preference_types: Object.freeze(["preference"]),
+    signal_types: Object.freeze(["feedback"]),
+    page_types: Object.freeze(["note"]),
+    log_event_kinds: Object.freeze(Object.values(BRAIN_LOG_EVENT_KIND))
+  });
+});
+
+// src/core/paths/stance.ts
+var DEFAULT_NEGATION_MARKERS, coveredLetters;
+var init_stance = __esm(() => {
+  init_text();
+  DEFAULT_NEGATION_MARKERS = new Set([
+    "not",
+    "no",
+    "never",
+    "none",
+    "neither",
+    "nor",
+    "cannot",
+    "without"
+  ]);
+  coveredLetters = new Map;
+});
+
+// src/core/paths/signal-sign.ts
+var init_signal_sign = () => {};
+
 // src/core/paths/index.ts
 var init_paths = __esm(() => {
   init_agent_scope();
   init_agent_identity();
   init_context();
+  init_secret_reference();
   init_freeze_lane();
   init_harness();
   init_host_ids();
@@ -1414,6 +1565,11 @@ var init_paths = __esm(() => {
   init_host_config();
   init_sharded_file_name();
   init_destination_refusal();
+  init_health_defaults();
+  init_schema_vocab();
+  init_stance();
+  init_log_event_kinds();
+  init_signal_sign();
 });
 
 // src/core/runtime/platform-dirs.ts
@@ -1461,9 +1617,6 @@ function parseSecretReference(value) {
     return null;
   return Object.freeze({ raw: value.trim(), name: match[1] });
 }
-function isSecretReferenceValue(value) {
-  return typeof value === "string" && value.trimStart().startsWith(REFERENCE_PREFIX);
-}
 function resolveSecretReference(value, provider = process.env) {
   const ref = parseSecretReference(value);
   if (!ref) {
@@ -1475,16 +1628,9 @@ function resolveSecretReference(value, provider = process.env) {
   }
   return resolved;
 }
-var SecretReferenceError, SECRET_REFERENCE_RE, REFERENCE_PREFIX = "$secret:";
+var SECRET_REFERENCE_RE;
 var init_secret_ref = __esm(() => {
-  SecretReferenceError = class SecretReferenceError extends Error {
-    nameValue;
-    constructor(message, nameValue) {
-      super(message);
-      this.name = "SecretReferenceError";
-      this.nameValue = nameValue;
-    }
-  };
+  init_paths();
   SECRET_REFERENCE_RE = /^\$secret:([A-Za-z0-9_][A-Za-z0-9_-]*)$/;
 });
 

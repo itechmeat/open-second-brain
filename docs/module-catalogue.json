@@ -29,7 +29,6 @@
         "core/brain/yaml-parse.ts",
         "core/brain/wikilink.ts",
         "core/brain/tag-syntax.ts",
-        "core/brain/similarity.ts",
         "core/brain/near-duplicate.ts",
         "core/brain/parse-error.ts"
       ],
@@ -163,16 +162,7 @@
       "units": ["core/decision-model"],
       "groups": [],
       "hypothesis": true,
-      "allow": [
-        "core/audit",
-        "core/brain/policy",
-        "core/brain/secrets",
-        "core/egress",
-        "core/fs",
-        "core/graph",
-        "core/integrity",
-        "core/paths"
-      ]
+      "allow": ["core/brain/secrets", "core/fs", "core/integrity", "core/paths", "core/text"]
     },
     {
       "name": "core/claims",
@@ -182,16 +172,12 @@
       "groups": [],
       "hypothesis": true,
       "allow": [
-        "core/audit",
         "core/brain/policy",
         "core/brain/secrets",
         "core/decision-model",
-        "core/egress",
         "core/fs",
-        "core/graph",
         "core/integrity",
         "core/paths",
-        "core/store-engine",
         "core/text"
       ]
     },
@@ -714,13 +700,12 @@
         "core/brain/host-memory-*.ts"
       ],
       "hypothesis": true,
-      "allow": ["core/brain/policy", "core/paths"],
+      "allow": ["core/brain/policy", "core/claims", "core/paths"],
       "intended": [
         "core/audit",
         "core/board",
         "core/brain/link-graph",
         "core/brain/notes",
-        "core/claims",
         "core/delivery",
         "core/dream",
         "core/egress",

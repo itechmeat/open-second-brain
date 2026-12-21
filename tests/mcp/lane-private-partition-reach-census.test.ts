@@ -190,6 +190,56 @@ describe("the census search on a small tree", () => {
     expect(callCountDefects(rowsOf(`${key}\tb-guarded\treviewed\t2\n`), scanned)).toEqual([]);
   });
 
+  test("a dynamic import named by a literal is followed, and the names it binds are calls", () => {
+    const fixture = tree({
+      "src/mcp/handler.ts": [
+        "export async function handle(vault: string): Promise<void> {",
+        '  const { saveOne } = await import("../core/save.ts");',
+        "  saveOne(vault);",
+        '  const door = await import("../core/save.ts");',
+        "  const { saveTwo: second } = door;",
+        "  second(vault);",
+        "}",
+        "export function later(vault: string): Promise<void> {",
+        "  return (async () => {",
+        '    const { saveThree } = await import("../core/save.ts");',
+        "    saveThree(vault);",
+        "  })();",
+        "}",
+        'export const loaders = { lazy: () => import("../core/lazy.ts") };',
+        "",
+      ].join("\n"),
+      "src/core/save.ts": [
+        'import { writeLaneText } from "../store/lane-pages.ts";',
+        "export function saveOne(vault: string): void {",
+        '  writeLaneText(vault, "a.md", "x");',
+        "}",
+        "export function saveTwo(vault: string): void {",
+        '  writeLaneText(vault, "b.md", "y");',
+        "}",
+        "export function saveThree(vault: string): void {",
+        '  writeLaneText(vault, "c.md", "z");',
+        "}",
+        "",
+      ].join("\n"),
+      "src/core/lazy.ts": [
+        'import { writeLaneText } from "../store/lane-pages.ts";',
+        "export function lazyWrite(vault: string): void {",
+        '  writeLaneText(vault, "d.md", "w");',
+        "}",
+        "",
+      ].join("\n"),
+    });
+    const scanned = scanCensus(fixture);
+    const site = (key: string): CensusSite | undefined => scanned.find((s) => s.key === key);
+    expect(site("src/core/save.ts::saveOne::writeLaneText")?.handlers).toEqual(["handle"]);
+    expect(site("src/core/save.ts::saveTwo::writeLaneText")?.handlers).toEqual(["handle"]);
+    // A closure a function returns runs inside that function, not in one named `return`.
+    expect(site("src/core/save.ts::saveThree::writeLaneText")?.handlers).toEqual(["later"]);
+    // A module only a lazy loader names is reached, so its writes are rows.
+    expect(site("src/core/lazy.ts::lazyWrite::writeLaneText")).toBeDefined();
+  });
+
   test("a function passed as a value is followed, and a primitive passed as a value is a call", () => {
     const fixture = tree({
       "src/mcp/handler.ts": handler(["run", "sweep"]),

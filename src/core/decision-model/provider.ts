@@ -24,11 +24,14 @@
  * than silently reading as no key (the same refusal `research.ts` makes).
  */
 
-import { resolveNamedSecret } from "../brain/secrets/secret-resolver.ts";
 import type { DecisionProvider } from "./contract.ts";
-import { resolvedProviderEntries, type ResolvedDecisionModelConfig } from "./config.ts";
-import type { ResolvedDecisionProvider } from "./config-types.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import {
+  resolveDecisionKeyValue,
+  resolvedProviderEntries,
+  type ResolvedDecisionModelConfig,
+} from "./config.ts";
+import type { ResolveDecisionSecret, ResolvedDecisionProvider } from "./config-types.ts";
+import type { OwnerProtection } from "../brain/secrets/index.ts";
 
 /**
  * The transport settings shared by every entry of a chain: the network
@@ -50,17 +53,26 @@ export function makeEntryDecisionProvider(
   shared: EntryTransportSettings,
   env: Readonly<Record<string, string | undefined>>,
   protectToOwner: OwnerProtection,
+  resolveSecret: ResolveDecisionSecret,
   secretsVault?: string | null,
 ): DecisionProvider | null {
+  if (env === null || typeof env !== "object") {
+    throw new TypeError("makeEntryDecisionProvider requires env from the caller");
+  }
+  if (typeof protectToOwner !== "function") {
+    throw new TypeError(
+      "owner protection is required: supply the current-user restriction from host or entry code",
+    );
+  }
+  if (typeof resolveSecret !== "function") {
+    throw new TypeError("makeEntryDecisionProvider requires resolveSecret from the caller");
+  }
   if (entry.baseUrl === null || entry.model === null) return null;
   const raw = entry.envKey !== null ? env[entry.envKey] : undefined;
   // Reference-shaped values resolve through the custody store; `null`
   // (no vault) and plain values pass through untouched, byte-identical
   // to the pre-routing factory.
-  const keyValue =
-    secretsVault !== undefined && secretsVault !== null && typeof raw === "string"
-      ? resolveNamedSecret(secretsVault, raw.trim(), protectToOwner)
-      : raw;
+  const keyValue = resolveDecisionKeyValue(raw, secretsVault, protectToOwner, resolveSecret);
   const apiKey = typeof keyValue === "string" && keyValue.trim() !== "" ? keyValue.trim() : null;
   // Only a loopback server whose preset allows it runs without a key.
   if (apiKey === null && entry.keyRequired !== false) return null;
@@ -122,8 +134,20 @@ export function makeDecisionProvider(
   cfg: ResolvedDecisionModelConfig | null | undefined,
   env: Readonly<Record<string, string | undefined>>,
   protectToOwner: OwnerProtection,
+  resolveSecret: ResolveDecisionSecret,
   secretsVault?: string | null,
 ): DecisionProvider | null {
+  if (env === null || typeof env !== "object") {
+    throw new TypeError("makeDecisionProvider requires env from the caller");
+  }
+  if (typeof protectToOwner !== "function") {
+    throw new TypeError(
+      "owner protection is required: supply the current-user restriction from host or entry code",
+    );
+  }
+  if (typeof resolveSecret !== "function") {
+    throw new TypeError("makeDecisionProvider requires resolveSecret from the caller");
+  }
   if (cfg === null || cfg === undefined || cfg.status !== "active") return null;
   const entries = resolvedProviderEntries(cfg);
   const first = entries[0];
@@ -133,6 +157,7 @@ export function makeDecisionProvider(
     { allowInsecureHttp: cfg.allowInsecureHttp, timeoutMs: cfg.timeoutMs },
     env,
     protectToOwner,
+    resolveSecret,
     secretsVault,
   );
 }

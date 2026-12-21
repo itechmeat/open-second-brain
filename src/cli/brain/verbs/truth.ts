@@ -1,3 +1,5 @@
+import { join, relative } from "node:path";
+
 import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain truth <op>` (Entity Truth & Self-Improving Dream Suite):
@@ -13,34 +15,15 @@ import { defaultConfigPath } from "../../../core/config.ts";
  * errors.
  */
 
-import { aggregateQuantities } from "../../../core/claims/truth/aggregate.ts";
-import { detectAgentCollisions } from "../../../core/claims/truth/collision.ts";
-import { computeTruthStateWithConflicts } from "../../../core/claims/truth/conflicts.ts";
-import { claimEventLimit } from "../../../core/claims/truth/events-window.ts";
-import {
-  appendClaimEvent,
-  CLAIM_EVENT_MAX_COUNT,
-  ClaimWindowRefusal,
-  readClaimEvents,
-  sweepClaimEvents,
-} from "../../../core/claims/truth/store.ts";
-import {
-  appendStatedClaims,
-  StatedClaimsRefusal,
-} from "../../../core/claims/truth/stated-claims.ts";
-import { normalizeEntityName } from "../../../core/claims/entities/canonical.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { SearchError } from "../../../core/search/types.ts";
 import { TRANSPORT_REACH } from "../../../core/graph/transport-reach.ts";
 import { resolveAgentName, resolveDeviceId } from "../../../core/config.ts";
 import { listContextPackEvidence } from "../../../core/delivery/context-pack-evidence.ts";
 import { listContextPackOutcomes } from "../../../core/delivery/context-pack-outcome.ts";
-import {
-  claimEventsReport,
-  statedClaimEntities,
-} from "../../../core/claims/truth/claim-events-report.ts";
 import { parseTimeBounds } from "../../../core/search/time-range.ts";
 import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
+import { absoluteVaultRoot } from "../../../core/runtime/connection-context.ts";
 
 const OPS = [
   "ingest",
@@ -80,6 +63,23 @@ function requireString(flags: Record<string, unknown>, name: string): string {
 class UsageError extends Error {}
 
 export async function cmdBrainTruth(argv: string[]): Promise<number> {
+  const {
+    CLAIM_EVENT_MAX_COUNT,
+    ClaimWindowRefusal,
+    StatedClaimsRefusal,
+    aggregateQuantities,
+    appendClaimEvent,
+    appendStatedClaims,
+    claimEventLimit,
+    claimEventsReport,
+    computeTruthStateWithConflicts,
+    detectAgentCollisions,
+    normalizeEntityName,
+    readClaimEvents,
+    statedClaimEntities,
+    sweepClaimEvents,
+  } = await import("../../../core/claims/index.ts");
+
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     entity: { type: "string" },
@@ -146,10 +146,13 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
         // the store refuses an unparseable or inverted window by name,
         // mapped to the usage failure class - a mistyped window is the
         // same kind of mistake as --since garbage or --limit 0.
+        // The claims door takes an absolute vault root; the path is shown
+        // in the form the caller gave the vault.
+        const noteRoot = absoluteVaultRoot(vault);
         let result;
         try {
           result = appendClaimEvent(
-            vault,
+            noteRoot,
             {
               ts: (flags["ts"] as string | undefined) ?? isoSecond(new Date()),
               agent: resolveBrainAgent(flags, config),
@@ -173,7 +176,7 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
           entity: result.event.entity,
           aspect: result.event.aspect,
           value: result.event.value,
-          path: result.path,
+          path: noteRoot === vault ? result.path : join(vault, relative(noteRoot, result.path)),
           ...(result.event.validFrom !== undefined ? { valid_from: result.event.validFrom } : {}),
           ...(result.event.validUntil !== undefined
             ? { valid_until: result.event.validUntil }
@@ -343,8 +346,9 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
         // is the answer.
         const body = (() => {
           try {
+            const noteRoot = absoluteVaultRoot(vault);
             const outcome = appendStatedClaims(
-              vault,
+              noteRoot,
               {
                 claims: [
                   {
@@ -365,7 +369,7 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
                   ? { sampleId: flags["sample-id"] as string }
                   : {}),
               },
-              { entities: statedClaimEntities(vault), configPath: config, resolveDeviceId },
+              { entities: statedClaimEntities(noteRoot), configPath: config, resolveDeviceId },
             );
             return {
               ok: true,

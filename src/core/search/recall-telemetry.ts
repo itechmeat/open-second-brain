@@ -1,6 +1,6 @@
 import { appendContinuityRecord } from "../audit/continuity/store.ts";
 import { CONTINUITY_CHANNEL_KEY, type ContinuityRecord } from "../audit/continuity/types.ts";
-import { jaccard, tokenise } from "../brain/similarity.ts";
+import { jaccard, tokenise } from "../text/index.ts";
 import type { DefaultRelationType } from "../graph/relation-vocab.ts";
 import type { BrainSearchResult } from "./search-result.ts";
 import {

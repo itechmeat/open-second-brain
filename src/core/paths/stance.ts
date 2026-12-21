@@ -3,9 +3,9 @@
  * takes, whether that stance can be judged at all, and the detector of
  * contradictory permanent-note pairs built on them.
  *
- * They sit in `core/brain/policy`, below every consumer: the doctor's
- * thesis and contradiction checks, observed use and tensions take the one
- * definition here and none of them imports another. The marker set is a
+ * They sit in the `core/paths` kernel, below every consumer: the doctor's
+ * thesis and contradiction checks, observed use, the policy module and
+ * tensions take the one definition here and none of them imports another. The marker set is a
  * contract of the product's English, and a caller passes its own set to
  * judge prose in another language; the coverage memo below is keyed by
  * the contents of a marker set and holds no vault, store or identity
@@ -15,8 +15,8 @@
  * every Syncthing peer.
  */
 
-import { findSimilarPairs, tokenise } from "../similarity.ts";
-import type { BrainSignalSign } from "../types.ts";
+import { findSimilarPairs, tokenise } from "../text/index.ts";
+import type { BrainSignalSign } from "./signal-sign.ts";
 
 /**
  * The default negation lexicon: English, the system language.

@@ -19,11 +19,7 @@ import {
 import { makeEntryDecisionProvider } from "./provider.ts";
 import { DECISION_MODEL_UNPRICED_ADAPTERS } from "./presets.ts";
 import type { DecisionProvider } from "./contract.ts";
-import { SecretReferenceError } from "../brain/secrets/secret-ref.ts";
-import {
-  SecretStoreKeyfileMissingError,
-  SecretStoreLockedError,
-} from "../brain/secrets/envelope.ts";
+import { SecretReferenceError, type PlatformDirsEnv } from "../paths/index.ts";
 import {
   DECISION_MODEL_CALL_KIND,
   emitDecisionModelCall,
@@ -36,21 +32,27 @@ import type { ContinuityRecord } from "../audit/continuity/types.ts";
 import { DECISION_THRESHOLD_PROFILES } from "./questions.ts";
 import { decisionEvalSpecFor, decisionEvalSpecHash, type DecisionEvalSpec } from "./eval-spec.ts";
 import { validatedTuningMark } from "./eval/mark.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../brain/secrets/index.ts";
 import { USE_REPORTS, type ReportReads } from "./reports/index.ts";
+import type { ResolveDecisionSecret } from "./config-types.ts";
 
 /**
  * Warnings the vault's `_brain.yaml` parser raised about its
  * `decision_model:` block (for example `enabled: true`, which a vault may
  * not set). Empty when there is no vault or no such warning.
  */
+interface PolicyWarningsReader {
+  loadBrainConfigDetailed(
+    vault: string | null,
+    configPath: string,
+  ): { readonly warnings: ReadonlyArray<{ readonly message: string }> };
+}
+
 export function vaultDecisionModelWarnings(vault: string | null, configPath: string): string[] {
   if (vault === null) return [];
   // Lazy, as in the config resolver: the policy loader is large.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const policy =
-    require("../brain/policy/config-exports.ts") as typeof import("../brain/policy/config-exports.ts");
+  const policy = require("../brain/policy/config-exports.ts") as PolicyWarningsReader;
   try {
     return policy
       .loadBrainConfigDetailed(vault, configPath)
@@ -148,25 +150,24 @@ export interface DecisionModelCheckReport {
 export interface DecisionModelCheckOptions {
   /** Owner protection for the check's custody reads, supplied by host or entry code. */
   readonly protectToOwner: OwnerProtection;
-  /** Platform directories of the host, for the tuning-mark reads. */
-  readonly platformDirsEnv: PlatformDirsEnv;
+  /** The caller's environment; required, with no process fallback. */
+  readonly env: NodeJS.ProcessEnv;
+  /** The named-secret resolve supplied beside the environment. */
+  readonly resolveSecret: ResolveDecisionSecret;
   readonly config: Readonly<Record<string, string>>;
   readonly vault: string | null;
-  readonly env?: NodeJS.ProcessEnv;
   readonly ping?: boolean;
   readonly now?: Date;
   /**
-   * Where the machine-side tuning marks are read from. Defaults to the
-   * running process's platform dirs; tests inject a state root.
+   * Where the machine-side tuning marks are read from. Required; null
+   * reads no mark, as in the resolution.
    */
-  readonly markSource?: PlatformDirsEnv | null;
+  readonly markSource: PlatformDirsEnv | null;
   /**
-   * Where the local thresholds store is read from. Undefined reads the
-   * file beside the default config path (the caller's `env` decides
-   * where that is); null disables the store, which is what the tests
-   * that pin the shadow hold use.
+   * Where the local thresholds store is read from. Required; null
+   * disables the store.
    */
-  readonly thresholdsPath?: string | null;
+  readonly thresholdsPath: string | null;
 }
 
 /** One chain entry as `check` reports it, in configured order. */
@@ -240,7 +241,7 @@ export interface MeasuredTuning {
  */
 export function measuredTuning(
   cfg: ResolvedDecisionModelConfig,
-  source: PlatformDirsEnv,
+  source: PlatformDirsEnv | null,
 ): MeasuredTuning {
   const profile = cfg.thresholdProfile ?? null;
   // A profile name the source table does not carry (a self-hosted family
@@ -252,6 +253,12 @@ export function measuredTuning(
   const tuned = DECISION_THRESHOLD_PROFILES[profile]?.tuned ?? [];
   if (tuned === "baseline") {
     return { profile, state: "baseline", marked_uses: [], elsewhere_uses: [] };
+  }
+  if (source === null) {
+    if (Array.isArray(tuned) && tuned.length > 0) {
+      return { profile, state: "hand", marked_uses: [], elsewhere_uses: [] };
+    }
+    return { profile, state: "untuned", marked_uses: [], elsewhere_uses: [] };
   }
   // The same endpoint shape the resolver's gate reader binds
   // (config.ts): a mark measured elsewhere never arms enforce here, so
@@ -362,7 +369,28 @@ export async function buildDecisionModelCheck(
   opts: DecisionModelCheckOptions,
   configPath: string,
 ): Promise<DecisionModelCheckReport> {
-  const env = opts.env ?? process.env;
+  if (opts === null || typeof opts !== "object") {
+    throw new TypeError("buildDecisionModelCheck requires env from the caller");
+  }
+  if (opts.env === null || typeof opts.env !== "object") {
+    throw new TypeError("buildDecisionModelCheck requires env from the caller");
+  }
+  if (opts.thresholdsPath !== null && typeof opts.thresholdsPath !== "string") {
+    throw new TypeError("buildDecisionModelCheck requires thresholdsPath from the caller");
+  }
+  if (
+    opts.markSource !== null &&
+    (opts.markSource === undefined || typeof opts.markSource !== "object")
+  ) {
+    throw new TypeError("buildDecisionModelCheck requires markSource from the caller");
+  }
+  if (typeof opts.resolveSecret !== "function") {
+    throw new TypeError("buildDecisionModelCheck requires resolveSecret from the caller");
+  }
+  if (typeof opts.protectToOwner !== "function") {
+    throw new TypeError("buildDecisionModelCheck requires protectToOwner from the caller");
+  }
+  const env = opts.env;
   // The vault's own custody store backs a `$secret:` reference in the key
   // value: without this thread the check reported `active` for a reference
   // it could not resolve, deferring the failure to the use site - and the
@@ -371,12 +399,13 @@ export async function buildDecisionModelCheck(
   const cfg = resolveDecisionModelConfig(
     {
       env,
+      resolveSecret: opts.resolveSecret,
       config: opts.config,
       vault: opts.vault,
       protectToOwner: opts.protectToOwner,
-      platformDirsEnv: opts.platformDirsEnv,
+      markSource: opts.markSource,
       secretsVault: opts.vault ?? undefined,
-      ...(opts.thresholdsPath !== undefined ? { thresholdsPath: opts.thresholdsPath } : {}),
+      thresholdsPath: opts.thresholdsPath,
     },
     configPath,
   );
@@ -461,7 +490,7 @@ export async function buildDecisionModelCheck(
   // a profile resolves - the same condition under which the resolver
   // consulted the marks - so a disabled install pays no file reads.
   const tuning = cfg.enabled
-    ? measuredTuning(cfg, opts.markSource ?? opts.platformDirsEnv)
+    ? measuredTuning(cfg, opts.markSource)
     : {
         profile: cfg.thresholdProfile ?? null,
         state: "none" as const,
@@ -584,13 +613,14 @@ export async function buildDecisionModelCheck(
         { allowInsecureHttp: cfg.allowInsecureHttp, timeoutMs: cfg.timeoutMs },
         env,
         opts.protectToOwner,
+        opts.resolveSecret,
         opts.vault ?? undefined,
       );
     } catch (err) {
       if (
-        err instanceof SecretStoreLockedError ||
-        err instanceof SecretStoreKeyfileMissingError ||
-        err instanceof SecretReferenceError
+        err instanceof SecretReferenceError ||
+        (err instanceof Error &&
+          (err.name === "SecretStoreLockedError" || err.name === "SecretStoreKeyfileMissingError"))
       ) {
         const ping = { ok: false, reason: `not sent: ${err.message}` };
         order[index] = { ...slot, ping };

@@ -17,7 +17,7 @@ import {
   SCHEMA_VOCAB_CATEGORIES,
   SchemaVocabularyError,
   validateSchemaDeclarations,
-} from "../schema-vocab.ts";
+} from "../../../paths/index.ts";
 
 const BLOCK = "schema";
 

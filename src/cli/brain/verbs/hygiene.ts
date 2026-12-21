@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../../core/decision-model/config.ts";
+import { resolveConfiguredSecret } from "../../../core/config.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 /**
  * `o2b brain hygiene` - scan / apply over the hygiene findings
@@ -112,7 +114,10 @@ export async function cmdBrainHygiene(argv: string[]): Promise<number> {
       vault,
       report.findings,
       {
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
+        env: process.env,
+        thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
+        resolveSecret: resolveConfiguredSecret,
         protectToOwner: restrictToOwner,
         configPath: config,
       },

@@ -25,7 +25,6 @@ import type { FrontmatterMap } from "../../types.ts";
 import { isKnownRelation, normalizeRelation } from "../../graph/relation-vocab.ts";
 import { normalizeRelationTarget } from "../../graph/frontmatter-relations.ts";
 import { stampKey } from "../../fs/index.ts";
-import { isoSecond } from "../../brain/time.ts";
 import { entityPath } from "../../brain/paths.ts";
 import {
   assertValidEntityLabel,
@@ -77,7 +76,7 @@ import {
   UNTRUSTED_SOURCE_FRONTMATTER_KEY,
   sourceContentHashFrontmatter,
   untrustedSourceFrontmatter,
-} from "../../brain/policy/untrusted-source.ts";
+} from "../../text/index.ts";
 import {
   BRAIN_ENTITY_KIND,
   BRAIN_ENTITY_STATUS,
@@ -95,6 +94,7 @@ import {
 } from "../../store/lane-pages.ts";
 import { privateWithheld, withPrivateShown } from "../../store/caller-reach.ts";
 import { assertEntryShareableAtReach } from "../../store/lane-reach-guard.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 
 export interface UpsertEntityInput {
   readonly category: string;
@@ -813,7 +813,7 @@ export function upsertEntity(vault: string, input: UpsertEntityInput): UpsertEnt
   const name = assertValidEntityLabel(input.name, { denylist });
   assertUpsertAtReach(vault, category, name, input, IDENTITY_RULES);
   const index = buildEntityIndex(vault);
-  const stamp = isoSecond(input.now);
+  const stamp = isoSecondDate(input.now);
 
   // Resolve inside this write's own lane (see resolveWriteTarget): name key
   // first, alias second, and never across the trusted/untrusted boundary.
@@ -974,7 +974,7 @@ export function relateEntities(vault: string, input: RelateEntitiesInput): Brain
   writeLockedEntity(
     vault,
     from,
-    isoSecond(input.now),
+    isoSecondDate(input.now),
     (draft) => {
       const existingRaw = draft.extras[relation];
       const targets: string[] = Array.isArray(existingRaw)
@@ -1057,7 +1057,7 @@ export function archiveEntity(
     }
   }
 
-  const stamp = isoSecond(opts.now);
+  const stamp = isoSecondDate(opts.now);
   // Built from the entity read again under its lock (`locked-write.ts`).
   writeLockedEntity(
     vault,
@@ -1079,4 +1079,9 @@ export function archiveEntity(
   const entity = parseEntityFile(target.path, vault);
   if (entity === null) throw new Error(`entity file unreadable after write: ${target.path}`);
   return entity;
+}
+
+function isoSecondDate(value: Date): string {
+  if (!Number.isFinite(value.getTime())) value.toISOString();
+  return isoSecondAt({ nowMs: value.getTime() });
 }

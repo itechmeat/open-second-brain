@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 /**
  * `brain_labels suggest` (issue #213, Part 6, use `labels`) through the
  * MCP tool, the real config resolution, the `systemone` adapter and a
@@ -223,12 +225,16 @@ describe("suggestNoteLabels", () => {
       NOTE,
       {
         configPath: defaultConfigPath(),
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         pack: parseSchemaPack(`${SCHEMA}\n`),
         dimensions: ["priority"],
         config: enforce(),
         provider,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -247,11 +253,15 @@ describe("suggestNoteLabels", () => {
         "notes/secret.md",
         {
           configPath: defaultConfigPath(),
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           protectToOwner: restrictToOwner,
           pack: parseSchemaPack(`${SCHEMA}\n`),
           config: enforce(),
           provider,
+
+          env: process.env,
+          resolveSecret: resolveNamedSecret,
+          thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
         },
         defaultConfigPath(),
       ),
@@ -269,11 +279,15 @@ describe("suggestNoteLabels", () => {
       NOTE,
       {
         configPath: defaultConfigPath(),
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         pack,
         config: enforce(),
         provider,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -293,11 +307,15 @@ describe("suggestNoteLabels", () => {
       NOTE,
       {
         configPath: defaultConfigPath(),
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         pack,
         config: { ...enforce(), maxChoiceOptions: 52 },
         provider,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -315,12 +333,16 @@ describe("suggestNoteLabels", () => {
       NOTE,
       {
         configPath: defaultConfigPath(),
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         pack,
         dimensions: ["status"],
         config: enforce(),
         provider,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -339,11 +361,15 @@ describe("suggestNoteLabels", () => {
         NOTE,
         {
           configPath: defaultConfigPath(),
-          platformDirsEnv: processDirsEnv(),
+          markSource: processDirsEnv(),
           protectToOwner: restrictToOwner,
           pack: parseSchemaPack(`${SCHEMA}\n`),
           config: enforce(),
           provider,
+
+          env: process.env,
+          resolveSecret: resolveNamedSecret,
+          thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
         },
         defaultConfigPath(),
       );
@@ -359,11 +385,15 @@ describe("suggestNoteLabels", () => {
       NOTE,
       {
         configPath: defaultConfigPath(),
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         pack: parseSchemaPack(`${SCHEMA}\n`),
         config: { ...enforce(), maxStateTokens: 20 },
         provider,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
       },
       defaultConfigPath(),
     );

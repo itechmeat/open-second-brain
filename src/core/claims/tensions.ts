@@ -12,7 +12,7 @@
  * existing note in place instead of spawning a duplicate.
  *
  * This module CONSUMES the existing contradiction detector
- * (`policy/stance.ts` - {@link detectNoteContradictions}); it does
+ * (`paths/stance.ts` - {@link detectNoteContradictions}); it does
  * not re-implement detection. The dedup key is built purely from
  * structural signals (ids + derived stance signs), so it stays
  * language-agnostic and identical on every Syncthing peer.
@@ -22,7 +22,7 @@
  * subject of an UNRESOLVED (open or confirmed) tension. Dismissed and
  * resolved tensions warn about nothing.
  *
- * Import direction: this module imports from policy/stance / paths /
+ * Import direction: this module imports from paths (stance) /
  * log / vault helpers, never the reverse.
  */
 
@@ -40,14 +40,13 @@ import {
   type DetectNoteContradictionsOptions,
   type NoteContradictionFinding,
   type NoteForContradiction,
-} from "../brain/policy/stance.ts";
+} from "../paths/index.ts";
 import { appendLogEvent } from "../brain/log.ts";
 import { laneTextLandsPrivate } from "../store/lane-entry-store.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
 import { isPrivateFrontmatter } from "../store/private-page.ts";
 import { tensionPath, tensionsDir } from "../brain/paths.ts";
-import { BRAIN_HEALTH_DEFAULTS } from "../brain/policy/config-exports.ts";
-import { isoSecond } from "../brain/time.ts";
+import { BRAIN_HEALTH_DEFAULTS } from "../paths/index.ts";
 import { BRAIN_LOG_EVENT_KIND, type BrainSignalSign } from "../brain/types.ts";
 import {
   assertLaneWrite,
@@ -58,6 +57,7 @@ import {
   writeLaneText,
 } from "../store/lane-pages.ts";
 import { assertLaneWriteAtReach } from "../store/lane-reach-guard.ts";
+import { isoSecondAt } from "../paths/index.ts";
 
 // ----- Constants ------------------------------------------------------------
 
@@ -487,7 +487,7 @@ export function persistTension(
   const slug = tensionSlug(finding);
   const dedupKey = tensionDedupKey(finding);
   const now = opts.now ?? new Date();
-  const stampedAt = isoSecond(now);
+  const stampedAt = isoSecondDate(now);
   const agent = resolveAgent(opts.agent, opts.configPath, opts.resolveAgentName);
 
   const prior = parsePage(vault, slug);
@@ -736,7 +736,7 @@ function transition(
     );
   }
   const now = opts.now ?? new Date();
-  const stampedAt = isoSecond(now);
+  const stampedAt = isoSecondDate(now);
   const agent = resolveAgent(opts.agent, opts.configPath, opts.resolveAgentName);
   const reason = cleanReason(opts.reason);
 
@@ -861,4 +861,9 @@ export function tensionWarningsForContextItems(
     );
   }
   return out;
+}
+
+function isoSecondDate(value: Date): string {
+  if (!Number.isFinite(value.getTime())) value.toISOString();
+  return isoSecondAt({ nowMs: value.getTime() });
 }

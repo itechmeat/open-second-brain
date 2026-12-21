@@ -1,3 +1,4 @@
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 /**
  * `runDecision`, the state builder and the accounting records.
  */
@@ -74,7 +75,13 @@ describe("runDecision", () => {
             return build();
           },
           QUESTIONS,
-          { protectToOwner: restrictToOwner, config, provider },
+          {
+            protectToOwner: restrictToOwner,
+            config,
+            provider,
+            env: process.env,
+            resolveSecret: resolveNamedSecret,
+          },
         ),
       ),
     );
@@ -104,6 +111,9 @@ describe("runDecision", () => {
       config: activeDecisionConfig({ vault }),
       provider,
       recordDetails: () => ({ heuristic_order: ["a.md"] }),
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(res.status).toBe("ok");
     const records = listDecisionModelCalls(vault);
@@ -135,6 +145,9 @@ describe("runDecision", () => {
       config: activeDecisionConfig({ vault }),
       provider: new FakeDecisionProvider({ answer: () => 0.8, usage: { costUsd: 0.001 } }),
       recordDetails: () => ({ cost_usd: 0, outcome: "forged" }),
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const p = listDecisionModelCalls(vault)[0]!.payload;
     expect(p["cost_usd"]).toBe(0.001);
@@ -147,6 +160,9 @@ describe("runDecision", () => {
       protectToOwner: restrictToOwner,
       config: activeDecisionConfig({ vault }),
       provider: new FakeDecisionProvider({ fail: "http_529" }),
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(res).toMatchObject({ status: "degraded", reason: "http_529" });
     expect(listDecisionModelCalls(vault)[0]!.payload["outcome"]).toBe("http_529");
@@ -181,6 +197,9 @@ describe("runDecision", () => {
         protectToOwner: restrictToOwner,
         config: activeDecisionConfig({ vault, dailyCostGateUsd: 0.5 }),
         provider,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
     );
     expect(res).toMatchObject({ status: "degraded", reason: "cost_gate" });
@@ -207,6 +226,9 @@ describe("runDecision", () => {
           protectToOwner: restrictToOwner,
           config,
           provider,
+
+          env: process.env,
+          resolveSecret: resolveNamedSecret,
         }),
       ),
     );
@@ -311,6 +333,9 @@ describe("runDecision", () => {
       protectToOwner: restrictToOwner,
       config: activeDecisionConfig({ vault }),
       provider,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(res).toMatchObject({ status: "degraded", reason: "budget" });
     expect(provider.requests).toHaveLength(0);
@@ -321,6 +346,9 @@ describe("runDecision", () => {
       protectToOwner: restrictToOwner,
       config: activeDecisionConfig({ vault: "/nonexistent/\0bad" }),
       provider: new FakeDecisionProvider({ answer: () => 0.9 }),
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(res.status).toBe("ok");
   });
@@ -332,6 +360,9 @@ describe("runDecision", () => {
         protectToOwner: restrictToOwner,
         config: activeDecisionConfig(),
         provider: new FakeDecisionProvider({ latencyMs: 20 }),
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       }),
     );
     expect(scope.decisionMs()).toBeGreaterThanOrEqual(15);
@@ -478,6 +509,9 @@ describe("the minimum request time (requestFloor)", () => {
         provider,
         timeoutMs: MIN_REQUEST_MS - 1,
         requestFloor: true,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
     );
     expect(result).toMatchObject({ status: "degraded", reason: "budget" });
@@ -504,6 +538,9 @@ describe("the minimum request time (requestFloor)", () => {
         provider,
         timeoutMs: MIN_REQUEST_MS + PREPARATION_MS - 1,
         requestFloor: true,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
     );
     expect(result).toMatchObject({ status: "degraded", reason: "budget" });
@@ -527,6 +564,9 @@ describe("the minimum request time (requestFloor)", () => {
       provider,
       timeoutMs: MIN_REQUEST_MS + PREPARATION_MS - 1,
       requestFloor: true,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(result).toMatchObject({ status: "degraded", reason: "budget" });
     expect(provider.requests).toHaveLength(0);
@@ -541,6 +581,9 @@ describe("the minimum request time (requestFloor)", () => {
       provider,
       timeoutMs: MIN_REQUEST_MS * 4,
       requestFloor: true,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(result.status).toBe("ok");
     expect(provider.requests).toHaveLength(1);

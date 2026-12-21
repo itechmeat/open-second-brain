@@ -35,3 +35,29 @@ export { TAG_VALUE_RULE_TEXT, TagSyntaxError, requireObsidianTagValue } from "./
 export { chunkTokenStarts, countChunkTokens } from "./chunk-tokens.ts";
 export { compareVersions, parseVersion } from "./semver.ts";
 export type { SemVer } from "./semver.ts";
+export {
+  INTAKE_TRUST,
+  SOURCE_CONTENT_HASH_FRONTMATTER_KEY,
+  UNTRUSTED_SOURCE_FRONTMATTER_KEY,
+  UNTRUSTED_SOURCE_TAG,
+  escapeAttribute,
+  fenceUntrustedContent,
+  sourceContentHashFrontmatter,
+  untrustedSourceFrontmatter,
+} from "./untrusted-source.ts";
+export type { IntakeTrust } from "./untrusted-source.ts";
+export { normalizeSchemaToken, splitCompoundSchemaKey } from "./schema-token.ts";
+export { brainSettingKey } from "./setting-key.ts";
+export { ENTITY_QUOTE_VARIANT_COLLISION_COMMAND } from "./entity-commands.ts";
+export {
+  DECISION_SIMILARITY_THRESHOLD,
+  findSimilarPairs,
+  jaccard,
+  tokenise,
+} from "./similarity.ts";
+export type { FindSimilarPairsOptions, SimilarPair, SimilarityEntry } from "./similarity.ts";
+export {
+  neutralizeSingleLine,
+  neutralizeUntrustedText,
+  stripInjectionControls,
+} from "./neutralize-untrusted.ts";

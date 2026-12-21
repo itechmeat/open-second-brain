@@ -111,6 +111,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
+import { escapeRegex } from "../../../src/core/strings.ts";
 import { lexSource, type LexedSource } from "../../helpers/source-lexer.ts";
 import { buildToolTable } from "../../../src/mcp/tools.ts";
 import { listResources, listResourceTemplates } from "../../../src/mcp/resources.ts";
@@ -376,21 +377,67 @@ const NOTE_CONTENT_PRODUCERS: ReadonlyArray<ProducerRule> = Object.freeze([
  */
 const IMPORT_RE = /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*"([^"]+)"/g;
 
+/** The claims door replaces module-internal paths after the declaration. */
+const CLAIMS_DOOR_RE = /(?:^|\/)core\/claims\/index\.ts$/;
+const CLAIMS_DOOR_IDENTIFIERS: ReadonlySet<string> = new Set(
+  NOTE_CONTENT_PRODUCERS.filter((rule) => rule.specifierIncludes.startsWith("/claims/")).flatMap(
+    (rule) => rule.identifiers,
+  ),
+);
+const DYNAMIC_DESTRUCTURE_RE =
+  /(?:const|let|var)\s*\{([^}]*)\}\s*(?::[^=;]+)?=\s*await\s+import\(\s*["']([^"']+)["']\s*\)/g;
+const DYNAMIC_NAMESPACE_RE =
+  /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]+)?=\s*await\s+import\(\s*["']([^"']+)["']\s*\)/g;
+
+function destructuredNames(raw: string): Set<string> {
+  return new Set(
+    raw.split(",").map((name) => {
+      const clean = name
+        .trim()
+        .replace(/^type\s+/, "")
+        .trim()
+        .split(/\s+as\s+/)[0]!
+        // An object destructure renames with `name: alias`.
+        .split(":")[0]!
+        .trim();
+      return clean;
+    }),
+  );
+}
+
 /** Whether `text` imports any {@link NOTE_CONTENT_PRODUCERS} primitive. */
 function importsNoteContentPrimitive(text: string): boolean {
   for (const match of text.matchAll(IMPORT_RE)) {
-    const names = new Set(
-      match[1]!.split(",").map((n) =>
-        n
-          .trim()
-          .split(/\s+as\s+/)[0]!
-          .trim(),
-      ),
-    );
+    const names = destructuredNames(match[1]!);
     const specifier = match[2]!;
+    if (CLAIMS_DOOR_RE.test(specifier)) {
+      if ([...names].some((name) => CLAIMS_DOOR_IDENTIFIERS.has(name))) return true;
+      continue;
+    }
     for (const rule of NOTE_CONTENT_PRODUCERS) {
       if (!specifier.includes(rule.specifierIncludes)) continue;
       if (rule.identifiers.some((id) => names.has(id))) return true;
+    }
+  }
+  for (const match of text.matchAll(DYNAMIC_DESTRUCTURE_RE)) {
+    if (!CLAIMS_DOOR_RE.test(match[2]!)) continue;
+    const names = destructuredNames(match[1]!);
+    if ([...names].some((name) => CLAIMS_DOOR_IDENTIFIERS.has(name))) return true;
+  }
+  for (const match of text.matchAll(DYNAMIC_NAMESPACE_RE)) {
+    if (!CLAIMS_DOOR_RE.test(match[2]!)) continue;
+    const alias = escapeRegex(match[1]!);
+    for (const identifier of CLAIMS_DOOR_IDENTIFIERS) {
+      if (new RegExp(`(?<![\\w$])${alias}\\.${identifier}\\b`).test(text)) return true;
+    }
+    // The namespace destructured in a second statement: `const { a } = door;`.
+    const fromAlias = new RegExp(
+      `(?:const|let|var)\\s*\\{([^}]*)\\}\\s*=\\s*${alias}(?![\\w$.])`,
+      "g",
+    );
+    for (const destructure of text.matchAll(fromAlias)) {
+      const names = destructuredNames(destructure[1]!);
+      if ([...names].some((name) => CLAIMS_DOOR_IDENTIFIERS.has(name))) return true;
     }
   }
   return false;
@@ -991,6 +1038,22 @@ describe("the census can fail", () => {
     // the import the way it could not hide a write-site-census call.
     const population = discoverMcpToolPopulation([renamed], new Set(["brain_synthetic_renamed"]));
     expect([...population]).toEqual(["brain_synthetic_renamed"]);
+  });
+
+  test("a claims door namespace destructured in a second statement is detected", () => {
+    const identifier = [...CLAIMS_DOOR_IDENTIFIERS][0]!;
+    const twoStep: CensusFile = {
+      path: "src/mcp/brain/synthetic-two-step.ts",
+      text:
+        "export async function h() {\n" +
+        '  const door = await import("../../core/claims/index.ts");\n' +
+        `  const { ${identifier}: read } = door\n` +
+        "  return read;\n" +
+        "}\n" +
+        'export const T = [{ name: "brain_synthetic_two_step", handler: h }];\n',
+    };
+    const population = discoverMcpToolPopulation([twoStep], new Set(["brain_synthetic_two_step"]));
+    expect([...population]).toEqual(["brain_synthetic_two_step"]);
   });
 });
 

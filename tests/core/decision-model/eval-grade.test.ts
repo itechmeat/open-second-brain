@@ -1,3 +1,4 @@
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 /**
  * The graded eval runner and its cached verdict records (cycle 20261020,
  * card t_4e1681b3, task C2).
@@ -147,6 +148,9 @@ describe("runDecisionModelEval", () => {
       protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(result.verdict).toBe("promote");
     expect(result.use).toBe("rerank");
@@ -182,6 +186,9 @@ describe("runDecisionModelEval", () => {
       protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: INVERTED }),
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(result.verdict).toBe("hold");
     expect(result.counted.error).toBe(1);
@@ -197,6 +204,9 @@ describe("runDecisionModelEval", () => {
       protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const calls = listDecisionModelCalls(vault);
     expect(calls.length).toBe(43);
@@ -224,6 +234,9 @@ describe("runDecisionModelEval", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       spec,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(result.verdict).toBe("not_enough_evidence");
     const { grades } = listDecisionModelEvalGrades(vault);
@@ -237,6 +250,9 @@ describe("runDecisionModelEval", () => {
       protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ fail: "timeout" }),
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(result.degraded_n).toBe(43);
     expect(result.counted.n).toBe(0);
@@ -255,6 +271,9 @@ describe("runDecisionModelEval", () => {
       protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(Object.keys(provider.requests[0]!.questions)).toContain("inject_any");
     expect(result.verdict).toBe("hold");
@@ -274,6 +293,9 @@ describe("runDecisionModelEval", () => {
       provider: new FakeDecisionProvider({
         answer: (id, req) => (id === "inject_any" ? 0.99 : byLabelRule(id, req)),
       }),
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(result.verdict).toBe("promote");
     expect(result.counted.error).toBe(0);
@@ -285,6 +307,9 @@ describe("runDecisionModelEval", () => {
       protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(promoted.verdict).toBe("promote");
     expect(promoted.counted.n).toBe(20);
@@ -295,6 +320,9 @@ describe("runDecisionModelEval", () => {
       protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: INVERTED }),
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(regretful.verdict).toBe("hold");
     expect(regretful.counted.error).toBe(1);
@@ -309,6 +337,9 @@ describe("runDecisionModelEval", () => {
       protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: () => ({ invalid: true }) }),
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(result.degraded_n).toBe(43);
     expect(result.counted.n).toBe(0);
@@ -325,6 +356,9 @@ describe("runDecisionModelEval", () => {
       provider: new FakeDecisionProvider({
         answer: (id) => (id === "rel_0" ? { invalid: true } : 0.5),
       }),
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(result.degraded_n).toBe(0);
     expect(result.counted.n).toBe(30);
@@ -410,6 +444,9 @@ describe("runDecisionModelEval", () => {
       config: evalConfig(),
       provider,
       spec,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(result.degraded_n).toBe(0);
     expect(result.counted.n).toBe(4);
@@ -427,12 +464,18 @@ describe("runDecisionModelEval", () => {
       protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     await runDecisionModelEval("recall_inject", {
       recallInjectFilterOutcome,
       protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: INVERTED }),
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const { grades } = listDecisionModelEvalGrades(vault);
     expect(grades).toHaveLength(2);
@@ -454,6 +497,9 @@ describe("runDecisionModelEval", () => {
       config: evalConfig({ vault: null }),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(result.verdict).toBe("promote");
     expect(result.grade_record_id).toBeNull();
@@ -477,6 +523,9 @@ describe("runDecisionModelEval", () => {
         usage: { inputTokens: 1_000_000, outputTokens: 0 },
       }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(result.verdict).toBe("promote");
     expect(result.counted.n).toBe(30);
@@ -519,6 +568,9 @@ describe("runDecisionModelEval", () => {
         config: evalConfig(),
         provider: new FakeDecisionProvider({ answer: byLabelRule }),
         markSource: stateEnv,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       });
       expect(result.verdict).toBe("promote");
       // The measurement and its review evidence are already on disk.
@@ -571,6 +623,9 @@ describe("runDecisionModelEval", () => {
       provider,
       spec,
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(result.dev.error).toBe(0);
     expect(result.counted.error).toBe(1);
@@ -589,6 +644,9 @@ describe("runDecisionModelEval", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(promoted.mark_written).toBe(true);
     expect(promoted.mark_retracted).toBe(false);
@@ -601,6 +659,9 @@ describe("runDecisionModelEval", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: INVERTED }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(held.verdict).toBe("hold");
     expect(held.mark_written).toBe(false);
@@ -617,6 +678,9 @@ describe("runDecisionModelEval", () => {
         config: evalConfig(),
         provider: new FakeDecisionProvider({ answer: byLabelRule }),
         markSource: stateEnv,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       });
     await promote();
     // A run under the same spec whose usable answers shrink the counted
@@ -638,6 +702,9 @@ describe("runDecisionModelEval", () => {
       config: evalConfig(),
       provider: starved,
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(shortRun.verdict).toBe("not_enough_evidence");
     expect(shortRun.counted.n).toBe(27);
@@ -653,6 +720,9 @@ describe("runDecisionModelEval", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ fail: "timeout" }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(degraded.verdict).toBe("not_enough_evidence");
     expect(degraded.degraded_n).toBe(43);
@@ -667,6 +737,9 @@ describe("runDecisionModelEval", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const registry = decisionEvalSpecFor("rerank")!;
     const tampered: DecisionEvalSpec = {
@@ -681,6 +754,9 @@ describe("runDecisionModelEval", () => {
         provider: new FakeDecisionProvider({ answer: byLabelRule }),
         spec: tampered,
         markSource: stateEnv,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       }),
     ).rejects.toThrow(/preregistration/);
     expect(validatedTuningMark("laya", "rerank", stateEnv)).not.toBeNull();
@@ -697,6 +773,9 @@ describe("runDecisionModelEval", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const registry = decisionEvalSpecFor("rerank")!;
     const drifted: DecisionEvalSpec = { ...registry, thresholds: { min_score: 0.5 } };
@@ -707,6 +786,9 @@ describe("runDecisionModelEval", () => {
       provider: new FakeDecisionProvider({ answer: INVERTED }),
       spec: drifted,
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(held.verdict).toBe("hold");
     expect(held.mark_retracted).toBe(false);
@@ -724,6 +806,9 @@ describe("runDecisionModelEval", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
       markSource: stateEnv,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const held = await runDecisionModelEval("rerank", {
       recallInjectFilterOutcome,
@@ -731,6 +816,9 @@ describe("runDecisionModelEval", () => {
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: INVERTED }),
       markSource: null,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(held.verdict).toBe("hold");
     expect(held.mark_retracted).toBe(false);
@@ -744,6 +832,9 @@ describe("runDecisionModelEval", () => {
         protectToOwner: restrictToOwner,
         config: evalConfig(),
         provider: new FakeDecisionProvider({ answer: byLabelRule }),
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       }),
     ).rejects.toThrow(/no preregistered spec/);
     await expect(
@@ -752,6 +843,9 @@ describe("runDecisionModelEval", () => {
         protectToOwner: restrictToOwner,
         config: evalConfig({ status: "no_key" }),
         provider: new FakeDecisionProvider({ answer: byLabelRule }),
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       }),
     ).rejects.toThrow(/active/);
   });
@@ -770,6 +864,9 @@ describe("runDecisionModelEval", () => {
         config: evalConfig(),
         provider,
         spec: tampered,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       }),
     ).rejects.toThrow(/preregistration/);
     expect(provider.requests).toHaveLength(0);
@@ -869,6 +966,9 @@ describe("listDecisionModelEvalGrades", () => {
       protectToOwner: restrictToOwner,
       config: evalConfig(),
       provider: new FakeDecisionProvider({ answer: byLabelRule }),
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     // A hand-written record that claims a measurement but lacks the
     // fields every real grade carries.

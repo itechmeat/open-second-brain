@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../src/core/brain/secrets/index.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Live check of the decision-model route against a real provider.
@@ -34,7 +36,7 @@ function config(uses: string) {
   return resolveDecisionModelConfig(
     {
       protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
+      markSource: processDirsEnv(),
       config: {
         decision_model_enabled: "true",
         decision_model_provider: process.env["O2B_LIVE_DECISION_PROVIDER"] ?? "typesafe",
@@ -43,6 +45,10 @@ function config(uses: string) {
         decision_model_timeout_ms: "10000",
       },
       vault,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
+      thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
     },
     defaultConfigPath(),
   );
@@ -70,7 +76,7 @@ function hit(id: number, content: string): BrainSearchResult {
 test.skipIf(!LIVE)("the configured route answers a ping with a pinned model", async () => {
   const cfg = config("rerank:shadow");
   expect(cfg.status).toBe("active");
-  const provider = makeDecisionProvider(cfg, process.env, restrictToOwner);
+  const provider = makeDecisionProvider(cfg, process.env, restrictToOwner, resolveNamedSecret);
   expect(provider).not.toBeNull();
   const pong = await provider!.ping();
   console.log(`live ping: ok=${pong.ok} model=${pong.model} latency_ms=${pong.latencyMs}`);
@@ -106,6 +112,8 @@ test.skipIf(!LIVE)("an enforced rerank puts the relevant synthetic passage first
       onDecisionExtras: (extras) => {
         answerable = extras.answerable;
       },
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     },
   );
   const record = listDecisionModelCalls(vault).at(-1)!.payload;

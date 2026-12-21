@@ -16,6 +16,7 @@
  */
 
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { absoluteVaultRoot } from "../../../core/runtime/connection-context.ts";
 import {
   applyMarkerWritebacks,
   MarkerWritebackGuardrailError,
@@ -94,7 +95,8 @@ export async function cmdBrainApplyMarkers(argv: string[]): Promise<number> {
     })) {
       files.push(file.relPath);
     }
-    report = await applyMarkerWritebacks(vault, {
+    // The attribute write takes an absolute vault root (the claims door).
+    report = await applyMarkerWritebacks(absoluteVaultRoot(vault), {
       configPath: config,
       files,
       apply,

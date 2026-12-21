@@ -1,3 +1,5 @@
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
+import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The recall-inject decision-model filter (issue #213, Part 9) over the
@@ -46,7 +48,13 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
-const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
+const host = () => ({
+  protectToOwner: restrictToOwner,
+  markSource: processDirsEnv(),
+  env: process.env,
+  thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
+  resolveSecret: resolveNamedSecret,
+});
 
 /** The decision filter with the host owner protection supplied. */
 const filterFor = (
@@ -208,7 +216,9 @@ describe("recall_inject off: no filter, no request, no field", () => {
       ),
     ];
     for (const cfg of cases) {
-      expect(filterFor({ config: cfg, vault })).toBeNull();
+      expect(
+        filterFor({ config: cfg, vault, env: process.env, resolveSecret: resolveNamedSecret }),
+      ).toBeNull();
     }
     // 4. enabled AND the key: a filter exists.
     const active = resolveDecisionModelConfig(
@@ -222,7 +232,10 @@ describe("recall_inject off: no filter, no request, no field", () => {
       defaultConfigPath(),
     );
     expect(active.status).toBe("active");
-    expect(filterFor({ config: active, vault })?.mode).toBe("enforce");
+    expect(
+      filterFor({ config: active, vault, env: process.env, resolveSecret: resolveNamedSecret })
+        ?.mode,
+    ).toBe("enforce");
   });
 
   test("without a filter the decision, telemetry and audit carry no decision_model field", async () => {
@@ -239,7 +252,13 @@ describe("recall_inject shadow", () => {
     const vault = tempVault();
     const today = await decide(THREE, null);
     const provider = new FakeDecisionProvider({ answer: answerBy({ b: 0.05 }) });
-    const filter = filterFor({ config: config(vault, "shadow"), vault, provider });
+    const filter = filterFor({
+      config: config(vault, "shadow"),
+      vault,
+      provider,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
+    });
     const decision = await decide(THREE, filter);
     expect(decision.kind).toBe("inject");
     if (decision.kind !== "inject" || today.kind !== "inject") return;
@@ -278,7 +297,13 @@ describe("recall_inject enforce", () => {
   test("drops a note below the note floor and re-renders with the same renderer", async () => {
     const vault = tempVault();
     const provider = new FakeDecisionProvider({ answer: answerBy({ b: 0.05 }) });
-    const filter = filterFor({ config: config(vault, "enforce"), vault, provider });
+    const filter = filterFor({
+      config: config(vault, "enforce"),
+      vault,
+      provider,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
+    });
     const decision = await decide(THREE, filter);
     const expected = await decide([note("a", 0.9), note("c", 0.7)], null, {});
     expect(decision.kind).toBe("inject");
@@ -307,7 +332,13 @@ describe("recall_inject enforce", () => {
   test("inject_any below its floor abstains with decision_model_abstain", async () => {
     const vault = tempVault();
     const provider = new FakeDecisionProvider({ answer: answerBy({}, 0.1) });
-    const filter = filterFor({ config: config(vault, "enforce"), vault, provider });
+    const filter = filterFor({
+      config: config(vault, "enforce"),
+      vault,
+      provider,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
+    });
     const decision = await decide(THREE, filter);
     expect(decision).toMatchObject({ kind: "abstain", reason: "decision_model_abstain" });
     if (decision.kind !== "abstain") return;
@@ -324,7 +355,13 @@ describe("recall_inject enforce", () => {
     const provider = new FakeDecisionProvider({
       answer: answerBy({ a: 0.1, b: 0.1, c: 0.1 }, 0.5),
     });
-    const filter = filterFor({ config: config(vault, "enforce"), vault, provider });
+    const filter = filterFor({
+      config: config(vault, "enforce"),
+      vault,
+      provider,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
+    });
     const decision = await decide(THREE, filter);
     expect(decision).toMatchObject({ kind: "abstain", reason: "decision_model_abstain" });
   });
@@ -334,7 +371,13 @@ describe("recall_inject enforce", () => {
     const provider = new FakeDecisionProvider({
       answer: () => ({ invalid: true }),
     });
-    const filter = filterFor({ config: config(vault, "enforce"), vault, provider });
+    const filter = filterFor({
+      config: config(vault, "enforce"),
+      vault,
+      provider,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
+    });
     const today = await decide(THREE, null);
     const decision = await decide(THREE, filter);
     expect(decision.kind).toBe("inject");
@@ -346,7 +389,13 @@ describe("recall_inject enforce", () => {
   test("a private note is never sent, keeps its place, and blocks an inject_any abstain", async () => {
     const vault = tempVault();
     const provider = new FakeDecisionProvider({ answer: answerBy({ b: 0.05 }, 0.05) });
-    const filter = filterFor({ config: config(vault, "enforce"), vault, provider });
+    const filter = filterFor({
+      config: config(vault, "enforce"),
+      vault,
+      provider,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
+    });
     const notes = [note("a", 0.9), note("s", 0.85), note("b", 0.8)];
     const decision = await decide(notes, filter);
     expect(allText(provider.requests)).not.toContain(NOTE_TEXT.s);
@@ -366,7 +415,13 @@ describe("recall_inject enforce", () => {
     // by `pageVisibility` alone read the note as public and sent it.
     const vault = tempVault();
     const provider = new FakeDecisionProvider({ answer: answerBy({ b: 0.05 }, 0.05) });
-    const filter = filterFor({ config: config(vault, "enforce"), vault, provider });
+    const filter = filterFor({
+      config: config(vault, "enforce"),
+      vault,
+      provider,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
+    });
     const notes = [note("a", 0.9), note("m", 0.85), note("b", 0.8)];
     const decision = await decide(notes, filter);
     expect(allText(provider.requests)).not.toContain(NOTE_TEXT.m);
@@ -382,7 +437,13 @@ describe("recall_inject enforce", () => {
   test("notes from another origin and every note private: nothing sent, today's brief", async () => {
     const vault = tempVault();
     const provider = new FakeDecisionProvider();
-    const filter = filterFor({ config: config(vault, "enforce"), vault, provider });
+    const filter = filterFor({
+      config: config(vault, "enforce"),
+      vault,
+      provider,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
+    });
     const notes = [{ ...note("a", 0.9), origin: "source/other" }, note("s", 0.8)];
     const today = await decide(notes, null);
     const decision = await decide(notes, filter);
@@ -396,7 +457,13 @@ describe("recall_inject enforce", () => {
   test("the prompt's own <private> regions are stripped before sending", async () => {
     const vault = tempVault();
     const provider = new FakeDecisionProvider();
-    const filter = filterFor({ config: config(vault, "enforce"), vault, provider });
+    const filter = filterFor({
+      config: config(vault, "enforce"),
+      vault,
+      provider,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
+    });
     await decide(THREE, filter, { prompt: `${PROMPT} <private>pin 4321</private>` });
     expect(allText(provider.requests[0]!.state)).not.toContain("4321");
   });
@@ -408,7 +475,13 @@ describe("recall_inject failures keep today's decision", () => {
     test(`${reason}: today's brief, the reason only on the local audit line`, async () => {
       const vault = tempVault();
       const provider = new FakeDecisionProvider({ fail: reason });
-      const filter = filterFor({ config: config(vault, "enforce"), vault, provider });
+      const filter = filterFor({
+        config: config(vault, "enforce"),
+        vault,
+        provider,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
+      });
       const today = await decide(THREE, null);
       const decision = await decide(THREE, filter);
       expect(decision.kind).toBe("inject");
@@ -445,6 +518,9 @@ describe("recall_inject failures keep today's decision", () => {
       config: config(vault, "enforce", { dailyCostGateUsd: 0.5 }),
       vault,
       provider,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const decision = await decide(THREE, filter);
     expect(provider.requests).toHaveLength(0);
@@ -461,6 +537,9 @@ describe("recall_inject failures keep today's decision", () => {
       config: config(vault, "enforce", { maxStateTokens: 10 }),
       vault,
       provider,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const decision = await decide(THREE, filter);
     expect(provider.requests).toHaveLength(0);
@@ -492,6 +571,9 @@ describe("recall_inject failures keep today's decision", () => {
       config: config(vault, "enforce", { hookBudgetMs: 150, vault: null }),
       vault,
       provider,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const today = await decide(THREE, null);
     const started = Date.now();
@@ -515,6 +597,9 @@ describe("recall_inject failures keep today's decision", () => {
       config: config(vault, "enforce", { hookBudgetMs: 700, vault: null }),
       vault,
       provider,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const started = Date.now();
     // Retrieval eats all but ~200 ms of the 2,500 ms budget.
@@ -535,7 +620,13 @@ describe("abstentions and errors never trigger a request", () => {
   test("no matches, below floor, unmeasurable, empty prompt, retriever error, timeout", async () => {
     const vault = tempVault();
     const provider = new FakeDecisionProvider();
-    const filter = filterFor({ config: config(vault, "enforce"), vault, provider });
+    const filter = filterFor({
+      config: config(vault, "enforce"),
+      vault,
+      provider,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
+    });
     const outcomes = [
       await decide([], filter),
       await decide(THREE, filter, { coverage: 0.05 }),
@@ -572,7 +663,13 @@ describe("the caller's bound on the decision wait (the hook ceiling)", () => {
   test("with no wait left the brief goes out unfiltered and the model is not asked", async () => {
     const vault = tempVault();
     const provider = new FakeDecisionProvider({ answer: answerBy({ b: 0.05 }) });
-    const filter = filterFor({ config: config(vault, "enforce"), vault, provider });
+    const filter = filterFor({
+      config: config(vault, "enforce"),
+      vault,
+      provider,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
+    });
     const today = await decide(THREE, null);
     const bounded = await decideRecallInject(PROMPT, retriever(THREE, {}), {
       decisionFilter: filter!,
@@ -595,7 +692,13 @@ describe("telemetry, audit and record hold no prompt or note text", () => {
     ] as const) {
       const vault = tempVault();
       const provider = new FakeDecisionProvider({ answer: answerBy({ b: 0.05 }, injectAny) });
-      const filter = filterFor({ config: config(vault, mode), vault, provider });
+      const filter = filterFor({
+        config: config(vault, mode),
+        vault,
+        provider,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
+      });
       // eslint-disable-next-line no-await-in-loop -- each case has its own vault
       const decision = await decide(THREE, filter);
       expectNoText(recallInjectTelemetryMetadata(decision));

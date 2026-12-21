@@ -62,8 +62,8 @@ import {
   stanceJudgeable,
   extractSpan,
   type NoteForContradiction,
-} from "../../policy/stance.ts";
-import { jaccard, tokenise } from "../../similarity.ts";
+} from "../../../paths/index.ts";
+import { jaccard, tokenise } from "../../../text/index.ts";
 import { parseIsoUtc } from "./iso-time.ts";
 import {
   assertLaneWrite,

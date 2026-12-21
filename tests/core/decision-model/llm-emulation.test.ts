@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `llm-emulation`: a decision emulated by an OpenAI-compatible chat model
@@ -269,10 +271,13 @@ describe("llm-emulation config", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: emulationConfig(),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -280,7 +285,7 @@ describe("llm-emulation config", () => {
     expect(cfg.adapter).toBe("llm-emulation");
     expect(cfg.calibrated).toBe(false);
     expect(decisionModelModeFor(cfg, "rerank")).toBe("shadow");
-    const p = makeDecisionProvider(cfg, ENV, restrictToOwner);
+    const p = makeDecisionProvider(cfg, ENV, restrictToOwner, resolveNamedSecret);
     expect(p).toBeInstanceOf(LlmEmulationDecisionProvider);
     expect(p!.calibrated).toBe(false);
   });
@@ -289,10 +294,13 @@ describe("llm-emulation config", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: emulationConfig({ decision_model_uses: "rerank:enforce" }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -300,20 +308,23 @@ describe("llm-emulation config", () => {
     const error = cfg.errors.join("\n");
     expect(error).toContain("decision_model_uses");
     expect(error).toContain("decision_model_allow_uncalibrated");
-    expect(makeDecisionProvider(cfg, ENV, restrictToOwner)).toBeNull();
+    expect(makeDecisionProvider(cfg, ENV, restrictToOwner, resolveNamedSecret)).toBeNull();
   });
 
   test("allowed but untuned: enforce still runs as shadow", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: emulationConfig({
           decision_model_uses: "rerank:enforce",
           decision_model_allow_uncalibrated: "true",
         }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -326,14 +337,17 @@ describe("llm-emulation config", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: { ...emulationConfig(), decision_model_provider: "compatible" },
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
-    const provider = makeDecisionProvider(cfg, ENV, restrictToOwner);
+    const provider = makeDecisionProvider(cfg, ENV, restrictToOwner, resolveNamedSecret);
     expect(provider).not.toBeNull();
     expect(provider).not.toBeInstanceOf(LlmEmulationDecisionProvider);
   });
@@ -342,25 +356,31 @@ describe("llm-emulation config", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: {},
         config: emulationConfig(),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor({}, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
     expect(cfg.status).toBe("no_key");
-    expect(makeDecisionProvider(cfg, {}, restrictToOwner)).toBeNull();
+    expect(makeDecisionProvider(cfg, {}, restrictToOwner, resolveNamedSecret)).toBeNull();
   });
 
   test("the output price key applies only here; cost needs both prices", () => {
     const one = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: emulationConfig({ decision_model_input_price_usd_per_mtok: "1" }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -368,13 +388,16 @@ describe("llm-emulation config", () => {
     const both = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: emulationConfig({
           decision_model_input_price_usd_per_mtok: "1",
           decision_model_output_price_usd_per_mtok: "4",
         }),
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -383,7 +406,7 @@ describe("llm-emulation config", () => {
     const other = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: {
           ...emulationConfig(),
@@ -393,6 +416,9 @@ describe("llm-emulation config", () => {
           decision_model_output_price_usd_per_mtok: "4",
         },
         vault: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -418,10 +444,13 @@ describe("llm-emulation records", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: emulationConfig(extra),
         vault,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -429,7 +458,7 @@ describe("llm-emulation records", () => {
       "rerank",
       () => ({ kind: "ok", state: { text: "alpha" }, candidateCount: 1, context: null }),
       () => ({ yes: REQUEST.questions["yes"]! }),
-      { protectToOwner: restrictToOwner, config: cfg, env: ENV },
+      { protectToOwner: restrictToOwner, config: cfg, env: ENV, resolveSecret: resolveNamedSecret },
     );
     expect(result.status).toBe("ok");
     const records = listDecisionModelCalls(vault);

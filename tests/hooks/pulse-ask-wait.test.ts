@@ -1,3 +1,4 @@
+import { resolveNamedSecret } from "../../src/core/brain/secrets/index.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The second half of the ask rule at the end of a turn
@@ -930,6 +931,9 @@ describe("the vault's opt-out and a provider that outlives its budget", () => {
         prompt: null,
         remainingMs: 300,
         provider,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       });
       expect(verdict).toBeNull();
       expect(performance.now() - started).toBeLessThan(800);

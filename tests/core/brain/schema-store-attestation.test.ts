@@ -35,12 +35,14 @@ import { sync, twoMachines, use, type Machine } from "./store-only/two-machines.
 import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
   refuseDocumentDeny,
   resolveAgentName: () => resolveAgentName(),
   platformDirsEnv: () => processDirsEnv(),
+  writeSharedSettingEntries,
 };
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

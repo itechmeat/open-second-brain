@@ -60,8 +60,7 @@ import {
   DESIGN_NOTE_SURFACE,
   SHAPE_ROOT_PATH,
 } from "../brain/response-shape.ts";
-import { DECISION_SIMILARITY_THRESHOLD, jaccard, tokenise } from "../brain/similarity.ts";
-import { isoDate } from "../brain/time.ts";
+import { DECISION_SIMILARITY_THRESHOLD, jaccard, tokenise } from "../text/index.ts";
 import { listTensions, TENSION_UNRESOLVED_STATUSES, type TensionRecord } from "./tensions.ts";
 import { readTruthState } from "./truth/store.ts";
 import type { ClaimSlot, TruthConflict } from "./truth/types.ts";
@@ -73,6 +72,7 @@ import {
   writeLanePage,
 } from "../store/lane-pages.ts";
 import { assertCreateMatchAtReach } from "../store/lane-reach-guard.ts";
+import { isoDateAt } from "../paths/index.ts";
 
 /** Vault-relative directory a committed design note lands in. */
 export const DESIGN_NOTE_DIR_REL = "Brain/decisions";
@@ -549,7 +549,7 @@ export function commitDesignNote(
   // NFD, other spaces): the write goes to that name, so the exclusive
   // write refuses it by name exactly as it refuses a second note under the
   // new slug, instead of minting a second note of the day beside it.
-  const datePrefix = `design-${isoDate(opts.now)}-`;
+  const datePrefix = `design-${isoDateDate(opts.now)}-`;
   const sameTopicOf = (): string | undefined =>
     // The lane's listing, not the disk folder: a store-only machine holds
     // the day's notes as records, with no file there.
@@ -637,7 +637,7 @@ function requireTopic(topic: string): string {
 
 /** `design-<date>-<topic>.md`, the panel outputs' shape one directory up. */
 function noteBasename(slug: string, now: Date): string {
-  return `design-${isoDate(now)}-${slug}.md`;
+  return `design-${isoDateDate(now)}-${slug}.md`;
 }
 
 function tensionScore(queryTokens: ReadonlySet<string>, record: TensionRecord): number {
@@ -711,4 +711,9 @@ function renderNote(
     out.push(`Tradeoffs: ${alt.tradeoffs.trim()}`, "");
   }
   return out.join("\n");
+}
+
+function isoDateDate(value: Date): string {
+  if (!Number.isFinite(value.getTime())) value.toISOString();
+  return isoDateAt({ nowMs: value.getTime() });
 }

@@ -24,7 +24,7 @@
  * operation without them is handed out and listed as before.
  */
 
-import type { DecisionModelUse } from "../../decision-model/contract.ts";
+import type { DecisionModelUse } from "../../decision-model/index.ts";
 import type { BoardHost } from "../../paths/index.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { StorePartition } from "../../store/constants.ts";

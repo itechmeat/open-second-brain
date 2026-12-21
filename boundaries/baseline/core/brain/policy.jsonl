@@ -25,9 +25,7 @@
 {"rule":"D1","file":"tests/cli/brain-maintenance.test.ts","target":"src/core/brain/policy/blocks/maintenance.ts"}
 {"rule":"D1","file":"tests/cli/brain-permissions.test.ts","target":"src/core/brain/policy/permissions/ledger.ts"}
 {"rule":"D1","file":"tests/cli/brain-repair-lane-holdout-gate.test.ts","target":"src/core/brain/policy/signals/registry.ts"}
-{"rule":"D1","file":"tests/cli/brain-tension.test.ts","target":"src/core/brain/policy/stance.ts"}
 {"rule":"D1","file":"tests/cli/brain-tiers.test.ts","target":"src/core/brain/policy/freeze.ts"}
-{"rule":"D1","file":"tests/cli/decision-model-advisory-verbs.test.ts","target":"src/core/brain/policy/stance.ts"}
 {"rule":"D1","file":"tests/cli/dream-run.test.ts","target":"src/core/brain/policy/safeguard.ts"}
 {"rule":"D1","file":"tests/cli/forward-pointer-rail.test.ts","target":"src/core/brain/policy/signals/registry.ts"}
 {"rule":"D1","file":"tests/cli/interrupt-observability.test.ts","target":"src/core/brain/policy/safeguard.ts"}
@@ -70,7 +68,6 @@
 {"rule":"D1","file":"tests/core/brain/config-unreadable-call-sites.test.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"tests/core/brain/context-guard.test.ts","target":"src/core/brain/policy/safety/context-guard.ts"}
 {"rule":"D1","file":"tests/core/brain/context-guard.test.ts","target":"src/core/brain/policy/untrusted-source.ts"}
-{"rule":"D1","file":"tests/core/brain/context-pack-tensions.test.ts","target":"src/core/brain/policy/stance.ts"}
 {"rule":"D1","file":"tests/core/brain/context-pack.test.ts","target":"src/core/brain/policy/safety/context-guard.ts"}
 {"rule":"D1","file":"tests/core/brain/context-receipts-verify.test.ts","target":"src/core/brain/policy/safety/context-guard.ts"}
 {"rule":"D1","file":"tests/core/brain/context-receipts-verify.test.ts","target":"src/core/brain/policy/untrusted-source.ts"}
@@ -134,8 +131,6 @@
 {"rule":"D1","file":"tests/core/brain/gap-loop.test.ts","target":"src/core/brain/policy/untrusted-source.ts"}
 {"rule":"D1","file":"tests/core/brain/heal-run.test.ts","target":"src/core/brain/policy/safeguard.ts"}
 {"rule":"D1","file":"tests/core/brain/health-baseline.test.ts","target":"src/core/brain/policy/config-exports.ts"}
-{"rule":"D1","file":"tests/core/brain/health/contradiction-notes.test.ts","target":"src/core/brain/policy/stance.ts"}
-{"rule":"D1","file":"tests/core/brain/health/stance-judgeable.test.ts","target":"src/core/brain/policy/stance.ts"}
 {"rule":"D1","file":"tests/core/brain/ingest/ingest.test.ts","target":"src/core/brain/policy/permissions/ledger.ts"}
 {"rule":"D1","file":"tests/core/brain/ingest/ingest.test.ts","target":"src/core/brain/policy/write-gate.ts"}
 {"rule":"D1","file":"tests/core/brain/intake-stage-disposition.test.ts","target":"src/core/brain/policy/write-gate.ts"}
@@ -252,7 +247,6 @@
 {"rule":"D1","file":"tests/core/brain/temporal/stale-watch.test.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"tests/core/brain/temporal/top-source.test.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"tests/core/brain/temporal/weekly-brief.test.ts","target":"src/core/brain/policy/config-exports.ts"}
-{"rule":"D1","file":"tests/core/brain/tensions.test.ts","target":"src/core/brain/policy/stance.ts"}
 {"rule":"D1","file":"tests/core/brain/topic-settings.test.ts","target":"src/core/brain/policy/settings-names.ts"}
 {"rule":"D1","file":"tests/core/brain/topic-settings.test.ts","target":"src/core/brain/policy/settings-write.ts"}
 {"rule":"D1","file":"tests/core/brain/trust/owner-write-gate.test.ts","target":"src/core/brain/policy/permissions/document.ts"}
@@ -267,10 +261,7 @@
 {"rule":"D1","file":"tests/core/brain/write-disposition-config-path.test.ts","target":"src/core/brain/policy/write-gate.ts"}
 {"rule":"D1","file":"tests/core/brain/write-gate.test.ts","target":"src/core/brain/policy/write-gate.ts"}
 {"rule":"D1","file":"tests/core/brain/write-session/personas-store.test.ts","target":"src/core/brain/policy/freeze.ts"}
-{"rule":"D1","file":"tests/core/decision-model/advisory-reports.test.ts","target":"src/core/brain/policy/stance.ts"}
 {"rule":"D1","file":"tests/core/decision-model/config.test.ts","target":"src/core/brain/policy/config-exports.ts"}
-{"rule":"D1","file":"tests/core/decision-model/tension-verify-store-only.test.ts","target":"src/core/brain/policy/stance.ts"}
-{"rule":"D1","file":"tests/core/decision-model/tension-verify.test.ts","target":"src/core/brain/policy/stance.ts"}
 {"rule":"D1","file":"tests/core/install/adapters/aider.test.ts","target":"src/core/brain/policy/freeze.ts"}
 {"rule":"D1","file":"tests/core/install/adapters/cursor.test.ts","target":"src/core/brain/policy/freeze.ts"}
 {"rule":"D1","file":"tests/core/install/adapters/frozen-vault.test.ts","target":"src/core/brain/policy/freeze.ts"}
@@ -313,7 +304,6 @@
 {"rule":"D1","file":"tests/core/store/verified-prefixes.test.ts","target":"src/core/brain/policy/signals/check-codes.ts"}
 {"rule":"D1","file":"tests/core/topics/dream-topics.test.ts","target":"src/core/brain/policy/safeguard.ts"}
 {"rule":"D1","file":"tests/core/trust-conventions.test.ts","target":"src/core/brain/policy/trust.ts"}
-{"rule":"D1","file":"tests/core/unicode-property-rules.test.ts","target":"src/core/brain/policy/stance.ts"}
 {"rule":"D1","file":"tests/core/vault-scope.test.ts","target":"src/core/brain/policy/vault-scope/defaults.ts"}
 {"rule":"D1","file":"tests/core/vault-scope.test.ts","target":"src/core/brain/policy/vault-scope/index.ts"}
 {"rule":"D1","file":"tests/core/view/board-retire.test.ts","target":"src/core/brain/policy/signals/registry.ts"}
@@ -357,7 +347,6 @@
 {"rule":"D1","file":"tests/mcp/quote-fencing-search.test.ts","target":"src/core/brain/policy/untrusted-source.ts"}
 {"rule":"D1","file":"tests/mcp/session-checkpoint.test.ts","target":"src/core/brain/policy/settings-write.ts"}
 {"rule":"D1","file":"tests/mcp/storage-reach.test.ts","target":"src/core/brain/policy/signals/check-codes.ts"}
-{"rule":"D1","file":"tests/mcp/tension-tool.test.ts","target":"src/core/brain/policy/stance.ts"}
 {"rule":"D1","file":"tests/mcp/tool-error-codes.test.ts","target":"src/core/brain/policy/errors.ts"}
 {"rule":"D1","file":"tests/mcp/tool-error-codes.test.ts","target":"src/core/brain/policy/safeguard.ts"}
 {"rule":"D1","file":"tests/mcp/tool-error-codes.test.ts","target":"src/core/brain/policy/write-binding/index.ts"}

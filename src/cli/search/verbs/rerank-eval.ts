@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../core/config.ts";
+import { defaultConfigPath, resolveConfiguredSecret } from "../../../core/config.ts";
 /**
  * `o2b search rerank-eval` - the operator entry point for the rerank eval
  * gate (issue #213, Part 2).
@@ -25,7 +25,10 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { readFileSync } from "node:fs";
 
 import { discoverConfig } from "../../../core/config.ts";
-import { resolveDecisionModelConfig } from "../../../core/decision-model/config.ts";
+import {
+  decisionThresholdsPathFor,
+  resolveDecisionModelConfig,
+} from "../../../core/decision-model/config.ts";
 import {
   buildDecisionModelReport,
   type DecisionModelUseSummary,
@@ -238,10 +241,13 @@ export async function cmdSearchRerankEval(argv: ReadonlyArray<string>): Promise<
       ? (cfg.rerank.decisionModel ??
         resolveDecisionModelConfig(
           {
-            platformDirsEnv: processDirsEnv(),
+            markSource: processDirsEnv(),
             protectToOwner: restrictToOwner,
             config: discoverConfig(resolveConfigPath(flags)).data,
             vault: cfg.vault,
+            env: process.env,
+            thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
+            resolveSecret: resolveConfiguredSecret,
           },
           defaultConfigPath(),
         ))

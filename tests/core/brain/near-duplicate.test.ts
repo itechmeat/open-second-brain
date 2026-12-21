@@ -9,7 +9,7 @@ import {
   type NearDuplicatePoolEntry,
 } from "../../../src/core/brain/near-duplicate.ts";
 import { NEAR_DUPLICATE_JACCARD } from "../../../src/core/upkeep/page-lint.ts";
-import { tokenise } from "../../../src/core/brain/similarity.ts";
+import { tokenise } from "../../../src/core/text/index.ts";
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 const BASE = "always run the formatter before every commit in this repository";

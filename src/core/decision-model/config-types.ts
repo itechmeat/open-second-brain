@@ -6,6 +6,18 @@
 
 import type { DecisionCallOrigin, DecisionModelMode, DecisionModelUse } from "./contract.ts";
 import type { DecisionModelAdapter } from "./presets.ts";
+import type { OwnerProtection } from "../brain/secrets/index.ts";
+
+/**
+ * The named-secret resolve the caller supplies beside the environment. It
+ * has the signature the custody resolver already has, so composition, hooks,
+ * scripts and host code pass the function they import.
+ */
+export type ResolveDecisionSecret = (
+  vault: string | null,
+  value: string,
+  protectToOwner: OwnerProtection,
+) => string;
 
 /**
  * Why the feature is (not) active. Only `active` ever builds a state or

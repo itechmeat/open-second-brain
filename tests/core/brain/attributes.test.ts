@@ -34,6 +34,7 @@ import {
 } from "../../../src/core/rules/preference.ts";
 import { parseSignal, parseStoreSignal } from "../../../src/core/rules/signal.ts";
 import type { FrontmatterMap } from "../../../src/core/types.ts";
+import { governWritePath, loadBrainConfig } from "../../helpers/policy-capabilities.ts";
 
 // The memory page reads and parsers the schema command supplies (`SchemaReportReads`).
 const SCHEMA_REPORT_READS = {
@@ -49,6 +50,7 @@ const SCHEMA_REPORT_READS = {
     frontmatter: Readonly<Record<string, unknown>>,
     raw: string | null,
   ) => parseStoreSignal(path, frontmatter, raw),
+  loadBrainConfig,
 };
 
 const PACK = parseSchemaPack(
@@ -116,7 +118,7 @@ describe("assignNoteAttribute / removeNoteAttribute", () => {
     assignNoteAttribute(
       vault,
       "notes/paper.md",
-      { field: "year", value: "2026", pack: PACK },
+      { field: "year", value: "2026", pack: PACK, governWritePath },
       defaultConfigPath(),
     );
     const result = assignNoteAttribute(
@@ -126,6 +128,7 @@ describe("assignNoteAttribute / removeNoteAttribute", () => {
         field: "status",
         value: "queued",
         pack: PACK,
+        governWritePath,
       },
       defaultConfigPath(),
     );
@@ -140,7 +143,7 @@ describe("assignNoteAttribute / removeNoteAttribute", () => {
     assignNoteAttribute(
       vault,
       "notes/paper.md",
-      { field: "status", value: "queued", pack: PACK },
+      { field: "status", value: "queued", pack: PACK, governWritePath },
       defaultConfigPath(),
     );
     const result = assignNoteAttribute(
@@ -150,6 +153,7 @@ describe("assignNoteAttribute / removeNoteAttribute", () => {
         field: "status",
         value: "finished",
         pack: PACK,
+        governWritePath,
       },
       defaultConfigPath(),
     );
@@ -165,6 +169,7 @@ describe("assignNoteAttribute / removeNoteAttribute", () => {
           field: "status",
           value: "queued",
           pack: PACK,
+          governWritePath,
         },
         defaultConfigPath(),
       ),
@@ -175,13 +180,13 @@ describe("assignNoteAttribute / removeNoteAttribute", () => {
     assignNoteAttribute(
       vault,
       "notes/paper.md",
-      { field: "status", value: "queued", pack: PACK },
+      { field: "status", value: "queued", pack: PACK, governWritePath },
       defaultConfigPath(),
     );
     const removed = removeNoteAttribute(
       vault,
       "notes/paper.md",
-      { field: "status" },
+      { field: "status", governWritePath },
       defaultConfigPath(),
     );
     expect(removed.removed).toBe(true);
@@ -191,7 +196,7 @@ describe("assignNoteAttribute / removeNoteAttribute", () => {
     const again = removeNoteAttribute(
       vault,
       "notes/paper.md",
-      { field: "status" },
+      { field: "status", governWritePath },
       defaultConfigPath(),
     );
     expect(again.removed).toBe(false);
@@ -201,7 +206,7 @@ describe("assignNoteAttribute / removeNoteAttribute", () => {
     assignNoteAttribute(
       vault,
       "notes/paper.md",
-      { field: "year", value: "2026", pack: PACK },
+      { field: "year", value: "2026", pack: PACK, governWritePath },
       defaultConfigPath(),
     );
     const [fm] = parseFrontmatter(join(vault, "notes", "paper.md"));
@@ -218,12 +223,17 @@ describe("assignNoteAttribute / removeNoteAttribute", () => {
       assignNoteAttribute(
         vault,
         "Brain/_brain.yaml",
-        { field: "status", value: "x", pack: PACK },
+        { field: "status", value: "x", pack: PACK, governWritePath },
         defaultConfigPath(),
       ),
     ).toThrow(/config/);
     expect(() =>
-      removeNoteAttribute(vault, "Brain/_brain.yaml", { field: "status" }, defaultConfigPath()),
+      removeNoteAttribute(
+        vault,
+        "Brain/_brain.yaml",
+        { field: "status", governWritePath },
+        defaultConfigPath(),
+      ),
     ).toThrow(/config/);
     expect(readFileSync(configPath, "utf8")).toBe("schema_version: 1\n");
   });
@@ -240,6 +250,7 @@ describe("assignNoteAttribute / removeNoteAttribute", () => {
           field: "status",
           value: "x",
           pack: PACK,
+          governWritePath,
         },
         defaultConfigPath(),
       ),
@@ -259,12 +270,18 @@ describe("assignNoteAttribute / removeNoteAttribute", () => {
           field: "status",
           value: "x",
           pack: PACK,
+          governWritePath,
         },
         defaultConfigPath(),
       ),
     ).toThrow(/Brain machinery|not a Markdown note/);
     expect(() =>
-      removeNoteAttribute(vault, "BRAIN/vault-id.json", { field: "status" }, defaultConfigPath()),
+      removeNoteAttribute(
+        vault,
+        "BRAIN/vault-id.json",
+        { field: "status", governWritePath },
+        defaultConfigPath(),
+      ),
     ).toThrow(/Brain machinery|not a Markdown note/);
     expect(readFileSync(idPath, "utf8")).toBe('{"id":"v"}\n');
     writeFileSync(join(vault, "_vault-map.yaml"), "roles: {}\n", "utf8");
@@ -272,7 +289,7 @@ describe("assignNoteAttribute / removeNoteAttribute", () => {
       assignNoteAttribute(
         vault,
         "_vault-map.yaml",
-        { field: "status", value: "x", pack: PACK },
+        { field: "status", value: "x", pack: PACK, governWritePath },
         defaultConfigPath(),
       ),
     ).toThrow(/not a Markdown note/);

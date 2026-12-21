@@ -1,4 +1,5 @@
-import { defaultConfigPath } from "../../../core/config.ts";
+import { decisionThresholdsPathFor } from "../../../core/decision-model/config.ts";
+import { defaultConfigPath, resolveConfiguredSecret } from "../../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { join } from "node:path";
 
@@ -405,9 +406,12 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
           vault,
           result.warnings,
           {
-            platformDirsEnv: processDirsEnv(),
+            markSource: processDirsEnv(),
             protectToOwner: restrictToOwner,
             configPath: config,
+            env: process.env,
+            thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
+            resolveSecret: resolveConfiguredSecret,
           },
           defaultConfigPath(),
         );

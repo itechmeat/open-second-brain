@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../src/core/brain/secrets/index.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * `o2b decision-model thresholds fit|list|set` (issue #264) and the
@@ -28,7 +30,6 @@ import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { REPORT_READS } from "../helpers/report-reads.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -410,11 +411,101 @@ describe("o2b decision-model thresholds fit", () => {
   });
 });
 
+describe("a relative --vault", () => {
+  test("the labels report reads the notes under the working directory", async () => {
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    writeFileSync(join(vault, "Notes", "n.md"), "---\nlabels:\n  - priority/high\n---\n\nbody\n");
+    emitDecisionModelCall(vault, {
+      use: "labels",
+      mode: "shadow",
+      provider: "fake",
+      model: MODEL,
+      calibrated: true,
+      questionCount: 1,
+      candidateCount: 1,
+      inputPriceUsdPerMtok: null,
+      latencyMs: 1,
+      outcome: "ok",
+      details: {
+        note_path: "Notes/n.md",
+        dimensions: [{ dimension: "priority", current: null, suggested: "high", confidence: 0.9 }],
+      },
+    });
+    const res = await runCli(
+      [
+        "decision-model",
+        "report",
+        "--use",
+        "labels",
+        "--config",
+        configPath,
+        "--vault",
+        "vault",
+        "--json",
+      ],
+      { env: cliEnv(), cwd: tmp },
+    );
+    expect(res.returncode).toBe(0);
+    const report = JSON.parse(res.stdout) as {
+      use_report: { report: { by_mode: Array<{ outcomes: Record<string, number> }> } };
+    };
+    expect(report.use_report.report.by_mode[0]?.outcomes).toMatchObject({
+      accepted: 1,
+      missing: 0,
+    });
+  });
+
+  test("thresholds fit counts the overridden notes instead of treating them as missing", async () => {
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    for (let i = 0; i < 8; i++) {
+      // The operator overrode every suggestion: high was suggested, low stands.
+      writeFileSync(
+        join(vault, "Notes", `n${i}.md`),
+        "---\nlabels:\n  - priority/low\n---\n\nbody\n",
+      );
+      emitDecisionModelCall(vault, {
+        use: "labels",
+        mode: "shadow",
+        provider: "fake",
+        model: MODEL,
+        calibrated: true,
+        questionCount: 1,
+        candidateCount: 1,
+        inputPriceUsdPerMtok: null,
+        latencyMs: 1,
+        outcome: "ok",
+        details: {
+          note_path: `Notes/n${i}.md`,
+          dimensions: [
+            { dimension: "priority", current: null, suggested: "high", confidence: 0.9 + i / 100 },
+          ],
+        },
+      });
+    }
+    const fit = await runCli(
+      [
+        "decision-model",
+        "thresholds",
+        "fit",
+        "--use",
+        "labels",
+        "--config",
+        configPath,
+        "--vault",
+        "vault",
+      ],
+      { env: cliEnv(), cwd: tmp },
+    );
+    // Every acted suggestion was overridden, so no threshold meets the target.
+    expect(fit.returncode).not.toBe(0);
+    expect(existsSync(storePath)).toBe(false);
+  });
+});
+
 describe("shadow messaging", () => {
   test("check names the model without stored thresholds and the tuning command", async () => {
     const report = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: {
           decision_model_enabled: "true",
@@ -427,6 +518,12 @@ describe("shadow messaging", () => {
         vault: null,
         env: cliEnv() as unknown as NodeJS.ProcessEnv,
         markSource: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(
+          cliEnv() as unknown as NodeJS.ProcessEnv,
+          defaultConfigPath(),
+        ),
       },
       defaultConfigPath(),
     );
@@ -458,7 +555,6 @@ describe("shadow messaging", () => {
     expect(set.returncode).toBe(0);
     const report = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: {
           decision_model_enabled: "true",
@@ -471,6 +567,12 @@ describe("shadow messaging", () => {
         vault: null,
         env: cliEnv() as unknown as NodeJS.ProcessEnv,
         markSource: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(
+          cliEnv() as unknown as NodeJS.ProcessEnv,
+          defaultConfigPath(),
+        ),
       },
       defaultConfigPath(),
     );
@@ -482,7 +584,6 @@ describe("shadow messaging", () => {
     // model id, never the provider preset.
     const other = await buildDecisionModelCheck(
       {
-        platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         config: {
           decision_model_enabled: "true",
@@ -495,6 +596,12 @@ describe("shadow messaging", () => {
         vault: null,
         env: cliEnv() as unknown as NodeJS.ProcessEnv,
         markSource: null,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(
+          cliEnv() as unknown as NodeJS.ProcessEnv,
+          defaultConfigPath(),
+        ),
       },
       defaultConfigPath(),
     );

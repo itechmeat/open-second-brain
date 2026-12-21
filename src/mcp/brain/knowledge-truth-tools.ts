@@ -1,3 +1,5 @@
+import type { StatedClaim } from "../../core/claims/index.ts";
+import { join, relative } from "node:path";
 import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
@@ -8,34 +10,18 @@ import { defaultConfigPath } from "../../core/config.ts";
  * registry, which preserves the public KNOWLEDGE_TOOLS surface.
  */
 
-import { callerCwd } from "../../core/runtime/connection-context.ts";
+import { absoluteVaultRoot, callerCwd } from "../../core/runtime/connection-context.ts";
 import { resolveAgentName, resolveDeviceId } from "../../core/config.ts";
 import { listContextPackEvidence } from "../../core/delivery/context-pack-evidence.ts";
 import { listContextPackOutcomes } from "../../core/delivery/context-pack-outcome.ts";
 import { isoSecond } from "../../core/brain/time.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
-import { normalizeEntityName } from "../../core/claims/entities/canonical.ts";
-import {
-  appendStatedClaims,
-  StatedClaimsRefusal,
-  type StatedClaim,
-} from "../../core/claims/truth/stated-claims.ts";
-import { listDeadEnds, recordDeadEnd } from "../../core/claims/dead-ends.ts";
 import { lanePath, laneVault } from "./lane-vault.ts";
 import {
   buildCodegraphReport,
   type CodegraphReport,
 } from "../../core/project-history/partner/codegraph-report.ts";
 import { toolPath } from "./device-path.ts";
-import { aggregateQuantities } from "../../core/claims/truth/aggregate.ts";
-import { detectAgentCollisions } from "../../core/claims/truth/collision.ts";
-import { computeTruthStateWithConflicts } from "../../core/claims/truth/conflicts.ts";
-import {
-  appendClaimEvent,
-  ClaimWindowRefusal,
-  readClaimEvents,
-} from "../../core/claims/truth/store.ts";
-import { claimEventLimit } from "../../core/claims/truth/events-window.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
@@ -47,10 +33,6 @@ import { unknownOperationError } from "../coerce.ts";
 import { vaultRelativeSafe } from "./shared.ts";
 import { resolveTimeBounds } from "./time-bounds.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
-import {
-  claimEventsReport,
-  statedClaimEntities,
-} from "../../core/claims/truth/claim-events-report.ts";
 
 // ----- brain_context_pack (v0.10.15) ---------------------------------------
 
@@ -62,10 +44,26 @@ import {
  * claims via the state operation with per-claim anchoring verdicts. The
  * read ops are pure folds over the append-only ledger.
  */
-export function toolBrainTruth(
+export async function toolBrainTruth(
   ctx: ServerContext,
   args: Record<string, unknown>,
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
+  const {
+    ClaimWindowRefusal,
+    StatedClaimsRefusal,
+    aggregateQuantities,
+    appendClaimEvent,
+    appendStatedClaims,
+    claimEventLimit,
+    claimEventsReport,
+    computeTruthStateWithConflicts,
+    detectAgentCollisions,
+    listDeadEnds,
+    normalizeEntityName,
+    readClaimEvents,
+    recordDeadEnd,
+    statedClaimEntities,
+  } = await import("../../core/claims/index.ts");
   const op = args["operation"];
   if (
     op !== "ingest" &&
@@ -144,10 +142,13 @@ export function toolBrainTruth(
     // mistyped parameter, so it answers as the same failure class as the
     // sibling mistyped inputs (entity, since/until, limit) - typed
     // INVALID_PARAMS, never an internal error.
+    // The claims door takes an absolute vault root; the path is shown in
+    // the form the server was given the vault.
+    const noteRoot = absoluteVaultRoot(ctx.vault);
     let result;
     try {
       result = appendClaimEvent(
-        ctx.vault,
+        noteRoot,
         {
           ts: isoSecond(new Date()),
           agent,
@@ -173,7 +174,7 @@ export function toolBrainTruth(
       ok: true,
       entity: result.event.entity,
       aspect: result.event.aspect,
-      path: result.path,
+      path: noteRoot === ctx.vault ? result.path : join(ctx.vault, relative(noteRoot, result.path)),
       ...(result.event.validFrom !== undefined ? { valid_from: result.event.validFrom } : {}),
       ...(result.event.validUntil !== undefined ? { valid_until: result.event.validUntil } : {}),
     };
@@ -262,8 +263,9 @@ export function toolBrainTruth(
     // absent one's.
     const readable = readableAtContextReachOrUndefined(ctx);
     try {
+      const noteRoot = absoluteVaultRoot(ctx.vault);
       const outcome = appendStatedClaims(
-        ctx.vault,
+        noteRoot,
         {
           claims: stated,
           text: requireStr("text"),
@@ -273,7 +275,7 @@ export function toolBrainTruth(
           ...(sampleId !== undefined ? { sampleId } : {}),
         },
         {
-          entities: statedClaimEntities(ctx.vault),
+          entities: statedClaimEntities(noteRoot),
           resolveDeviceId,
           ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
           ...(readable !== undefined ? { readableSource: readable } : {}),
@@ -349,10 +351,11 @@ export function toolBrainTruth(
  * Negative-knowledge registry: record one tried-and-failed approach
  * or list the bounded active set, newest first.
  */
-export function toolBrainDeadEnds(
+export async function toolBrainDeadEnds(
   ctx: ServerContext,
   args: Record<string, unknown>,
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
+  const { listDeadEnds, recordDeadEnd } = await import("../../core/claims/index.ts");
   const op = args["operation"];
   if (op !== "record" && op !== "list") {
     throw unknownOperationError("brain_dead_ends: operation must be record|list");

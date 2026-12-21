@@ -7,7 +7,10 @@
  * The search, as code:
  *
  *  1. The modules reachable from `src/mcp/` by their relative imports
- *     (every file under `src/mcp/` and what it imports, transitively).
+ *     (every file under `src/mcp/` and what it imports, transitively; a
+ *     dynamic import of a relative module named by a string literal is
+ *     followed like a static one, so a handler that loads a door or any
+ *     other module at its point of use keeps what it reaches).
  *  2. In those modules under `src/core/` and `src/mcp/`, every call of a
  *     durable write primitive ({@link WRITE_PRIMITIVES}): a lane write, a
  *     store append, a file write, delete or rename (machine state, device
@@ -19,8 +22,9 @@
  *     (`paths.forEach(unlinkSync)`), which counts as a call.
  *  3. A call graph of the functions of those modules, across files: a
  *     call resolves to a function of the same file, or through the file's
- *     relative imports (named, renamed, namespace) and the re-exports of
- *     the imported module to the function that defines the name.
+ *     relative imports (named, renamed, namespace, and the names a literal
+ *     dynamic import destructures) and the re-exports of the imported
+ *     module to the function that defines the name.
  *  4. The readers of the caller's fold, to a fixed point over that graph:
  *     a function that calls a lane read ({@link LANE_READS}, narrowed
  *     below local reach), or calls a reader, in any file.
@@ -147,6 +151,12 @@ function moduleFile(from: string, spec: string): string | null {
   }
 }
 
+/**
+ * A dynamic import of a relative module named by a string literal:
+ * `import("./x.ts")`, awaited or not.
+ */
+const DYNAMIC_RELATIVE = /\bimport\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g;
+
 /** The modules reachable from `src/mcp/` by relative imports. */
 export function reachableModules(roots: CensusRoots = ROOTS): string[] {
   const seen = new Set<string>();
@@ -155,8 +165,12 @@ export function reachableModules(roots: CensusRoots = ROOTS): string[] {
     const file = queue.pop()!;
     if (seen.has(file)) continue;
     seen.add(file);
-    for (const m of source(file).matchAll(/from\s+["'](\.{1,2}\/[^"']+)["']/g)) {
-      const path = moduleFile(file, m[1]!);
+    const src = source(file);
+    const paths = [
+      ...[...src.matchAll(/from\s+["'](\.{1,2}\/[^"']+)["']/g)].map((m) => moduleFile(file, m[1]!)),
+      ...[...src.matchAll(DYNAMIC_RELATIVE)].map((m) => moduleFile(file, m[1]!)),
+    ];
+    for (const path of paths) {
       if (path !== null && !seen.has(path)) queue.push(path);
     }
   }
@@ -182,7 +196,10 @@ function functionsOf(lines: ReadonlyArray<string>): Fn[] {
     const m = FN_START.exec(line);
     if (m === null) return;
     const name = m[1] ?? m[2] ?? m[3];
-    if (name === undefined || ["if", "for", "while", "switch", "catch"].includes(name)) return;
+    // `return (async () => {...})()` opens no function: an immediately
+    // invoked closure runs inside the function that returns it.
+    if (name === undefined || ["if", "for", "while", "switch", "catch", "return"].includes(name))
+      return;
     starts.push({ name, start: i });
   });
   return starts.map((s, i) => {
@@ -389,6 +406,37 @@ const VALUE_NAME = new RegExp(
   "g",
 );
 
+/**
+ * The names a module binds by a literal dynamic import it destructures:
+ * `const { a, b: c } = await import("./x.ts")`, bound like a named import.
+ */
+const DESTRUCTURED_IMPORT =
+  /\{\s*([^{}]*\S)\s*\}\s*=\s*await\s+import\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g;
+
+/** A literal dynamic import bound to a name: `const door = await import("./x.ts")`. */
+const DYNAMIC_NAMESPACE =
+  /const\s+([A-Za-z0-9_$]+)\s*=\s*await\s+import\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g;
+
+/** A destructuring of a bound module: `const { a, b: c } = door;`. */
+const destructureOf = (ns: string): RegExp =>
+  new RegExp(`\\{\\s*([^{}]*\\S)\\s*\\}\\s*=\\s*${escapeRe(ns)}\\s*;`, "g");
+
+/** Bind the names of one destructuring list of `target` into `into`. */
+const bindDestructuring = (
+  into: Map<string, { file: string; name: string }>,
+  list: string,
+  target: string,
+): void => {
+  // A destructuring renames with `name: local`, never with `as`.
+  for (const raw of list.split(",")) {
+    const [orig, local] = raw
+      .trim()
+      .split(/\s*:\s*/)
+      .map((p) => p.trim());
+    if (orig !== undefined && orig !== "") into.set(local ?? orig, { file: target, name: orig });
+  }
+};
+
 /** The names a module binds by its relative imports and the names it re-exports. */
 interface ModuleLinks {
   /** Local name to the module and the name it is exported under there. */
@@ -431,11 +479,23 @@ function linksOf(file: string): ModuleLinks {
     const target = m[1] === undefined ? moduleFile(file, m[3]!) : null;
     if (target !== null) bind(imports, m[2]!, target, false);
   }
+  for (const m of src.matchAll(DESTRUCTURED_IMPORT)) {
+    const target = moduleFile(file, m[2]!);
+    if (target === null) continue;
+    bindDestructuring(imports, m[1]!, target);
+  }
   for (const m of src.matchAll(
     /import\s+\*\s+as\s+([A-Za-z0-9_$]+)\s+from\s*["'](\.{1,2}\/[^"']+)["']/g,
   )) {
     const target = moduleFile(file, m[2]!);
     if (target !== null) namespaces.set(m[1]!, target);
+  }
+  for (const m of src.matchAll(DYNAMIC_NAMESPACE)) {
+    const target = moduleFile(file, m[2]!);
+    if (target !== null) namespaces.set(m[1]!, target);
+  }
+  for (const [ns, target] of namespaces) {
+    for (const m of src.matchAll(destructureOf(ns))) bindDestructuring(imports, m[1]!, target);
   }
   for (const m of src.matchAll(
     /export\s+(type\s+)?\{([^}]*)\}\s*from\s*["'](\.{1,2}\/[^"']+)["']/g,

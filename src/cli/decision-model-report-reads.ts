@@ -13,7 +13,7 @@ import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../core/claims/entitie
 import { preferencePresence } from "../core/rules/preference.ts";
 import { joinSkillInvocationsToOffers } from "../core/surface/skill-usage.ts";
 import { showTension } from "../core/claims/tensions.ts";
-import type { ReportReads } from "../core/decision-model/reports/index.ts";
+import type { ReportReads } from "../core/decision-model/index.ts";
 
 export const REPORT_READS: ReportReads = {
   pair: {

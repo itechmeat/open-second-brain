@@ -37,6 +37,7 @@ import {
 } from "../../../src/core/brain/policy/config-exports.ts";
 import { parseBrainYaml } from "../../../src/core/brain/yaml-parse.ts";
 import type { DedupIndexEntry } from "../../../src/core/brain/dedup-hash.ts";
+import { ambientGuardrails } from "../../helpers/policy-capabilities.ts";
 
 let vault: string;
 let configHome: string;
@@ -101,6 +102,7 @@ function route(facts: ExtractedFact[], dedup: Map<string, DedupIndexEntry>, opts
   return routeExtractedFacts(
     vault,
     {
+      ...ambientGuardrails(vault, defaultConfigPath()),
       host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),
       env: process.env,

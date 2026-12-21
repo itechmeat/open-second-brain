@@ -1,7 +1,7 @@
 {
   "layer": "host",
   "tier": 1,
-  "allow": ["core/brain/policy", "core/paths"],
+  "allow": ["core/brain/policy", "core/claims", "core/paths"],
   "exceptions": [
     {
       "imports": "core/agent-identity.ts",
@@ -78,10 +78,6 @@
     {
       "imports": "core/brain/vault-identity.ts",
       "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/claims/fact-extract.ts",
-      "until": "core/claims claims this file and the import uses its door"
     },
     {
       "imports": "core/dream/queue/dream-session.ts",

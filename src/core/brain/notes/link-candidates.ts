@@ -64,7 +64,7 @@
  */
 
 import { pathStem } from "../../fs-utils.ts";
-import { jaccard, tokenise } from "../similarity.ts";
+import { jaccard, tokenise } from "../../text/index.ts";
 import { listVaultNotePaths } from "../../vault.ts";
 
 /**

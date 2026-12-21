@@ -24,19 +24,17 @@
  * variable's NAME and whether it is set; the adapter reads the value at
  * call time.
  *
- * Resolution never throws. Invalid values are collected into `errors`
+ * Resolution never throws for a well-formed call. Invalid values are collected into `errors`
  * (each naming its key) and the status becomes `invalid`, which every hot
  * path treats as off and the diagnostics report with a non-zero exit.
  */
 
 import { assertHttpEgressEndpoint } from "../egress/http-endpoint.ts";
-import { resolveDefaultConfigPath } from "../paths/index.ts";
 import {
-  SecretStoreKeyfileMissingError,
-  SecretStoreLockedError,
-} from "../brain/secrets/envelope.ts";
-import { SecretReferenceError } from "../brain/secrets/secret-ref.ts";
-import { isSecretReferenceValue, resolveNamedSecret } from "../brain/secrets/secret-resolver.ts";
+  SecretReferenceError,
+  isSecretReferenceValue,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 import { envOrConfig } from "../validate.ts";
 import {
   DECISION_MODEL_USES,
@@ -85,11 +83,11 @@ export { resolvedProviderEntries } from "./provider-entries.ts";
 import type {
   DecisionModelStatus,
   DecisionModelUses,
+  ResolveDecisionSecret,
   ResolvedDecisionModelConfig,
   ResolvedDecisionProvider,
 } from "./config-types.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import type { OwnerProtection } from "../brain/secrets/index.ts";
 
 const ENV_PREFIX = "OPEN_SECOND_BRAIN_DECISION_MODEL_";
 
@@ -144,23 +142,43 @@ function setting(
  * Without a vault the value is taken as-is, exactly as before the routing
  * existed, and resolution still never throws.
  */
+function isCustodyNamedError(err: unknown): boolean {
+  return (
+    err instanceof Error &&
+    (err.name === "SecretStoreLockedError" || err.name === "SecretStoreKeyfileMissingError")
+  );
+}
+
+/**
+ * Resolve one decision-model key value written as a `$secret:` reference
+ * through the caller's custody port; a plain value, and any value with no
+ * vault, passes through untouched. Callers choose how a refusal surfaces:
+ * config resolution collects it in `errors`, the provider factory lets it
+ * throw.
+ */
+export function resolveDecisionKeyValue(
+  raw: string | undefined,
+  secretsVault: string | null | undefined,
+  protectToOwner: OwnerProtection,
+  resolveSecret: ResolveDecisionSecret,
+): string | undefined {
+  if (typeof raw !== "string" || secretsVault === null || secretsVault === undefined) return raw;
+  if (!isSecretReferenceValue(raw)) return raw;
+  return resolveSecret(secretsVault, raw.trim(), protectToOwner);
+}
+
 function resolveKeyValue(
   raw: string | undefined,
   secretsVault: string | null | undefined,
   errors: string[],
   protectToOwner: OwnerProtection,
+  resolveSecret: ResolveDecisionSecret,
 ): string | undefined {
-  if (typeof raw !== "string" || secretsVault === null || secretsVault === undefined) return raw;
-  if (!isSecretReferenceValue(raw)) return raw;
   try {
-    return resolveNamedSecret(secretsVault, raw.trim(), protectToOwner);
+    return resolveDecisionKeyValue(raw, secretsVault, protectToOwner, resolveSecret);
   } catch (err) {
-    if (
-      err instanceof SecretReferenceError ||
-      err instanceof SecretStoreLockedError ||
-      err instanceof SecretStoreKeyfileMissingError
-    ) {
-      errors.push(err.message);
+    if (err instanceof SecretReferenceError || isCustodyNamedError(err)) {
+      errors.push((err as Error).message);
       return undefined;
     }
     throw err;
@@ -288,8 +306,9 @@ export interface ResolveDecisionModelOptions {
    */
   readonly protectToOwner: OwnerProtection;
   /** Platform directories of the host, for the measured-tune mark reader. */
-  readonly platformDirsEnv: PlatformDirsEnv;
-  readonly env?: NodeJS.ProcessEnv;
+  readonly markSource: PlatformDirsEnv | null;
+  /** The caller's environment; required, with no process fallback. */
+  readonly env: NodeJS.ProcessEnv;
   /** The operator's flat machine config (already discovered and parsed). */
   readonly config: Readonly<Record<string, string>>;
   /** Vault whose `_brain.yaml` may opt out; null when there is none. */
@@ -301,6 +320,11 @@ export interface ResolveDecisionModelOptions {
    */
   readonly secretsVault?: string | null;
   /**
+   * The named-secret resolve supplied by the caller beside its environment.
+   * Required, with no default: the module imports no custody resolver.
+   */
+  readonly resolveSecret: ResolveDecisionSecret;
+  /**
    * Reads the vault opt-out. Injected so this module never imports the
    * whole policy loader at startup; defaults to the real loader.
    */
@@ -308,20 +332,19 @@ export interface ResolveDecisionModelOptions {
   /**
    * The measured-tune reader: consulted only when the source table says
    * a use is untuned for the resolved profile. Undefined (the default)
-   * reads the machine-side tuning marks under the platform state root -
-   * one TTL-cached file read per untuned pair per minute; null disables
-   * the measured path entirely, which is the behavior every hand-edit
-   * test pins.
+   * reads the machine-side tuning marks from `markSource` - one
+   * TTL-cached file read per untuned pair per minute; null disables the
+   * measured path entirely, which is the behavior every hand-edit test
+   * pins.
    */
   readonly measuredTunedMark?: ((profile: string | null, use: DecisionModelUse) => boolean) | null;
   /**
    * Where the local thresholds store (`decision-thresholds.json`,
-   * `thresholds.ts`) lives. Undefined reads the file beside the default
-   * config path - the production behavior; a path reads that file (the
-   * CLI passes the `--config` sibling); null disables the store, which
-   * is the behavior the hand-edit tests pin.
+   * `thresholds.ts`) lives. Required: a path reads that file; null
+   * disables the store. Composition computes the path with
+   * `decisionThresholdsPathFor`.
    */
-  readonly thresholdsPath?: string | null;
+  readonly thresholdsPath: string | null;
 }
 
 /**
@@ -331,25 +354,23 @@ export interface ResolveDecisionModelOptions {
  * store: the empty store tunes nothing.
  */
 function thresholdsStoreFor(opts: ResolveDecisionModelOptions): DecisionThresholdsStore {
-  const path = thresholdsPathFor(opts);
-  return path === null ? EMPTY_THRESHOLD_STORE : readThresholdsStore(path);
+  return opts.thresholdsPath === null
+    ? EMPTY_THRESHOLD_STORE
+    : readThresholdsStore(opts.thresholdsPath);
 }
 
-/** The thresholds store path this resolution reads; null when disabled. */
-function thresholdsPathFor(opts: ResolveDecisionModelOptions): string | null {
-  if (opts.thresholdsPath === null) return null;
-  if (opts.thresholdsPath !== undefined) return opts.thresholdsPath;
-  // The file beside the config path this process resolves: an explicit
-  // OPEN_SECOND_BRAIN_CONFIG in the resolution's environment names it, as
-  // it does for every other config read; otherwise the default discovery
-  // (env, XDG, home) over the caller's platform record applies, which is
-  // the same record the measured-tune mark reads.
-  const env = opts.env ?? process.env;
+/**
+ * The thresholds store path beside the configuration file the caller
+ * resolves: the file `OPEN_SECOND_BRAIN_CONFIG` names in `env` when that is
+ * a non-empty string, else beside the default configuration path the
+ * caller passed. Pure; composition, hooks, scripts and host code call it.
+ */
+export function decisionThresholdsPathFor(
+  env: Readonly<Record<string, string | undefined>>,
+  defaultConfigPath: string,
+): string {
   const explicit = env["OPEN_SECOND_BRAIN_CONFIG"];
-  const configPath =
-    typeof explicit === "string" && explicit !== ""
-      ? explicit
-      : resolveDefaultConfigPath(opts.platformDirsEnv);
+  const configPath = typeof explicit === "string" && explicit !== "" ? explicit : defaultConfigPath;
   return decisionThresholdsPath(configPath);
 }
 
@@ -372,11 +393,16 @@ function entryTunedGate(
     storedThresholdEntry(store, model, use, vault) !== null;
 }
 
+interface PolicyReader {
+  decisionModelDisabledByVault(cfg: unknown): boolean;
+  loadBrainConfig(vault: string | null, configPath: string): unknown;
+  brainConfigReadFailure(vault: string | null, configPath: string): string | null;
+}
+
 function defaultVaultOptOut(vault: string, configPath: string): boolean {
   // Lazy: only reached when the feature is enabled AND a key is set.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const policy =
-    require("../brain/policy/config-exports.ts") as typeof import("../brain/policy/config-exports.ts");
+  const policy = require("../brain/policy/config-exports.ts") as PolicyReader;
   try {
     return policy.decisionModelDisabledByVault(policy.loadBrainConfig(vault, configPath));
   } catch {
@@ -387,15 +413,61 @@ function defaultVaultOptOut(vault: string, configPath: string): boolean {
   }
 }
 
+function requireInput(opts: unknown, name: keyof ResolveDecisionModelOptions, entry: string): void {
+  if (opts === null || typeof opts !== "object") {
+    throw new TypeError(`${entry} requires its options from the caller; missing ${name}`);
+  }
+  const record = opts as Record<string, unknown>;
+  const value = record[name];
+  if (name === "env") {
+    if (value === null || typeof value !== "object") {
+      throw new TypeError(`${entry} requires env from the caller`);
+    }
+    return;
+  }
+  if (name === "markSource") {
+    if (value === null) return;
+    if (value === undefined || typeof value !== "object") {
+      throw new TypeError(`${entry} requires markSource from the caller`);
+    }
+    return;
+  }
+  if (name === "thresholdsPath") {
+    if (typeof value === "string" || value === null) return;
+    throw new TypeError(`${entry} requires thresholdsPath from the caller`);
+  }
+  if (name === "protectToOwner") {
+    if (typeof value === "function") return;
+    throw new TypeError(`${entry} requires protectToOwner from the caller`);
+  }
+  if (name === "resolveSecret") {
+    if (typeof value === "function") return;
+    throw new TypeError(`${entry} requires resolveSecret from the caller`);
+  }
+  if (value === undefined) {
+    throw new TypeError(`${entry} requires ${String(name)} from the caller`);
+  }
+}
+
 /**
- * Resolve the decision-model configuration. Never throws; see the module
- * header for the status rules.
+ * Resolve the decision-model configuration. Never throws for a well-formed
+ * call; a missing required input throws a TypeError naming it. See the
+ * module header for the status rules.
  */
 export function resolveDecisionModelConfig(
   opts: ResolveDecisionModelOptions,
   configPath: string,
 ): ResolvedDecisionModelConfig {
-  const env = opts.env ?? process.env;
+  for (const name of [
+    "env",
+    "thresholdsPath",
+    "markSource",
+    "resolveSecret",
+    "protectToOwner",
+  ] as const) {
+    requireInput(opts, name, "resolveDecisionModelConfig");
+  }
+  const env = opts.env;
   const config = opts.config;
   const notes: string[] = [];
   const errors: string[] = [];
@@ -474,6 +546,7 @@ export function resolveDecisionModelConfig(
     opts.secretsVault,
     errors,
     opts.protectToOwner,
+    opts.resolveSecret,
   );
   const keyPresent = typeof keyValue === "string" && keyValue.trim() !== "";
   const configuredUses = parseDecisionModelUses(setting(env, config, "uses"), []);
@@ -721,8 +794,9 @@ export function resolveDecisionModelConfig(
     if (profile === null) return null;
     return (use) => {
       if (opts.measuredTunedMark === null) return false;
-      const reader =
-        opts.measuredTunedMark ?? machineTunedMarkReader(endpoint, opts.platformDirsEnv);
+      if (opts.measuredTunedMark !== undefined) return opts.measuredTunedMark(profile, use);
+      if (opts.markSource === null) return false;
+      const reader = machineTunedMarkReader(endpoint, opts.markSource);
       return reader(profile, use);
     };
   };
@@ -846,6 +920,7 @@ export function resolveDecisionModelConfig(
       opts.secretsVault,
       errors,
       opts.protectToOwner,
+      opts.resolveSecret,
     );
     const laterKeyPresent = typeof laterKeyValue === "string" && laterKeyValue.trim() !== "";
     const laterKeyRequired = !(
@@ -943,7 +1018,7 @@ export function resolveDecisionModelConfig(
     licenceNote: firstEntry.licenceNote,
     processor: firstEntry.processor,
     vault: opts.vault,
-    thresholdsPath: thresholdsPathFor(opts),
+    thresholdsPath: opts.thresholdsPath,
   });
 }
 

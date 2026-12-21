@@ -1,3 +1,5 @@
+import { decisionThresholdsPathFor } from "../../../src/core/decision-model/config.ts";
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `converse`: the Converse-protocol (Bedrock-style) mapping, both ways,
@@ -417,10 +419,13 @@ describe("converse records and the daily cost gate", () => {
     const cfg = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: routeConfig(extra),
         vault,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );
@@ -428,7 +433,7 @@ describe("converse records and the daily cost gate", () => {
       "rerank",
       () => ({ kind: "ok", state: { text: "alpha" }, candidateCount: 1, context: null }),
       () => ({ pick: { type: "noul", instructions: "pick?" } }),
-      { protectToOwner: restrictToOwner, config: cfg, env: ENV },
+      { protectToOwner: restrictToOwner, config: cfg, env: ENV, resolveSecret: resolveNamedSecret },
     );
     expect(result.status).toBe("ok");
     const records = listDecisionModelCalls(vault);
@@ -452,10 +457,13 @@ describe("converse records and the daily cost gate", () => {
     const inputOnly = resolveDecisionModelConfig(
       {
         protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
+        markSource: processDirsEnv(),
         env: ENV,
         config: routeConfig({ decision_model_input_price_usd_per_mtok: "1" }),
         vault,
+
+        resolveSecret: resolveNamedSecret,
+        thresholdsPath: decisionThresholdsPathFor(ENV, defaultConfigPath()),
       },
       defaultConfigPath(),
     );

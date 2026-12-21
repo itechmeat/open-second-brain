@@ -2,6 +2,14 @@
 {"rule":"C2","file":"src/core/pulse/trigger.ts","count":1}
 {"rule":"C3","file":"src/core/pulse/trigger-run.ts","external":"node:child_process"}
 {"rule":"D1","file":"src/core/pulse/ask-verdict.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/pulse/ask-verdict.ts","target":"src/core/decision-model/config-types.ts"}
+{"rule":"D1","file":"src/core/pulse/ask-verdict.ts","target":"src/core/decision-model/config.ts"}
+{"rule":"D1","file":"src/core/pulse/ask-verdict.ts","target":"src/core/decision-model/contract.ts"}
+{"rule":"D1","file":"src/core/pulse/ask-verdict.ts","target":"src/core/decision-model/questions.ts"}
+{"rule":"D1","file":"src/core/pulse/ask-verdict.ts","target":"src/core/decision-model/request-floor.ts"}
+{"rule":"D1","file":"src/core/pulse/ask-verdict.ts","target":"src/core/decision-model/run.ts"}
+{"rule":"D1","file":"src/core/pulse/ask-verdict.ts","target":"src/core/decision-model/thresholds.ts"}
+{"rule":"D1","file":"src/core/pulse/ask-verdict.ts","target":"src/core/decision-model/use-thresholds.ts"}
 {"rule":"D1","file":"src/core/pulse/project-names.ts","target":"src/core/brain/policy/settings-names.ts"}
 {"rule":"D1","file":"src/core/pulse/project-names.ts","target":"src/core/brain/policy/settings-store-commit.ts"}
 {"rule":"D1","file":"src/core/pulse/project-order.ts","target":"src/core/brain/policy/settings-write.ts"}

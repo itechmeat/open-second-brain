@@ -58,7 +58,7 @@ import {
   READ_ALL_REFS,
   type NearDuplicatePoolEntry,
 } from "../near-duplicate.ts";
-import { tokenise } from "../similarity.ts";
+import { tokenise } from "../../text/index.ts";
 import {
   BRAIN_LOG_EVENT_KIND,
   BRAIN_PREFERENCE_STATUS,

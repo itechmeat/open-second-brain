@@ -64,6 +64,14 @@ export interface PolicySettingsGroup {
     name: string,
   ): ReturnType<typeof import("./settings-write.ts").unsetBrainSetting>;
   BrainSettingError: typeof BrainSettingError;
+  /** Read and validate the settings of a vault; throws on a missing or invalid file. */
+  loadBrainConfig: typeof import("./load.ts").loadBrainConfig;
+  /** The guardrails block, or its defaults when the configuration file is absent. */
+  loadGuardrailsConfigSafe: typeof import("./load.ts").loadGuardrailsConfigSafe;
+  /** Write entries of list settings of the shared partition in one commit (store mode). */
+  writeSharedSettingEntries: typeof import("./settings-write.ts").writeSharedSettingEntries;
+  /** The settings a vault without a configuration file reads. */
+  DEFAULT_BRAIN_CONFIG: typeof import("./defaults.ts").DEFAULT_BRAIN_CONFIG;
 }
 
 /** The permissions operation group. */
@@ -139,6 +147,8 @@ export interface PolicyScopeGroup {
 export interface PolicyBindingGroup {
   resolveWriteBinding(): ReturnType<typeof import("./write-binding/index.ts").resolveWriteBinding>;
   writeBindingAdmits: typeof import("./write-binding/index.ts").writeBindingAdmits;
+  /** Refuse a caller-named write path the binding, its own file or a named target forbids. */
+  governCallerNamedWritePath: typeof import("./write-binding/index.ts").governCallerNamedWritePath;
 }
 
 /** The policy handle: seven operation groups and close. */
@@ -220,8 +230,9 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
           import("./load.ts"),
           import("./settings-write.ts"),
           import("./settings-names.ts"),
+          import("./defaults.ts"),
         ]);
-      return load(loadModule, ([loadOps, writeOps, names]) => {
+      return load(loadModule, ([loadOps, writeOps, names, defaults]) => {
         const writeContext = (
           write: Omit<
             import("./settings-write.ts").BrainSettingsWriteContext,
@@ -253,6 +264,10 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
             return writeOps.unsetBrainSetting(prepared, name);
           }),
           BrainSettingError: names.BrainSettingError,
+          loadBrainConfig: guard(loadOps.loadBrainConfig),
+          loadGuardrailsConfigSafe: guard(loadOps.loadGuardrailsConfigSafe),
+          writeSharedSettingEntries: guard(writeOps.writeSharedSettingEntries),
+          DEFAULT_BRAIN_CONFIG: defaults.DEFAULT_BRAIN_CONFIG,
         };
       });
     },
@@ -376,6 +391,7 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
               return binding.resolveWriteBinding(vault, configPath, memo);
             }),
             writeBindingAdmits: guard(binding.writeBindingAdmits),
+            governCallerNamedWritePath: guard(binding.governCallerNamedWritePath),
           };
         },
       );

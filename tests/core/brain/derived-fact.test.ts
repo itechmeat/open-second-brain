@@ -21,6 +21,7 @@ import { deriveFact, DeriveFactError } from "../../../src/core/claims/derived-fa
 import { sortByProvenanceTrust } from "../../../src/core/sources/provenance/trust-order.ts";
 import type { BrainPreference } from "../../../src/core/brain/types.ts";
 import { memoryPageExists } from "../../../src/core/rules/memory-pages.ts";
+import { unconfirmedWindowDays } from "../../helpers/policy-capabilities.ts";
 
 // The premise read and the preference write the caller supplies (`DeriveFactHost`).
 const DERIVE_FACT_HOST = { memoryPageExists, writePreference };
@@ -95,7 +96,12 @@ describe("deriveFact", () => {
         premises: ["pref-a", "b"],
         level: "deduced",
       },
-      { platformDirsEnv: processDirsEnv(), host: DERIVE_FACT_HOST, now: NOW },
+      {
+        unconfirmedWindowDays: unconfirmedWindowDays(vault, defaultConfigPath()),
+        platformDirsEnv: processDirsEnv(),
+        host: DERIVE_FACT_HOST,
+        now: NOW,
+      },
       defaultConfigPath(),
     );
     expect(res.id).toBe("pref-because-a-and-b");
@@ -111,7 +117,12 @@ describe("deriveFact", () => {
       deriveFact(
         vault,
         { slug: "d", topic: "t", principle: "p", premises: ["pref-a", "ghost"], level: "inferred" },
-        { platformDirsEnv: processDirsEnv(), host: DERIVE_FACT_HOST, now: NOW },
+        {
+          unconfirmedWindowDays: unconfirmedWindowDays(vault, defaultConfigPath()),
+          platformDirsEnv: processDirsEnv(),
+          host: DERIVE_FACT_HOST,
+          now: NOW,
+        },
         defaultConfigPath(),
       ),
     ).toThrow(DeriveFactError);
@@ -130,7 +141,12 @@ describe("deriveFact", () => {
       deriveFact(
         vault,
         input,
-        { platformDirsEnv: processDirsEnv(), host: {} as never, now: NOW },
+        {
+          unconfirmedWindowDays: unconfirmedWindowDays(vault, defaultConfigPath()),
+          platformDirsEnv: processDirsEnv(),
+          host: {} as never,
+          now: NOW,
+        },
         defaultConfigPath(),
       ),
     ).toThrow(TypeError);
@@ -139,6 +155,7 @@ describe("deriveFact", () => {
         vault,
         input,
         {
+          unconfirmedWindowDays: unconfirmedWindowDays(vault, defaultConfigPath()),
           platformDirsEnv: processDirsEnv(),
           host: { memoryPageExists: DERIVE_FACT_HOST.memoryPageExists } as never,
           now: NOW,
@@ -154,7 +171,12 @@ describe("deriveFact", () => {
       deriveFact(
         vault,
         { slug: "d", topic: "t", principle: "p", premises: ["pref-a"], level: "stated" },
-        { platformDirsEnv: processDirsEnv(), host: DERIVE_FACT_HOST, now: NOW },
+        {
+          unconfirmedWindowDays: unconfirmedWindowDays(vault, defaultConfigPath()),
+          platformDirsEnv: processDirsEnv(),
+          host: DERIVE_FACT_HOST,
+          now: NOW,
+        },
         defaultConfigPath(),
       ),
     ).toThrow(DeriveFactError);

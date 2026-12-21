@@ -1,3 +1,4 @@
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 /**
  * The commit side of the extract-signals turn pre-filter (issue #213,
  * Part 4) and its evaluation. Claims pinned here:
@@ -159,6 +160,9 @@ describe("report", () => {
         now: new Date(at),
         decisionModel: config("shadow"),
         provider,
+
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
       },
       defaultConfigPath(),
     );

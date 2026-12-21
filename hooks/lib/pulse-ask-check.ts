@@ -146,6 +146,8 @@ import type { DecisionProvider } from "../../src/core/decision-model/contract.ts
 import type { ToolResult, TurnSignal } from "./transcript.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+const { resolveNamedSecret: hookResolveSecret } =
+  await import("../../src/core/brain/secrets/index.ts");
 
 /** The item kind whose token covers no question: a notice asks the owner nothing. */
 const NOTICE_KIND = "notice";
@@ -685,7 +687,8 @@ export async function pulseAskVerdict(
           vault,
           restrictToOwner,
           processDirsEnv(),
-          options.env,
+          env,
+          hookResolveSecret,
         )
       : null;
     const modelOn = config !== null && decisionModelModeFor(config, "pulse_ask") !== "off";
@@ -737,7 +740,13 @@ export async function pulseAskVerdict(
     // Only now, with the model to be asked, is the text prepared, as the
     // request prepares it (`askVerdictRequest`): nothing of it means no
     // request.
-    const prepared = askVerdictRequest(message, turn?.userPrompt ?? null, restrictToOwner);
+    const prepared = askVerdictRequest(
+      message,
+      turn?.userPrompt ?? null,
+      restrictToOwner,
+      env,
+      hookResolveSecret,
+    );
     const input = prepared.input;
     if (input.closing === "") return null;
     // A closing line that names an ask's token carries that ask: no prose
@@ -754,7 +763,8 @@ export async function pulseAskVerdict(
     // The one preparation and time limit a measuring run uses too.
     const answer = await verdict({
       ...input,
-      ...(options.env !== undefined ? { env: options.env } : {}),
+      env,
+      resolveSecret: hookResolveSecret,
     });
     if (answer !== "waiting") return null;
     return { text: pulseAskText([last], "model"), source: "model" };

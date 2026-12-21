@@ -136,8 +136,9 @@ export async function annotateDedupFindings(
     {
       config: cfg,
       protectToOwner: opts.protectToOwner,
+      env: opts.env,
+      resolveSecret: opts.resolveSecret,
       ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
-      ...(opts.env !== undefined ? { env: opts.env } : {}),
     },
   );
   if (run.status === "off") return null;

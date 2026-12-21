@@ -30,12 +30,8 @@ import type { RegisterState } from "../store/fold.ts";
 import { foldSettings, type SettingsFold } from "../store/fold-settings.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
-import { brainSettingKey } from "../brain/policy/settings-keys.ts";
-import {
-  writeSharedSettingEntries,
-  type SettingAuthority,
-  type SharedSettingEntryChange,
-} from "../brain/policy/settings-write.ts";
+import { brainSettingKey } from "../text/index.ts";
+import type { PolicyHandle } from "../brain/policy/index.ts";
 import { SCHEMA_VOCAB_CATEGORIES } from "./schema-vocab.ts";
 
 /** The settings block the pack lives in. */
@@ -240,6 +236,17 @@ function fieldsOfSchemaBlock(schemaBlock: string): Record<string, ReadonlyArray<
   return out;
 }
 
+/**
+ * The batch write of shared settings of the policy module, which the
+ * caller takes from the settings group of a policy handle
+ * (`writeSharedSettingEntries`) and passes in.
+ */
+export type SharedSettingsWrite = Awaited<
+  ReturnType<PolicyHandle["settings"]>
+>["writeSharedSettingEntries"];
+type SharedSettingEntryChange = Parameters<SharedSettingsWrite>[1][number];
+type SettingAuthority = Parameters<SharedSettingsWrite>[0]["authority"];
+
 export interface SchemaPackStoreWrite {
   readonly vault: string | null;
   readonly configPath: string;
@@ -247,6 +254,8 @@ export interface SchemaPackStoreWrite {
   readonly agent: string;
   /** Forget the dream day check's cached look; forwarded to the settings write. Required. */
   readonly forgetDreamOwnerCheck: () => void;
+  /** The shared settings batch write of the policy module. Required. */
+  readonly writeSharedSettingEntries: SharedSettingsWrite;
 }
 
 /**
@@ -303,7 +312,12 @@ export function writeSchemaPackToStore(
       }
     }
   }
-  return writeSharedSettingEntries(
+  if (typeof ctx.writeSharedSettingEntries !== "function") {
+    throw new TypeError(
+      "writeSchemaPackToStore requires the shared settings write from the caller",
+    );
+  }
+  return ctx.writeSharedSettingEntries(
     {
       vault: ctx.vault,
       authority: ctx.authority,

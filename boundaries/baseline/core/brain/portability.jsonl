@@ -1,6 +1,8 @@
 {"rule":"D1","file":"src/core/brain/portability/knowledge-pack.ts","target":"src/core/brain/policy/safety/context-guard.ts"}
+{"rule":"D1","file":"src/core/brain/portability/knowledge-pack.ts","target":"src/core/claims/entities/topic-key.ts"}
 {"rule":"D1","file":"src/core/brain/portability/preference-restore.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/brain/portability/preference-restore.ts","target":"src/core/brain/policy/defaults.ts"}
+{"rule":"D1","file":"src/core/brain/portability/preference-restore.ts","target":"src/core/claims/entities/topic-key.ts"}
 {"rule":"D1","file":"src/core/brain/portability/vault-map-document.ts","target":"src/core/brain/policy/vault-map-document.ts"}
 {"rule":"R4","file":"src/core/brain/portability/bundle.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/portability/export.ts","target":"src/core/brain/time.ts"}

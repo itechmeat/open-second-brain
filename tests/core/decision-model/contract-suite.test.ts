@@ -1,3 +1,4 @@
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 /**
  * One contract suite, run against every decision-model adapter
  * (`systemone`, `vercel-evaluate`, `llm-emulation`, `converse`) through
@@ -278,7 +279,7 @@ function providerFor(route: Route, timeoutMs = 2000): DecisionProvider {
     calibrated: route.calibrated,
     timeoutMs,
   });
-  const provider = makeDecisionProvider(cfg, ENV, restrictToOwner);
+  const provider = makeDecisionProvider(cfg, ENV, restrictToOwner, resolveNamedSecret);
   if (provider === null) throw new Error(`no provider for ${route.adapter}`);
   return provider;
 }
@@ -392,7 +393,7 @@ for (const route of ROUTES) {
         calibrated: route.calibrated,
         maxChoiceOptions: 2,
       });
-      const provider = makeDecisionProvider(cfg, ENV, restrictToOwner)!;
+      const provider = makeDecisionProvider(cfg, ENV, restrictToOwner, resolveNamedSecret)!;
       const wide: DecisionRequest = {
         ...REQUEST,
         questions: {

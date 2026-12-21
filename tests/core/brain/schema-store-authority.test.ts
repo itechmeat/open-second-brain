@@ -22,12 +22,14 @@ import { switchDevice } from "./store-only/fixtures.ts";
 import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
   refuseDocumentDeny,
   resolveAgentName: () => resolveAgentName(),
   platformDirsEnv: () => processDirsEnv(),
+  writeSharedSettingEntries,
 };
 
 let env: StoreEnv | null = null;
@@ -61,6 +63,7 @@ const agentCtx = (e: StoreEnv) => ({
   agent: "bot",
   forgetDreamOwnerCheck: () => {},
   configPath: defaultConfigPath(),
+  writeSharedSettingEntries,
 });
 
 function storeOnly(prefix: string): StoreEnv {

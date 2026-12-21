@@ -31,6 +31,7 @@ import { NEAR_DUPLICATE_MIN_TOKENS } from "../../../src/core/brain/near-duplicat
 import { BRAIN_HEALTH_DEFAULTS } from "../../../src/core/brain/policy/config-exports.ts";
 import { createRouteScope, ROUTE_STAGE } from "../../../src/core/route-scope.ts";
 import { FACT_ROUTE_HOST } from "../../../src/core/rules/signal.ts";
+import { ambientGuardrails } from "../../helpers/policy-capabilities.ts";
 
 let tmp: string;
 let vault: string;
@@ -159,6 +160,7 @@ describe("adviseIncomingFeedback", () => {
     routeExtractedFacts(
       vault,
       {
+        ...ambientGuardrails(vault, defaultConfigPath()),
         host: FACT_ROUTE_HOST,
         configPath: defaultConfigPath(),
         env: process.env,

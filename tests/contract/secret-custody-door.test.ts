@@ -79,6 +79,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: [],
   },
   "./device-token-path.ts": { values: ["DEVICE_TOKEN_FILE", "deviceTokenStorePath"], types: [] },
+  "./secret-resolver.ts": { values: ["resolveNamedSecret"], types: [] },
   "./token-store.ts": {
     values: [
       "mintAgentToken",
@@ -97,19 +98,15 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     ],
     types: [],
   },
+  "./owner-protection.ts": { values: [], types: ["OwnerProtection"] },
   "./context.ts": { values: [], types: ["SecretContext", "SecretInvocation"] },
 };
 
-const VALUE_COUNT = 44;
-const TYPE_COUNT = 2;
+const VALUE_COUNT = 45;
+const TYPE_COUNT = 3;
 
 /** Names the door keeps private: the raw store read, the exec resolver, a reference name nobody moved for. */
-const PRIVATE_NAMES = [
-  "readStore",
-  "resolveSecretForExec",
-  "listSecretReferences",
-  "OwnerProtection",
-];
+const PRIVATE_NAMES = ["readStore", "resolveSecretForExec", "listSecretReferences"];
 
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
 

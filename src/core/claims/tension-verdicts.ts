@@ -33,16 +33,16 @@ import {
   pageEgressFacts,
   type AdvisoryDecisionOptions,
   type PageEgressFacts,
-} from "../decision-model/advisory.ts";
-import { decisionModelModeFor } from "../decision-model/config.ts";
+} from "../decision-model/index.ts";
+import { decisionModelModeFor } from "../decision-model/index.ts";
 import {
   orderByVerdicts,
   runPairVerdicts,
   type AnnotatedItem,
   type VerdictPairInput,
-} from "../decision-model/pair-verdict.ts";
-import { TENSION_QUESTIONS } from "../decision-model/questions.ts";
-import { mayLeaveMachine } from "../decision-model/state.ts";
+} from "../decision-model/index.ts";
+import { TENSION_QUESTIONS } from "../decision-model/index.ts";
+import { mayLeaveMachine } from "../decision-model/index.ts";
 import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
 import { readLanePage } from "../store/lane-pages.ts";
 import { parseFrontmatter } from "../vault.ts";
@@ -146,6 +146,11 @@ function side(
 /** Verify `records` (a slug's record, or the unresolved tensions). */
 /** The options of {@link verifyTensions}: the decision model's, and the note walk. */
 export interface VerifyTensionsOptions extends AdvisoryDecisionOptions {
+  /**
+   * The platform directories: required here, not null, because the subject
+   * walk reads them as well as the mark reader.
+   */
+  readonly markSource: PlatformDirsEnv;
   /** The walk subject ids are resolved over (required; see `TensionNoteWalk`). */
   readonly noteWalk: TensionNoteWalk;
 }
@@ -159,7 +164,7 @@ export async function verifyTensions(
   if (typeof opts?.noteWalk?.roots !== "function" || typeof opts.noteWalk.files !== "function") {
     throw new TypeError("verifyTensions: the note walk is required");
   }
-  requirePlatformDirsEnv(opts.platformDirsEnv, "verifyTensions");
+  const platformDirsEnv = requirePlatformDirsEnv(opts.markSource, "verifyTensions");
   const cfg = advisoryDecisionConfig(vault, opts, configPath);
   if (!advisoryUseActive(cfg, "tension")) {
     return { available: false, reason: "decision_model_off", rows: plain(records) };
@@ -171,7 +176,7 @@ export async function verifyTensions(
     vault,
     new Set(records.flatMap((t) => [t.subjectA, t.subjectB])),
     opts.noteWalk,
-    opts.platformDirsEnv,
+    platformDirsEnv,
     configPath,
   );
   const facts = new Map<string, PageEgressFacts>();
@@ -207,8 +212,9 @@ export async function verifyTensions(
     {
       config: cfg,
       protectToOwner: opts.protectToOwner,
+      env: opts.env,
+      resolveSecret: opts.resolveSecret,
       ...(opts.provider !== undefined ? { provider: opts.provider } : {}),
-      ...(opts.env !== undefined ? { env: opts.env } : {}),
     },
   );
   if (run.status === "off") {

@@ -1,3 +1,4 @@
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 /**
  * The pair-verdict helper (issue #213, Part 5): batching under the state
  * budget, the privacy filter per side, failure handling and the enforce
@@ -78,6 +79,9 @@ describe("batching", () => {
       protectToOwner: restrictToOwner,
       config: dedupEnforce({ maxStateTokens: budget }),
       provider,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(provider.requests.length).toBeGreaterThan(1);
     for (const req of provider.requests) {
@@ -100,7 +104,13 @@ describe("batching", () => {
     const run = await runPairVerdicts(
       Array.from({ length: n }, (_, i) => pair(i)),
       SPEC,
-      { protectToOwner: restrictToOwner, config: dedupEnforce(), provider },
+      {
+        protectToOwner: restrictToOwner,
+        config: dedupEnforce(),
+        provider,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
+      },
     );
     expect(provider.requests).toHaveLength(PAIR_VERDICT_LIMITS.maxRequests);
     for (const req of provider.requests) {
@@ -119,7 +129,13 @@ describe("batching", () => {
     const run = await runPairVerdicts(
       Array.from({ length: n }, (_, i) => pair(i)),
       SPEC,
-      { protectToOwner: restrictToOwner, config: dedupEnforce(), provider },
+      {
+        protectToOwner: restrictToOwner,
+        config: dedupEnforce(),
+        provider,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
+      },
     );
     expect(provider.requests).toHaveLength(1);
     expect(run.status === "done" && run.degraded).toBe("timeout");
@@ -136,6 +152,9 @@ describe("runPairVerdicts", () => {
         uses: { ...activeDecisionConfig().uses, rerank: "off" },
       }),
       provider,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(run.status).toBe("off");
     expect(provider.requests).toHaveLength(0);
@@ -150,6 +169,9 @@ describe("runPairVerdicts", () => {
       protectToOwner: restrictToOwner,
       config: dedupEnforce(),
       provider,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(run.status).toBe("done");
     if (run.status !== "done") return;
@@ -191,6 +213,9 @@ describe("runPairVerdicts", () => {
       protectToOwner: restrictToOwner,
       config: dedupEnforce(),
       provider,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(run.status === "done" && run.verdicts.map((v) => v?.verdict ?? null)).toEqual([
       null,
@@ -212,6 +237,9 @@ describe("runPairVerdicts", () => {
       protectToOwner: restrictToOwner,
       config: dedupEnforce(),
       provider,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(run.status).toBe("done");
     if (run.status !== "done") return;
@@ -228,6 +256,9 @@ describe("runPairVerdicts", () => {
       protectToOwner: restrictToOwner,
       config: dedupEnforce(),
       provider,
+
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(run.status === "done" && run.verdicts.map((v) => v?.verdict ?? null)).toEqual([
       null,

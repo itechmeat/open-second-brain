@@ -1,3 +1,4 @@
+import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 /**
  * What a decision-model rerank passage carries: the note title and its declared `status` / `updated` beside
  * the clipped chunk text, frontmatter-only chunks left out, and injection
@@ -100,6 +101,8 @@ describe("passage fields", () => {
       resolvePrivateRegions: NO_REGIONS,
       resolveMeta: (path) =>
         path === "note-0.md" ? { status: "archived", updated: "2024-01-02" } : null,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const passages = passagesOf(provider);
     expect(passages["P0"]).toEqual({
@@ -120,6 +123,8 @@ describe("passage fields", () => {
       resolveVisibility: PUBLIC,
       resolvePrivateRegions: (path) =>
         path === "note-0.md" ? ["<private>\ncodename bluebird\n</private>"] : [],
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(Object.values(passagesOf(provider)).map((p) => p["title"])).toEqual(["Note 1"]);
     expect(JSON.stringify(provider.requests[0]!.state)).not.toContain("bluebird");
@@ -135,6 +140,8 @@ describe("passage fields", () => {
       resolveVisibility: (path) => (path === "note-0.md" ? ["private"] : []),
       resolvePrivateRegions: NO_REGIONS,
       resolveMeta: () => ({ status: "draft" }),
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const sent = JSON.stringify(provider.requests[0]!.state);
     expect(sent).not.toContain("Hidden plans");
@@ -159,6 +166,8 @@ describe("frontmatter-only chunks", () => {
       decisionProvider: provider,
       resolveVisibility: PUBLIC,
       resolvePrivateRegions: NO_REGIONS,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     const passages = passagesOf(provider);
     expect(Object.values(passages).map((p) => p["text"])).toEqual([
@@ -180,6 +189,8 @@ describe("injection questions", () => {
       decisionProvider: provider,
       resolveVisibility: PUBLIC,
       resolvePrivateRegions: NO_REGIONS,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(Object.keys(provider.requests[0]!.questions).toSorted()).toEqual(["rel_0", "rel_1"]);
     expect(listDecisionModelCalls(vault)[0]!.payload["injection_suspected"]).toBeUndefined();
@@ -194,6 +205,8 @@ describe("injection questions", () => {
       decisionProvider: provider,
       resolveVisibility: PUBLIC,
       resolvePrivateRegions: NO_REGIONS,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
     });
     expect(Object.keys(provider.requests[0]!.questions).toSorted()).toEqual([
       "inj_0",

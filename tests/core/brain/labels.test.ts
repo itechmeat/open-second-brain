@@ -24,6 +24,7 @@ import {
 } from "../../../src/core/claims/labels.ts";
 import { parseSchemaPack } from "../../../src/core/claims/schema-pack.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
+import { governWritePath } from "../../helpers/policy-capabilities.ts";
 
 const PRIORITY_HIGH = "priority/high";
 
@@ -105,6 +106,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        governWritePath,
       },
       defaultConfigPath(),
     );
@@ -118,6 +120,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        governWritePath,
       },
       defaultConfigPath(),
     );
@@ -126,6 +129,39 @@ describe("assignNoteLabel / removeNoteLabel", () => {
     expect(fm["labels"]).toEqual(["priority/high", "sensitivity/private"]);
     expect(fm["title"]).toBe("Rollout");
     expect(body).toContain("Canary first.");
+  });
+
+  test("a call without the write check throws by name and leaves the note unchanged", () => {
+    const note = join(vault, "Notes", "rollout.md");
+    const before = readFileSync(note, "utf8");
+    expect(() =>
+      assignNoteLabel(
+        vault,
+        "Notes/rollout.md",
+        {
+          dimension: "priority",
+          value: "high",
+          pack: PACK,
+          agent: "tester",
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        } as unknown as Parameters<typeof assignNoteLabel>[2],
+        defaultConfigPath(),
+      ),
+    ).toThrow(
+      new TypeError("assignNoteLabel requires the caller-named write check from the caller"),
+    );
+    expect(() =>
+      removeNoteLabel(
+        vault,
+        "Notes/rollout.md",
+        { dimension: "priority", pack: PACK } as unknown as Parameters<typeof removeNoteLabel>[2],
+        defaultConfigPath(),
+      ),
+    ).toThrow(
+      new TypeError("removeNoteLabel requires the caller-named write check from the caller"),
+    );
+    expect(readFileSync(note, "utf8")).toBe(before);
   });
 
   test("one value per dimension - reassignment replaces, idempotent repeat", () => {
@@ -139,6 +175,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        governWritePath,
       },
       defaultConfigPath(),
     );
@@ -152,6 +189,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        governWritePath,
       },
       defaultConfigPath(),
     );
@@ -166,6 +204,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        governWritePath,
       },
       defaultConfigPath(),
     );
@@ -184,6 +223,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        governWritePath,
       },
       defaultConfigPath(),
     );
@@ -204,6 +244,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
           agent: "tester",
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          governWritePath,
         },
         defaultConfigPath(),
       ),
@@ -224,6 +265,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
           agent: "tester",
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          governWritePath,
         },
         defaultConfigPath(),
       ),
@@ -241,6 +283,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        governWritePath,
       },
       defaultConfigPath(),
     );
@@ -254,6 +297,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        governWritePath,
       },
       defaultConfigPath(),
     );
@@ -263,6 +307,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
       {
         dimension: "priority",
         pack: PACK,
+        governWritePath,
       },
       defaultConfigPath(),
     );
@@ -274,6 +319,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
       {
         dimension: "priority",
         pack: PACK,
+        governWritePath,
       },
       defaultConfigPath(),
     );
@@ -293,13 +339,14 @@ describe("assignNoteLabel / removeNoteLabel", () => {
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        governWritePath,
       },
       defaultConfigPath(),
     );
     removeNoteLabel(
       vault,
       "Notes/rollout.md",
-      { dimension: "priority", pack: PACK },
+      { dimension: "priority", pack: PACK, governWritePath },
       defaultConfigPath(),
     );
     const [fm] = parseFrontmatter(join(vault, "Notes", "rollout.md"));
@@ -318,6 +365,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
           agent: "tester",
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          governWritePath,
         },
         defaultConfigPath(),
       ),
@@ -342,6 +390,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
           agent: "tester",
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          governWritePath,
         },
         defaultConfigPath(),
       ),
@@ -350,7 +399,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
       removeNoteLabel(
         vault,
         "Brain/_brain.yaml",
-        { dimension: "priority", pack: PACK },
+        { dimension: "priority", pack: PACK, governWritePath },
         defaultConfigPath(),
       ),
     ).toThrow(/config/);
@@ -382,11 +431,16 @@ describe("assignNoteLabel / removeNoteLabel", () => {
         now: NOW,
         platformDirsEnv: processDirsEnv(),
       };
-      expect(() => assignNoteLabel(vault, rel, opts, defaultConfigPath())).toThrow(
-        /Brain machinery|not a Markdown note/,
-      );
       expect(() =>
-        removeNoteLabel(vault, rel, { dimension: "priority", pack: PACK }, defaultConfigPath()),
+        assignNoteLabel(vault, rel, { ...opts, governWritePath }, defaultConfigPath()),
+      ).toThrow(/Brain machinery|not a Markdown note/);
+      expect(() =>
+        removeNoteLabel(
+          vault,
+          rel,
+          { dimension: "priority", pack: PACK, governWritePath },
+          defaultConfigPath(),
+        ),
       ).toThrow(/Brain machinery|not a Markdown note/);
     }
     for (const [rel, content] of Object.entries(targets)) {
@@ -405,6 +459,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
         agent: "t",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        governWritePath,
       },
       defaultConfigPath(),
     );
@@ -436,6 +491,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
           agent: "t",
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          governWritePath,
         },
         defaultConfigPath(),
       );
@@ -462,6 +518,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
             agent: "t",
             now: NOW,
             platformDirsEnv: processDirsEnv(),
+            governWritePath,
           },
           defaultConfigPath(),
         ),
@@ -494,6 +551,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
           agent: "tester",
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          governWritePath,
         },
         defaultConfigPath(),
       ),
@@ -513,6 +571,7 @@ describe("assignNoteLabel / removeNoteLabel", () => {
         agent: "tester",
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        governWritePath,
       },
       defaultConfigPath(),
     );

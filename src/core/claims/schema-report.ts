@@ -2,7 +2,6 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { listVaultPages } from "../vault.ts";
-import { loadBrainConfig } from "../brain/policy/config-exports.ts";
 import { hostPathFreeReason } from "../brain/host-path-free.ts";
 import { brainDirs, vaultRelative } from "../brain/paths.ts";
 import { memoryFromStore, memorySource } from "../store/read/memory-ids.ts";
@@ -17,6 +16,7 @@ import {
 import { privateWithheld } from "../store/caller-reach.ts";
 import { readStoreLogEventsReport } from "../store/read/log-events.ts";
 import { fencedLineMask, type FrontmatterMap } from "../text/index.ts";
+import type { BrainSchemaDeclarations } from "../paths/index.ts";
 import { MAINTENANCE_LANE_REACH } from "../graph/transport-reach.ts";
 
 export interface SchemaTokenUsage {
@@ -130,6 +130,14 @@ export interface SchemaReportReads {
     frontmatter: Readonly<Record<string, unknown>>,
     raw: string | null,
   ) => SchemaTypedArtifact;
+  /**
+   * The settings read of the policy module (`loadBrainConfig` of the
+   * settings group of a policy handle), for the vault's declared schema.
+   */
+  readonly loadBrainConfig: (
+    vault: string,
+    configPath: string,
+  ) => { readonly schema?: BrainSchemaDeclarations | undefined };
 }
 
 const SCHEMA_REPORT_READS_KEYS: ReadonlyArray<keyof SchemaReportReads> = Object.freeze([
@@ -141,6 +149,7 @@ const SCHEMA_REPORT_READS_KEYS: ReadonlyArray<keyof SchemaReportReads> = Object.
   "parseRetiredMeta",
   "parseSignal",
   "parseStoreSignal",
+  "loadBrainConfig",
 ]);
 
 /** Refuse a missing or malformed {@link SchemaReportReads} by name, before any read. */
@@ -161,7 +170,7 @@ export function buildSchemaReport(
   configPath: string,
 ): BrainSchemaReport {
   const reads = requireSchemaReportReads(memoryReads);
-  const cfg = loadBrainConfig(vault, configPath);
+  const cfg = reads.loadBrainConfig(vault, configPath);
   const vocabulary = resolveSchemaVocabulary(cfg.schema);
   const usageMaps = emptyUsageMaps();
   const findings: SchemaReportFinding[] = [];

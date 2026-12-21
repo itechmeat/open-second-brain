@@ -8,7 +8,7 @@
  * collapsed whitespace - plus the quote-variant fold below.
  */
 
-import { ENTITY_QUOTE_VARIANT_COLLISION_COMMAND } from "../../brain/policy/signals/check-codes.ts";
+import { ENTITY_QUOTE_VARIANT_COLLISION_COMMAND } from "../../text/index.ts";
 
 /** A run of whitespace of any kind, collapsed to one space. */
 const WHITESPACE_RUN_RE = /\s+/g;

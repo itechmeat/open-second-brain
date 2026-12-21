@@ -79,14 +79,18 @@ const expectedTypes = sorted(Object.values(INVENTORY).flatMap((f) => f.types));
 const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
   settings: [
     "BrainSettingError",
+    "DEFAULT_BRAIN_CONFIG",
     "brainSettingsFromStore",
     "getBrainSetting",
     "listBrainSettings",
+    "loadBrainConfig",
     "loadBrainConfigDetailed",
+    "loadGuardrailsConfigSafe",
     "parseSettingValue",
     "resolveSettingName",
     "setBrainSetting",
     "unsetBrainSetting",
+    "writeSharedSettingEntries",
   ],
   permissions: ["PermissionsDocumentError", "loadPermissionsDocumentFor", "resolvePermission"],
   ledger: ["appendDecisionLedger", "queryDecisionLedger"],
@@ -100,7 +104,7 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "unprotect",
   ],
   scope: ["inspectPath", "resolveVaultScope", "walkVaultScope"],
-  binding: ["resolveWriteBinding", "writeBindingAdmits"],
+  binding: ["governCallerNamedWritePath", "resolveWriteBinding", "writeBindingAdmits"],
 };
 
 interface DoorStatements extends Forwarded {

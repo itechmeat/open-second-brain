@@ -20,7 +20,7 @@
 import { runRecallBenchmark } from "./benchmark.ts";
 import type { RecallBenchmarkDataset, RecallBenchmarkReport } from "./benchmark.ts";
 import { MAINTENANCE_LANE_REACH } from "../graph/transport-reach.ts";
-import type { ResolvedDecisionModelConfig } from "../decision-model/config.ts";
+import type { ResolvedDecisionModelConfig } from "../decision-model/index.ts";
 import {
   SearchError,
   type ReindexStartInput,

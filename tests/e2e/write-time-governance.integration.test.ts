@@ -35,12 +35,14 @@ import { refuseDocumentDeny } from "../../src/core/rules/write-disposition.ts";
 import { resolveAgentName } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../helpers/reindex-start-input.ts";
+import { governWritePath, writeSharedSettingEntries } from "../helpers/policy-capabilities.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
   refuseDocumentDeny,
   resolveAgentName: () => resolveAgentName(),
   platformDirsEnv: () => processDirsEnv(),
+  writeSharedSettingEntries,
 };
 
 /** Schema tokens used by the cases below. */
@@ -109,6 +111,7 @@ test("the suite composes end to end on one vault", async () => {
       agent: "e2e",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      governWritePath,
     },
     defaultConfigPath(),
   );
@@ -137,7 +140,7 @@ test("the suite composes end to end on one vault", async () => {
     assignNoteAttribute(
       vault,
       "notes-a.md",
-      { field: "rating", value: "5", pack },
+      { field: "rating", value: "5", pack, governWritePath },
       defaultConfigPath(),
     ),
   ).toThrow(AttributeVocabularyError);
@@ -148,6 +151,7 @@ test("the suite composes end to end on one vault", async () => {
       field: "status",
       value: "queued",
       pack,
+      governWritePath,
     },
     defaultConfigPath(),
   );

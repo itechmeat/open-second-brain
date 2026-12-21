@@ -6,7 +6,14 @@
 {"rule":"C2","file":"src/core/brain/sync-lockfile.ts","count":1}
 {"rule":"C3","file":"src/core/brain/vault-dirty.ts","external":"node:child_process"}
 {"rule":"D1","file":"src/core/brain/config-template.ts","target":"src/core/brain/policy/config-exports.ts"}
+{"rule":"D1","file":"src/core/brain/config-template.ts","target":"src/core/claims/schema-vocab.ts"}
+{"rule":"D1","file":"src/core/brain/deep-synthesis.ts","target":"src/core/claims/entities/index-builder.ts"}
+{"rule":"D1","file":"src/core/brain/deep-synthesis.ts","target":"src/core/claims/truth/contamination.ts"}
 {"rule":"D1","file":"src/core/brain/delivery-shaping.ts","target":"src/core/brain/policy/untrusted-source.ts"}
+{"rule":"D1","file":"src/core/brain/diarization.ts","target":"src/core/claims/atomic-facts.ts"}
+{"rule":"D1","file":"src/core/brain/diarization.ts","target":"src/core/claims/entities/lexicon.ts"}
+{"rule":"D1","file":"src/core/brain/diarization.ts","target":"src/core/claims/entities/registry.ts"}
+{"rule":"D1","file":"src/core/brain/diarization.ts","target":"src/core/claims/entities/types.ts"}
 {"rule":"D1","file":"src/core/brain/document-retire.ts","target":"src/core/brain/policy/write-gate.ts"}
 {"rule":"D1","file":"src/core/brain/explorer.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/brain/explorer.ts","target":"src/core/brain/secrets/secret-ref.ts"}
@@ -24,6 +31,7 @@
 {"rule":"D1","file":"src/core/brain/next-step.ts","target":"src/core/brain/policy/signals/registry.ts"}
 {"rule":"D1","file":"src/core/brain/next-step.ts","target":"src/core/brain/policy/signals/signal.ts"}
 {"rule":"D1","file":"src/core/brain/pending.ts","target":"src/core/brain/policy/write-gate.ts"}
+{"rule":"D1","file":"src/core/brain/planted-rows.ts","target":"src/core/claims/entities/types.ts"}
 {"rule":"D1","file":"src/core/brain/recompile.ts","target":"src/core/brain/sessions/head.ts"}
 {"rule":"D1","file":"src/core/brain/recompile.ts","target":"src/core/brain/sessions/registry.ts"}
 {"rule":"D1","file":"src/core/brain/recompile.ts","target":"src/core/brain/sessions/types.ts"}
@@ -36,6 +44,7 @@
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/sessions/registry.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/sessions/types.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/sessions/validate-feedback.ts"}
+{"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/claims/fact-extract.ts"}
 {"rule":"D1","file":"src/core/brain/session-recall.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/brain/session-recall.ts","target":"src/core/brain/sessions/types.ts"}
 {"rule":"D1","file":"src/core/brain/set-primary.ts","target":"src/core/brain/policy/config-exports.ts"}
@@ -133,7 +142,6 @@
 {"rule":"L4","file":"src/core/brain/session-scope.ts","count":1}
 {"rule":"L4","file":"src/core/brain/session-summary.ts","count":1}
 {"rule":"L4","file":"src/core/brain/set-primary.ts","count":1}
-{"rule":"L4","file":"src/core/brain/similarity.ts","count":1}
 {"rule":"L4","file":"src/core/brain/surprisal.ts","count":1}
 {"rule":"L4","file":"src/core/brain/sync-lockfile.ts","count":1}
 {"rule":"L4","file":"src/core/brain/tag-syntax.ts","count":1}

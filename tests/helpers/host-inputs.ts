@@ -6,16 +6,31 @@
  * afresh, so a test that changes the environment sees its change.
  */
 
+import { defaultConfigPath } from "../../src/core/config.ts";
+import { resolveNamedSecret } from "../../src/core/brain/secrets/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
+import { decisionThresholdsPathFor } from "../../src/core/decision-model/config.ts";
 
 /** Owner protection and the platform directories, as entry code supplies them. */
 export function host(): {
   readonly protectToOwner: typeof restrictToOwner;
   readonly platformDirsEnv: ReturnType<typeof processDirsEnv>;
+  readonly markSource: ReturnType<typeof processDirsEnv>;
+  readonly env: NodeJS.ProcessEnv;
+  readonly thresholdsPath: string;
+  readonly resolveSecret: typeof resolveNamedSecret;
 } {
-  return { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() };
+  const platformDirsEnv = processDirsEnv();
+  return {
+    protectToOwner: restrictToOwner,
+    platformDirsEnv,
+    markSource: platformDirsEnv,
+    env: process.env,
+    thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
+    resolveSecret: resolveNamedSecret,
+  };
 }
 
 /** {@link host} plus the index stamp read a doctor pass takes. */

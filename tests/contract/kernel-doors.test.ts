@@ -53,6 +53,13 @@ interface Inventory {
  * view target environment name and the device-local hook audit folder to
  * `core/paths`. The third part adds the path containment facts to `core/fs`
  * and the explicit view target and host input contracts to `core/paths`.
+ * The change `decision-model-and-claims-doors` lowers the pure facts claims
+ * and the decision model took from inner policy files: the untrusted-source
+ * fence and intake facts, the schema token grammar, the setting key, the
+ * collision command, the similarity primitives and the untrusted-text
+ * neutralizer to `core/text`; the secret reference grammar, the stance
+ * primitives, the schema vocabulary, the health defaults, the log event
+ * kinds and the signal sign to `core/paths`.
  */
 const INVENTORY: Readonly<Record<string, Inventory>> = {
   "core/fs": {
@@ -152,6 +159,25 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "countChunkTokens",
       "compareVersions",
       "parseVersion",
+      "DECISION_SIMILARITY_THRESHOLD",
+      "ENTITY_QUOTE_VARIANT_COLLISION_COMMAND",
+      "INTAKE_TRUST",
+      "SOURCE_CONTENT_HASH_FRONTMATTER_KEY",
+      "UNTRUSTED_SOURCE_FRONTMATTER_KEY",
+      "UNTRUSTED_SOURCE_TAG",
+      "brainSettingKey",
+      "escapeAttribute",
+      "fenceUntrustedContent",
+      "findSimilarPairs",
+      "jaccard",
+      "neutralizeSingleLine",
+      "neutralizeUntrustedText",
+      "normalizeSchemaToken",
+      "sourceContentHashFrontmatter",
+      "splitCompoundSchemaKey",
+      "stripInjectionControls",
+      "tokenise",
+      "untrustedSourceFrontmatter",
     ],
     types: [
       "CitationMarker",
@@ -160,6 +186,10 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "FrontmatterValue",
       "MalformedCitation",
       "SemVer",
+      "IntakeTrust",
+      "FindSimilarPairsOptions",
+      "SimilarPair",
+      "SimilarityEntry",
     ],
   },
   "core/integrity": {
@@ -268,6 +298,8 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "SKILL_BENCHMARK_TASKS_FILE",
       "SKILL_BENCH_SKILL_NAME_RE",
       "SKILL_REWRITE_ROUNDS_DIR",
+      "SecretReferenceError",
+      "isSecretReferenceValue",
       "skillBenchmarkRelPath",
       "MS_PER_DAY",
       "fileAgeMs",
@@ -362,6 +394,21 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "shardedFileName",
       "destinationRefusal",
       "destinationRefused",
+      "BRAIN_HEALTH_DEFAULTS",
+      "BRAIN_LOG_EVENT_KIND",
+      "DEFAULT_NEGATION_MARKERS",
+      "DEFAULT_SCHEMA_VOCAB",
+      "SCHEMA_VOCAB_CATEGORIES",
+      "SchemaVocabularyError",
+      "deriveNoteStance",
+      "detectNoteContradictions",
+      "extractSpan",
+      "isKnownSchemaToken",
+      "resolveSchemaVocabulary",
+      "stanceJudgeable",
+      "validateSchemaDeclarations",
+      "validateSchemaToken",
+      "BRAIN_SIGNAL_SIGN",
     ],
     types: [
       "NoteContext",
@@ -403,6 +450,14 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "PlanActionInput",
       "PlannedFile",
       "RenderMemoryInput",
+      "BrainSchemaDeclarations",
+      "BrainSchemaVocabulary",
+      "SchemaVocabularyCategory",
+      "DetectNoteContradictionsOptions",
+      "NoteContradictionFinding",
+      "NoteForContradiction",
+      "BrainSignalSign",
+      "ResolvedBrainHealthConfig",
     ],
   },
 };

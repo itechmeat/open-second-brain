@@ -78,7 +78,7 @@ import { lockDirSync } from "./fs-lock.ts";
  */
 export interface NamedSecretResolver {
   /** Resolve one `$secret:` reference against `vault`'s custody store. */
-  resolveNamedSecret(vault: string, value: string, protectToOwner: OwnerProtection): string;
+  resolveNamedSecret(vault: string | null, value: string, protectToOwner: OwnerProtection): string;
 }
 
 let namedSecretResolver: NamedSecretResolver | undefined;
@@ -96,7 +96,7 @@ export function installNamedSecretResolver(resolver: NamedSecretResolver): void 
  * would self-heal a fresh key right over the reference.
  */
 function resolveThroughNamedSecretResolver(
-  vault: string,
+  vault: string | null,
   reference: string,
   protectToOwner: OwnerProtection,
 ): string {
@@ -110,6 +110,20 @@ function resolveThroughNamedSecretResolver(
     );
   }
   return resolver.resolveNamedSecret(vault, reference, protectToOwner);
+}
+
+/**
+ * Resolve one named-secret operation through the installed port. Entry
+ * units install the custody resolver at startup; command handlers and
+ * hooks that run inside such a process pass this function as their
+ * `resolveSecret` operation, so no portable module imports custody.
+ */
+export function resolveConfiguredSecret(
+  vault: string | null,
+  value: string,
+  protectToOwner: OwnerProtection,
+): string {
+  return resolveThroughNamedSecretResolver(vault, value, protectToOwner);
 }
 
 const CONFIG_VALUE_REJECTED_CHARS = ['"', "\\", "\n", "\r"] as const;

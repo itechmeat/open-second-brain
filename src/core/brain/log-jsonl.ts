@@ -37,7 +37,7 @@ import {
 } from "./ledger-shards.ts";
 import { brainDirs, validateIsoDate } from "./paths.ts";
 import { parseLogDayFile, type BrainLogEntry, type BrainLogParseWarning } from "./log.ts";
-import { neutralizeSingleLine } from "./text/neutralize-untrusted.ts";
+import { neutralizeSingleLine } from "../text/index.ts";
 import { BRAIN_LOG_EVENT_KIND_SET, type BrainLogEventKind } from "./types.ts";
 
 export interface ReadLogDayResult {
