@@ -35,6 +35,8 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 /** Recursive removal that rides out a transient Windows refusal. */
 const REMOVE_TREE = { recursive: true, force: true, maxRetries: 5, retryDelay: 100 } as const;
+/** Teardown wait room inside the hook timeout, so the helper's error precedes it. */
+const TEARDOWN_WAIT_BUDGET_MS = CLI_SPAWN_BUDGET_MS / 2;
 
 interface HookPin {
   readonly name: string;
@@ -117,13 +119,14 @@ beforeAll(() => {
   template = makeFixture("o2b-hook-load-template-");
 });
 async function removeFresh(): Promise<void> {
+  const deadline = Date.now() + TEARDOWN_WAIT_BUDGET_MS;
   let failure: unknown;
   for (const f of fresh.splice(0)) {
     try {
       // A SessionStart on an initialised store-only vault with no search
       // index spawns a detached reindex whose process holds the fixture
       // as its cwd; wait for it to finish before removing the tree.
-      await waitForSelfHealChildren(f.vault);
+      await waitForSelfHealChildren(f.vault, Math.max(0, deadline - Date.now()));
     } catch (error) {
       failure ??= error;
     } finally {
