@@ -27,12 +27,13 @@
  * hides the name behind a computed key), and a name bound by a followed
  * form and read as a whole
  * value: passed to a call, assigned, returned, read by a computed member,
- * a ternary's branch, a rest element of a destructuring. A handle is read
+ * a ternary's branch, or destructured with anything but plain names (a
+ * rest element, a computed key, a default). A handle is read
  * only by a group method called on it (`handle.evidence` taken as a value,
  * or destructured, is refused), and a member of a bound group is read on
  * the line of the group's name (`rules\n  .writeSignal(...)` is refused).
- * A member read as `name.<member>`, a destructuring of named members of a
- * bound group (`const { writeSignal } = rules`) and a member passed on
+ * A member read as `name.<member>`, a declaration destructuring plain
+ * members of a bound group (`const { writeSignal } = rules`) and a member passed on
  * (`helper(rules.writeSignal)`) are reads of one member, which both
  * censuses follow as they did.
  *
@@ -92,6 +93,20 @@ const PROMISE_MEMBERS: ReadonlySet<string> = new Set(["then", "catch", "finally"
 const GROUP_MEMBER_READ = new RegExp(`^\\.${ID}`);
 /** A group method called on a bound handle: `handle.signals(`. */
 const HANDLE_GROUP_CALL = new RegExp(`^\\s*\\.\\s*${ID}\\s*\\(`);
+/** What stands before a whole value that is a ternary's branch: `cond ? `, `cond ? await `. */
+const TERNARY_BRANCH = /\?\s*(?:await\s+)?$/;
+/** A declaration destructuring the value after it: `const { a, b: c }: T = `. */
+const DESTRUCTURING_BEFORE = new RegExp(`${KEYWORD}\\s*\\{([^{}]*)\\}\\s*${TYPE}=\\s*$`);
+/** One item of a destructuring the censuses follow: `name` or `name: local`. */
+const NAMED_ITEM = new RegExp(`^${ID}(?:\\s*:\\s*${ID})?$`);
+
+/** Whether a destructuring pattern names each member plainly: no rest element, computed key or default. */
+const namedMembersOnly = (pattern: string): boolean =>
+  pattern
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item) => item !== "")
+    .every((item) => NAMED_ITEM.test(item));
 /** How far before an opener call its binding may start. */
 const BINDING_WINDOW = 400;
 
@@ -287,10 +302,10 @@ export function rulesOpenerForms(
           continue;
         }
         // An object key, a parameter or a type annotation (`rules: ...`), never a ternary's branch.
-        if (/^\s*:/.test(after) && !/\?\s*$/.test(before)) continue;
-        // The right side of a destructuring of named members of a bound group, no rest element.
-        const pattern = new RegExp(`\\{([^{}]*)\\}\\s*${TYPE}=\\s*$`).exec(before);
-        if (destructured && pattern !== null && !pattern[1]!.includes("...")) continue;
+        if (/^\s*:/.test(after) && !TERNARY_BRANCH.test(before)) continue;
+        // The right side of a declaration destructuring named members of a bound group.
+        const pattern = DESTRUCTURING_BEFORE.exec(before);
+        if (destructured && pattern !== null && namedMembersOnly(pattern[1]!)) continue;
         refuse(m.index, `${what} (\`${name}\`) is read as a whole value`);
       }
     }

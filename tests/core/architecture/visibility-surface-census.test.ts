@@ -1132,6 +1132,21 @@ const RULES_HANDLE_REFUSALS: ReadonlyArray<{
     line: 3,
   },
   {
+    form: "a bound group awaited in a ternary's branch",
+    body: `const rules = ${RULES_LOAD}.signals();\nconst ops = vault === "" ? await rules : null;\nreturn ops?.x;`,
+    line: 3,
+  },
+  {
+    form: "a bound group destructured with a computed key",
+    body: `const rules = ${RULES_LOAD}.signals();\nconst { ["x"]: read } = rules;\nreturn read;`,
+    line: 3,
+  },
+  {
+    form: "a rest element destructured under a type annotation",
+    body: `const rules = ${RULES_LOAD}.signals();\nconst { ...copy }: { x(v: string): unknown; } = rules;\nreturn copy.x(vault);`,
+    line: 3,
+  },
+  {
     form: "a member of a bound group read on another line",
     body: `const rules = ${RULES_LOAD}.signals();\nreturn rules\n  .x(vault)\n  .filter(Boolean);`,
     line: 3,

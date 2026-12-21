@@ -684,6 +684,33 @@ await helper(vault, rules);`),
         line: 1,
       },
       {
+        form: "a bound group awaited in a ternary's branch",
+        files: rulesTree(
+          handleBody(
+            `const rules = ${load}.signals();\nconst ops = vault === "" ? await rules : null;\nops?.writeSignal(vault);`,
+          ),
+        ),
+        line: 3,
+      },
+      {
+        form: "a bound group destructured with a computed key",
+        files: rulesTree(
+          handleBody(
+            `const rules = ${load}.signals();\nconst { ["writeSignal"]: put } = rules;\nput(vault);`,
+          ),
+        ),
+        line: 3,
+      },
+      {
+        form: "a rest element destructured under a type annotation",
+        files: rulesTree(
+          handleBody(
+            `const rules = ${load}.signals();\nconst { ...copy }: { writeSignal(v: string): void; } = rules;\ncopy.writeSignal(vault);`,
+          ),
+        ),
+        line: 3,
+      },
+      {
         form: "a member of a bound group read on another line",
         files: rulesTree(
           handleBody(`const rules = ${load}.signals();\nrules\n  .writeSignal(vault);`),
