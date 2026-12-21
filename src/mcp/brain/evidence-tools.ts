@@ -18,12 +18,7 @@ import {
 } from "../../core/topics/note-topic.ts";
 import { resolve } from "node:path";
 import { resolveAgentName } from "../../core/config.ts";
-import {
-  appendApplyEvidence,
-  BrainPreferenceNotFoundError,
-  type AppendApplyEvidenceInput,
-} from "../../core/rules/apply-evidence.ts";
-import { BRAIN_ROLES } from "../../core/rules/trust/role.ts";
+import type { AppendApplyEvidenceInput } from "../../core/rules/index.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
 import { BRAIN_APPLY_RESULT, type BrainApplyResult } from "../../core/brain/types.ts";
 import { appendBrainNote } from "../../core/brain/notes/note.ts";
@@ -46,6 +41,7 @@ export async function toolBrainApplyEvidence(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const rules = await import("../../core/rules/index.ts");
   // `null` on a server with no vault: the writes are store records (D14).
   const vault = contextVault(ctx);
   const prefId = coerceStr(args, "pref_id", true)!;
@@ -93,7 +89,7 @@ export async function toolBrainApplyEvidence(
     ...(note ? { note } : {}),
   };
 
-  // Surface BrainPreferenceNotFoundError as a tool-level error envelope
+  // Surface rules.BrainPreferenceNotFoundError as a tool-level error envelope
   // (isError: true) rather than an MCP protocol error. The design doc
   // says "not an error condition" — the agent should see an informative
   // payload that explains what to do next, not a JSON-RPC error frame.
@@ -103,9 +99,9 @@ export async function toolBrainApplyEvidence(
   // before anything is written.
   const readable = readableAtContextReachOrUndefined(ctx);
   try {
-    const res = appendApplyEvidence(vault, input, {
+    const res = rules.appendApplyEvidence(vault, input, {
       platformDirsEnv: processDirsEnv(),
-      role: BRAIN_ROLES.applier,
+      role: rules.BRAIN_ROLES.applier,
       ...(readable !== undefined ? { readable } : {}),
     });
     return {
@@ -116,7 +112,7 @@ export async function toolBrainApplyEvidence(
       agent,
     };
   } catch (exc) {
-    if (exc instanceof BrainPreferenceNotFoundError) {
+    if (exc instanceof rules.BrainPreferenceNotFoundError) {
       // Re-throw as a non-MCPError so `server.handleToolsCall` packs it
       // into a `toolError` envelope (isError: true, single-text content).
       throw new Error(exc.message, { cause: exc });

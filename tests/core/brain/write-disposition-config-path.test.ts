@@ -8,6 +8,7 @@
  * enables write approval must not stage the write.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -56,9 +57,16 @@ afterEach(() => {
 describe("decideWriteDisposition lane toggle", () => {
   test("reads the default config, not the caller's explicit configPath", () => {
     mkdirSync(join(tmp, "vault"), { recursive: true });
-    const decided = decideWriteDisposition(null, REVIEW_LANE.notes, processDirsEnv(), undefined, {
-      configPath: altConfigPath,
-    });
+    const decided = decideWriteDisposition(
+      null,
+      REVIEW_LANE.notes,
+      processDirsEnv(),
+      testRulePolicy,
+      undefined,
+      {
+        configPath: altConfigPath,
+      },
+    );
     expect(decided.verdict).toBe("publish");
     expect(decided.record().source).toBe("write_approval.enabled");
   });

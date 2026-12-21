@@ -4,6 +4,7 @@
  * archives them.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -48,7 +49,7 @@ function sig(topic: string, createdAt: string): void {
       date: createdAt.slice(0, 10),
       slug: topic,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 
@@ -56,6 +57,7 @@ function finding() {
   return runDoctor(
     vault,
     {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,

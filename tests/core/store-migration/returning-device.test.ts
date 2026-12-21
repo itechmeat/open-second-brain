@@ -14,6 +14,7 @@
  * (c, pending again at once while the tree is in the vault, is in
  * cohort-status.test.ts, cohort-doctor.test.ts and removal-silence.test.ts.)
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import {
   afterEach,
@@ -93,6 +94,7 @@ describe("a device retired by silence comes back on an old release", () => {
     const back = runDoctor(
       a.vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,

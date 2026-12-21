@@ -25,6 +25,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  *     true.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -94,7 +95,7 @@ function seedPromotion(topic = "operator-surface"): void {
         slug: `op${i}`,
         scope: "writing",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
 }
@@ -417,7 +418,11 @@ describe("the salience gate on the human stream", () => {
         evidenced_by: [],
         last_evidence_at: "2026-05-29T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     atomicWriteFileSync(
       brainConfigPath(),

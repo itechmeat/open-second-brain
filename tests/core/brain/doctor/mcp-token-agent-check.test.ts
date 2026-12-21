@@ -9,6 +9,7 @@
  * is the operator's decision.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -46,6 +47,7 @@ function findings(): ReadonlyArray<DoctorIssue> {
   const report = runDoctor(
     vault,
     {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -98,6 +100,7 @@ describe("the row on a machine whose brain is the store", () => {
     copyFileSync(tokenStorePath(vault, restrictToOwner), deviceTokenStorePath(configPath));
     const report = runStoreSideDoctor(
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
         protectToOwner: restrictToOwner,

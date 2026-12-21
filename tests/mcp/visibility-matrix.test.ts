@@ -72,6 +72,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * orders of magnitude, which a review found by measuring it.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -189,7 +190,11 @@ function makePref(
       confidence_value: 0.8,
       ...overrides,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -232,7 +237,7 @@ async function seedReservedFixture(): Promise<void> {
       slug: NEUTRAL_SIGNAL_SLUG,
       source: [`[[${SHARED_ID}]]`],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 
   makePref("shared");

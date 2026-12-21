@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -35,7 +36,7 @@ beforeEach(() => {
         date: `2026-05-2${index + 1}`,
         slug: `ready-topic-${index}`,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
 });

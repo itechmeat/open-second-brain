@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -92,6 +93,7 @@ test("SessionEnd lifecycle writes a handoff only when session_handoff is on", as
   // Default off: no handoff note.
   delete process.env["OPEN_SECOND_BRAIN_SESSION_HANDOFF"];
   const off = await captureSessionLifecycleEvent(vault, payload, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     configPath: defaultConfigPath(),
@@ -105,6 +107,7 @@ test("SessionEnd lifecycle writes a handoff only when session_handoff is on", as
   process.env["OPEN_SECOND_BRAIN_SESSION_HANDOFF"] = "true";
   try {
     const on = await captureSessionLifecycleEvent(vault, payload, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),

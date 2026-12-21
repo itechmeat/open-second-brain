@@ -24,6 +24,7 @@
 
 import { resolveNotePathIn } from "../../paths/index.ts";
 import { parseFrontmatter } from "../../vault.ts";
+import { readLabels } from "../../text/index.ts";
 import { listDecisionModelCalls } from "../record.ts";
 
 export type LabelOutcome = "accepted" | "overridden" | "unchanged" | "already" | "missing";
@@ -58,12 +59,7 @@ interface Suggested {
   readonly model: string;
 }
 
-/** Read the validated string entries of a note's `labels` array. */
-export function readLabels(metadata: Record<string, unknown>): string[] {
-  const raw = metadata["labels"];
-  if (!Array.isArray(raw)) return [];
-  return raw.filter((entry): entry is string => typeof entry === "string");
-}
+export { readLabels } from "../../text/index.ts";
 
 function emptyOutcomes(): Record<LabelOutcome, number> {
   return { accepted: 0, overridden: 0, unchanged: 0, already: 0, missing: 0 };

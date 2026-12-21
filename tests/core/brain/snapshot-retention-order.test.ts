@@ -12,6 +12,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     manifest sidecar records is the order that matters.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -246,6 +247,7 @@ describe("import snapshots obey retention", () => {
     );
 
     const res = importClaudeMemory({
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       vault,
       memoryDir,
@@ -291,6 +293,7 @@ describe("promote snapshots obey retention", () => {
             explicit,
             configPath ?? defaultConfigPath(),
             processDirsEnv(),
+            testRulePolicy,
           ),
         existingPreferencePageText,
         writePreferencePageText,

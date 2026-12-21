@@ -10,6 +10,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * - A stamped preference the removal refused (a symlink leaving the vault)
  *   was still listed as deleted and counted in the audit record.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import {
@@ -64,7 +65,11 @@ function teamPack(parent: string): string {
       confirmed_at: "2026-11-02T00:00:00Z",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   const selected = selectKnowledgePack(src, ["topic:team", "Notes/team-note.md"]);
   const packDir = join(parent, "pack");
@@ -94,6 +99,7 @@ test.skipIf(IS_WINDOWS)(
       vault,
       pack,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-11-02T00:00:00Z"),
       },
@@ -132,6 +138,7 @@ test.skipIf(IS_WINDOWS)("a preference the removal refuses is reported, not delet
     vault,
     pack,
     {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-11-02T00:00:00Z"),
     },

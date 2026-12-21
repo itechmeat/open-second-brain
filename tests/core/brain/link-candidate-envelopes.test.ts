@@ -139,7 +139,7 @@ describe("the three note-producing lanes carry a manifest", () => {
     const report = planDesignNote(vault, "vector index storage", {
       reads: DESIGN_NOTE_READS,
       now: NOW,
-      ownerScope: null,
+      ownerVisible: () => true,
     });
     expect(report.llmStep.link_candidates.candidates).toContain("vector-index-storage");
     expect(report.llmStep.schema_hints.some((hint) => hint.includes("link_candidates"))).toBe(true);

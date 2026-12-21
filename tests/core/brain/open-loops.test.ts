@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * `tests/core/brain.inline-scan.test.ts`.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
@@ -57,6 +58,7 @@ describe("scanOpenLoops - discovery forms", () => {
   test("discovers an open loop in inline form", () => {
     writeMd("Daily/2026-07-17.md", "@o2b loop review the security posture\n");
     const scan = scanOpenLoops(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -77,6 +79,7 @@ describe("scanOpenLoops - discovery forms", () => {
       ["```o2b", "kind: loop", "text: ship the release", "```", ""].join("\n"),
     );
     const scan = scanOpenLoops(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -90,6 +93,7 @@ describe("scanOpenLoops - id derivation", () => {
   test("explicit id= wins over the derived hash", () => {
     writeMd("Daily/a.md", "@o2b loop follow up on the vendor id=vendor-42\n");
     const scan = scanOpenLoops(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -100,6 +104,7 @@ describe("scanOpenLoops - id derivation", () => {
     // Pinned known value - guards the id derivation against drift.
     writeMd("Daily/a.md", "@o2b loop review    the   security posture\n");
     const scan = scanOpenLoops(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -115,6 +120,7 @@ describe("scanOpenLoops - open-set computation", () => {
       ["@o2b loop follow up on the vendor id=vendor", "@o2b loop close id=vendor", ""].join("\n"),
     );
     const scan = scanOpenLoops(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -129,6 +135,7 @@ describe("scanOpenLoops - open-set computation", () => {
     writeMd("Daily/a.md", "@o2b loop follow up on the vendor id=vendor\n");
     writeMd("Journal/b.md", "@o2b loop close id=vendor\n");
     const scan = scanOpenLoops(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -139,6 +146,7 @@ describe("scanOpenLoops - open-set computation", () => {
   test("a close token with no matching open marker is reported as an orphan", () => {
     writeMd("Daily/a.md", "@o2b loop close id=ghost\n");
     const scan = scanOpenLoops(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -155,6 +163,7 @@ describe("scanOpenLoops - open-set computation", () => {
       ),
     );
     const scan = scanOpenLoops(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -180,6 +189,7 @@ describe("scanOpenLoops - inertness and scope", () => {
     );
     const before = readFileSync(notePath, "utf8");
     const scan = scanOpenLoops(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -201,6 +211,7 @@ describe("scanOpenLoops - inertness and scope", () => {
       ].join("\n"),
     );
     const scan = scanOpenLoops(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -216,6 +227,7 @@ describe("scanOpenLoops - inertness and scope", () => {
     writeMd("Daily/live.md", "@o2b loop live one\n");
     writeMd("Daily/Archive/old.md", "@o2b loop archived one\n");
     const scan = scanOpenLoops(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -231,6 +243,7 @@ describe("scanOpenLoops - inertness and scope", () => {
     );
     writeMd("Daily/keep.md", "@o2b loop visible one\n");
     const scan = scanOpenLoops(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -245,10 +258,12 @@ describe("scanOpenLoops - determinism", () => {
     writeMd("Daily/b.md", "@o2b loop beta loop id=two\n");
     writeMd("Daily/c.md", "@o2b loop gamma loop id=three\n");
     const first = scanOpenLoops(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     const second = scanOpenLoops(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -260,6 +275,7 @@ describe("scanOpenLoops - determinism", () => {
   test("the returned envelope is frozen", () => {
     writeMd("Daily/a.md", "@o2b loop frozen check\n");
     const scan = scanOpenLoops(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -274,6 +290,7 @@ describe("scanOpenLoops - empty configuration", () => {
     writeConfig("");
     writeMd("Daily/a.md", "@o2b loop orphaned by config\n");
     const scan = scanOpenLoops(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });

@@ -22,6 +22,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     point claimed the process — never a guessed channel.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -126,6 +127,7 @@ describe("family 2 — signals", () => {
   test("stamp the channel as a sibling of source_type, not a replacement", () => {
     setOriginChannel(ORIGIN_CHANNEL.import);
     const res = writeSignal(vault, baseSignal("sibling", { source_type: "session" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     const text = readFileSync(res.path, "utf8");
@@ -136,6 +138,7 @@ describe("family 2 — signals", () => {
   test("leave the historical source_type emit rule alone", () => {
     setOriginChannel(ORIGIN_CHANNEL.cli);
     const res = writeSignal(vault, baseSignal("live-default"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     const text = readFileSync(res.path, "utf8");
@@ -146,12 +149,18 @@ describe("family 2 — signals", () => {
 
   test("parseSignal reads the channel back, so the field is not write-only", () => {
     setOriginChannel(ORIGIN_CHANNEL.mcpTool);
-    const res = writeSignal(vault, baseSignal("readback"), { platformDirsEnv: processDirsEnv() });
+    const res = writeSignal(vault, baseSignal("readback"), {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(parseSignal(res.path).origin_channel).toBe("mcp-tool");
   });
 
   test("stamp `unset` when no entry point claimed the process", () => {
-    const res = writeSignal(vault, baseSignal("unclaimed"), { platformDirsEnv: processDirsEnv() });
+    const res = writeSignal(vault, baseSignal("unclaimed"), {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(readFileSync(res.path, "utf8")).toContain(
       `${ORIGIN_CHANNEL_FIELD}: ${ORIGIN_CHANNEL_UNSET}`,
     );
@@ -212,6 +221,7 @@ describe("family 4 — caller-named notes", () => {
   test("createNote stamps it into the written frontmatter", () => {
     setOriginChannel(ORIGIN_CHANNEL.cli);
     createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Stamped.md",
       frontmatter: { title: "T" },
@@ -226,6 +236,7 @@ describe("family 4 — caller-named notes", () => {
   test("a caller-supplied origin_channel key loses to the server value", () => {
     setOriginChannel(ORIGIN_CHANNEL.cli);
     createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Liar.md",
       frontmatter: { [ORIGIN_CHANNEL_FIELD]: "mcp-tool" },
@@ -239,6 +250,7 @@ describe("family 4 — caller-named notes", () => {
 
   test("stamp `unset` when no entry point claimed the process", () => {
     createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Unclaimed.md",
       content: "body",

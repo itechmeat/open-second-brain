@@ -31,12 +31,11 @@ import { join } from "node:path";
 import { legacyArchivePath } from "./legacy-archive.ts";
 import { resolveAgentNameWith, type PlatformDirsEnv } from "../../paths/index.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
-import { getBrainSetting, carryOverBrainSetting } from "../../brain/policy/settings-write.ts";
-import {
-  parseVaultMapText,
-  VAULT_MAP_REL,
-  VAULT_MAP_SETTING,
-} from "../../brain/policy/vault-map-document.ts";
+import { parseVaultMapText, VAULT_MAP_REL, VAULT_MAP_SETTING } from "../../paths/index.ts";
+import type { RulePolicyPort } from "../../brain/policy/index.ts";
+
+/** The policy operations the vault-map reader takes from its caller. */
+export type VaultMapPolicy = Pick<RulePolicyPort, "getBrainSettingAt" | "carryOverBrainSetting">;
 
 /** Canonical PKM role tokens with their default folder names. */
 export const DEFAULT_ROLE_TOKENS: Readonly<Record<string, string>> = Object.freeze({
@@ -76,8 +75,12 @@ function tokenKey(token: string): string {
  * The operator's vault map text in the shared setting, or `null` when it
  * is not set (or only an agent ever won it).
  */
-function storedVaultMapText(vault: string, configPath: string): string | null {
-  const view = getBrainSetting({ vault, configPath }, VAULT_MAP_SETTING);
+function storedVaultMapText(
+  vault: string,
+  configPath: string,
+  policy: VaultMapPolicy,
+): string | null {
+  const view = policy.getBrainSettingAt(vault, configPath, VAULT_MAP_SETTING);
   if (!view.set || view.authority !== "human") return null;
   return typeof view.value === "string" ? view.value : null;
 }
@@ -106,8 +109,9 @@ function vaultMapText(
   vault: string,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
+  policy: VaultMapPolicy,
 ): string | null {
-  const stored = storedVaultMapText(vault, configPath);
+  const stored = storedVaultMapText(vault, configPath, policy);
   if (stored !== null) return stored;
   if (!isStoreOnly({ vault })) {
     const path = join(vault, ...VAULT_MAP_REL.split("/"));
@@ -121,7 +125,7 @@ function vaultMapText(
   // never existed, and a settings shard this machine cannot see may hold
   // that unset: the carry-over judges both on the read it writes from, and
   // while either holds it writes nothing and the built-in names apply.
-  const carried = carryOverBrainSetting(
+  const carried = policy.carryOverBrainSetting(
     {
       vault,
       configPath,
@@ -138,7 +142,7 @@ function vaultMapText(
   // process set or unset it since the read above). Its value is the
   // answer: the operator's map, or null after an unset (the built-in
   // names), never the built-in names over a map that is in force.
-  return carried ? archived : storedVaultMapText(vault, configPath);
+  return carried ? archived : storedVaultMapText(vault, configPath, policy);
 }
 
 /**
@@ -150,9 +154,10 @@ export function loadVaultMap(
   vault: string,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
+  policy: VaultMapPolicy,
 ): Record<string, string> {
   const map: Record<string, string> = { ...DEFAULT_ROLE_TOKENS };
-  const text = vaultMapText(vault, platformDirsEnv, configPath);
+  const text = vaultMapText(vault, platformDirsEnv, configPath, policy);
   if (text === null) return map;
   let raw: Record<string, string>;
   try {

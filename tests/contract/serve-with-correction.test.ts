@@ -13,6 +13,7 @@
  * classifies as a succession in the dedicated channel.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -121,6 +122,7 @@ function seedPair(): void {
 
 function applyCorrection(overrides: { flatlyWrong?: boolean }): ReturnType<typeof correct> {
   return correct({
+    policy: testRulePolicy,
     host: CORRECTION_HOST,
     vault,
     configPath,

@@ -1,3 +1,5 @@
+import type { CuratorEntry } from "../../core/rules/index.ts";
+import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Cross-type tombstone + supersede + correct lifecycle MCP tool (Belief
@@ -20,24 +22,17 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { curatorSlices, type CuratorEntry } from "../../core/rules/lifecycle/curator.ts";
-import { correct, CorrectionError } from "../../core/rules/lifecycle/correction.ts";
 import { resolveDeviceId } from "../../core/config.ts";
 import { claimGraphStorePages } from "./knowledge-claim-tools.ts";
-import {
-  temporalReplace,
-  TemporalReplaceError,
-} from "../../core/rules/lifecycle/temporal-replace.ts";
-import {
-  resolveChainTipInVault,
-  supersede,
-  tombstone,
-  TombstoneError,
-} from "../../core/rules/lifecycle/tombstone.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
-import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
+import {
+  contextReach,
+  type ServerContext,
+  type ToolDefinition,
+  openRulePolicy,
+} from "../tool-contract.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { coerceNonNegativeInteger, wrapToolErrors } from "./shared.ts";
@@ -70,165 +65,181 @@ async function toolBrainLifecycle(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  return wrapToolErrors(TOOL, [TombstoneError, TemporalReplaceError, CorrectionError], async () => {
-    const action = coerceStr(args, "action", true)!;
-    const agent = coerceStr(args, "agent", false) ?? undefined;
-    // Every write answers at the caller's reach: a page it may not read is
-    // refused as a missing one, before anything is written.
-    const readable = readableAtContextReachOrUndefined(ctx);
-    const reachOpt = readable !== undefined ? { readable } : {};
+  const rules = await import("../../core/rules/index.ts");
+  return wrapToolErrors(
+    TOOL,
+    [rules.TombstoneError, rules.TemporalReplaceError, rules.CorrectionError],
+    async () => {
+      const action = coerceStr(args, "action", true)!;
+      const agent = coerceStr(args, "agent", false) ?? undefined;
+      // Every write answers at the caller's reach: a page it may not read is
+      // refused as a missing one, before anything is written.
+      const readable = readableAtContextReachOrUndefined(ctx);
+      const reachOpt = readable !== undefined ? { readable } : {};
 
-    switch (action) {
-      case "tombstone": {
-        const path = coerceStr(args, "path", true)!;
-        const reason = coerceStr(args, "reason", true)!;
-        const supersededBy = coerceStr(args, "superseded_by", false) ?? undefined;
-        const res = tombstone({
-          host: LIFECYCLE_HOST,
-          vault: ctx.vault,
-          path,
-          reason,
-          ...(supersededBy ? { supersededBy } : {}),
-          ...(agent ? { agent } : {}),
-          ...reachOpt,
-          configPath: ctx.configPath ?? defaultConfigPath(),
-        });
-        return {
-          action,
-          changed: res.changed,
-          path: res.path,
-          tombstoned: res.state.tombstoned,
-          superseded_by: res.state.supersededBy,
-        };
+      switch (action) {
+        case "tombstone": {
+          const path = coerceStr(args, "path", true)!;
+          const reason = coerceStr(args, "reason", true)!;
+          const supersededBy = coerceStr(args, "superseded_by", false) ?? undefined;
+          const res = rules.tombstone({
+            policy: await openRulePolicy(),
+            host: LIFECYCLE_HOST,
+            vault: ctx.vault,
+            path,
+            reason,
+            ...(supersededBy ? { supersededBy } : {}),
+            ...(agent ? { agent } : {}),
+            ...reachOpt,
+            configPath: ctx.configPath ?? defaultConfigPath(),
+          });
+          return {
+            action,
+            changed: res.changed,
+            path: res.path,
+            tombstoned: res.state.tombstoned,
+            superseded_by: res.state.supersededBy,
+          };
+        }
+        case "supersede": {
+          const predecessor = coerceStr(args, "predecessor", true)!;
+          const successor = coerceStr(args, "successor", true)!;
+          const reason = coerceStr(args, "reason", false) ?? undefined;
+          const res = rules.supersede({
+            policy: await openRulePolicy(),
+            host: LIFECYCLE_HOST,
+            vault: ctx.vault,
+            predecessor,
+            successor,
+            ...(reason ? { reason } : {}),
+            ...(agent ? { agent } : {}),
+            ...reachOpt,
+            configPath: ctx.configPath ?? defaultConfigPath(),
+          });
+          return {
+            action,
+            changed: res.changed,
+            path: res.path,
+            superseded_by: res.state.supersededBy,
+          };
+        }
+        case "temporal-replace": {
+          const predecessor = coerceStr(args, "predecessor", true)!;
+          const successor = coerceStr(args, "successor", true)!;
+          const at = coerceStr(args, "at", true)!;
+          const res = rules.temporalReplace({
+            host: LIFECYCLE_HOST,
+            vault: ctx.vault,
+            predecessor,
+            successor,
+            at,
+            ...(agent ? { agent } : {}),
+            ...reachOpt,
+            configPath: ctx.configPath ?? defaultConfigPath(),
+          });
+          return {
+            action,
+            at: res.at,
+            predecessor: res.predecessor,
+            successor: res.successor,
+            agent: res.agent,
+          };
+        }
+        case "tip": {
+          const id = coerceStr(args, "id", true)!;
+          // A page the caller may not read is no chain node: it reads as an
+          // unknown id, and a walk never steps onto or through it.
+          const res = rules.resolveChainTipInVault(ctx.vault, id, reachOpt);
+          return {
+            action,
+            tip: res.tip,
+            steps: res.steps,
+            cycle: res.cycle,
+            resolved_all: res.resolvedAll,
+          };
+        }
+        case "correct": {
+          const target = coerceStr(args, "target", true)!;
+          const value = coerceStr(args, "value", false) ?? undefined;
+          const successor = coerceStr(args, "successor", false) ?? undefined;
+          const windowEnd = coerceStr(args, "window_end", false) ?? undefined;
+          const reason = coerceStr(args, "reason", false) ?? undefined;
+          const flatlyWrong = args["flatly_wrong"] === true;
+          // Dry run is the DEFAULT: the applied sequence needs an explicit
+          // false, so a caller that omits the flag gets the blast radius
+          // and nothing else.
+          const dryRun = args["dry_run"] !== false;
+          const res = rules.correct({
+            policy: await openRulePolicy(),
+            vault: ctx.vault,
+            host: { ...LIFECYCLE_HOST, claimGraphStorePages, resolveDeviceId },
+            target,
+            ...(value !== undefined ? { value } : {}),
+            ...(successor !== undefined ? { successor } : {}),
+            ...(windowEnd !== undefined ? { windowEnd } : {}),
+            ...(reason !== undefined ? { reason } : {}),
+            flatlyWrong,
+            dryRun,
+            ...(agent ? { agent } : {}),
+            ...reachOpt,
+            configPath: ctx.configPath ?? defaultConfigPath(),
+          });
+          return {
+            action,
+            bundle_id: res.bundleId,
+            dry_run: res.dryRun,
+            blast_radius: {
+              target: res.blastRadius.target,
+              replaced_by: res.blastRadius.replacedBy,
+              contests: res.blastRadius.contests,
+              mentions: res.blastRadius.mentions,
+              claims: res.blastRadius.claims,
+            },
+            retirements: res.retirements.map((r) => ({
+              path: r.path,
+              end_state: r.endState,
+              valid_until: r.validUntil,
+              reason_code: r.reasonCode,
+              changed: r.changed,
+            })),
+            retarget: res.retarget,
+            ledger: res.ledger,
+            receipts: res.receipts,
+          };
+        }
+        case "curator": {
+          const highUseMin = coerceNonNegativeInteger(TOOL, "high_use_min", args["high_use_min"]);
+          const slices = rules.curatorSlices(
+            ctx.vault,
+            highUseMin !== undefined ? { highUseMin } : {},
+          );
+          // A row's key is the page path or the memory id; a row naming a
+          // page the caller may not see is left out.
+          const view = everyArtifactRefView(
+            gatedOwnerScopeView(
+              ctx.vault,
+              ctx.agentName,
+              defaultConfigPath(),
+              OWNER_SCOPE_DELIVERY_POLICY,
+            ),
+            reachView(ctx.vault, contextReach(ctx)),
+          );
+          const rows = (entries: ReadonlyArray<CuratorEntry>) =>
+            renderCuratorRows(view.keep(entries, (e) => [e.key]));
+          return {
+            action,
+            injected_never_used: rows(slices.injectedNeverUsed),
+            contradicted: rows(slices.contradicted),
+            high_used: rows(slices.highUsed),
+          };
+        }
+        default:
+          throw unknownOperationError(
+            `${TOOL}: 'action' must be one of tombstone, supersede, temporal-replace, tip, curator, correct`,
+          );
       }
-      case "supersede": {
-        const predecessor = coerceStr(args, "predecessor", true)!;
-        const successor = coerceStr(args, "successor", true)!;
-        const reason = coerceStr(args, "reason", false) ?? undefined;
-        const res = supersede({
-          host: LIFECYCLE_HOST,
-          vault: ctx.vault,
-          predecessor,
-          successor,
-          ...(reason ? { reason } : {}),
-          ...(agent ? { agent } : {}),
-          ...reachOpt,
-          configPath: ctx.configPath ?? defaultConfigPath(),
-        });
-        return {
-          action,
-          changed: res.changed,
-          path: res.path,
-          superseded_by: res.state.supersededBy,
-        };
-      }
-      case "temporal-replace": {
-        const predecessor = coerceStr(args, "predecessor", true)!;
-        const successor = coerceStr(args, "successor", true)!;
-        const at = coerceStr(args, "at", true)!;
-        const res = temporalReplace({
-          host: LIFECYCLE_HOST,
-          vault: ctx.vault,
-          predecessor,
-          successor,
-          at,
-          ...(agent ? { agent } : {}),
-          ...reachOpt,
-          configPath: ctx.configPath ?? defaultConfigPath(),
-        });
-        return {
-          action,
-          at: res.at,
-          predecessor: res.predecessor,
-          successor: res.successor,
-          agent: res.agent,
-        };
-      }
-      case "tip": {
-        const id = coerceStr(args, "id", true)!;
-        // A page the caller may not read is no chain node: it reads as an
-        // unknown id, and a walk never steps onto or through it.
-        const res = resolveChainTipInVault(ctx.vault, id, reachOpt);
-        return {
-          action,
-          tip: res.tip,
-          steps: res.steps,
-          cycle: res.cycle,
-          resolved_all: res.resolvedAll,
-        };
-      }
-      case "correct": {
-        const target = coerceStr(args, "target", true)!;
-        const value = coerceStr(args, "value", false) ?? undefined;
-        const successor = coerceStr(args, "successor", false) ?? undefined;
-        const windowEnd = coerceStr(args, "window_end", false) ?? undefined;
-        const reason = coerceStr(args, "reason", false) ?? undefined;
-        const flatlyWrong = args["flatly_wrong"] === true;
-        // Dry run is the DEFAULT: the applied sequence needs an explicit
-        // false, so a caller that omits the flag gets the blast radius
-        // and nothing else.
-        const dryRun = args["dry_run"] !== false;
-        const res = correct({
-          vault: ctx.vault,
-          host: { ...LIFECYCLE_HOST, claimGraphStorePages, resolveDeviceId },
-          target,
-          ...(value !== undefined ? { value } : {}),
-          ...(successor !== undefined ? { successor } : {}),
-          ...(windowEnd !== undefined ? { windowEnd } : {}),
-          ...(reason !== undefined ? { reason } : {}),
-          flatlyWrong,
-          dryRun,
-          ...(agent ? { agent } : {}),
-          ...reachOpt,
-          configPath: ctx.configPath ?? defaultConfigPath(),
-        });
-        return {
-          action,
-          bundle_id: res.bundleId,
-          dry_run: res.dryRun,
-          blast_radius: {
-            target: res.blastRadius.target,
-            replaced_by: res.blastRadius.replacedBy,
-            contests: res.blastRadius.contests,
-            mentions: res.blastRadius.mentions,
-            claims: res.blastRadius.claims,
-          },
-          retirements: res.retirements.map((r) => ({
-            path: r.path,
-            end_state: r.endState,
-            valid_until: r.validUntil,
-            reason_code: r.reasonCode,
-            changed: r.changed,
-          })),
-          retarget: res.retarget,
-          ledger: res.ledger,
-          receipts: res.receipts,
-        };
-      }
-      case "curator": {
-        const highUseMin = coerceNonNegativeInteger(TOOL, "high_use_min", args["high_use_min"]);
-        const slices = curatorSlices(ctx.vault, highUseMin !== undefined ? { highUseMin } : {});
-        // A row's key is the page path or the memory id; a row naming a
-        // page the caller may not see is left out.
-        const view = everyArtifactRefView(
-          gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
-          reachView(ctx.vault, contextReach(ctx)),
-        );
-        const rows = (entries: ReadonlyArray<CuratorEntry>) =>
-          renderCuratorRows(view.keep(entries, (e) => [e.key]));
-        return {
-          action,
-          injected_never_used: rows(slices.injectedNeverUsed),
-          contradicted: rows(slices.contradicted),
-          high_used: rows(slices.highUsed),
-        };
-      }
-      default:
-        throw unknownOperationError(
-          `${TOOL}: 'action' must be one of tombstone, supersede, temporal-replace, tip, curator, correct`,
-        );
-    }
-  });
+    },
+  );
 }
 
 export const LIFECYCLE_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([

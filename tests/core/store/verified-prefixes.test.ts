@@ -13,6 +13,7 @@
  * verified and that are proven unchanged; nothing is read from or written
  * to disk; outside it, and after it, every line is checked.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { createHash } from "node:crypto";
@@ -745,6 +746,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
       runDoctor(
         env!.vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -757,6 +759,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
       runDoctor(
         env!.vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -780,6 +783,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     runDoctor(
       env.vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -794,6 +798,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
         runDoctor(
           env.vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -816,12 +821,14 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     // A clean store: the second snapshot trusts what the first verified.
     const plain = JSON.stringify(
       await buildOperatorSnapshot(env.vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         doctorPass: (target, options) =>
           runDoctor(
             target,
             {
+              policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,
@@ -839,6 +846,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     // than once, so each build verifies the store once and trusts the rest.
     const plainStart = counts();
     const outside = await buildOperatorSnapshot(env.vault, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -846,6 +854,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -861,12 +870,14 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     const firstStart = counts();
     const first = await withVerifiedOnceAsync(() =>
       buildOperatorSnapshot(env!.vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         doctorPass: (target, options) =>
           runDoctor(
             target,
             {
+              policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,
@@ -884,12 +895,14 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     const secondStart = counts();
     const second = await withVerifiedOnceAsync(() =>
       buildOperatorSnapshot(env!.vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         doctorPass: (target, options) =>
           runDoctor(
             target,
             {
+              policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,
@@ -918,12 +931,14 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     changeByte(path, "event 3", "event X");
     const corruptPlain = JSON.stringify(
       await buildOperatorSnapshot(env.vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         doctorPass: (target, options) =>
           runDoctor(
             target,
             {
+              policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,
@@ -939,12 +954,14 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     );
     const scoped = await withVerifiedOnceAsync(() =>
       buildOperatorSnapshot(env!.vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         doctorPass: (target, options) =>
           runDoctor(
             target,
             {
+              policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,

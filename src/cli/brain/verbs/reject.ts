@@ -4,29 +4,18 @@ import {
   resolveNearDuplicateRetireSiblingsEnabled,
 } from "../../../core/config.ts";
 import { scanBrain } from "../../../core/dream/dream-scan.ts";
-import { regenerateActiveQuiet } from "../../../core/rules/active.ts";
 import { READ_ALL_REFS } from "../../../core/brain/near-duplicate.ts";
-import {
-  loadPreference,
-  moveToRetired,
-  parsePreference,
-  preferencePresence,
-} from "../../../core/rules/preference.ts";
-import {
-  planRetireSiblings,
-  retireSiblingPool,
-  type RetireSibling,
-} from "../../../core/rules/retire-siblings.ts";
 import { preferencePath } from "../../../core/brain/paths.ts";
 import { isoDate, isoSecond } from "../../../core/brain/time.ts";
 import { renderPrefLink } from "../../../core/brain/wikilink.ts";
 import { appendLogEvent, logShardWikilink } from "../../../core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_RETIRED_REASON } from "../../../core/brain/types.ts";
 import { isStoreOnly } from "../../../core/store/store-only.ts";
-import { memoryIdOfStoreRef } from "../../../core/rules/lifecycle/memory-target.ts";
-import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import type { RetireSibling } from "../../../core/rules/index.ts";
+import { brainVerbContext, fail, ok, okJson, openRulePolicy, parse } from "../helpers.ts";
 
 export async function cmdBrainReject(argv: string[]): Promise<number> {
+  const rules = await import("../../../core/rules/index.ts");
   const { flags } = parse(argv, {
     vault: { type: "string" },
     id: { type: "string" },
@@ -47,7 +36,7 @@ export async function cmdBrainReject(argv: string[]): Promise<number> {
 
   // The id in any form the lifecycle verbs take (`store:<id>`, a wikilink,
   // the page path).
-  const rawId = memoryIdOfStoreRef(String(flags["id"]), config);
+  const rawId = rules.memoryIdOfStoreRef(String(flags["id"]), config);
   const slug = rawId.startsWith("pref-") ? rawId.slice("pref-".length) : rawId;
   const path = preferencePath(vault, slug);
   // The page on an unswitched machine, the store's fold once switched; a
@@ -58,14 +47,14 @@ export async function cmdBrainReject(argv: string[]): Promise<number> {
     process.stderr.write(`preference not found: pref-${slug}; expected ${where}\n`);
     return 2;
   };
-  if (preferencePresence(vault, slug) !== "active") return notFound();
+  if (rules.preferencePresence(vault, slug) !== "active") return notFound();
   let pref;
   try {
-    const loaded = loadPreference(vault, slug);
+    const loaded = rules.loadPreference(vault, slug);
     // Retired between the two reads: not found, never a parse of a page a
     // store-only machine does not have.
     if (loaded === null && storeOnly) return notFound();
-    pref = loaded ?? parsePreference(path);
+    pref = loaded ?? rules.parsePreference(path);
   } catch (exc) {
     return fail(`failed to parse preference: ${(exc as Error).message ?? exc}`);
   }
@@ -81,7 +70,7 @@ export async function cmdBrainReject(argv: string[]): Promise<number> {
   const reasonText = String(flags["reason"]).trim();
 
   try {
-    moveToRetired(vault, path, "user-rejected", {
+    rules.moveToRetired(vault, path, "user-rejected", {
       now,
       retired_by: retiredBy,
       user_rejected_reason: reasonText,
@@ -106,7 +95,12 @@ export async function cmdBrainReject(argv: string[]): Promise<number> {
     process.stderr.write(`warning: append reject log failed: ${(err as Error).message}\n`);
   }
 
-  regenerateActiveQuiet(vault, { configPath: defaultConfigPath(), now, legacyOnly: true });
+  rules.regenerateActiveQuiet(vault, {
+    configPath: defaultConfigPath(),
+    now,
+    legacyOnly: true,
+    policy: await openRulePolicy(),
+  });
 
   // Near-duplicate defense: list (never retire) the active preferences that
   // resemble the one just rejected. The operator's own shell reads the whole
@@ -115,8 +109,8 @@ export async function cmdBrainReject(argv: string[]): Promise<number> {
   let siblings: ReadonlyArray<RetireSibling> = [];
   if (resolveNearDuplicateRetireSiblingsEnabled(config)) {
     try {
-      siblings = planRetireSiblings(
-        retireSiblingPool(scanBrain(vault).preferences.map((p) => p.pref)),
+      siblings = rules.planRetireSiblings(
+        rules.retireSiblingPool(scanBrain(vault).preferences.map((p) => p.pref)),
         [
           {
             id: `pref-${slug}`,

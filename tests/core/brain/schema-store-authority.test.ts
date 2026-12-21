@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * entry for an apply and for every entry a whole-list settings write
  * would change, in the normalised form the pack parser reads.
  */
+import { refuseDocumentDenyWithTestPolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import {
@@ -26,7 +27,7 @@ import { writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts"
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
-  refuseDocumentDeny,
+  refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
   resolveAgentName: () => resolveAgentName(),
   platformDirsEnv: () => processDirsEnv(),
   writeSharedSettingEntries,

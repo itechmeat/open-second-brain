@@ -10,6 +10,7 @@
  * report, never mutating and never throwing.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -69,6 +70,7 @@ function plantedWarning(v: string) {
   return runDoctor(
     v,
     {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -83,6 +85,7 @@ function plantedWarning(v: string) {
 /** A DoctorCheckContext over `v`, with an optional readability predicate. */
 function checkContext(v: string, readable?: (rel: string) => boolean): DoctorCheckContext {
   return {
+    policy: testRulePolicy,
     protectToOwner: restrictToOwner,
     readIndexStamp: attestationIndexStamp,
     platformDirsEnv: processDirsEnv(),
@@ -448,6 +451,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       },
       SNAPSHOT_GATE,
       {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,

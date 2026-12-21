@@ -80,9 +80,10 @@ function recompileMembers(
   vault: string,
   configPath: string,
   page: string | undefined,
+  policy: import("../../brain/policy/index.ts").RulePolicyPort,
 ): ActionMembers {
   if (page === undefined) return NONE;
-  const entries = planRecompile(vault, { configPath }).entries.filter(
+  const entries = planRecompile(vault, { configPath, policy }).entries.filter(
     (entry) => entry.page === page,
   );
   return { pages: [page, ...entries.map((entry) => entry.page)], preferences: [] };
@@ -138,6 +139,7 @@ function findingMembers(
   finding: HygieneFinding,
   now: Date,
   configPath: string,
+  policy: import("../../brain/policy/index.ts").RulePolicyPort,
 ): ActionMembers {
   switch (finding.proposed_action) {
     case "merge":
@@ -148,7 +150,7 @@ function findingMembers(
     case "supersede":
       return supersedeMembers(vault, finding);
     case "recompile":
-      return recompileMembers(vault, configPath, finding.targets[0]);
+      return recompileMembers(vault, configPath, finding.targets[0], policy);
     case "archive":
     case "forget":
       return { pages: finding.targets.slice(0, 1), preferences: [] };
@@ -188,8 +190,13 @@ export function assertHygieneActionAtReach(
   finding: HygieneFinding,
   now: Date,
   configPath: string,
+  policy: import("../../brain/policy/index.ts").RulePolicyPort,
 ): void {
-  assertMembersAtReach(vault, () => findingMembers(vault, finding, now, configPath), configPath);
+  assertMembersAtReach(
+    vault,
+    () => findingMembers(vault, finding, now, configPath, policy),
+    configPath,
+  );
 }
 
 /**
@@ -201,6 +208,11 @@ export function assertRecompileEntryAtReach(
   vault: string,
   entry: RecompileEntry,
   configPath: string,
+  policy: import("../../brain/policy/index.ts").RulePolicyPort,
 ): void {
-  assertMembersAtReach(vault, () => recompileMembers(vault, configPath, entry.page), configPath);
+  assertMembersAtReach(
+    vault,
+    () => recompileMembers(vault, configPath, entry.page, policy),
+    configPath,
+  );
 }

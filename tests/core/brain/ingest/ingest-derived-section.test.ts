@@ -7,6 +7,7 @@
  * `visibility` on a summary page survives a re-ingest.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
@@ -120,6 +121,7 @@ function frontmatterLines(text: string): string[] {
 function reingestWith(pageValue: string | undefined, sourceValue: string): string[] {
   seed(vault, "Clips/parts.csv", PARTS_CSV);
   const res = ingestSource(vault, input("Clips/parts.csv"), SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     agent: "claude",
     now: NOW,
@@ -134,6 +136,7 @@ function reingestWith(pageValue: string | undefined, sourceValue: string): strin
   }
   seed(vault, "Clips/parts.csv", `---\nvisibility: ${sourceValue}\n---\n${PARTS_CSV}`);
   ingestSource(vault, input("Clips/parts.csv"), SNAPSHOT_GATE, {
+    policy: testRulePolicy,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     agent: "claude",
     now: LATER,
@@ -146,6 +149,7 @@ describe("an HTML source in the vault", () => {
   test("gets its format, its content hash and the Parts section last", () => {
     seed(vault, "Clips/page.html", PAGE_HTML);
     const res = ingestSource(vault, input("Clips/page.html"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -169,6 +173,7 @@ describe("an HTML source in the vault", () => {
     const bytes = new Uint8Array([0x3c, 0x68, 0x31, 0x3e, 0xff, 0xfe]);
     seed(vault, "Clips/broken.html", bytes);
     const res = ingestSource(vault, input("Clips/broken.html"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -183,6 +188,7 @@ describe("an HTML source in the vault", () => {
   test("an HTML file the caller cannot read answers source-not-local", () => {
     seed(vault, "Clips/page.html", PAGE_HTML);
     const res = ingestSource(vault, input("Clips/page.html"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -201,6 +207,7 @@ describe("a CSV source in the vault", () => {
   test("gets its format, its hash, the five table keys in order and the Table section last", () => {
     seed(vault, "Clips/parts.csv", PARTS_CSV);
     const res = ingestSource(vault, input("Clips/parts.csv"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -239,12 +246,14 @@ describe("a CSV source in the vault", () => {
     // The second ingest reaches the stable state (its entity now pre-exists
     // and is listed as a connection); a third with the same bytes is inert.
     ingestSource(vault, input("Clips/parts.csv"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     });
     const first = ingestSource(vault, input("Clips/parts.csv"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -255,6 +264,7 @@ describe("a CSV source in the vault", () => {
     const past = new Date("2020-01-01T00:00:00Z");
     utimesSync(abs, past, past);
     ingestSource(vault, input("Clips/parts.csv"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -266,6 +276,7 @@ describe("a CSV source in the vault", () => {
 
     seed(vault, "Clips/parts.csv", `${PARTS_CSV}washer,9\n`);
     const changed = ingestSource(vault, input("Clips/parts.csv"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
@@ -289,6 +300,7 @@ describe("a CSV source that is not local answers like an absent one", () => {
 
   test("a URL", () => {
     const res = ingestSource(vault, input("https://example.com/export/parts.csv"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -300,6 +312,7 @@ describe("a CSV source that is not local answers like an absent one", () => {
 
   test("an absent file", () => {
     const res = ingestSource(vault, input("Clips/parts.csv"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -315,6 +328,7 @@ describe("a CSV source that is not local answers like an absent one", () => {
       mkdirSync(join(vault, "Clips"), { recursive: true });
       expect(spawnSync("mkfifo", [join(vault, "Clips/parts.csv")]).status).toBe(0);
       const res = ingestSource(vault, input("Clips/parts.csv"), SNAPSHOT_GATE, {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
@@ -328,6 +342,7 @@ describe("a CSV source that is not local answers like an absent one", () => {
   test("a hidden file answers exactly as an absent one: same result, same page", () => {
     seed(vault, "Clips/parts.csv", PARTS_CSV);
     const hidden = ingestSource(vault, input("Clips/parts.csv"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -336,6 +351,7 @@ describe("a CSV source that is not local answers like an absent one", () => {
     });
     const other = makeVault();
     const absent = ingestSource(other, input("Clips/parts.csv"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -353,6 +369,7 @@ describe("a text source", () => {
   test("is written byte-identically to before, with no parts or table on the result", () => {
     seed(vault, "Notes/a.md", "# A\n\nBody.\n");
     const res = ingestSource(vault, input("Notes/a.md"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -396,6 +413,7 @@ describe("visibility on a summary page", () => {
   test("an operator-set visibility survives a re-ingest", () => {
     seed(vault, "Notes/a.md", "# A\n");
     const res = ingestSource(vault, input("Notes/a.md"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -406,6 +424,7 @@ describe("visibility on a summary page", () => {
     writeFileSync(abs, text.replace("\n---\n", "\nvisibility: private\n---\n"));
 
     ingestSource(vault, input("Notes/a.md"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
@@ -419,6 +438,7 @@ describe("visibility on a summary page", () => {
   test("a summary page carrying a derived section is at most as visible as its source", () => {
     seed(vault, "Clips/parts.csv", `---\nvisibility: [private]\n---\n${PARTS_CSV}`);
     const res = ingestSource(vault, input("Clips/parts.csv"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -435,6 +455,7 @@ describe("visibility on a summary page", () => {
     // visibility - remotely served.
     seed(vault, "Clips/parts.csv", `---\naccess: private\n---\n${PARTS_CSV}`);
     const res = ingestSource(vault, input("Clips/parts.csv"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -452,6 +473,7 @@ describe("visibility on a summary page", () => {
   test("a source moved to another audience withholds the page rather than widening it", () => {
     seed(vault, "Clips/parts.csv", `---\nvisibility: team-a\n---\n${PARTS_CSV}`);
     const res = ingestSource(vault, input("Clips/parts.csv"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -462,6 +484,7 @@ describe("visibility on a summary page", () => {
 
     seed(vault, "Clips/parts.csv", `---\nvisibility: team-b\n---\n${PARTS_CSV}`);
     ingestSource(vault, input("Clips/parts.csv"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
@@ -491,12 +514,14 @@ describe("visibility on a summary page", () => {
   test("a page with no visibility gains none", () => {
     seed(vault, "Notes/a.md", "# A\n");
     const res = ingestSource(vault, input("Notes/a.md"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     });
     ingestSource(vault, input("Notes/a.md"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,

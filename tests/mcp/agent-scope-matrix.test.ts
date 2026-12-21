@@ -35,6 +35,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * unique to the other owner's artifacts.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -188,7 +189,11 @@ function makePref(
       ...(owner !== undefined ? { owner } : {}),
       ...overrides,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -312,7 +317,7 @@ for (const surface of GATED_CALLS) {
  */
 test("brain_context scopes what it returns without narrowing active.md", async () => {
   setGate(GATE_MODE.fail);
-  regenerateActive(vault, { configPath: defaultConfigPath() });
+  regenerateActive(vault, { policy: testRulePolicy, configPath: defaultConfigPath() });
   const activePath = brainActivePath(vault);
   const before = readFileSync(activePath, "utf8");
   expect(before).toContain("owned-by-a");
@@ -492,7 +497,7 @@ test("brain_agent_query excludes another owner's preference contributions", asyn
         date: "2026-05-01",
         slug,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
 
@@ -528,7 +533,7 @@ test("brain_agent_query's roster names only what the caller may see", async () =
       date: "2026-05-01",
       slug: "secret-pref",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   makePref("secret-pref", OWNER_A);
 
@@ -635,7 +640,7 @@ async function seedTwoOwnerFixture(): Promise<void> {
       slug: NEUTRAL_SIGNAL_SLUG,
       source: [`[[${SHARED_ID}]]`],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 
   // `applied_count: 0` is what the hygiene scan's usefulness detector

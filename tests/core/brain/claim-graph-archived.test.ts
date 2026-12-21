@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * reads the archive the way it reads `inbox/processed/`.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -48,7 +49,7 @@ test("a signal archived by the dream pass stays in the claim graph", () => {
       date: "2026-05-01",
       slug: "old-claim",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   expect(
     buildClaimGraph(vault, { storePages: claimGraphStorePages }).nodes.find((n) => n.id === id)

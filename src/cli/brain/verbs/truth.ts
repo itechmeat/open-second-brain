@@ -18,11 +18,22 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { SearchError } from "../../../core/search/types.ts";
 import { TRANSPORT_REACH } from "../../../core/graph/transport-reach.ts";
+import { gatedOwnerScopeView } from "../../../core/brain/owner-scope-view.ts";
+import { everyArtifactRefView } from "../../../core/brain/artifact-ref-view.ts";
+import { reachView } from "../../../core/brain/reach-view.ts";
 import { resolveAgentName, resolveDeviceId } from "../../../core/config.ts";
 import { listContextPackEvidence } from "../../../core/delivery/context-pack-evidence.ts";
 import { listContextPackOutcomes } from "../../../core/delivery/context-pack-outcome.ts";
 import { parseTimeBounds } from "../../../core/search/time-range.ts";
-import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
+import {
+  brainVerbContext,
+  fail,
+  ok,
+  okJson,
+  openRulePolicy,
+  parse,
+  resolveBrainAgent,
+} from "../helpers.ts";
 import { absoluteVaultRoot } from "../../../core/runtime/connection-context.ts";
 
 const OPS = [
@@ -304,10 +315,18 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
         // owner-scope gate still binds the server-resolved identity. The
         // body is the shared claimEventsReport, so this surface answers
         // byte-identically to the MCP operation at the same query.
-        const body = claimEventsReport(
+        const policy = await openRulePolicy();
+        const ownerView = gatedOwnerScopeView(
           vault,
           resolveAgentName(config),
-          TRANSPORT_REACH.local,
+          defaultConfigPath(),
+          policy,
+        );
+        const reach = TRANSPORT_REACH.local;
+        const body = claimEventsReport(
+          vault,
+          everyArtifactRefView(ownerView, reachView(vault, reach)),
+          reach,
           {
             entity: flags["entity"] as string | undefined,
             sinceMs,
@@ -315,7 +334,6 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
             limit,
           },
           { outcomes: listContextPackOutcomes, evidence: listContextPackEvidence },
-          defaultConfigPath(),
         );
         if (asJson) {
           okJson(body);

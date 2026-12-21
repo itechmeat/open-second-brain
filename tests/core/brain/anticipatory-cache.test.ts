@@ -9,6 +9,7 @@
  * or fall back to a live pack, always reporting `cache_state`.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -611,7 +612,14 @@ describe("hook integration", () => {
         cwd: "/work",
         prompt: "plain prompt with no markers",
       },
-      { ...host(), configPath: defaultConfigPath(), env: process.env, agent: "tester", now: T0 },
+      {
+        policy: testRulePolicy,
+        ...host(),
+        configPath: defaultConfigPath(),
+        env: process.env,
+        agent: "tester",
+        now: T0,
+      },
     );
     const read = readAnticipatoryContext(
       vault,
@@ -631,6 +639,7 @@ describe("hook integration", () => {
         prompt: "plain prompt",
       },
       {
+        policy: testRulePolicy,
         ...host(),
         configPath: defaultConfigPath(),
         env: process.env,

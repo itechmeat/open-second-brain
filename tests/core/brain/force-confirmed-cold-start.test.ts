@@ -30,6 +30,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     assert a rule was exercised against work that never happened.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -192,7 +193,11 @@ describe("zero outranks absent on both surfaces that rank on the number", () => 
         evidenced_by: [],
         confidence_value: 0,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       vault,
@@ -206,7 +211,11 @@ describe("zero outranks absent on both surfaces that rank on the number", () => 
         status: "confirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     expect(
       parsePreference(join(vault, "Brain", "preferences", "pref-value-absent.md")).confidence_value,
@@ -225,10 +234,7 @@ describe("zero outranks absent on both surfaces that rank on the number", () => 
     seedPair();
     const brief = buildMorningBrief(
       vault,
-      {
-        now: new Date("2026-02-01T00:00:00Z"),
-        topK: 5,
-      },
+      { policy: testRulePolicy, now: new Date("2026-02-01T00:00:00Z"), topK: 5 },
       defaultConfigPath(),
     );
     const ids = brief.preferences.map((p) => p.id);
@@ -253,7 +259,11 @@ describe("the detector names the exit", () => {
         evidenced_by: [],
         confidence_value: 0,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
   }
 

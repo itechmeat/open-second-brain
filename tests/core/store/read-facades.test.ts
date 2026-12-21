@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * unswitched machine reads; the store side is what the same machine reads
  * once switched (injected here so the fixture stays identical).
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, copyFileSync, mkdirSync, readdirSync } from "node:fs";
@@ -55,7 +56,11 @@ function writePref(slug: string, extra: Record<string, unknown> = {}): string {
       scope: "writing",
       ...extra,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   ).path;
 }
 
@@ -81,7 +86,7 @@ beforeEach(() => {
       scope: "coding",
       raw: "the user said so",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   writePinnedContext(env.vault, "first line");
   appendPinnedContext(env.vault, "second line");

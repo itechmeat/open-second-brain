@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * instead.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -49,7 +50,7 @@ function seedPositiveSignals(
         agent,
         principle: "limit X to 10",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
 }

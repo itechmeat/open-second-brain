@@ -10,6 +10,7 @@
  * the operator sees the lane was closed rather than quiet.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -82,6 +83,7 @@ describe("importSession - the ambient withheld count", () => {
     ]);
 
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "claude",
@@ -103,6 +105,7 @@ describe("importSession - the ambient withheld count", () => {
     ]);
 
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "claude",
@@ -122,6 +125,7 @@ describe("importSession - the ambient withheld count", () => {
     ]);
 
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "claude",
@@ -140,6 +144,7 @@ describe("importSession - the ambient withheld count", () => {
     ]);
 
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "claude",

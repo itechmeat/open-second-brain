@@ -15,6 +15,8 @@ import type { OwnerProtection } from "../secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 export interface RunDoctorOptions {
+  /** The policy operations the checks read from their caller. */
+  readonly policy: import("../policy/index.ts").RulePolicyPort;
   /**
    * Reserved for future per-check toggles. Today the doctor reports
    * every check it knows; CLI `--strict` only changes the exit code,

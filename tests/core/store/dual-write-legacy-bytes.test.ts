@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * Everything lives under one named temp parent, removed in teardown, with
  * its own HOME, state base and store root.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -85,7 +86,7 @@ function runWriters(vault: string): void {
       scope: "coding",
       raw: "the user said so",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   appendLogEvent(vault, {
     timestamp: "2026-11-06T10:01:00Z",
@@ -109,7 +110,11 @@ function runWriters(vault: string): void {
       evidenced_by: [],
       confidence: "high",
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   ).path;
   appendApplyEvidence(
     vault,

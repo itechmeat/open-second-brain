@@ -20,6 +20,7 @@
  * per-file surprise folds into that file's warning.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -94,7 +95,11 @@ function seedLesson(slug: string, principle: string = PRINCIPLE): string {
       last_evidence_at: "2026-05-10T00:00:00Z",
       confidence: "high",
     } as Parameters<typeof writePreference>[1],
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   const artifacts = ["[[a.ts]]", "[[b.ts]]"]; // distinct outcomes: corroboration 2
   for (const [i, stamp] of ["2026-05-09T00:00:00Z", "2026-05-10T00:00:00Z"].entries()) {
@@ -140,10 +145,7 @@ function approveAndWrite(prefId: string, principle: string = PRINCIPLE): void {
   const plan = planLessonsBlock(
     vault,
     "AGENTS.md",
-    {
-      configPath: defaultConfigPath(),
-      env: process.env,
-    },
+    { policy: testRulePolicy, configPath: defaultConfigPath(), env: process.env },
     defaultConfigPath(),
   );
   if (plan.body === null) throw new Error(`fixture: nothing qualified for ${prefId}`);
@@ -154,6 +156,7 @@ const NOW = new Date("2026-05-20T00:00:00Z");
 
 function fixtureContext(): DoctorCheckContext {
   return {
+    policy: testRulePolicy,
     protectToOwner: restrictToOwner,
     readIndexStamp: attestationIndexStamp,
     platformDirsEnv: processDirsEnv(),
@@ -273,8 +276,14 @@ describe("lessons-block doctor check", () => {
     const prefId = seedLesson("doctor-config-path");
     approveAndWrite(prefId);
     delete process.env[SCOPE_ENV];
-    const selected = lessonsBlockStates(vault, { env: process.env, now: NOW, configPath });
+    const selected = lessonsBlockStates(vault, {
+      policy: testRulePolicy,
+      env: process.env,
+      now: NOW,
+      configPath,
+    });
     const discovery = lessonsBlockStates(vault, {
+      policy: testRulePolicy,
       env: process.env,
       now: NOW,
       configPath: defaultConfigPath(),
@@ -296,6 +305,7 @@ describe("lessons-block doctor check", () => {
     expect(existsSync(join(vault, "CLAUDE.md"))).toBe(false);
 
     const states = lessonsBlockStates(vault, {
+      policy: testRulePolicy,
       env: process.env,
       now: NOW,
       configPath: defaultConfigPath(),
@@ -308,6 +318,7 @@ describe("lessons-block doctor check", () => {
     const prefPath = join(vault, "Brain", "preferences", `${prefId}.md`);
     writeFileSync(prefPath, readFileSync(prefPath, "utf8").replace(PRINCIPLE, `${PRINCIPLE} v3`));
     const stale = lessonsBlockStates(vault, {
+      policy: testRulePolicy,
       env: process.env,
       now: NOW,
       configPath: defaultConfigPath(),
@@ -337,7 +348,12 @@ describe("lessons-block doctor check", () => {
     expect(out.issues).toEqual([]);
     expect(out.uncertain).toEqual([]);
     expect(
-      lessonsBlockStates(vault, { env: process.env, now: NOW, configPath: defaultConfigPath() }),
+      lessonsBlockStates(vault, {
+        policy: testRulePolicy,
+        env: process.env,
+        now: NOW,
+        configPath: defaultConfigPath(),
+      }),
     ).toEqual([]);
     // Nothing outside the vault was touched: the escape target resolves
     // above tmp, where no AGENTS.md-like surface exists to grade.
@@ -350,10 +366,7 @@ describe("lessons-block doctor check", () => {
     const plan = planLessonsBlock(
       vault,
       "AGENTS.md",
-      {
-        configPath: defaultConfigPath(),
-        env: process.env,
-      },
+      { policy: testRulePolicy, configPath: defaultConfigPath(), env: process.env },
       defaultConfigPath(),
     );
     expect(plan.droppedIds).toEqual([]);

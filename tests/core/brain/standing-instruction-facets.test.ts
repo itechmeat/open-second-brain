@@ -19,6 +19,7 @@
  * stand-in.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -80,7 +81,11 @@ function writeConfirmed(slug: string, scope: string, evidenced_by: string[], own
       scope,
       ...(owner !== undefined ? { owner } : {}),
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -108,6 +113,7 @@ function writeStandingFlow(scopes: string[]): void {
  */
 async function importFixtureSignal(): Promise<{ id: string; session_ref: string }> {
   const res = await importSession(vault, CLAUDE, {
+    policy: testRulePolicy,
     configPath: defaultConfigPath(),
     env: process.env,
     agent: "test",
@@ -144,7 +150,7 @@ function writeLifecycleSignal(): string {
       session_ref: "session:00000000-0000-0000-0000-000000000003#UserPromptSubmit",
       source: ["[[session:00000000-0000-0000-0000-000000000003#UserPromptSubmit]]"],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   ).id;
 }
 
@@ -164,7 +170,7 @@ function writeBareSignal(): string {
       session_ref: "session:conv-02",
       source: ["[[session:conv-02]]"],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   ).id;
 }
 

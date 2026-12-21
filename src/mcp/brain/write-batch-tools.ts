@@ -1,4 +1,4 @@
-import { contextVault } from "../tool-contract.ts";
+import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Brain general atomic batch write surface: `brain_write_batch`.
@@ -265,6 +265,7 @@ async function toolBrainWriteBatch(
   // covering the owner gate and the deny-only document consult on the
   // update and append ops.
   const baseOpts = {
+    policy: await openRulePolicy(),
     platformDirsEnv: processDirsEnv(),
     warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
     readable: readableAtContextReach(ctx),

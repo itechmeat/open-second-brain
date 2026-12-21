@@ -20,6 +20,7 @@ import { join, resolve } from "node:path";
 
 import { QUINT_CLI } from "../../../scripts/verify-models.ts";
 import { checkerEnv } from "../../../scripts/verification/runner.ts";
+import { compareCodeUnits } from "../../../src/core/store/compare.ts";
 import { runWithin } from "../pulse/spawn.ts";
 
 export const TRACE_VERSION = 1;
@@ -143,7 +144,10 @@ export function writeTraces(dir: string, traces: ReadonlyArray<Trace>): void {
 export function readTraces(dir: string): Map<string, Trace> {
   if (!existsSync(dir)) throw new TraceError(`no trace directory ${dir}`);
   const kept = new Map<string, Trace>();
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+  // Name order keeps the trace a fault breaks first the same on every filesystem.
+  for (const entry of readdirSync(dir, { withFileTypes: true }).toSorted((a, b) =>
+    compareCodeUnits(a.name, b.name),
+  )) {
     if (!entry.isFile() || !entry.name.endsWith(TRACE_EXTENSION)) {
       throw new TraceError(`${entry.name} is not a trace file`);
     }

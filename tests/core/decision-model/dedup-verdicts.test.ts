@@ -7,6 +7,7 @@ import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
  * loopback fake server.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -333,6 +334,7 @@ describe("entity alias candidates in the doctor output", () => {
       const warnings = runDoctor(
         vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -391,6 +393,7 @@ describe("entity alias candidates in the doctor output", () => {
       const warnings = runDoctor(
         vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,

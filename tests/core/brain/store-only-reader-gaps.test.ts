@@ -4,6 +4,7 @@
  * timeline's retire events, merge chains, the citing pages of a source
  * archive and the counts of status.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
@@ -56,6 +57,7 @@ describe("the vault delta on a switched machine", () => {
   test("a signal captured before the window and retired inside it counts as retired", () => {
     env = switchedEnv();
     const { id } = writeSignal(env.vault, signalInput("late-retire"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
     });
     Bun.sleepSync(5);

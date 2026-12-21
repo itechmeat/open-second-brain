@@ -1,0 +1,8 @@
+{"rule":"D1","file":"src/core/view/constants.ts","target":"src/core/rules/gates/view-names.ts"}
+{"rule":"D1","file":"src/core/view/dream-view-step.ts","target":"src/core/rules/rule-classify.ts"}
+{"rule":"D1","file":"src/core/view/dream-view-step.ts","target":"src/core/rules/rule-subject-summary.ts"}
+{"rule":"D1","file":"src/core/view/i18n.ts","target":"src/core/rules/rule-subject.ts"}
+{"rule":"D1","file":"src/core/view/page-path.ts","target":"src/core/rules/gates/view-paths.ts"}
+{"rule":"D1","file":"src/core/view/render.ts","target":"src/core/rules/rule-subject.ts"}
+{"rule":"D1","file":"src/core/view/rule-pages.ts","target":"src/core/rules/rule-subject.ts"}
+{"rule":"D1","file":"src/core/view/vault-guard.ts","target":"src/core/rules/gates/view-guard.ts"}

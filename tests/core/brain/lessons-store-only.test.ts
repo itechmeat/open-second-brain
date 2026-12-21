@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * and a restricted reader's render leaves out what it cannot see. The
  * unswitched cases live in `lessons-promotion.test.ts`.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -78,7 +79,11 @@ describe("lessons with no vault", () => {
           evidenced_by: ["[[sig-x]]"],
           confidence_value: 0.9,
         },
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
       for (const artifact of ["[[a]]", "[[b]]"]) {
         appendApplyEvidence(
@@ -93,7 +98,7 @@ describe("lessons with no vault", () => {
         );
       }
     }
-    const path = lessonsDigestPathForRead(null, defaultConfigPath());
+    const path = lessonsDigestPathForRead(null, defaultConfigPath(), { policy: testRulePolicy });
     expect(path.startsWith(env.parent)).toBe(true);
     expect(path.startsWith(env.vault)).toBe(false);
     const shared = readFileSync(path, "utf8");
@@ -101,9 +106,7 @@ describe("lessons with no vault", () => {
     expect(shared).toContain("pref-hidden");
     const narrowed = renderLessonsForReader(
       null,
-      {
-        readable: (rel) => !rel.includes("pref-hidden"),
-      },
+      { policy: testRulePolicy, readable: (rel) => !rel.includes("pref-hidden") },
       defaultConfigPath(),
     );
     expect(narrowed.document).toContain("pref-seen");
@@ -125,7 +128,11 @@ describe("lessons with no vault", () => {
         evidenced_by: ["[[sig-x]]"],
         confidence_value: 0.9,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     withOperationPrivacy(true, () => {
       for (const artifact of ["[[a]]", "[[b]]"]) {
@@ -141,9 +148,15 @@ describe("lessons with no vault", () => {
         );
       }
     });
-    expect(renderLessonsForReader(null, {}, defaultConfigPath()).document).toContain("pref-quiet");
     expect(
-      renderLessonsForReader(null, { withholdsPrivate: true }, defaultConfigPath()).document,
+      renderLessonsForReader(null, { policy: testRulePolicy }, defaultConfigPath()).document,
+    ).toContain("pref-quiet");
+    expect(
+      renderLessonsForReader(
+        null,
+        { policy: testRulePolicy, withholdsPrivate: true },
+        defaultConfigPath(),
+      ).document,
     ).not.toContain("pref-quiet");
   });
 });

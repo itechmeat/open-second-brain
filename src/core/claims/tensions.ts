@@ -203,6 +203,7 @@ export interface TensionNoteWalk {
     vault: string,
     configPath: string,
     platformDirsEnv: PlatformDirsEnv,
+    policy: import("../brain/policy/index.ts").RulePolicyPort,
     paths?: ReadonlyArray<string>,
   ) => ReadonlyArray<string>;
   /**
@@ -604,6 +605,8 @@ export function detectTensions(
 }
 
 export interface DetectTensionsInVaultOptions {
+  /** The policy operations the note walk reads from its caller. */
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
   /** Platform directories of the host, for the note roots read. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The walk over the note roots (required; see {@link TensionNoteWalk}). */
@@ -669,7 +672,13 @@ export function detectTensionsInVault(
     throw new TypeError("detectTensionsInVault: the note walk and the agent resolver are required");
   }
   requirePlatformDirsEnv(opts.platformDirsEnv, "detectTensionsInVault");
-  const roots = opts.noteWalk.roots(vault, opts.configPath, opts.platformDirsEnv, opts.paths);
+  const roots = opts.noteWalk.roots(
+    vault,
+    opts.configPath,
+    opts.platformDirsEnv,
+    opts.policy,
+    opts.paths,
+  );
   if (roots.length === 0) return { records: [], created: 0, updated: 0, scannedFiles: 0 };
 
   const cap = opts.maxFileSizeBytes ?? NOTE_SCAN_MAX_BYTES;

@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * the bundle.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
@@ -59,7 +60,7 @@ function seedSignal(topic: string, slug: string): void {
       slug,
       scope: "writing",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 
@@ -69,11 +70,13 @@ describe("validateDreamBundle", () => {
     seedSignal("lifecycle", "lifecycle-2");
     seedSignal("lifecycle", "lifecycle-3");
     const { runId } = stageDream(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: STAGED_AT,
       configPath: defaultConfigPath(),
     });
     const verdict = validateDreamBundle(vault, runId, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: LATER,
       configPath: defaultConfigPath(),
@@ -87,6 +90,7 @@ describe("validateDreamBundle", () => {
     seedSignal("lifecycle", "lifecycle-2");
     seedSignal("lifecycle", "lifecycle-3");
     const { runId } = stageDream(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: STAGED_AT,
       configPath: defaultConfigPath(),
@@ -95,6 +99,7 @@ describe("validateDreamBundle", () => {
     seedSignal("newcomer", "newcomer-2");
     seedSignal("newcomer", "newcomer-3");
     const verdict = validateDreamBundle(vault, runId, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: LATER,
       configPath: defaultConfigPath(),
@@ -106,6 +111,7 @@ describe("validateDreamBundle", () => {
 
   test("an unknown run id reports a missing bundle", () => {
     const verdict = validateDreamBundle(vault, "stage-nope", {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: LATER,
       configPath: defaultConfigPath(),
@@ -121,6 +127,7 @@ describe("applyDreamBundle", () => {
     seedSignal("apply-topic", "apply-2");
     seedSignal("apply-topic", "apply-3");
     const { runId, plan } = stageDream(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: STAGED_AT,
       configPath: defaultConfigPath(),
@@ -128,6 +135,7 @@ describe("applyDreamBundle", () => {
     expect(plan.new_unconfirmed).toEqual(["pref-apply-topic"]);
 
     const outcome = applyDreamBundle(vault, runId, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: LATER,
       configPath: defaultConfigPath(),
@@ -153,6 +161,7 @@ describe("applyDreamBundle", () => {
     seedSignal("abort-topic", "abort-2");
     seedSignal("abort-topic", "abort-3");
     const { runId } = stageDream(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: STAGED_AT,
       configPath: defaultConfigPath(),
@@ -162,6 +171,7 @@ describe("applyDreamBundle", () => {
     seedSignal("drift-topic", "drift-3");
 
     const outcome = applyDreamBundle(vault, runId, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: LATER,
       configPath: defaultConfigPath(),
@@ -182,6 +192,7 @@ describe("discardDreamBundle", () => {
     seedSignal("discard-topic", "discard-2");
     seedSignal("discard-topic", "discard-3");
     const { runId } = stageDream(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: STAGED_AT,
       configPath: defaultConfigPath(),

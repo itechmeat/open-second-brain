@@ -29,6 +29,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  *      into a NaN that reports a phantom fold-set change.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -88,7 +89,11 @@ beforeEach(() => {
         last_evidence_at: "2026-05-30T00:00:00Z",
         confidence_value: loud ? 0.8 : 0,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
   }
   for (const day of ["2026-05-27", "2026-05-28", "2026-05-29", "2026-05-30"]) {

@@ -97,11 +97,13 @@ export function stagePendingSignal(
   vault: string,
   input: WriteSignalInput,
   platformDirsEnv: PlatformDirsEnv,
+  policy: import("../rules/write-disposition.ts").WriteDispositionPolicy,
 ): StageResult {
   const res = writeSignal(vault, input, {
     targetDir: brainDirsForWrite(vault).pending,
     platformDirsEnv,
     warn: undefined,
+    policy,
   });
   return { id: res.id, path: res.path };
 }

@@ -29,9 +29,9 @@ import type {
   MaintenanceCollectSignal,
   OperatorSummaryMaintenance,
 } from "./maintenance-action.ts";
-import type { DoctorIssueNaming } from "../../brain/policy/signals/naming.ts";
+import type { DoctorIssueNaming } from "../../brain/policy/index.ts";
 import { brainDirs } from "../../brain/paths.ts";
-import { BRAIN_GUARDRAIL_DEFAULTS } from "../../brain/policy/config-exports.ts";
+import { BRAIN_GUARDRAIL_DEFAULTS } from "../../paths/index.ts";
 import type {
   DoctorIssue,
   DreamWarning,

@@ -4,6 +4,7 @@
  * user data in one is silently lost. The fixture holds every kind a real
  * two-machine vault synced by Syncthing held (`fixtures/sync-leftovers.ts`).
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
@@ -254,6 +255,7 @@ describe("the migration", () => {
     bench = plantedBench();
     expect(runMigration(bench.vault, FAST).ok).toBe(true);
     const ctx: DoctorCheckContext = {
+      policy: testRulePolicy,
       readIndexStamp: attestationIndexStamp,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -442,6 +444,7 @@ describe("the migration", () => {
     const result = runMigration(bench.vault, FAST);
     expect(result.ok).toBe(true);
     const ctx: DoctorCheckContext = {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -633,7 +636,7 @@ describe("after the switch", () => {
           date: "2026-11-03",
           slug: "orphan-copy",
         },
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       ).path;
     } finally {
       if (prior === undefined) delete process.env[STORE_DUAL_WRITE_ENV];

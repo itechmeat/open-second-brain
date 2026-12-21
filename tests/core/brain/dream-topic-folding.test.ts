@@ -32,6 +32,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     phase that keys on a preference id rather than on a topic.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -144,7 +145,7 @@ function seed(vault: string, sig: SeedSignal): void {
       date: SIGNAL_DAY,
       slug: sig.slug,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 
@@ -165,7 +166,11 @@ function seedPreference(vault: string, slug: string, topic: string): void {
       last_evidence_at: "2026-06-01T00:00:00Z",
       confidence: "medium",
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 

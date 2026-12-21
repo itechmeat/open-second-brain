@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * guarded anchors or overlapping anchors merge exactly as today.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -278,10 +279,12 @@ describe("mergePreferences integration", () => {
       platformDirsEnv: processDirsEnv(),
     });
     writePreference(vault, pref("alice-deploy", "Alice Mason approves every deploy"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     writePreference(vault, pref("bob-deploy", "Bob Hale approves every deploy"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -289,6 +292,7 @@ describe("mergePreferences integration", () => {
     let thrown: unknown;
     try {
       mergePreferences(vault, "pref-alice-deploy", "pref-bob-deploy", {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: NOW,
         configPath: defaultConfigPath(),
@@ -300,6 +304,7 @@ describe("mergePreferences integration", () => {
     expect((thrown as BrainMergeError).code).toBe("entity-guard");
 
     const plan = mergePreferences(vault, "pref-alice-deploy", "pref-bob-deploy", {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       bypassEntityGuard: true,
@@ -318,14 +323,17 @@ describe("mergePreferences integration", () => {
       platformDirsEnv: processDirsEnv(),
     });
     writePreference(vault, pref("a-one", "Alice Mason approves every deploy"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     writePreference(vault, pref("a-two", "Alice Mason signs off on deploys"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     const plan = mergePreferences(vault, "pref-a-one", "pref-a-two", {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       dryRun: true,

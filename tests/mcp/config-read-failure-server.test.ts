@@ -93,11 +93,25 @@ function withUnreadableConfig<T>(fn: () => T): T {
   }
 }
 
+/**
+ * Run the asynchronous `fn` with the config file unopenable until it
+ * settles: a handler that loads its module at the point of use reads the
+ * config after its first await, so the file stays unreadable until then.
+ */
+async function withUnreadableConfigAsync<T>(fn: () => Promise<T>): Promise<T> {
+  chmodSync(configPath, 0o000);
+  try {
+    return await fn();
+  } finally {
+    chmodSync(configPath, 0o600);
+  }
+}
+
 async function callThroughServer(
   name: string,
   args: Record<string, unknown> = {},
 ): Promise<CallOutcome> {
-  return await withUnreadableConfig(async () => {
+  return await withUnreadableConfigAsync(async () => {
     // Local reach: the operator's own transport, where the error names the
     // config path verbatim so the remediation can be pasted. A remote caller
     // gets it with the host roots redacted (see error-redaction.ts).

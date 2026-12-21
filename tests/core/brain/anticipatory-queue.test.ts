@@ -14,6 +14,7 @@
  * have left it. The worker lock is the product's process lock, judged by
  * its holder's process, never by age alone.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
@@ -816,6 +817,7 @@ describe("captureSessionLifecycleEvent with deferAnticipatoryRefresh", () => {
       vault,
       { ...prompt, cwd: vault },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -839,6 +841,7 @@ describe("captureSessionLifecycleEvent with deferAnticipatoryRefresh", () => {
       vault,
       { ...prompt, cwd: vault },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),

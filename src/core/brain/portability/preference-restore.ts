@@ -79,7 +79,7 @@ import {
   noRevisionRewind,
   writePreferenceTxn,
 } from "../../rules/preference-txn.ts";
-import type { WritePreferenceInput } from "../../rules/preference.ts";
+import type { PreferencePolicy, WritePreferenceInput } from "../../rules/preference.ts";
 import { loadBrainConfig } from "../policy/config-exports.ts";
 import { DEFAULT_BRAIN_CONFIG } from "../policy/defaults.ts";
 import { isoSecond } from "../time.ts";
@@ -277,6 +277,8 @@ export interface PreferenceRestoreResult {
 }
 
 export interface RestorePreferencesOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: PreferencePolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, for preference writes. */
@@ -645,6 +647,7 @@ export function restorePreferences(
         [noRevisionRewind(effective.revision ?? 0)],
         {
           overwrite: true,
+          policy: opts.policy,
           platformDirsEnv: opts.platformDirsEnv,
           configPath: opts.configPath,
           warn: opts.warn,

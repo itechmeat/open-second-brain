@@ -7,6 +7,7 @@
  * extracts facts from user turns only.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
@@ -69,6 +70,7 @@ describe("session-level boundary at import", () => {
     setSessionsPolicy(["sessions:", "  ignore_patterns:", '    - "*cron-export*"']);
     const path = writeClaudeSession("cron-export-1.jsonl", ["ping ada@example.com"]);
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -87,6 +89,7 @@ describe("session-level boundary at import", () => {
     setSessionsPolicy(["sessions:", "  stateless_patterns:", '    - "*probe*"']);
     const path = writeClaudeSession("probe-2.jsonl", ["ping ada@example.com"]);
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -109,6 +112,7 @@ describe("message-level boundary at import", () => {
       "the project site is https://techmeat.dev",
     ]);
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -130,6 +134,7 @@ describe("fact extraction at import", () => {
   test("user-turn facts import with dedup across re-imports", async () => {
     const path = writeClaudeSession("facts.jsonl", ["contact s@example.dev"]);
     const first = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -139,6 +144,7 @@ describe("fact extraction at import", () => {
     });
     expect(first.facts_extracted).toBe(1);
     const second = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",
@@ -153,6 +159,7 @@ describe("fact extraction at import", () => {
   test("unconfigured vault imports exactly as before plus facts", async () => {
     const path = writeClaudeSession("plain.jsonl", ["just a question about the codebase"]);
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",

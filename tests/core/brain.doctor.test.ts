@@ -11,6 +11,7 @@
  * inputs match what the real Brain operations produce.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -70,6 +71,7 @@ describe("clean vault", () => {
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -96,6 +98,7 @@ describe("clean vault", () => {
       const res = runDoctor(
         fresh,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -147,6 +150,7 @@ describe("status-vs-folder mismatch", () => {
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -174,11 +178,16 @@ describe("broken wikilinks", () => {
         status: "unconfirmed",
         evidenced_by: ["[[sig-never-existed]]"],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -209,7 +218,7 @@ describe("broken wikilinks", () => {
         date: "2026-05-13",
         slug: "alpha",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     writePreference(
       tmp,
@@ -222,11 +231,16 @@ describe("broken wikilinks", () => {
         status: "unconfirmed",
         evidenced_by: ["[[sig-2026-05-13-alpha]]"],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -255,7 +269,11 @@ describe("duplicate id", () => {
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const dirs = brainDirs(tmp);
     const dupPath = join(dirs.preferences, "pref-dup-name.md");
@@ -286,6 +304,7 @@ describe("duplicate id", () => {
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -329,6 +348,7 @@ describe("invalid ISO", () => {
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -370,6 +390,7 @@ describe("malformed log header", () => {
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -411,6 +432,7 @@ describe("schema_version", () => {
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -455,6 +477,7 @@ describe("required fields per kind", () => {
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -524,6 +547,7 @@ describe("retired entries", () => {
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -545,6 +569,7 @@ describe("missing config", () => {
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -574,7 +599,11 @@ describe("duplicate-preferences lint", () => {
         applied_count: 3,
         scope: "writing",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       tmp,
@@ -590,11 +619,16 @@ describe("duplicate-preferences lint", () => {
         applied_count: 3,
         scope: "writing",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -624,7 +658,11 @@ describe("duplicate-preferences lint", () => {
         evidenced_by: [],
         applied_count: 3,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       tmp,
@@ -639,11 +677,16 @@ describe("duplicate-preferences lint", () => {
         evidenced_by: [],
         applied_count: 3,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -673,12 +716,17 @@ describe("low-evidence-confirmed lint", () => {
         evidenced_by: [],
         applied_count: 1, // ≤ low_max_applied (2)
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const now = new Date("2026-05-15T00:00:00Z"); // 40 days past confirmed_at
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -708,12 +756,17 @@ describe("low-evidence-confirmed lint", () => {
         evidenced_by: [],
         applied_count: 1,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const now = new Date("2026-05-12T00:00:00Z"); // 2 days past confirmed
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -745,11 +798,16 @@ describe("pinned-without-recent-evidence lint", () => {
         last_evidence_at: null,
         pinned: true,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -781,12 +839,17 @@ describe("pinned-without-recent-evidence lint", () => {
         last_evidence_at: "2026-01-10T00:00:00Z",
         pinned: true,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const now = new Date("2026-05-15T00:00:00Z"); // 125 days past last evidence
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -816,12 +879,17 @@ describe("pinned-without-recent-evidence lint", () => {
         last_evidence_at: "2026-01-10T00:00:00Z",
         pinned: false,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const now = new Date("2026-05-15T00:00:00Z");
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -862,6 +930,7 @@ tags: [brain, brain/log]
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -906,6 +975,7 @@ tags: [brain, brain/log]
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -943,6 +1013,7 @@ tags: [brain, brain/log]
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -972,12 +1043,17 @@ describe("broken backlinks", () => {
         status: "unconfirmed",
         evidenced_by: ["[[sig-missing]]"],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -1006,7 +1082,7 @@ describe("broken backlinks", () => {
         date: "2026-05-01",
         slug: "present",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     writePreference(
       tmp,
@@ -1019,11 +1095,16 @@ describe("broken backlinks", () => {
         status: "unconfirmed",
         evidenced_by: ["[[sig-2026-05-01-present]]"],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -1052,11 +1133,16 @@ describe("broken backlinks", () => {
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -1084,6 +1170,7 @@ vault:
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -1119,6 +1206,7 @@ vault:
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -1136,6 +1224,7 @@ vault:
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -1164,6 +1253,7 @@ vault:
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -1200,6 +1290,7 @@ vault:
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -1229,6 +1320,7 @@ vault:
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -1257,6 +1349,7 @@ vault:
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -1281,6 +1374,7 @@ vault:
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -1327,6 +1421,7 @@ describe("corrupted principle frontmatter", () => {
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -1354,11 +1449,16 @@ describe("corrupted principle frontmatter", () => {
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -1395,6 +1495,7 @@ describe("doctor registry order: planted-structure-rows after privacy-marker-uns
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -1422,11 +1523,16 @@ describe("doctor registry order: planted-structure-rows after privacy-marker-uns
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const res = runDoctor(
       tmp,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,

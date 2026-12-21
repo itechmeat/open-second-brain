@@ -213,7 +213,11 @@ export const capturePatternCheck: DoctorCheck = {
   failSoft: true,
   run({ vault, configPath, platformDirsEnv }, { issues }) {
     // The machine-local additions come from the default config, as before.
-    for (const warning of buildCaptureBoundary(vault, { platformDirsEnv }, configPath).warnings) {
+    for (const warning of buildCaptureBoundary(
+      vault,
+      { platformDirsEnv, policy: { loadBrainConfigDetailedAt: loadBrainConfigDetailed } },
+      configPath,
+    ).warnings) {
       issues.push({
         severity: "warning",
         code: "invalid-capture-pattern",

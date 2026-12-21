@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
@@ -88,7 +89,11 @@ function seedSchemaVault(): void {
     basePref("research-pref", {
       schema_type: "research",
     }),
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   writeSignal(
     vault,
@@ -102,7 +107,7 @@ function seedSchemaVault(): void {
       slug: "external",
       schema_type: "external",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 

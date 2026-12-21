@@ -12,16 +12,6 @@
 import { resolveAgentName } from "../../core/config.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
 import {
-  CLASSIFY_BATCH_MAX,
-  ClassifyError,
-  classifyRules,
-  holdBackMisfiled,
-  listUnclassified,
-  unclassifiedIds,
-  type ClassifyItem,
-} from "../../core/rules/rule-classify.ts";
-import { readRuleSubjects } from "../../core/rules/rule-subject-store.ts";
-import {
   acceptBatch,
   closeBatch,
   BATCH_ANSWERS,
@@ -30,7 +20,8 @@ import {
 } from "../../core/repairs/batches.ts";
 import { deviceStateDirFor } from "../../core/store/store-paths.ts";
 import { ownerQuoteOfSession } from "./owner-quote.ts";
-import { writeRuleSummary } from "../../core/rules/rule-subject-summary.ts";
+import type { ClassifyItem } from "../../core/rules/index.ts";
+import { CLASSIFY_BATCH_MAX } from "../../core/rules/rule-classify.ts";
 import { PERSON_FACETS, RULE_ABOUT } from "../../core/rules/rule-subject.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
@@ -40,52 +31,54 @@ import { wrapToolErrors } from "./shared.ts";
 
 const TOOL = "brain_rules";
 
-function itemsOf(value: unknown): ClassifyItem[] {
-  if (!Array.isArray(value)) throw new ClassifyError("items must be an array of rules to classify");
-  return value.map((raw) => {
-    if (typeof raw !== "object" || raw === null) {
-      throw new ClassifyError("each item is an object with preference and about");
-    }
-    const item = raw as Record<string, unknown>;
-    return {
-      preference: typeof item["preference"] === "string" ? item["preference"].trim() : "",
-      about: item["about"] as ClassifyItem["about"],
-      ...(item["facet"] !== undefined ? { facet: item["facet"] as ClassifyItem["facet"] } : {}),
-      ...(item["project"] !== undefined ? { project: String(item["project"]) } : {}),
-    };
-  });
-}
-
-function answersOf(value: unknown): BatchAnswer[] {
-  if (!Array.isArray(value)) throw new ClassifyError("items must be an array of answers");
-  return value.map((raw) => {
-    if (typeof raw !== "object" || raw === null) {
-      throw new ClassifyError("each item is an object with preference and about");
-    }
-    const item = raw as Record<string, unknown>;
-    return {
-      preference: typeof item["preference"] === "string" ? item["preference"].trim() : "",
-      about: String(item["about"]) as BatchAnswer["about"],
-      ...(typeof item["facet"] === "string" ? { facet: item["facet"] } : {}),
-      ...(typeof item["project"] === "string" ? { project: item["project"] } : {}),
-    };
-  });
-}
-
 export async function toolBrainRules(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  return wrapToolErrors(TOOL, [ClassifyError], async () => {
+  const rules = await import("../../core/rules/index.ts");
+  function itemsOf(value: unknown): ClassifyItem[] {
+    if (!Array.isArray(value))
+      throw new rules.ClassifyError("items must be an array of rules to classify");
+    return value.map((raw) => {
+      if (typeof raw !== "object" || raw === null) {
+        throw new rules.ClassifyError("each item is an object with preference and about");
+      }
+      const item = raw as Record<string, unknown>;
+      return {
+        preference: typeof item["preference"] === "string" ? item["preference"].trim() : "",
+        about: item["about"] as ClassifyItem["about"],
+        ...(item["facet"] !== undefined ? { facet: item["facet"] as ClassifyItem["facet"] } : {}),
+        ...(item["project"] !== undefined ? { project: String(item["project"]) } : {}),
+      };
+    });
+  }
+
+  function answersOf(value: unknown): BatchAnswer[] {
+    if (!Array.isArray(value)) throw new rules.ClassifyError("items must be an array of answers");
+    return value.map((raw) => {
+      if (typeof raw !== "object" || raw === null) {
+        throw new rules.ClassifyError("each item is an object with preference and about");
+      }
+      const item = raw as Record<string, unknown>;
+      return {
+        preference: typeof item["preference"] === "string" ? item["preference"].trim() : "",
+        about: String(item["about"]) as BatchAnswer["about"],
+        ...(typeof item["facet"] === "string" ? { facet: item["facet"] } : {}),
+        ...(typeof item["project"] === "string" ? { project: item["project"] } : {}),
+      };
+    });
+  }
+
+  return wrapToolErrors(TOOL, [rules.ClassifyError], async () => {
     const action = coerceStr(args, "action", true)!;
     const configPath = ctx.configPath ?? undefined;
     switch (action) {
       case "unclassified": {
-        const read = readRuleSubjects(configPath);
+        const read = rules.readRuleSubjects(configPath);
         if (read === null) return { action, total: 0, rules: [], store: false };
         const limit = typeof args["limit"] === "number" ? args["limit"] : undefined;
         const after = coerceStr(args, "cursor", false) ?? undefined;
-        const page = listUnclassified(read, {
+        const page = rules.listUnclassified(read, {
           ...(limit !== undefined ? { limit } : {}),
           ...(after !== undefined ? { after } : {}),
         });
@@ -100,13 +93,13 @@ export async function toolBrainRules(
         };
       }
       case "batch": {
-        const read = readRuleSubjects(configPath);
+        const read = rules.readRuleSubjects(configPath);
         if (read === null) return { action, status: "none", store: false };
         const next = nextBatch(
           read,
           deviceStateDirFor(read.store.storeId),
           Date.now(),
-          unclassifiedIds(read),
+          rules.unclassifiedIds(read),
         );
         if (next.status === "breaker") {
           return { action, status: "held", until: new Date(next.until).toISOString() };
@@ -144,9 +137,9 @@ export async function toolBrainRules(
         };
         const batchId = coerceStr(args, "batch", false) ?? null;
         if (batchId !== null) {
-          const read = readRuleSubjects(configPath);
+          const read = rules.readRuleSubjects(configPath);
           if (read === null)
-            throw new ClassifyError("no brain store on this machine to classify in");
+            throw new rules.ClassifyError("no brain store on this machine to classify in");
           const verdict = acceptBatch(
             read,
             deviceStateDirFor(read.store.storeId),
@@ -157,7 +150,7 @@ export async function toolBrainRules(
           const outcomes =
             verdict.items.length === 0
               ? []
-              : classifyRules(verdict.items, {
+              : rules.classifyRules(verdict.items, {
                   agent,
                   ...who,
                   authority: "agent",
@@ -169,7 +162,7 @@ export async function toolBrainRules(
                 });
           // Closed only now: a classification that failed leaves the batch open.
           closeBatch(deviceStateDirFor(read.store.storeId), verdict, Date.now());
-          writeRuleSummary(new Date(), configPath);
+          rules.writeRuleSummary(new Date(), configPath);
           return {
             action,
             batch: batchId,
@@ -178,7 +171,7 @@ export async function toolBrainRules(
             outcomes,
           };
         }
-        const outcomes = classifyRules(itemsOf(args["items"]), {
+        const outcomes = rules.classifyRules(itemsOf(args["items"]), {
           agent,
           ...who,
           authority: "agent",
@@ -187,7 +180,7 @@ export async function toolBrainRules(
           vault: contextVault(ctx),
           ...(configPath !== undefined ? { configPath } : {}),
         });
-        writeRuleSummary(new Date(), configPath);
+        rules.writeRuleSummary(new Date(), configPath);
         return {
           action,
           classified: outcomes.filter((o) => o.status === "classified").length,
@@ -195,12 +188,12 @@ export async function toolBrainRules(
         };
       }
       case "check": {
-        const held = holdBackMisfiled({
+        const held = rules.holdBackMisfiled({
           now: new Date(),
           dryRun: args["dry_run"] === true,
           ...(configPath !== undefined ? { configPath } : {}),
         });
-        if (args["dry_run"] !== true) writeRuleSummary(new Date(), configPath);
+        if (args["dry_run"] !== true) rules.writeRuleSummary(new Date(), configPath);
         return { action, held_back: held.length, rules: held };
       }
       default:

@@ -42,6 +42,8 @@ import type { TemporalEvent, TimelineIndex } from "./types.ts";
 
 /** Options accepted by {@link buildTodayDashboard}. */
 export interface TodayDashboardOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../policy/index.ts").RulePolicyPort;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string /** Platform directories of the host, for the note roots read. */;
   readonly platformDirsEnv: PlatformDirsEnv;
@@ -554,6 +556,7 @@ export function buildTodayDashboard(vault: string, opts: TodayDashboardOptions):
     errors,
     () =>
       scanOpenLoops(vault, {
+        policy: opts.policy,
         configPath: opts.configPath,
         platformDirsEnv: opts.platformDirsEnv,
         ...(opts.readable !== undefined ? { readable: opts.readable } : {}),

@@ -15,6 +15,7 @@ import type {
 import { BrainConfigError } from "../errors.ts";
 import { describe, requireNonNegativeInteger, requirePositiveInteger } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
+import { BRAIN_GUARDRAIL_DEFAULTS } from "../../../paths/index.ts";
 
 const BLOCK = "guardrails";
 
@@ -78,19 +79,7 @@ const KNOWN_KEYS = [
  *   - `ambient_ttl_days: 0` stamps no expiration date, so ambient
  *     signals never expire on their own.
  */
-export const BRAIN_GUARDRAIL_DEFAULTS: ResolvedBrainGuardrailConfig = Object.freeze({
-  promotion_min_signals: 1,
-  promotion_min_distinct_agents: 1,
-  promotion_min_age_days: 0,
-  instruction_file_max_lines: 200,
-  untrusted_source_delimiting: false,
-  derived_fact_synthesis: false,
-  provenance_trust_ordering: false,
-  owner_scoped_facts: false,
-  marker_writeback: false,
-  ambient_writeback: true,
-  ambient_ttl_days: 0,
-}) as ResolvedBrainGuardrailConfig;
+export { BRAIN_GUARDRAIL_DEFAULTS };
 
 /**
  * Merge a parsed `guardrails` block (or `undefined`) with

@@ -10,6 +10,7 @@
  * reported a missing config, and the watchdog reported a critical problem
  * and, remediating, recreated a legacy `Brain/` tree in the vault.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { appendFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
@@ -135,12 +136,14 @@ describe("settings readers on a switched vault", () => {
   test("the operator snapshot reports no missing config", async () => {
     env = switchedVault();
     const snap = await buildOperatorSnapshot(env.vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,

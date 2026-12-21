@@ -7,7 +7,7 @@
  * module rather than on the writer and its store routing.
  */
 
-import { isoSecond } from "../../brain/time.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 
 export {
   boundaryToMs,
@@ -15,7 +15,7 @@ export {
   VALID_FROM_KEY,
   VALID_UNTIL_KEY,
   type ValidityBounds,
-} from "../../claims/truth/frontmatter-validity.ts";
+} from "../../claims/index.ts";
 
 // ----- Constants ------------------------------------------------------------
 
@@ -52,7 +52,7 @@ export function normalizeInstant(at: string | Date): NormalizedInstant {
     if (Number.isNaN(at.getTime())) {
       throw new TemporalReplaceError("temporalReplace: 'at' is an invalid Date");
     }
-    return { stored: isoSecond(at) };
+    return { stored: isoSecondAt({ nowMs: at.getTime() }) };
   }
   const value = at.trim();
   if (DATE_ONLY_RE.test(value)) {
@@ -69,7 +69,7 @@ export function normalizeInstant(at: string | Date): NormalizedInstant {
       throw new TemporalReplaceError(`temporalReplace: 'at' is not a valid instant: ${at}`);
     }
     // Canonicalize sub-second precision away to the log/heading shape.
-    return { stored: isoSecond(new Date(ms)) };
+    return { stored: isoSecondAt({ nowMs: ms }) };
   }
   throw new TemporalReplaceError(
     `temporalReplace: 'at' must be an ISO-8601 UTC instant or a YYYY-MM-DD date; got ${JSON.stringify(at)}`,

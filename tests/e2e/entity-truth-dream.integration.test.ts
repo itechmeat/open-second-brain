@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * weekly top-source (t_a8d49eae), and foresight (t_08a79c81).
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, utimesSync, writeFileSync, mkdirSync } from "node:fs";
@@ -147,7 +148,11 @@ test("the suite composes end to end on one vault", async () => {
       confidence_value: null,
       pinned: false,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   for (const day of [1, 2]) {
     appendApplyEvidence(

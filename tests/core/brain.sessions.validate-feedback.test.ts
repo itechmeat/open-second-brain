@@ -9,8 +9,8 @@ import { describe, expect, test } from "bun:test";
 import { validateBrainFeedbackInput } from "../../src/core/brain/sessions/validate-feedback.ts";
 
 describe("validateBrainFeedbackInput", () => {
-  test("accepts a minimal valid payload", () => {
-    const r = validateBrainFeedbackInput({
+  test("accepts a minimal valid payload", async () => {
+    const r = await validateBrainFeedbackInput({
       topic: "no-internal-abbrev",
       signal: "negative",
       principle: "Do not use internal abbreviations",
@@ -23,8 +23,8 @@ describe("validateBrainFeedbackInput", () => {
     }
   });
 
-  test("accepts optional scope / agent / raw", () => {
-    const r = validateBrainFeedbackInput({
+  test("accepts optional scope / agent / raw", async () => {
+    const r = await validateBrainFeedbackInput({
       topic: "t",
       signal: "positive",
       principle: "limit retries to 10 per hour",
@@ -40,26 +40,26 @@ describe("validateBrainFeedbackInput", () => {
     }
   });
 
-  test("rejects when topic is missing", () => {
-    const r = validateBrainFeedbackInput({ signal: "negative", principle: "p" });
+  test("rejects when topic is missing", async () => {
+    const r = await validateBrainFeedbackInput({ signal: "negative", principle: "p" });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toMatch(/topic/);
   });
 
-  test("rejects when signal is missing", () => {
-    const r = validateBrainFeedbackInput({ topic: "t", principle: "p" });
+  test("rejects when signal is missing", async () => {
+    const r = await validateBrainFeedbackInput({ topic: "t", principle: "p" });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toMatch(/signal/);
   });
 
-  test("rejects when principle is missing", () => {
-    const r = validateBrainFeedbackInput({ topic: "t", signal: "negative" });
+  test("rejects when principle is missing", async () => {
+    const r = await validateBrainFeedbackInput({ topic: "t", signal: "negative" });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reason).toMatch(/principle/);
   });
 
-  test("rejects empty-string required fields", () => {
-    const r = validateBrainFeedbackInput({
+  test("rejects empty-string required fields", async () => {
+    const r = await validateBrainFeedbackInput({
       topic: "",
       signal: "negative",
       principle: "p",
@@ -68,8 +68,8 @@ describe("validateBrainFeedbackInput", () => {
     if (!r.ok) expect(r.reason).toMatch(/topic/);
   });
 
-  test("rejects invalid signal enum value", () => {
-    const r = validateBrainFeedbackInput({
+  test("rejects invalid signal enum value", async () => {
+    const r = await validateBrainFeedbackInput({
       topic: "t",
       signal: "maybe",
       principle: "p",
@@ -78,8 +78,8 @@ describe("validateBrainFeedbackInput", () => {
     if (!r.ok) expect(r.reason).toMatch(/signal/);
   });
 
-  test("rejects non-string types", () => {
-    const r = validateBrainFeedbackInput({
+  test("rejects non-string types", async () => {
+    const r = await validateBrainFeedbackInput({
       topic: 42,
       signal: "negative",
       principle: "p",
@@ -87,13 +87,13 @@ describe("validateBrainFeedbackInput", () => {
     expect(r.ok).toBe(false);
   });
 
-  test("rejects null / undefined input", () => {
-    expect(validateBrainFeedbackInput(null).ok).toBe(false);
-    expect(validateBrainFeedbackInput(undefined).ok).toBe(false);
+  test("rejects null / undefined input", async () => {
+    expect((await validateBrainFeedbackInput(null)).ok).toBe(false);
+    expect((await validateBrainFeedbackInput(undefined)).ok).toBe(false);
   });
 
-  test("rejects non-object scalar input", () => {
-    expect(validateBrainFeedbackInput("not an object").ok).toBe(false);
-    expect(validateBrainFeedbackInput(123).ok).toBe(false);
+  test("rejects non-object scalar input", async () => {
+    expect((await validateBrainFeedbackInput("not an object")).ok).toBe(false);
+    expect((await validateBrainFeedbackInput(123)).ok).toBe(false);
   });
 });

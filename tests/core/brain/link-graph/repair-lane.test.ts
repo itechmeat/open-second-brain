@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * zero writes.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -76,6 +77,7 @@ describe("runRepairLane ordering and gating", () => {
       candidate({ target: "Notes/exp.md", strength: IDENTITY_STRENGTH.explicitReference }),
     ];
     const report = runRepairLane(vault, candidates, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       includeInferred: true,
       configPath: defaultConfigPath(),
@@ -95,7 +97,11 @@ describe("runRepairLane ordering and gating", () => {
     const report = runRepairLane(
       vault,
       [candidate({ confidence: REPAIR_CONFIDENCE_THRESHOLD - 0.01 })],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     expect(report.decisions[0]!.action).toBe("skip-threshold");
     expect(report.written).toBe(0);
@@ -106,11 +112,13 @@ describe("runRepairLane ordering and gating", () => {
     writeNote("Notes/b.md", "B", "body");
     const inferred = candidate({ strength: IDENTITY_STRENGTH.inferred });
     const off = runRepairLane(vault, [inferred], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     expect(off.decisions[0]!.action).toBe("skip-inferred");
     const on = runRepairLane(vault, [inferred], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       includeInferred: true,
       configPath: defaultConfigPath(),
@@ -126,6 +134,7 @@ describe("runRepairLane ordering and gating", () => {
       many.push(candidate({ target: `Notes/t${i}.md` }));
     }
     const report = runRepairLane(vault, many, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
@@ -142,6 +151,7 @@ describe("runRepairLane path and endpoint safety", () => {
     writeNote("Notes/b.md", "B", "body");
 
     const targetEscape = runRepairLane(vault, [candidate({ target: "../evil.md" })], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
@@ -151,6 +161,7 @@ describe("runRepairLane path and endpoint safety", () => {
     expect(targetEscape.written).toBe(0);
 
     const sourceEscape = runRepairLane(vault, [candidate({ source: "../evil.md" })], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
@@ -169,6 +180,7 @@ describe("runRepairLane path and endpoint safety", () => {
     const cand = candidate({ target: "Notes/.md" });
 
     const first = runRepairLane(vault, [cand], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
@@ -179,6 +191,7 @@ describe("runRepairLane path and endpoint safety", () => {
     expect(noteBody("Notes/a.md")).not.toContain("[[");
 
     const second = runRepairLane(vault, [cand], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
@@ -195,6 +208,7 @@ describe("runRepairLane dry-run vs apply", () => {
     writeNote("Notes/b.md", "B", "body");
     const before = noteBody("Notes/a.md");
     const report = runRepairLane(vault, [candidate({})], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -208,6 +222,7 @@ describe("runRepairLane dry-run vs apply", () => {
     writeNote("Notes/b.md", "B", "body");
     expect(() =>
       runRepairLane(vault, [candidate({})], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         apply: true,
         confirm: "wrong",
@@ -222,6 +237,7 @@ describe("runRepairLane dry-run vs apply", () => {
     writeNote("Notes/a.md", "A", "body");
     writeNote("Notes/b.md", "B", "body");
     const first = runRepairLane(vault, [candidate({})], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
@@ -232,6 +248,7 @@ describe("runRepairLane dry-run vs apply", () => {
     expect(noteBody("Notes/a.md")).toContain("Notes/b.md");
 
     const second = runRepairLane(vault, [candidate({})], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
@@ -249,7 +266,11 @@ describe("runRepairLane areaMembership tier (t_23bd347d)", () => {
     const report = runRepairLane(
       vault,
       [candidate({ strength: IDENTITY_STRENGTH.areaMembership, confidence: 1 })],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     expect(report.decisions[0]!.action).toBe("write");
   });
@@ -287,6 +308,7 @@ describe("runRepairLane collected refusals", () => {
     writeNote("Notes/a.md", "A", "body");
     writeNote("Notes/b.md", "B", "body");
     const report = runRepairLane(vault, [candidate({})], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       collectedRefusals: allRefusals,
       configPath: defaultConfigPath(),
@@ -305,6 +327,7 @@ describe("runRepairLane collected refusals", () => {
     writeNote("Notes/a.md", "A", "body");
     writeNote("Notes/b.md", "B", "body");
     const report = runRepairLane(vault, [candidate({})], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       writeCap: 1,
       collectedRefusals: allRefusals,
@@ -325,6 +348,7 @@ describe("runRepairLane collected refusals", () => {
       action: "skip-ambiguous",
     };
     const report = runRepairLane(vault, [], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       collectedRefusals: [second, first],
       configPath: defaultConfigPath(),

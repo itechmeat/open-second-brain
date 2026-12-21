@@ -11,6 +11,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * this file covers the envelope, the schema guard, and the graph half.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -73,10 +74,7 @@ describe("importBankBundle", () => {
       const result = importBankBundle(
         dest,
         bundle,
-        {
-          platformDirsEnv: processDirsEnv(),
-          mode: "skip",
-        },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
         defaultConfigPath(),
       );
       expect(result.schema).toBe(BANK_BUNDLE_SCHEMA_VERSION);
@@ -95,10 +93,7 @@ describe("importBankBundle", () => {
       const result = importBankBundle(
         dest,
         bundle,
-        {
-          platformDirsEnv: processDirsEnv(),
-          mode: "skip",
-        },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
         defaultConfigPath(),
       );
       expect(result.pagesCarried).toBe(bundle.pages.length);
@@ -117,7 +112,7 @@ describe("importBankBundle", () => {
     const r1 = importBankBundle(
       vault,
       bundle,
-      { platformDirsEnv: processDirsEnv(), mode: "skip" },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
       defaultConfigPath(),
     );
     expect(r1.graph.skipped).toContain("Notes/Alpha.md");
@@ -128,7 +123,7 @@ describe("importBankBundle", () => {
       importBankBundle(
         vault,
         { schema: "999", graph: { nodes: [] } },
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       ),
     ).toThrow(BankImportError);
@@ -139,7 +134,7 @@ describe("importBankBundle", () => {
       importBankBundle(
         vault,
         null as never,
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       ),
     ).toThrow(BankImportError);
@@ -147,7 +142,7 @@ describe("importBankBundle", () => {
       importBankBundle(
         vault,
         42 as never,
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       ),
     ).toThrow(BankImportError);
@@ -160,7 +155,7 @@ describe("importBankBundle", () => {
         schema: BANK_BUNDLE_SCHEMA_VERSION,
         graph: { nodes: "not-an-array" as never },
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(result.graph.created).toEqual([]);
@@ -175,10 +170,7 @@ describe("importBankBundle", () => {
     const result = importBankBundle(
       vault,
       bundle,
-      {
-        platformDirsEnv: processDirsEnv(),
-        mode: "skip",
-      },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
       defaultConfigPath(),
     );
     expect(result.graph.rejected.length).toBe(1);

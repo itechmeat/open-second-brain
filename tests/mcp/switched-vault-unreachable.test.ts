@@ -13,6 +13,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * out its timeout. A machine that has not switched keeps refusing every
  * tool (`tests/cli/mcp-vault-unreadable.test.ts`).
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { afterEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, renameSync } from "node:fs";
 
@@ -55,7 +56,11 @@ function switchedMachine(prefix: string): { env: StoreEnv; server: MCPServer } {
       evidenced_by: ["[[sig-x]]"],
       confidence_value: 0.9,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   const server = new MCPServer(
     { vault: env.vault, configPath: env.configPath },
@@ -330,7 +335,11 @@ for (const { shape, skip, cutOff } of UNREACHABLE) {
             evidenced_by: ["[[sig-x]]"],
             confidence_value: 0.9,
           },
-          { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+          {
+            policy: testRulePolicy,
+            platformDirsEnv: processDirsEnv(),
+            configPath: defaultConfigPath(),
+          },
         );
       }
       cutOff(e.vault);
@@ -366,7 +375,11 @@ function manyOtters(vault: string): void {
         evidenced_by: ["[[sig-x]]"],
         confidence_value: 0.9,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
   }
 }

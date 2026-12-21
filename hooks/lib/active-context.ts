@@ -45,6 +45,8 @@ import {
 import {
   INJECT_BUDGET_CHARS_DEFAULT,
   loadBrainConfig,
+  loadGuardrailsConfigSafe,
+  loadIntegrityConfigSafe,
   resolveScopedRulesMaxChars,
   resolveStandingRulesMaxChars,
 } from "../../src/core/brain/policy/config-exports.ts";
@@ -395,7 +397,14 @@ export function assembleActiveContext(
 
   // `Brain/active.md` on an unswitched machine; on a store-only one the
   // digest rendered on demand into the device-local cache (D14 item 7).
-  const activePath = activeDigestPathForRead(vault, { configPath: defaultConfigPath() });
+  const activePath = activeDigestPathForRead(vault, {
+    configPath: defaultConfigPath(),
+    policy: {
+      loadBrainConfig,
+      loadGuardrailsConfigSafe,
+      loadIntegrityConfigSafe,
+    },
+  });
   // The room the two bodies share: what the notices leave of the memory
   // context's room. The notices rendered here are every notice this start
   // may show, so the ones shown below take no more.
@@ -594,7 +603,9 @@ function readLessonsBody(
   try {
     // Rendered on demand on a store-only machine; a failure is the same
     // fail-soft skip as an unreadable file.
-    const lessonsPath = lessonsDigestPathForRead(vault, defaultConfigPath());
+    const lessonsPath = lessonsDigestPathForRead(vault, defaultConfigPath(), {
+      policy: { loadBrainConfig },
+    });
     if (!existsSync(lessonsPath)) return null;
     const raw = readFileSync(lessonsPath, "utf8");
     const [, body] = parseFrontmatterText(raw);

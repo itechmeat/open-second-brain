@@ -21,7 +21,10 @@ import {
   SCOPED_RULES_MAX_CHARS_DEFAULT,
   SCOPED_RULES_MAX_CHARS_MAX,
   SCOPED_RULES_MAX_CHARS_MIN,
-} from "../rule-caps.ts";
+  MOST_APPLIED_LIMIT_DEFAULT,
+  MOST_APPLIED_WINDOW_DAYS_DEFAULT,
+} from "../../../paths/index.ts";
+export { MOST_APPLIED_LIMIT_DEFAULT, MOST_APPLIED_WINDOW_DAYS_DEFAULT };
 import { requireIntegerInRange } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 
@@ -36,10 +39,6 @@ export const MOST_APPLIED_WINDOW_DAYS_MIN = 1;
 export const MOST_APPLIED_WINDOW_DAYS_MAX = 365;
 export const MOST_APPLIED_LIMIT_MIN = 1;
 export const MOST_APPLIED_LIMIT_MAX = 50;
-/** Default window when `_brain.yaml` lacks `active.most_applied.window_days`. */
-export const MOST_APPLIED_WINDOW_DAYS_DEFAULT = 30;
-/** Default top-N limit when `_brain.yaml` lacks `active.most_applied.limit`. */
-export const MOST_APPLIED_LIMIT_DEFAULT = 10;
 
 /**
  * The window every most-applied consumer uses when `_brain.yaml` does not

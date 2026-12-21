@@ -17,8 +17,24 @@
 
 import { discoverConfigAt, LESSONS_PROMOTION_SCOPES_ENV_KEY } from "../../../paths/index.ts";
 import type { BrainLessonsConfig } from "../../types.ts";
+import {
+  LESSONS_CORROBORATION_MIN_DEFAULT,
+  LESSONS_CORROBORATION_MIN_MAX,
+  LESSONS_CORROBORATION_MIN_MIN,
+  LESSONS_HALF_LIFE_DAYS_DEFAULT,
+  LESSONS_HALF_LIFE_DAYS_MAX,
+  LESSONS_HALF_LIFE_DAYS_MIN,
+  LESSONS_LIMIT_DEFAULT,
+  LESSONS_LIMIT_MAX,
+  LESSONS_LIMIT_MIN,
+} from "../../../paths/index.ts";
 import { readBoundedInt } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
+import {
+  LESSONS_PROMOTION_SCOPES_CONFIG_KEY,
+  LESSONS_PROMOTION_SCOPES_ORIGIN,
+  type LessonsPromotionScopesOrigin,
+} from "../../../paths/index.ts";
 
 const BLOCK = "lessons";
 
@@ -32,16 +48,20 @@ const BLOCK = "lessons";
  * empty DISABLES promotion entirely - the safe direction, since promotion
  * copies brain text into files agents read.
  */
-export const LESSONS_PROMOTION_SCOPES_CONFIG_KEY = "lessons.promotion.scopes";
-
-/** Where a resolved scope list came from, named for honest reporting. */
-export const LESSONS_PROMOTION_SCOPES_ORIGIN = Object.freeze({
-  env: "env",
-  config: "config",
-  absent: "absent",
-} as const);
-export type LessonsPromotionScopesOrigin =
-  (typeof LESSONS_PROMOTION_SCOPES_ORIGIN)[keyof typeof LESSONS_PROMOTION_SCOPES_ORIGIN];
+export {
+  LESSONS_CORROBORATION_MIN_DEFAULT,
+  LESSONS_CORROBORATION_MIN_MAX,
+  LESSONS_CORROBORATION_MIN_MIN,
+  LESSONS_HALF_LIFE_DAYS_DEFAULT,
+  LESSONS_HALF_LIFE_DAYS_MAX,
+  LESSONS_HALF_LIFE_DAYS_MIN,
+  LESSONS_LIMIT_DEFAULT,
+  LESSONS_LIMIT_MAX,
+  LESSONS_LIMIT_MIN,
+  LESSONS_PROMOTION_SCOPES_CONFIG_KEY,
+  LESSONS_PROMOTION_SCOPES_ORIGIN,
+  type LessonsPromotionScopesOrigin,
+} from "../../../paths/index.ts";
 
 export interface LessonsPromotionScopesResolution {
   /** The enabled scope names, NFC-normalized and trimmed, in given order. */
@@ -100,16 +120,6 @@ export function resolveLessonsPromotionScopes(
   }
   return { scopes: [], count: 0, origin: LESSONS_PROMOTION_SCOPES_ORIGIN.absent };
 }
-
-export const LESSONS_HALF_LIFE_DAYS_DEFAULT = 30;
-export const LESSONS_HALF_LIFE_DAYS_MIN = 1;
-export const LESSONS_HALF_LIFE_DAYS_MAX = 365;
-export const LESSONS_CORROBORATION_MIN_DEFAULT = 2;
-export const LESSONS_CORROBORATION_MIN_MIN = 1;
-export const LESSONS_CORROBORATION_MIN_MAX = 100;
-export const LESSONS_LIMIT_DEFAULT = 20;
-export const LESSONS_LIMIT_MIN = 1;
-export const LESSONS_LIMIT_MAX = 200;
 
 const KNOWN_KEYS = ["half_life_days", "corroboration_min", "limit"] as const;
 

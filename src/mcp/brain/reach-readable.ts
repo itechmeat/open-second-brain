@@ -1,3 +1,4 @@
+import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * May the caller of one request read a vault page at this path?
@@ -85,7 +86,12 @@ export function readableAtContextReachOrUndefined(
   // records, measured by the same frontmatter rules below; local reach
   // with the gate off withholds nothing.
   if (vault === null) return vaultlessReadable(ctx, reach);
-  const scope = resolveOwnerScopeDelivery(vault, ctx.agentName, defaultConfigPath()).enforcedScope;
+  const scope = resolveOwnerScopeDelivery(
+    vault,
+    ctx.agentName,
+    defaultConfigPath(),
+    OWNER_SCOPE_DELIVERY_POLICY,
+  ).enforcedScope;
   if (reach === TRANSPORT_REACH.local && scope === null) return undefined;
   const root = resolve(ctx.vault);
   const cache: FrontmatterCache = new Map();
@@ -175,7 +181,12 @@ function vaultlessReadable(
   ctx: ServerContext,
   reach: TransportReach,
 ): ReadablePredicate | undefined {
-  const scope = resolveOwnerScopeDelivery(null, ctx.agentName, defaultConfigPath()).enforcedScope;
+  const scope = resolveOwnerScopeDelivery(
+    null,
+    ctx.agentName,
+    defaultConfigPath(),
+    OWNER_SCOPE_DELIVERY_POLICY,
+  ).enforcedScope;
   if (reach === TRANSPORT_REACH.local && scope === null) return undefined;
   const root = laneVaultRoot(null);
   const configPath = ctx.configPath ?? undefined;

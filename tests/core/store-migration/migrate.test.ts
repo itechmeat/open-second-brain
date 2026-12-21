@@ -5,6 +5,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * with identical content, a file that grows during conversion, a
  * verification gap and a backup failure.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
@@ -322,7 +323,7 @@ describe("runMigration", () => {
           date: "2026-11-06",
           slug: "after-crash",
         },
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       ),
     ).toThrow(MigrationInProgressError);
     expect(readdirSync(inbox).toSorted()).toEqual(inboxBefore);
@@ -401,7 +402,7 @@ describe("runMigration", () => {
                 date: "2026-11-06",
                 slug: "late",
               },
-              { platformDirsEnv: processDirsEnv() },
+              { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
             );
           } catch (error) {
             refused = error;
@@ -557,7 +558,7 @@ describe("runMigration", () => {
           date: "2026-11-03",
           slug: "dw-sig",
         },
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       );
     } finally {
       if (prior === undefined) delete process.env[STORE_DUAL_WRITE_ENV];

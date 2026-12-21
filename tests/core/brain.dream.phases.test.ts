@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * unchanged; this only adds observable phase structure.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
@@ -50,7 +51,7 @@ function seed(slug: string, date: string): void {
       slug,
       scope: "writing",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 

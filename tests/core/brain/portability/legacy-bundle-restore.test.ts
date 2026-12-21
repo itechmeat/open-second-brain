@@ -35,6 +35,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * different lie) and now REPORTS the collision it just created.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -92,7 +93,11 @@ function seedConfirmed(slug: string, topic = "writing"): void {
       applied_count: 4,
       violated_count: 1,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -102,6 +107,7 @@ describe("a legacy bundle restores what can be honestly restored", () => {
     const rows = collectExportRows(src).map(legacyRow);
 
     const result = restorePreferences(dest, rows, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "bank-import",
       trustedRestore: true,
@@ -127,6 +133,7 @@ describe("a legacy bundle restores what can be honestly restored", () => {
     const rows = collectExportRows(src).map(legacyRow);
 
     const result = restorePreferences(dest, rows, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       configPath: defaultConfigPath(),
@@ -145,6 +152,7 @@ describe("a legacy bundle restores what can be honestly restored", () => {
     const rows = collectExportRows(src);
 
     const result = restorePreferences(dest, rows, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       configPath: defaultConfigPath(),
@@ -166,6 +174,7 @@ describe("a legacy bundle restores what can be honestly restored", () => {
     });
 
     const result = restorePreferences(dest, rows, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       configPath: defaultConfigPath(),
@@ -187,6 +196,7 @@ describe("a legacy bundle restores what can be honestly restored", () => {
     });
 
     const result = restorePreferences(dest, rows, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       configPath: defaultConfigPath(),
@@ -210,11 +220,16 @@ describe("what genuinely cannot be reconstructed is still refused", () => {
         status: BRAIN_PREFERENCE_STATUS.unconfirmed,
         evidenced_by: ["[[sig-2026-05-01-alpha]]"],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const rows = collectExportRows(src).map(legacyRow);
 
     const result = restorePreferences(dest, rows, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       configPath: defaultConfigPath(),
@@ -230,6 +245,7 @@ describe("what genuinely cannot be reconstructed is still refused", () => {
 
   test("a structurally malformed row still fails as malformed, not as a missing window", () => {
     const result = restorePreferences(dest, [{ id: "pref-x", topic: "t" }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -254,12 +270,17 @@ describe("a restored topic that folds onto a topic the vault already has", () =>
         evidenced_by: ["[[sig-2026-05-01-local]]"],
         confirmed_at: "2026-05-02T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     seedConfirmed("imported-rule", "Api-Key");
     const rows = collectExportRows(src);
 
     const result = restorePreferences(dest, rows, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       configPath: defaultConfigPath(),
@@ -284,6 +305,7 @@ describe("a restored topic that folds onto a topic the vault already has", () =>
     const rows = collectExportRows(src);
 
     const result = restorePreferences(dest, rows, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       configPath: defaultConfigPath(),
@@ -307,11 +329,16 @@ describe("a restored topic that folds onto a topic the vault already has", () =>
         evidenced_by: ["[[sig-2026-05-01-local]]"],
         confirmed_at: "2026-05-02T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     seedConfirmed("imported-rule", "writing");
 
     const result = restorePreferences(dest, collectExportRows(src), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -333,7 +360,11 @@ describe("a restored topic that folds onto a topic the vault already has", () =>
         evidenced_by: ["[[sig-2026-05-01-local]]"],
         confirmed_at: "2026-05-02T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       src,
@@ -346,11 +377,16 @@ describe("a restored topic that folds onto a topic the vault already has", () =>
         status: BRAIN_PREFERENCE_STATUS.unconfirmed,
         evidenced_by: ["[[sig-2026-05-01-alpha]]"],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const rows = collectExportRows(src).map(legacyRow);
 
     const result = restorePreferences(dest, rows, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       configPath: defaultConfigPath(),
@@ -378,6 +414,7 @@ describe("an untrusted restore demotes past-trial rows to a fresh trial", () => 
     const rows = collectExportRows(src);
 
     const result = restorePreferences(dest, rows, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: () => RESTORE_NOW,
       configPath: defaultConfigPath(),
@@ -403,6 +440,7 @@ describe("an untrusted restore demotes past-trial rows to a fresh trial", () => 
     }));
 
     restorePreferences(dest, rows, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: () => RESTORE_NOW,
       configPath: defaultConfigPath(),
@@ -422,6 +460,7 @@ describe("an untrusted restore demotes past-trial rows to a fresh trial", () => 
     }));
 
     const result = restorePreferences(dest, rows, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       now: () => RESTORE_NOW,
@@ -449,7 +488,11 @@ describe("an untrusted restore demotes past-trial rows to a fresh trial", () => 
         status: BRAIN_PREFERENCE_STATUS.unconfirmed,
         evidenced_by: ["[[sig-2026-05-01-alpha]]"],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const rows = collectExportRows(src).map((row) => ({
       ...row,
@@ -458,6 +501,7 @@ describe("an untrusted restore demotes past-trial rows to a fresh trial", () => 
     }));
 
     const result = restorePreferences(dest, rows, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: () => RESTORE_NOW,
       configPath: defaultConfigPath(),
@@ -485,9 +529,14 @@ describe("an untrusted restore demotes past-trial rows to a fresh trial", () => 
         status: BRAIN_PREFERENCE_STATUS.unconfirmed,
         evidenced_by: ["[[sig-2026-05-01-alpha]]"],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const result = restorePreferences(dest, collectExportRows(src), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       trustedRestore: true,
       now: () => RESTORE_NOW,

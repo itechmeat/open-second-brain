@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * between two reads is a wait, and conversion that meets an unparseable
  * item refuses the automatic switch.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -137,7 +138,7 @@ describe("finishing an interrupted switch", () => {
         date: "2026-11-17",
         slug: "b-signal",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     stopAfterSwitch();
     // It is configured now, and the automatic migration is off.

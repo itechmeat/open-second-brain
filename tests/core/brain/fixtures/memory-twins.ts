@@ -17,6 +17,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * writers, with the dual write off, for tests that need a switched machine
  * with no records, or an unswitched one that switches afterwards.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -129,6 +130,7 @@ const pref = (
 export function writeMemoryFixture(env: StoreEnv): void {
   const vault = env.vault;
   writePreference(vault, pref("tabs", "confirmed", { scope: "coding" }), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     authority: "agent",
     configPath: defaultConfigPath(),
@@ -141,19 +143,27 @@ export function writeMemoryFixture(env: StoreEnv): void {
       scope: "coding",
       principle: "Principle of tabs too",
     }),
-    { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+      configPath: defaultConfigPath(),
+    },
   );
   writePreference(vault, pref("spaces", "quarantine"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     authority: "agent",
     configPath: defaultConfigPath(),
   });
   writePreference(vault, pref("drafty", "unconfirmed"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     authority: "agent",
     configPath: defaultConfigPath(),
   });
   writePreference(vault, pref("oldrule", "confirmed"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     authority: "agent",
     configPath: defaultConfigPath(),
@@ -176,15 +186,19 @@ export function writeMemoryFixture(env: StoreEnv): void {
     { platformDirsEnv: processDirsEnv(), now: new Date("2026-11-05T12:00:00Z") },
   );
   writeSignal(vault, signal("2026-11-05", "tabs", "Use tabs for indentation"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
   });
   writeSignal(vault, signal("2026-11-05", "lint", "Run the linter before a commit"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
   });
   const consume = writeSignal(vault, signal("2026-11-04", "consume", "Prefer small PRs"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
   });
   const gone = writeSignal(vault, signal("2026-11-04", "gone", "Old advice"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
   });
   retireSignal(vault, gone.id, { reason: "superseded", agent: "claude", now: FIXTURE_NOW });
@@ -196,6 +210,7 @@ export function writeMemoryFixture(env: StoreEnv): void {
     path: consume.path,
   });
   applyDreamPlan({
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     vault,
     healEnrichment: (v, o) => runHealEnrichment(v, o),
@@ -215,8 +230,12 @@ export function writeMemoryFixture(env: StoreEnv): void {
   // What the dream pass ends with: the compiled digests, written to the
   // vault on an unswitched machine and to the device-local cache once
   // switched.
-  regenerateActive(vault, { now: FIXTURE_NOW, configPath: defaultConfigPath() });
-  regenerateLessons(vault, defaultConfigPath(), { now: FIXTURE_NOW });
+  regenerateActive(vault, {
+    policy: testRulePolicy,
+    now: FIXTURE_NOW,
+    configPath: defaultConfigPath(),
+  });
+  regenerateLessons(vault, defaultConfigPath(), { policy: testRulePolicy, now: FIXTURE_NOW });
 }
 
 /**
@@ -277,15 +296,19 @@ function operatorPreference(slug: string, extra: Record<string, unknown> = {}) {
  */
 function writeOperatorRecords(vault: string): void {
   writeSignal(vault, operatorSignal("tabs", "positive", "coding"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
   });
   const spaces = writeSignal(vault, operatorSignal("spaces", "negative", "writing"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
   });
   const consumed = writeSignal(vault, operatorSignal("consumed", "positive"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
   });
   const archived = writeSignal(vault, operatorSignal("archived", "negative"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
   });
   const plan = emptyPlan();
@@ -297,6 +320,7 @@ function writeOperatorRecords(vault: string): void {
   });
   plan.signalsToArchive.set(archived.id, { id: archived.id, path: archived.path });
   applyDreamPlan({
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     vault,
     healEnrichment: (v, o) => runHealEnrichment(v, o),
@@ -311,6 +335,7 @@ function writeOperatorRecords(vault: string): void {
     configPath: defaultConfigPath(),
   });
   writePreference(vault, operatorPreference("naming", { scope: "writing" }), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     authority: "agent",
     configPath: defaultConfigPath(),
@@ -323,9 +348,15 @@ function writeOperatorRecords(vault: string): void {
       ...operatorPreference("notes"),
       howToApply: "Prefer short words when naming the flamingo helpers.",
     },
-    { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+      configPath: defaultConfigPath(),
+    },
   );
   writePreference(vault, operatorPreference("imported"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     authority: "agent",
     configPath: defaultConfigPath(),
@@ -354,9 +385,15 @@ function writeOperatorRecords(vault: string): void {
       confirmed_at: "2026-11-02T00:00:00Z",
       content_hash: computeContentHash("an earlier principle", undefined),
     }),
-    { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      authority: "agent",
+      configPath: defaultConfigPath(),
+    },
   );
   writePreference(vault, operatorPreference("gone"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     authority: "agent",
     configPath: defaultConfigPath(),

@@ -33,6 +33,7 @@ import {
   fail,
   ok,
   okJson,
+  openRulePolicy,
   parse,
   resolveBrainAgent,
   usageError,
@@ -68,14 +69,17 @@ export async function cmdBrainDesignNote(argv: string[]): Promise<number> {
           : null;
 
     if (rawPayload === null) {
+      const policy = await openRulePolicy();
+      const ownerView = gatedOwnerScopeView(
+        vault,
+        resolveBrainAgent(flags, config),
+        defaultConfigPath(),
+        policy,
+      );
       const report = planDesignNote(vault, topic, {
         now: new Date(),
         reads: DESIGN_NOTE_READS,
-        ownerScope: gatedOwnerScopeView(
-          vault,
-          resolveBrainAgent(flags, config),
-          defaultConfigPath(),
-        ).scope,
+        ownerVisible: ownerView.visible,
       });
       const g = report.grounding;
       if (asJson) {

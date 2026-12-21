@@ -5,6 +5,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * of the machine config over the defaults, on a store-only machine and
  * with no vault; the legacy file on an unswitched machine.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import {
@@ -288,7 +289,7 @@ describe("a capture exclusion whose settings shard cannot be seen", () => {
     expect(
       buildCaptureBoundary(
         env.vault,
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       ).sessionDecision("secret-1"),
     ).toBe("ignore");
@@ -300,7 +301,7 @@ describe("a capture exclusion whose settings shard cannot be seen", () => {
       );
       const boundary = buildCaptureBoundary(
         env.vault,
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       );
       expect(boundary.sessionDecision("secret-1")).toBe("ignore");
@@ -313,7 +314,7 @@ describe("a capture exclusion whose settings shard cannot be seen", () => {
     expect(
       buildCaptureBoundary(
         env.vault,
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       ).sessionDecision("other-1"),
     ).toBe("capture");
@@ -325,7 +326,7 @@ describe("a capture exclusion whose settings shard cannot be seen", () => {
     expect(
       buildCaptureBoundary(
         env.vault,
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       ).sessionDecision("secret-1"),
     ).toBe("ignore");
@@ -336,7 +337,7 @@ describe("a capture exclusion whose settings shard cannot be seen", () => {
     expect(
       buildCaptureBoundary(
         env.vault,
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       ).sessionDecision("secret-1"),
     ).toBe("ignore");
@@ -356,7 +357,7 @@ describe("a capture exclusion whose settings shard cannot be seen", () => {
     expect(
       buildCaptureBoundary(
         env.vault,
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       ).sessionDecision("secret-1"),
     ).toBe("ignore");
@@ -369,14 +370,14 @@ describe("a capture exclusion whose settings shard cannot be seen", () => {
     expect(
       buildCaptureBoundary(
         env.vault,
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       ).sessionDecision("secret-1"),
     ).toBe("ignore");
     expect(
       buildCaptureBoundary(
         env.vault,
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       ).sessionDecision("other-1"),
     ).toBe("ignore");
@@ -403,14 +404,14 @@ describe("a switched machine whose store cannot be opened", () => {
       expect(
         buildCaptureBoundary(
           env.vault,
-          { platformDirsEnv: processDirsEnv() },
+          { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
           defaultConfigPath(),
         ).sessionDecision("secret-1"),
       ).toBe("ignore");
       expect(
         buildCaptureBoundary(
           env.vault,
-          { platformDirsEnv: processDirsEnv() },
+          { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
           defaultConfigPath(),
         ).sessionDecision("other-1"),
       ).toBe("capture");
@@ -423,7 +424,7 @@ describe("a switched machine whose store cannot be opened", () => {
       );
       const boundary = buildCaptureBoundary(
         env.vault,
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       );
       expect(boundary.sessionDecision("secret-1")).toBe("ignore");

@@ -45,7 +45,12 @@ import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { COUNT_GUARD_WIRE_CODE } from "../tool-error-codes.ts";
-import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
+import {
+  contextReach,
+  type ServerContext,
+  type ToolDefinition,
+  openRulePolicy,
+} from "../tool-contract.ts";
 import { readCountGuardArgs } from "./shared.ts";
 import { refuseDocumentDeny } from "../../core/rules/write-disposition.ts";
 import { withDestructiveSnapshot } from "../../core/snapshots/snapshot-gate.ts";
@@ -149,6 +154,7 @@ async function toolBrainReceipts(
   const shards = readShards(args);
   const apply = coerceBool(args, "apply") === true;
   const { expect, strict } = readCountGuardArgs(args);
+  const policy = await openRulePolicy();
   try {
     const result = compactReceiptLedgers(ctx.vault, {
       shards,
@@ -165,7 +171,7 @@ async function toolBrainReceipts(
       resolveAgent: () => resolveAgentName(ctx.configPath ?? undefined),
       platformDirsEnv: processDirsEnv(),
       refuseDocumentDeny: (vault, lane, platformDirsEnv, subject) =>
-        refuseDocumentDeny(vault, lane, platformDirsEnv, subject, {
+        refuseDocumentDeny(vault, lane, platformDirsEnv, policy, subject, {
           warn: permissionWarningSinkFor(vault, ctx.configPath),
         }),
       withDestructiveSnapshot: (vault, reason, op, opts) =>

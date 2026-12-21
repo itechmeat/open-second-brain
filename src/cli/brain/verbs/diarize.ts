@@ -15,6 +15,7 @@ import {
   ok,
   okJson,
   normalizeFlagString,
+  openRulePolicy,
   parse,
   resolveBrainAgent,
   usageError,
@@ -33,6 +34,7 @@ export async function cmdBrainDiarize(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags);
   const category = normalizeFlagString(flags["category"]);
   try {
+    const policy = await openRulePolicy();
     const report = diarize(
       vault,
       { query, ...(category !== null ? { category } : {}) },
@@ -44,6 +46,7 @@ export async function cmdBrainDiarize(argv: string[]): Promise<number> {
           vault,
           resolveBrainAgent(flags, config),
           defaultConfigPath(),
+          policy,
         ).scope,
       },
     );

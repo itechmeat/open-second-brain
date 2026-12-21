@@ -14,6 +14,7 @@
  * Every step boundary under a throw and a real kill is the failure table's
  * (`auto-failure-table-*.test.ts`).
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import * as fs from "node:fs";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
@@ -723,6 +724,7 @@ describe("a machine the operator rolled back", () => {
       const result = runDoctor(
         bench.vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -855,6 +857,7 @@ describe("a rollback that failed after it cleared the switch", () => {
     const result = runDoctor(
       bench.vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -974,6 +977,7 @@ describe("a rollback that failed before it cleared the switch", () => {
     const doctorBefore = runDoctor(
       bench.vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -1019,6 +1023,7 @@ describe("a rollback that failed before it cleared the switch", () => {
     const doctor = runDoctor(
       bench.vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,

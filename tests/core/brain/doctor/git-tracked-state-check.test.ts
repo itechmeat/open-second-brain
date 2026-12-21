@@ -10,6 +10,7 @@
  * answer, and it never edits anything.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -91,6 +92,7 @@ function findingsOf(severity: "error" | "warning"): ReadonlyArray<DoctorIssue> {
   const report = runDoctor(
     vault,
     {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -287,6 +289,7 @@ describe("the git tracked-state doctor check", () => {
     runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -331,6 +334,7 @@ describe("the probe underneath the check", () => {
 /** A minimal context: the check reads nothing but `vault`. */
 function probeContext(): Parameters<typeof gitTrackedStateCheck.run>[0] {
   return {
+    policy: testRulePolicy,
     protectToOwner: restrictToOwner,
     readIndexStamp: attestationIndexStamp,
     platformDirsEnv: processDirsEnv(),

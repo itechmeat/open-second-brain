@@ -87,6 +87,7 @@
  * enclosing-function scan that follows.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -435,7 +436,7 @@ beforeAll(async () => {
         slug: `census-progress-${i}`,
         scope: "writing",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
 
@@ -518,7 +519,7 @@ beforeAll(async () => {
       slug: "census-relink",
       scope: "writing",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 });
 

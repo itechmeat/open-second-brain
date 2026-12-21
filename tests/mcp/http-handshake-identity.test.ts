@@ -11,6 +11,7 @@
  * and their instructions stay byte-identical to each other.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { TOOL_SCOPE, type ToolScope } from "../../src/core/serving/index.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -204,7 +205,11 @@ describe("a token minted for a placeholder name", () => {
         evidenced_by: [],
         confirmed_at: "2026-05-02T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     await start(TOOL_SCOPE.full);
     const told = namedAgent(await httpInstructions(tokenMaterial));

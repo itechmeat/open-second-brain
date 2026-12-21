@@ -17,6 +17,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * is withheld never decides between a fresh render and a stale file.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -96,7 +97,11 @@ function confirmed(vault: string, slug: string, principle: string, owner?: strin
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -222,7 +227,10 @@ async function resource(f: Fixture, reach: TransportReach): Promise<string> {
   // `brain_context` regenerates the shared file first, so both vaults
   // read a digest of the same generation rules.
   await server(f, TRANSPORT_REACH.local).callTool("brain_context", {});
-  const content = readResource({ vault: f.vault, agentName: "claude", reach }, ACTIVE_URI);
+  const content = readResource(
+    { policy: testRulePolicy, vault: f.vault, agentName: "claude", reach },
+    ACTIVE_URI,
+  );
   return normalise(f, content.text);
 }
 

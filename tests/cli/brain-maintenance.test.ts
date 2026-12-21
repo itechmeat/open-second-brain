@@ -4,6 +4,7 @@
  * must not alarm on a quiet hour), status renders lease + journal.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
@@ -951,7 +952,7 @@ describe("the relink arm is opt-in", () => {
         // verbatim quote carries, and the line the relink rewrite can fill.
         raw: "_(not provided)_",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const signalPath = join(vault, "Brain", "inbox");
     const name = readdirSync(signalPath).find((f) => f.startsWith("sig-") && f.endsWith(".md"));

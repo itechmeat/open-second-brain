@@ -10,6 +10,7 @@
  * already holds: the pass reads the store and says what `--remove-legacy`
  * needs said about the tree, and nothing else about it.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { appendFileSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
@@ -78,12 +79,17 @@ test("the archived tree is not walked or judged; the store and the cohort still 
       status: "unconfirmed",
       evidenced_by: ["[[sig-never-existed]]"],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 
   const result = runDoctor(
     a.vault,
     {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -123,6 +129,7 @@ test("the archived pass names a live token minted under a placeholder agent name
   const result = runDoctor(
     vault,
     {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -143,6 +150,7 @@ test("the archived pass counts the dream verification and the instruction ceilin
   const result = runDoctor(
     vault,
     {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -187,6 +195,7 @@ test.skipIf(IS_WINDOWS)(
     const result = runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -212,6 +221,7 @@ test("the archived pass still validates the settings in force", () => {
   const result = runDoctor(
     vault,
     {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,

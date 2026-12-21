@@ -7,6 +7,7 @@
  * to add; it never edits `.stignore` itself.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
@@ -74,6 +75,7 @@ async function exposureFindings(): Promise<ReadonlyArray<{ message: string; path
   const report = await runDoctor(
     vault,
     {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,

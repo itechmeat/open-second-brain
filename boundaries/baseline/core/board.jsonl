@@ -4,6 +4,9 @@
 {"rule":"D1","file":"src/core/board/actions.ts","target":"src/core/brain/policy/untrusted-source.ts"}
 {"rule":"D1","file":"src/core/board/constants.ts","target":"src/core/brain/policy/board-settings.ts"}
 {"rule":"D1","file":"src/core/board/dream-step.ts","target":"src/core/brain/policy/untrusted-source.ts"}
+{"rule":"D1","file":"src/core/board/project-resolver.ts","target":"src/core/rules/scoped-rule-key.ts"}
+{"rule":"D1","file":"src/core/board/project.ts","target":"src/core/rules/scoped-rule-key.ts"}
+{"rule":"D1","file":"src/core/board/provenance.ts","target":"src/core/rules/gates/view-guard.ts"}
 {"rule":"D1","file":"src/core/board/render-text.ts","target":"src/core/brain/policy/untrusted-source.ts"}
 {"rule":"D1","file":"src/core/board/session-block.ts","target":"src/core/brain/policy/untrusted-source.ts"}
 {"rule":"R4","file":"src/core/board/session-paths.ts","target":"src/core/brain/time.ts"}

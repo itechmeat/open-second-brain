@@ -66,6 +66,8 @@ import type { OwnerProtection } from "./secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 
 export interface CaptureSessionLifecycleOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
   readonly agent: string;
   /**
    * Config file and environment the write-approval toggle resolves
@@ -351,7 +353,7 @@ export async function captureSessionLifecycleEvent(
   }
   const boundary = buildCaptureBoundary(
     vault,
-    { platformDirsEnv: opts.platformDirsEnv },
+    { platformDirsEnv: opts.platformDirsEnv, policy: opts.policy },
     opts.configPath,
   );
   const decision = boundary.sessionDecision(normalized.sessionId, normalized.transcriptPath);
@@ -491,6 +493,7 @@ export async function captureSessionLifecycleEvent(
           ...(await ambientGuardrails(vault, opts.configPath)),
           host: FACT_ROUTE_HOST,
           platformDirsEnv: opts.platformDirsEnv,
+          policy: opts.policy,
           warn: opts.warn,
           facts,
           agent: capturingAgent,
@@ -518,7 +521,7 @@ export async function captureSessionLifecycleEvent(
     if (isToolResponseError(normalized.toolResponse)) {
       toolCallsFailed++;
     } else {
-      captureToolFeedback(vault, normalized, captureOpts, now, ensureDedup, counters);
+      await captureToolFeedback(vault, normalized, captureOpts, now, ensureDedup, counters);
     }
   }
 
@@ -587,6 +590,7 @@ export async function captureSessionLifecycleEvent(
               host: FACT_ROUTE_HOST,
               platformDirsEnv: opts.platformDirsEnv,
               warn: opts.warn,
+              policy: opts.policy,
               facts,
               agent: capturingAgent,
               now,
@@ -959,15 +963,15 @@ function captureMarkers(
   }
 }
 
-function captureToolFeedback(
+async function captureToolFeedback(
   vault: string,
   payload: NormalizedPayload,
   opts: CaptureSessionLifecycleOptions,
   now: Date,
   dedup: DedupSource,
   counters: MutableCounters,
-): void {
-  const validated = validateBrainFeedbackInput(payload.toolInput);
+): Promise<void> {
+  const validated = await validateBrainFeedbackInput(payload.toolInput);
   if (!validated.ok) {
     counters.malformed++;
     return;
@@ -1046,6 +1050,7 @@ function emitSignal(
       sessionRef,
       opts.platformDirsEnv,
       opts.warn,
+      opts.policy,
     );
   } catch (err) {
     // A fail-open caller (the hook) counts the refused write and the
@@ -1068,6 +1073,7 @@ function writeSignalFor(
   sessionRef: string,
   platformDirsEnv: PlatformDirsEnv,
   warn: ((path: string, field: string, message: string) => void) | undefined,
+  policy: import("../brain/policy/index.ts").RulePolicyPort,
 ): ReturnType<typeof writeSignal> {
   return writeSignal(
     vault,
@@ -1089,7 +1095,7 @@ function writeSignalFor(
       // (`record-origin.ts`); a payload without them stamps neither.
       origin: recordOriginOf(payload.cwd, vault, payload.sessionId),
     },
-    { platformDirsEnv, warn },
+    { platformDirsEnv, warn, policy },
   );
 }
 

@@ -10,6 +10,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * absent `Brain/` pages and report nothing, which a parity check of two
  * empty answers could not tell from a real empty state.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -94,7 +95,11 @@ const READERS: ReadonlyArray<Reader> = [
   {
     name: "active digest render",
     read: (env) =>
-      renderActive(env.vault, { now: FIXTURE_NOW, configPath: defaultConfigPath() }).body,
+      renderActive(env.vault, {
+        policy: testRulePolicy,
+        now: FIXTURE_NOW,
+        configPath: defaultConfigPath(),
+      }).body,
     holdsData: mentions(FIXTURE.confirmed, FIXTURE.quarantine),
   },
   {
@@ -140,6 +145,7 @@ const READERS: ReadonlyArray<Reader> = [
         renderDigest(
           env.vault,
           {
+            policy: testRulePolicy,
             storePagesIn,
             format: "json",
             since: new Date("2026-10-01T00:00:00Z"),
@@ -165,7 +171,11 @@ const READERS: ReadonlyArray<Reader> = [
   {
     name: "morning brief",
     read: (env) =>
-      buildMorningBrief(env.vault, { now: FIXTURE_NOW, topK: 10 }, defaultConfigPath()),
+      buildMorningBrief(
+        env.vault,
+        { policy: testRulePolicy, now: FIXTURE_NOW, topK: 10 },
+        defaultConfigPath(),
+      ),
     holdsData: mentions(FIXTURE.confirmed),
   },
   {
@@ -261,12 +271,16 @@ const READERS: ReadonlyArray<Reader> = [
   },
   {
     name: "active resource",
-    read: (env) => body(readResource({ vault: env.vault }, "o2b://preferences/active").text),
+    read: (env) =>
+      body(
+        readResource({ policy: testRulePolicy, vault: env.vault }, "o2b://preferences/active").text,
+      ),
     holdsData: mentions(FIXTURE.confirmed),
   },
   {
     name: "lessons resource",
-    read: (env) => body(readResource({ vault: env.vault }, "o2b://lessons").text),
+    read: (env) =>
+      body(readResource({ policy: testRulePolicy, vault: env.vault }, "o2b://lessons").text),
     holdsData: nonEmptyText,
   },
   {
@@ -274,14 +288,18 @@ const READERS: ReadonlyArray<Reader> = [
     // The rebuilt page carries the page's frontmatter and body; its key
     // order is the fold's, so the page is compared parsed.
     read: (env) =>
-      readResource({ vault: env.vault }, `o2b://preference/${FIXTURE.confirmed}`)
+      readResource(
+        { policy: testRulePolicy, vault: env.vault },
+        `o2b://preference/${FIXTURE.confirmed}`,
+      )
         .text.split("\n")
         .toSorted(),
     holdsData: mentions("Principle of tabs"),
   },
   {
     name: "topic resource",
-    read: (env) => readResource({ vault: env.vault }, "o2b://topic/tabs").text,
+    read: (env) =>
+      readResource({ policy: testRulePolicy, vault: env.vault }, "o2b://topic/tabs").text,
     holdsData: mentions("Principle of tabs"),
   },
   {
@@ -293,9 +311,12 @@ const READERS: ReadonlyArray<Reader> = [
 
 /** The lessons digest as a reader gets it: regenerated on the legacy twin, rendered on demand once switched. */
 function regenerateLessonsBody(env: StoreEnv): string {
-  regenerateLessons(env.vault, defaultConfigPath(), { now: FIXTURE_NOW });
+  regenerateLessons(env.vault, defaultConfigPath(), { policy: testRulePolicy, now: FIXTURE_NOW });
   return readFileSync(
-    lessonsDigestPathForRead(env.vault, defaultConfigPath(), { now: FIXTURE_NOW }),
+    lessonsDigestPathForRead(env.vault, defaultConfigPath(), {
+      policy: testRulePolicy,
+      now: FIXTURE_NOW,
+    }),
     "utf8",
   );
 }
@@ -322,6 +343,7 @@ describe("compiled digests on a switched machine", () => {
   test("the active digest is cached in the device-local state, never in the vault", () => {
     useEnv(own.switched);
     const path = activeDigestPathForRead(own.switched.vault, {
+      policy: testRulePolicy,
       now: FIXTURE_NOW,
       configPath: defaultConfigPath(),
     });
@@ -329,6 +351,7 @@ describe("compiled digests on a switched machine", () => {
     const first = readFileSync(path, "utf8");
     // An unchanged body keeps the cached generation.
     activeDigestPathForRead(own.switched.vault, {
+      policy: testRulePolicy,
       now: new Date("2026-11-08T00:00:00Z"),
       configPath: defaultConfigPath(),
     });
@@ -362,18 +385,21 @@ describe("compiled digests on a switched machine", () => {
     const env = own.switched;
     useEnv(env);
     const path = activeDigestPathForRead(env.vault, {
+      policy: testRulePolicy,
       now: FIXTURE_NOW,
       configPath: defaultConfigPath(),
     });
     const before = readFileSync(path, "utf8");
     expect(before).toContain(`\`${FIXTURE.confirmed}\``);
     setExpiration(env.vault, FIXTURE.confirmed, "2026-11-07", {
+      policy: testRulePolicy,
       now: FIXTURE_NOW,
       configPath: defaultConfigPath(),
     });
     expect(readFileSync(path, "utf8")).toBe(before);
     expect(
       activeDigestPathForRead(env.vault, {
+        policy: testRulePolicy,
         now: new Date("2026-11-07T23:59:59Z"),
         configPath: defaultConfigPath(),
       }),
@@ -381,6 +407,7 @@ describe("compiled digests on a switched machine", () => {
     expect(readFileSync(path, "utf8")).toBe(before);
     expect(
       activeDigestPathForRead(env.vault, {
+        policy: testRulePolicy,
         now: new Date("2026-11-08T00:00:00Z"),
         configPath: defaultConfigPath(),
       }),

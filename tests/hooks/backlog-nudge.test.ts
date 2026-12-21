@@ -13,6 +13,7 @@
  * stays byte-identical. Every path exits 0.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { defaultConfigPath } from "../../src/core/config.ts";
@@ -116,6 +117,7 @@ async function seedBacklog(n: number): Promise<void> {
     // own dedup index, and two concurrent imports would race the vault.
     // oxlint-disable-next-line no-await-in-loop
     await importSession(vault, path, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "tester",

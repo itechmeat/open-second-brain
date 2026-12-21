@@ -19,6 +19,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * marker at local reach would be a clean sweep over an empty fixture.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -103,7 +104,7 @@ beforeEach(async () => {
         date: "2026-05-01",
         slug,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     if (reserved) reserveFile(res.path);
   }
@@ -130,7 +131,11 @@ function makePref(slug: string, topic?: string): void {
       evidenced_by: [`[[sig-2026-05-01-${slug}]]`],
       confirmed_at: "2026-05-02T00:00:00Z",
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -152,7 +157,7 @@ function reserveFile(path: string): void {
 
 /** Read one resource at `reach`, folding a refusal into the answer. */
 function read(uri: string, reach: TransportReach): string {
-  const ctx: ResourceContext = { vault, reach };
+  const ctx: ResourceContext = { policy: testRulePolicy, vault, reach };
   try {
     return readResource(ctx, uri).text;
   } catch (err) {

@@ -4,6 +4,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * ladder's model step is queued", "The queue needs the brain store",
  * "Accepted is not finished" scenario "A dry run").
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -70,7 +71,11 @@ function seed(slug: string): void {
       last_evidence_at: "2026-11-10T00:00:00Z",
       confidence: "medium",
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -219,8 +224,14 @@ describe("a live pass", () => {
       });
       expect(preview.rollups).toHaveLength(1);
       expect(preview.model_work).toBeUndefined();
-      const bundle = stageDream(vault, { platformDirsEnv: processDirsEnv(), now: NOW, configPath });
+      const bundle = stageDream(vault, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        now: NOW,
+        configPath,
+      });
       validateDreamBundle(vault, bundle.runId, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: NOW,
         configPath,

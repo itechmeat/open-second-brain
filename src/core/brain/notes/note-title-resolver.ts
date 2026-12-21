@@ -68,6 +68,7 @@ export function resolveNoteTarget(
   rawTarget: string,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
+  policy: import("../policy/index.ts").RulePolicyPort,
 ): string {
   const raw = rawTarget ?? "";
   const body = extractTargetBody(raw);
@@ -83,7 +84,7 @@ export function resolveNoteTarget(
   if (title.length === 0) {
     throw new NoteTitleResolutionError("empty_target", "note target must not be empty");
   }
-  return resolveByTitle(vault, title, platformDirsEnv, configPath);
+  return resolveByTitle(vault, title, platformDirsEnv, configPath, policy);
 }
 
 /**
@@ -127,8 +128,9 @@ function resolveByTitle(
   title: string,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
+  policy: import("../policy/index.ts").RulePolicyPort,
 ): string {
-  const candidates = collectNoteBasenames(vault, platformDirsEnv, configPath)
+  const candidates = collectNoteBasenames(vault, platformDirsEnv, configPath, policy)
     .filter((entry) => entry.title === title)
     .map((entry) => entry.relPath)
     .toSorted((a, b) => a.localeCompare(b));
@@ -167,8 +169,9 @@ function collectNoteBasenames(
   vault: string,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
+  policy: import("../policy/index.ts").RulePolicyPort,
 ): ReadonlyArray<NoteBasenameEntry> {
-  const roots = resolveNoteRoots(vault, configPath, platformDirsEnv);
+  const roots = resolveNoteRoots(vault, configPath, platformDirsEnv, policy);
   if (roots.length === 0) return [];
 
   const rules = buildNoteWalkRules(vault, configPath);

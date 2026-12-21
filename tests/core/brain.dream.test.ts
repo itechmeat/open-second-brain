@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -65,7 +66,7 @@ function seedSignal(opts: {
       slug: opts.slug,
       scope: "writing",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 
@@ -166,7 +167,11 @@ describe("dream — rebuttal of a confirmed preference", () => {
         last_evidence_at: "2026-05-10T00:00:00Z",
         confidence: "medium",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     // 3 opposite-sign signals.
     seedSignal({ topic: "positive-rule", slug: "r1", signal: "negative", date: "2026-05-14" });
@@ -209,7 +214,11 @@ describe("dream — pinned preference survives stale-no-evidence", () => {
         confidence: "medium",
         pinned: true,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     // Default stale_evidence_days = 90; pick a now well past that.
@@ -254,7 +263,11 @@ describe("dream — stale-no-evidence retires confirmed pref", () => {
         last_evidence_at: "2026-01-10T00:00:00Z",
         confidence: "medium",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const res = dream(vault, {
       platformDirsEnv: processDirsEnv(),
@@ -283,7 +296,11 @@ describe("dream — stale-no-evidence retires confirmed pref", () => {
         last_evidence_at: "2026-01-10T00:00:00Z",
         confidence: "medium",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     moveToRetired(vault, preferencePath(vault, "evolving-rule"), "rebutted", {
       now: new Date("2026-02-01T00:00:00Z"),
@@ -334,7 +351,11 @@ describe("dream — expired-unconfirmed retires unconfirmed pref past window", (
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const res = dream(vault, {
       platformDirsEnv: processDirsEnv(),
@@ -364,7 +385,11 @@ describe("dream — unconfirmed → confirmed promotion on first applied evidenc
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     // Drop an apply-evidence log entry.
     appendApplyEvidence(
@@ -406,7 +431,11 @@ describe("dream — unconfirmed → confirmed promotion on first applied evidenc
         confirmed_at: "2026-05-02T00:00:00Z",
         evidenced_by: ["[[sig-keep]]"],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       vault,
@@ -420,7 +449,11 @@ describe("dream — unconfirmed → confirmed promotion on first applied evidenc
         confirmed_at: "2026-05-02T00:00:00Z",
         evidenced_by: ["[[sig-drop]]"],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     appendApplyEvidence(
       vault,
@@ -449,6 +482,7 @@ describe("dream — unconfirmed → confirmed promotion on first applied evidenc
       configPath: defaultConfigPath(),
     });
     mergePreferences(vault, "pref-keep", "pref-drop", {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-05-07T00:00:00Z"),
       agentName: "test-agent",
@@ -491,7 +525,11 @@ describe("dream — confidence formula at boundaries", () => {
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     // Generate apply-evidence entries spread over days. The most
     // recent one drives `last_evidence_at`. "fresh" anchors near
@@ -752,7 +790,11 @@ describe("dream — quarantine entry", () => {
         last_evidence_at: null,
         confidence: "low",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     // 3 applied + 3 violated → entry condition met (applied=3 > 2 and violated=3 ≥ applied=3).
     for (let i = 0; i < 3; i++) {
@@ -803,7 +845,11 @@ describe("dream — quarantine entry", () => {
         last_evidence_at: null,
         confidence: "low",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     for (let i = 0; i < 2; i++) {
       appendApplyEvidence(
@@ -850,7 +896,11 @@ describe("dream — quarantine → retired (quarantine-violated)", () => {
         last_evidence_at: "2026-05-08T00:00:00Z",
         confidence: "low",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     // Mirror those counters in the log so the recompute matches the
     // persisted snapshot, then add the trigger event.
@@ -904,7 +954,11 @@ describe("dream — quarantine → retired (quarantine-violated)", () => {
         confidence: "low",
         pinned: true,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     for (let i = 0; i < 3; i++) {
       appendApplyEvidence(
@@ -961,7 +1015,11 @@ describe("dream — outdated evidence retires with superseded-by-context", () =>
         last_evidence_at: "2026-05-08T00:00:00Z",
         confidence: "medium",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     appendApplyEvidence(
       vault,
@@ -1000,7 +1058,11 @@ describe("dream — outdated evidence retires with superseded-by-context", () =>
         confidence: "medium",
         pinned: true,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     appendApplyEvidence(
       vault,
@@ -1037,7 +1099,11 @@ describe("dream — quarantine → confirmed (recovery)", () => {
         last_evidence_at: "2026-05-08T00:00:00Z",
         confidence: "low",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     for (let i = 0; i < 3; i++) {
       appendApplyEvidence(

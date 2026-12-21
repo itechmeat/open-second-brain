@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * sink are unaffected (back-compat).
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -60,7 +61,12 @@ describe("writePreferenceTxn audit sink", () => {
       vault,
       baseInput(),
       [],
-      { platformDirsEnv: processDirsEnv(), overwrite: false, configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        overwrite: false,
+        configPath: defaultConfigPath(),
+      },
       undefined,
       audit("dream", "promoted from cluster"),
     );
@@ -78,7 +84,12 @@ describe("writePreferenceTxn audit sink", () => {
       vault,
       baseInput(),
       [],
-      { platformDirsEnv: processDirsEnv(), overwrite: false, configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        overwrite: false,
+        configPath: defaultConfigPath(),
+      },
       undefined,
       audit(),
     );
@@ -89,7 +100,12 @@ describe("writePreferenceTxn audit sink", () => {
         confirmed_at: "2026-05-29T12:00:00Z",
       }),
       [],
-      { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        overwrite: true,
+        configPath: defaultConfigPath(),
+      },
       undefined,
       audit(),
     );
@@ -105,7 +121,12 @@ describe("writePreferenceTxn audit sink", () => {
         confirmed_at: "2026-05-29T12:00:00Z",
       }),
       [],
-      { platformDirsEnv: processDirsEnv(), overwrite: false, configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        overwrite: false,
+        configPath: defaultConfigPath(),
+      },
       undefined,
       audit(),
     );
@@ -118,7 +139,12 @@ describe("writePreferenceTxn audit sink", () => {
         applied_count: 5,
       }),
       [],
-      { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        overwrite: true,
+        configPath: defaultConfigPath(),
+      },
       undefined,
       audit(),
     );
@@ -128,6 +154,7 @@ describe("writePreferenceTxn audit sink", () => {
 
   test("writes no audit file when the sink is omitted (back-compat)", () => {
     writePreferenceTxn(vault, baseInput(), [], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       overwrite: false,
       configPath: defaultConfigPath(),
@@ -146,7 +173,12 @@ describe("moveToRetired audit sink", () => {
         confirmed_at: "2026-05-29T12:00:00Z",
       }),
       [],
-      { platformDirsEnv: processDirsEnv(), overwrite: false, configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        overwrite: false,
+        configPath: defaultConfigPath(),
+      },
       undefined,
       audit(),
     );
@@ -176,12 +208,18 @@ describe("mergePreferences audit", () => {
           evidenced_by: [`[[sig-2026-05-29-${slug}]]`],
         }),
         [],
-        { platformDirsEnv: processDirsEnv(), overwrite: false, configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          overwrite: false,
+          configPath: defaultConfigPath(),
+        },
         undefined,
         audit(),
       );
     }
     mergePreferences(vault, "pref-keep", "pref-drop", {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-05-31T09:00:00Z"),
       agentName: "operator",

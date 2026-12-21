@@ -1,7 +1,8 @@
+import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
 import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
-import { contextVault } from "../tool-contract.ts";
+import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 /**
@@ -269,6 +270,7 @@ async function toolBrainHygiene(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const policy = await openRulePolicy();
   const mode = args["mode"] ?? "scan";
   if (mode !== "scan" && mode !== "apply" && mode !== "refresh" && mode !== "archive_get") {
     throw new MCPError(INVALID_PARAMS, "'mode' must be one of: scan, apply, refresh, archive_get");
@@ -320,6 +322,7 @@ async function toolBrainHygiene(
     const readable = readableAtContextReachOrUndefined(ctx);
     const fullPlan = planRecompile(ctx.vault, {
       configPath: ctx.configPath ?? defaultConfigPath(),
+      policy,
     });
     const plan =
       readable === undefined
@@ -349,6 +352,7 @@ async function toolBrainHygiene(
                   ctx.vault,
                   entry,
                   ctx.configPath ?? defaultConfigPath(),
+                  policy,
                 );
                 return true;
               } catch (err) {
@@ -361,6 +365,7 @@ async function toolBrainHygiene(
         });
     const result = await executeRecompile(ctx.vault, runnable, defaultConfigSnapshotGate(), {
       configPath: ctx.configPath ?? defaultConfigPath(),
+      policy,
       dryRun,
       agent: resolveAgentName(ctx.configPath ?? undefined),
       now,
@@ -419,7 +424,7 @@ async function toolBrainHygiene(
   // the rule here rather than threading it through four detector
   // signatures also means a detector added later inherits it.
   const view = everyArtifactRefView(
-    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath()),
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(ctx.vault, contextReach(ctx)),
   );
   const findings = view.keep(scanned.findings, (f) => findingRefs(ctx.vault, f));
@@ -477,6 +482,7 @@ async function toolBrainHygiene(
   // (`members-at-reach.ts`): a refused action is one entry of `errors`.
   const result = await applyHygienePlan(ctx.vault, plan, {
     configPath: ctx.configPath ?? defaultConfigPath(),
+    policy,
     dryRun,
     platformDirsEnv: processDirsEnv(),
     warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),

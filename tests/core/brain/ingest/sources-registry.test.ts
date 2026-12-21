@@ -6,6 +6,7 @@
  * treated as not-found, never deleted.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -55,6 +56,7 @@ function seedSource(sourcePath: string): string {
     },
     SNAPSHOT_GATE,
     {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: new Date("2026-01-01T00:00:00Z"),

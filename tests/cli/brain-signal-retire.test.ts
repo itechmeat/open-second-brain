@@ -6,6 +6,7 @@
  * non-signal id exits 2 (never a silent no-op).
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -53,7 +54,7 @@ function seed(slug: string): string {
       source_type: "extracted",
       dedup_hash: `hash-${slug}`,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   return res.id;
 }

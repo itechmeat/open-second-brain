@@ -17,6 +17,7 @@
  * writer that knows the material may claim.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -72,6 +73,7 @@ afterEach(() => {
 describe("session import stamps the class", () => {
   test("every signal a session replay writes carries content_class", async () => {
     const res = await importSession(vault, CLAUDE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -90,12 +92,14 @@ describe("session import stamps the class", () => {
 
   test("the stamp rides the signal through a re-run dedup unchanged", async () => {
     await importSession(vault, CLAUDE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
     });
     const second = await importSession(vault, CLAUDE, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -139,6 +143,7 @@ function ingestLocalSource() {
     },
     SNAPSHOT_GATE,
     {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: new Date("2026-06-13T12:00:00Z"),
@@ -168,6 +173,7 @@ describe("ingest stamps the class", () => {
       },
       SNAPSHOT_GATE,
       {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: new Date("2026-06-14T12:00:00Z"),
@@ -191,6 +197,7 @@ describe("operator-authored CLI writes stay unmarked", () => {
   test("a note created under a claimed cli channel carries no class", () => {
     setOriginChannel(ORIGIN_CHANNEL.cli);
     const res = createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/ByHand.md",
       content: "operator words",

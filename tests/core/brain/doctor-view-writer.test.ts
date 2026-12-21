@@ -4,6 +4,7 @@
  * command that moves the role; a writer that renders or sends its idle
  * heartbeat is not, and nothing is said while the store is not in use.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -80,6 +81,7 @@ function silent(at: number) {
   const report = runDoctor(
     vault,
     {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,

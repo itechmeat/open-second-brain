@@ -13,6 +13,7 @@
  * check a pass runs is wrapped for the run to log its name as a finding
  * first, and the wrapping is undone after each test.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { createHash } from "node:crypto";
@@ -215,6 +216,7 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
         runDoctor(
           vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -246,6 +248,7 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
     const result = runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -275,6 +278,7 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
       runDoctor(
         vault,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -353,6 +357,7 @@ describe.each(MODES)("%s, assembled twice", (_label, pass, vaultOf) => {
         runDoctor(
           vaultA,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -378,6 +383,7 @@ describe.each(MODES)("%s, assembled twice", (_label, pass, vaultOf) => {
       runDoctor(
         vaultB,
         {
+          policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
@@ -421,6 +427,7 @@ describe.each(MODES)("%s, read only", (_label, _pass, vaultOf) => {
     runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,

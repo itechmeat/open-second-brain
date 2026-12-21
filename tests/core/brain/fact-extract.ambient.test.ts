@@ -13,6 +13,7 @@
  * config error.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -102,6 +103,7 @@ function route(facts: ExtractedFact[], dedup: Map<string, DedupIndexEntry>, opts
   return routeExtractedFacts(
     vault,
     {
+      policy: testRulePolicy,
       ...ambientGuardrails(vault, defaultConfigPath()),
       host: FACT_ROUTE_HOST,
       configPath: defaultConfigPath(),

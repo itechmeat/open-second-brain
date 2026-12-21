@@ -25,10 +25,13 @@ import { pluginConfigData, requirePlatformDirsEnv, type PlatformDirsEnv } from "
 import {
   BRAIN_SESSIONS_DEFAULTS,
   BrainSettingsUnreadableError,
-  loadBrainConfigDetailed,
   resolveSessions,
-} from "../brain/policy/config-exports.ts";
+} from "../paths/index.ts";
 import type { ResolvedBrainSessionsConfig } from "../brain/types.ts";
+import type { RulePolicyPort } from "../brain/policy/index.ts";
+
+/** The policy operation the capture boundary reads from its caller. */
+export type CaptureBoundaryPolicy = Pick<RulePolicyPort, "loadBrainConfigDetailedAt">;
 
 export type SessionCaptureDecision = "capture" | "ignore" | "stateless";
 
@@ -95,6 +98,8 @@ export function compileCaptureBoundary(policy: ResolvedBrainSessionsConfig): Cap
 }
 
 export interface BuildCaptureBoundaryOptions {
+  /** The policy operations the module takes from its caller. */
+  readonly policy: CaptureBoundaryPolicy;
   /** Platform directories of the host, for the machine-local config read. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Device-local config override for tests; defaults to the standard chain. */
@@ -153,7 +158,7 @@ export function buildCaptureBoundary(
   requirePlatformDirsEnv(opts?.platformDirsEnv, "buildCaptureBoundary");
   let vaultPolicy: ResolvedBrainSessionsConfig;
   try {
-    vaultPolicy = resolveSessions(loadBrainConfigDetailed(vault, configPath).config);
+    vaultPolicy = resolveSessions(opts.policy.loadBrainConfigDetailedAt(vault, configPath).config);
   } catch (err) {
     if (err instanceof BrainSettingsUnreadableError) return closedBoundary(err.message);
     vaultPolicy = BRAIN_SESSIONS_DEFAULTS;

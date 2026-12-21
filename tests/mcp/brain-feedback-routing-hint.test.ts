@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * gates the write and never appears when the vault has no scope corpus.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -86,7 +87,11 @@ function confirmScoped(slug: string, scope: string): void {
       evidenced_by: ["[[sig-2026-07-27-seed]]"],
       scope,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 

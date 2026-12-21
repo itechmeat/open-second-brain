@@ -31,7 +31,7 @@ import {
   parseReceiptShardRef,
   type ReceiptShardRef,
 } from "../../../core/audit/receipts/types.ts";
-import { brainVerbContext, fail, parse, resolveBrainAgent } from "../helpers.ts";
+import { brainVerbContext, fail, openRulePolicy, parse, resolveBrainAgent } from "../helpers.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import { refuseDocumentDeny } from "../../../core/rules/write-disposition.ts";
 import { withDestructiveSnapshot } from "../../../core/snapshots/snapshot-gate.ts";
@@ -182,6 +182,7 @@ export async function cmdBrainReceipts(argv: string[]): Promise<number> {
     expect = n;
   }
 
+  const policy = await openRulePolicy();
   let result: ReceiptCompactResult;
   try {
     result = compactReceiptLedgers(vault, {
@@ -196,7 +197,7 @@ export async function cmdBrainReceipts(argv: string[]): Promise<number> {
       resolveAgent: () => resolveAgentName(config),
       platformDirsEnv: processDirsEnv(),
       refuseDocumentDeny: (vault, lane, platformDirsEnv, subject) =>
-        refuseDocumentDeny(vault, lane, platformDirsEnv, subject, {
+        refuseDocumentDeny(vault, lane, platformDirsEnv, policy, subject, {
           warn: permissionWarningSinkFor(vault, config),
         }),
       withDestructiveSnapshot: (vault, reason, op, opts) =>

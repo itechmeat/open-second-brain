@@ -13,15 +13,6 @@
  * retired.
  */
 
-import {
-  CLASSIFY_BATCH_MAX,
-  ClassifyError,
-  classifyRules,
-  holdBackMisfiled,
-  listUnclassified,
-} from "../../../core/rules/rule-classify.ts";
-import { readRuleSubjects } from "../../../core/rules/rule-subject-store.ts";
-import { writeRuleSummary } from "../../../core/rules/rule-subject-summary.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { fail, ok, okJson, parse, resolveBrainAgent, usageError } from "../helpers.ts";
 
@@ -32,6 +23,7 @@ const USAGE =
   "       o2b brain rules check [--dry-run] [--json]";
 
 export async function cmdBrainRules(argv: string[]): Promise<number> {
+  const rules = await import("../../../core/rules/index.ts");
   const { flags, positional } = parse(argv, {
     about: { type: "string" },
     facet: { type: "string" },
@@ -48,13 +40,13 @@ export async function cmdBrainRules(argv: string[]): Promise<number> {
   const json = flags["json"] === true;
   switch (action) {
     case "unclassified": {
-      const read = readRuleSubjects(config);
+      const read = rules.readRuleSubjects(config);
       if (read === null) return fail("no brain store on this machine");
       const limit = flags["limit"] === undefined ? undefined : Number(flags["limit"]);
       if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
         return usageError("brain rules unclassified --limit must be a positive integer");
       }
-      const page = listUnclassified(read, {
+      const page = rules.listUnclassified(read, {
         ...(limit !== undefined ? { limit } : {}),
         ...(flags["after"] !== undefined ? { after: String(flags["after"]) } : {}),
       });
@@ -71,11 +63,13 @@ export async function cmdBrainRules(argv: string[]): Promise<number> {
       if (ids.length === 0 || flags["about"] === undefined) {
         return usageError(`brain rules classify needs rule ids and --about\n${USAGE}`);
       }
-      if (ids.length > CLASSIFY_BATCH_MAX) {
-        return usageError(`brain rules classify takes at most ${CLASSIFY_BATCH_MAX} rules at once`);
+      if (ids.length > rules.CLASSIFY_BATCH_MAX) {
+        return usageError(
+          `brain rules classify takes at most ${rules.CLASSIFY_BATCH_MAX} rules at once`,
+        );
       }
       try {
-        const outcomes = classifyRules(
+        const outcomes = rules.classifyRules(
           ids.map((preference) => ({
             preference,
             about: flags["about"] as "person" | "project" | "environment",
@@ -97,7 +91,7 @@ export async function cmdBrainRules(argv: string[]): Promise<number> {
             configPath: config,
           },
         );
-        writeRuleSummary(new Date(), config);
+        rules.writeRuleSummary(new Date(), config);
         if (json) {
           okJson({ outcomes });
         } else {
@@ -107,17 +101,17 @@ export async function cmdBrainRules(argv: string[]): Promise<number> {
         }
         return outcomes.some((o) => o.status === "unknown") ? 1 : 0;
       } catch (err) {
-        if (err instanceof ClassifyError) return fail(`brain rules classify: ${err.message}`);
+        if (err instanceof rules.ClassifyError) return fail(`brain rules classify: ${err.message}`);
         throw err;
       }
     }
     case "check": {
-      const held = holdBackMisfiled({
+      const held = rules.holdBackMisfiled({
         now: new Date(),
         dryRun: flags["dry-run"] === true,
         configPath: config,
       });
-      if (flags["dry-run"] !== true) writeRuleSummary(new Date(), config);
+      if (flags["dry-run"] !== true) rules.writeRuleSummary(new Date(), config);
       if (json) {
         okJson({ held_back: held.length, rules: held });
         return 0;

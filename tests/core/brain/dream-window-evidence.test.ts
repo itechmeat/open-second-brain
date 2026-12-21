@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { readFileSync } from "node:fs";
@@ -30,7 +31,11 @@ function seedPreference(vault: string, slug: string): void {
       confirmed_at: "2026-05-02T00:00:00Z",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   appendApplyEvidence(
     vault,
@@ -111,7 +116,11 @@ describe("dream window evidence", () => {
           confirmed_at: "2025-01-02T00:00:00Z",
           evidenced_by: [],
         },
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
       for (let i = 0; i < 200; i++) {
         appendLogEvent(env.vault, {

@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * its own unit coverage.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -59,7 +60,11 @@ function makePref(slug: string): void {
       confirmed_at: "2026-05-02T00:00:00Z",
       evidenced_by: [`[[sig-2026-05-01-${slug}]]`],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 

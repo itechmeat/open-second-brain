@@ -17,7 +17,7 @@ import { ResponseShapeError } from "../../core/brain/response-shape.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { coerceStr } from "../coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
-import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
+import { openRulePolicy, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { wrapToolErrors } from "./shared.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
 import { lanePath, laneVault } from "./lane-vault.ts";
@@ -44,10 +44,12 @@ async function toolBrainDesignNote(
     // A record-lane tool works with no vault: its pages are store records then.
     const vault = laneVault(ctx);
     if (args["note"] === undefined) {
+      const policy = await openRulePolicy();
+      const ownerView = gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath(), policy);
       const report = planDesignNote(vault, topic, {
         now: new Date(),
         reads: DESIGN_NOTE_READS,
-        ownerScope: gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath()).scope,
+        ownerVisible: ownerView.visible,
         readable: readableAtContextReach(ctx),
       });
       const g = report.grounding;

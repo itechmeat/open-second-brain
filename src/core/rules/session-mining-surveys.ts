@@ -33,9 +33,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
 import { acquireLockSyncWithRetry, ingestLockRemedy } from "../brain/sync-lockfile.ts";
-import { isoSecond } from "../brain/time.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { machineStatePath } from "../state/machine-state.ts";
+import { isoSecondAt } from "../paths/index.ts";
 
 /** Only survey-store schema this build understands. */
 export const SESSION_MINING_SURVEYS_SCHEMA_VERSION = 1 as const;
@@ -178,7 +178,7 @@ export function recordMiningSurvey(
     const hashes = [...prior.filter((h) => h !== hash), hash].slice(
       -MAX_SURVEYED_HASHES_PER_SESSION,
     );
-    surveys[key] = { hashes, surveyedAt: isoSecond(now) };
+    surveys[key] = { hashes, surveyedAt: isoSecondAt({ nowMs: now.getTime() }) };
     const keys = Object.keys(surveys);
     if (keys.length > MAX_SURVEYED_SESSIONS) {
       // A damaged row reads with an empty surveyedAt and so goes first.

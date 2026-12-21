@@ -1,12 +1,9 @@
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { resolveAgentName } from "../../../core/config.ts";
-import {
-  appendApplyEvidence,
-  BrainPreferenceNotFoundError,
-} from "../../../core/rules/apply-evidence.ts";
 import { brainVerbContext, fail, normalizeFlagString, ok, okJson, parse } from "../helpers.ts";
 
 export async function cmdBrainApplyEvidence(argv: string[]): Promise<number> {
+  const rules = await import("../../../core/rules/index.ts");
   const { flags } = parse(argv, {
     vault: { type: "string" },
     pref: { type: "string" },
@@ -45,7 +42,7 @@ export async function cmdBrainApplyEvidence(argv: string[]): Promise<number> {
   }
 
   try {
-    const out = appendApplyEvidence(
+    const out = rules.appendApplyEvidence(
       vault,
       {
         pref_id: String(flags["pref"]),
@@ -65,7 +62,7 @@ export async function cmdBrainApplyEvidence(argv: string[]): Promise<number> {
     }
     return 0;
   } catch (exc) {
-    if (exc instanceof BrainPreferenceNotFoundError) {
+    if (exc instanceof rules.BrainPreferenceNotFoundError) {
       process.stderr.write(`${exc.message}\n`);
       return 2;
     }

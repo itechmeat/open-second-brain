@@ -16,7 +16,13 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { buildTodayDashboard } from "../../../core/brain/temporal/today-dashboard.ts";
 import { parseOptionalNumberFlag } from "../../coerce.ts";
-import { brainVerbContext, localTimeFields, parse, usageError } from "../helpers.ts";
+import {
+  brainVerbContext,
+  localTimeFields,
+  parse,
+  usageError,
+  openRulePolicy,
+} from "../helpers.ts";
 
 export async function cmdBrainToday(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -46,6 +52,7 @@ export async function cmdBrainToday(argv: string[]): Promise<number> {
 
   // The operator's own shell is at local reach: the board section is asked for (task-board WP11).
   const dashboard = buildTodayDashboard(vault, {
+    policy: await openRulePolicy(),
     configPath: defaultConfigPath(),
     platformDirsEnv: processDirsEnv(),
     now: new Date(),

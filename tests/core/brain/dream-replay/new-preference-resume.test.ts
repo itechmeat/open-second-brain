@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * frozen effect and must finish the window, not refuse the preference it
  * created itself.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync } from "node:fs";
@@ -52,7 +53,7 @@ function promotingBrain(): DreamReplayFixture {
         slug,
         scope: "coding",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
   return f;

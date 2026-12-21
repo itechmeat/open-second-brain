@@ -18,6 +18,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * ones in force.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -387,25 +388,30 @@ describe("call sites: an unreadable config is surfaced, never absorbed", () => {
   }
 
   test("resolveNoteRoots: absent config still means `no folders to walk`", () => {
-    expect(resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv())).toEqual([]);
+    expect(resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv(), testRulePolicy)).toEqual(
+      [],
+    );
   });
 
   test("resolveNoteRoots: an unreadable config raises rather than walking nothing", () => {
     breakConfig();
-    expect(() => resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv())).toThrow(
-      BrainConfigError,
-    );
+    expect(() =>
+      resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv(), testRulePolicy),
+    ).toThrow(BrainConfigError);
   });
 
   test("renderActive: an uninitialised vault still renders its digest", () => {
-    expect(renderActive(vault, { configPath: defaultConfigPath() }).counts.confirmed).toBe(0);
+    expect(
+      renderActive(vault, { policy: testRulePolicy, configPath: defaultConfigPath() }).counts
+        .confirmed,
+    ).toBe(0);
   });
 
   test("renderActive: an unreadable config raises, naming the file", () => {
     breakConfig();
     let caught: unknown;
     try {
-      renderActive(vault, { configPath: defaultConfigPath() });
+      renderActive(vault, { policy: testRulePolicy, configPath: defaultConfigPath() });
     } catch (err) {
       caught = err;
     }
@@ -428,7 +434,7 @@ describe("call sites: an unreadable config is surfaced, never absorbed", () => {
       return true;
     }) as typeof process.stderr.write;
     try {
-      regenerateActiveQuiet(vault, { configPath: defaultConfigPath() });
+      regenerateActiveQuiet(vault, { policy: testRulePolicy, configPath: defaultConfigPath() });
     } finally {
       process.stderr.write = original;
     }
@@ -446,7 +452,11 @@ describe("call sites: an unreadable config is surfaced, never absorbed", () => {
    * section an operator reads as their most-applied rules.
    */
   test("renderDigest: an uninitialised vault renders on the documented window", () => {
-    const rendered = renderDigest(vault, { storePagesIn, format: "json" }, defaultConfigPath());
+    const rendered = renderDigest(
+      vault,
+      { policy: testRulePolicy, storePagesIn, format: "json" },
+      defaultConfigPath(),
+    );
     const payload = JSON.parse(rendered.content) as {
       most_applied: { window_days: number; limit: number };
     };
@@ -458,7 +468,11 @@ describe("call sites: an unreadable config is surfaced, never absorbed", () => {
     breakConfig();
     let caught: unknown;
     try {
-      renderDigest(vault, { storePagesIn, format: "json" }, defaultConfigPath());
+      renderDigest(
+        vault,
+        { policy: testRulePolicy, storePagesIn, format: "json" },
+        defaultConfigPath(),
+      );
     } catch (err) {
       caught = err;
     }

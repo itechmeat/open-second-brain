@@ -30,7 +30,7 @@ export {
   SessionScopeError,
   resolveSessionScope,
 } from "./session-scope.ts";
-export { TAG_RE, extractTagValues, isObsidianTagValue, stripCode } from "./tags.ts";
+export { TAG_RE, extractTagValues, isObsidianTagValue, readLabels, stripCode } from "./tags.ts";
 export { TAG_VALUE_RULE_TEXT, TagSyntaxError, requireObsidianTagValue } from "./tag-value.ts";
 export { chunkTokenStarts, countChunkTokens } from "./chunk-tokens.ts";
 export { compareVersions, parseVersion } from "./semver.ts";
@@ -61,3 +61,4 @@ export {
   neutralizeUntrustedText,
   stripInjectionControls,
 } from "./neutralize-untrusted.ts";
+export { WRITE_REFUSAL_NEXT_COMMAND } from "./write-refusal-exit.ts";

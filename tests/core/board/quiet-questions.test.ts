@@ -17,6 +17,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *
  * The hook's own runs: `tests/hooks/active-inject-board-quiet.test.ts`.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -100,16 +101,12 @@ describe("how many quiet questions are named (lead ruling on the report of WP12,
     const { d, longestFirst } = twelveQuiet("o2b-quiet-ten-");
     const digest = renderDigest(
       d.e.vault,
-      { storePagesIn, format: "markdown" },
+      { policy: testRulePolicy, storePagesIn, format: "markdown" },
       defaultConfigPath(),
     ).content;
     const brief = buildMorningBrief(
       d.e.vault,
-      {
-        now: new Date(),
-        topK: 10,
-        includePrivateBoard: true,
-      },
+      { policy: testRulePolicy, now: new Date(), topK: 10, includePrivateBoard: true },
       defaultConfigPath(),
     ).text;
     for (const text of [digest, brief]) {
@@ -150,7 +147,11 @@ describe("how many quiet questions are named (lead ruling on the report of WP12,
     for (const id of ids) expect(notice).toContain(`o2b brain board ack ${id}`);
     expect(notice).not.toContain(" more: ");
     const section = sectionLines(
-      renderDigest(d.e.vault, { storePagesIn, format: "markdown" }, defaultConfigPath()).content,
+      renderDigest(
+        d.e.vault,
+        { policy: testRulePolicy, storePagesIn, format: "markdown" },
+        defaultConfigPath(),
+      ).content,
     );
     expect(section.map(identityOf).toSorted()).toEqual(ids.toSorted());
   });
@@ -335,16 +336,12 @@ describe("the command the count line names (lead ruling on the report of WP12, i
       });
       const digest = renderDigest(
         d.e.vault,
-        { storePagesIn, format: "markdown" },
+        { policy: testRulePolicy, storePagesIn, format: "markdown" },
         defaultConfigPath(),
       ).content;
       const brief = buildMorningBrief(
         d.e.vault,
-        {
-          now: new Date(),
-          topK: 10,
-          includePrivateBoard: true,
-        },
+        { policy: testRulePolicy, now: new Date(), topK: 10, includePrivateBoard: true },
         defaultConfigPath(),
       ).text;
       const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local)?.text ?? "";

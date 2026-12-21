@@ -41,7 +41,7 @@ import { join } from "node:path";
 
 import type { FrontmatterMap } from "../types.ts";
 import { parseFrontmatter, writeFrontmatterAtomic } from "../vault.ts";
-import { regenerateActiveQuiet } from "./active.ts";
+import { regenerateActiveQuiet, type ActivePolicy } from "./active.ts";
 import { EXPIRATION_DATE_FIELD, normalizeExpirationDate } from "./expiration.ts";
 import { appendLogEvent } from "../brain/log.ts";
 import { memoryIdOfStoreRef } from "./lifecycle/memory-target.ts";
@@ -55,9 +55,9 @@ import { isPrivateFrontmatter } from "../store/private-page.ts";
 import { rowNamesPrivatePage } from "../store/reference-privacy.ts";
 import { preferencePageRel, signalPageRel } from "../store/read/memory-ids.ts";
 import { routeSignalState, storeSignal } from "./signal-state.ts";
-import { isoSecond } from "../brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
+import { isoSecondAt } from "../paths/index.ts";
 
 /**
  * The value that CLEARS an expiration.
@@ -157,6 +157,8 @@ export interface SetExpirationResult {
 }
 
 export interface SetExpirationOptions {
+  /** The policy operations the module takes from its caller. */
+  readonly policy: ActivePolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string /** Agent stamped on the audit event; defaults to the surface's own name. */;
   readonly agent?: string;
@@ -395,7 +397,7 @@ export function setExpiration(
   const now = opts.now ?? new Date();
   const logChange = (): void => {
     appendLogEvent(vault, {
-      timestamp: isoSecond(now),
+      timestamp: isoSecondAt({ nowMs: now.getTime() }),
       eventType: BRAIN_LOG_EVENT_KIND.expirationSet,
       body: {
         target: `[[${trimmed}]]`,
@@ -435,7 +437,12 @@ export function setExpiration(
   } finally {
     // The preference write is authoritative even if its audit append throws.
     if (preferenceWritten && trimmed.startsWith("pref-")) {
-      regenerateActiveQuiet(vault, { configPath: opts.configPath, now, legacyOnly: true });
+      regenerateActiveQuiet(vault, {
+        configPath: opts.configPath,
+        now,
+        legacyOnly: true,
+        policy: opts.policy,
+      });
     }
   }
 

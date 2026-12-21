@@ -37,6 +37,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  *     records which kept their identity still land.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -93,6 +94,7 @@ function row(overrides: Record<string, unknown> = {}): Record<string, unknown> {
 describe("a preference row that lost an identity is refused, not written", () => {
   test("a redacted id is refused with the reason that names the cause", () => {
     const result = restorePreferences(dest, [row({ id: `pref-${REDACTION_PLACEHOLDER}` })], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -107,6 +109,7 @@ describe("a preference row that lost an identity is refused, not written", () =>
 
   test("a redacted topic is refused - the topic is the dream pass's key", () => {
     const result = restorePreferences(dest, [row({ topic: REDACTION_PLACEHOLDER })], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -122,7 +125,11 @@ describe("a preference row that lost an identity is refused, not written", () =>
     const result = restorePreferences(
       dest,
       [row({ aliases: ["keep-me", REDACTION_PLACEHOLDER] })],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     expect(result.restored).toEqual([]);
@@ -134,6 +141,7 @@ describe("a preference row that lost an identity is refused, not written", () =>
     // Half an identity is still a lost identity, and two rows redacted at
     // the same position collide exactly as two bare placeholders do.
     const result = restorePreferences(dest, [row({ topic: `api-${REDACTION_PLACEHOLDER}-key` })], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -146,6 +154,7 @@ describe("a placeholder in payload text is an honest redaction and still restore
   test("a redacted principle restores verbatim", () => {
     const principle = `paste ${REDACTION_PLACEHOLDER} into the deploy step`;
     const result = restorePreferences(dest, [row({ principle })], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -157,6 +166,7 @@ describe("a placeholder in payload text is an honest redaction and still restore
 
   test("a redacted body carries no refusal - the body is not restored at all", () => {
     const result = restorePreferences(dest, [row({ body: REDACTION_PLACEHOLDER })], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -177,7 +187,11 @@ describe("the refusal is per record, and the rest of the bundle lands", () => {
         row({ id: `pref-${REDACTION_PLACEHOLDER}`, topic: "coding" }),
         row({ id: "pref-intact-rule" }),
       ],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     expect(result.restored).toEqual(["pref-intact-rule"]);
@@ -199,7 +213,7 @@ describe("the refusal is per record, and the rest of the bundle lands", () => {
         graph: { nodes: [] },
         preferences: [row({ topic: REDACTION_PLACEHOLDER }), row({ id: "pref-intact-rule" })],
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
 
@@ -231,7 +245,11 @@ describe("the page-graph half answers the same question", () => {
       {
         nodes: [{ id: "X", path: `${REDACTION_PLACEHOLDER}.md`, title: "X", links: [] }],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     expect(result.created).toEqual([]);
@@ -245,7 +263,11 @@ describe("the page-graph half answers the same question", () => {
       {
         nodes: [{ id: "X", path: "Notes/Alpha.md", title: REDACTION_PLACEHOLDER, links: [] }],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     expect(result.created).toEqual([]);
@@ -263,7 +285,11 @@ describe("the page-graph half answers the same question", () => {
           { id: "C", path: "Notes/Intact.md", title: "Intact", links: [] },
         ],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     expect(result.created).toEqual(["Notes/Intact.md"]);
@@ -277,7 +303,11 @@ describe("the page-graph half answers the same question", () => {
       {
         nodes: [{ id: "A", path: "Notes/Alpha.md", title: "Alpha", links: ["Beta"] }],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     expect(result.created).toEqual(["Notes/Alpha.md"]);

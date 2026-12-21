@@ -4,6 +4,7 @@
  * provenance must raise `IdempotencyPayloadMismatchError` rather than silently
  * deduping. They must therefore be part of the checkpoint content hash.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -37,11 +38,13 @@ const base = {
 describe("saveSessionCheckpoint idempotency covers provenance (CR #127.6)", () => {
   test("same session id + same payload dedupes", () => {
     const first = saveSessionCheckpoint(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       ...base,
       host: "claude",
     });
     const second = saveSessionCheckpoint(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       ...base,
       host: "claude",
@@ -51,20 +54,32 @@ describe("saveSessionCheckpoint idempotency covers provenance (CR #127.6)", () =
   });
 
   test("same session id + different host throws", () => {
-    saveSessionCheckpoint(vault, { platformDirsEnv: processDirsEnv(), ...base, host: "claude" });
+    saveSessionCheckpoint(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      ...base,
+      host: "claude",
+    });
     expect(() =>
-      saveSessionCheckpoint(vault, { platformDirsEnv: processDirsEnv(), ...base, host: "codex" }),
+      saveSessionCheckpoint(vault, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        ...base,
+        host: "codex",
+      }),
     ).toThrow(IdempotencyPayloadMismatchError);
   });
 
   test("same session id + different sourceTurnIds throws", () => {
     saveSessionCheckpoint(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       ...base,
       sourceTurnIds: ["t1", "t2"],
     });
     expect(() =>
       saveSessionCheckpoint(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         ...base,
         sourceTurnIds: ["t1", "t3"],
@@ -95,13 +110,21 @@ describe("checkpoint signals of non-Latin topics", () => {
         },
       ],
     };
-    const first = saveSessionCheckpoint(vault, { ...input, platformDirsEnv: processDirsEnv() });
+    const first = saveSessionCheckpoint(vault, {
+      policy: testRulePolicy,
+      ...input,
+      platformDirsEnv: processDirsEnv(),
+    });
     expect(first.signals.map((s) => s.id.replace(/^sig-\d{4}-\d{2}-\d{2}-/u, ""))).toEqual([
       caselessWords.join("-"),
       ideographWord,
     ]);
     expect(
-      saveSessionCheckpoint(vault, { ...input, platformDirsEnv: processDirsEnv() }).deduped,
+      saveSessionCheckpoint(vault, {
+        policy: testRulePolicy,
+        ...input,
+        platformDirsEnv: processDirsEnv(),
+      }).deduped,
     ).toBe(true);
   });
 });
@@ -119,6 +142,7 @@ const step = (steps: ReadonlyArray<string>) => ({
 describe("the board step never enters the receipt (task-board WP9 9.2; closing review part 2 findings 2 and 9)", () => {
   test("after a checkpoint with next steps, the ledger's record of its key names no card identity, title or count", () => {
     const first = saveSessionCheckpoint(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       ...base,
       nextSteps: ["Ship the beta"],
@@ -134,6 +158,7 @@ describe("the board step never enters the receipt (task-board WP9 9.2; closing r
     // The retry is answered early: the board step does not run, and its answer has no board part.
     let ran = 0;
     const retry = saveSessionCheckpoint(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       ...base,
       nextSteps: ["Ship the beta"],
@@ -147,6 +172,7 @@ describe("the board step never enters the receipt (task-board WP9 9.2; closing r
 
   test("a board step that throws changes neither the status, the key nor the summary", () => {
     const failing = saveSessionCheckpoint(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       ...base,
       nextSteps: ["Ship the beta"],
@@ -164,6 +190,7 @@ describe("the board step never enters the receipt (task-board WP9 9.2; closing r
     expect(JSON.stringify(lookupKey(vault, "checkpoint:sess-1"))).not.toContain("zqfailedzq");
     expect(
       saveSessionCheckpoint(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         ...base,
         nextSteps: ["Ship the beta"],

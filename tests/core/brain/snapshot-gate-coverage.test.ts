@@ -38,6 +38,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     writes.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -441,6 +442,7 @@ describe("delete-by-source stops overclaiming its recovery point", () => {
       },
       SNAPSHOT_GATE,
       {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "tester",
         now: NOW,
@@ -452,6 +454,7 @@ describe("delete-by-source stops overclaiming its recovery point", () => {
   test("without --include-originals the archive really does cover the deletion", () => {
     seedSource();
     const plan = deleteBySource(vault, "imports/benchmark.md", SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
       now: NOW,
@@ -464,6 +467,7 @@ describe("delete-by-source stops overclaiming its recovery point", () => {
   test("with --include-originals it names the bytes no archive holds", () => {
     seedSource();
     const plan = deleteBySource(vault, "imports/benchmark.md", SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
       includeOriginals: true,
@@ -482,6 +486,7 @@ describe("delete-by-source stops overclaiming its recovery point", () => {
   test("a dry run promises nothing, because it destroys nothing", () => {
     seedSource();
     const plan = deleteBySource(vault, "imports/benchmark.md", SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       includeOriginals: true,
     });
@@ -491,6 +496,7 @@ describe("delete-by-source stops overclaiming its recovery point", () => {
 
   test("a confirmed run with no work reports nothing at risk, not a lost archive", () => {
     const plan = deleteBySource(vault, "imports/absent.md", SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
       now: NOW,

@@ -21,6 +21,7 @@
  * normaliser here.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -110,6 +111,7 @@ describe("ingestSource - a bracketed source is the same source", () => {
   test("bracketed and bare spellings write one summary page, not two", () => {
     seed(SOURCE);
     const bare = ingestSource(vault, { ...INPUT, sourcePath: SOURCE }, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -120,6 +122,7 @@ describe("ingestSource - a bracketed source is the same source", () => {
       { ...INPUT, sourcePath: `[[${SOURCE}]]` },
       SNAPSHOT_GATE,
       {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,

@@ -25,6 +25,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     written entirely through shipped surfaces.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -158,14 +159,17 @@ function enforcing(scope: string): OwnerScopeDelivery {
  */
 function writeThroughEveryCoreWriter(vault: string): void {
   writePreference(vault, prefInput("direct"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
   writePreferenceTxn(vault, prefInput("txn"), [], {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
   writePreference(vault, prefInput("premise"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
@@ -179,6 +183,7 @@ function writeThroughEveryCoreWriter(vault: string): void {
       premises: ["pref-premise"],
     },
     {
+      policy: testRulePolicy,
       unconfirmedWindowDays: unconfirmedWindowDays(vault, defaultConfigPath()),
       platformDirsEnv: processDirsEnv(),
       host: DERIVE_FACT_HOST,
@@ -189,14 +194,23 @@ function writeThroughEveryCoreWriter(vault: string): void {
   writePreference(
     vault,
     { ...prefInput("merge-keep"), topic: "merge" },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   writePreference(
     vault,
     { ...prefInput("merge-drop"), topic: "merge" },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   mergePreferences(vault, "pref-merge-keep", "pref-merge-drop", {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     now: NOW,
     agentName: SELF,
@@ -243,6 +257,7 @@ test("gate fail: every core preference writer stamps the resolved identity", () 
 test("gate warn: ownership is written so the operator can watch what fail would remove", () => {
   const vault = makeVault("warned", GATE_MODE.warn);
   writePreference(vault, prefInput("direct"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
@@ -293,6 +308,7 @@ test("gate fail: the CLI feedback writer stamps the server-resolved identity", a
 test("a rewrite carries the existing owner forward and never transfers ownership", () => {
   const vault = makeVault("carry", GATE_MODE.fail, OTHER);
   writePreference(vault, prefInput("owned"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
@@ -306,7 +322,12 @@ test("a rewrite carries the existing owner forward and never transfers ownership
   writePreference(
     vault,
     { ...prefInput("owned"), principle: "rewritten" },
-    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      overwrite: true,
+      configPath: defaultConfigPath(),
+    },
   );
   expect(ownerOf(vault, "owned")).toBe(OTHER);
 });
@@ -314,6 +335,7 @@ test("a rewrite carries the existing owner forward and never transfers ownership
 test("a page that predates the gate stays shared when the gate is switched on", () => {
   const vault = makeVault("legacy", GATE_MODE.off);
   writePreference(vault, prefInput("legacy"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
@@ -331,7 +353,12 @@ test("a page that predates the gate stays shared when the gate is switched on", 
   writePreference(
     vault,
     { ...prefInput("legacy"), principle: "rewritten" },
-    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      overwrite: true,
+      configPath: defaultConfigPath(),
+    },
   );
   expect(ownerOf(vault, "legacy")).toBeNull();
 });
@@ -348,7 +375,11 @@ test("an explicit caller-supplied owner still wins over the resolved identity", 
   writePreference(
     vault,
     { ...prefInput("explicit"), owner: OTHER },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 
   expect(ownerOf(vault, "explicit")).toBe(OTHER);
@@ -408,7 +439,11 @@ test("owner-write gate fail: an explicit owner other than the resolved identity 
     writePreference(
       vault,
       { ...prefInput("claimed"), owner: OTHER },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
   } catch (err) {
     message = (err as Error).message;
@@ -425,7 +460,11 @@ test("owner-write gate warn: a cross-owner write is allowed with exactly one led
   writePreference(
     vault,
     { ...prefInput("watched"), owner: OTHER },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   expect(ownerOf(vault, "watched")).toBe(OTHER);
 
@@ -443,7 +482,11 @@ test("owner-write gate warn: a matching-identity explicit owner logs no ledger r
   writePreference(
     vault,
     { ...prefInput("own-claim"), owner: SELF },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   expect(ownerOf(vault, "own-claim")).toBe(SELF);
   expect(queryDecisionLedger(vault, {})).toEqual([]);
@@ -458,7 +501,11 @@ test("owner-write gate: an unreadable Brain config fails closed on a cross-owner
     writePreference(
       vault,
       { ...prefInput("closed"), owner: OTHER },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
   } catch (err) {
     message = (err as Error).message;
@@ -477,7 +524,11 @@ test("owner-write gate: an unreadable Brain config still passes the caller's own
   writePreference(
     vault,
     { ...prefInput("agreeing"), owner: SELF },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   expect(ownerOf(vault, "agreeing")).toBe(SELF);
 });
@@ -494,7 +545,11 @@ test("owner-write gate: a document denying owner_write refuses even with the gat
     writePreference(
       vault,
       { ...prefInput("denied"), owner: OTHER },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
   } catch (err) {
     message = (err as Error).message;
@@ -515,7 +570,11 @@ test("owner-write gate: a document allow cannot talk a fail gate out of the refu
     writePreference(
       vault,
       { ...prefInput("still-refused"), owner: OTHER },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
   } catch (err) {
     message = (err as Error).message;
@@ -584,6 +643,7 @@ test("an unusable resolved identity refuses the write instead of hiding the page
 
   expect(() =>
     writePreference(vault, prefInput("blank"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     }),
@@ -618,6 +678,7 @@ test("gate fail: the placeholder identity refuses the write instead of owning th
 
   expect(() =>
     writePreference(vault, prefInput("unowned"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     }),
@@ -650,6 +711,7 @@ test("an unreadable Brain config refuses the write rather than inferring an owne
   let message = "";
   try {
     writePreference(vault, prefInput("guessed"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -673,6 +735,7 @@ test("an ABSENT Brain config still writes, ownerless, as the documented default"
   process.env["OPEN_SECOND_BRAIN_CONFIG"] = configPath;
 
   writePreference(vault, prefInput("defaulted"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
@@ -783,6 +846,7 @@ test("the claude-memory importer stamps the resolved identity like every other w
 
   const { importClaudeMemory } = await import("../../../src/core/brain/import-claude-memory.ts");
   const result = importClaudeMemory({
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     vault,
     memoryDir,
@@ -807,6 +871,7 @@ test("with the gate off the importer writes no owner at all", async () => {
 
   const { importClaudeMemory } = await import("../../../src/core/brain/import-claude-memory.ts");
   importClaudeMemory({
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     vault,
     memoryDir,

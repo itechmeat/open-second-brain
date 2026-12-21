@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -47,7 +48,11 @@ function makePref(slug: string, pinned: boolean): string {
       evidenced_by: [`[[sig-2026-05-13-${slug}]]`],
       pinned,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   return r.path;
 }
@@ -59,6 +64,7 @@ describe("setPinned — happy paths", () => {
     expect(before.pinned).toBe(false);
 
     const res = setPinned(vault, "flippable", true, {
+      policy: testRulePolicy,
       now: new Date("2026-05-14T07:00:00Z"),
       agent: "claude",
       configPath: defaultConfigPath(),
@@ -79,6 +85,7 @@ describe("setPinned — happy paths", () => {
   test("true → false: changed: true, log gets an unpin event", () => {
     const path = makePref("unpinnable", true);
     const res = setPinned(vault, "unpinnable", false, {
+      policy: testRulePolicy,
       now: new Date("2026-05-14T08:00:00Z"),
       configPath: defaultConfigPath(),
     });
@@ -94,12 +101,14 @@ describe("setPinned — happy paths", () => {
   test("accepts both 'pref-foo' and 'foo' forms", () => {
     makePref("either-form", false);
     const a = setPinned(vault, "pref-either-form", true, {
+      policy: testRulePolicy,
       now: new Date("2026-05-14T09:00:00Z"),
       configPath: defaultConfigPath(),
     });
     expect(a.changed).toBe(true);
     // Idempotent path: prefixed form should still resolve to same file.
     const b = setPinned(vault, "either-form", true, {
+      policy: testRulePolicy,
       now: new Date("2026-05-14T09:00:01Z"),
       configPath: defaultConfigPath(),
     });
@@ -112,6 +121,7 @@ describe("setPinned — idempotency", () => {
     makePref("already-pinned", true);
 
     const res = setPinned(vault, "already-pinned", true, {
+      policy: testRulePolicy,
       now: new Date("2026-05-14T10:00:00Z"),
       configPath: defaultConfigPath(),
     });
@@ -127,6 +137,7 @@ describe("setPinned — idempotency", () => {
   test("false → false: changed: false and no log event", () => {
     makePref("never-pinned", false);
     const res = setPinned(vault, "never-pinned", false, {
+      policy: testRulePolicy,
       now: new Date("2026-05-14T10:00:00Z"),
       configPath: defaultConfigPath(),
     });
@@ -143,6 +154,7 @@ describe("setPinned — body preservation", () => {
     const bodyBefore = before.split("---\n").slice(2).join("---\n");
 
     setPinned(vault, "preserve-body", true, {
+      policy: testRulePolicy,
       now: new Date("2026-05-14T10:00:00Z"),
       configPath: defaultConfigPath(),
     });
@@ -156,14 +168,17 @@ describe("setPinned — body preservation", () => {
 describe("setPinned — error paths", () => {
   test("missing preference throws BrainPreferenceNotFoundError", () => {
     expect(() =>
-      setPinned(vault, "does-not-exist", true, { configPath: defaultConfigPath() }),
+      setPinned(vault, "does-not-exist", true, {
+        policy: testRulePolicy,
+        configPath: defaultConfigPath(),
+      }),
     ).toThrow(BrainPreferenceNotFoundError);
   });
 
   test("empty pref_id throws", () => {
-    expect(() => setPinned(vault, "", true, { configPath: defaultConfigPath() })).toThrow(
-      /missing field|empty slug/,
-    );
+    expect(() =>
+      setPinned(vault, "", true, { policy: testRulePolicy, configPath: defaultConfigPath() }),
+    ).toThrow(/missing field|empty slug/);
   });
 });
 

@@ -25,11 +25,17 @@ import { assertSafeMemoryPath, homeRelativePath } from "./claude-memory-paths.ts
 import { claudeMemoryBackend } from "./agent-backend/claude.ts";
 import type { MemorySourceBackend } from "./agent-backend/types.ts";
 import { BRAIN_PREFERENCES_REL, preferencePath } from "./paths.ts";
-import { preferencePresence, resolvedOwnerFor } from "../rules/preference.ts";
+import {
+  preferencePresence,
+  resolvedOwnerFor,
+  type PreferencePolicy,
+} from "../rules/preference.ts";
 import { TagSyntaxError } from "./tag-syntax.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 
 export interface ImportClaudeMemoryOpts {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: PreferencePolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   readonly vault: string;
@@ -279,6 +285,7 @@ export function importClaudeMemory(opts: ImportClaudeMemoryOpts): ImportClaudeMe
           undefined,
           opts.configPath,
           opts.platformDirsEnv,
+          opts.policy,
         ),
       };
       try {

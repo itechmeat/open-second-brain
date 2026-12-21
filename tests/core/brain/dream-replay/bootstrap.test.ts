@@ -4,6 +4,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * spec "An existing brain starts from its retained history", "A brain
  * that is not on the store is never reported as covered").
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -51,7 +52,7 @@ function capture(vault: string, slug: string, topic: string, day: number, agent 
       slug,
       scope: "coding",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 

@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * Every test runs against its own temp HOME, state base, vault and store
  * root under one named parent, removed in teardown.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -109,7 +110,11 @@ function seedPreference(slug: string, extra: Record<string, unknown> = {}): void
       confidence: "high",
       ...extra,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -172,7 +177,7 @@ describe("other dual-written records", () => {
         date: "2026-11-06",
         slug: "lease",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     expect(ofKind("shared", SIGNAL_KIND)).toEqual([]);
     expect(ofKind("private", SIGNAL_KIND).length).toBe(1);

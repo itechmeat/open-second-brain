@@ -247,6 +247,8 @@ async function scenario(
   const { newUlid } = await import("../src/core/store/ulid.ts");
   const { writeSignal } = await import("../src/core/rules/signal.ts");
   const { writePreference } = await import("../src/core/rules/preference.ts");
+  const { openPolicy } = await import("../src/core/brain/policy/index.ts");
+  const policy = await openPolicy({ vault: null, configPath: places.config }).rulePolicy();
   const { appendBrainNote } = await import("../src/core/brain/notes/note.ts");
   const { writePinnedContext } = await import("../src/core/delivery/pinned.ts");
   const { setBrainSetting } = await import("../src/core/brain/policy/settings-write.ts");
@@ -278,7 +280,11 @@ async function scenario(
       date: now.toISOString().slice(0, 10),
       slug: "tests-first",
     },
-    { platformDirsEnv: processDirsEnv(), warn: permissionWarningSinkFor(vault, configPath) },
+    {
+      platformDirsEnv: processDirsEnv(),
+      warn: permissionWarningSinkFor(vault, configPath),
+      policy,
+    },
   );
   writePreference(
     vault,
@@ -293,7 +299,12 @@ async function scenario(
       evidenced_by: [`[[${signal.id}]]`],
       confidence_value: 0,
     },
-    { overwrite: false, configPath, platformDirsEnv: processDirsEnv() },
+    {
+      overwrite: false,
+      configPath,
+      platformDirsEnv: processDirsEnv(),
+      policy,
+    },
   );
   appendBrainNote({
     platformDirsEnv: processDirsEnv(),

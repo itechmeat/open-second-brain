@@ -7,6 +7,7 @@
  * a held device clock lock in a process whose shared lock wait budget is
  * spent, as in a hook whose budget a busy lock used up.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
@@ -59,6 +60,7 @@ describe("a refused signal write during the session capture", () => {
           "see https://example.com/some/page\n@o2b feedback positive topic=held principle=refused-marker-write",
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),

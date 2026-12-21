@@ -13,6 +13,7 @@
  *     through the shared rules-block writer, never through `node:fs`.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -680,7 +681,7 @@ describe("resolveLessonsPromotionScopes", () => {
     process.env[ENV_KEY] = "[backend, testing]";
     let thrown: unknown = null;
     try {
-      resolvePromotionScopesStrict(defaultConfigPath(), process.env);
+      resolvePromotionScopesStrict(defaultConfigPath(), process.env, testRulePolicy);
     } catch (err) {
       thrown = err;
     }
@@ -695,7 +696,7 @@ describe("resolveLessonsPromotionScopes", () => {
     delete process.env[ENV_KEY];
     let configThrown: unknown = null;
     try {
-      resolvePromotionScopesStrict(join(tmp, "missing-config.yaml"), process.env);
+      resolvePromotionScopesStrict(join(tmp, "missing-config.yaml"), process.env, testRulePolicy);
     } catch (configError) {
       configThrown = configError;
     }

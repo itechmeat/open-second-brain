@@ -15,6 +15,7 @@
  *     write that never happened.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -125,6 +126,7 @@ describe("SubagentStop capture", () => {
         agent_id: AGENT_ID,
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -145,6 +147,7 @@ describe("SubagentStop capture", () => {
       vault,
       { hook_event_name: "Stop", session_id: "delegation-session" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -176,6 +179,7 @@ describe("tool_response — carried, not dropped", () => {
         tool_response: { is_error: true, content: "write refused" },
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -205,6 +209,7 @@ describe("tool_response — carried, not dropped", () => {
         tool_response: { is_error: false },
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -229,6 +234,7 @@ describe("tool_response — carried, not dropped", () => {
         tool_input: { ...feedback, topic: "tool-response-quiet" },
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),

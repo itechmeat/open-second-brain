@@ -1,0 +1,696 @@
+/**
+ * The public surface of the door of `core/rules`: the exact value and
+ * type names `src/core/rules/index.ts` exports, the file each name is
+ * forwarded from, the whole-statement form of its type exports, and the
+ * lifecycle replay names taken as stated contract additions.
+ */
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import ts from "typescript";
+
+import { tempDirs } from "../helpers/temp-dir.ts";
+
+setDefaultTimeout(60_000);
+const mkTemp = tempDirs();
+const REPO = resolve(import.meta.dir, "..", "..");
+const TSCONFIG = join(REPO, "tsconfig.json");
+const DOOR = join(REPO, "src", "core", "rules", "index.ts");
+
+interface Forwarded {
+  readonly values: ReadonlyArray<string>;
+  readonly types: ReadonlyArray<string>;
+}
+
+const INVENTORY: Readonly<Record<string, Forwarded>> = {
+  "./active-budget-pressure.ts": { values: ["computeActiveBudgetPressure"], types: [] },
+  "./active-budget.ts": {
+    values: ["budgetActiveBodyContent", "wholeBodyCut"],
+    types: ["BodyCut", "BudgetedBody"],
+  },
+  "./active.ts": {
+    values: [
+      "activeDigestPathForRead",
+      "legacyActiveIsStale",
+      "readActiveForReader",
+      "readerNarrowsActive",
+      "regenerateActive",
+      "regenerateActiveQuiet",
+      "renderActiveForReader",
+    ],
+    types: ["ActiveReaderOptions", "RegenerateActiveOptions", "RegenerateActiveResult"],
+  },
+  "./apply-evidence.ts": {
+    values: [
+      "BrainPreferenceNotFoundError",
+      "appendApplyEvidence",
+      "applyEvidencePrivacy",
+      "isApplyEvidenceTargetPresent",
+    ],
+    types: ["AppendApplyEvidenceInput", "AppendApplyEvidenceOptions"],
+  },
+  "./capture-boundary.ts": {
+    values: ["buildCaptureBoundary"],
+    types: ["CaptureBoundary", "SessionCaptureDecision"],
+  },
+  "./commitment.ts": { values: ["readCommitmentTier", "validateCommitmentTier"], types: [] },
+  "./compiled-digest-path.ts": {
+    values: ["compiledDigestPath", "digestCacheRoot", "digestsRenderedOnDemand"],
+    types: [],
+  },
+  "./confidence.ts": { values: ["BAND_RANK", "computeConfidence", "rebandConfidence"], types: [] },
+  "./dead-letter.ts": {
+    values: [
+      "DeadLetterError",
+      "deadLetterPath",
+      "isDeadLetterLane",
+      "listDeadLetters",
+      "readDeadLetter",
+    ],
+    types: ["DeadLetterPayload", "DeadLetterRecord"],
+  },
+  "./evidence-read.ts": {
+    values: ["privateEvidenceCounts", "readEvidenceDays"],
+    types: ["EvidenceDay"],
+  },
+  "./evidence.ts": {
+    values: ["matchEvidenceForSlug"],
+    types: ["CollectEvidenceOptions", "CollectedEvidence"],
+  },
+  "./expiration-set.ts": {
+    values: [
+      "EXPIRATION_CLEAR",
+      "EXPIRATION_REFUSAL_CODE",
+      "EXPIRATION_REFUSAL_CODES",
+      "ExpirationTargetNotFoundError",
+      "ExpirationValueError",
+      "InvalidExpirationTargetError",
+      "setExpiration",
+    ],
+    types: ["SetExpirationResult"],
+  },
+  "./expiration.ts": {
+    values: ["filterExpired", "isExpired", "normalizeExpirationDate"],
+    types: [],
+  },
+  "./extract-signals-prefilter.ts": {
+    values: [
+      "EXTRACT_MINING_TOMBSTONE_SKIP_REASON",
+      "extractPrefilterActive",
+      "planExtractSignalsPrefiltered",
+      "recordExtractPrefilterCommit",
+      "resolveExtractPrefilterConfig",
+    ],
+    types: [],
+  },
+  "./extract-signals.ts": {
+    values: [
+      "ExtractSignalsError",
+      "buildMiningStep",
+      "commitExtractedSignals",
+      "selectMinedTurns",
+    ],
+    types: ["CommitExtractedSignalsResult", "ExtractedSignalItem"],
+  },
+  "./gates/durability.ts": {
+    values: ["classifyDurability", "resolveDurabilityDenylist"],
+    types: [],
+  },
+  "./gates/legacy-archive.ts": { values: ["readRemovalMarker", "sameVaultPath"], types: [] },
+  "./gates/recoverability.ts": {
+    values: ["DEFAULT_DESTRUCTIVE_BLAST_RADIUS", "classifyRecoverability"],
+    types: ["DestructiveBlastRadius", "RecoverabilityVerdict"],
+  },
+  "./gates/repair-key.ts": { values: ["isExempt", "repairKey"], types: [] },
+  "./gates/role-tokens.ts": {
+    values: ["DEFAULT_ROLE_TOKENS", "loadVaultMap", "resolveRoleToken", "resolveTokens"],
+    types: [],
+  },
+  "./gates/view-guard.ts": {
+    values: ["inVault", "isInViewFolder", "viewFolderRefusalFor", "viewFolderRefusalWith"],
+    types: [],
+  },
+  "./gates/view-names.ts": {
+    values: [
+      "VIEW_ABOUT_ME_PAGE",
+      "VIEW_DECISIONS_DIR",
+      "VIEW_DECISIONS_PAGE",
+      "VIEW_HISTORY_DIR",
+      "VIEW_PROJECTS_DIR",
+      "VIEW_PULSE_PAGE",
+      "VIEW_REPORTS_DIR",
+      "VIEW_RULES_PAGE",
+      "VIEW_SOURCES_DIR",
+      "VIEW_TOPIC_ARCHIVE_PAGE",
+      "VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED",
+      "VIEW_TOPIC_PAGE",
+    ],
+    types: [],
+  },
+  "./gates/view-paths.ts": {
+    values: [
+      "RESERVED_DEVICE_NAME_RE",
+      "isRetiringPageShape",
+      "isTopicArchivePage",
+      "isTopicMainPage",
+      "pageFileInside",
+      "retiringPageFile",
+      "topicPageNames",
+    ],
+    types: [],
+  },
+  "./lessons-promotion.ts": {
+    values: [
+      "LESSONS_APPROVALS_FILE",
+      "LESSON_PROMOTION_BLOCKED",
+      "currentApprovalFor",
+      "gatherLessonsPromotionInputs",
+      "lessonApprovalCounts",
+      "lessonIdsInBlockBody",
+      "lessonPromotionCandidates",
+      "lessonsApprovalsPath",
+      "lessonsBlockLimit",
+      "markLessonPromoted",
+      "planLessonsBlock",
+      "readLessonApprovals",
+      "recordLessonApproval",
+      "renderLessonsBlockWithDrops",
+    ],
+    types: [
+      "LessonApprovalCounts",
+      "LessonApprovalRow",
+      "LessonPromotionCandidate",
+      "LessonsBlockPlan",
+      "RenderedLessonsBlock",
+    ],
+  },
+  "./lessons.ts": {
+    values: [
+      "LESSON_STANCE",
+      "LESSON_TIER",
+      "computeLessons",
+      "lessonsDigestPathForRead",
+      "regenerateLessons",
+      "regenerateLessonsQuiet",
+      "renderLessonsForReader",
+    ],
+    types: [
+      "ComputeLessonsOptions",
+      "LessonEntry",
+      "LessonStance",
+      "LessonTier",
+      "RegenerateLessonsOptions",
+      "RegenerateLessonsResult",
+    ],
+  },
+  "./lifecycle/correction.ts": { values: ["CorrectionError", "correct"], types: [] },
+  "./lifecycle/curator.ts": { values: ["curatorSlices"], types: ["CuratorEntry"] },
+  "./lifecycle/edit-history.ts": { values: ["readEditHistory", "renderEditHistory"], types: [] },
+  "./lifecycle/memory-target.ts": { values: ["memoryIdOfStoreRef"], types: [] },
+  "./lifecycle/page-axes.ts": {
+    values: ["PAGE_LIFECYCLE", "isMergeResolved", "mergePointerLookup", "readMergedInto"],
+    types: ["MergePointerLookup", "PageLifecycle"],
+  },
+  "./lifecycle/session-codec.ts": {
+    values: ["CODEC_ESC", "CODEC_ESC_LITERAL", "CODEC_VERSION", "compress", "expand"],
+    types: [],
+  },
+  "./lifecycle/signal-records.ts": { values: [], types: ["SignalArchivePlan", "SignalRecord"] },
+  "./lifecycle/temporal-replace.ts": {
+    values: ["TemporalReplaceError", "temporalReplace"],
+    types: [],
+  },
+  "./lifecycle/tombstone-read.ts": { values: ["buildChainLookup"], types: [] },
+  "./lifecycle/tombstone.ts": {
+    values: ["TombstoneError", "resolveChainTipInVault", "supersede", "tombstone"],
+    types: [],
+  },
+  "./memory-page-records.ts": {
+    values: ["storePreferenceRecords", "storeRetiredRecords", "storeSignalRecords"],
+    types: [],
+  },
+  "./memory-pages.ts": {
+    values: [
+      "INBOX_FOLDER_STATES",
+      "UNSTAGED_STATES",
+      "legacyMemoryPage",
+      "memoryFolderPages",
+      "memoryFromStore",
+      "memoryPageExists",
+      "memoryPageNamed",
+      "memoryRecordReads",
+      "memorySource",
+      "signalPageRaw",
+      "storeMemoryPage",
+      "storeMemoryPageAt",
+      "storeMemoryPages",
+      "storeMemoryRead",
+      "storePageInPreferenceFolders",
+      "storePagesIn",
+      "storeRecordPages",
+    ],
+    types: ["MemoryFolder", "MemoryPage", "MemoryPageKind", "StoreMemoryPage"],
+  },
+  "./merge-candidates.ts": {
+    values: ["JACCARD_MERGE_SUGGEST_THRESHOLD", "findMergeCandidates"],
+    types: [],
+  },
+  "./merge.ts": { values: ["BrainMergeError", "mergePreferences"], types: [] },
+  "./most-applied.ts": { values: ["computeMostApplied"], types: [] },
+  "./pref-audit.ts": {
+    values: ["PREF_AUDIT_GRAMMAR", "readPrefAudit", "renderPrefAudit"],
+    types: [],
+  },
+  "./preference-body.ts": { values: ["preferencePageProse"], types: [] },
+  "./preference-page-write.ts": {
+    values: [
+      "existingPreferencePageText",
+      "rewriteStorePreference",
+      "routePreferencePage",
+      "storePreferencePages",
+      "writePreferencePageText",
+    ],
+    types: ["StorePreferencePage"],
+  },
+  "./preference-provenance.ts": {
+    values: ["resolvePreferenceProvenance"],
+    types: ["SessionRefOrigin", "SignalSessionRefLookup"],
+  },
+  "./preference-store.ts": {
+    values: [
+      "PREFERENCE_TEXT_FIELD",
+      "isRetiredEntry",
+      "preferenceLockTarget",
+      "preferencesStoreOnly",
+      "storePreferenceEntry",
+    ],
+    types: [],
+  },
+  "./preference-txn.ts": {
+    values: [
+      "BRAIN_COLLISION_KIND",
+      "BrainCollisionError",
+      "noRevisionRewind",
+      "writePreferenceTxn",
+    ],
+    types: [],
+  },
+  "./preference.ts": {
+    values: [
+      "BrainStatusFolderMismatchError",
+      "DERIVED_FIELDS",
+      "loadPreference",
+      "moveToRetired",
+      "normalizeDerivedKeys",
+      "parsePinned",
+      "parsePreference",
+      "parsePreferenceMeta",
+      "parseRetired",
+      "parseRetiredMeta",
+      "preferenceFromStoreEntry",
+      "preferencePageBody",
+      "preferencePresence",
+      "preferencePrivacy",
+      "preferenceStoreRecords",
+      "resolvePreferenceSlug",
+      "resolvedOwnerFor",
+      "storeFieldsOf",
+      "storePreferenceMeta",
+      "withPreferenceProse",
+      "wouldRewritePreference",
+      "writePreference",
+    ],
+    types: ["WritePreferenceInput"],
+  },
+  "./preferences-collect.ts": {
+    values: [
+      "PREFERENCE_ID_PREFIX",
+      "collectPreferencePages",
+      "collectPreferences",
+      "formatOwnerScopeWarning",
+      "listPreferenceFiles",
+      "resolveOwnerScopeDelivery",
+    ],
+    types: ["OwnerScopeDelivery"],
+  },
+  "./retention.ts": {
+    values: ["buildRetentionReview", "summarizeRetention"],
+    types: ["RetentionReviewReport"],
+  },
+  "./retire-siblings.ts": {
+    values: [
+      "RETIRE_SIBLING_TRIGGER_REASONS",
+      "compareRetireSiblings",
+      "planRetireSiblings",
+      "retireSiblingPool",
+    ],
+    types: ["RetireSibling"],
+  },
+  "./rule-classify.ts": {
+    values: [
+      "CLASSIFY_BATCH_MAX",
+      "ClassifyError",
+      "classifyRules",
+      "holdBackMisfiled",
+      "listUnclassified",
+      "ownerWordsOf",
+      "unclassifiedIds",
+    ],
+    types: ["ClassifyItem"],
+  },
+  "./rule-state-place.ts": {
+    values: ["isShownVersion", "ruleStateFields", "shownNow", "withRuleState"],
+    types: ["CheckedRuleEntry"],
+  },
+  "./rule-subject-place.ts": { values: ["projectKey", "subjectPlacement"], types: [] },
+  "./rule-subject-store.ts": { values: ["readRuleSubjects"], types: ["RuleSubjectRead"] },
+  "./rule-subject-summary.ts": {
+    values: ["readRuleSummary", "ruleSessionLines", "ruleSummaryOf", "writeRuleSummary"],
+    types: [],
+  },
+  "./rule-subject-write.ts": {
+    values: [
+      "RuleSubjectRefusedError",
+      "checkSubject",
+      "recordSubject",
+      "strikeLimitOf",
+      "subjectOf",
+    ],
+    types: ["SubjectWrite"],
+  },
+  "./rule-subject.ts": {
+    values: [
+      "PERSON_FACETS",
+      "RULE_ABOUT",
+      "RULE_QUARANTINE_KIND",
+      "RULE_SUBJECT_KIND",
+      "activeStrikes",
+      "foldRuleSubjects",
+      "heldBackFromAboutMe",
+      "holdsOwnerSentence",
+      "knownProjects",
+      "movedAt",
+      "movedAuthority",
+      "namedProject",
+      "personRuleProblem",
+      "ruleStrikes",
+      "strikeGateRemedy",
+    ],
+    types: ["PersonFacet", "RuleSubject", "RuleSubjectInput"],
+  },
+  "./scoped-rule-key.ts": { values: ["scopedRuleKey"], types: [] },
+  "./scoped-rules.ts": {
+    values: [
+      "HARNESS_IDS",
+      "SCOPED_RULES_HEADER",
+      "SCOPED_RULES_MAX_CHARS_DEFAULT",
+      "SCOPED_RULES_NOTICE_RESERVE",
+      "SCOPED_RULE_AXES",
+      "isHarnessId",
+      "readScopedRules",
+    ],
+    types: ["HarnessId", "ScopedRuleIdentity", "ScopedRules"],
+  },
+  "./session-mining-ledger.ts": {
+    values: ["minedTurnsHash", "readSessionMiningLedger"],
+    types: ["MinedTurnMaterial", "SessionMiningEntry"],
+  },
+  "./session-mining-surveys.ts": { values: ["recordMiningSurvey"], types: [] },
+  "./shared-namespace.ts": {
+    values: ["mirrorNote", "mirrorReportFields", "mirrorSignal", "resolveSharedNamespace"],
+    types: ["MirrorOutcome"],
+  },
+  "./signal-archive.ts": {
+    values: ["archiveEnabled", "planSignalArchive", "selectArchivableSignals"],
+    types: [],
+  },
+  "./signal-retire.ts": {
+    values: [
+      "InvalidSignalIdError",
+      "SignalAlreadyRetiredError",
+      "SignalNotFoundError",
+      "retireSignal",
+    ],
+    types: [],
+  },
+  "./signal-state.ts": {
+    values: ["removeStoreSignal", "routeSignalState", "signalsStoreOnly", "writeStoreSignalStates"],
+    types: [],
+  },
+  "./signal.ts": {
+    values: [
+      "FACT_ROUTE_HOST",
+      "parseSignal",
+      "parseSignalPage",
+      "parseStoreSignal",
+      "resolveEffectiveScope",
+      "signalRecordExists",
+      "writeSignal",
+    ],
+    types: ["WriteSignalOptions"],
+  },
+  "./standing-rules-write.ts": {
+    values: [
+      "OperatorRuleTargetError",
+      "clearOperatorRules",
+      "readOperatorRules",
+      "writeOperatorRules",
+    ],
+    types: ["OperatorRuleTarget"],
+  },
+  "./standing-rules.ts": {
+    values: [
+      "StandingRulesWriteRefusedError",
+      "assertStandingRulesNotTargeted",
+      "readStandingRules",
+      "renderStandingRules",
+      "renderStandingRulesFailure",
+    ],
+    types: ["StandingRules"],
+  },
+  "./trust/assess-rule-quality.ts": { values: ["assessRuleQuality"], types: [] },
+  "./trust/compute-trust-verdict.ts": { values: ["computeTrustVerdict"], types: [] },
+  "./trust/compute-verification-delta.ts": {
+    values: ["computeVerificationDelta"],
+    types: ["VerificationDeltaEntry", "VerificationDeltaSummaryCounts"],
+  },
+  "./trust/instruction-file-ceiling.ts": { values: ["checkInstructionFileCeiling"], types: [] },
+  "./trust/maintenance-action.ts": {
+    values: [],
+    types: [
+      "ActionCategory",
+      "ActionItem",
+      "MaintenanceCollectError",
+      "MaintenanceCollectSignal",
+      "OperatorSummaryMaintenance",
+    ],
+  },
+  "./trust/operator-summary.ts": {
+    values: ["buildOperatorSummary", "renderOperatorSummaryMarkdown"],
+    types: ["OperatorDreamSummary", "SummaryDoctorPass"],
+  },
+  "./trust/owner-write-gate.ts": {
+    values: ["OWNER_SCOPE_WRITES_KEY", "refuseCrossOwnerWrite"],
+    types: [],
+  },
+  "./trust/retrieval-gate.ts": {
+    values: [
+      "RETRIEVAL_TRUST_EXCLUSION_REASON",
+      "SEARCH_TRUST_GATE_MODE",
+      "SEARCH_TRUST_GATE_MODE_CONFIG",
+      "SEARCH_TRUST_GATE_MODE_ENV",
+      "classifyRetrievalTrust",
+      "collectTrustGateRefusals",
+      "isSearchTrustGateMode",
+      "resolveSearchTrustGateLegacyEnabled",
+      "trustGateAdjuster",
+    ],
+    types: ["SearchTrustGateMode"],
+  },
+  "./trust/retrieval-receipts.ts": {
+    values: [
+      "RETRIEVAL_TRUST_REFUSAL_LANE",
+      "buildMemoryTrustAssessment",
+      "buildRetrievalDecisionTrace",
+    ],
+    types: ["RetrievalTrustRefusal"],
+  },
+  "./trust/role.ts": { values: ["BRAIN_ROLES"], types: [] },
+  "./trust/rules-block-id.ts": {
+    values: ["DEFAULT_BEGIN_MARKER", "DEFAULT_END_MARKER", "RULES_BLOCK_ID", "RULES_BLOCK_MARKERS"],
+    types: ["RulesBlockId"],
+  },
+  "./trust/self-approval-guardrail.ts": { values: ["applySelfApprovalGuardrail"], types: [] },
+  "./trust/untrusted-provenance.ts": {
+    values: [
+      "INTAKE_TRUST",
+      "UNTRUSTED_SOURCE_FRONTMATTER_KEY",
+      "hasUntrustedSourceMarker",
+      "sourceContentHashFrontmatter",
+      "untrustedSourceFrontmatter",
+    ],
+    types: ["IntakeTrust"],
+  },
+  "./write-disposition.ts": {
+    values: [
+      "WriteRefusedError",
+      "decideWriteDisposition",
+      "refuseDocumentDeny",
+      "substrateSubject",
+    ],
+    types: ["ResolveWriteDispositionOptions", "WriteSubject"],
+  },
+};
+
+const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
+const expectedValues = sorted(Object.values(INVENTORY).flatMap((f) => f.values));
+const expectedTypes = sorted(Object.values(INVENTORY).flatMap((f) => f.types));
+
+interface DoorStatements extends Forwarded {
+  readonly origin: ReadonlyMap<string, string>;
+}
+
+function doorStatements(path: string): DoorStatements {
+  const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
+  const values: string[] = [];
+  const types: string[] = [];
+  const origin = new Map<string, string>();
+  for (const statement of source.statements) {
+    if (
+      !ts.isExportDeclaration(statement) ||
+      statement.exportClause === undefined ||
+      !ts.isNamedExports(statement.exportClause) ||
+      statement.moduleSpecifier === undefined ||
+      !ts.isStringLiteral(statement.moduleSpecifier)
+    ) {
+      throw new Error(`${path}: a door holds only named re-exports`);
+    }
+    for (const element of statement.exportClause.elements) {
+      if (element.isTypeOnly)
+        throw new Error(`${path}: inline type modifier on ${element.name.text}`);
+      (statement.isTypeOnly ? types : values).push(element.name.text);
+      origin.set(element.name.text, statement.moduleSpecifier.text);
+    }
+  }
+  return { values, types, origin };
+}
+
+function compilerOptions(): ts.CompilerOptions {
+  const config = ts.readConfigFile(TSCONFIG, ts.sys.readFile);
+  return ts.parseJsonConfigFileContent(config.config, ts.sys, REPO, undefined, TSCONFIG).options;
+}
+
+/** The handlers of the routes of the change, moved to the door at demand. */
+const ROUTE_HANDLERS: ReadonlyArray<string> = [
+  "src/cli/brain/verbs/feedback.ts",
+  "src/cli/brain/verbs/apply-evidence.ts",
+  "src/cli/brain/verbs/retention.ts",
+  "src/cli/brain/verbs/reject.ts",
+  "src/cli/brain/verbs/merge.ts",
+  "src/cli/brain/verbs/audit.ts",
+  "src/cli/brain/verbs/lifecycle.ts",
+  "src/cli/brain/verbs/expire.ts",
+  "src/cli/brain/verbs/rules.ts",
+  "src/cli/brain/verbs/standing-rules.ts",
+  "src/cli/brain/verbs/extract-signals.ts",
+  "src/cli/brain/verbs/signal.ts",
+  "src/cli/brain/verbs/lessons.ts",
+  "src/mcp/brain/feedback-tool.ts",
+  "src/mcp/brain/evidence-tools.ts",
+  "src/mcp/brain/expire-tools.ts",
+  "src/mcp/brain/feedback-tools.ts",
+  "src/mcp/brain/review-tools.ts",
+  "src/mcp/brain/query-agent-tools.ts",
+  "src/mcp/brain/extract-tools.ts",
+  "src/mcp/brain/lifecycle-tools.ts",
+  "src/mcp/brain/rules-tools.ts",
+];
+
+/** The table-time edges kept and pinned by name: the value is read when the tool table is built. */
+const PINNED_TABLE_EDGES: Readonly<
+  Record<string, Readonly<Record<string, ReadonlyArray<string>>>>
+> = {
+  "src/mcp/brain/feedback-tools.ts": {
+    "../../core/rules/expiration-set.ts": ["EXPIRATION_CLEAR"],
+  },
+  "src/mcp/brain/rules-tools.ts": {
+    "../../core/rules/rule-classify.ts": ["CLASSIFY_BATCH_MAX"],
+    "../../core/rules/rule-subject.ts": ["PERSON_FACETS", "RULE_ABOUT"],
+  },
+};
+
+function innerRuleImports(
+  file: string,
+): ReadonlyArray<{ specifier: string; names: ReadonlyArray<string> }> {
+  const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest);
+  const found: Array<{ specifier: string; names: ReadonlyArray<string> }> = [];
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
+      continue;
+    const specifier = statement.moduleSpecifier.text;
+    if (!specifier.includes("core/rules/") || specifier.endsWith("core/rules/index.ts")) continue;
+    const names: string[] = [];
+    const clause = statement.importClause;
+    if (clause?.name) names.push(clause.name.text);
+    if (clause?.namedBindings && ts.isNamedImports(clause.namedBindings)) {
+      for (const element of clause.namedBindings.elements)
+        names.push((element.propertyName ?? element.name).text);
+    }
+    found.push({ specifier, names: names.toSorted() });
+  }
+  return found;
+}
+
+describe("the door of core/rules", () => {
+  test("it exports exactly its values and whole-statement types", async () => {
+    const statements = doorStatements(DOOR);
+    expect(sorted(statements.values)).toEqual(expectedValues);
+    expect(sorted(statements.types)).toEqual(expectedTypes);
+    const loaded = await import(DOOR);
+    expect(sorted(Object.keys(loaded))).toEqual(expectedValues);
+  });
+
+  test("each name is forwarded from the file that declares it", () => {
+    const { origin } = doorStatements(DOOR);
+    for (const [specifier, forwarded] of Object.entries(INVENTORY)) {
+      for (const name of [...forwarded.values, ...forwarded.types]) {
+        expect([name, origin.get(name)]).toEqual([name, specifier]);
+      }
+    }
+  });
+
+  test("every type name is a type only, and every value statement carries a value", () => {
+    const program = ts.createProgram([DOOR], compilerOptions());
+    const checker = program.getTypeChecker();
+    const symbol = checker.getSymbolAtLocation(program.getSourceFile(DOOR)!)!;
+    const meanings = new Map<string, ts.SymbolFlags>();
+    for (const exported of checker.getExportsOfModule(symbol)) {
+      const target =
+        exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+      meanings.set(exported.name, target.flags);
+    }
+    for (const name of expectedValues) {
+      expect([name, (meanings.get(name) ?? 0) & ts.SymbolFlags.Value]).not.toEqual([name, 0]);
+    }
+    for (const name of expectedTypes) {
+      const flags = meanings.get(name) ?? 0;
+      expect([name, flags & ts.SymbolFlags.Value, (flags & ts.SymbolFlags.Type) !== 0]).toEqual([
+        name,
+        0,
+        true,
+      ]);
+    }
+  });
+
+  test("each moved route handler imports no inner rules file, with the table-time edges pinned by name", () => {
+    for (const handler of ROUTE_HANDLERS) {
+      const inner = innerRuleImports(join(REPO, handler));
+      const pinned = PINNED_TABLE_EDGES[handler] ?? {};
+      const expected = Object.entries(pinned)
+        .map(([specifier, names]) => ({ specifier, names: names.toSorted() }))
+        .toSorted((a, b) => a.specifier.localeCompare(b.specifier));
+      const actual = [...inner].toSorted((a, b) => a.specifier.localeCompare(b.specifier));
+      expect([handler, actual]).toEqual([handler, expected]);
+    }
+  });
+});

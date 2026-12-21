@@ -7,7 +7,6 @@ import {
   listContinuityRecords,
 } from "./continuity/store.ts";
 import { CONTINUITY_SESSION_ID_KEY, type ContinuityRecord } from "./continuity/types.ts";
-import type { ReachView } from "../brain/reach-view.ts";
 import {
   ANSWER_QUOTE_VERDICT,
   isAnswerQuoteVerdict,
@@ -598,10 +597,14 @@ export type ReceiptReplyPresenceJoin =
  * shaping the receipt record itself undergoes. Absent (the CLI, which
  * runs at local reach by construction) withholds nothing.
  */
+interface ReceiptReachView {
+  readonly visible: (ref: string) => boolean;
+}
+
 export function lookupReceiptReplyPresence(
   vault: string,
   record: ContinuityRecord,
-  view?: ReachView,
+  view?: ReceiptReachView,
 ): ReceiptReplyPresenceJoin {
   const sessionId = record.payload[CONTINUITY_SESSION_ID_KEY];
   if (typeof sessionId !== "string" || sessionId.length === 0) {
@@ -707,7 +710,7 @@ function readablePresenceTurn(
   writtenMs: number,
   appendIndex: number,
   injectedPaths: ReadonlySet<string>,
-  view?: ReachView,
+  view?: ReceiptReachView,
 ): PresenceTurn | null {
   const stored = record.payload["per_note"];
   if (!Array.isArray(stored)) return null;

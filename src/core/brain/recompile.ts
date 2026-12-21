@@ -55,6 +55,8 @@ export interface RecompilePlan {
 }
 
 export interface ExecuteRecompileOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
   readonly dryRun?: boolean;
   readonly agent: string;
   readonly now: Date;
@@ -80,7 +82,12 @@ function resolveSource(vault: string, source: string): string {
  */
 export function planRecompile(
   vault: string,
-  options: { now?: Date; includeActiveDigest?: boolean; configPath: string },
+  options: {
+    now?: Date;
+    includeActiveDigest?: boolean;
+    configPath: string;
+    policy: import("../brain/policy/index.ts").RulePolicyPort;
+  },
 ): RecompilePlan {
   const freshness = scanFreshness(vault);
   const entries: RecompileEntry[] = [];
@@ -89,7 +96,13 @@ export function planRecompile(
   const activePath = options.includeActiveDigest ? brainActivePath(vault) : null;
   if (
     activePath !== null &&
-    legacyActiveIsStale(vault, options.configPath, activePath, options.now ?? new Date())
+    legacyActiveIsStale(
+      vault,
+      options.configPath,
+      activePath,
+      options.now ?? new Date(),
+      options.policy,
+    )
   ) {
     entries.push(
       Object.freeze({
@@ -297,7 +310,11 @@ export async function executeRecompile(
         });
         rederived.push(entry.page);
       } else if (entry.kind === "rederive-active") {
-        const digest = regenerateActive(vault, { configPath: opts.configPath, now: opts.now });
+        const digest = regenerateActive(vault, {
+          configPath: opts.configPath,
+          now: opts.now,
+          policy: opts.policy,
+        });
         if (digest.changed) rederived.push(digest.path);
       } else {
         archived.push(archivePage(vault, entry.page, opts.now, snapshotGate));

@@ -17,7 +17,7 @@ export {
   RECOVERABILITY_STATES,
   RECOVERY_COVERAGE,
   RECOVERY_COVERAGES,
-} from "../../brain/policy/recoverability.ts";
+} from "../../paths/index.ts";
 export type {
   DestructiveBlastRadius,
   RecoverabilityBlocker,
@@ -25,4 +25,4 @@ export type {
   RecoverabilityState,
   RecoverabilityVerdict,
   RecoveryCoverage,
-} from "../../brain/policy/recoverability.ts";
+} from "../../paths/index.ts";

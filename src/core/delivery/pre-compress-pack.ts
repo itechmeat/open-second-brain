@@ -26,7 +26,12 @@ import {
 } from "../rules/active.ts";
 import { BRAIN_PREFERENCES_REL } from "../brain/path-constants.ts";
 import { brainActivePath, brainDirs } from "../brain/paths.ts";
-import { brainConfigUnreadableReport } from "../brain/policy/config-exports.ts";
+import {
+  brainConfigUnreadableReport,
+  loadBrainConfig,
+  loadGuardrailsConfigSafe,
+  loadIntegrityConfigSafe,
+} from "../brain/policy/config-exports.ts";
 import {
   collectPreferences,
   resolveOwnerScopeDelivery,
@@ -214,12 +219,16 @@ function readActiveHead(
     ...(enforcedScope !== null ? { agentScope: enforcedScope } : {}),
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.restricted === true ? { restricted: true } : {}),
+    policy: { loadBrainConfig, loadGuardrailsConfigSafe, loadIntegrityConfigSafe },
   };
   // `Brain/active.md` on an unswitched machine; on a store-only one the
   // digest rendered on demand into the device-local cache (D14 item 7).
   let path: string;
   try {
-    path = activeDigestPathForRead(vault, { configPath });
+    path = activeDigestPathForRead(vault, {
+      configPath,
+      policy: { loadBrainConfig, loadGuardrailsConfigSafe, loadIntegrityConfigSafe },
+    });
   } catch (err) {
     // The on-demand render failed (an unreadable store, a store identity
     // refusal, a cache that cannot be written): withheld with the reason
@@ -262,7 +271,9 @@ export function buildPreCompressPack(
   // One gate verdict for the whole build. The preference walk and the
   // active head must agree on it, and resolving it twice also read
   // `_brain.yaml` twice per pack.
-  const ownerScope = resolveOwnerScopeDelivery(vault, opts.agentScope, configPath);
+  const ownerScope = resolveOwnerScopeDelivery(vault, opts.agentScope, configPath, {
+    loadIntegrityConfigSafe,
+  });
   const ranked = collectConfirmed(vault, ownerScope, opts.readable).toSorted((a, b) => {
     if (b.confidence !== a.confidence) return b.confidence - a.confidence;
     if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? 1 : -1;

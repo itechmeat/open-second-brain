@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * before the signal is written, so nothing is half done.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
@@ -41,7 +42,11 @@ function seed(): LaneEnv {
       confirmed_at: "2026-11-01T00:00:00Z",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   expect(readStoreEntities()?.preferences.get(`pref-${SLUG}`)?.private).toBe(true);
   return e;

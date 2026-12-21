@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * `tests/core/brain.inline-scan.test.ts`.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -56,28 +57,52 @@ describe("resolveNoteTarget - path-target delegation", () => {
   test("existing vault-relative path resolves as-is", () => {
     writeMd("Daily/2026-07-17.md");
     expect(
-      resolveNoteTarget(vault, "Daily/2026-07-17.md", processDirsEnv(), defaultConfigPath()),
+      resolveNoteTarget(
+        vault,
+        "Daily/2026-07-17.md",
+        processDirsEnv(),
+        defaultConfigPath(),
+        testRulePolicy,
+      ),
     ).toBe("Daily/2026-07-17.md");
   });
 
   test("missing .md extension is appended before delegation", () => {
     writeMd("Daily/2026-07-17.md");
     expect(
-      resolveNoteTarget(vault, "Daily/2026-07-17", processDirsEnv(), defaultConfigPath()),
+      resolveNoteTarget(
+        vault,
+        "Daily/2026-07-17",
+        processDirsEnv(),
+        defaultConfigPath(),
+        testRulePolicy,
+      ),
     ).toBe("Daily/2026-07-17.md");
   });
 
   test("wikilink-wrapped path target resolves the same way", () => {
     writeMd("Daily/2026-07-17.md");
     expect(
-      resolveNoteTarget(vault, "[[Daily/2026-07-17]]", processDirsEnv(), defaultConfigPath()),
+      resolveNoteTarget(
+        vault,
+        "[[Daily/2026-07-17]]",
+        processDirsEnv(),
+        defaultConfigPath(),
+        testRulePolicy,
+      ),
     ).toBe("Daily/2026-07-17.md");
   });
 
   test("nonexistent path target throws a typed path_not_found error", () => {
     let caught: unknown;
     try {
-      resolveNoteTarget(vault, "Daily/does-not-exist.md", processDirsEnv(), defaultConfigPath());
+      resolveNoteTarget(
+        vault,
+        "Daily/does-not-exist.md",
+        processDirsEnv(),
+        defaultConfigPath(),
+        testRulePolicy,
+      );
     } catch (err) {
       caught = err;
     }
@@ -88,7 +113,13 @@ describe("resolveNoteTarget - path-target delegation", () => {
   test("path traversal outside the vault throws path_not_found, never escapes", () => {
     let caught: unknown;
     try {
-      resolveNoteTarget(vault, "../outside.md", processDirsEnv(), defaultConfigPath());
+      resolveNoteTarget(
+        vault,
+        "../outside.md",
+        processDirsEnv(),
+        defaultConfigPath(),
+        testRulePolicy,
+      );
     } catch (err) {
       caught = err;
     }
@@ -104,15 +135,27 @@ describe("resolveNoteTarget - Obsidian-style title resolution", () => {
 
   test("unique basename match across configured note paths resolves to its path", () => {
     writeMd("Daily/Project Kickoff.md");
-    expect(resolveNoteTarget(vault, "Project Kickoff", processDirsEnv(), defaultConfigPath())).toBe(
-      "Daily/Project Kickoff.md",
-    );
+    expect(
+      resolveNoteTarget(
+        vault,
+        "Project Kickoff",
+        processDirsEnv(),
+        defaultConfigPath(),
+        testRulePolicy,
+      ),
+    ).toBe("Daily/Project Kickoff.md");
   });
 
   test("bare target matches the same as a wikilink-wrapped target", () => {
     writeMd("Journal/Weekly Review.md");
     expect(
-      resolveNoteTarget(vault, "[[Weekly Review]]", processDirsEnv(), defaultConfigPath()),
+      resolveNoteTarget(
+        vault,
+        "[[Weekly Review]]",
+        processDirsEnv(),
+        defaultConfigPath(),
+        testRulePolicy,
+      ),
     ).toBe("Journal/Weekly Review.md");
   });
 
@@ -124,6 +167,7 @@ describe("resolveNoteTarget - Obsidian-style title resolution", () => {
         "[[Weekly Review#Section|Display Text]]",
         processDirsEnv(),
         defaultConfigPath(),
+        testRulePolicy,
       ),
     ).toBe("Daily/Weekly Review.md");
   });
@@ -131,7 +175,13 @@ describe("resolveNoteTarget - Obsidian-style title resolution", () => {
   test("zero matches throws a typed not_found error", () => {
     let caught: unknown;
     try {
-      resolveNoteTarget(vault, "No Such Note", processDirsEnv(), defaultConfigPath());
+      resolveNoteTarget(
+        vault,
+        "No Such Note",
+        processDirsEnv(),
+        defaultConfigPath(),
+        testRulePolicy,
+      );
     } catch (err) {
       caught = err;
     }
@@ -144,7 +194,13 @@ describe("resolveNoteTarget - Obsidian-style title resolution", () => {
     writeMd("Daily/Weekly Review.md");
     let caught: unknown;
     try {
-      resolveNoteTarget(vault, "Weekly Review", processDirsEnv(), defaultConfigPath());
+      resolveNoteTarget(
+        vault,
+        "Weekly Review",
+        processDirsEnv(),
+        defaultConfigPath(),
+        testRulePolicy,
+      );
     } catch (err) {
       caught = err;
     }
@@ -157,7 +213,7 @@ describe("resolveNoteTarget - Obsidian-style title resolution", () => {
   test("empty target throws a typed empty_target error", () => {
     let caught: unknown;
     try {
-      resolveNoteTarget(vault, "   ", processDirsEnv(), defaultConfigPath());
+      resolveNoteTarget(vault, "   ", processDirsEnv(), defaultConfigPath(), testRulePolicy);
     } catch (err) {
       caught = err;
     }
@@ -172,7 +228,7 @@ describe("resolveNoteTarget - Obsidian-style title resolution", () => {
     // falls through as bare text rather than unwrapping to "".
     let caught: unknown;
     try {
-      resolveNoteTarget(vault, "[[]]", processDirsEnv(), defaultConfigPath());
+      resolveNoteTarget(vault, "[[]]", processDirsEnv(), defaultConfigPath(), testRulePolicy);
     } catch (err) {
       caught = err;
     }
@@ -192,7 +248,7 @@ describe("resolveNoteTarget - Obsidian-style title resolution", () => {
     writeMd("Daily/Archive/Old Note.md");
     let caught: unknown;
     try {
-      resolveNoteTarget(vault, "Old Note", processDirsEnv(), defaultConfigPath());
+      resolveNoteTarget(vault, "Old Note", processDirsEnv(), defaultConfigPath(), testRulePolicy);
     } catch (err) {
       caught = err;
     }
@@ -204,7 +260,7 @@ describe("resolveNoteTarget - Obsidian-style title resolution", () => {
     writeMd("Elsewhere/Stray Note.md");
     let caught: unknown;
     try {
-      resolveNoteTarget(vault, "Stray Note", processDirsEnv(), defaultConfigPath());
+      resolveNoteTarget(vault, "Stray Note", processDirsEnv(), defaultConfigPath(), testRulePolicy);
     } catch (err) {
       caught = err;
     }
@@ -217,7 +273,13 @@ describe("resolveNoteTarget - Obsidian-style title resolution", () => {
     writeMd("Daily/Weekly Review.md");
     let caught: unknown;
     try {
-      resolveNoteTarget(vault, "Weekly Review", processDirsEnv(), defaultConfigPath());
+      resolveNoteTarget(
+        vault,
+        "Weekly Review",
+        processDirsEnv(),
+        defaultConfigPath(),
+        testRulePolicy,
+      );
     } catch (err) {
       caught = err;
     }

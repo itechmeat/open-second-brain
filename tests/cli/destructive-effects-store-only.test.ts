@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * holds, a cascade plan names the page that derives from the note, and a
  * note-write revert restores the earlier bytes behind its recovery point.
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -177,7 +178,11 @@ function teamPack(parent: string): string {
       confirmed_at: "2026-11-02T00:00:00Z",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   const selected = selectKnowledgePack(src, ["topic:team", "Notes/team-note.md"]);
   const packDir = join(parent, "pack");

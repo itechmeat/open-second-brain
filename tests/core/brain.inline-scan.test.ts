@@ -5,6 +5,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * source files.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -63,6 +64,7 @@ describe("scanInline empty notes.read_paths", () => {
     const result = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -84,6 +86,7 @@ describe("scanInline empty notes.read_paths", () => {
     const result = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -106,6 +109,7 @@ describe("scanInline empty notes.read_paths", () => {
     const result = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -126,6 +130,7 @@ describe("scanInline empty notes.read_paths", () => {
     const result = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -168,6 +173,7 @@ describe("scanInline", () => {
     const result = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -198,6 +204,7 @@ describe("scanInline", () => {
     const result = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -216,6 +223,7 @@ describe("scanInline", () => {
     await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -234,6 +242,7 @@ describe("scanInline", () => {
     const first = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -246,6 +255,7 @@ describe("scanInline", () => {
     const second = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -267,6 +277,7 @@ describe("scanInline", () => {
     await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -281,6 +292,7 @@ describe("scanInline", () => {
     const second = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -306,6 +318,7 @@ describe("scanInline", () => {
     const result = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -343,6 +356,7 @@ describe("scanInline", () => {
     const result = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -362,6 +376,7 @@ describe("scanInline", () => {
     const result = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -384,6 +399,7 @@ describe("scanInline", () => {
     const result = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -408,6 +424,7 @@ describe("scanInline", () => {
     const result = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -429,6 +446,7 @@ describe("scanInline", () => {
     const result = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -454,6 +472,7 @@ describe("scanInline", () => {
     const result = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -481,6 +500,7 @@ describe("scanInline", () => {
     const result = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -506,6 +526,7 @@ describe("scanInline", () => {
     const result = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -535,6 +556,7 @@ describe("scanInline", () => {
     const result = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -560,6 +582,7 @@ describe("scanInline", () => {
     const result = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",
@@ -582,6 +605,7 @@ describe("scanInline", () => {
     const result = await scanInline(
       tmp,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "test",

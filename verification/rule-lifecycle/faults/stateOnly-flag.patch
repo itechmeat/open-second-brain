@@ -1,0 +1,11 @@
+--- a/src/core/rules/rule-state-place.ts
++++ b/src/core/rules/rule-state-place.ts
+@@ -300,7 +300,7 @@
+           ? ruleStateFields(fields as Record<string, unknown>)
+           : null;
+       if (state === null || !differs(state, authority, shared)) continue;
+-      body = { authority, preference, fields: state, [STATE_ONLY_FIELD]: true };
++      body = { authority, preference, fields: state };
+     } else if (record.kind === PREFERENCE_REMOVE_KIND) {
+       body = { authority, preference };
+     } else {

@@ -10,6 +10,7 @@
  * nothing.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -108,6 +109,7 @@ describe("ingestSource marker neutralization (enforce, untrusted)", () => {
   test("planted markers are inert on the published page; vault-authored sections stay live", () => {
     withGateMode("enforce", () => {
       const result = ingestSource(vault, input(URL_SOURCE, MARKER_SUMMARY), SNAPSHOT_GATE, {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
@@ -143,6 +145,7 @@ describe("ingestSource marker neutralization (enforce, untrusted)", () => {
       let stagedBytes: string | undefined;
       withIngestReviewLane(() => {
         const staged = ingestSource(vault, input(URL_SOURCE, MARKER_SUMMARY), SNAPSHOT_GATE, {
+          policy: testRulePolicy,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -171,6 +174,7 @@ describe("ingestSource marker neutralization (enforce, untrusted)", () => {
           input(URL_SOURCE, MARKER_SUMMARY),
           SNAPSHOT_GATE,
           {
+            policy: testRulePolicy,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             agent: "claude",
             now: NOW,
@@ -196,6 +200,7 @@ describe("ingestSource marker neutralization (enforce, untrusted)", () => {
         extraction: { entities: [], relations: [] },
       };
       const first = ingestSource(vault, bare, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
@@ -208,6 +213,7 @@ describe("ingestSource marker neutralization (enforce, untrusted)", () => {
       // skips entirely.
       withIngestReviewLane(() => {
         const second = ingestSource(vault, bare, SNAPSHOT_GATE, {
+          policy: testRulePolicy,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -268,6 +274,7 @@ describe("ingestSource gate misconfiguration refuses before any write", () => {
     expect(() =>
       withGateMode("yes", () => {
         ingestSource(vault, input(LOCAL_SOURCE, "plain summary"), SNAPSHOT_GATE, {
+          policy: testRulePolicy,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -284,6 +291,7 @@ describe("ingestSource gate misconfiguration refuses before any write", () => {
 describe("ingestSource marker neutralization (byte-identity lanes)", () => {
   test("gate off and an untrusted source: the summary persists live, with no provenance key", () => {
     const result = ingestSource(vault, input(URL_SOURCE, MARKER_SUMMARY), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -303,6 +311,7 @@ describe("ingestSource marker neutralization (byte-identity lanes)", () => {
   test("gate shadow and an untrusted source: bytes are unchanged, no key", () => {
     withGateMode("shadow", () => {
       const result = ingestSource(vault, input(URL_SOURCE, MARKER_SUMMARY), SNAPSHOT_GATE, {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
@@ -320,6 +329,7 @@ describe("ingestSource marker neutralization (byte-identity lanes)", () => {
       mkdirSync(join(vault, "Articles"), { recursive: true });
       writeFileSync(join(vault, LOCAL_SOURCE), "bytes\n", "utf8");
       const result = ingestSource(vault, input(LOCAL_SOURCE, MARKER_SUMMARY), SNAPSHOT_GATE, {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,

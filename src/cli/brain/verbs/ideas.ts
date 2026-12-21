@@ -7,7 +7,7 @@
 import { defaultConfigPath, resolveTriggerCooldownDays } from "../../../core/config.ts";
 import { discoverIdeas, ideaCandidates } from "../../../core/brain/idea-discovery.ts";
 import { createTriggers } from "../../../core/commitments/triggers/store.ts";
-import { fail, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import { fail, ok, okJson, parse, resolveBrainVault, openRulePolicy } from "../helpers.ts";
 
 export async function cmdBrainIdeas(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -28,7 +28,11 @@ export async function cmdBrainIdeas(argv: string[]): Promise<number> {
   try {
     const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
     const now = new Date();
-    const ideas = discoverIdeas(vault, { now, cap }, defaultConfigPath());
+    const ideas = discoverIdeas(
+      vault,
+      { now, cap, policy: await openRulePolicy() },
+      defaultConfigPath(),
+    );
 
     let enqueued = 0;
     if (flags["triggers"] === true) {

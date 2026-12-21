@@ -4,6 +4,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * three things apart"): the status section, the doctor codes, the
  * archivable count against the next window, the digest's interval.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { renameSync } from "node:fs";
@@ -51,7 +52,7 @@ function capture(vault: string, slug: string, day: number): void {
       slug,
       scope: "coding",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 
@@ -184,6 +185,7 @@ describe("dream replay: the digest", () => {
     const digest = renderDigest(
       fx.vault,
       {
+        policy: testRulePolicy,
         storePagesIn,
         now: end(3),
         since: new Date(`${dateOf(0)}T00:00:00Z`),

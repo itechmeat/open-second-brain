@@ -5,6 +5,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * aging inbox signals.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -45,6 +46,7 @@ test("ranks open questions above orphans above aging signals", () => {
   const ideas = discoverIdeas(
     vault,
     {
+      policy: testRulePolicy,
       now: NOW,
       openQuestions: [{ topic: "unify-naming", domain: "coding" }],
     },
@@ -65,7 +67,11 @@ test("ranks open questions above orphans above aging signals", () => {
 });
 
 test("cap bounds the ranked list", () => {
-  const ideas = discoverIdeas(vault, { now: NOW, cap: 2, openQuestions: [] }, defaultConfigPath());
+  const ideas = discoverIdeas(
+    vault,
+    { policy: testRulePolicy, now: NOW, cap: 2, openQuestions: [] },
+    defaultConfigPath(),
+  );
   expect(ideas).toHaveLength(2);
 });
 
@@ -78,7 +84,11 @@ test("an artifact whose age cannot be measured says so instead of reading as new
   symlinkSync(join(vault, "Brain", "gone.md"), join(vault, "Brain", "inbox", "sig-broken.md"));
   symlinkSync(join(vault, "Brain", "gone.md"), join(vault, "Brain", "notes", "broken-note.md"));
 
-  const ideas = discoverIdeas(vault, { now: NOW, cap: 20, openQuestions: [] }, defaultConfigPath());
+  const ideas = discoverIdeas(
+    vault,
+    { policy: testRulePolicy, now: NOW, cap: 20, openQuestions: [] },
+    defaultConfigPath(),
+  );
 
   const signal = ideas.find((i) => i.sourceArtifacts[0] === "Brain/inbox/sig-broken.md");
   expect(signal).toBeDefined();
@@ -92,7 +102,11 @@ test("an artifact whose age cannot be measured says so instead of reading as new
 });
 
 test("ideaCandidates convert into enqueueable trigger candidates", () => {
-  const ideas = discoverIdeas(vault, { now: NOW, cap: 3, openQuestions: [] }, defaultConfigPath());
+  const ideas = discoverIdeas(
+    vault,
+    { policy: testRulePolicy, now: NOW, cap: 3, openQuestions: [] },
+    defaultConfigPath(),
+  );
   const candidates = ideaCandidates(ideas);
   expect(candidates.length).toBe(3);
   const result = createTriggers(vault, candidates, { now: NOW });

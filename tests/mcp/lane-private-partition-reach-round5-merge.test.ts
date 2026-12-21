@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * the fixed answer is kept for a refusal only a private entity makes.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
@@ -39,7 +40,11 @@ function pref(e: LaneEnv, slug: string, principle: string): void {
       confirmed_at: "2026-11-01T00:00:00Z",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -47,6 +52,7 @@ function attempt(e: LaneEnv, remote: boolean): unknown {
   return withPrivateWithheld(remote, () => {
     try {
       mergePreferences(e.vault, "pref-zqkeep", "pref-zqdrop", {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         dryRun: true,
         now: NOW,

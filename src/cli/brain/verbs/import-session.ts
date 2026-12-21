@@ -88,6 +88,7 @@ import {
   okJson,
   parse,
   parseOptionalIsoDate,
+  openRulePolicy,
 } from "../helpers.ts";
 
 export async function cmdBrainImportSession(argv: string[]): Promise<number> {
@@ -165,6 +166,7 @@ export async function cmdBrainImportSession(argv: string[]): Promise<number> {
   // filter, what they stamp, or what they withhold.
   const importOptions = {
     agent,
+    policy: await openRulePolicy(),
     configPath: config ?? defaultConfigPath(),
     env: process.env,
     platformDirsEnv: processDirsEnv(),
@@ -369,9 +371,10 @@ async function sweep(req: SweepRequest): Promise<number> {
     // census failure (a corrupt mining ledger, a deadline) is a fact about
     // the census, not about import coverage: the coverage the operator
     // asked for is still reported, with the census named unavailable.
-    let mining: SessionMiningCensus | { readonly error: string };
+    let mining: Awaited<ReturnType<typeof buildMiningCensus>> | { readonly error: string };
     try {
-      mining = buildMiningCensus(req.vault, {
+      mining = await buildMiningCensus(req.vault, {
+        policy: await openRulePolicy(),
         configPath: defaultConfigPath(),
         platformDirsEnv: processDirsEnv(),
         safeguard: createSafeguard({
@@ -474,11 +477,12 @@ interface ProposeBacklogRequest {
  * step leaves the backlog, and the next call batches the next sessions.
  */
 async function proposeBacklogEnvelope(req: ProposeBacklogRequest): Promise<number> {
-  let census: SessionMiningCensus;
+  let census: Awaited<ReturnType<typeof buildMiningCensus>>;
   let turnIndex: SessionTurnIndex;
   try {
     turnIndex = buildSessionTurnIndex(req.vault);
-    census = buildMiningCensus(req.vault, {
+    census = await buildMiningCensus(req.vault, {
+      policy: await openRulePolicy(),
       configPath: defaultConfigPath(),
       platformDirsEnv: processDirsEnv(),
       safeguard: createSafeguard({
@@ -497,7 +501,7 @@ async function proposeBacklogEnvelope(req: ProposeBacklogRequest): Promise<numbe
 
   const boundary = buildCaptureBoundary(
     req.vault,
-    { platformDirsEnv: processDirsEnv() },
+    { platformDirsEnv: processDirsEnv(), policy: await openRulePolicy() },
     defaultConfigPath(),
   );
   const candidates: BacklogCandidate[] = [];
@@ -517,7 +521,7 @@ async function proposeBacklogEnvelope(req: ProposeBacklogRequest): Promise<numbe
     for (const sessionId of row.undistilledSessionIds) {
       if (seen.has(sessionId)) continue;
       seen.add(sessionId);
-      const material = minedTurnMaterial(req.vault, sessionId, boundary, turnIndex);
+      const material = await minedTurnMaterial(req.vault, sessionId, boundary, turnIndex);
       // A census undistilled row is minable by construction; the null arm
       // is the boundary changing between the two reads, and contributes
       // no candidates rather than a guess.

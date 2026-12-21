@@ -41,6 +41,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  *     cascade demands declared provenance on top of it.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { NOTE_REFRESH_OPERATIONS } from "../../../../src/core/search/post-write-refresh.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -111,7 +112,7 @@ function seed(): { solelyDerived: string; shared: string } {
       slug: "bench-only",
       source: ["[[Imports/Benchmark]]"],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   const shared = writeSignal(
     vault,
@@ -125,7 +126,7 @@ function seed(): { solelyDerived: string; shared: string } {
       slug: "bench-shared",
       source: ["[[Imports/Benchmark]]", "[[Imports/Legit]]"],
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   writePreference(
     vault,
@@ -138,7 +139,11 @@ function seed(): { solelyDerived: string; shared: string } {
       status: "confirmed",
       evidenced_by: [`[[${solely.id}]]`],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   return { solelyDerived: solely.path, shared: shared.path };
 }

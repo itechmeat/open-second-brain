@@ -21,6 +21,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * refusal.
  */
 
+import { testRulePolicy, refuseDocumentDenyWithTestPolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -61,7 +62,7 @@ import { writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts"
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
-  refuseDocumentDeny,
+  refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
   resolveAgentName: () => resolveAgentName(),
   platformDirsEnv: () => processDirsEnv(),
   writeSharedSettingEntries,
@@ -91,6 +92,7 @@ function ingestFixture(source: string = SOURCE): void {
     },
     SNAPSHOT_GATE,
     {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "ingest-agent",
       now: NOW,
@@ -129,6 +131,7 @@ describe("deleteBySource deny consult", () => {
     );
     expect(() =>
       deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         confirm: true,
         subject: SUBJECT,
@@ -154,6 +157,7 @@ describe("deleteBySource deny consult", () => {
     );
     try {
       deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         confirm: true,
         subject: SUBJECT,
@@ -178,6 +182,7 @@ describe("deleteBySource deny consult", () => {
         "    action: ingest\n    verdict: deny\n",
     );
     const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
       subject: SUBJECT,
@@ -196,6 +201,7 @@ describe("deleteBySource deny consult", () => {
     );
     expect(() =>
       deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         confirm: true,
         subject: SUBJECT,
@@ -205,6 +211,7 @@ describe("deleteBySource deny consult", () => {
     // A source the rule does not name is still cleanable under the same document.
     ingestFixture(other);
     const plan = deleteBySource(vault, other, SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
       subject: SUBJECT,
@@ -217,6 +224,7 @@ describe("deleteBySource deny consult", () => {
     ingestFixture();
     writeDoc("version: 1\ndefault_action: deny\n");
     const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       subject: SUBJECT,
       now: NOW,
@@ -229,6 +237,7 @@ describe("deleteBySource deny consult", () => {
   test("an absent document keeps the confirmed cleanup byte-identical", () => {
     ingestFixture();
     const plan = deleteBySource(vault, SOURCE, SOURCE_CLEANUP_EFFECTS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       confirm: true,
       subject: SUBJECT,
@@ -338,6 +347,7 @@ describe("the schema-mutation lane owes the same consult", () => {
     const out: DoctorFindings = { issues: [], uncertain: [] };
     denyConsultedLanesCheck.run(
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
         protectToOwner: restrictToOwner,
@@ -365,6 +375,7 @@ describe("the schema-mutation lane owes the same consult", () => {
 describe("the doctor reports the covered lanes", () => {
   function context(): DoctorCheckContext {
     return {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       readIndexStamp: attestationIndexStamp,
       platformDirsEnv: processDirsEnv(),

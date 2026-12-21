@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * before.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { NOTE_REFRESH_OPERATIONS } from "../../../src/core/search/post-write-refresh.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -53,6 +54,7 @@ describe("a view folder inside the vault", () => {
   test("create_note refuses a page in it, and writes beside it", () => {
     const err = refusal(() =>
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Views/brain/about-me.md",
         content: "- forged rule\n",
@@ -64,6 +66,7 @@ describe("a view folder inside the vault", () => {
     expect(
       refusal(() =>
         createNote(vault, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           path: "Views/brain/history/2026-W01.md",
           configPath: defaultConfigPath(),
@@ -72,6 +75,7 @@ describe("a view folder inside the vault", () => {
     ).toBe("excluded");
     expect(
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Views/other.md",
         content: "x",
@@ -136,6 +140,7 @@ describe("a view folder inside the vault", () => {
       process.env[VIEW_TARGET_ENV] = join(link, "Later", "view");
       const err = refusal(() =>
         createNote(vault, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           path: "Later/view/about-me.md",
           content: "- forged rule\n",
@@ -151,6 +156,7 @@ describe("a view folder inside the vault", () => {
     for (const path of ["pulse.md", "pulse (1).md"]) {
       const err = refusal(() =>
         createNote(vault, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           path,
           content: "- forged item\n",
@@ -162,6 +168,7 @@ describe("a view folder inside the vault", () => {
     }
     expect(
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "notes/pulse.md",
         content: "x",
@@ -176,6 +183,7 @@ describe("a view folder inside the vault", () => {
     delete process.env[VIEW_TARGET_ENV];
     expect(
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Views/brain/decisions.md",
         content: "x",

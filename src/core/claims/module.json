@@ -72,10 +72,6 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
-      "imports": "core/brain/owner-scope-view.ts",
-      "until": "a module claims this file and the import uses its door"
-    },
-    {
       "imports": "core/brain/path-constants.ts",
       "until": "core/paths claims this file and the import uses its door"
     },
@@ -85,10 +81,6 @@
     },
     {
       "imports": "core/brain/pending.ts",
-      "until": "a module claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/reach-view.ts",
       "until": "a module claims this file and the import uses its door"
     },
     {

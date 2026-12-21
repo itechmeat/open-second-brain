@@ -17,6 +17,7 @@
  * bytes they always did.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
@@ -97,7 +98,11 @@ function confirmedPref(slug: string, topic: string): void {
       confidence_value: 0.8,
       pinned: false,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -113,6 +118,7 @@ function assertProvenanceResolves(retiredBy: string): void {
   const doc = runDoctor(
     vault,
     {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -164,6 +170,7 @@ describe("mergePreferences retirement provenance under a configured device id", 
 
     const now = new Date("2026-10-22T10:00:00Z");
     mergePreferences(vault, "pref-alpha", "pref-beta", {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now,
       configPath: defaultConfigPath(),
@@ -186,6 +193,7 @@ describe("mergePreferences retirement provenance under a configured device id", 
 
     const now = new Date("2026-10-22T10:00:00Z");
     mergePreferences(vault, "pref-alpha", "pref-beta", {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now,
       configPath: defaultConfigPath(),
@@ -221,7 +229,11 @@ describe("dream retirement provenance under a configured device id", () => {
         confidence: "medium",
         pinned: false,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     dream(vault, {
@@ -259,7 +271,11 @@ describe("dream retirement provenance under a configured device id", () => {
         confidence: "medium",
         pinned: false,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     dream(vault, {

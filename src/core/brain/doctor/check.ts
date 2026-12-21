@@ -26,6 +26,8 @@ import type { PlatformDirsEnv } from "../../paths/index.ts";
  * re-parsing them once per lint is what this context exists to prevent.
  */
 export interface DoctorCheckContext {
+  /** The policy operations the checks read from their caller. */
+  readonly policy: import("../policy/index.ts").RulePolicyPort;
   readonly vault: string;
   /** Wall clock for the age-based lints, so tests can pin it. */
   readonly now: Date;

@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * threads doctor / dream inputs into the digest renderer.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -29,7 +30,11 @@ afterEach(() => {
 
 describe("DigestJson trust-layer atoms", () => {
   test("clean vault: trust_verdict absent, counts zero", () => {
-    const result = renderDigest(vault, { storePagesIn, format: "json" }, defaultConfigPath());
+    const result = renderDigest(
+      vault,
+      { policy: testRulePolicy, storePagesIn, format: "json" },
+      defaultConfigPath(),
+    );
     const payload = JSON.parse(result.content) as DigestJson;
     expect(payload.trust_verdict).toBeUndefined();
     expect(payload.uncertain_count).toBe(0);
@@ -37,7 +42,11 @@ describe("DigestJson trust-layer atoms", () => {
   });
 
   test("markdown digest still renders without trust fields", () => {
-    const result = renderDigest(vault, { storePagesIn, format: "markdown" }, defaultConfigPath());
+    const result = renderDigest(
+      vault,
+      { policy: testRulePolicy, storePagesIn, format: "markdown" },
+      defaultConfigPath(),
+    );
     expect(typeof result.content).toBe("string");
     // No `## Trust` section appears when no trust input was provided.
     expect(result.content).not.toContain("## Trust");

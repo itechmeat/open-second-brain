@@ -25,7 +25,14 @@ import {
   CREATE_NOTE_IF_EXISTS,
   type CreateNoteIfExists,
 } from "../../../core/brain/notes/create-note.ts";
-import { normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import {
+  normalizeFlagString,
+  ok,
+  okJson,
+  parse,
+  resolveBrainVault,
+  openRulePolicy,
+} from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
@@ -138,6 +145,7 @@ export async function cmdBrainScaffoldStub(argv: string[]): Promise<number> {
         : [];
 
     const res = scaffoldStub(vault, {
+      policy: await openRulePolicy(),
       configPath: config,
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(vault, config),

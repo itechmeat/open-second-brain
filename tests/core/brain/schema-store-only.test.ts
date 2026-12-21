@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * readers see the stored pack, and nothing under `Brain/` changes. An
  * unswitched machine keeps writing `_brain.yaml`.
  */
+import { refuseDocumentDenyWithTestPolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { cpSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -44,7 +45,7 @@ import { writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts"
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
-  refuseDocumentDeny,
+  refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
   resolveAgentName: () => resolveAgentName(),
   platformDirsEnv: () => processDirsEnv(),
   writeSharedSettingEntries,

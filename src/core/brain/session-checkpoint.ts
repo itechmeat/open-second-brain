@@ -68,6 +68,8 @@ export interface CheckpointSignalInput {
 }
 
 export interface SessionCheckpointInput {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
   readonly sessionId: string;
   /** Identity stamped on every written signal / diary note. */
   readonly agent: string;
@@ -211,7 +213,7 @@ function hasSummaryContent(input: SessionCheckpointInput): boolean {
 export function saveSessionCheckpoint(
   vault: string,
   input: SessionCheckpointInput,
-  writeOptions: Omit<WriteSignalOptions, "platformDirsEnv"> = {},
+  writeOptions: Omit<WriteSignalOptions, "platformDirsEnv" | "policy"> = {},
 ): SessionCheckpointResult {
   const sessionId = input.sessionId.trim();
   if (sessionId.length === 0) {
@@ -277,7 +279,11 @@ export function saveSessionCheckpoint(
           idempotency_key: signalKey(sessionId, index),
           ...(input.origin !== undefined ? { origin: input.origin } : {}),
         },
-        { ...writeOptions, platformDirsEnv: input.platformDirsEnv },
+        {
+          ...writeOptions,
+          platformDirsEnv: input.platformDirsEnv,
+          policy: input.policy,
+        },
       );
       signalResults.push(
         Object.freeze({

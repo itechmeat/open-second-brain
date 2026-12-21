@@ -32,7 +32,7 @@
 import { resolve } from "node:path";
 
 import { pathIsInside } from "../path-safety.ts";
-import type { FrontmatterCache } from "../search/result-filters.ts";
+import type { FrontmatterCache } from "../sources/provenance/reach-read.ts";
 import {
   artifactRefScope,
   type LaneRefMatch,

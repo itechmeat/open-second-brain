@@ -72,6 +72,24 @@ export interface PolicySettingsGroup {
   writeSharedSettingEntries: typeof import("./settings-write.ts").writeSharedSettingEntries;
   /** The settings a vault without a configuration file reads. */
   DEFAULT_BRAIN_CONFIG: typeof import("./defaults.ts").DEFAULT_BRAIN_CONFIG;
+  /** Explicit-context detailed settings read for another vault or path. */
+  loadBrainConfigDetailedAt: typeof import("./load.ts").loadBrainConfigDetailed;
+  /** Explicit-context safe integrity read. */
+  loadIntegrityConfigSafe: typeof import("./load.ts").loadIntegrityConfigSafe;
+  /** Explicit-context integrity read for writes. */
+  loadIntegrityConfigForWrite: typeof import("./load.ts").loadIntegrityConfigForWrite;
+  /** Explicit-context brain setting read. */
+  getBrainSettingAt: (
+    vault: string | null,
+    configPath: string,
+    name: string,
+  ) => ReturnType<typeof import("./settings-write.ts").getBrainSetting>;
+  /** Explicit-context carry-over of a legacy setting. */
+  carryOverBrainSetting: typeof import("./settings-write.ts").carryOverBrainSetting;
+  /** The explicit promotion scope resolution of the lessons block. */
+  resolveLessonsPromotionScopes: typeof import("./blocks/lessons.ts").resolveLessonsPromotionScopes;
+  /** The explicit write-approval lane resolution of the write gate. */
+  resolveWriteApprovalLane: typeof import("./write-gate.ts").resolveWriteApprovalLane;
 }
 
 /** The permissions operation group. */
@@ -79,6 +97,8 @@ export interface PolicyPermissionsGroup {
   loadPermissionsDocumentFor(): ReturnType<
     typeof import("./permissions/document-source.ts").loadPermissionsDocumentFor
   >;
+  /** Explicit-context permissions document read for another vault or path. */
+  loadPermissionsDocumentForAt: typeof import("./permissions/document-source.ts").loadPermissionsDocumentFor;
   resolvePermission: typeof import("./permissions/resolve.ts").resolvePermission;
   PermissionsDocumentError: typeof PermissionsDocumentError;
 }
@@ -88,6 +108,8 @@ export interface PolicyLedgerGroup {
   appendDecisionLedger(
     row: import("./permissions/ledger.ts").DecisionLedgerRow,
   ): import("./permissions/ledger.ts").DecisionLedgerAppendResult;
+  /** Explicit-context ledger append for another vault. */
+  appendDecisionLedgerAt: typeof import("./permissions/ledger.ts").appendDecisionLedger;
   queryDecisionLedger(
     filter?: import("./permissions/ledger.ts").DecisionLedgerFilter,
   ): import("./permissions/ledger.ts").DecisionLedgerRow[];
@@ -151,6 +173,22 @@ export interface PolicyBindingGroup {
   governCallerNamedWritePath: typeof import("./write-binding/index.ts").governCallerNamedWritePath;
 }
 
+/** The policy operations another module receives from its caller. */
+export interface RulePolicyPort {
+  readonly loadBrainConfig: PolicySettingsGroup["loadBrainConfig"];
+  readonly loadGuardrailsConfigSafe: PolicySettingsGroup["loadGuardrailsConfigSafe"];
+  readonly loadBrainConfigDetailedAt: PolicySettingsGroup["loadBrainConfigDetailedAt"];
+  readonly loadIntegrityConfigSafe: PolicySettingsGroup["loadIntegrityConfigSafe"];
+  readonly loadIntegrityConfigForWrite: PolicySettingsGroup["loadIntegrityConfigForWrite"];
+  readonly getBrainSettingAt: PolicySettingsGroup["getBrainSettingAt"];
+  readonly carryOverBrainSetting: PolicySettingsGroup["carryOverBrainSetting"];
+  readonly resolveLessonsPromotionScopes: PolicySettingsGroup["resolveLessonsPromotionScopes"];
+  readonly resolveWriteApprovalLane: PolicySettingsGroup["resolveWriteApprovalLane"];
+  readonly loadPermissionsDocumentFor: PolicyPermissionsGroup["loadPermissionsDocumentForAt"];
+  readonly resolvePermission: PolicyPermissionsGroup["resolvePermission"];
+  readonly appendDecisionLedger: PolicyLedgerGroup["appendDecisionLedgerAt"];
+}
+
 /** The policy handle: seven operation groups and close. */
 export interface PolicyHandle {
   settings(): Promise<PolicySettingsGroup>;
@@ -160,6 +198,8 @@ export interface PolicyHandle {
   protection(): Promise<PolicyProtectionGroup>;
   scope(): Promise<PolicyScopeGroup>;
   binding(): Promise<PolicyBindingGroup>;
+  /** The operations a later module takes from the caller, loaded on demand. */
+  rulePolicy(): Promise<RulePolicyPort>;
   close(): void;
 }
 
@@ -223,7 +263,7 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
     });
   };
 
-  return {
+  const handle: PolicyHandle = {
     async settings(): Promise<PolicySettingsGroup> {
       const loadModule = () =>
         Promise.all([
@@ -231,8 +271,10 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
           import("./settings-write.ts"),
           import("./settings-names.ts"),
           import("./defaults.ts"),
+          import("./blocks/lessons.ts"),
+          import("./write-gate.ts"),
         ]);
-      return load(loadModule, ([loadOps, writeOps, names, defaults]) => {
+      return load(loadModule, ([loadOps, writeOps, names, defaults, lessons, writeGate]) => {
         const writeContext = (
           write: Omit<
             import("./settings-write.ts").BrainSettingsWriteContext,
@@ -268,6 +310,15 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
           loadGuardrailsConfigSafe: guard(loadOps.loadGuardrailsConfigSafe),
           writeSharedSettingEntries: guard(writeOps.writeSharedSettingEntries),
           DEFAULT_BRAIN_CONFIG: defaults.DEFAULT_BRAIN_CONFIG,
+          loadBrainConfigDetailedAt: guard(loadOps.loadBrainConfigDetailed),
+          loadIntegrityConfigSafe: guard(loadOps.loadIntegrityConfigSafe),
+          loadIntegrityConfigForWrite: guard(loadOps.loadIntegrityConfigForWrite),
+          getBrainSettingAt: guard((vault, configPath, name) =>
+            writeOps.getBrainSetting({ vault, configPath }, name),
+          ),
+          carryOverBrainSetting: guard(writeOps.carryOverBrainSetting),
+          resolveLessonsPromotionScopes: guard(lessons.resolveLessonsPromotionScopes),
+          resolveWriteApprovalLane: guard(writeGate.resolveWriteApprovalLane),
         };
       });
     },
@@ -286,6 +337,7 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
             const configPath = requireConfigPath(ctx, "loadPermissionsDocumentFor");
             return source.loadPermissionsDocumentFor(ctx.vault, configPath, sink);
           }),
+          loadPermissionsDocumentForAt: guard(source.loadPermissionsDocumentFor),
           resolvePermission: guard(resolve.resolvePermission),
           PermissionsDocumentError: document.PermissionsDocumentError,
         };
@@ -298,6 +350,7 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
         (ledger) => {
           return {
             appendDecisionLedger: guard((row) => ledger.appendDecisionLedger(ctx.vault, row)),
+            appendDecisionLedgerAt: guard(ledger.appendDecisionLedger),
             queryDecisionLedger: guard((filter) => ledger.queryDecisionLedger(ctx.vault, filter)),
           };
         },
@@ -397,6 +450,28 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
       );
     },
 
+    async rulePolicy(): Promise<RulePolicyPort> {
+      if (closed) throw new Error(CLOSED);
+      const [settings, permissions, ledger] = await Promise.all([
+        handle.settings(),
+        handle.permissions(),
+        handle.ledger(),
+      ]);
+      return {
+        loadBrainConfig: settings.loadBrainConfig,
+        loadGuardrailsConfigSafe: settings.loadGuardrailsConfigSafe,
+        loadBrainConfigDetailedAt: settings.loadBrainConfigDetailedAt,
+        loadIntegrityConfigSafe: settings.loadIntegrityConfigSafe,
+        loadIntegrityConfigForWrite: settings.loadIntegrityConfigForWrite,
+        getBrainSettingAt: settings.getBrainSettingAt,
+        carryOverBrainSetting: settings.carryOverBrainSetting,
+        resolveLessonsPromotionScopes: settings.resolveLessonsPromotionScopes,
+        resolveWriteApprovalLane: settings.resolveWriteApprovalLane,
+        loadPermissionsDocumentFor: permissions.loadPermissionsDocumentForAt,
+        resolvePermission: permissions.resolvePermission,
+        appendDecisionLedger: ledger.appendDecisionLedgerAt,
+      };
+    },
     close(): void {
       if (closed) return;
       closed = true;
@@ -404,4 +479,5 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
       delete memo.binding;
     },
   };
+  return handle;
 }

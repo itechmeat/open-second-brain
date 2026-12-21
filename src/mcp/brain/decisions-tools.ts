@@ -1,3 +1,4 @@
+import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * Decision-record note-family MCP tool (Belief lifecycle suite, Track B
@@ -302,7 +303,12 @@ async function toolBrainDecision(
         // id; one naming a page the caller cannot read is dropped before
         // the total and the page are taken.
         const view = everyArtifactRefView(
-          gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath()),
+          gatedOwnerScopeView(
+            vault,
+            ctx.agentName,
+            defaultConfigPath(),
+            OWNER_SCOPE_DELIVERY_POLICY,
+          ),
           reachView(vault, contextReach(ctx)),
         );
         const page = queryDecisionChangeHistory(vault, {

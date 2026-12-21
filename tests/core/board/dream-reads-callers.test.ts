@@ -15,6 +15,7 @@
  * Each test has one store environment, switched, whose home folder holds
  * the host roots (`fixtures/dream.ts`).
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import {
   afterEach,
   describe,
@@ -168,6 +169,7 @@ const CALLERS: ReadonlyArray<readonly [string, (d: DreamEnv) => Promise<unknown>
     "the maintenance lane's dream task",
     async (d) => {
       const tasks = buildLaneTasks({
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         env: process.env,

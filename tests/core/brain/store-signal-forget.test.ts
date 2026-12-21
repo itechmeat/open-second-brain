@@ -5,6 +5,7 @@
  * shared capture whose later records went to `private`. Parsing one: a
  * migrated record's page body reads as the page.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
@@ -56,7 +57,7 @@ test("a shared capture with a private later record is forgotten in both partitio
       date: "2026-11-06",
       slug: "forget-me",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   appendRecord(store, {
     partition: "private",
@@ -95,7 +96,7 @@ test("a removal while a shard of the signal is gone since this machine read it r
       date: "2026-11-06",
       slug: "forget-me",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   const peer = appendRecord(openStore({ root: env.storeRoot, device: "dev-b" }), {
     partition: "private",
@@ -146,7 +147,7 @@ test("a removal whose shared tombstone failed is finished by a retry", () => {
       date: "2026-11-06",
       slug: "forget-me",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   // The private tombstone landed, the shared one did not: this machine
   // folds the signal as forgotten, a machine holding only shared does not.
@@ -205,7 +206,7 @@ test("a captured quote that starts with a Raw heading reads back as written", ()
       slug: "pasted",
       raw: quote,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   const page = storeMemoryPage(env.vault, id)!;
   expect(page.body).toBe(`## Raw\n\n${quote}\n`);

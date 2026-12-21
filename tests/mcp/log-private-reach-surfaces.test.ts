@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * event that names nothing unless it says otherwise, and asserts the
  * remote answer and the local one.
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { appendFileSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
@@ -206,7 +207,11 @@ function confirmedPreference(slug = PREF_SLUG): void {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -258,11 +263,12 @@ describe("D2 row 2: most-applied", () => {
     expect(json(await call("brain_context", {}, REMOTE))).toContain("(applied_in_window: 1)");
     expect(json(await call("brain_context", {}, LOCAL))).toContain("(applied_in_window: 3)");
     const active = (reach: TransportReach): string =>
-      readResource({ vault: env.vault, reach }, "o2b://preferences/active").text;
+      readResource({ policy: testRulePolicy, vault: env.vault, reach }, "o2b://preferences/active")
+        .text;
     expect(active(REMOTE)).toContain("(applied_in_window: 1)");
     expect(active(LOCAL)).toContain("(applied_in_window: 3)");
     const digest = (reach: TransportReach): string =>
-      readResource({ vault: env.vault, reach }, "o2b://digest/latest").text;
+      readResource({ policy: testRulePolicy, vault: env.vault, reach }, "o2b://digest/latest").text;
     expect(digest(REMOTE)).toContain(`[[${PREF_ID}|Rule ${PREF_SLUG}.]] — —, 1 applied`);
     expect(digest(LOCAL)).toContain(`[[${PREF_ID}|Rule ${PREF_SLUG}.]] — —, 3 applied`);
   });
@@ -366,7 +372,10 @@ describe("D2 row 5: backlinks and the link-derived answers", () => {
 
   test("o2b://backlinks and brain_backlinks list no log backlink remotely", async () => {
     const resource = (reach: TransportReach): string =>
-      readResource({ vault: env.vault, reach }, `o2b://backlinks/${PREF_ID}`).text;
+      readResource(
+        { policy: testRulePolicy, vault: env.vault, reach },
+        `o2b://backlinks/${PREF_ID}`,
+      ).text;
     expect(resource(REMOTE)).not.toContain("## log-");
     expect(resource(REMOTE)).toContain("Total inbound references: 1");
     expect(resource(LOCAL)).toContain("## log-apply-evidence (1)");
@@ -386,7 +395,10 @@ describe("D2 row 5: backlinks and the link-derived answers", () => {
       body: { text: SHARED_TEXT },
     });
     const inbound = (reach: TransportReach): number => {
-      const text = readResource({ vault: env.vault, reach }, "o2b://digest/latest").text;
+      const text = readResource(
+        { policy: testRulePolicy, vault: env.vault, reach },
+        "o2b://digest/latest",
+      ).text;
       const line = text
         .split("\n")
         .find((l) => l.includes(`[[${PREF_ID}|`) && l.includes("inbound"));
@@ -470,7 +482,7 @@ describe("D2 row 6: status", () => {
     const tool = async (reach: TransportReach): Promise<Record<string, unknown>> =>
       (await call("second_brain_status", {}, reach))["brain"] as Record<string, unknown>;
     const resource = (reach: TransportReach): string =>
-      readResource({ vault: env.vault, reach }, "o2b://status").text;
+      readResource({ policy: testRulePolicy, vault: env.vault, reach }, "o2b://status").text;
     const remote = await tool(REMOTE);
     expect(remote["last_apply_evidence_at"]).toBe(sharedEvidence);
     expect(remote["last_dream_at"]).toBe(sharedDream);
@@ -607,7 +619,7 @@ describe("D2 row 8: the token footprint", () => {
     privateBulk();
     fillToThreshold();
     const digest = (reach: TransportReach): string =>
-      readResource({ vault: env.vault, reach }, "o2b://digest/latest").text;
+      readResource({ policy: testRulePolicy, vault: env.vault, reach }, "o2b://digest/latest").text;
     expect(digest(REMOTE)).not.toContain(FOOTPRINT_TITLE);
     expect(digest(LOCAL)).toContain(FOOTPRINT_TITLE);
     const brief = async (reach: TransportReach): Promise<string> =>

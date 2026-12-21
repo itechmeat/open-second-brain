@@ -27,6 +27,7 @@
  *      version still refuses.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
@@ -570,6 +571,7 @@ describe("the extractor freezes its payload into the letter", () => {
         ENVELOPE.reference,
         payload,
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           agent: "tester",

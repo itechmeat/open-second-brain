@@ -6,6 +6,7 @@
  * BRAIN_TOOLS surface.
  */
 
+import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import {
@@ -47,7 +48,12 @@ import { resolveSessionScope } from "../../core/brain/session-scope.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { TOOL_ERROR_CODE } from "../tool-error-codes.ts";
-import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
+import {
+  contextReach,
+  type ServerContext,
+  type ToolDefinition,
+  openRulePolicy,
+} from "../tool-contract.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
@@ -207,14 +213,15 @@ function triggerRefs(record: TriggerRecord): ReadonlyArray<string> {
   ];
 }
 
-function toolBrainTrigger(
+async function toolBrainTrigger(
   ctx: ServerContext,
   args: Record<string, unknown>,
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
   const operation = coerceStr(args, "operation", true)!;
   const now = new Date();
   // A record-lane tool works with no vault: its pages are store records then.
   const vault = laneVault(ctx);
+  const policy = await openRulePolicy();
   // A trigger row is dropped WHOLE when any artifact it names is
   // withheld: `reason` and `cooldown_key` repeat the same ids the
   // `source_artifacts` list holds, so trimming the list alone would
@@ -222,7 +229,7 @@ function toolBrainTrigger(
   // joins the owner view: below local reach a trigger naming a record
   // the caller cannot read answers as an absent one.
   const view = everyArtifactRefView(
-    gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath()),
+    gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(vault, contextReach(ctx)),
   );
   if (operation === "scan") {
@@ -239,6 +246,7 @@ function toolBrainTrigger(
           target,
           {
             configPath: defaultConfigPath(),
+            policy,
             env: callerEnv(),
             ...options,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

@@ -13,6 +13,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * tool's own `now` argument.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -413,7 +414,7 @@ describe("brain_dream", () => {
           slug: `no-tabs-in-md-${i}`,
           scope: "writing",
         },
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       );
     }
 
@@ -445,7 +446,7 @@ describe("brain_dream", () => {
           date: `2026-05-${10 + i}`,
           slug: `dry-run-rule-${i}`,
         },
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       );
     }
     const server = makeServer();
@@ -488,7 +489,11 @@ describe("brain_apply_evidence", () => {
         confirmed_at: null,
         scope: "writing",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
   }
 
@@ -574,7 +579,11 @@ describe("brain_brief view=digest", () => {
         applied_count: 1,
         scope: "process",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const server = makeServer();
     await initialize(server);
@@ -609,7 +618,11 @@ describe("brain_brief view=digest", () => {
         applied_count: 1,
         scope: "process",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const server = makeServer();
     await initialize(server);
@@ -657,7 +670,11 @@ describe("brain_query", () => {
         confirmed_at: null,
         scope: "writing",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
   }
 
@@ -695,7 +712,7 @@ describe("brain_query", () => {
         date: "2026-05-14",
         slug: "topic-query-rule",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     seedPref("topic-query-rule");
     const server = makeServer();
@@ -912,7 +929,11 @@ describe("brain_backlinks", () => {
         status: "unconfirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       vault,
@@ -925,7 +946,11 @@ describe("brain_backlinks", () => {
         status: "unconfirmed",
         evidenced_by: ["[[pref-tgt]]"],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     const r = (await call(server, "brain_backlinks", { id: "pref-tgt" })) as any;

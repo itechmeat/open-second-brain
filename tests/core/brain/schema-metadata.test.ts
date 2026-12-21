@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -56,6 +57,7 @@ function basePref(
 describe("Brain artifact schema metadata", () => {
   test("preference writer omits schema_type unless supplied", () => {
     const res = writePreference(vault, basePref("legacy"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -72,7 +74,11 @@ describe("Brain artifact schema metadata", () => {
       basePref("custom", {
         schema_type: "Research",
       } as Partial<WritePreferenceInput>),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     expect(readFileSync(res.path, "utf8")).toContain("schema_type: research");
@@ -118,7 +124,11 @@ describe("Brain artifact schema metadata", () => {
       basePref("retire-me", {
         schema_type: "research",
       } as Partial<WritePreferenceInput>),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     const retired = moveToRetired(vault, res.path, BRAIN_RETIRED_REASON.userRejected, {
@@ -144,7 +154,7 @@ describe("Brain artifact schema metadata", () => {
         slug: "observation",
         schema_type: "Observation",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
 
     expect(readFileSync(res.path, "utf8")).toContain("schema_type: observation");

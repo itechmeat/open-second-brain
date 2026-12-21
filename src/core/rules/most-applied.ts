@@ -9,11 +9,7 @@
 
 import { logDayReader } from "../brain/log-days.ts";
 import { withoutPrivateEntries } from "../brain/log-events-at-reach.ts";
-import {
-  MOST_APPLIED_LIMIT_DEFAULT,
-  MOST_APPLIED_WINDOW_DAYS_DEFAULT,
-} from "../brain/policy/config-exports.ts";
-import { isoDate } from "../brain/time.ts";
+import { MOST_APPLIED_LIMIT_DEFAULT, MOST_APPLIED_WINDOW_DAYS_DEFAULT } from "../paths/index.ts";
 import { normaliseWikilinkTarget } from "../brain/wikilink.ts";
 import {
   BRAIN_APPLY_RESULT,
@@ -21,6 +17,7 @@ import {
   BRAIN_PREFERENCE_STATUS,
   type BrainPreference,
 } from "../brain/types.ts";
+import { isoDateAt } from "../paths/index.ts";
 
 const DAY_MS = 24 * 3600 * 1000;
 export interface MostAppliedEntry {
@@ -80,7 +77,7 @@ export function computeMostApplied(
   const windowStartMs = windowEndMs - windowDays * DAY_MS;
   // Day-level fence: include the day before window start to absorb
   // UTC drift between the event timestamp and the file's date prefix.
-  const earliestDayPrefix = isoDate(new Date(windowStartMs - DAY_MS));
+  const earliestDayPrefix = isoDateAt({ nowMs: windowStartMs - DAY_MS });
   // Only the window's days are read (on a store-only machine, only the
   // shards that can hold them); a missing `Brain/log/` lists no date.
   const log = logDayReader(vault, { from: earliestDayPrefix });

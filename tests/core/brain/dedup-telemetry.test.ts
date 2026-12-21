@@ -11,6 +11,7 @@
  * and never drop.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -262,6 +263,7 @@ describe("scanInline dedup telemetry", () => {
     const first = await scanInline(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "tester",
@@ -280,6 +282,7 @@ describe("scanInline dedup telemetry", () => {
     const second = await scanInline(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "tester",
@@ -304,6 +307,7 @@ describe("scanInline dedup telemetry", () => {
     await scanInline(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "tester",
@@ -316,6 +320,7 @@ describe("scanInline dedup telemetry", () => {
     const dry = await scanInline(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "tester",
@@ -334,6 +339,7 @@ describe("scanInline dedup telemetry", () => {
     const result = await scanInline(
       vault,
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         skillProposals: DECLARED_SKILL_PROPOSALS,
         agent: "tester",
@@ -371,6 +377,7 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
 
   test("a repeated prompt records the session that is being re-ingested", async () => {
     const first = await captureSessionLifecycleEvent(vault, payload, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
@@ -382,6 +389,7 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
     expect(storedRecords()).toHaveLength(0);
 
     const second = await captureSessionLifecycleEvent(vault, payload, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
@@ -400,6 +408,7 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
 
   test("the lifecycle result keeps its existing counter fields unchanged", async () => {
     await captureSessionLifecycleEvent(vault, payload, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
@@ -408,6 +417,7 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
       now: new Date("2026-07-01T10:00:00Z"),
     });
     const second = await captureSessionLifecycleEvent(vault, payload, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
@@ -423,6 +433,7 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
 
   test("a dry run never writes a record", async () => {
     await captureSessionLifecycleEvent(vault, payload, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
@@ -431,6 +442,7 @@ describe("captureSessionLifecycleEvent dedup telemetry", () => {
       now: new Date("2026-07-01T10:00:00Z"),
     });
     const dry = await captureSessionLifecycleEvent(vault, payload, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),

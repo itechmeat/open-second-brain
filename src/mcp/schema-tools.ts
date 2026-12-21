@@ -49,15 +49,19 @@ const SCHEMA_REPORT_READS: Omit<SchemaReportReads, "loadBrainConfig"> = {
  * (`SchemaMutationHost`): the agent and the platform directories of the
  * default configuration and process, as the apply read them itself.
  */
-const SCHEMA_MUTATION_HOST: Omit<SchemaMutationHost, "writeSharedSettingEntries"> = {
-  refuseDocumentDeny: (vault, lane, platformDirsEnv, subject, opts) =>
-    refuseDocumentDeny(vault, lane, platformDirsEnv, subject, {
-      ...opts,
-      warn: permissionWarningSinkFor(vault, defaultConfigPath()),
-    }),
-  resolveAgentName: () => resolveAgentName(),
-  platformDirsEnv: () => processDirsEnv(),
-};
+function schemaMutationHost(
+  policy: import("../core/brain/policy/index.ts").RulePolicyPort,
+): Omit<SchemaMutationHost, "writeSharedSettingEntries"> {
+  return {
+    refuseDocumentDeny: (vault, lane, platformDirsEnv, subject, opts) =>
+      refuseDocumentDeny(vault, lane, platformDirsEnv, policy, subject, {
+        ...opts,
+        warn: permissionWarningSinkFor(vault, defaultConfigPath()),
+      }),
+    resolveAgentName: () => resolveAgentName(),
+    platformDirsEnv: () => processDirsEnv(),
+  };
+}
 
 /**
  * The pages a schema finding names, as references the reach view judges.
@@ -253,10 +257,11 @@ export const SCHEMA_TOOLS: ReadonlyArray<ToolDefinition> = [
       const policy = openPolicy({ vault: ctx.vault, configPath: defaultConfigPath() });
       try {
         const settings = await policy.settings();
+        const rulePolicy = await policy.rulePolicy();
         return await applySchemaAdminMutations(ctx.vault, mutations, {
           configPath: ctx.configPath ?? defaultConfigPath(),
           host: {
-            ...SCHEMA_MUTATION_HOST,
+            ...schemaMutationHost(rulePolicy),
             writeSharedSettingEntries: settings.writeSharedSettingEntries,
           },
           actor,

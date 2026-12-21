@@ -1027,6 +1027,8 @@ export interface KnowledgePackInstallResult {
 }
 
 export interface InstallKnowledgePackOptions {
+  /** The policy operations the restore reads from its caller. */
+  readonly policy: import("../../rules/preference.ts").PreferencePolicy;
   /** Platform directories of the host, forwarded to preference restore. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
@@ -1071,6 +1073,7 @@ export function installKnowledgePack(
     else rows.push(row);
   }
   const restored = restorePreferences(vault, rows, {
+    policy: opts.policy,
     platformDirsEnv: opts.platformDirsEnv,
     warn: opts.warn,
     agent: opts.agent?.trim() ? opts.agent.trim() : KNOWLEDGE_PACK_DEFAULT_AGENT,

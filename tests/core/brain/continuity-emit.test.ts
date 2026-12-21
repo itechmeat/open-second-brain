@@ -9,6 +9,7 @@
  * helper instead of re-implementing the shape by convention.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -108,6 +109,7 @@ describe("no-consumer regression: gated surfaces stay silent with gates off", ()
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "s-1", prompt: "hello world" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),

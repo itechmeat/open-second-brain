@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * is never routed through this resolver.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -68,38 +69,38 @@ describe("resolveTokens", () => {
 
 describe("loadVaultMap", () => {
   test("returns built-in defaults when no map file exists", () => {
-    const map = loadVaultMap(vault, processDirsEnv(), defaultConfigPath());
+    const map = loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), testRulePolicy);
     expect(map["inbox"]).toBe(DEFAULT_ROLE_TOKENS["inbox"]!);
   });
   test("merges overrides over defaults", () => {
     writeMap("inbox: Zettelkasten/Inbox\nprojects: Work/Projects\n");
-    const map = loadVaultMap(vault, processDirsEnv(), defaultConfigPath());
+    const map = loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), testRulePolicy);
     expect(map["inbox"]).toBe("Zettelkasten/Inbox");
     expect(map["projects"]).toBe("Work/Projects");
     expect(map["areas"]).toBe(DEFAULT_ROLE_TOKENS["areas"]!);
   });
   test("rejects a traversal value and falls back to the default", () => {
     writeMap("inbox: ../../etc\n");
-    expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["inbox"]).toBe(
-      DEFAULT_ROLE_TOKENS["inbox"]!,
-    );
+    expect(
+      loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), testRulePolicy)["inbox"],
+    ).toBe(DEFAULT_ROLE_TOKENS["inbox"]!);
   });
   test("rejects an absolute value and falls back to the default", () => {
     writeMap("inbox: /etc/passwd\n");
-    expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["inbox"]).toBe(
-      DEFAULT_ROLE_TOKENS["inbox"]!,
-    );
+    expect(
+      loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), testRulePolicy)["inbox"],
+    ).toBe(DEFAULT_ROLE_TOKENS["inbox"]!);
   });
   test("allows a folder name containing spaces", () => {
     writeMap("daily-notes: Daily Notes\n");
-    expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["daily-notes"]).toBe(
-      "Daily Notes",
-    );
+    expect(
+      loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), testRulePolicy)["daily-notes"],
+    ).toBe("Daily Notes");
   });
   test("is deterministic", () => {
     writeMap("inbox: A\n");
-    expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())).toEqual(
-      loadVaultMap(vault, processDirsEnv(), defaultConfigPath()),
+    expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), testRulePolicy)).toEqual(
+      loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), testRulePolicy),
     );
   });
 });

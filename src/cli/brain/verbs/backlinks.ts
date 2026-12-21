@@ -2,7 +2,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { buildBacklinkIndex } from "../../../core/brain/link-graph/backlinks.ts";
 import { gatedOwnerScopeView } from "../../../core/brain/owner-scope-view.ts";
 import { normaliseWikilinkTarget } from "../../../core/brain/wikilink.ts";
-import { brainVerbContext, fail, parse, resolveBrainAgent } from "../helpers.ts";
+import { brainVerbContext, fail, openRulePolicy, parse, resolveBrainAgent } from "../helpers.ts";
 import { reachView } from "../../../core/brain/reach-view.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 
@@ -35,9 +35,10 @@ export async function cmdBrainBacklinks(argv: string[]): Promise<number> {
   // same index, kept publishing them. The scope is the gated one: under
   // `owner_scope_delivery: off` the view hides nothing and the output is
   // byte-identical.
+  const policy = await openRulePolicy();
   const index = buildBacklinkIndex(
     vault,
-    gatedOwnerScopeView(vault, resolveBrainAgent(flags, config), defaultConfigPath()).scope,
+    gatedOwnerScopeView(vault, resolveBrainAgent(flags, config), defaultConfigPath(), policy).scope,
   );
   // The reserved-token rule, asked here as `brain_backlinks` asks it, so
   // the two mirrors cannot drift on what a ref discloses. This verb runs

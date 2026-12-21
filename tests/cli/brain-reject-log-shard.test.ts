@@ -20,6 +20,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * file sets outlives a test.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
@@ -68,7 +69,11 @@ describe("brain reject retirement log shard", () => {
         last_evidence_at: "2026-06-02T00:00:00Z",
         confidence: "low",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
   });
 

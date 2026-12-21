@@ -20,7 +20,7 @@ import type { Store } from "./store.ts";
 import { deriveTrust, hasSupersededRelation } from "./enrich.ts";
 import { KNOWLEDGE_PACK_FIELD, parseKnowledgePackStamp } from "../brain/portability/pack-stamp.ts";
 import { isTerminalStatus } from "./evidence-pack.ts";
-import { isTombstoned } from "../rules/lifecycle/tombstone-read.ts";
+import { isTombstoned } from "../claims/index.ts";
 import { SUPERSEDE_FADE_MULTIPLIER } from "./ranker.ts";
 import {
   keepVerdict,

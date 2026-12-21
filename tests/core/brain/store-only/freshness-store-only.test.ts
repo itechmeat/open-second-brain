@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * switched they are lane entries; the scan reads them from the lane store
  * beside the vault's own pages, instead of reporting no contract at all.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -58,7 +59,9 @@ test("the recompile plan re-derives a stale handoff lane page from its transcrip
   writeLanePage(vault, handoff, { session_id: "s1", ...stamp }, "Handoff.\n", { overwrite: true });
   writeFileSync(transcript, "{}\n{}\n");
 
-  expect(planRecompile(vault, { configPath: defaultConfigPath() }).entries).toEqual([
+  expect(
+    planRecompile(vault, { policy: testRulePolicy, configPath: defaultConfigPath() }).entries,
+  ).toEqual([
     {
       kind: "rederive-handoff",
       page: handoff,

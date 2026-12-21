@@ -13,6 +13,7 @@
  * removal, the disposition of an ingest, and the owner gate of a
  * preference write that names its owner.
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -95,6 +96,20 @@ describe("the permissions document warning through the write routes", () => {
     const doc = writeDocument(h.vault);
     const lines = await warningsOf(async () => {
       const res = await h.call("brain_create_note", { path: "Notes/one.md", content: "body" });
+      expect([res.isError, res.text]).toEqual([false, expect.any(String)]);
+    });
+    expectOneWarning(lines, doc);
+  });
+
+  test("the disposition of a feedback signal through the tool", async () => {
+    const h = harness();
+    const doc = writeDocument(h.vault);
+    const lines = await warningsOf(async () => {
+      const res = await h.call("brain_feedback", {
+        topic: "plain-words",
+        signal: "positive",
+        principle: "Use plain words in every answer.",
+      });
       expect([res.isError, res.text]).toEqual([false, expect.any(String)]);
     });
     expectOneWarning(lines, doc);
@@ -262,6 +277,7 @@ describe("the permissions document warning through the write routes", () => {
         },
         [],
         {
+          policy: testRulePolicy,
           overwrite: false,
           platformDirsEnv: processDirsEnv(),
           configPath: h.configPath,

@@ -12,6 +12,7 @@
  * that do not match the disk and watch the plan follow the findings.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
@@ -78,7 +79,11 @@ function seedDeadEvidence(slug: string, target: string): void {
       status: "unconfirmed",
       evidenced_by: [`[[${target}]]`],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -86,6 +91,7 @@ function doctorIssues(): ReadonlyArray<DoctorIssue> {
   const report = runDoctor(
     tmp,
     {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -105,6 +111,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
 
     expect(
       planRepair(tmp, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
         protectToOwner: restrictToOwner,
@@ -114,6 +121,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
       }),
     ).toEqual(
       planRepair(tmp, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
         protectToOwner: restrictToOwner,
@@ -129,6 +137,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
 
     const withoutWalGap = doctorIssues().filter((issue) => issue.code !== "dangling-workrun");
     const plan = planRepair(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
       protectToOwner: restrictToOwner,
@@ -152,6 +161,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
     // A fresh scan now finds nothing; the captured finding still names it.
     expect(
       planRepair(tmp, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
         protectToOwner: restrictToOwner,
@@ -160,6 +170,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
       }).fixes,
     ).toEqual([]);
     const fromCaptured = planRepair(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
       protectToOwner: restrictToOwner,
@@ -178,6 +189,7 @@ describe("planRepair derives its plan from the findings it is given", () => {
       { severity: "error", code: "duplicate-id", path: join(tmp, "b.md"), message: "seeded" },
     ];
     const plan = planRepair(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
       protectToOwner: restrictToOwner,
@@ -199,6 +211,7 @@ describe("a finding that cannot carry a fixer's input is named, not skipped", ()
     ];
     expect(() =>
       planRepair(tmp, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
         protectToOwner: restrictToOwner,
@@ -221,6 +234,7 @@ describe("a finding that cannot carry a fixer's input is named, not skipped", ()
     ];
     expect(() =>
       planRepair(tmp, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
         protectToOwner: restrictToOwner,
@@ -246,10 +260,15 @@ describe("plans for the existing fixable classes are unchanged", () => {
         evidenced_by: ["[[sig-gone]]"],
         supersedes: "[[pref-gone]]",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     const fixes = planRepair(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
       protectToOwner: restrictToOwner,
@@ -282,10 +301,15 @@ describe("plans for the existing fixable classes are unchanged", () => {
         status: "unconfirmed",
         evidenced_by: ["[[src/some/code.ts]]"],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     expect(
       planRepair(tmp, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
         protectToOwner: restrictToOwner,

@@ -72,7 +72,6 @@ import {
 } from "../brain/paths.ts";
 import { PREF_AUDIT_GRAMMAR } from "../audit/attestation/store-facts.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
-import { isoSecond } from "../brain/time.ts";
 import { PREF_AUDIT_OP, type PrefAuditOp, type PrefAuditRecord } from "../brain/types.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import { isStoreOnly } from "../store/store-only.ts";
@@ -82,6 +81,7 @@ import {
   DUAL_WRITE_LEDGERS,
   isPrivatePreference,
 } from "../store/dual-write-records.ts";
+import { isoSecondAt } from "../paths/index.ts";
 
 /**
  * Opt-in audit sink threaded through a mutation chokepoint. When
@@ -174,7 +174,7 @@ export function appendPrefAudit(
 
   const now = opts.now ?? new Date();
   const record: PrefAuditRecord = {
-    ts: isoSecond(now),
+    ts: isoSecondAt({ nowMs: now.getTime() }),
     pref_id: input.pref_id,
     op: input.op,
     agent: input.agent,

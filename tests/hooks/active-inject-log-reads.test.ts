@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * the store before (`src/core/store/verified-prefixes.ts`) with the same
  * injected context.
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -94,7 +95,12 @@ function storeOnlyWithEvidence(): StoreEnv {
         status: "confirmed",
         evidenced_by: [],
       },
-      { platformDirsEnv: processDirsEnv(), authority: "agent", configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        authority: "agent",
+        configPath: defaultConfigPath(),
+      },
     );
     appendApplyEvidence(
       e.vault,

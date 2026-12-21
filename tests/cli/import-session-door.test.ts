@@ -5,6 +5,7 @@
  * command: it holds while the handler imports the module's inner files
  * and after the handler moves to the door.
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { defaultConfigPath } from "../../src/core/config.ts";
@@ -80,6 +81,7 @@ test("a dry run through the command reports the door's counters and writes nothi
 
   const reported = JSON.parse(run.stdout) as { files: ReadonlyArray<Record<string, unknown>> };
   const direct = await importSessionPath(freshVault(), LOG, {
+    policy: testRulePolicy,
     configPath: defaultConfigPath(),
     env: process.env,
     agent: AGENT,

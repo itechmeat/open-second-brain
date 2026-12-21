@@ -9,6 +9,7 @@
  * passed the boundary.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
@@ -58,6 +59,7 @@ describe("ignored sessions", () => {
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "cron-nightly", prompt: MARKER_PROMPT },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -82,6 +84,7 @@ describe("stateless sessions", () => {
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "probe-7", prompt: MARKER_PROMPT },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -104,6 +107,7 @@ describe("message suppression", () => {
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "real-session", prompt: MARKER_PROMPT },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -128,6 +132,7 @@ describe("unconfigured vault", () => {
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "s1", prompt: MARKER_PROMPT },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -150,6 +155,7 @@ describe("fact extraction at the live seam", () => {
       prompt: "By the way, reach me at ada@example.com and the repo is https://techmeat.dev.",
     };
     const first = await captureSessionLifecycleEvent(vault, payload, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
@@ -164,6 +170,7 @@ describe("fact extraction at the live seam", () => {
     expect(names.some((n) => n.includes("fact-url"))).toBe(true);
 
     const second = await captureSessionLifecycleEvent(vault, payload, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
@@ -184,6 +191,7 @@ describe("fact extraction at the live seam", () => {
         prompt: "reach me at ada@example.com",
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -216,6 +224,7 @@ describe("fact extraction at the live seam", () => {
         prompt: "the project site is https://techmeat.dev/blog",
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -234,6 +243,7 @@ describe("fact extraction at the live seam", () => {
       vault,
       { hook_event_name: "Stop", session_id: "s1" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),

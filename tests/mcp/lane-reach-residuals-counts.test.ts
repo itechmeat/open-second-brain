@@ -13,6 +13,7 @@
  * control on its own store.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -167,6 +168,7 @@ describe("a trigger skipped for a private trigger is not counted", () => {
           runDoctor(
             target,
             {
+              policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,
@@ -268,7 +270,11 @@ describe("the claim graph filters before it caps", () => {
           confirmed_at: "2026-08-01T00:00:00Z",
           evidenced_by: [],
         },
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
     for (const slug of ["zqa-held", "zqb-held", "zqc-held"]) write(slug, `Held ${REGION}`);
     for (const slug of ["zqx-open", "zqy-open"]) write(slug, "Open rule");

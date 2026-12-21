@@ -71,6 +71,7 @@ import {
   type ArtifactRefView,
 } from "./artifact-ref-view.ts";
 import { resolveOwnerScopeDelivery } from "../rules/preferences-collect.ts";
+import type { RulePolicyPort } from "./policy/index.ts";
 
 /**
  * A reference a report row carries. The reference grammar - paths, bare
@@ -137,9 +138,10 @@ export function gatedOwnerScopeView(
   vault: string | null,
   agentName: string | undefined,
   configPath: string,
+  policy: Pick<RulePolicyPort, "loadIntegrityConfigSafe">,
 ): OwnerScopeView {
   return ownerScopeView(
     vault,
-    resolveOwnerScopeDelivery(vault, agentName, configPath).enforcedScope,
+    resolveOwnerScopeDelivery(vault, agentName, configPath, policy).enforcedScope,
   );
 }

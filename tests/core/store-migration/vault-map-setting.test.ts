@@ -10,12 +10,12 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * reads the copy its removal kept in the device-local legacy archive once
  * and stores it.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { afterEach, expect, mock, setDefaultTimeout, test } from "bun:test";
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import * as settingsWrite from "../../../src/core/brain/policy/settings-write.ts";
 import { unsetBrainSetting } from "../../../src/core/brain/policy/settings-write.ts";
 import { loadVaultMap } from "../../../src/core/brain/portability/role-tokens.ts";
 import { VAULT_MAP_SETTING } from "../../../src/core/brain/portability/vault-map-document.ts";
@@ -68,7 +68,7 @@ test("the migration carries the vault map into the operator's setting", () => {
 
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
   expect(existsSync(join(vault, "Brain"))).toBe(false);
-  const map = loadVaultMap(vault, processDirsEnv(), defaultConfigPath());
+  const map = loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), testRulePolicy);
   expect(map["inbox"]).toBe("00 Inbox");
   expect(map["projects"]).toBe("10 Projects");
   expect(map["areas"]).toBe("areas");
@@ -87,15 +87,17 @@ test("a machine that switched before reads the archived vault map once and store
   expect(marker).not.toBeNull();
   expect(readFileSync(join(marker!.archive, "Brain", "_vault-map.yaml"), "utf8")).toBe(MAP);
 
-  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["inbox"]).toBe("00 Inbox");
+  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), testRulePolicy)["inbox"]).toBe(
+    "00 Inbox",
+  );
   const stored = settingRecords(bench);
   expect(stored).toHaveLength(1);
   expect(stored[0]!.body["value"]).toBe(MAP);
   // Read once: the setting answers from now on, even with the archive gone.
   rmSync(marker!.archive, { recursive: true, force: true });
-  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["projects"]).toBe(
-    "10 Projects",
-  );
+  expect(
+    loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), testRulePolicy)["projects"],
+  ).toBe("10 Projects");
   expect(settingRecords(bench)).toHaveLength(1);
 });
 
@@ -105,7 +107,9 @@ test("an operator's unset of the carried-over vault map is not undone by the arc
   expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
   bench.fx.write("Brain/_vault-map.yaml", MAP);
   expect(removeLegacy(vault, { force: true }).removed).toBe(true);
-  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["inbox"]).toBe("00 Inbox");
+  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), testRulePolicy)["inbox"]).toBe(
+    "00 Inbox",
+  );
   expect(settingRecords(bench)).toHaveLength(1);
 
   // The operator unsets it to go back to the built-in folder names. The
@@ -121,8 +125,12 @@ test("an operator's unset of the carried-over vault map is not undone by the arc
     },
     VAULT_MAP_SETTING,
   );
-  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["inbox"]).toBe("inbox");
-  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["projects"]).toBe("projects");
+  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), testRulePolicy)["inbox"]).toBe(
+    "inbox",
+  );
+  expect(
+    loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), testRulePolicy)["projects"],
+  ).toBe("projects");
   expect(settingRecords(bench)).toHaveLength(1);
 });
 
@@ -153,14 +161,20 @@ test("the archived vault map is not carried over while a settings shard cannot b
     authority: "human",
     key: VAULT_MAP_SETTING,
   });
-  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["inbox"]).toBe("inbox");
+  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), testRulePolicy)["inbox"]).toBe(
+    "inbox",
+  );
   expect(settingRecords(bench)).toHaveLength(1);
 
   // The peer's shard goes missing: the operator's unset is unseen, so the
   // archive is no proof that no record exists. Nothing is written.
   rmSync(shard);
-  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["inbox"]).toBe("inbox");
-  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["projects"]).toBe("projects");
+  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), testRulePolicy)["inbox"]).toBe(
+    "inbox",
+  );
+  expect(
+    loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), testRulePolicy)["projects"],
+  ).toBe("projects");
   expect(settingRecords(bench)).toHaveLength(0);
 });
 
@@ -182,17 +196,11 @@ test("the archived vault map is not carried over while a settings record waits f
     body: { authority: "human", key: VAULT_MAP_SETTING, note: "x".repeat(STORE_LINE_CAP_BYTES) },
   });
   rmSync(blobPath(join(storeRoot, "shared"), record.sum), { force: true });
-  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["inbox"]).toBe("inbox");
+  expect(loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), testRulePolicy)["inbox"]).toBe(
+    "inbox",
+  );
   expect(settingRecords(bench)).toHaveLength(0);
 });
-
-// A copy of the real exports, taken at module load before a `mock.module`
-// call. bun updates a mocked module's namespace in place, so
-// `() => settingsWrite` would hand the mock back as the "restore" and leave
-// it installed, appending a setting on every later carry-over of the
-// process; the restore below installs this copy instead.
-const realSettingsWrite = { ...settingsWrite };
-const realCarryOver = realSettingsWrite.carryOverBrainSetting;
 
 test("a carry-over refused because the operator set the map meanwhile answers that map", () => {
   bench = makeMigrationBench("o2b-vault-map-raced-");
@@ -204,9 +212,11 @@ test("a carry-over refused because the operator set the map meanwhile answers th
   // The operator's map lands on a peer between the reader's look at the
   // setting and the carry-over's own read, which then refuses.
   const theirs = "inbox: 01 Their Inbox\n";
-  mock.module("../../../src/core/brain/policy/settings-write.ts", () => ({
-    ...realSettingsWrite,
-    carryOverBrainSetting(...args: Parameters<typeof realCarryOver>) {
+  // The carry-over is a policy operation the reader takes from its caller,
+  // so the race is staged on the operation the caller passes.
+  const racedPolicy = {
+    ...testRulePolicy,
+    carryOverBrainSetting(...args: Parameters<typeof testRulePolicy.carryOverBrainSetting>) {
       appendRecord(openStore({ root: storeRoot, device: PEER }), {
         partition: "shared",
         stream: "settings",
@@ -214,15 +224,10 @@ test("a carry-over refused because the operator set the map meanwhile answers th
         agent: "u",
         body: { authority: "human", key: VAULT_MAP_SETTING, value: theirs },
       });
-      return realCarryOver(...args);
+      return testRulePolicy.carryOverBrainSetting(...args);
     },
-  }));
-  let inbox: string | undefined;
-  try {
-    inbox = loadVaultMap(vault, processDirsEnv(), defaultConfigPath())["inbox"];
-  } finally {
-    mock.module("../../../src/core/brain/policy/settings-write.ts", () => realSettingsWrite);
-  }
+  };
+  const inbox = loadVaultMap(vault, processDirsEnv(), defaultConfigPath(), racedPolicy)["inbox"];
   expect(inbox).toBe("01 Their Inbox");
   expect(settingRecords(bench).map((r) => r.body["value"])).toEqual([theirs]);
 });

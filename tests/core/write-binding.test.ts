@@ -29,6 +29,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  *      the environment variable underneath the same call.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import {
   afterEach,
@@ -170,6 +171,7 @@ describe("absent binding is byte-identical on every caller-named write path", ()
   /** Run the three caller-named write arms and return what landed. */
   function runAllWritePaths(root: string): Record<string, string> {
     createNote(root, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: OUTSIDE_PATH,
       frontmatter: { title: "T" },
@@ -182,9 +184,14 @@ describe("absent binding is byte-identical on every caller-named write path", ()
         { kind: "update_note", path: OUTSIDE_PATH, frontmatter: { tag: "x" } },
         { kind: "create_note", path: INSIDE_PATH, content: "inside" },
       ],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     applyWriteBatch(root, [{ kind: "append_note", path: OUTSIDE_PATH, content: "more" }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -244,6 +251,7 @@ describe("a declared binding refuses caller-named writes outside it", () => {
   test("createNote refuses outside and admits inside", () => {
     expect(() =>
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: OUTSIDE_PATH,
         content: "x",
@@ -251,6 +259,7 @@ describe("a declared binding refuses caller-named writes outside it", () => {
       }),
     ).toThrow(CreateNoteError);
     const res = createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: INSIDE_PATH,
       content: "x",
@@ -263,6 +272,7 @@ describe("a declared binding refuses caller-named writes outside it", () => {
     let caught: CreateNoteError | null = null;
     try {
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: OUTSIDE_PATH,
         content: "x",
@@ -289,6 +299,7 @@ describe("a declared binding refuses caller-named writes outside it", () => {
 
   test("the batch update and append arms are refused before any write", () => {
     createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: INSIDE_PATH,
       content: "x",
@@ -307,6 +318,7 @@ describe("a declared binding refuses caller-named writes outside it", () => {
       let caught: WriteBatchError | null = null;
       try {
         applyWriteBatch(vault, [op], {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           configPath: defaultConfigPath(),
         });
@@ -328,7 +340,11 @@ describe("a declared binding refuses caller-named writes outside it", () => {
           { kind: "create_note", path: INSIDE_PATH, content: "inside" },
           { kind: "create_note", path: OUTSIDE_PATH, content: "outside" },
         ],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       ),
     ).toThrow(WriteBatchError);
     // Validate-all-then-commit: the admitted operation must not have run.
@@ -352,7 +368,11 @@ describe("the caller's claimed identity cannot widen the binding", () => {
             { kind: "append_log_line", input: { text: "note", agent } },
             { kind: "create_note", path: OUTSIDE_PATH, content: "x" },
           ],
-          { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+          {
+            policy: testRulePolicy,
+            platformDirsEnv: processDirsEnv(),
+            configPath: defaultConfigPath(),
+          },
         );
         return "not-refused";
       } catch (err) {
@@ -449,6 +469,7 @@ describe("the binding is checked against where the bytes land, not the name give
     let caught: CreateNoteError | null = null;
     try {
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: LINK_PATH,
         content: "x",
@@ -484,6 +505,7 @@ describe("the binding is checked against where the bytes land, not the name give
     // it did before the key existed.
     linkProjectsToJournal(vault);
     const res = createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: LINK_PATH,
       content: "x",
@@ -547,6 +569,7 @@ describe("a config that does not load is a typed refusal, not a server fault", (
     let caught: CreateNoteError | null = null;
     try {
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: INSIDE_PATH,
         content: "x",
@@ -569,6 +592,7 @@ describe("a config that does not load is a typed refusal, not a server fault", (
     let caught: WriteBatchError | null = null;
     try {
       applyWriteBatch(vault, [{ kind: "create_note", path: INSIDE_PATH, content: "x" }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       });

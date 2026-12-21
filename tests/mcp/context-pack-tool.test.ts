@@ -5,6 +5,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * the JSON-RPC round-trip shape.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1448,7 +1449,11 @@ describe("brain_pre_compress_pack tool — derived caps", () => {
         confidence: BRAIN_CONFIDENCE.high,
         confidence_value: 0.9,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       vault,
@@ -1467,7 +1472,11 @@ describe("brain_pre_compress_pack tool — derived caps", () => {
         confidence: BRAIN_CONFIDENCE.high,
         confidence_value: 0.8,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
   }
 

@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * promote with no temporal fields (byte-identical to pre-suite).
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -49,7 +50,7 @@ function seed(topic: string, slug: string, date: string, principle: string): voi
       slug,
       scope: "writing",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 

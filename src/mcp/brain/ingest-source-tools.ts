@@ -1,4 +1,4 @@
-import { contextVault } from "../tool-contract.ts";
+import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The source-ingest tools (task 3.19): `brain_ingest_source`,
@@ -255,6 +255,7 @@ export async function toolBrainIngestSource(
         defaultConfigSnapshotGate(),
         {
           agent,
+          policy: await openRulePolicy(),
           now: new Date(),
           // A page the caller may not read at its reach answers as an absent one.
           readable: readableAtContextReach(ctx),
@@ -602,6 +603,7 @@ export async function toolBrainDeleteBySource(
   // An original the caller may not read at its reach is planned and
   // deleted exactly as an absent one: never confirmed, never removed.
   const baseOpts = {
+    policy: await openRulePolicy(),
     platformDirsEnv: processDirsEnv(),
     warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
     includeOriginals,

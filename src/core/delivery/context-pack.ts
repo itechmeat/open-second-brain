@@ -17,7 +17,10 @@ import { statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { canonicalNotePath } from "../path-safety.ts";
-import { loadGuardrailsConfigSafe } from "../brain/policy/config-exports.ts";
+import {
+  loadGuardrailsConfigSafe,
+  loadIntegrityConfigSafe,
+} from "../brain/policy/config-exports.ts";
 import {
   contextSafetyReport,
   guardBrainContextSnippet,
@@ -906,7 +909,9 @@ export function packContext(
   // of replacements injects only the current belief; `includeHistorical`
   // keeps the whole chain (explicit flag, never inferred). A vault with no
   // supersession chains passes through byte-identically.
-  const ownerScope = resolveOwnerScopeDelivery(vault, opts.agentScope, configPath);
+  const ownerScope = resolveOwnerScopeDelivery(vault, opts.agentScope, configPath, {
+    loadIntegrityConfigSafe,
+  });
   const collected = collectCandidates(vault, delimitUntrusted, ownerScope);
   // Serve-with-correction coupling (truth-correctable-time-aware,
   // contract item 3): a candidate the chain-tip preference would keep -

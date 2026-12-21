@@ -47,11 +47,8 @@
 import { normalizeAgentArgument } from "../../agent-identity.ts";
 import { normalizeAgentScope } from "../../graph/agent-scope.ts";
 import { GATE_MODE, type GateMode } from "../../integrity/index.ts";
-import type { PermissionsDocument } from "../../brain/policy/permissions/document.ts";
-import {
-  resolvePermission,
-  type PermissionSubject,
-} from "../../brain/policy/permissions/resolve.ts";
+import type { PermissionSubject, PermissionsDocument } from "../../paths/index.ts";
+import { resolvePermission } from "../../paths/index.ts";
 
 /** The operator key that makes the resolved identity authoritative for writes. */
 export const OWNER_SCOPE_WRITES_KEY = "integrity.owner_scope_writes";

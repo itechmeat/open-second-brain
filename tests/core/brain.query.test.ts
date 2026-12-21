@@ -11,6 +11,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * Each test creates a fresh tmpdir so cleanup is hermetic.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -68,6 +69,7 @@ function basePref(slug: string) {
 describe("queryByPreference", () => {
   test("returns the preference and its applied-evidence trail in chronological order", () => {
     writePreference(tmp, basePref("alpha"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -116,6 +118,7 @@ describe("queryByPreference", () => {
 
   test("retired preferences are reachable by their `pref-` id (fallback) and by `ret-` id", () => {
     const written = writePreference(tmp, basePref("beta"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -166,6 +169,7 @@ describe("queryByPreference", () => {
 
   test("preference without any applied evidence still resolves with empty `evidence` array", () => {
     writePreference(tmp, basePref("gamma"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -189,7 +193,7 @@ describe("queryByRuleTopic", () => {
         date: "2026-05-13",
         slug: "no-internal-abbrev",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     // Write a "processed" signal directly under inbox/processed/.
     const dirs = brainDirs(tmp);
@@ -204,7 +208,7 @@ describe("queryByRuleTopic", () => {
         date: "2026-05-14",
         slug: "no-internal-abbrev",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     // Move the second one to processed/ to simulate dream's effect.
     const { renameSync } = require("node:fs") as typeof import("node:fs");
@@ -214,6 +218,7 @@ describe("queryByRuleTopic", () => {
     );
 
     writePreference(tmp, basePref("no-internal-abbrev"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -246,6 +251,7 @@ describe("queryByRuleTopic", () => {
 
   test("falls back to retired preference when no active one exists for the topic", () => {
     const written = writePreference(tmp, basePref("orphan"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -267,17 +273,29 @@ describe("queryByRuleTopic", () => {
     writePreference(
       tmp,
       { ...basePref("zebra"), slug: "zebra", topic: "shared-topic" },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       tmp,
       { ...basePref("alpha"), slug: "alpha", topic: "shared-topic" },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       tmp,
       { ...basePref("middle"), slug: "middle", topic: "shared-topic" },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
 
     const r1 = queryByRuleTopic(tmp, "shared-topic");

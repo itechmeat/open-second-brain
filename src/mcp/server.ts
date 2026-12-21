@@ -90,6 +90,7 @@ import {
   type ToolCapabilityReport,
   type ToolDefinition,
   type VaultMissing,
+  openRulePolicy,
 } from "./tool-contract.ts";
 import { noVaultRoot } from "../core/runtime/platform-dirs.ts";
 import { assertOutputContract } from "./output-contract.ts";
@@ -813,18 +814,20 @@ export class MCPServer {
     return { resourceTemplates: listResourceTemplates() };
   }
 
-  private handleResourcesRead(
+  private async handleResourcesRead(
     params: Record<string, unknown>,
     identity?: RequestIdentity,
-  ): Record<string, unknown> {
+  ): Promise<Record<string, unknown>> {
     const uri = params["uri"];
     if (typeof uri !== "string") {
       throw new MCPError(INVALID_PARAMS, "resources/read requires a string `uri`");
     }
     // TODO(task 2.10 WP2a): resources served from the folds need no vault.
     if (this.vault === null) throw vaultRequired(undefined);
+    const policy = await openRulePolicy();
     const content = readResource(
       {
+        policy,
         vault: this.vault,
         agentName: this.contextFor(identity).agentName,
         reach: this.reach,

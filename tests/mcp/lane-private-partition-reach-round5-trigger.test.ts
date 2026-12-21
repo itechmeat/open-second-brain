@@ -10,6 +10,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * `private`) and for what an answer below local reach may name.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { writePreference } from "../../src/core/rules/preference.ts";
@@ -58,7 +59,11 @@ function pref(e: LaneEnv, slug: string, principle: string): void {
       confirmed_at: "2026-08-01T00:00:00Z",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 

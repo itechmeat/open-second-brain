@@ -9,6 +9,7 @@
  * pre-lineage behavior: no lineage key anywhere.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
@@ -49,6 +50,7 @@ describe("captureSessionLifecycleEvent — native lineage payload", () => {
         prompt: "hello",
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -77,6 +79,7 @@ describe("captureSessionLifecycleEvent — native lineage payload", () => {
         prompt: "hello",
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -98,6 +101,7 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "old-1", cwd: "/work", prompt: "hi" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -110,6 +114,7 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
       vault,
       { hook_event_name: "PostCompact", session_id: "old-1", cwd: "/work" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -122,6 +127,7 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "new-1", cwd: "/work", prompt: "go" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -143,6 +149,7 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
       vault,
       { hook_event_name: "SessionStart", session_id: "old-2", cwd: "/work", source: "compact" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -160,6 +167,7 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
       vault,
       { hook_event_name: "PostCompact", session_id: "old-3", cwd: "/a" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -172,6 +180,7 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "new-3", cwd: "/b", prompt: "go" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -190,6 +199,7 @@ describe("captureSessionLifecycleEvent — ledger write gating", () => {
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "dry-1", cwd: "/work", prompt: "x" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),

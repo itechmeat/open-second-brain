@@ -15,6 +15,7 @@
  * the read-side (`readBiTemporal`) already parses.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -104,6 +105,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
     );
 
     const res = await importSession(tmp, fixture, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -132,6 +134,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
     );
 
     const res = await importSession(tmp, fixture, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -157,6 +160,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
     );
 
     const res = await importSession(tmp, fixture, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -177,6 +181,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
     );
 
     const res = await importSession(tmp, fixture, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -203,6 +208,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
     );
 
     const res = await importSession(tmp, fixture, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -229,6 +235,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
     );
 
     const res = await importSession(tmp, fixture, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -255,6 +262,7 @@ describe("importSession — per-row event-time (preserveEventTime)", () => {
     );
 
     const res = await importSession(tmp, fixture, {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       env: process.env,
       agent: "test",
@@ -290,7 +298,7 @@ describe("writeSignal — additive bi-temporal event-time slots", () => {
         valid_from: "2020-03-15T08:30:00Z",
         recorded_at: "2020-03-15T08:30:00Z",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const sig = parseSignal(path);
     expect(sig.valid_from).toBe("2020-03-15T08:30:00Z");
@@ -298,7 +306,10 @@ describe("writeSignal — additive bi-temporal event-time slots", () => {
   });
 
   test("absent slots leave the file free of event-time keys (byte-identity guard)", () => {
-    const { path } = writeSignal(tmp, base, { platformDirsEnv: processDirsEnv() });
+    const { path } = writeSignal(tmp, base, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+    });
     const sig = parseSignal(path);
     expect(sig.valid_from).toBeUndefined();
     expect(sig.recorded_at).toBeUndefined();

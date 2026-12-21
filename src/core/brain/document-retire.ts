@@ -75,7 +75,11 @@ import {
   type RecoverabilityVerdict,
 } from "../rules/gates/recoverability.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
-import { refuseDocumentDeny, type WriteSubject } from "../rules/write-disposition.ts";
+import {
+  refuseDocumentDeny,
+  type WriteDispositionPolicy,
+  type WriteSubject,
+} from "../rules/write-disposition.ts";
 import type { ResolveWriteDispositionOptions } from "../rules/write-disposition.ts";
 import { BRAIN_SOURCE_KIND } from "../sources/ingest/ingest.ts";
 import type { SourceCleanupFailure } from "../sources/source-cleanup.ts";
@@ -119,6 +123,8 @@ export interface RetireDocumentCopyInput {
 }
 
 export interface RetireDocumentsOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: WriteDispositionPolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string /** Platform directories of the host, for the review-disposition read. */;
   readonly platformDirsEnv: PlatformDirsEnv;
@@ -267,7 +273,7 @@ export function retireDocumentCopies(
   const denyOpts: Omit<ResolveWriteDispositionOptions, "warn"> =
     opts.now !== undefined ? { now: opts.now } : {};
   for (const copy of copies) {
-    refuseDocumentDeny(vault, REVIEW_LANE.ingest, opts.platformDirsEnv, opts.subject, {
+    refuseDocumentDeny(vault, REVIEW_LANE.ingest, opts.platformDirsEnv, opts.policy, opts.subject, {
       target: copy.path,
       ...denyOpts,
       warn: opts.warn,

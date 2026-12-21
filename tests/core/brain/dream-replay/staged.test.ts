@@ -5,6 +5,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * are refused while windows are behind, through the core, the verb and
  * the MCP tool, and work as before with coverage at yesterday.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
@@ -54,7 +55,7 @@ function cluster(f: DreamReplayFixture, day: number): void {
         slug,
         scope: "coding",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
 }
@@ -69,24 +70,28 @@ describe("dream replay: the staged flow", () => {
     for (const action of [
       () =>
         stageDream(fx!.vault, {
+          policy: testRulePolicy,
           ...opts,
           platformDirsEnv: processDirsEnv(),
           configPath: defaultConfigPath(),
         }),
       () =>
         validateDreamBundle(fx!.vault, "stage-2026-04-04-120000", {
+          policy: testRulePolicy,
           ...opts,
           platformDirsEnv: processDirsEnv(),
           configPath: defaultConfigPath(),
         }),
       () =>
         applyDreamBundle(fx!.vault, "stage-2026-04-04-120000", {
+          policy: testRulePolicy,
           ...opts,
           platformDirsEnv: processDirsEnv(),
           configPath: defaultConfigPath(),
         }),
       () =>
         retriageDreamBundle(fx!.vault, "stage-2026-04-04-120000", {
+          policy: testRulePolicy,
           ...opts,
           platformDirsEnv: processDirsEnv(),
           configPath: defaultConfigPath(),
@@ -158,18 +163,21 @@ describe("dream replay: the staged flow", () => {
     fx.cover(dateOf(2));
     cluster(fx, 3);
     const bundle = stageDream(fx.vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
     });
     expect(
       validateDreamBundle(fx.vault, bundle.runId, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: NOW,
         configPath: defaultConfigPath(),
       }).valid,
     ).toBe(true);
     const outcome = applyDreamBundle(fx.vault, bundle.runId, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: NOW,
       configPath: defaultConfigPath(),
@@ -206,24 +214,28 @@ describe("dream replay: the staged flow", () => {
     for (const action of [
       () =>
         stageDream(fx!.vault, {
+          policy: testRulePolicy,
           ...opts,
           platformDirsEnv: processDirsEnv(),
           configPath: defaultConfigPath(),
         }),
       () =>
         validateDreamBundle(fx!.vault, "stage-2026-04-04-120000", {
+          policy: testRulePolicy,
           ...opts,
           platformDirsEnv: processDirsEnv(),
           configPath: defaultConfigPath(),
         }),
       () =>
         applyDreamBundle(fx!.vault, "stage-2026-04-04-120000", {
+          policy: testRulePolicy,
           ...opts,
           platformDirsEnv: processDirsEnv(),
           configPath: defaultConfigPath(),
         }),
       () =>
         retriageDreamBundle(fx!.vault, "stage-2026-04-04-120000", {
+          policy: testRulePolicy,
           ...opts,
           platformDirsEnv: processDirsEnv(),
           configPath: defaultConfigPath(),

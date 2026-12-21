@@ -21,6 +21,7 @@
  *     diagnostic entry resolves to the verb.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { defaultConfigPath } from "../../src/core/config.ts";
@@ -168,6 +169,7 @@ describe("dead-letters list", () => {
       SESSION,
       { items },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -255,6 +257,7 @@ describe("dead-letters list", () => {
           ],
         },
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           agent: AGENT,
@@ -298,6 +301,7 @@ describe("dead-letters list", () => {
           ],
         },
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           agent: AGENT,
@@ -477,6 +481,7 @@ describe("dead-letters recover", () => {
       SESSION,
       { items: [item()] },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -552,6 +557,7 @@ describe("dead-letters recover", () => {
       SESSION,
       { items: [item()] },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -712,6 +718,7 @@ describe("dead-letters recover", () => {
         ],
       },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,

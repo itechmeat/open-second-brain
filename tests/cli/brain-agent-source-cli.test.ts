@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
@@ -44,7 +45,7 @@ function seedQueryVault(): void {
       date: "2026-05-20",
       slug: "agent-query",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   writePreference(
     vault,
@@ -58,7 +59,11 @@ function seedQueryVault(): void {
       evidenced_by: [`[[${sig.id}]]`],
       confirmed_at: null,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -74,7 +79,7 @@ function seedDiffVault(): void {
       date: "2026-05-20",
       slug: "shared-claude",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   writeSignal(
     vault,
@@ -87,7 +92,7 @@ function seedDiffVault(): void {
       date: "2026-05-21",
       slug: "shared-codex",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   writeSignal(
     vault,
@@ -100,7 +105,7 @@ function seedDiffVault(): void {
       date: "2026-05-22",
       slug: "codex-only",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 

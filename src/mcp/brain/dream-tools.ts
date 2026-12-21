@@ -1,3 +1,4 @@
+import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `brain_dream` (task 3.19): the dream pass and its dry-run preview,
@@ -49,7 +50,7 @@ import { brainArtifactSlug } from "../../core/brain/wikilink.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
-import { contextVault, type ServerContext } from "../tool-contract.ts";
+import { contextVault, type ServerContext, openRulePolicy } from "../tool-contract.ts";
 import { coerceStr, coerceBool, coerceIsoDate, unknownOperationError } from "../coerce.ts";
 import { enforceCountGuard, readCountGuardArgs, toolSafeguard } from "./shared.ts";
 import { toolPath } from "./device-path.ts";
@@ -156,6 +157,7 @@ export async function toolBrainDream(
   args: Record<string, unknown>,
   onProgress?: ProgressSink,
 ): Promise<Record<string, unknown>> {
+  const policy = await openRulePolicy();
   // `null` on a server with no vault: the inline pass runs over the store
   // alone (D14); a step and the staged lifecycle read `ctx.vault`, which
   // refuses with `vault_required` there.
@@ -182,7 +184,12 @@ export async function toolBrainDream(
   const stepArg = coerceStr(args, "step", false);
   // One view for the whole call: every branch below reports preference
   // and signal ids, and the staged lifecycle reports them twice.
-  const dreamView = gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath());
+  const dreamView = gatedOwnerScopeView(
+    vault,
+    ctx.agentName,
+    defaultConfigPath(),
+    OWNER_SCOPE_DELIVERY_POLICY,
+  );
   // The rollup step's link candidates leave out a page the caller may not
   // read at its reach, exactly as an absent page.
   const readable = readableAtContextReach(ctx);
@@ -267,6 +274,7 @@ export async function toolBrainDream(
     // that sent a progressToken for `action: "stage"` would be told
     // nothing and see nothing for the whole pass.
     const stageOpts = {
+      policy,
       // `apply` runs the pass live; `stage` and `validate` dry-run it.
       host: dreamPassHost(
         BOARD_HOST,
@@ -397,6 +405,7 @@ export async function toolBrainDream(
       vault,
       {
         configPath: configOpt.configPath,
+        policy,
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
         dryRun: true,
@@ -479,6 +488,7 @@ export async function toolBrainDream(
       summary = dream(
         vault,
         {
+          policy,
           platformDirsEnv: processDirsEnv(),
           warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
           dryRun,

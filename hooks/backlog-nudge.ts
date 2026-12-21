@@ -74,13 +74,19 @@ async function main(): Promise<void> {
     // for them (the hygiene-digest hook's lazy-load precedent).
     const { buildMiningCensus } = await import("../src/core/brain/sessions/mining-census.ts");
     const { processDirsEnv } = await import("../src/core/runtime/platform-dirs.ts");
+    const { openPolicy } = await import("../src/core/brain/policy/index.ts");
+    const policyHandle = openPolicy({ vault, configPath: defaultConfigPath() });
     let count: number;
     try {
-      count = buildMiningCensus(vault, {
-        platformDirsEnv: processDirsEnv(),
-        safeguard: ceilingSafeguard(ceilingMs),
-        configPath: defaultConfigPath(),
-      }).undistilled;
+      const policy = await policyHandle.rulePolicy();
+      count = (
+        await buildMiningCensus(vault, {
+          policy,
+          platformDirsEnv: processDirsEnv(),
+          safeguard: ceilingSafeguard(ceilingMs),
+          configPath: defaultConfigPath(),
+        })
+      ).undistilled;
     } catch (err) {
       // Never block, never guess: a census that cannot verify its ledgers
       // says why and injects nothing.
@@ -88,6 +94,8 @@ async function main(): Promise<void> {
         `backlog-nudge: the backlog census failed: ${(err as Error).message ?? String(err)}\n`,
       );
       return;
+    } finally {
+      policyHandle.close();
     }
 
     // Changed-count gate. A missing or corrupt state file compares unequal,

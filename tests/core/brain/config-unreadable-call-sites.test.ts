@@ -21,6 +21,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * is the case the `*Safe` readers exist for, and it must not move.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -69,7 +70,11 @@ beforeEach(() => {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.9,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 });
 

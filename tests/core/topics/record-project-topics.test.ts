@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * linked project writes no project, never a guess. The project is an
  * attribute only: records that name none form a topic by theme too.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -119,7 +120,7 @@ test("on a machine not yet switched the project rides the legacy day file and pa
       slug: "release-notes",
       origin,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   recordDecision(a.vault, {
     title: "Ship order",

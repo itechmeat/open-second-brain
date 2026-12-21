@@ -34,7 +34,16 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { canonicalNotePath } from "../../../path-safety.ts";
+import { canonicalPermissionTarget } from "../../../paths/index.ts";
+import type {
+  PermissionAction,
+  PermissionEntry,
+  PermissionVerdict,
+  PermissionsDocument,
+} from "../../../paths/index.ts";
+
+export { canonicalPermissionTarget };
+export type { PermissionAction, PermissionEntry, PermissionVerdict, PermissionsDocument };
 
 /** The vault-relative directory the document lives in. */
 const DOCUMENT_DIRECTORY = "Brain";
@@ -55,70 +64,9 @@ export const PERMISSIONS_DOCUMENT_SETTING = "permissions.document";
 /** The only schema version this build reads. Anything else hard-refuses. */
 export const PERMISSIONS_SCHEMA_VERSION = 1;
 
-/**
- * The canonical form of a rule target: Windows separators and `.`-dot
- * segments folded away, then the canonical note identity every stored
- * path carries ({@link canonicalNotePath}: POSIX separators, NFC).
- *
- * The document is a hand-edited file synced across devices while the
- * targets the gates consult are stored POSIX note paths, so a target
- * spelled the way the writing host spells paths (`Notes\a.md`,
- * `.\Notes\a.md`, `./Notes/a.md`) must reach the same rule the stored
- * spelling does. Idempotent: an already-canonical target returns
- * byte-identical. A `..` segment deliberately survives: the resolver
- * matches canonical identities exactly, so such a target is inert by
- * construction, and the loader warns rather than second-guessing the
- * operator's spelling.
- */
-export function canonicalPermissionTarget(target: string): string {
-  const folded = target
-    .replaceAll("\\", "/")
-    .split("/")
-    .filter((segment) => segment !== "" && segment !== ".")
-    .join("/");
-  return canonicalNotePath(folded);
-}
-
-/** What a rule says about one action. Deny wins every tie. */
-export type PermissionVerdict = "allow" | "ask" | "deny";
-
-/** What a rule is about: the two write lanes and the owner-stamp lane. */
-export type PermissionAction = "write" | "ingest" | "owner_write";
-
 /** The closed vocabularies, in the order equal-specificity ties resolve. */
 const VERDICTS: ReadonlyArray<PermissionVerdict> = ["allow", "ask", "deny"];
 const ACTIONS: ReadonlyArray<PermissionAction> = ["write", "ingest", "owner_write"];
-
-/** One target-scoped exception or blanket rule the operator wrote. */
-export interface PermissionEntry {
-  id: string;
-  agent?: string;
-  role?: string;
-  action: PermissionAction;
-  target?: string;
-  verdict: PermissionVerdict;
-}
-
-/**
- * The parsed document. `default_action` is REQUIRED - there is no silent
- * default - so a document is always a closed world the operator spelled.
- */
-export interface PermissionsDocument {
-  version: 1;
-  default_action: PermissionVerdict;
-  roles: Record<string, Partial<Record<PermissionAction, PermissionVerdict>>>;
-  agents: Record<
-    string,
-    {
-      role?: string;
-      write?: PermissionVerdict;
-      ingest?: PermissionVerdict;
-      owner_write?: PermissionVerdict;
-    }
-  >;
-  entries: PermissionEntry[];
-  ledger?: { record_allows?: boolean };
-}
 
 /**
  * Why the document could not be read. The message always names the file

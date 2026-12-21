@@ -100,6 +100,7 @@ export function renderDigest(
     readerRefView(vault, opts.readable, opts.withholdsPrivate === true),
     opts.storePagesIn,
     configPath,
+    opts.policy,
   );
   // A digest rendered for a reader below local reach (a `readable`
   // filter) names a failed scan without its raised message, which can

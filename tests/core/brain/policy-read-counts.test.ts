@@ -15,6 +15,7 @@
  * on the tree before the policy door (the table below) plus the growth the
  * design settles, and at least once wherever the base read it.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -225,7 +226,7 @@ const RUNS: ReadonlyArray<Run> = [
           path: `Notes/batch-${i}.md`,
           content: `note ${i}`,
         })),
-        { platformDirsEnv: processDirsEnv(), configPath: m.configPath },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), configPath: m.configPath },
       );
       expect(result.applied).toBe(10);
     },
@@ -243,7 +244,7 @@ const RUNS: ReadonlyArray<Run> = [
           path: `Notes/kept-${i}.md`,
           body: `updated ${i}`,
         })),
-        { platformDirsEnv: processDirsEnv(), configPath: m.configPath },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), configPath: m.configPath },
       );
       expect(result.applied).toBe(10);
     },

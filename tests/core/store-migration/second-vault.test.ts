@@ -5,6 +5,7 @@
  * only once nothing of B is left behind, and a rollback never restores
  * A's backup into B.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
@@ -242,6 +243,7 @@ describe("operator settings of vault B", () => {
     const out: DoctorFindings = { issues: [], uncertain: [] };
     permissionsLegacyOnlyCheck.run(
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
         protectToOwner: restrictToOwner,

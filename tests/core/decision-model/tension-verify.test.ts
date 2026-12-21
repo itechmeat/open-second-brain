@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * loopback fake server.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -208,6 +209,7 @@ describe("tension verify privacy and writes", () => {
     note("notes/spaces.md", "Never use tabs.", ["visibility: private"]);
     const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
     const out = await verifyTensions(vault, listTensions(vault), {
+      policy: testRulePolicy,
       noteWalk: TENSION_NOTE_WALK,
       configPath: defaultConfigPath(),
       markSource: processDirsEnv(),
@@ -229,6 +231,7 @@ describe("tension verify privacy and writes", () => {
     const orphan = seed("notes/gone.md", "notes/tabs.md", "Gone quote", "Always use tabs.");
     const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
     const out = await verifyTensions(vault, listTensions(vault), {
+      policy: testRulePolicy,
       noteWalk: TENSION_NOTE_WALK,
       configPath: defaultConfigPath(),
       markSource: processDirsEnv(),
@@ -256,6 +259,7 @@ describe("tension verify privacy and writes", () => {
     const solo = seed("note-solo", "notes/tabs.md", "Keep spaces.", "Always use tabs.");
     const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
     const out = await verifyTensions(vault, listTensions(vault), {
+      policy: testRulePolicy,
       noteWalk: TENSION_NOTE_WALK,
       configPath: defaultConfigPath(),
       markSource: processDirsEnv(),
@@ -278,6 +282,7 @@ describe("tension verify privacy and writes", () => {
         fail: reason,
       });
       const out = await verifyTensions(vault, listTensions(vault), {
+        policy: testRulePolicy,
         noteWalk: TENSION_NOTE_WALK,
         configPath: defaultConfigPath(),
         markSource: processDirsEnv(),
@@ -312,6 +317,7 @@ describe("tension verify privacy and writes", () => {
     resetDecisionSpendCache();
     const provider = new FakeChoiceProvider(() => ({ choice: "contradicts", p: 0.9 }));
     const out = await verifyTensions(vault, listTensions(vault), {
+      policy: testRulePolicy,
       noteWalk: TENSION_NOTE_WALK,
       configPath: defaultConfigPath(),
       markSource: processDirsEnv(),
@@ -331,6 +337,7 @@ describe("tension verify privacy and writes", () => {
     const before = treeEntries(vault);
     const provider = new FakeChoiceProvider(() => ({ choice: "unrelated", p: 0.99 }));
     const out = await verifyTensions(vault, listTensions(vault), {
+      policy: testRulePolicy,
       noteWalk: TENSION_NOTE_WALK,
       configPath: defaultConfigPath(),
       markSource: processDirsEnv(),

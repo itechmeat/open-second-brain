@@ -64,6 +64,7 @@ import {
   type ServerContext,
   type VaultMissing,
   type VaultUnreachable,
+  openRulePolicy,
 } from "../tool-contract.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { deliveryView } from "./reach-events.ts";
@@ -223,6 +224,7 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
 
   let counts: BrainContextCounts = EMPTY_CONTEXT_COUNTS;
   let error: string | undefined;
+  const policy = await openRulePolicy();
   try {
     // The SHARED file is regenerated unscoped, always. `active.md` is one
     // file for the whole vault - injected into every agent's SessionStart
@@ -230,7 +232,10 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
     // `o2b://preferences/active` resource - so narrowing the WRITE to this
     // caller would make it thrash and could drop an agent's own memories
     // from its session start (context-integrity-gates, A3).
-    counts = regenerateActive(vault, { configPath: ctx.configPath ?? defaultConfigPath() }).counts;
+    counts = regenerateActive(vault, {
+      policy,
+      configPath: ctx.configPath ?? defaultConfigPath(),
+    }).counts;
   } catch (err) {
     error = (err as Error)?.message ?? String(err);
   }
@@ -268,6 +273,7 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   if (!error) {
     const readable = readableAtContextReachOrUndefined(ctx);
     const reader = {
+      policy,
       ...(readable !== undefined ? { readable } : {}),
       restricted: contextReach(ctx) !== TRANSPORT_REACH.local,
       ...(ctx.agentName !== undefined ? { agentScope: ctx.agentName } : {}),

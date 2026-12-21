@@ -17,6 +17,7 @@
  * returns the untrusted-source verdict.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -280,6 +281,7 @@ describe("ingestSource derives trust from the source identity", () => {
   test("a vault-relative source writes the summary bytes with the archive stamp", () => {
     seed(TRUSTED_SOURCE);
     const res = ingestSource(vault, { ...INPUT, sourcePath: TRUSTED_SOURCE }, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -291,6 +293,7 @@ describe("ingestSource derives trust from the source identity", () => {
 
   test("a URL source quarantines its entities and marks its summary page", () => {
     const res = ingestSource(vault, { ...INPUT, sourcePath: UNTRUSTED_SOURCE }, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -309,6 +312,7 @@ describe("ingestSource derives trust from the source identity", () => {
   test("a scraped URL and a local file are no longer indistinguishable", () => {
     seed(TRUSTED_SOURCE);
     const local = ingestSource(vault, { ...INPUT, sourcePath: TRUSTED_SOURCE }, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -323,6 +327,7 @@ describe("ingestSource derives trust from the source identity", () => {
       },
       SNAPSHOT_GATE,
       {
+        policy: testRulePolicy,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,

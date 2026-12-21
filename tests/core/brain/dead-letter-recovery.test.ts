@@ -21,6 +21,7 @@
  *     a dead letter.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
@@ -204,7 +205,7 @@ describe("the recovery classifier", () => {
     const c = classifyDeadLetter(
       vault,
       letter,
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.recover);
@@ -221,6 +222,7 @@ describe("the recovery classifier", () => {
       SESSION,
       { items },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -233,7 +235,7 @@ describe("the recovery classifier", () => {
     const c = classifyDeadLetter(
       vault,
       letter,
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.resolved);
@@ -250,6 +252,7 @@ describe("the recovery classifier", () => {
       SESSION,
       { items },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -262,7 +265,7 @@ describe("the recovery classifier", () => {
     const c = classifyDeadLetter(
       vault,
       letter,
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.resolved);
@@ -287,6 +290,7 @@ describe("the recovery classifier", () => {
       "sess-other-delivery",
       { items: [item({ topic: "scraping-auth", principle: raw })] },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -298,7 +302,7 @@ describe("the recovery classifier", () => {
     const c = classifyDeadLetter(
       vault,
       letter,
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.resolved);
@@ -321,6 +325,7 @@ describe("the recovery classifier", () => {
         ],
       },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -336,7 +341,7 @@ describe("the recovery classifier", () => {
     const c = classifyDeadLetter(
       vault,
       letter,
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.resolved);
@@ -349,6 +354,7 @@ describe("the recovery classifier", () => {
         vault,
         letter,
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           agent: AGENT,
@@ -375,6 +381,7 @@ describe("the recovery classifier", () => {
         ],
       },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -391,13 +398,18 @@ describe("the recovery classifier", () => {
       ["items[0]:release-theme", "items[1]:module-names"],
     );
     expect(
-      classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() }, defaultConfigPath())
-        .category,
+      classifyDeadLetter(
+        vault,
+        letter,
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ).category,
     ).toBe(DEAD_LETTER_RECOVERY_CATEGORY.recover);
     const plan = planRecovery(
       vault,
       letter,
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         platformDirsEnv: processDirsEnv(),
@@ -409,6 +421,7 @@ describe("the recovery classifier", () => {
       vault,
       letter,
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -437,7 +450,7 @@ describe("the recovery classifier", () => {
       const c = classifyDeadLetter(
         vault,
         letter,
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       );
       expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable);
@@ -449,6 +462,7 @@ describe("the recovery classifier", () => {
           vault,
           letter,
           {
+            policy: testRulePolicy,
             configPath: defaultConfigPath(),
             env: process.env,
             platformDirsEnv: processDirsEnv(),
@@ -461,6 +475,7 @@ describe("the recovery classifier", () => {
           vault,
           letter,
           {
+            policy: testRulePolicy,
             configPath: defaultConfigPath(),
             env: process.env,
             agent: AGENT,
@@ -492,7 +507,7 @@ describe("the recovery classifier", () => {
         classifyDeadLetter(
           vault,
           letter,
-          { platformDirsEnv: processDirsEnv() },
+          { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
           defaultConfigPath(),
         ).category,
       ).toBe(DEAD_LETTER_RECOVERY_CATEGORY.recover);
@@ -500,6 +515,7 @@ describe("the recovery classifier", () => {
         vault,
         letter,
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           agent: AGENT,
@@ -525,7 +541,7 @@ describe("the recovery classifier", () => {
     const c = classifyDeadLetter(
       vault,
       letter,
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable);
@@ -541,7 +557,7 @@ describe("the recovery classifier", () => {
     const c = classifyDeadLetter(
       vault,
       letter,
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable);
@@ -570,7 +586,7 @@ describe("the recovery classifier", () => {
     const c = classifyDeadLetter(
       vault,
       handEdited,
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable);
@@ -581,6 +597,7 @@ describe("the recovery classifier", () => {
         vault,
         handEdited,
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           platformDirsEnv: processDirsEnv(),
@@ -593,6 +610,7 @@ describe("the recovery classifier", () => {
         vault,
         handEdited,
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           platformDirsEnv: processDirsEnv(),
@@ -605,6 +623,7 @@ describe("the recovery classifier", () => {
         vault,
         handEdited,
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           agent: AGENT,
@@ -619,6 +638,7 @@ describe("the recovery classifier", () => {
         vault,
         handEdited,
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           agent: AGENT,
@@ -640,6 +660,7 @@ describe("the recovery classifier", () => {
       SESSION,
       { items: [item()] },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -658,7 +679,7 @@ describe("the recovery classifier", () => {
     const c = classifyDeadLetter(
       vault,
       handEdited,
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable);
@@ -675,6 +696,7 @@ describe("the recovery classifier", () => {
       SESSION,
       { items: [item()] },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -687,7 +709,7 @@ describe("the recovery classifier", () => {
     const c = classifyDeadLetter(
       vault,
       letter,
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.reExtract);
@@ -703,6 +725,7 @@ describe("the recovery classifier", () => {
       SESSION,
       { items: [item()] },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -717,7 +740,7 @@ describe("the recovery classifier", () => {
     const c = classifyDeadLetter(
       vault,
       letter,
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.pending);
@@ -730,7 +753,7 @@ describe("the recovery classifier", () => {
     const c = classifyDeadLetter(
       vault,
       letter,
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.reExtract);
@@ -748,7 +771,7 @@ describe("the recovery classifier", () => {
     const c = classifyDeadLetter(
       vault,
       letter,
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.reExtract);
@@ -760,7 +783,7 @@ describe("the recovery classifier", () => {
     const c = classifyDeadLetter(
       vault,
       letter,
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable);
@@ -781,7 +804,7 @@ describe("the recovery classifier", () => {
     const c = classifyDeadLetter(
       vault,
       letter,
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable);
@@ -813,7 +836,7 @@ describe("the recovery classifier", () => {
     const c = classifyDeadLetter(
       vault,
       letter,
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.notRecoverable);
@@ -836,7 +859,7 @@ describe("the recovery classifier", () => {
     const c = classifyDeadLetter(
       vault,
       letter,
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(c.category).toBe(DEAD_LETTER_RECOVERY_CATEGORY.reExtract);
@@ -856,6 +879,7 @@ describe("the recovery plan", () => {
       SESSION,
       { items: [item()] },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -876,6 +900,7 @@ describe("the recovery plan", () => {
       vault,
       letter,
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         durabilityDenylist: [/scratch/],
@@ -897,6 +922,7 @@ describe("the recovery plan", () => {
       vault,
       letter,
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         writeApprovalEnabled: true,
@@ -917,6 +943,7 @@ describe("the recovery plan", () => {
         vault,
         letter,
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           platformDirsEnv: processDirsEnv(),
@@ -929,6 +956,7 @@ describe("the recovery plan", () => {
         vault,
         letter,
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           platformDirsEnv: processDirsEnv(),
@@ -949,6 +977,7 @@ describe("the apply", () => {
       SESSION,
       { items: [item()] },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -962,13 +991,18 @@ describe("the apply", () => {
       ["items[0]:release-notes-style", "items[1]:module-names"],
     );
     expect(
-      classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() }, defaultConfigPath())
-        .category,
+      classifyDeadLetter(
+        vault,
+        letter,
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ).category,
     ).toBe(DEAD_LETTER_RECOVERY_CATEGORY.recover);
     const res = applyRecovery(
       vault,
       letter,
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -993,6 +1027,7 @@ describe("the apply", () => {
       SESSION,
       { items: [item()] },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -1007,8 +1042,12 @@ describe("the apply", () => {
     rmSync(deliveredPath, { force: true });
     expect(existsSync(deliveredPath)).toBe(false);
     expect(
-      classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() }, defaultConfigPath())
-        .category,
+      classifyDeadLetter(
+        vault,
+        letter,
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ).category,
     ).toBe(DEAD_LETTER_RECOVERY_CATEGORY.recover);
 
     // The plan previews exactly the apply's input: the missing item.
@@ -1016,6 +1055,7 @@ describe("the apply", () => {
       vault,
       letter,
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         platformDirsEnv: processDirsEnv(),
@@ -1028,6 +1068,7 @@ describe("the apply", () => {
       vault,
       letter,
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -1051,6 +1092,7 @@ describe("the apply", () => {
       "sess-other-session",
       { items: [item({ topic: "module-names" })] },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -1064,7 +1106,7 @@ describe("the apply", () => {
     const c = classifyDeadLetter(
       vault,
       letter,
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(c.category).not.toBe(DEAD_LETTER_RECOVERY_CATEGORY.resolved);
@@ -1079,6 +1121,7 @@ describe("the apply", () => {
         vault,
         letter,
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           agent: AGENT,
@@ -1093,6 +1136,7 @@ describe("the apply", () => {
         vault,
         letter,
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           agent: AGENT,
@@ -1114,6 +1158,7 @@ describe("the apply", () => {
       SESSION,
       { items: [item()] },
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -1126,14 +1171,19 @@ describe("the apply", () => {
     const letter = v2Letter([item(), item({ topic: "module-names" })], ["items[1]:module-names"]);
     const stagedId = staged.written[0]?.id ?? "never";
     expect(
-      classifyDeadLetter(vault, letter, { platformDirsEnv: processDirsEnv() }, defaultConfigPath())
-        .command,
+      classifyDeadLetter(
+        vault,
+        letter,
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        defaultConfigPath(),
+      ).command,
     ).toBe(`o2b brain pending apply ${stagedId}`);
     expect(() =>
       planRecovery(
         vault,
         letter,
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           platformDirsEnv: processDirsEnv(),
@@ -1146,6 +1196,7 @@ describe("the apply", () => {
         vault,
         letter,
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           platformDirsEnv: processDirsEnv(),
@@ -1158,6 +1209,7 @@ describe("the apply", () => {
         vault,
         letter,
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           platformDirsEnv: processDirsEnv(),
@@ -1170,6 +1222,7 @@ describe("the apply", () => {
         vault,
         letter,
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           agent: AGENT,
@@ -1184,6 +1237,7 @@ describe("the apply", () => {
         vault,
         letter,
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           agent: AGENT,
@@ -1201,6 +1255,7 @@ describe("the apply", () => {
       vault,
       letter,
       {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         env: process.env,
         agent: AGENT,
@@ -1223,6 +1278,7 @@ describe("the apply", () => {
         vault,
         letter,
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           agent: AGENT,
@@ -1237,6 +1293,7 @@ describe("the apply", () => {
         vault,
         letter,
         {
+          policy: testRulePolicy,
           configPath: defaultConfigPath(),
           env: process.env,
           agent: AGENT,

@@ -405,7 +405,10 @@ function measureDelivery(
 export function classifyDeadLetter(
   vault: string,
   record: DeadLetterRecord,
-  opts: { readonly platformDirsEnv: PlatformDirsEnv },
+  opts: {
+    readonly platformDirsEnv: PlatformDirsEnv;
+    readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
+  },
   configPath: string,
 ): DeadLetterClassification {
   if (!isDeadLetterLane(record.lane)) {
@@ -483,7 +486,7 @@ export function classifyDeadLetter(
 
   const boundary = buildCaptureBoundary(
     vault,
-    { platformDirsEnv: opts.platformDirsEnv },
+    { platformDirsEnv: opts.platformDirsEnv, policy: opts.policy },
     configPath,
   );
   const decision = boundary.sessionDecision(record.reference);
@@ -610,6 +613,8 @@ function replayItems(
 
 /** Test and caller seams for {@link planRecovery}, mirroring the commit's own options. */
 export interface PlanRecoveryOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
   /** Pre-compiled durability denylist; resolved from config when omitted. */
   readonly durabilityDenylist?: ReadonlyArray<RegExp>;
   /** Write-approval toggle; resolved from config when omitted. */
@@ -696,6 +701,8 @@ export function planRecovery(
 }
 
 export interface ApplyRecoveryOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
   /** Acting agent name for the re-run commit. */
   readonly agent: string;
   readonly now: Date;
@@ -768,6 +775,7 @@ export function applyRecovery(
       env: opts.env,
       platformDirsEnv: opts.platformDirsEnv,
       warn: opts.warn,
+      policy: opts.policy,
     },
     configPath,
   );

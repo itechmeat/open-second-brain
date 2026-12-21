@@ -21,6 +21,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * failing wholesale, on a condition unrelated to the data being carried.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -66,7 +67,11 @@ function seed(vault: string, slug: string, topic = "writing"): void {
       confirmed_at: "2026-05-02T00:00:00Z",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -155,6 +160,7 @@ describe("the bank import survives an unreadable rule in the destination", () =>
     const brokenRel = seedUnparseable(dest, "legacy-rule");
 
     const result = restorePreferences(dest, rows, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "bank-import",
       configPath: defaultConfigPath(),
@@ -175,6 +181,7 @@ describe("the bank import survives an unreadable rule in the destination", () =>
     seed(dest, "existing-rule", "reviewing");
 
     const result = restorePreferences(dest, collectExportRows(src), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "bank-import",
       configPath: defaultConfigPath(),
@@ -193,6 +200,7 @@ describe("the bank import survives an unreadable rule in the destination", () =>
     seedUnparseable(dest, "legacy-rule");
 
     const result = restorePreferences(dest, collectExportRows(src), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       agent: "bank-import",
       configPath: defaultConfigPath(),

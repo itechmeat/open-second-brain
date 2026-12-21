@@ -1,4 +1,4 @@
-import { contextVault } from "../tool-contract.ts";
+import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The note write tools (`brain_create_note`, `brain_update_note`,
@@ -113,6 +113,7 @@ export async function toolBrainCreateNote(
 
   try {
     const res = createNote(ctx.vault, {
+      policy: await openRulePolicy(),
       configPath: ctx.configPath ?? defaultConfigPath(),
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
@@ -277,7 +278,7 @@ export async function toolBrainUpdateNote(
     ...(content !== undefined ? { body: content } : {}),
     ...(allowEmpty !== undefined ? { allowEmpty } : {}),
   };
-  const result = runSingleWrite(ctx, op, "brain_update_note");
+  const result = await runSingleWrite(ctx, op, "brain_update_note");
   // The flag comes off the kernel result rather than being restated here:
   // one fact, one source. A skipped update wrote no bytes, so it names no
   // page for the lint and carries no audit half - the same shape a
@@ -318,7 +319,7 @@ export async function toolBrainAppendNote(
   const path = coerceStr(args, "path", true)!;
   const content = coerceStr(args, "content", true)!;
   const op: AppendNoteOperation = { kind: "append_note", path, content };
-  const result = runSingleWrite(ctx, op, "brain_append_note");
+  const result = await runSingleWrite(ctx, op, "brain_append_note");
   // Skipped-append receipts follow the skipped-update shape: no bytes
   // landed, so no page to lint and no audit half to mistake.
   //
@@ -410,11 +411,11 @@ export type SingleNoteOperation = UpdateNoteOperation | AppendNoteOperation;
  * a broken contract between this layer and the kernel, so it is raised as
  * one rather than papered over with an empty string.
  */
-export function runSingleWrite<K extends SingleNoteOperation["kind"]>(
+export async function runSingleWrite<K extends SingleNoteOperation["kind"]>(
   ctx: ServerContext,
   op: Extract<SingleNoteOperation, { readonly kind: K }>,
   tool: string,
-): Extract<NoteOpResult, { readonly kind: K }> {
+): Promise<Extract<NoteOpResult, { readonly kind: K }>> {
   let batch;
   try {
     // A target the caller may not read at its reach is refused exactly
@@ -423,6 +424,7 @@ export function runSingleWrite<K extends SingleNoteOperation["kind"]>(
     // append answers for the token's agent, in the owner gate and the
     // deny-only document consult alike.
     batch = applyWriteBatch(ctx.vault, [op], {
+      policy: await openRulePolicy(),
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
       readable: readableAtContextReach(ctx),

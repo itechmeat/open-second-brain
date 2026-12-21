@@ -379,6 +379,13 @@ const IMPORT_RE = /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*"([^"]+)"/g;
 
 /** The claims door replaces module-internal paths after the declaration. */
 const CLAIMS_DOOR_RE = /(?:^|\/)core\/claims\/index\.ts$/;
+/** The rules door replaces module-internal paths after the declaration. */
+const RULES_DOOR_RE = /(?:^|\/)core\/rules\/index\.ts$/;
+const RULES_DOOR_IDENTIFIERS: ReadonlySet<string> = new Set(
+  NOTE_CONTENT_PRODUCERS.filter((rule) => rule.specifierIncludes.startsWith("/rules/")).flatMap(
+    (rule) => rule.identifiers,
+  ),
+);
 const CLAIMS_DOOR_IDENTIFIERS: ReadonlySet<string> = new Set(
   NOTE_CONTENT_PRODUCERS.filter((rule) => rule.specifierIncludes.startsWith("/claims/")).flatMap(
     (rule) => rule.identifiers,
@@ -414,20 +421,33 @@ function importsNoteContentPrimitive(text: string): boolean {
       if ([...names].some((name) => CLAIMS_DOOR_IDENTIFIERS.has(name))) return true;
       continue;
     }
+    if (RULES_DOOR_RE.test(specifier)) {
+      if ([...names].some((name) => RULES_DOOR_IDENTIFIERS.has(name))) return true;
+      continue;
+    }
     for (const rule of NOTE_CONTENT_PRODUCERS) {
       if (!specifier.includes(rule.specifierIncludes)) continue;
       if (rule.identifiers.some((id) => names.has(id))) return true;
     }
   }
   for (const match of text.matchAll(DYNAMIC_DESTRUCTURE_RE)) {
-    if (!CLAIMS_DOOR_RE.test(match[2]!)) continue;
     const names = destructuredNames(match[1]!);
-    if ([...names].some((name) => CLAIMS_DOOR_IDENTIFIERS.has(name))) return true;
+    if (CLAIMS_DOOR_RE.test(match[2]!)) {
+      if ([...names].some((name) => CLAIMS_DOOR_IDENTIFIERS.has(name))) return true;
+    }
+    if (RULES_DOOR_RE.test(match[2]!)) {
+      if ([...names].some((name) => RULES_DOOR_IDENTIFIERS.has(name))) return true;
+    }
   }
   for (const match of text.matchAll(DYNAMIC_NAMESPACE_RE)) {
-    if (!CLAIMS_DOOR_RE.test(match[2]!)) continue;
+    const identifiers = CLAIMS_DOOR_RE.test(match[2]!)
+      ? CLAIMS_DOOR_IDENTIFIERS
+      : RULES_DOOR_RE.test(match[2]!)
+        ? RULES_DOOR_IDENTIFIERS
+        : null;
+    if (identifiers === null) continue;
     const alias = escapeRegex(match[1]!);
-    for (const identifier of CLAIMS_DOOR_IDENTIFIERS) {
+    for (const identifier of identifiers) {
       if (new RegExp(`(?<![\\w$])${alias}\\.${identifier}\\b`).test(text)) return true;
     }
     // The namespace destructured in a second statement: `const { a } = door;`.
@@ -437,7 +457,7 @@ function importsNoteContentPrimitive(text: string): boolean {
     );
     for (const destructure of text.matchAll(fromAlias)) {
       const names = destructuredNames(destructure[1]!);
-      if ([...names].some((name) => CLAIMS_DOOR_IDENTIFIERS.has(name))) return true;
+      if ([...names].some((name) => identifiers.has(name))) return true;
     }
   }
   return false;

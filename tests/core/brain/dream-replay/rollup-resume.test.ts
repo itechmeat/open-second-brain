@@ -5,6 +5,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * of the run that planned it, so a later run that finishes the window
  * queues the same targets an uninterrupted run queues.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
@@ -62,7 +63,11 @@ function rollupBrain(slugs: ReadonlyArray<string> = ["a", "b", "c"]): DreamRepla
         evidenced_by: [],
         scope: "coding",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
   }
   f.cover(dateOf(0));

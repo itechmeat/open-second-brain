@@ -21,6 +21,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * (the legacy tree, the per-vault state and the user's own files) that is
  * not byte-identical afterwards.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -119,7 +120,11 @@ function makePref(vault: string, slug: string, owner?: string, topic?: string): 
       confidence_value: 0.8,
       ...(owner !== undefined ? { owner } : {}),
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -159,9 +164,9 @@ function seed(vault: string): void {
       date: "2026-05-03",
       slug: NEUTRAL_SIGNAL_SLUG,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
-  regenerateActive(vault, { configPath: defaultConfigPath() });
+  regenerateActive(vault, { policy: testRulePolicy, configPath: defaultConfigPath() });
   void SHARED_ID;
 }
 

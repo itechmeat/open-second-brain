@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * file - every refusal is a typed `CreateNoteError`, never a silent skip.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -35,6 +36,7 @@ afterEach(() => rmSync(vault, { recursive: true, force: true }));
 describe("createNote", () => {
   test("writes a note with frontmatter and body, returns the vault-relative path", () => {
     const res = createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/New.md",
       frontmatter: { title: "New", tags: ["a", "b"] },
@@ -50,6 +52,7 @@ describe("createNote", () => {
 
   test("creates intermediate directories", () => {
     createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "A/B/C/Deep.md",
       content: "x",
@@ -60,6 +63,7 @@ describe("createNote", () => {
 
   test("allows a note with no frontmatter and no content", () => {
     const res = createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Notes/Empty.md",
       configPath: defaultConfigPath(),
@@ -71,6 +75,7 @@ describe("createNote", () => {
   test("rejects a non-.md path with a typed error", () => {
     expect(() =>
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Notes/data.json",
         content: "x",
@@ -82,6 +87,7 @@ describe("createNote", () => {
   test("rejects path traversal with a typed error", () => {
     expect(() =>
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "../escape.md",
         content: "x",
@@ -94,6 +100,7 @@ describe("createNote", () => {
   test("rejects an absolute path with a typed error", () => {
     expect(() =>
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "/etc/evil.md",
         content: "x",
@@ -105,6 +112,7 @@ describe("createNote", () => {
   test("refuses to write into the Brain machinery root", () => {
     expect(() =>
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Brain/sneaky.md",
         content: "x",
@@ -120,6 +128,7 @@ describe("createNote", () => {
     for (const path of ["brain/sneaky.md", "BRAIN/sneaky.md", "bRaIn/deep/sneaky.md"]) {
       expect(() =>
         createNote(vault, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           path,
           content: "x",
@@ -134,6 +143,7 @@ describe("createNote", () => {
   test("refuses a vault-scope excluded path, naming the key and the entry", () => {
     expect(() =>
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: ".obsidian/plugins/x.md",
         content: "x",
@@ -142,6 +152,7 @@ describe("createNote", () => {
     ).toThrow(/excluded by vault\.ignore_paths \(\.obsidian\)/);
     expect(() =>
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: ".obsidian/plugins/x.md",
         content: "x",
@@ -162,6 +173,7 @@ describe("createNote", () => {
     );
     expect(() =>
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Archive/x.md",
         content: "x",
@@ -172,6 +184,7 @@ describe("createNote", () => {
     // Inside the allowlist the same write lands.
     expect(
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Notes/x.md",
         content: "x",
@@ -185,6 +198,7 @@ describe("createNote", () => {
     writeFileSync(join(vault, "Notes/Dup.md"), "original", "utf8");
     expect(() =>
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "Notes/Dup.md",
         content: "new",
@@ -198,6 +212,7 @@ describe("createNote", () => {
   test("the typed error carries a machine-readable code", () => {
     try {
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path: "../escape.md",
         content: "x",
@@ -234,6 +249,7 @@ describe("a caller-named path is read with this host's separator only", () => {
         let caught: CreateNoteError | null = null;
         try {
           createNote(vault, {
+            policy: testRulePolicy,
             platformDirsEnv: processDirsEnv(),
             path,
             content: "x",
@@ -251,6 +267,7 @@ describe("a caller-named path is read with this host's separator only", () => {
 
   test("a POSIX path with the same segments is still created", () => {
     const res = createNote(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       path: "Projects/evil.md",
       content: "x",
@@ -265,6 +282,7 @@ describe("createNote refuses a target it cannot resolve on disk", () => {
   function refusal(path: string): CreateNoteError {
     try {
       createNote(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         path,
         content: "x",

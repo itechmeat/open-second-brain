@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * output so existing fixtures and tests stay green.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -57,6 +58,7 @@ function basePref(
 describe("writePreference — _lifecycle emission", () => {
   test("does NOT emit _lifecycle when caller omits the field", () => {
     const res = writePreference(vault, basePref("legacy"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -67,6 +69,7 @@ describe("writePreference — _lifecycle emission", () => {
 
   test("emits _lifecycle when caller supplies it", () => {
     const res = writePreference(vault, basePref("modern", { lifecycle: "verified" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -76,6 +79,7 @@ describe("writePreference — _lifecycle emission", () => {
 
   test("default lifecycle for parsed legacy file is stable (via readLifecycle)", () => {
     const res = writePreference(vault, basePref("legacy2"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -91,11 +95,13 @@ describe("writePreference — _lifecycle emission", () => {
 
   test("byte-identical second write when lifecycle is omitted both times", () => {
     const res = writePreference(vault, basePref("idem"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     const first = readFileSync(res.path, "utf8");
     writePreference(vault, basePref("idem"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       overwrite: true,
       configPath: defaultConfigPath(),
@@ -106,11 +112,13 @@ describe("writePreference — _lifecycle emission", () => {
 
   test("byte-identical second write when lifecycle is supplied both times", () => {
     const res = writePreference(vault, basePref("idem-mod", { lifecycle: "verified" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     const first = readFileSync(res.path, "utf8");
     writePreference(vault, basePref("idem-mod", { lifecycle: "verified" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       overwrite: true,
       configPath: defaultConfigPath(),

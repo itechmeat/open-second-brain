@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -56,9 +57,14 @@ const NOW = new Date("2026-07-18T12:00:00Z");
 
 test("tombstone sets lifecycle frontmatter without deleting the file and preserves the body", () => {
   const rel = writePref("alpha", {}, "This is the human prose body.");
-  const digest = regenerateActive(vault, { now: NOW, configPath: defaultConfigPath() }).path;
+  const digest = regenerateActive(vault, {
+    policy: testRulePolicy,
+    now: NOW,
+    configPath: defaultConfigPath(),
+  }).path;
   expect(readFileSync(digest, "utf8")).toContain("## Confirmed (1)");
   const res = tombstone({
+    policy: testRulePolicy,
     host: LIFECYCLE_HOST,
     vault,
     path: rel,
@@ -84,12 +90,17 @@ test("tombstone sets lifecycle frontmatter without deleting the file and preserv
 
 test("updates the digest if the tombstone saves but the audit append fails", () => {
   const rel = writePref("log-failure");
-  const digest = regenerateActive(vault, { now: NOW, configPath: defaultConfigPath() }).path;
+  const digest = regenerateActive(vault, {
+    policy: testRulePolicy,
+    now: NOW,
+    configPath: defaultConfigPath(),
+  }).path;
   expect(readFileSync(digest, "utf8")).toContain("pref-log-failure");
   const logPath = logShardJsonlPath(vault, "2026-07-18", resolveAppendShardId());
   mkdirSync(logPath, { recursive: true });
   expect(() =>
     tombstone({
+      policy: testRulePolicy,
       host: LIFECYCLE_HOST,
       vault,
       path: rel,
@@ -106,6 +117,7 @@ test("updates the digest if the tombstone saves but the audit append fails", () 
 test("re-issuing a tombstone is a byte-identical no-op returning the existing state", () => {
   const rel = writePref("beta");
   tombstone({
+    policy: testRulePolicy,
     host: LIFECYCLE_HOST,
     vault,
     path: rel,
@@ -117,6 +129,7 @@ test("re-issuing a tombstone is a byte-identical no-op returning the existing st
   const after1 = readFileSync(join(vault, rel), "utf8");
 
   const res2 = tombstone({
+    policy: testRulePolicy,
     host: LIFECYCLE_HOST,
     vault,
     path: rel,
@@ -135,6 +148,7 @@ test("re-issuing a tombstone is a byte-identical no-op returning the existing st
 test("tombstone logs exactly one tombstone event on the changing write and none on the no-op", () => {
   const rel = writePref("gamma");
   tombstone({
+    policy: testRulePolicy,
     host: LIFECYCLE_HOST,
     vault,
     path: rel,
@@ -144,6 +158,7 @@ test("tombstone logs exactly one tombstone event on the changing write and none 
     configPath: defaultConfigPath(),
   });
   tombstone({
+    policy: testRulePolicy,
     host: LIFECYCLE_HOST,
     vault,
     path: rel,
@@ -163,6 +178,7 @@ test("tombstone logs exactly one tombstone event on the changing write and none 
 test("tombstone throws a typed error when the target does not exist", () => {
   expect(() =>
     tombstone({
+      policy: testRulePolicy,
       host: LIFECYCLE_HOST,
       vault,
       path: "Brain/preferences/pref-missing.md",
@@ -177,6 +193,7 @@ test("tombstone throws a typed error on an empty reason", () => {
   const rel = writePref("delta");
   expect(() =>
     tombstone({
+      policy: testRulePolicy,
       host: LIFECYCLE_HOST,
       vault,
       path: rel,
@@ -192,6 +209,7 @@ test("supersede tombstones the predecessor and records the replacement pointer",
   writePref("new-fact");
 
   const res = supersede({
+    policy: testRulePolicy,
     host: LIFECYCLE_HOST,
     vault,
     predecessor: oldRel,
@@ -258,6 +276,7 @@ test("resolveChainTipInVault follows real supersede chains on disk", () => {
   const oldRel = writePref("v1");
   writePref("v2");
   supersede({
+    policy: testRulePolicy,
     host: LIFECYCLE_HOST,
     vault,
     predecessor: oldRel,
@@ -278,6 +297,7 @@ test("tombstone works cross-type on a signal file", () => {
     "signal body",
   );
   const res = tombstone({
+    policy: testRulePolicy,
     host: LIFECYCLE_HOST,
     vault,
     path: rel,

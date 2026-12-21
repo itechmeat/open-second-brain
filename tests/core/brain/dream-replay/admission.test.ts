@@ -5,6 +5,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * input stops coverage", "A replaced shard is rebased and the loss is
  * reported").
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -57,7 +58,7 @@ function capture(
       scope: "coding",
       ...(options.raw !== undefined ? { raw: options.raw } : {}),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 
@@ -398,7 +399,11 @@ describe("dream replay: the inputs of a window", () => {
         evidenced_by: [],
         scope: "coding",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     for (const day of [1, 3]) {
       appendApplyEvidence(
@@ -434,7 +439,12 @@ describe("dream replay: the inputs of a window", () => {
         evidenced_by: [],
         scope: "coding",
       },
-      { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        overwrite: true,
+        configPath: defaultConfigPath(),
+      },
     );
     capture(fx.vault, "beyond", "tabs", 1);
     const view = { token: "t", boundary, instant: end(2), effective: new Map<string, string>() };

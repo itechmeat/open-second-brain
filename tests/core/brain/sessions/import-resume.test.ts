@@ -40,6 +40,7 @@
  *      the run reported success.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -266,6 +267,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
     const path = standardTranscript();
     const opts = { agent: AGENT, now: NOW };
     const first = await importSession(vault, path, {
+      policy: testRulePolicy,
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -285,6 +287,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
     seedCheckpoint(path, importId, SESSION_CHECKPOINT_TURN_INTERVAL);
 
     const resumed = await importSession(vault, path, {
+      policy: testRulePolicy,
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -306,6 +309,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
     seedCheckpoint(path, importId, SESSION_CHECKPOINT_TURN_INTERVAL);
 
     const resumed = await importSession(vault, path, {
+      policy: testRulePolicy,
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -321,6 +325,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
     const opts = { agent: AGENT, now: NOW };
     const importId = computeSessionImportId(path, opts);
     await importSession(vault, path, {
+      policy: testRulePolicy,
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -335,6 +340,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
     const opts = { agent: AGENT, now: NOW, dryRun: true };
     const importId = computeSessionImportId(path, opts);
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -363,6 +369,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
     );
 
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -391,6 +398,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
     );
 
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -419,6 +427,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
       discarded: SESSION_RESUME_DISCARD.payloadInvalid,
     });
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -453,6 +462,7 @@ describe("an interrupted session import resumes at the turn boundary", () => {
     process.env["O2B_INGEST_NO_CHECKPOINT"] = "1";
 
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -518,6 +528,7 @@ describe("the resume checkpoint hashes the former first line", () => {
       NOW,
     );
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -545,6 +556,7 @@ describe("the resume checkpoint hashes the former first line", () => {
       NOW,
     );
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -580,6 +592,7 @@ describe("the resume checkpoint hashes the former first line", () => {
     expect(statSync(path).size).toBeGreaterThanOrEqual(recordedBytes);
     expect(formerHeadHash(path)).not.toBe(computeSessionHeadHash(a));
     const result = await importSession(vault, path, {
+      policy: testRulePolicy,
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -598,6 +611,7 @@ describe("a resumed import with recall keeps the recall DAG whole", () => {
     seedCheckpoint(path, importId, SESSION_CHECKPOINT_TURN_INTERVAL);
 
     const resumed = await importSession(vault, path, {
+      policy: testRulePolicy,
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,
@@ -632,6 +646,7 @@ describe("a resumed import with recall keeps the recall DAG whole", () => {
     seedCheckpoint(path, importId, SESSION_CHECKPOINT_TURN_INTERVAL);
 
     const resumed = await importSession(vault, path, {
+      policy: testRulePolicy,
       ...opts,
       configPath: defaultConfigPath(),
       env: process.env,

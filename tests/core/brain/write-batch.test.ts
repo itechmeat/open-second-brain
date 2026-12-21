@@ -27,6 +27,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *      is not an update and is unaffected.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import {
@@ -103,7 +104,11 @@ describe("applyWriteBatch note operations", () => {
           content: "Hello body.",
         },
       ],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     expect(res.applied).toBe(1);
     expect(res.done).toBe(true);
@@ -125,7 +130,11 @@ describe("applyWriteBatch note operations", () => {
           body: "new body",
         },
       ],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const md = readFileSync(join(vault, "Notes/Doc.md"), "utf8");
     // Merged: existing title preserved, status overridden, owner added.
@@ -141,7 +150,11 @@ describe("applyWriteBatch note operations", () => {
     applyWriteBatch(
       vault,
       [{ kind: "update_note", path: "Notes/Doc.md", frontmatter: { status: "final" } }],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const md = readFileSync(join(vault, "Notes/Doc.md"), "utf8");
     expect(md).toContain("keep me");
@@ -153,7 +166,11 @@ describe("applyWriteBatch note operations", () => {
     applyWriteBatch(
       vault,
       [{ kind: "append_note", path: "Notes/Doc.md", content: "second line" }],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const md = readFileSync(join(vault, "Notes/Doc.md"), "utf8");
     expect(md).toContain("title: Doc");
@@ -166,6 +183,7 @@ describe("applyWriteBatch note operations", () => {
     let thrown: unknown;
     try {
       applyWriteBatch(vault, [{ kind: "update_note", path: "Notes/Ghost.md", body: "x" }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       });
@@ -181,6 +199,7 @@ describe("applyWriteBatch note operations", () => {
   test("append_note on a missing target is a typed error", () => {
     expect(() =>
       applyWriteBatch(vault, [{ kind: "append_note", path: "Notes/Ghost.md", content: "x" }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       }),
@@ -191,6 +210,7 @@ describe("applyWriteBatch note operations", () => {
     seedNote("Notes/Doc.md", "body", "title: Doc");
     try {
       applyWriteBatch(vault, [{ kind: "update_note", path: "Notes/Doc.md" }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       });
@@ -209,7 +229,11 @@ describe("applyWriteBatch note operations", () => {
       applyWriteBatch(
         vault,
         [{ kind: "update_note", path: "Notes/Private.md", frontmatter: { visibility: "team" } }],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
       throw new Error("expected throw");
     } catch (err) {
@@ -230,7 +254,11 @@ describe("applyWriteBatch note operations", () => {
       applyWriteBatch(
         vault,
         [{ kind: "update_note", path: "Notes/Sourced.md", frontmatter: { origin_channel: "cli" } }],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
       throw new Error("expected throw");
     } catch (err) {
@@ -249,7 +277,11 @@ describe("applyWriteBatch note operations", () => {
           { kind: "update_note", path: "Notes/Other.md", frontmatter: { status: "final" } },
           { kind: "update_note", path: "Notes/Private.md", frontmatter: { visibility: "team" } },
         ],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       ),
     ).toThrow(WriteBatchError);
     expect(readFileSync(join(vault, "Notes/Other.md"), "utf8")).not.toContain("status: final");
@@ -262,7 +294,11 @@ describe("applyWriteBatch note operations", () => {
       const res = applyWriteBatch(
         vault,
         [{ kind: "update_note", path: "Notes/Operator.md", body: "agent-authored body" }],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
       expect(res.results[0]).toMatchObject({ kind: "update_note", updated: true });
     } finally {
@@ -284,7 +320,11 @@ describe("applyWriteBatch note operations", () => {
       const res = applyWriteBatch(
         vault,
         [{ kind: "append_note", path: "Notes/Operator.md", content: "appended by agent" }],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
       expect(res.results[0]).toMatchObject({ kind: "append_note", appended: true });
     } finally {
@@ -309,7 +349,11 @@ describe("applyWriteBatch note operations", () => {
       applyWriteBatch(
         vault,
         [{ kind: "append_note", path: "Notes/Operator.md", content: "unclaimed text" }],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
     } finally {
       clearOriginChannel();
@@ -327,7 +371,11 @@ describe("applyWriteBatch note operations", () => {
       applyWriteBatch(
         vault,
         [{ kind: "update_note", path: "Notes/Operator.md", body: "operator's own edit" }],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
     } finally {
       clearOriginChannel();
@@ -344,7 +392,11 @@ describe("applyWriteBatch note operations", () => {
       applyWriteBatch(
         vault,
         [{ kind: "update_note", path: "Notes/Legacy.md", body: "agent-authored body" }],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
     } finally {
       clearOriginChannel();
@@ -368,7 +420,11 @@ describe("applyWriteBatch note operations", () => {
         applyWriteBatch(
           vault,
           [{ kind: "update_note", path: rel, frontmatter: { [markerKey]: "" } }],
-          { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+          {
+            policy: testRulePolicy,
+            platformDirsEnv: processDirsEnv(),
+            configPath: defaultConfigPath(),
+          },
         );
         throw new Error("expected throw");
       } catch (err) {
@@ -396,7 +452,11 @@ describe("applyWriteBatch note operations", () => {
           content: "body",
         },
       ],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     expect(res.applied).toBe(1);
     expect(readFileSync(join(vault, "Notes/Authored.md"), "utf8")).toContain("access: private");
@@ -410,7 +470,11 @@ describe("applyWriteBatch note operations", () => {
     const res = applyWriteBatch(
       vault,
       [{ kind: "update_note", path: "Notes/ReadOnly.md", frontmatter: { access: "read-only" } }],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     expect(res.applied).toBe(1);
     expect(readFileSync(join(vault, "Notes/ReadOnly.md"), "utf8")).toContain("access: read-only");
@@ -419,7 +483,11 @@ describe("applyWriteBatch note operations", () => {
     const moved = applyWriteBatch(
       vault,
       [{ kind: "update_note", path: "Notes/Move.md", frontmatter: { access: "team" } }],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     expect(moved.applied).toBe(1);
     expect(readFileSync(join(vault, "Notes/Move.md"), "utf8")).toContain("access: team");
@@ -430,7 +498,11 @@ describe("applyWriteBatch note operations", () => {
     const sideBySide = applyWriteBatch(
       vault,
       [{ kind: "update_note", path: "Notes/Marked.md", frontmatter: { status: "final" } }],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     expect(sideBySide.applied).toBe(1);
     const marked = readFileSync(join(vault, "Notes/Marked.md"), "utf8");
@@ -446,7 +518,11 @@ describe("applyWriteBatch note operations", () => {
       applyWriteBatch(
         vault,
         [{ kind: "update_note", path: "Notes/Clear.md", frontmatter: { access: "public" } }],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
       throw new Error("expected throw");
     } catch (err) {
@@ -474,7 +550,11 @@ describe("applyWriteBatch note operations", () => {
             frontmatter: { sensitivity: "confidential" },
           },
         ],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
       throw new Error("expected throw");
     } catch (err) {
@@ -498,7 +578,11 @@ describe("applyWriteBatch note operations", () => {
       applyWriteBatch(
         vault,
         [{ kind: "update_note", path: "Notes/Cased.md", frontmatter: { Access: "private" } }],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
       throw new Error("expected throw");
     } catch (err) {
@@ -515,7 +599,11 @@ describe("applyWriteBatch note operations", () => {
       applyWriteBatch(
         vault,
         [{ kind: "update_note", path: "Notes/Privately.md", frontmatter: { Visibility: "team" } }],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       ),
     ).toThrow(WriteBatchError);
     expect(readFileSync(join(vault, "Notes/Privately.md"), "utf8")).toContain(
@@ -527,6 +615,7 @@ describe("applyWriteBatch note operations", () => {
     seedNote("Notes/Dup.md", "original");
     try {
       applyWriteBatch(vault, [{ kind: "create_note", path: "Notes/Dup.md", content: "new" }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       });
@@ -541,6 +630,7 @@ describe("applyWriteBatch note operations", () => {
   test("path traversal is refused via the create-note safety envelope", () => {
     try {
       applyWriteBatch(vault, [{ kind: "update_note", path: "../escape.md", body: "x" }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       });
@@ -555,6 +645,7 @@ describe("applyWriteBatch note operations", () => {
   test("the Brain machinery root is refused", () => {
     try {
       applyWriteBatch(vault, [{ kind: "create_note", path: "Brain/sneaky.md", content: "x" }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       });
@@ -568,6 +659,7 @@ describe("applyWriteBatch note operations", () => {
   test("an empty operations list is a typed error", () => {
     expect(() =>
       applyWriteBatch(vault, [], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       }),
@@ -584,7 +676,11 @@ describe("applyWriteBatch note operations", () => {
           // deliberately malformed op at index 1
           { kind: "frobnicate" } as never,
         ],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
       throw new Error("expected throw");
     } catch (err) {
@@ -606,7 +702,11 @@ describe("applyWriteBatch note operations", () => {
           // op 1: invalid - target does not exist. Must abort before commit.
           { kind: "update_note", path: "Notes/Missing.md", body: "y" },
         ],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       ),
     ).toThrow(WriteBatchError);
     // Op 0 must NOT have landed because op 1 failed validation first.
@@ -622,7 +722,11 @@ describe("applyWriteBatch note operations", () => {
           { kind: "update_note", path: "Notes/A.md", body: "one" },
           { kind: "append_note", path: "Notes/A.md", content: "two" },
         ],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
       throw new Error("expected throw");
     } catch (err) {
@@ -637,6 +741,7 @@ describe("applyWriteBatch note operations", () => {
     const before = readFileSync(abs, "utf8");
     try {
       applyWriteBatch(vault, [{ kind: "update_note", path: "Notes/Doc.md", body: "" }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       });
@@ -657,6 +762,7 @@ describe("applyWriteBatch note operations", () => {
     const before = readFileSync(abs, "utf8");
     expect(() =>
       applyWriteBatch(vault, [{ kind: "update_note", path: "Notes/Doc.md", body: "  \n\t\n" }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       }),
@@ -669,7 +775,11 @@ describe("applyWriteBatch note operations", () => {
     applyWriteBatch(
       vault,
       [{ kind: "update_note", path: "Notes/Doc.md", body: "", allowEmpty: true }],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const md = readFileSync(abs, "utf8");
     expect(md).toContain("title: Doc");
@@ -681,7 +791,11 @@ describe("applyWriteBatch note operations", () => {
     applyWriteBatch(
       vault,
       [{ kind: "update_note", path: "Notes/Doc.md", frontmatter: { status: "final" } }],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const md = readFileSync(join(vault, "Notes/Doc.md"), "utf8");
     expect(md).toContain("worth keeping");
@@ -692,7 +806,11 @@ describe("applyWriteBatch note operations", () => {
     const res = applyWriteBatch(
       vault,
       [{ kind: "create_note", path: "Notes/Empty.md", frontmatter: { title: "Empty" } }],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     expect(res.applied).toBe(1);
     const md = readFileSync(join(vault, "Notes/Empty.md"), "utf8");
@@ -707,6 +825,7 @@ describe("applyWriteBatch note operations", () => {
     mkdirSync(abs, { recursive: true });
     try {
       applyWriteBatch(vault, [{ kind: "update_note", path: "Notes/Doc.md", body: "replacement" }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       });
@@ -728,6 +847,7 @@ describe("applyWriteBatch note operations", () => {
     mkdirSync(abs, { recursive: true });
     try {
       applyWriteBatch(vault, [{ kind: "append_note", path: "Notes/Doc.md", content: "more" }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       });
@@ -749,7 +869,11 @@ describe("applyWriteBatch note operations", () => {
       applyWriteBatch(
         vault,
         [{ kind: "update_note", path: "Notes/Odd.md", frontmatter: { reviewed: "2026-08-23" } }],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
       throw new Error("expected throw");
     } catch (err) {
@@ -766,6 +890,7 @@ describe("applyWriteBatch note operations", () => {
     const before = readFileSync(abs, "utf8");
     expect(() =>
       applyWriteBatch(vault, [{ kind: "append_note", path: "Notes/Odd.md", content: "more" }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       }),
@@ -780,7 +905,11 @@ describe("applyWriteBatch note operations", () => {
     applyWriteBatch(
       vault,
       [{ kind: "update_note", path: "Notes/Fine.md", frontmatter: { status: "final" } }],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const md = readFileSync(abs, "utf8");
     expect(md).toContain("status: final");
@@ -798,6 +927,7 @@ describe("applyWriteBatch note operations", () => {
       try {
         expect(() =>
           applyWriteBatch(vault, [{ kind: "update_note", path: "Notes/Secret.md", body: "new" }], {
+            policy: testRulePolicy,
             platformDirsEnv: processDirsEnv(),
             configPath: defaultConfigPath(),
           }),
@@ -820,7 +950,11 @@ describe("applyWriteBatch note operations", () => {
           { kind: "update_note", path: "Notes/A.md", body: "would change" },
           { kind: "update_note", path: "Notes/B.md", body: "y" },
         ],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       ),
     ).toThrow(WriteBatchError);
     expect(readFileSync(kept, "utf8")).toBe(before);
@@ -844,6 +978,7 @@ describe("applyWriteBatch note operations", () => {
           let caught: unknown;
           try {
             applyWriteBatch(vault, [op], {
+              policy: testRulePolicy,
               platformDirsEnv: processDirsEnv(),
               configPath: defaultConfigPath(),
             });
@@ -873,6 +1008,7 @@ describe("applyWriteBatch note operations", () => {
     try {
       expect(() =>
         applyWriteBatch(vault, [{ kind: "update_note", path: "Notes/Doc.md", body: "new body" }], {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           configPath: defaultConfigPath(),
         }),
@@ -901,14 +1037,17 @@ describe("applyWriteBatch note-write attribution", () => {
   test("each of the three note operations appends exactly one event", () => {
     seedNote("Notes/Doc.md", "original body", "title: Doc");
     applyWriteBatch(vault, [{ kind: "create_note", path: "Notes/Fresh.md", content: "fresh" }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     applyWriteBatch(vault, [{ kind: "update_note", path: "Notes/Doc.md", body: "next body" }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     applyWriteBatch(vault, [{ kind: "append_note", path: "Notes/Doc.md", content: "more" }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -930,7 +1069,11 @@ describe("applyWriteBatch note-write attribution", () => {
         { kind: "create_note", path: "Notes/Fresh.md", content: "fresh" },
         { kind: "update_note", path: "Notes/Doc.md", body: "next body" },
       ],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const ids = res.results.map((r) => ("write_id" in r ? r.write_id : null));
     for (const id of ids) expect(id).toMatch(/^nw_\d{14}_[0-9a-f]{16}$/);
@@ -943,6 +1086,7 @@ describe("applyWriteBatch note-write attribution", () => {
     const abs = seedNote("Notes/Doc.md", "original body", "title: Doc");
     const before = readFileSync(abs, "utf8");
     applyWriteBatch(vault, [{ kind: "update_note", path: "Notes/Doc.md", body: "next body" }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -959,6 +1103,7 @@ describe("applyWriteBatch note-write attribution", () => {
 
   test("a create records no prior content and stores no image", () => {
     applyWriteBatch(vault, [{ kind: "create_note", path: "Notes/Fresh.md", content: "fresh" }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -972,15 +1117,18 @@ describe("applyWriteBatch note-write attribution", () => {
     const abs = seedNote("Notes/Doc.md", "one", "title: Doc");
     const first = readFileSync(abs, "utf8");
     applyWriteBatch(vault, [{ kind: "update_note", path: "Notes/Doc.md", body: "two" }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     const second = readFileSync(abs, "utf8");
     applyWriteBatch(vault, [{ kind: "update_note", path: "Notes/Doc.md", body: "one" }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     applyWriteBatch(vault, [{ kind: "update_note", path: "Notes/Doc.md", body: "two" }], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -1002,6 +1150,7 @@ describe("applyWriteBatch note-write attribution", () => {
 
     expect(() =>
       applyWriteBatch(vault, [{ kind: "update_note", path: "Notes/Doc.md", body: "next body" }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       }),
@@ -1021,7 +1170,11 @@ describe("applyWriteBatch note-write attribution", () => {
           { kind: "update_note", path: "Notes/Doc.md", body: "next body" },
           { kind: "update_note", path: "Notes/Missing.md", body: "never" },
         ],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       ),
     ).toThrow(WriteBatchError);
     expect(noteWrites()).toEqual([]);
@@ -1040,6 +1193,7 @@ describe("applyWriteBatch client request receipts (t_b34439d9)", () => {
 
   test("without a request id the result carries no receipt and behavior is unchanged", () => {
     const res = applyWriteBatch(vault, OPS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -1049,6 +1203,7 @@ describe("applyWriteBatch client request receipts (t_b34439d9)", () => {
 
   test("a fresh request id applies once with an applied receipt", () => {
     const res = applyWriteBatch(vault, OPS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       requestId: "req-1",
       configPath: defaultConfigPath(),
@@ -1059,12 +1214,14 @@ describe("applyWriteBatch client request receipts (t_b34439d9)", () => {
 
   test("a repeated id with the same payload returns the retained result as a duplicate", () => {
     applyWriteBatch(vault, OPS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       requestId: "req-2",
       configPath: defaultConfigPath(),
     });
     const before = readFileSync(join(vault, "Notes/Receipt.md"), "utf8");
     const retry = applyWriteBatch(vault, OPS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       requestId: "req-2",
       configPath: defaultConfigPath(),
@@ -1081,6 +1238,7 @@ describe("applyWriteBatch client request receipts (t_b34439d9)", () => {
 
   test("a repeated id with a different payload throws and writes nothing", () => {
     applyWriteBatch(vault, OPS, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       requestId: "req-3",
       configPath: defaultConfigPath(),
@@ -1088,6 +1246,7 @@ describe("applyWriteBatch client request receipts (t_b34439d9)", () => {
     const before = readFileSync(join(vault, "Notes/Receipt.md"), "utf8");
     expect(() =>
       applyWriteBatch(vault, [{ kind: "create_note", path: "Notes/Other.md", content: "x" }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         requestId: "req-3",
         configPath: defaultConfigPath(),
@@ -1101,6 +1260,7 @@ describe("applyWriteBatch client request receipts (t_b34439d9)", () => {
     for (const bad of ["", "   ", "x".repeat(257)]) {
       expect(() =>
         applyWriteBatch(vault, OPS, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           requestId: bad,
           configPath: defaultConfigPath(),
@@ -1118,6 +1278,7 @@ describe("applyWriteBatch request receipt integrity (t_b34439d9 audit)", () => {
 
   test("a rival that records the same id with a different payload mid-batch: this call's writes landed and the receipt says so", () => {
     applyWriteBatch(vault, LOG_OP, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       requestId: "race-1",
       configPath: defaultConfigPath(),
@@ -1129,7 +1290,12 @@ describe("applyWriteBatch request receipt integrity (t_b34439d9 audit)", () => {
       const res = applyWriteBatch(
         vault,
         [{ kind: "append_log_line", input: { text: "a different line" } }],
-        { platformDirsEnv: processDirsEnv(), requestId: "race-1", configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          requestId: "race-1",
+          configPath: defaultConfigPath(),
+        },
       );
       expect(res.receipt).toEqual({
         requestId: "race-1",
@@ -1148,6 +1314,7 @@ describe("applyWriteBatch request receipt integrity (t_b34439d9 audit)", () => {
     // operations under it is refused, and writes nothing more.
     expect(() =>
       applyWriteBatch(vault, [{ kind: "append_log_line", input: { text: "a different line" } }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         requestId: "race-1",
         configPath: defaultConfigPath(),
@@ -1157,6 +1324,7 @@ describe("applyWriteBatch request receipt integrity (t_b34439d9 audit)", () => {
 
   test("a rival that records the same id and payload mid-batch is named, never reported as applied", () => {
     applyWriteBatch(vault, LOG_OP, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       requestId: "race-2",
       configPath: defaultConfigPath(),
@@ -1164,6 +1332,7 @@ describe("applyWriteBatch request receipt integrity (t_b34439d9 audit)", () => {
     const spy = spyOn(ledger, "lookupKey").mockReturnValueOnce(null);
     try {
       const res = applyWriteBatch(vault, LOG_OP, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         requestId: "race-2",
         configPath: defaultConfigPath(),
@@ -1190,9 +1359,10 @@ describe("applyWriteBatch request receipt integrity (t_b34439d9 audit)", () => {
         slug: "shared-key-topic",
         idempotency_key: "shared-key",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const res = applyWriteBatch(vault, LOG_OP, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       requestId: "shared-key",
       configPath: defaultConfigPath(),
@@ -1207,6 +1377,7 @@ describe("applyWriteBatch request receipt integrity (t_b34439d9 audit)", () => {
     for (const bad of [null, 42, {}]) {
       expect(() =>
         applyWriteBatch(vault, bad as unknown as ReadonlyArray<WriteOperation>, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           requestId: "shape-1",
           configPath: defaultConfigPath(),
@@ -1243,7 +1414,11 @@ describe("applyWriteBatch staged creates (review gate)", () => {
     const res = applyWriteBatch(
       vault,
       [{ kind: "create_note", path: "Notes/Staged.md", content: "reviewed bytes" }],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     expect(res.applied).toBe(1);
     const only = res.results[0]!;
@@ -1269,7 +1444,11 @@ describe("applyWriteBatch staged creates (review gate)", () => {
         { kind: "create_note", path: "Notes/Staged.md", content: "staged" },
         { kind: "append_note", path: "Notes/Direct.md", content: "appended text" },
       ],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const staged = res.results[0]!;
     const appended = res.results[1]!;
@@ -1292,7 +1471,11 @@ describe("applyWriteBatch staged creates (review gate)", () => {
           content: "round trip",
         },
       ],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const only = res.results[0]!;
     if (only.kind !== "create_note" || only.created !== false) throw new Error("unreachable");
@@ -1310,6 +1493,7 @@ describe("applyWriteBatch staged creates (review gate)", () => {
     seedNote("Notes/Taken.md", "already here");
     expect(() =>
       applyWriteBatch(vault, [{ kind: "create_note", path: "Notes/Taken.md", content: "x" }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       }),
@@ -1333,7 +1517,11 @@ describe("applyWriteBatch under a permissions document", () => {
       applyWriteBatch(
         vault,
         [{ kind: "update_note", path: "Notes/Admitted.md", body: "rewritten" }],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       );
     } catch (err) {
       refused = err instanceof WriteRefusedError ? err : undefined;
@@ -1357,7 +1545,11 @@ describe("applyWriteBatch under a permissions document", () => {
       applyWriteBatch(
         vault,
         [{ kind: "append_note", path: "Notes/Appended.md", content: "more" }],
-        { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+        },
       ),
     ).toThrow(WriteRefusedError);
     expect(readFileSync(join(vault, "Notes/Appended.md"), "utf8")).not.toContain("more");
@@ -1370,7 +1562,11 @@ describe("applyWriteBatch under a permissions document", () => {
     const res = applyWriteBatch(
       vault,
       [{ kind: "update_note", path: "Notes/Asked.md", body: "after" }],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     expect(res.results[0]).toMatchObject({ kind: "update_note", updated: true });
     expect(readFileSync(join(vault, "Notes/Asked.md"), "utf8")).toContain("after");
@@ -1385,7 +1581,11 @@ describe("applyWriteBatch under a permissions document", () => {
     const res = applyWriteBatch(
       vault,
       [{ kind: "append_note", path: "Notes/Allowed.md", content: "tail" }],
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     expect(res.results[0]).toMatchObject({ kind: "append_note", appended: true });
     expect(readFileSync(join(vault, "Notes/Allowed.md"), "utf8")).toContain("tail");
@@ -1405,6 +1605,7 @@ describe("append_note over a note whose frontmatter block is empty or absent", (
   function threeAppends(rel: string): string {
     for (const addendum of ["first", "second", "third"]) {
       applyWriteBatch(vault, [{ kind: "append_note", path: rel, content: addendum }], {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       });

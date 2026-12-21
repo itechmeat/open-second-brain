@@ -8,6 +8,7 @@
  * patterns (comma-separated union) but never remove vault policy.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -139,10 +140,7 @@ describe("buildCaptureBoundary (vault + machine-local union)", () => {
     appendBrainConfig(["sessions:", "  ignore_patterns:", '    - "cron-*"'].join("\n"));
     const b = buildCaptureBoundary(
       vault,
-      {
-        localConfigPath: configPath,
-        platformDirsEnv: processDirsEnv(),
-      },
+      { policy: testRulePolicy, localConfigPath: configPath, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(b.sessionDecision("cron-x")).toBe("ignore");
@@ -156,10 +154,7 @@ describe("buildCaptureBoundary (vault + machine-local union)", () => {
     );
     const b = buildCaptureBoundary(
       vault,
-      {
-        localConfigPath: configPath,
-        platformDirsEnv: processDirsEnv(),
-      },
+      { policy: testRulePolicy, localConfigPath: configPath, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(b.sessionDecision("cron-x")).toBe("ignore"); // vault policy intact
@@ -171,10 +166,7 @@ describe("buildCaptureBoundary (vault + machine-local union)", () => {
     atomicWriteFileSync(brainConfigPath(vault), "schema_version: [broken\n");
     const b = buildCaptureBoundary(
       vault,
-      {
-        localConfigPath: configPath,
-        platformDirsEnv: processDirsEnv(),
-      },
+      { policy: testRulePolicy, localConfigPath: configPath, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(b.sessionDecision("anything")).toBe("capture");
@@ -188,6 +180,7 @@ describe("doctor invalid-capture-pattern lint", () => {
     const hits = runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,

@@ -58,9 +58,12 @@ import {
   type MemoryTarget,
 } from "./memory-target.ts";
 import { BRAIN_DECISIONS_REL, BRAIN_LOG_REL } from "../../brain/path-constants.ts";
-import { isoSecond } from "../../brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../brain/types.ts";
 import { isTombstoneHost, type LifecycleRetargetWikilinks, type TombstoneHost } from "./host.ts";
+
+import { stripWikilinkDecoration } from "../../brain/wikilink.ts";
+
+import { isoSecondAt } from "../../paths/index.ts";
 import {
   buildClaimGraph,
   whatContests,
@@ -68,20 +71,16 @@ import {
   type ClaimGraph,
   type ClaimGraphStorePages,
   type ClaimNode,
-} from "../../claims/claim-graph.ts";
-import { stripWikilinkDecoration } from "../../brain/wikilink.ts";
-import {
-  correctionEndState,
-  type CorrectionEndState,
-} from "../../claims/truth/correction-policy.ts";
+} from "../../claims/index.ts";
+import { correctionEndState, type CorrectionEndState } from "../../claims/index.ts";
 import {
   appendClaimEvent,
   ClaimWindowRefusal,
   readClaimEvents,
   type ResolveClaimDeviceId,
-} from "../../claims/truth/store.ts";
-import { isValidityPoint } from "../../claims/truth/validity.ts";
-import type { ClaimEvent } from "../../claims/truth/types.ts";
+} from "../../claims/index.ts";
+import { isValidityPoint } from "../../claims/index.ts";
+import type { ClaimEvent } from "../../claims/index.ts";
 
 /** The receipt reason code a validity-close retirement is recorded under. */
 const REASON_CODE_SUPERSEDE = "supersede" as const;
@@ -127,6 +126,8 @@ export interface CorrectionHost extends TombstoneHost {
 }
 
 export interface CorrectInput {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../active.ts").ActivePolicy;
   readonly vault: string;
   /** The reads the command supplies (required; see {@link CorrectionHost}). */
   readonly host: CorrectionHost;
@@ -365,7 +366,7 @@ export function correct(input: CorrectInput): CorrectResult {
   }
   const dryRun = input.dryRun !== false;
   const now = input.now ?? new Date();
-  const correctionTs = isoSecond(now);
+  const correctionTs = isoSecondAt({ nowMs: now.getTime() });
   const agent =
     normalizeAgentArgument(input.agent ?? null) ?? input.host.resolveAgentName(input.configPath);
 
@@ -652,6 +653,7 @@ export function correct(input: CorrectInput): CorrectResult {
     }
     receipts.push(Object.freeze({ subject: targetRel, appended: receiptAppended }));
     const res = tombstone({
+      policy: input.policy,
       vault: input.vault,
       host: input.host,
       path: resolved.inStore ? `store:${resolved.id}` : targetRel,

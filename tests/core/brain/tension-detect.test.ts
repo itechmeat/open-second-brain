@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * t_0e3f2bee). Before this wiring the detector had no production caller.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -65,6 +66,7 @@ describe("detectTensionsInVault", () => {
   test("scans the configured note corpus and persists a tension", () => {
     seedContradictoryCorpus();
     const res = detectTensionsInVault(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       noteWalk: TENSION_NOTE_WALK,
       resolveAgentName,
@@ -89,6 +91,7 @@ describe("detectTensionsInVault", () => {
   test("re-detection refreshes the existing tension instead of duplicating", () => {
     seedContradictoryCorpus();
     detectTensionsInVault(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       noteWalk: TENSION_NOTE_WALK,
       resolveAgentName,
@@ -96,6 +99,7 @@ describe("detectTensionsInVault", () => {
       configPath: defaultConfigPath(),
     });
     const second = detectTensionsInVault(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       noteWalk: TENSION_NOTE_WALK,
       resolveAgentName,
@@ -122,6 +126,7 @@ describe("detectTensionsInVault", () => {
       "---\nid: note-spaces\n---\nNever use tabs for indentation in source files.\n",
     );
     const res = detectTensionsInVault(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       noteWalk: TENSION_NOTE_WALK,
       resolveAgentName,
@@ -140,6 +145,7 @@ describe("detectTensionsInVault", () => {
     writeMd("Notes/tabs.md", "Always use tabs.\n");
     writeMd("Notes/spaces.md", "Never use tabs.\n");
     const res = detectTensionsInVault(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       noteWalk: TENSION_NOTE_WALK,
       resolveAgentName,
@@ -156,6 +162,7 @@ describe("detectTensionsInVault", () => {
     writeMd("Notes/a.md", "---\nid: note-a\n---\nAlways use tabs for indentation here.\n");
     writeMd("Notes/b.md", "---\nid: note-b\n---\nAlways use tabs for indentation here too.\n");
     const res = detectTensionsInVault(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       noteWalk: TENSION_NOTE_WALK,
       resolveAgentName,
@@ -177,6 +184,7 @@ describe("detectTensionsInVault", () => {
       "---\nid: pref-spaces\n---\nNever use tabs for indentation.\n",
     );
     const res = detectTensionsInVault(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       noteWalk: TENSION_NOTE_WALK,
       resolveAgentName,

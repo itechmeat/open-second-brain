@@ -10,6 +10,7 @@
  *   5. A long operation aborts cleanly under a tripped safeguard.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -117,6 +118,7 @@ test("the 1.0.0 composition holds end to end", async () => {
   const doctorWarnings = runDoctor(
     vault,
     {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -143,22 +145,25 @@ test("the 1.0.0 composition holds end to end", async () => {
         slug: `e2e-${i}`,
         scope: "writing",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
   const bundle = stageDream(vault, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     now: new Date("2026-06-05T12:00:00Z"),
     configPath: defaultConfigPath(),
   });
   expect(bundle.plan.new_unconfirmed).toEqual(["pref-e2e-topic"]);
   const verdict = validateDreamBundle(vault, bundle.runId, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     now: new Date("2026-06-05T13:00:00Z"),
     configPath: defaultConfigPath(),
   });
   expect(verdict.valid).toBe(true);
   const outcome = applyDreamBundle(vault, bundle.runId, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     now: new Date("2026-06-05T13:00:00Z"),
     configPath: defaultConfigPath(),

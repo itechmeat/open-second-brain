@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * record. No edge is ever written here: the store is the only artifact.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -86,6 +87,7 @@ describe("drainInbox hub candidates", () => {
       provenance: prov(1),
     });
     const report = drainInbox(vault, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -115,6 +117,7 @@ describe("drainInbox hub candidates", () => {
       provenance: prov(1),
     });
     drainInbox(vault, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -142,6 +145,7 @@ describe("drainInbox hub candidates", () => {
       provenance: prov(1),
     });
     drainInbox(vault, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -171,6 +175,7 @@ describe("drainInbox hub candidates", () => {
       provenance: prov(1),
     });
     const report = drainInbox(vault, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -198,6 +203,7 @@ describe("drainInbox hub candidates", () => {
       provenance: prov(2),
     });
     const report = drainInbox(vault, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -220,6 +226,7 @@ describe("drainInbox hub candidates", () => {
       provenance: prov(1),
     });
     const report = drainInbox(vault, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -246,6 +253,7 @@ describe("drainInbox hub candidates", () => {
     // the capture is still staged, so a rerun re-executes the same route.
     writeFileSync(capturesProcessedDir(vault), "blocker");
     const first = drainInbox(vault, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
@@ -261,6 +269,7 @@ describe("drainInbox hub candidates", () => {
 
     rmSync(capturesProcessedDir(vault), { force: true });
     const rerun = drainInbox(vault, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,

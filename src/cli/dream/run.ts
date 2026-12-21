@@ -58,7 +58,7 @@ import {
 import { decideBudgetWithin, prepareClosedQuestions } from "../../core/topics/decide-auto.ts";
 import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
 import { CliError, parseFlags } from "../argparse.ts";
-import { describeErrorChain } from "../brain/helpers.ts";
+import { describeErrorChain, openRulePolicy } from "../brain/helpers.ts";
 import { sortedReplacer } from "../helpers.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
@@ -457,6 +457,7 @@ async function runOnePass(
   // The board page step of the pass, its publisher loaded while the page
   // exists (the pass itself loads nothing).
   const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(configOpt.configPath);
+  const policy = await openRulePolicy();
   let summary: ReturnType<typeof dream>;
   try {
     // The pass's own store work is a long background operation: its
@@ -467,6 +468,7 @@ async function runOnePass(
       dream(
         vault,
         {
+          policy,
           platformDirsEnv: processDirsEnv(),
           warn: permissionWarningSinkFor(vault, configOpt.configPath),
           ...configOpt,

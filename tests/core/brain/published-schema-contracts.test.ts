@@ -13,6 +13,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * validated against the file on disk, so a drift on either side fails.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -232,7 +233,7 @@ describe("brain.intent_review.v1", () => {
         date: `2026-05-2${index}`,
         slug: `${topic}-${index}`,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
 
@@ -280,7 +281,11 @@ describe("brain.retention_review.v1", () => {
         violated_count: 0,
         last_evidence_at: "2026-05-20T00:00:00Z",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     moveToRetired(
       vault,
@@ -304,7 +309,7 @@ describe("brain.retention_review.v1", () => {
         date: "2026-04-01",
         slug: "discarded-signal",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     renameSync(
       signalPath(vault, "2026-04-01", "discarded-signal"),

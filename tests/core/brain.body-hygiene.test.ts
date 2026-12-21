@@ -16,6 +16,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  *     `processed/`.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
@@ -56,7 +57,7 @@ describe("signal body — no placeholder Raw", () => {
         agent: "claude",
         principle: "Something",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const content = readFileSync(signalPath(vault, "2026-05-16", "no-raw-here"), "utf8");
     expect(content).not.toContain("## Raw");
@@ -76,7 +77,7 @@ describe("signal body — no placeholder Raw", () => {
         principle: "Something",
         raw: "verbatim user quote",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     const content = readFileSync(signalPath(vault, "2026-05-16", "with-raw"), "utf8");
     expect(content).toContain("## Raw");
@@ -99,7 +100,11 @@ describe("preference body — only sections with content", () => {
         recentApplied: [],
         recentViolated: [],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const content = readFileSync(preferencePath(vault, "lean"), "utf8");
     expect(content).not.toContain("## Principle");
@@ -120,7 +125,11 @@ describe("preference body — only sections with content", () => {
         status: "unconfirmed",
         evidenced_by: ["[[sig-2026-05-16-a]]", "[[sig-2026-05-16-b]]"],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const content = readFileSync(preferencePath(vault, "with-origin"), "utf8");
     expect(content).toContain("## Origin");
@@ -156,7 +165,11 @@ describe("preference body — only sections with content", () => {
           },
         ],
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     const content = readFileSync(preferencePath(vault, "tracked"), "utf8");
     expect(content).toContain("## Recent applications");
@@ -269,7 +282,7 @@ describe("§6 signal suppression", () => {
           agent: "claude",
           principle: "be noisy",
         },
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       );
     }
 
@@ -338,7 +351,7 @@ describe("§6 signal suppression", () => {
           principle: "different-scope rule",
           scope: "coding",
         },
-        { platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
       );
     }
 

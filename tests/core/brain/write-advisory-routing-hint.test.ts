@@ -10,6 +10,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * stays silent instead of printing empty prose.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -63,7 +64,11 @@ function pref(
       evidenced_by: ["[[sig-2026-07-27-seed]]"],
       scope,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -80,7 +85,7 @@ function signal(slug: string, scope?: string): void {
       slug,
       ...(scope !== undefined ? { scope } : {}),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 

@@ -54,6 +54,8 @@ import type { BoardHost, PlatformDirsEnv } from "../../paths/index.ts";
 import type { DreamHost } from "../../dream/dream-types.ts";
 
 export interface LaneTaskBuildOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../../brain/policy/index.ts").RulePolicyPort;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
@@ -191,6 +193,7 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
                 platformDirsEnv: opts.platformDirsEnv,
                 warn: opts.warn,
                 configPath: opts.configPath,
+                policy: opts.policy,
                 ...(closedQuestions !== undefined ? { closedQuestions } : {}),
                 ...(boardReads !== undefined ? { boardReads } : {}),
                 safeguard,

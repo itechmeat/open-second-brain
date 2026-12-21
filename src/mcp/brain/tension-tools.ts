@@ -27,7 +27,7 @@ import { vaultRelative } from "../../core/path-safety.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
-import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
+import { type ServerContext, type ToolDefinition, openRulePolicy } from "../tool-contract.ts";
 import { coerceBool, coerceStr, unknownOperationError } from "../coerce.ts";
 import { readableAtContextReachOrUndefined, type ReadablePredicate } from "./reach-readable.ts";
 import { wrapToolErrors } from "./shared.ts";
@@ -129,6 +129,7 @@ async function toolBrainTension(
           jaccard = rawJaccard;
         }
         const res = detectTensionsInVault(vaultForNoteAction(ctx, "brain_tension action=detect"), {
+          policy: await openRulePolicy(),
           configPath: ctx.configPath ?? defaultConfigPath(),
           platformDirsEnv: processDirsEnv(),
           noteWalk: TENSION_NOTE_WALK,
@@ -195,6 +196,7 @@ async function toolBrainTension(
           records = visible(listUnresolvedTensions(vault));
         }
         const verified = await verifyTensions(vault, records, {
+          policy: await openRulePolicy(),
           noteWalk: TENSION_NOTE_WALK,
           configPath: ctx.configPath ?? defaultConfigPath(),
           protectToOwner: ctx.protectToOwner,

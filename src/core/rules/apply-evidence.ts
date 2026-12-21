@@ -51,7 +51,7 @@ import { isDualWriteEnabled } from "../store/dual-write.ts";
 import { routeWrite } from "../store/store-write.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { storesStateDir } from "../store/store-paths.ts";
-import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts";
+import { requirePlatformDirsEnv, type PlatformDirsEnv, isoSecondAt } from "../paths/index.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
 import { isPrivatePageFile, preferenceEvidenceRecord } from "../store/dual-write-records.ts";
 import {
@@ -64,7 +64,6 @@ import {
 import { loadPreference, parsePreference } from "./preference.ts";
 import { preferencesStoreOnly, storePreferenceEntry } from "./preference-store.ts";
 import { preferencePathOf, validateSlug } from "../brain/paths.ts";
-import { isoSecond } from "../brain/time.ts";
 import { checkRolePermission } from "./trust/check-role-permission.ts";
 import { BRAIN_OPERATIONS, type BrainRole } from "./trust/role.ts";
 import { renderPrefLink } from "../brain/wikilink.ts";
@@ -437,7 +436,7 @@ function appendOnce(
 ): AppendApplyEvidenceResult {
   const { target, body } = prepared;
   const now = at ?? new Date();
-  const timestamp = isoSecond(now);
+  const timestamp = isoSecondAt({ nowMs: now.getTime() });
 
   // Idempotency consult (C1): a repeat with the same key + same payload
   // dedupes (no second row); the same key + a different payload throws

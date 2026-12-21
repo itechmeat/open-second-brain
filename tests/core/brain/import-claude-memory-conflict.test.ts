@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
@@ -32,6 +33,7 @@ describe("CONFLICT path", () => {
 
     expect(() =>
       importClaudeMemory({
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         vault,
         memoryDir: mem,
@@ -61,6 +63,7 @@ describe("CONFLICT path", () => {
       "utf8",
     );
     const res = importClaudeMemory({
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       vault,
       memoryDir: mem,

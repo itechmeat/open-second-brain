@@ -7,6 +7,7 @@
  * the O2 diagnostics-signal registry (never hardcoded in the renderer).
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -54,12 +55,14 @@ afterEach(() => {
 describe("buildOperatorSnapshot", () => {
   test("a clean vault snapshots to all-clear with no problems", async () => {
     const snap = await buildOperatorSnapshot(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -90,12 +93,14 @@ describe("buildOperatorSnapshot", () => {
       "utf8",
     );
     const snap = await buildOperatorSnapshot(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -122,12 +127,14 @@ describe("buildOperatorSnapshot", () => {
   test("a missing config surfaces a state-file problem", async () => {
     rmSync(brainConfigPath(tmp), { force: true });
     const snap = await buildOperatorSnapshot(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -156,12 +163,14 @@ describe("buildOperatorSnapshot", () => {
       "utf8",
     );
     const snap = await buildOperatorSnapshot(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -206,12 +215,14 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
 
   test("no lock directory reads free", async () => {
     const snap = await buildOperatorSnapshot(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -235,12 +246,14 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
   test("a lock directory created the way proper-lockfile takes the lock reads held with a non-negative age", async () => {
     takeWriterLock();
     const snap = await buildOperatorSnapshot(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -265,12 +278,14 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
   test("an injected throw reads unknown with the errno in the reason", async () => {
     const failure = Object.assign(new Error("permission denied"), { code: "EACCES" });
     const snap = await buildOperatorSnapshot(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -294,12 +309,14 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
 
   test("a held lock is a live writer, not a fault: healthy stays true and problems are unchanged", async () => {
     const before = await buildOperatorSnapshot(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -315,12 +332,14 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
     });
     takeWriterLock();
     const held = await buildOperatorSnapshot(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -340,12 +359,14 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
 
   test("the renderer prints the store line on both branches", async () => {
     const clear = await buildOperatorSnapshot(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -363,12 +384,14 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
 
     takeWriterLock();
     const held = await buildOperatorSnapshot(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -397,12 +420,14 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
     expect(heldText).toContain("this caller read-only");
 
     const unclear = await buildOperatorSnapshot(tmp, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       doctorPass: (target, options) =>
         runDoctor(
           target,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,

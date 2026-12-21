@@ -20,6 +20,7 @@
  * write passes the vault-identity guard.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -204,6 +205,7 @@ describe("dry run", () => {
     const eventsBefore = readClaimEvents(vault).events.length;
 
     const res = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -240,6 +242,7 @@ describe("reach-bounded retargeting", () => {
     const withheldBefore = seedWithheldMention();
 
     const res = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -265,6 +268,7 @@ describe("reach-bounded retargeting", () => {
     const withheldBefore = seedWithheldMention();
 
     const res = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -329,6 +333,7 @@ describe("claims reach gate", () => {
     );
 
     const res = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -375,6 +380,7 @@ describe("claims reach gate", () => {
     );
 
     const res = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -401,6 +407,7 @@ describe("applied run", () => {
   test("validity-close retires the target and retargets mentions", () => {
     seedTarget();
     const res = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -434,6 +441,7 @@ describe("applied run", () => {
   test("a flatly-wrong correction tombstones with a null window end", () => {
     seedTarget();
     const res = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -457,6 +465,7 @@ describe("applied run", () => {
   test("ledger correction events keep the corrected record's source and never conflict", () => {
     seedTarget();
     const res = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -489,6 +498,7 @@ describe("applied run", () => {
   test("receipts carry the bundle id in evidence_triggers", () => {
     seedTarget();
     const res = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -525,6 +535,7 @@ describe("applied run", () => {
       .join("");
 
     correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -550,6 +561,7 @@ describe("applied run", () => {
     const before = readFileSync(join(vault, TARGET), "utf8");
     expect(() =>
       correct({
+        policy: testRulePolicy,
         host: CORRECTION_HOST,
         vault,
         configPath,
@@ -574,6 +586,7 @@ describe("applied run", () => {
     mkdirSync(join(vault, "Brain", "truth", "decision-change.jsonl"), { recursive: true });
 
     const res = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -602,6 +615,7 @@ describe("applied run", () => {
     seedTarget();
     expect(() =>
       correct({
+        policy: testRulePolicy,
         host: CORRECTION_HOST,
         vault,
         configPath,
@@ -624,6 +638,7 @@ describe("successor input", () => {
     for (const successor of ["|||", "[[|alias]]"]) {
       expect(() =>
         correct({
+          policy: testRulePolicy,
           host: CORRECTION_HOST,
           vault,
           configPath,
@@ -643,6 +658,7 @@ describe("successor input", () => {
     const eventsBefore = readClaimEvents(vault).events.length;
     expect(() =>
       correct({
+        policy: testRulePolicy,
         host: CORRECTION_HOST,
         vault,
         configPath,
@@ -667,6 +683,7 @@ describe("replay convergence", () => {
     // First sweep validity-closes the target at the correction instant.
     seedTarget();
     correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -690,6 +707,7 @@ describe("replay convergence", () => {
     let refused: unknown;
     try {
       correct({
+        policy: testRulePolicy,
         host: CORRECTION_HOST,
         vault,
         configPath,
@@ -726,6 +744,7 @@ describe("replay convergence", () => {
   test("a second run retires nothing, re-appends nothing and reports appended receipts", () => {
     seedTarget();
     const first = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -741,6 +760,7 @@ describe("replay convergence", () => {
     const eventsAfterFirst = readClaimEvents(vault).events;
 
     const second = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -772,6 +792,7 @@ describe("tombstone receipts", () => {
   test("a fresh flatly-wrong run without a successor emits exactly one retirement receipt carrying the bundle trigger", () => {
     seedTarget();
     const res = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -799,6 +820,7 @@ describe("tombstone receipts", () => {
   test("a fresh flatly-wrong run with a successor emits exactly one retirement receipt carrying the bundle trigger", () => {
     seedTarget();
     const res = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -822,6 +844,7 @@ describe("tombstone receipts", () => {
   test("an applied flatly-wrong replay reports the retirement and its receipt as not appended", () => {
     seedTarget();
     correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -838,6 +861,7 @@ describe("tombstone receipts", () => {
     );
 
     const second = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -867,6 +891,7 @@ describe("optional inputs", () => {
   test("a correction with no corrected value appends nothing to the ledger", () => {
     seedTarget();
     const res = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -884,6 +909,7 @@ describe("optional inputs", () => {
   test("an explicit window end closes validity there instead of at the correction instant", () => {
     seedTarget();
     const res = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,
@@ -908,6 +934,7 @@ describe("optional inputs", () => {
     for (const bad of ["next tuesday", "2026-07-01T00:00:00+02:00", ""]) {
       expect(() =>
         correct({
+          policy: testRulePolicy,
           host: CORRECTION_HOST,
           vault,
           configPath,
@@ -927,6 +954,7 @@ describe("optional inputs", () => {
   test("a bare ISO date window end is accepted, matching the ledger grammar", () => {
     seedTarget();
     const res = correct({
+      policy: testRulePolicy,
       host: CORRECTION_HOST,
       vault,
       configPath,

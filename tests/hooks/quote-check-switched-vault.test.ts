@@ -14,6 +14,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * then all read `note-unavailable`; each is now judged against the bullet
  * text the session start delivered for it, which the ledger keeps.
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -121,7 +122,11 @@ test("set on a switched vault, the quote check finds the session start's notes a
       evidenced_by: ["[[sig-x]]"],
       confidence_value: 0.9,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 
   // One after another: each write reads the settings the one before wrote.

@@ -208,6 +208,8 @@ export type SnapshotDoctorPass = (
 ) => SnapshotDoctorResult;
 
 export interface BuildOperatorSnapshotOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../policy/index.ts").RulePolicyPort;
   /** The doctor pass, bound by entry composition. */
   readonly doctorPass: SnapshotDoctorPass;
   readonly protectToOwner: OwnerProtection;
@@ -389,7 +391,13 @@ async function buildOperatorSnapshotBody(
   try {
     const review = await buildReviewCandidates(
       vault,
-      { configPath: configPath, now, platformDirsEnv: opts.platformDirsEnv, warn: opts.warn },
+      {
+        configPath: configPath,
+        policy: opts.policy,
+        now,
+        platformDirsEnv: opts.platformDirsEnv,
+        warn: opts.warn,
+      },
       configPath,
     );
     reviewQueue =

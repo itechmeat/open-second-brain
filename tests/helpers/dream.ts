@@ -6,6 +6,7 @@ import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
+import { testRulePolicy } from "./rule-policy.ts";
 import type { DreamHost, DreamOptions, DreamRunSummary } from "../../src/core/dream/dream-types.ts";
 
 export const { DreamPreviewReadableError, shouldGateRetireFromConfirmed } = real;
@@ -17,6 +18,7 @@ export function dream(
   host?: DreamHost,
 ): DreamRunSummary {
   const resolved = {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
     ...opts,

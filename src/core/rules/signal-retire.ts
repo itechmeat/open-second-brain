@@ -38,9 +38,9 @@ import { memoryIdOfStoreRef } from "./lifecycle/memory-target.ts";
 import { routeSignalState, signalsStoreOnly, storeSignal } from "./signal-state.ts";
 import { brainDirsForWrite, ensureInsideVault } from "../brain/paths.ts";
 import { parseFrontmatter, writeFrontmatterAtomic } from "../vault.ts";
-import { isoSecond } from "../brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
 import type { FrontmatterMap } from "../types.ts";
+import { isoSecondAt } from "../paths/index.ts";
 
 /** A signal basename shape: `sig-<YYYY-MM-DD>-<slug>` (no path separators). */
 const SIGNAL_ID_RE = /^sig-\d{4}-\d{2}-\d{2}-[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -200,7 +200,7 @@ export function retireSignal(
         appendLogEvent(
           vault,
           {
-            timestamp: isoSecond(now),
+            timestamp: isoSecondAt({ nowMs: now.getTime() }),
             eventType: BRAIN_LOG_EVENT_KIND.signalRetire,
             ...(opts.agent ? { agent: opts.agent } : {}),
             body: {

@@ -17,6 +17,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * non-retired output is unchanged.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -203,21 +204,30 @@ describe("active.md digest", () => {
     writePreferencePage("pref-new", "epsilon-v2");
     writeRetired("ret-old", { topic: "epsilon", supersededBy: "pref-new" });
 
-    const body = renderActive(vault, { configPath: defaultConfigPath() }).body;
+    const body = renderActive(vault, {
+      policy: testRulePolicy,
+      configPath: defaultConfigPath(),
+    }).body;
     expect(body).toContain("ret-old");
   });
 
   test("the digest drops a retired record whose correction is unresolved", () => {
     writeRetired("ret-dangling", { topic: "zeta", supersededBy: "pref-ghost" });
 
-    const body = renderActive(vault, { configPath: defaultConfigPath() }).body;
+    const body = renderActive(vault, {
+      policy: testRulePolicy,
+      configPath: defaultConfigPath(),
+    }).body;
     expect(body).not.toContain("ret-dangling");
   });
 
   test("a retired record with no successor pointer keeps today's rendering", () => {
     writeRetired("ret-plain", { topic: "eta" });
 
-    const body = renderActive(vault, { configPath: defaultConfigPath() }).body;
+    const body = renderActive(vault, {
+      policy: testRulePolicy,
+      configPath: defaultConfigPath(),
+    }).body;
     expect(body).toContain("ret-plain");
   });
 });

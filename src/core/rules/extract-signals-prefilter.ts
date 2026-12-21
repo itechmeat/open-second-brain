@@ -45,28 +45,24 @@ import { randomUUID } from "node:crypto";
 
 import { pluginConfigData } from "../paths/index.ts";
 import {
+  DECISION_MODEL_EXTRACT_COMMIT_KIND,
+  EXTRACT_PREFILTER_DROP_BELOW,
+  EXTRACT_PREFILTER_QUESTIONS,
+  buildCandidateState,
   decisionModelModeFor,
-  resolveDecisionModelConfig,
-  type ResolvedDecisionModelConfig,
-} from "../decision-model/config.ts";
-import {
   decisionTokenImpactSource,
+  resolveDecisionModelConfig,
+  runDecision,
+  type BuiltDecisionState,
+  type CandidateStateResult,
   type DecisionDegradeReason,
   type DecisionProvider,
   type DecisionQuestion,
-} from "../decision-model/contract.ts";
-import { makeDecisionProvider } from "../decision-model/provider.ts";
-import { DECISION_MODEL_EXTRACT_COMMIT_KIND } from "../decision-model/record.ts";
-import {
-  EXTRACT_PREFILTER_DROP_BELOW,
-  EXTRACT_PREFILTER_QUESTIONS,
-} from "../decision-model/questions.ts";
-import { runDecision, type BuiltDecisionState } from "../decision-model/run.ts";
-import {
-  buildCandidateState,
-  type CandidateStateResult,
+  type ResolvedDecisionModelConfig,
+  type ResolveDecisionSecret,
   type StateCandidate,
-} from "../decision-model/state.ts";
+} from "../decision-model/index.ts";
+import type { RulePolicyPort } from "../brain/policy/index.ts";
 import { privateRegionTexts } from "../redactor.ts";
 import { appendContinuityRecord } from "../audit/continuity/store.ts";
 import { emitGatedTelemetry } from "../audit/continuity/emit.ts";
@@ -84,9 +80,8 @@ import { closedSurveyFailure, recordMiningSurvey } from "./session-mining-survey
 import { listSessionRawTurns } from "../audit/continuity/session-turns.ts";
 import { estimateTokens as estimateTextTokens } from "../brain/text/tokenizer.ts";
 import { emitTokenImpact, TOKEN_COUNT_METHOD } from "../audit/token-impact.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../brain/secrets/index.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
-import type { ResolveDecisionSecret } from "../decision-model/index.ts";
 
 const USE = "extract_prefilter" as const;
 
@@ -137,12 +132,14 @@ export interface PrefilteredSignalExtractionPlan extends Omit<SignalExtractionPl
 }
 
 export interface PrefilteredPlanOptions {
+  /** The policy operations the module takes from its caller. */
+  readonly policy: RulePolicyPort;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly now: Date;
   readonly decisionModel: ResolvedDecisionModelConfig | null | undefined;
-  /** Injected provider (tests). */
-  readonly provider?: DecisionProvider;
+  /** The provider the caller built when the pre-filter is active, or null when none is usable. */
+  readonly provider: DecisionProvider | null;
   /** The caller's environment; required, with no process fallback. */
   readonly env: Readonly<Record<string, string | undefined>>;
   /** The named-secret resolve supplied beside the environment. */
@@ -389,15 +386,14 @@ async function planPrefilteredEnvelope(
         {
           now: opts.now,
           platformDirsEnv: opts.platformDirsEnv,
+          policy: opts.policy,
         },
         configPath,
       ),
       force,
     );
   }
-  const provider =
-    opts.provider ??
-    makeDecisionProvider(cfg, opts.env, opts.protectToOwner, opts.resolveSecret, vault);
+  const provider = opts.provider;
   if (provider === null) {
     return miningTombstoneGate(
       vault,
@@ -407,6 +403,7 @@ async function planPrefilteredEnvelope(
         {
           now: opts.now,
           platformDirsEnv: opts.platformDirsEnv,
+          policy: opts.policy,
         },
         configPath,
       ),
@@ -421,6 +418,7 @@ async function planPrefilteredEnvelope(
       now: opts.now,
       platformDirsEnv: opts.platformDirsEnv,
       sourceTurnHint: true,
+      policy: opts.policy,
     },
     configPath,
   );
@@ -490,6 +488,7 @@ async function planPrefilteredEnvelope(
         {
           now: opts.now,
           platformDirsEnv: opts.platformDirsEnv,
+          policy: opts.policy,
         },
         configPath,
       );

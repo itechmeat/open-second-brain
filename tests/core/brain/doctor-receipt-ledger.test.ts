@@ -11,6 +11,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * own code, like every other measurement the doctor could not take.
  */
 
+import { testRulePolicy, refuseDocumentDenyWithTestPolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -60,6 +61,7 @@ function receiptIssues(): Array<{ code: string; message: string; path?: string }
   const doctor = runDoctor(
     vault,
     {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -125,7 +127,7 @@ describe("receiptLedgerCheck", () => {
     compactReceiptLedgers(vault, {
       platformDirsEnv: processDirsEnv(),
       resolveAgent: () => resolveAgentName(),
-      refuseDocumentDeny,
+      refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
       withDestructiveSnapshot,
       shards: [{ family: RECEIPT_LEDGER_FAMILY.continuity, name: "2026-08.jsonl" }],
       now: NOW,
@@ -156,6 +158,7 @@ describe("receiptLedgerCheck", () => {
     const doctor = runDoctor(
       vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -201,6 +204,7 @@ describe("receiptLedgerCheck", () => {
         const doctor = runDoctor(
           vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,

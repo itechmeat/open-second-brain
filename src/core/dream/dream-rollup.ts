@@ -52,13 +52,14 @@ export function memoizedLinkCandidates(
   agentName: string | undefined,
   readable: ((rel: string) => boolean) | undefined,
   configPath: string,
+  policy: import("../brain/policy/index.ts").RulePolicyPort,
 ): () => LinkCandidateManifest {
   let manifest: LinkCandidateManifest | null = null;
   return () => {
     if (manifest !== null) return manifest;
     // No vault: no user notes for a rollup to link to (design D14).
     if (vault === null) return (manifest = NO_LINK_CANDIDATES);
-    const ownerView = gatedOwnerScopeView(vault, agentName, configPath);
+    const ownerView = gatedOwnerScopeView(vault, agentName, configPath, policy);
     manifest = buildLinkCandidateManifest(vault, {
       visible: (rel) => ownerView.visible(rel) && (readable?.(rel) ?? true),
     });

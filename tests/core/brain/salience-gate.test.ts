@@ -24,6 +24,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *      for the same vault, so there is no second copy of that math.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -215,7 +216,11 @@ function seedPreference(slug: string, applied: number, violated: number): string
       violated_count: violated,
       last_evidence_at: "2026-05-25T00:00:00Z",
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   ).path;
 }
 

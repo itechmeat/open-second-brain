@@ -536,6 +536,8 @@ export const REPAIR_FIXER_CODES: ReadonlySet<string> = Object.freeze(
 // ----- Planner --------------------------------------------------------------
 
 export interface PlanRepairOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../policy/index.ts").RulePolicyPort;
   readonly protectToOwner: OwnerProtection;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
@@ -596,6 +598,7 @@ export function planRepair(vault: string, opts: PlanRepairOptions): RepairPlan {
       opts.platformDirsEnv,
       opts.readIndexStamp,
       opts.configPath,
+      opts.policy,
     );
 
   const fixes: RepairItem[] = [];
@@ -639,6 +642,7 @@ function collectDoctorIssues(
   platformDirsEnv: PlatformDirsEnv,
   readIndexStamp: (vault: string) => string | null,
   configPath: string,
+  policy: import("../policy/index.ts").RulePolicyPort,
 ): ReadonlyArray<DoctorIssue> {
   const doctor = runDoctor(
     vault,
@@ -654,6 +658,7 @@ function collectDoctorIssues(
       protectToOwner,
       platformDirsEnv,
       readIndexStamp,
+      policy,
     },
     configPath,
   );
@@ -696,6 +701,8 @@ export interface RepairOutcome {
 }
 
 export interface ApplyRepairOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../policy/index.ts").RulePolicyPort;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly readIndexStamp: (vault: string) => string | null;
@@ -803,6 +810,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
     ? planRepair(vault, {
         ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
         ...(opts.dbPath !== undefined ? { dbPath: opts.dbPath } : {}),
+        policy: opts.policy,
         env: opts.env,
         protectToOwner: opts.protectToOwner,
         platformDirsEnv: opts.platformDirsEnv,
@@ -810,6 +818,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
         configPath: opts.configPath,
       })
     : planRepair(vault, {
+        policy: opts.policy,
         env: opts.env,
         protectToOwner: opts.protectToOwner,
         platformDirsEnv: opts.platformDirsEnv,
@@ -826,6 +835,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
             opts.platformDirsEnv,
             opts.readIndexStamp,
             opts.configPath,
+            opts.policy,
           ),
           (i) => doctorIssueRefs(vault, i),
         ),

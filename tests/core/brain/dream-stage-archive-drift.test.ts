@@ -10,6 +10,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * one.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -54,7 +55,7 @@ function edgeSignal(): string {
       date: "2026-05-23",
       slug: "edge-topic",
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   ).id;
 }
 
@@ -62,6 +63,7 @@ describe("staged bundle and the archive step", () => {
   test("a signal that crossed the window edge after staging is not drift", () => {
     const id = edgeSignal();
     const bundle = stageDream(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: STAGED_AT,
       configPath: defaultConfigPath(),
@@ -69,6 +71,7 @@ describe("staged bundle and the archive step", () => {
     expect(bundle.plan.archived_signals).toBeUndefined();
 
     const validation = validateDreamBundle(vault, bundle.runId, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: APPLIED_AT,
       configPath: defaultConfigPath(),
@@ -77,6 +80,7 @@ describe("staged bundle and the archive step", () => {
     expect(validation.valid).toBe(true);
 
     const outcome = applyDreamBundle(vault, bundle.runId, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: APPLIED_AT,
       configPath: defaultConfigPath(),
@@ -88,6 +92,7 @@ describe("staged bundle and the archive step", () => {
   test("a key only the staged plan carries is reported as drift", () => {
     edgeSignal();
     const bundle = stageDream(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: STAGED_AT,
       configPath: defaultConfigPath(),
@@ -101,6 +106,7 @@ describe("staged bundle and the archive step", () => {
     );
 
     const validation = validateDreamBundle(vault, bundle.runId, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: STAGED_AT,
       configPath: defaultConfigPath(),

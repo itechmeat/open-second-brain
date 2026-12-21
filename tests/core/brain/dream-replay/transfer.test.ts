@@ -5,6 +5,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * devices share one store directory; a device's shards held aside stand
  * for records that have not synced yet.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, renameSync } from "node:fs";
@@ -109,7 +110,11 @@ function ownedBrain(): DreamReplayFixture {
         evidenced_by: [],
         scope: "coding",
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
   }
   f.cover(dateOf(0));

@@ -7,6 +7,7 @@
  * content-addressed - and stamps the entry on the page on success only.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -96,6 +97,7 @@ describe("ingestSource capture scope", () => {
     writeFileSync(join(vault, LOCAL_SOURCE), "bytes\n", "utf8");
 
     const result = ingestSource(vault, input(LOCAL_SOURCE), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -118,6 +120,7 @@ describe("ingestSource capture scope", () => {
 
   test("a URL source stamps capture_scope: url-only and reports it", () => {
     const result = ingestSource(vault, input(URL_SOURCE), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -131,6 +134,7 @@ describe("ingestSource capture scope", () => {
 
   test("re-ingesting an unchanged URL source is inert", () => {
     const first = ingestSource(vault, bareInput(URL_SOURCE), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -141,6 +145,7 @@ describe("ingestSource capture scope", () => {
     const mtime = statSync(abs).mtimeMs;
 
     const second = ingestSource(vault, bareInput(URL_SOURCE), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -155,12 +160,14 @@ describe("ingestSource capture scope", () => {
 
   test("a later re-ingest keeps the stamp beside the bumped updated_at", () => {
     ingestSource(vault, input(URL_SOURCE), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     });
     const again = ingestSource(vault, input(URL_SOURCE), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
@@ -188,6 +195,7 @@ describe("ingestSource durable archive stamp", () => {
   test("the stamp names an entry that verifies, with the archived byte count", () => {
     seedSource(vault, LOCAL_SOURCE, "bytes\n");
     const result = ingestSource(vault, input(LOCAL_SOURCE), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -211,12 +219,14 @@ describe("ingestSource durable archive stamp", () => {
     seedSource(vault, "Articles/a.md", "twin bytes\n");
     seedSource(vault, "Articles/b.md", "twin bytes\n");
     const a = ingestSource(vault, input("Articles/a.md"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     });
     const b = ingestSource(vault, input("Articles/b.md"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,
@@ -231,6 +241,7 @@ describe("ingestSource durable archive stamp", () => {
     const contents = "runbook\napi_key: c3VwZXItbm90LWEtbGVha18xMjM0\nend\n";
     seedSource(vault, LOCAL_SOURCE, contents);
     const result = ingestSource(vault, input(LOCAL_SOURCE), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -247,6 +258,7 @@ describe("ingestSource durable archive stamp", () => {
   test("an oversized source skips capture with the named refusal and an unstamped page", () => {
     seedSource(vault, LOCAL_SOURCE, "x".repeat(ARCHIVE_MAX_BYTES + 1));
     const result = ingestSource(vault, input(LOCAL_SOURCE), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -272,6 +284,7 @@ describe("ingestSource durable archive stamp", () => {
     writeFileSync(archivesDir(vault), "not a directory\n");
 
     const result = ingestSource(vault, input(LOCAL_SOURCE), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -296,6 +309,7 @@ describe("ingestSource durable archive stamp", () => {
   test("a source withheld from remote readers is never archived, though it stays full-local", () => {
     seedSource(vault, "Notes/private.md", "---\nvisibility: private\n---\nThe code is ZX8.\n");
     const result = ingestSource(vault, input("Notes/private.md"), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -312,6 +326,7 @@ describe("ingestSource durable archive stamp", () => {
 
   test("a URL source is unarchived and carries no refusal", () => {
     const result = ingestSource(vault, input(URL_SOURCE), SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,

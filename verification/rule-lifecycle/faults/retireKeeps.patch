@@ -1,0 +1,23 @@
+--- a/src/core/rules/preference.ts
++++ b/src/core/rules/preference.ts
+@@ -2091,7 +2091,7 @@
+     // The retirement loop's checked entry decides the state's place
+     // too, while its mark still proves it current for the rule: a batch
+     // reads the whole store once, not once per retirement.
+-    return preferenceStoreRecords(
++    const written = preferenceStoreRecords(
+       oldId,
+       lifecycle,
+       opts.authority ?? authorityFromOrigin(),
+@@ -2100,6 +2100,11 @@
+       undefined,
+       opts.storeEntry,
+     );
++    return (written ?? []).map((record) => ({
++      ...record,
++      kind: "preference-remove",
++      body: { authority: opts.authority ?? authorityFromOrigin(), preference: oldId },
++    }));
+   };
+   routeWrite({
+     legacy: () => {

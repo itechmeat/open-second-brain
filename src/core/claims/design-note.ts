@@ -45,7 +45,6 @@ import { ensureInsideVault } from "../path-safety.ts";
 
 import { titleIdentity, titleKeySlug } from "../vault.ts";
 import { buildNeedsLlmStep, type NeedsLlmStep } from "../brain/llm-step.ts";
-import { ownerScopeView } from "../brain/owner-scope-view.ts";
 import { BRAIN_TENSIONS_REL, decisionsDir } from "../brain/paths.ts";
 import {
   assertResponseCheck,
@@ -275,7 +274,7 @@ export interface PlanDesignNoteOptions {
    * candidate list is a disclosure. Required, so a surface cannot forget
    * it and leak in silence.
    */
-  readonly ownerScope: string | null;
+  readonly ownerVisible: (rel: string) => boolean;
   /**
    * May the caller read the page at this vault-relative path at its
    * reach? ANDed into the link-candidate filter beside the owner scope, so
@@ -473,9 +472,8 @@ export function planDesignNote(
 ): DesignNoteReport {
   const stores = requireDesignNoteReads(opts.reads);
   const trimmed = requireTopic(topic);
-  const ownerView = ownerScopeView(vault, opts.ownerScope);
   const visible = (rel: string): boolean =>
-    ownerView.visible(rel) && (opts.readable?.(rel) ?? true);
+    opts.ownerVisible(rel) && (opts.readable?.(rel) ?? true);
   const grounding = designNoteGrounding(vault, trimmed, stores, visible);
   const slug = titleKeySlug(trimmed);
   const targetPath = posix.join(DESIGN_NOTE_DIR_REL, noteBasename(slug, opts.now));

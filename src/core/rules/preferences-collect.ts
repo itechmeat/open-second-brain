@@ -63,12 +63,13 @@ import { DEGRADATION_CODE } from "../integrity/index.ts";
 import { GATE_MODE, type GateMode } from "../integrity/index.ts";
 import type { FrontmatterMap } from "../types.ts";
 import { parseFrontmatterWithNotices } from "../vault.ts";
-import { isPreferenceVisible } from "../claims/owner-scoped-facts.ts";
-import { loadIntegrityConfigSafe } from "../brain/policy/config-exports.ts";
+
 import { storeMemoryPages, type MemoryPage } from "./memory-pages.ts";
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
 import { parsePreference, parsePreferenceMeta } from "./preference.ts";
+import type { RulePolicyPort } from "../brain/policy/index.ts";
 import type { BrainPreference } from "../brain/types.ts";
+import { isPreferenceVisible } from "../claims/index.ts";
 
 /** Attribution recorded on the notices this module's reads produce. */
 const COLLECT_SITE = "brain.preferences-collect";
@@ -176,12 +177,15 @@ export interface OwnerScopeDelivery {
  * a vault that has never run `o2b brain init`, and an unreadable config
  * is not a reason to change what a delivery surface returns.
  */
+export type DeliveryPolicy = Pick<RulePolicyPort, "loadIntegrityConfigSafe">;
+
 export function resolveOwnerScopeDelivery(
   vault: string | null,
   requested: string | undefined,
   configPath: string,
+  policy: DeliveryPolicy,
 ): OwnerScopeDelivery {
-  const mode = loadIntegrityConfigSafe(vault, configPath).owner_scope_delivery;
+  const mode = policy.loadIntegrityConfigSafe(vault, configPath).owner_scope_delivery;
   if (mode === GATE_MODE.off) {
     return Object.freeze({ mode, enforcedScope: null, requestedScope: null });
   }

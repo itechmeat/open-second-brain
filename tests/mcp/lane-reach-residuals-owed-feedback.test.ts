@@ -12,6 +12,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * nothing. Each remote case is paired with the local control.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -66,7 +67,11 @@ function unswitched(visibility: ReadonlyArray<string>): Vault {
       evidenced_by: [],
       visibility,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   expect(judgesFromStore(vault, configPath)).toBe(false);
   expect(readStoreEntities(configPath)).toBeNull();

@@ -6,6 +6,7 @@
  * active/processed and distinct-topic counts. Deterministic ordering.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, renameSync, rmSync } from "node:fs";
@@ -52,7 +53,7 @@ function sig(opts: {
       slug: opts.slug,
       ...(opts.source_type ? { source_type: opts.source_type } : {}),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
   return r.path;
 }

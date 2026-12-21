@@ -6,13 +6,7 @@ import { recordOriginOf } from "../../../core/brain/record-origin.ts";
 import { relative } from "node:path";
 
 import { canonicalNotePath } from "../../../core/path-safety.ts";
-import {
-  mirrorReportFields,
-  mirrorSignal,
-  resolveSharedNamespace,
-} from "../../../core/rules/shared-namespace.ts";
 import { computeDedupHash } from "../../../core/brain/dedup-hash.ts";
-import { resolveEffectiveScope, writeSignal } from "../../../core/rules/signal.ts";
 import {
   adviseIncomingFeedback,
   adviseUnroutableCapture,
@@ -21,8 +15,6 @@ import {
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 import { loadFeedbackDefaultScopeSafe } from "../../../core/brain/policy/config-exports.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
-import { writePreference } from "../../../core/rules/preference.ts";
-import { normalizeExpirationDate } from "../../../core/rules/expiration.ts";
 import { isoDate, isoSecond } from "../../../core/brain/time.ts";
 import {
   BRAIN_LOG_EVENT_KIND,
@@ -31,20 +23,23 @@ import {
 } from "../../../core/brain/types.ts";
 import { renderPrefLink } from "../../../core/brain/wikilink.ts";
 import { isStoreOnly } from "../../../core/store/store-only.ts";
-import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
 import {
-  checkSubject,
-  recordSubject,
-  RuleSubjectRefusedError,
-  subjectOf,
-  type SubjectWrite,
-} from "../../../core/rules/rule-subject-write.ts";
-import type { RuleSubjectRead } from "../../../core/rules/rule-subject-store.ts";
+  brainVerbContext,
+  fail,
+  ok,
+  okJson,
+  openRulePolicy,
+  parse,
+  resolveBrainAgent,
+} from "../helpers.ts";
+
+import type { SubjectWrite, RuleSubjectRead } from "../../../core/rules/index.ts";
 
 /** How a store-only machine names a record in this verb's output. */
 const STORE_RECORD_PREFIX = "store:";
 
 export async function cmdBrainFeedback(argv: string[]): Promise<number> {
+  const rules = await import("../../../core/rules/index.ts");
   const { flags } = parse(argv, {
     vault: { type: "string" },
     topic: { type: "string" },
@@ -82,16 +77,21 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
   // preference) are store records then (design D14).
   const { vault } = context;
   const agent = resolveBrainAgent(flags, config);
+  const policy = await openRulePolicy();
 
   // Vault-configured fallback scope (`feedback.default_scope`). Applied
   // only when the call passes no explicit --scope. Compute one effective
   // scope so the signal, its mirror, and any force-confirmed preference
   // all land on the same scope.
   const defaultScope = loadFeedbackDefaultScopeSafe(vault, defaultConfigPath());
-  const effectiveScope = resolveEffectiveScope(flags["scope"] as string | undefined, defaultScope);
+  const effectiveScope = rules.resolveEffectiveScope(
+    flags["scope"] as string | undefined,
+    defaultScope,
+  );
   const writeOpts = {
     platformDirsEnv: processDirsEnv(),
     warn: permissionWarningSinkFor(vault, config),
+    policy,
     ...(defaultScope !== undefined ? { defaultScope } : {}),
   };
 
@@ -110,13 +110,13 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
   // Creation-time expiration (unit 3c). Validated HERE, before the
   // signal write, so an unparseable date refuses the whole call by name
   // instead of landing a signal and then failing on the preference.
-  // `normalizeExpirationDate` is the one door: the writers call it too,
+  // `rules.normalizeExpirationDate` is the one door: the writers call it too,
   // and this pre-check exists so the refusal reaches the operator as a
   // usage error rather than as a write failure halfway through.
   let expires: string | undefined;
   if (flags["expires"] !== undefined) {
     try {
-      expires = normalizeExpirationDate(String(flags["expires"]));
+      expires = rules.normalizeExpirationDate(String(flags["expires"]));
     } catch (exc) {
       return fail(`brain feedback --expires: ${(exc as Error).message ?? exc}`);
     }
@@ -134,7 +134,7 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
   let subjectWrite: SubjectWrite | null = null;
   let subjectRead: RuleSubjectRead | null = null;
   try {
-    const ruleSubject = subjectOf({
+    const ruleSubject = rules.subjectOf({
       about: flags["about"],
       facet: flags["facet"],
       project: flags["project"],
@@ -155,10 +155,10 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
         vault,
         configPath: config,
       };
-      subjectRead = checkSubject(subjectWrite);
+      subjectRead = rules.checkSubject(subjectWrite);
     }
   } catch (exc) {
-    if (!(exc instanceof RuleSubjectRefusedError)) throw exc;
+    if (!(exc instanceof rules.RuleSubjectRefusedError)) throw exc;
     const message = `brain feedback refused (${exc.code}): ${exc.message}`;
     if (flags["json"]) {
       okJson({ ok: false, code: exc.code, message });
@@ -193,7 +193,7 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
   };
   let sigResult;
   try {
-    sigResult = writeSignal(vault, signalInput, writeOpts);
+    sigResult = rules.writeSignal(vault, signalInput, writeOpts);
   } catch (exc) {
     const message = `failed to write signal: ${(exc as Error).message ?? exc}`;
     // The ok:false twin a --json caller parses, matching the sibling verbs
@@ -207,12 +207,12 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
   }
   // t_936a1a61: fail-soft mirror into the shared namespace AFTER the
   // primary write; surfaced only when the key is configured.
-  const sharedNamespace = resolveSharedNamespace(processDirsEnv(), config);
+  const sharedNamespace = rules.resolveSharedNamespace(processDirsEnv(), config);
   // The mirror copies from a vault, so there is none without one.
   const mirror =
     sharedNamespace === null || vault === null
       ? undefined
-      : mirrorSignal(sharedNamespace, vault, signalInput, writeOpts, config);
+      : rules.mirrorSignal(sharedNamespace, vault, signalInput, writeOpts, config);
 
   try {
     appendLogEvent(
@@ -254,7 +254,7 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
   let prefResult: { path: string; id: string } | null = null;
   if (flags["force-confirmed"]) {
     try {
-      prefResult = writePreference(
+      prefResult = rules.writePreference(
         vault,
         {
           slug,
@@ -283,7 +283,12 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
         // Ownership is resolved by the writer from the CLI's own config,
         // never echoed from `--agent`: the flag is caller-supplied, and a
         // caller must not be able to name whose memory this becomes.
-        { overwrite: false, configPath: config, platformDirsEnv: processDirsEnv() },
+        {
+          overwrite: false,
+          policy,
+          configPath: config,
+          platformDirsEnv: processDirsEnv(),
+        },
       );
     } catch (exc) {
       const message = `failed to force-confirm preference: ${(exc as Error).message ?? exc}`;
@@ -318,7 +323,7 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
 
   if (subjectWrite !== null) {
     try {
-      recordSubject(subjectWrite, subjectRead);
+      rules.recordSubject(subjectWrite, subjectRead);
     } catch (err) {
       process.stderr.write(
         `warning: record the rule's subject failed: ${(err as Error).message}\n`,
@@ -343,7 +348,7 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
       signal_path: named(sigResult.path, sigResult.id),
       signal_id: sigResult.id,
       about: subjectWrite?.subject.about ?? "unclassified",
-      ...mirrorReportFields(mirror),
+      ...rules.mirrorReportFields(mirror),
       ...(advisory !== null ? { advisory } : {}),
       // The machine stream carries the exit as a field, which is where a
       // forward pointer belongs on a payload the caller parses. The key

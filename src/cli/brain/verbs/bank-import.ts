@@ -5,7 +5,7 @@ import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 import { BankImportError, importBankBundle } from "../../../core/brain/portability/bundle.ts";
 import type { GraphImportMode } from "../../../core/brain/portability/graph.ts";
-import { brainVerbContext, fail, parse, resolveBrainAgent } from "../helpers.ts";
+import { brainVerbContext, fail, parse, resolveBrainAgent, openRulePolicy } from "../helpers.ts";
 
 const MODES: ReadonlyArray<GraphImportMode> = ["skip", "overwrite", "merge"];
 
@@ -77,6 +77,7 @@ export async function cmdBrainBankImport(argv: string[]): Promise<number> {
       vault,
       bundle,
       {
+        policy: await openRulePolicy(),
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(vault, config),
         mode: mode as GraphImportMode,

@@ -79,8 +79,12 @@ import {
   writeFrontmatterAtomic,
 } from "../vault.ts";
 import { requireObsidianTagValue, scopeTagValues, topicTagValue } from "../brain/tag-syntax.ts";
-import { REVIEW_LANE } from "../brain/policy/write-gate.ts";
-import { resolveWriteDisposition } from "./write-disposition.ts";
+import { REVIEW_LANE } from "../paths/index.ts";
+import {
+  requireRulePolicy,
+  resolveWriteDisposition,
+  type WriteDispositionPolicy,
+} from "./write-disposition.ts";
 import { compress, expand, CODEC_VERSION } from "./lifecycle/session-codec.ts";
 import {
   allocateAndCreate,
@@ -95,7 +99,7 @@ import {
   isKnownSchemaToken,
   validateSchemaToken,
   type BrainSchemaVocabulary,
-} from "../claims/schema-vocab.ts";
+} from "../paths/index.ts";
 import {
   BRAIN_SIGNAL_SIGN,
   BRAIN_SIGNAL_SOURCE_TYPE,
@@ -246,6 +250,8 @@ export interface WriteSignalInput {
 }
 
 export interface WriteSignalOptions {
+  /** The policy operations the module takes from its caller. */
+  readonly policy: WriteDispositionPolicy;
   /** Platform directories of the host, for the device-local allocation lock. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Maximum distinct names to try; defaults to the allocator's own cap. */
@@ -385,6 +391,7 @@ export function writeSignal(
   options: WriteSignalOptions,
 ): WriteSignalResult {
   requirePlatformDirsEnv(options?.platformDirsEnv, "writeSignal");
+  requireRulePolicy(options?.policy, "writeSignal");
   // Resolve the effective scope FIRST: an explicit non-empty per-call
   // scope wins; otherwise the configured `defaultScope` fallback applies;
   // otherwise the field is dropped so the signal stays scope-less and
@@ -503,6 +510,7 @@ function writeJudgedSignal(
       vault,
       REVIEW_LANE.signals,
       options.platformDirsEnv,
+      options.policy,
       options.subject ?? { agent: resolvedInput.agent, via: "config" },
       { target: `${BRAIN_INBOX_REL}/${prefix}-${sanitised.slug}.md`, warn: options.warn },
     );
@@ -656,6 +664,7 @@ function writeVaultlessSignal(
     null,
     REVIEW_LANE.signals,
     options.platformDirsEnv,
+    options.policy,
     options.subject ?? { agent: resolvedInput.agent, via: "config" },
     { target: `${BRAIN_INBOX_REL}/${prefix}-${sanitised.slug}.md`, warn: options.warn },
   );

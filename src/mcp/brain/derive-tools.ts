@@ -19,7 +19,7 @@ import { loadGuardrailsConfigSafe } from "../../core/brain/policy/config-exports
 import { ResponseShapeError } from "../../core/brain/response-shape.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
-import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
+import { type ServerContext, type ToolDefinition, openRulePolicy } from "../tool-contract.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { wrapToolErrors } from "./shared.ts";
 
@@ -69,6 +69,7 @@ async function toolBrainDeriveFact(
       ctx.vault,
       input,
       {
+        policy: await openRulePolicy(),
         now: new Date(),
         platformDirsEnv: processDirsEnv(),
         host: { memoryPageExists, writePreference },

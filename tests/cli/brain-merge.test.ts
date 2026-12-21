@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * failures.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -67,7 +68,11 @@ function makePref(slug: string, overrides: Record<string, unknown> = {}): void {
       pinned: false,
       ...overrides,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -156,7 +161,10 @@ describe("o2b brain merge — happy paths", () => {
     await bootstrap();
     makePref("keep");
     makePref("drop");
-    const digestPath = regenerateActive(vault, { configPath: defaultConfigPath() }).path;
+    const digestPath = regenerateActive(vault, {
+      policy: testRulePolicy,
+      configPath: defaultConfigPath(),
+    }).path;
     expect(readFileSync(digestPath, "utf8")).toContain("## Confirmed (2)");
     const r = await runCli(
       ["brain", "merge", "pref-keep", "pref-drop", "--vault", vault, "--force"],

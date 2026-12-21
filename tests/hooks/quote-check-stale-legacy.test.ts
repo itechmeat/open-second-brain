@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * stale file; it now reads `unavailable` (reported `note-unavailable`,
  * never an all-clear), while a user note outside `Brain/` still reads.
  */
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -61,7 +62,11 @@ test("a preference page is judged against the bullet the session received, never
       status: "unconfirmed",
       evidenced_by: [],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   mkdirSync(join(env.vault, "Brain", "preferences"), { recursive: true });
   writeFileSync(

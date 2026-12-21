@@ -3,6 +3,7 @@
  * machine whose brain is the store gets no false failure; a machine with
  * neither a legacy tree nor a store is still told so.
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { rmSync, writeFileSync } from "node:fs";
@@ -58,6 +59,7 @@ describe("doctor without a legacy tree", () => {
     const result = runDoctor(
       null,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -94,6 +96,7 @@ describe("doctor without a legacy tree", () => {
         runDoctor(
           null,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -116,6 +119,7 @@ describe("doctor without a legacy tree", () => {
     const result = runDoctor(
       null,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -138,6 +142,7 @@ describe("doctor without a legacy tree", () => {
         runDoctor(
           env.vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -158,6 +163,7 @@ describe("doctor without a legacy tree", () => {
     const result = runDoctor(
       env.vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -185,6 +191,7 @@ describe("doctor without a legacy tree", () => {
         runDoctor(
           env.vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -214,6 +221,7 @@ describe("doctor without a legacy tree", () => {
         runDoctor(
           env.vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -245,6 +253,7 @@ describe("doctor without a legacy tree", () => {
           runDoctor(
             null,
             {
+              policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,
@@ -268,6 +277,7 @@ describe("doctor without a legacy tree", () => {
         runDoctor(
           env.vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -294,6 +304,7 @@ describe("doctor without a legacy tree", () => {
     const result = runDoctor(
       env.vault,
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -326,6 +337,7 @@ describe("doctor without a legacy tree", () => {
         runDoctor(
           env.vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -342,6 +354,7 @@ describe("doctor without a legacy tree", () => {
         runDoctor(
           env.vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
@@ -363,6 +376,7 @@ describe("doctor without a legacy tree", () => {
         runDoctor(
           env.vault,
           {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,

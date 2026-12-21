@@ -12,6 +12,7 @@
  * (`doctor/store-side-pass.ts`) and reports no preference finding to
  * repair.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
@@ -66,13 +67,18 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
       status: "unconfirmed",
       evidenced_by: ["[[sig-never-existed]]"],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   const legacyPage = join(vault, "Brain", "preferences", "pref-gamma.md");
   expect(existsSync(legacyPage)).toBe(false);
   expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual(["[[sig-never-existed]]"]);
 
   const preview = applyRepair(vault, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
     protectToOwner: restrictToOwner,
@@ -89,6 +95,7 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
   expect(planned[0]!.diff).toContain("+ _evidenced_by: []");
 
   const out = applyRepair(vault, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
     protectToOwner: restrictToOwner,
@@ -101,6 +108,7 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
   expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual([]);
   expect(existsSync(legacyPage)).toBe(false);
   const again = applyRepair(vault, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
     protectToOwner: restrictToOwner,
@@ -131,12 +139,21 @@ test("a held private preference stays private when its evidence is pruned", () =
   writePreference(
     vault,
     { ...base, principle: "rule <private>home address</private>" },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   writePreference(
     vault,
     { ...base, principle: "rule" },
-    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      overwrite: true,
+      configPath: defaultConfigPath(),
+    },
   );
   const ofDelta = () =>
     bench!.records().filter((r) => JSON.stringify(r.body).includes('"pref-delta"'));
@@ -145,6 +162,7 @@ test("a held private preference stays private when its evidence is pruned", () =
 
   const before = ofDelta().length;
   const out = applyRepair(vault, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
     protectToOwner: restrictToOwner,
@@ -177,7 +195,11 @@ test("the prune writes nothing while the fold it reads may miss a record", () =>
       status: "unconfirmed",
       evidenced_by: ["[[sig-never-existed]]"],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 
   // A peer's events shard, read once, then gone: whatever it held is
@@ -193,6 +215,7 @@ test("the prune writes nothing while the fold it reads may miss a record", () =>
   rmSync(peerShard);
 
   const out = applyRepair(vault, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
     protectToOwner: restrictToOwner,
@@ -225,11 +248,16 @@ test("a pruned evidence link leaves the stored prose of the preference too", () 
   writePreference(
     vault,
     { ...PROSE_RULE, evidenced_by: ["[[sig-never-existed]]"] },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   expect(storeMemoryPageAt(vault, PROSE_PAGE)?.body).toContain("[[sig-never-existed]]");
 
   const out = applyRepair(vault, {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
     protectToOwner: restrictToOwner,
@@ -254,7 +282,11 @@ test("a rewrite that changes the evidence list re-renders the Origin of the stor
   writePreference(
     vault,
     { ...PROSE_RULE, evidenced_by: ["[[sig-first]]"] },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   // A later rewrite without guidance (a dream refresh, a merge) carries a
   // longer evidence list: the prose keeps its guidance, and its Origin
@@ -263,7 +295,12 @@ test("a rewrite that changes the evidence list re-renders the Origin of the stor
   writePreference(
     vault,
     { ...withoutGuidance, evidenced_by: ["[[sig-first]]", "[[sig-second]]"] },
-    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      overwrite: true,
+      configPath: defaultConfigPath(),
+    },
   );
   const body = storeMemoryPageAt(vault, PROSE_PAGE)?.body ?? "";
   expect(body).toContain("- [[sig-first]]");
@@ -273,7 +310,12 @@ test("a rewrite that changes the evidence list re-renders the Origin of the stor
   writePreference(
     vault,
     { ...withoutGuidance, evidenced_by: [] },
-    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      overwrite: true,
+      configPath: defaultConfigPath(),
+    },
   );
   const emptied = storeMemoryPageAt(vault, PROSE_PAGE)?.body ?? "";
   expect(emptied).not.toContain("## Origin");
@@ -295,12 +337,17 @@ test("the pruned evidence list stays the agent's, so a later dream refresh super
   writePreference(
     vault,
     { ...rule, evidenced_by: ["[[sig-never-existed]]"] },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   // A person runs the repair: the CLI is the human channel.
   setOriginChannel(ORIGIN_CHANNEL.cli);
   try {
     applyRepair(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
       protectToOwner: restrictToOwner,
@@ -325,6 +372,7 @@ test("the pruned evidence list stays the agent's, so a later dream refresh super
     vault,
     { ...rule, evidenced_by: ["[[sig-later]]"] },
     {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       overwrite: true,
       authority: "agent",
@@ -356,13 +404,22 @@ test("a heading inside a fenced example of the guidance is not the Origin sectio
   writePreference(
     vault,
     { ...PROSE_RULE, howToApply: guidance, evidenced_by: ["[[sig-first]]"] },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   const { howToApply: _guidance, ...withoutGuidance } = PROSE_RULE;
   writePreference(
     vault,
     { ...withoutGuidance, evidenced_by: ["[[sig-first]]", "[[sig-second]]"] },
-    { platformDirsEnv: processDirsEnv(), overwrite: true, configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      overwrite: true,
+      configPath: defaultConfigPath(),
+    },
   );
   const body = storeMemoryPageAt(vault, PROSE_PAGE)?.body ?? "";
   expect(body).toContain("- [[sig-second]]");
@@ -396,7 +453,11 @@ test("a retired rule whose prose an earlier release stored with its list shows t
   writePreference(
     vault,
     { ...PROSE_RULE, slug: "eta", evidenced_by: ["[[sig-never-existed]]"] },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   retireRule(vault, "eta");
   // The previous release stored the prose with the Origin list in it.
@@ -426,6 +487,7 @@ test("a retired rule whose prose an earlier release stored with its list shows t
   setOriginChannel(ORIGIN_CHANNEL.cli);
   try {
     const out = applyRepair(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
       protectToOwner: restrictToOwner,
@@ -456,7 +518,11 @@ test("a rule retired by this release shows its evidence list beside its prose an
       slug: "theta",
       evidenced_by: ["[[sig-a]]", "[[sig-b]]"],
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   retireRule(vault, "theta");
   const body = storeMemoryPageAt(vault, "Brain/retired/ret-theta.md")?.body ?? "";
@@ -473,7 +539,11 @@ test("a retired rule keeps its list, prose and Retired section through a rollbac
   writePreference(
     vault,
     { ...PROSE_RULE, slug: "iota", evidenced_by: ["[[sig-a]]"] },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   retireRule(vault, "iota");
   const before = storeMemoryPageAt(vault, "Brain/retired/ret-iota.md")?.body ?? "";

@@ -24,6 +24,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * identical cases below pin the same property from this side.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -776,6 +777,7 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
         prompt: "hi",
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -805,6 +807,7 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
           prompt: "hi",
         },
         {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           configPath: unreadableConfig,
@@ -832,6 +835,7 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
         prompt: "hi",
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -858,6 +862,7 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
         prompt: "hi",
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -870,6 +875,7 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "c-2", cwd: WORKTREE_A, prompt: "again" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -897,6 +903,7 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
         prompt: "hi",
       },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -909,6 +916,7 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "c-2", cwd: WORKTREE_A, prompt: "again" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
@@ -928,6 +936,7 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "c-1", cwd: WORKTREE_A, prompt: "hi" },
       {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),

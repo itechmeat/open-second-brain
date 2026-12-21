@@ -1,0 +1,24 @@
+# Module `core/rules`
+
+The domain module of Open Second Brain that owns the rule lifecycle: signals, preferences and their evidence, retirement, merge, supersession, expiry, rule subjects, holds and strikes, standing and scoped rules, the preference audit trail and the vault edit history. It is used through its door, `src/core/rules/index.ts`; the promises below are tested through that door in `tests/contract/rules-promises.test.ts` and the two-vault case in `tests/contract/rules-two-vaults.test.ts`. The lifecycle protocol is model-checked in `verification/rule-lifecycle/` and replayed through the door in `tests/verification/rule-lifecycle/`.
+
+## State
+
+The module writes the preference, preference-evidence and preference-remove records, signal states and removals, rule subjects, rule strikes and the setting `rules.strike_limit` that a vault holds. It owns the signals and their states, the preference records and their evidence, rule subjects, holds and strikes, the standing and scoped rules, the per-preference audit trail and the edit history of a vault; the folds of storage read them. Every door function that touches a vault, a store or an identity receives it as a parameter or a context field; no module-level value depends on a vault.
+
+## Promises
+
+1. Retiring keeps the rule and keeps it retired: no retirement, merge, supersede, tombstone or expiry removes its words or evidence; only a forget or a create over the retired rule does, and a retired rule becomes non-retired only through a later write of the owner, a write issued by a device that had not folded an agent or model retirement, or a create of its slug.
+2. The owner's decision stands: on every device that folds the owner's record of a rule's status, subject or words, no write at agent or model authority to the same incarnation changes that field, in any delivery order.
+3. A merge counts each evidence record of the dropped rule once on the device that writes it, interrupted and retried there, and never retires a pinned rule into an unpinned one.
+4. A chain walk names a live tip only when it is one: a dangling successor reports `resolvedAll` false, and a cycle or exhausted depth reports `cycle` true.
+5. A state record carries no words, never makes a rule exist or brings back one a removal ended on any device, and loses to the record it comes from wherever both are read.
+6. The strike gate refuses an agent's rule about the person whose words the owner did not write exactly at the documented strike window and limit, never refuses the owner's writes, classifications or an equal classification, and counts the authenticated strike identity.
+7. Vaults do not affect each other: signals, rules, evidence, subjects, strikes and standing rules of one vault stay invisible to and unchanged by operations on another.
+
+## Known limits
+
+- Two devices that merge the same pair before either folds the other's merge each copy the evidence under new record identities, so the kept rule counts each record twice; witness `mergeOnce-limitA`.
+- Evidence a device appends to the dropped rule before it folds the merge stays on the retired dropped rule and is not counted on the kept rule; witness `mergeOnce-limitB`.
+- A merge issued by a device that had not folded an automatic retirement brings the rule back at a later clock; witness `retiredStays-limitC`.
+- A merge at agent authority whose retirement loses to a status the owner set still copies the evidence, so it counts on both rules and reports the dropped rule retired while it stays live; witness `mergeOnce-limitD`.

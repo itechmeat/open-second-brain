@@ -1,3 +1,4 @@
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { test, expect, beforeEach, afterEach } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -71,6 +72,7 @@ test("currentTruth excludes tombstoned claims but keeps live tips", () => {
   writeFact("live");
   const doomed = writeFact("doomed");
   tombstone({
+    policy: testRulePolicy,
     host: LIFECYCLE_HOST,
     vault,
     path: doomed,
@@ -89,6 +91,7 @@ test("currentTruth excludes tombstoned claims but keeps live tips", () => {
 test("history (allClaims) includes tombstoned claims for audit", () => {
   const doomed = writeFact("doomed");
   tombstone({
+    policy: testRulePolicy,
     host: LIFECYCLE_HOST,
     vault,
     path: doomed,

@@ -15,6 +15,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * the pass, for a stored preference and for stored signals alike.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -53,7 +54,11 @@ function storedPreference(scope: string, scopeTag: string): string {
       evidenced_by: [],
       scope: "alpha",
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   writeFileSync(
     path,
@@ -120,7 +125,7 @@ test("stored signals with a legacy scope promote into a preference", () => {
         slug,
         scope: "frontend",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
     writeFileSync(
       path,

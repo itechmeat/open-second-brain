@@ -49,6 +49,16 @@ import { normalizeAgentArgument } from "../core/agent-identity.ts";
 import { loadIntegrityConfigSafe } from "../core/brain/policy/config-exports.ts";
 import { normalizeAgentScope } from "../core/graph/agent-scope.ts";
 import { GATE_MODE } from "../core/integrity/index.ts";
+import type { RulePolicyPort } from "../core/brain/policy/index.ts";
+
+/**
+ * The one operation the owner-scope delivery helpers read from the
+ * declared policy module. This module already reads the integrity config
+ * through the policy configuration leaf, so it hands that same operation to
+ * the delivery callers without adding an inner-policy import elsewhere.
+ */
+export const OWNER_SCOPE_DELIVERY_POLICY: Pick<RulePolicyPort, "loadIntegrityConfigSafe"> =
+  Object.freeze({ loadIntegrityConfigSafe });
 
 /** The operator key that makes the resolved identity authoritative. */
 export const OWNER_SCOPE_GATE_KEY = "integrity.owner_scope_delivery";

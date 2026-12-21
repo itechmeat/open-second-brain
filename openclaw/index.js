@@ -1361,7 +1361,6 @@ var TOKEN_STOPWORDS;
 var init_similarity = __esm(() => {
   TOKEN_STOPWORDS = new Set;
 });
-
 // src/core/text/index.ts
 var init_text = __esm(() => {
   init_citation_markers();
@@ -1537,6 +1536,100 @@ var init_stance = __esm(() => {
 // src/core/paths/signal-sign.ts
 var init_signal_sign = () => {};
 
+// src/core/paths/policy-vocabulary.ts
+var RECOVERABILITY_STATE, RECOVERABILITY_STATES, RECOVERY_COVERAGE, RECOVERY_COVERAGES, RECOVERABILITY_BLOCKER, RECOVERABILITY_BLOCKERS, NOTHING_AT_RISK, DEFAULT_DESTRUCTIVE_BLAST_RADIUS, BRAIN_GUARDRAIL_DEFAULTS, BRAIN_SESSIONS_DEFAULTS, LESSONS_PROMOTION_SCOPES_ORIGIN, REVIEW_LANE, REVIEW_LANES;
+var init_policy_vocabulary = __esm(() => {
+  RECOVERABILITY_STATE = Object.freeze({
+    covered: "covered",
+    partial: "partial",
+    unproven: "unproven",
+    nothingAtRisk: "nothing_at_risk"
+  });
+  RECOVERABILITY_STATES = Object.freeze([
+    RECOVERABILITY_STATE.covered,
+    RECOVERABILITY_STATE.partial,
+    RECOVERABILITY_STATE.unproven,
+    RECOVERABILITY_STATE.nothingAtRisk
+  ]);
+  RECOVERY_COVERAGE = Object.freeze({
+    brainTopLevel: "brain_top_level",
+    derivedStore: "derived_store"
+  });
+  RECOVERY_COVERAGES = Object.freeze([
+    RECOVERY_COVERAGE.brainTopLevel,
+    RECOVERY_COVERAGE.derivedStore
+  ]);
+  RECOVERABILITY_BLOCKER = Object.freeze({
+    noRecoveryPoint: "no_recovery_point",
+    outsideBrainRoot: "outside_brain_root",
+    snapshotExcludedEntry: "snapshot_excluded_entry",
+    derivedStoreNotArchived: "derived_store_not_archived",
+    brainRecordsInStore: "brain_records_in_store"
+  });
+  RECOVERABILITY_BLOCKERS = Object.freeze([
+    RECOVERABILITY_BLOCKER.noRecoveryPoint,
+    RECOVERABILITY_BLOCKER.outsideBrainRoot,
+    RECOVERABILITY_BLOCKER.snapshotExcludedEntry,
+    RECOVERABILITY_BLOCKER.derivedStoreNotArchived,
+    RECOVERABILITY_BLOCKER.brainRecordsInStore
+  ]);
+  NOTHING_AT_RISK = Object.freeze({
+    state: RECOVERABILITY_STATE.nothingAtRisk,
+    coverage: Object.freeze([]),
+    blockers: Object.freeze([])
+  });
+  DEFAULT_DESTRUCTIVE_BLAST_RADIUS = Object.freeze({
+    brainTopLevel: true
+  });
+  BRAIN_GUARDRAIL_DEFAULTS = Object.freeze({
+    promotion_min_signals: 1,
+    promotion_min_distinct_agents: 1,
+    promotion_min_age_days: 0,
+    instruction_file_max_lines: 200,
+    untrusted_source_delimiting: false,
+    derived_fact_synthesis: false,
+    provenance_trust_ordering: false,
+    owner_scoped_facts: false,
+    marker_writeback: false,
+    ambient_writeback: true,
+    ambient_ttl_days: 0
+  });
+  BRAIN_SESSIONS_DEFAULTS = Object.freeze({
+    ignore_patterns: Object.freeze([]),
+    stateless_patterns: Object.freeze([]),
+    ignore_message_patterns: Object.freeze([])
+  });
+  LESSONS_PROMOTION_SCOPES_ORIGIN = Object.freeze({
+    env: "env",
+    config: "config",
+    absent: "absent"
+  });
+  REVIEW_LANE = Object.freeze({
+    signals: "signals",
+    notes: "notes",
+    ingest: "ingest"
+  });
+  REVIEW_LANES = Object.freeze([
+    REVIEW_LANE.signals,
+    REVIEW_LANE.notes,
+    REVIEW_LANE.ingest
+  ]);
+});
+
+// src/core/paths/vault-map-document.ts
+var VAULT_MAP_REL;
+var init_vault_map_document = __esm(() => {
+  init_config_file();
+  init_fs();
+  VAULT_MAP_REL = `${BRAIN_ROOT_REL}/_vault-map.yaml`;
+});
+
+// src/core/paths/policy-errors.ts
+var init_policy_errors = () => {};
+
+// src/core/paths/permission-resolve.ts
+var init_permission_resolve = () => {};
+
 // src/core/paths/index.ts
 var init_paths = __esm(() => {
   init_agent_scope();
@@ -1570,6 +1663,10 @@ var init_paths = __esm(() => {
   init_stance();
   init_log_event_kinds();
   init_signal_sign();
+  init_policy_vocabulary();
+  init_vault_map_document();
+  init_policy_errors();
+  init_permission_resolve();
 });
 
 // src/core/runtime/platform-dirs.ts
@@ -3669,7 +3766,9 @@ var init_pointer = __esm(() => {
   init_paths();
 });
 // src/core/brain/policy/errors.ts
-var init_errors = () => {};
+var init_errors = __esm(() => {
+  init_paths();
+});
 
 // src/core/brain/path-constants.ts
 import { posix as posix5 } from "node:path";

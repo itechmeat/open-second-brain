@@ -91,10 +91,11 @@ export function resolveNoteRoots(
   vault: string,
   configPath: string,
   platformDirsEnv: PlatformDirsEnv,
+  policy: import("../../rules/gates/role-tokens.ts").VaultMapPolicy,
   explicitPaths?: ReadonlyArray<string>,
 ): string[] {
   const explicit = (explicitPaths ?? []).filter((p) => p.trim().length > 0);
-  const vaultMap = loadVaultMap(vault, platformDirsEnv, configPath);
+  const vaultMap = loadVaultMap(vault, platformDirsEnv, configPath, policy);
   const base =
     explicit.length > 0 ? explicit : [...loadNotesConfigSafe(vault, configPath).read_paths];
   return base
@@ -213,8 +214,9 @@ export const TENSION_NOTE_WALK: TensionNoteWalk = Object.freeze({
     vault: string,
     configPath: string,
     platformDirsEnv: PlatformDirsEnv,
+    policy: import("../../rules/gates/role-tokens.ts").VaultMapPolicy,
     paths?: ReadonlyArray<string>,
-  ) => resolveNoteRoots(vault, configPath, platformDirsEnv, paths),
+  ) => resolveNoteRoots(vault, configPath, platformDirsEnv, policy, paths),
   files: (
     vault: string,
     configPath: string,

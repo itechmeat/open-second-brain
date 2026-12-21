@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * No forced merge ever happens.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -57,7 +58,7 @@ function sig(opts: {
       slug: opts.slug,
       ...(opts.scope ? { scope: opts.scope } : {}),
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 }
 

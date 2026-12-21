@@ -13,6 +13,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * serializer.
  */
 
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -141,7 +142,11 @@ beforeEach(() => {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   writePreference(
     vault,
@@ -162,7 +167,11 @@ beforeEach(() => {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   stamp("Brain/preferences/pref-agented.md", "origin_channel: mcp-tool\n");
 
@@ -179,7 +188,7 @@ beforeEach(() => {
       slug: "agented-signal",
       raw: RAW_BODY,
     },
-    { platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
   );
 
   // One more unstamped preference whose body mentions the agented id
@@ -202,7 +211,11 @@ beforeEach(() => {
       confidence: BRAIN_CONFIDENCE.high,
       confidence_value: 0.8,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
   // The scanner walks page BODIES (frontmatter stripped), so the
   // mention rides the body, not the frontmatter principle.
@@ -308,7 +321,11 @@ describe("brain_query preference payload at remote reach", () => {
         confidence: BRAIN_CONFIDENCE.low,
         confidence_value: null,
       },
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     stamp("Brain/preferences/pref-reserved.md", `visibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]\n`);
     const withheld = await callError("brain_query", TRANSPORT_REACH.remote, {

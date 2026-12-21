@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     status H2 sections, bullet shape, empty-section omission.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -86,6 +87,7 @@ describe("exportPreferencesJson", () => {
 
   test("mixed-status preferences are all included, retired/signal are excluded", () => {
     writePreference(vault, basePref("alpha", { status: BRAIN_PREFERENCE_STATUS.confirmed }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -95,7 +97,11 @@ describe("exportPreferencesJson", () => {
         status: BRAIN_PREFERENCE_STATUS.unconfirmed,
         confirmed_at: null,
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(
       vault,
@@ -104,10 +110,15 @@ describe("exportPreferencesJson", () => {
         applied_count: 2,
         violated_count: 3,
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     // A retired pref + a stray signal must not leak into the export.
     writePreference(vault, basePref("dead"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -128,6 +139,7 @@ describe("exportPreferencesJson", () => {
 
   test("row carries the canonical field set", () => {
     writePreference(vault, basePref("alpha", { scope: "writing", pinned: true }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -154,6 +166,7 @@ describe("exportPreferencesJson", () => {
 
   test("pref without scope → scope: null in the row", () => {
     writePreference(vault, basePref("no-scope"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -163,6 +176,7 @@ describe("exportPreferencesJson", () => {
 
   test("row.body carries the markdown sections after the frontmatter", () => {
     writePreference(vault, basePref("with-body"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -179,14 +193,17 @@ describe("exportPreferencesJson", () => {
 
   test("output ordering is stable by id", () => {
     writePreference(vault, basePref("zeta"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     writePreference(vault, basePref("alpha"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     writePreference(vault, basePref("mu"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -208,6 +225,7 @@ describe("exportPreferencesLlmsTxt", () => {
 
   test("mixed statuses render in fixed Confirmed → Unconfirmed → Quarantine order", () => {
     writePreference(vault, basePref("alpha", { status: BRAIN_PREFERENCE_STATUS.confirmed }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -217,9 +235,14 @@ describe("exportPreferencesLlmsTxt", () => {
         status: BRAIN_PREFERENCE_STATUS.unconfirmed,
         confirmed_at: null,
       }),
-      { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
     );
     writePreference(vault, basePref("gamma", { status: BRAIN_PREFERENCE_STATUS.quarantine }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -234,6 +257,7 @@ describe("exportPreferencesLlmsTxt", () => {
 
   test("only-confirmed vault → only the Confirmed section", () => {
     writePreference(vault, basePref("solo"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -245,10 +269,12 @@ describe("exportPreferencesLlmsTxt", () => {
 
   test("bullet shape matches `- <id> (topic: X[, scope: Y]): <principle>`", () => {
     writePreference(vault, basePref("scoped", { scope: "writing" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     writePreference(vault, basePref("unscoped"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -276,6 +302,7 @@ describe("collector privacy denial reporting", () => {
     // complete because the import-side topic maps must keep seeing every
     // rule, marker or not.
     writePreference(vault, basePref("open"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -284,6 +311,7 @@ describe("collector privacy denial reporting", () => {
       for (const value of PRIVACY_DENY_MARKER_VALUES) {
         const slug = `marked-${key}-${value}`;
         writePreference(vault, basePref(slug), {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           configPath: defaultConfigPath(),
         });
@@ -313,10 +341,12 @@ describe("collector privacy denial reporting", () => {
 
   test("visibility: private denies the row", () => {
     writePreference(vault, basePref("reserved", { visibility: [REMOTE_DENY_VISIBILITY_TOKEN] }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     writePreference(vault, basePref("open"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -331,6 +361,7 @@ describe("collector privacy denial reporting", () => {
 
   test("a vault without reservations denies nothing", () => {
     writePreference(vault, basePref("plain"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -342,6 +373,7 @@ describe("collector privacy denial reporting", () => {
 
   test("parse refusals behave exactly as before denial reporting", () => {
     writePreference(vault, basePref("good"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -362,10 +394,12 @@ describe("shared-lane omission reporting", () => {
 
   test("a reserved preference leaves the json envelope and is named in omitted", () => {
     writePreference(vault, basePref("open"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     writePreference(vault, basePref("reserved"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -383,6 +417,7 @@ describe("shared-lane omission reporting", () => {
 
   test("omitted is absent when nothing is denied", () => {
     writePreference(vault, basePref("plain"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -393,10 +428,12 @@ describe("shared-lane omission reporting", () => {
 
   test("the llms-txt detailed variant leaves the reserved row out of the text and names it", () => {
     writePreference(vault, basePref("open", { scope: "writing" }), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
     writePreference(vault, basePref("reserved"), {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });

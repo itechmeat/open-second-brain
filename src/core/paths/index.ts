@@ -243,3 +243,74 @@ export { BRAIN_LOG_EVENT_KIND } from "./log-event-kinds.ts";
 export { BRAIN_SIGNAL_SIGN } from "./signal-sign.ts";
 export type { BrainSignalSign } from "./signal-sign.ts";
 export type { ResolvedBrainHealthConfig } from "./health-defaults.ts";
+export {
+  STANDING_RULES_MAX_CHARS_DEFAULT,
+  STANDING_RULES_MAX_CHARS_MIN,
+  STANDING_RULES_MAX_CHARS_MAX,
+  SCOPED_RULES_MAX_CHARS_DEFAULT,
+  SCOPED_RULES_MAX_CHARS_MIN,
+  SCOPED_RULES_MAX_CHARS_MAX,
+  RECOVERABILITY_STATE,
+  RECOVERABILITY_STATES,
+  isRecoverabilityState,
+  RECOVERY_COVERAGE,
+  RECOVERY_COVERAGES,
+  isRecoveryCoverage,
+  RECOVERABILITY_BLOCKER,
+  RECOVERABILITY_BLOCKERS,
+  isRecoverabilityBlocker,
+  classifyRecoverability,
+  DEFAULT_DESTRUCTIVE_BLAST_RADIUS,
+  BRAIN_GUARDRAIL_DEFAULTS,
+  MOST_APPLIED_WINDOW_DAYS_DEFAULT,
+  MOST_APPLIED_LIMIT_DEFAULT,
+  BRAIN_SESSIONS_DEFAULTS,
+  resolveSessions,
+  LESSONS_PROMOTION_SCOPES_CONFIG_KEY,
+  LESSONS_PROMOTION_SCOPES_ORIGIN,
+  LESSONS_HALF_LIFE_DAYS_DEFAULT,
+  LESSONS_HALF_LIFE_DAYS_MIN,
+  LESSONS_HALF_LIFE_DAYS_MAX,
+  LESSONS_CORROBORATION_MIN_DEFAULT,
+  LESSONS_CORROBORATION_MIN_MIN,
+  LESSONS_CORROBORATION_MIN_MAX,
+  LESSONS_LIMIT_DEFAULT,
+  LESSONS_LIMIT_MIN,
+  LESSONS_LIMIT_MAX,
+  WRITE_APPROVAL_ENABLED_CONFIG_KEY,
+  WRITE_APPROVAL_ENABLED_ENV_KEY,
+  WRITE_APPROVAL_NOTES_CONFIG_KEY,
+  WRITE_APPROVAL_NOTES_ENV_KEY,
+  WRITE_APPROVAL_INGEST_CONFIG_KEY,
+  WRITE_APPROVAL_INGEST_ENV_KEY,
+  REVIEW_LANE,
+  REVIEW_LANES,
+  isReviewLane,
+} from "./policy-vocabulary.ts";
+export {
+  VAULT_MAP_SETTING,
+  VAULT_MAP_REL,
+  parseVaultMapText,
+  invalidVaultMapValue,
+} from "./vault-map-document.ts";
+export { BrainConfigError, BrainSettingsUnreadableError } from "./policy-errors.ts";
+export type { BrainConfigLoadWarning } from "./policy-errors.ts";
+export type {
+  DestructiveBlastRadius,
+  RecoverabilityBlocker,
+  RecoverabilityFacts,
+  RecoverabilityState,
+  RecoverabilityVerdict,
+  RecoveryCoverage,
+  LessonsPromotionScopesOrigin,
+  ReviewLane,
+} from "./policy-vocabulary.ts";
+export { canonicalPermissionTarget, resolvePermission } from "./permission-resolve.ts";
+export type {
+  PermissionAction,
+  PermissionDecision,
+  PermissionEntry,
+  PermissionSubject,
+  PermissionVerdict,
+  PermissionsDocument,
+} from "./permission-resolve.ts";

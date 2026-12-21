@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * parsed the preference file (every approval read as stale), and the
  * doctor's budget watermark looked for `Brain/active.md` (never ran).
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -45,7 +46,11 @@ function seed(e: StoreEnv): void {
       evidenced_by: ["[[sig-x]]"],
       confidence_value: 0.9,
     },
-    { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
   );
 }
 
@@ -56,10 +61,7 @@ test("promotion reads the store's preferences and judges approvals against them"
 
   const inputs = gatherLessonsPromotionInputs(
     env.vault,
-    {
-      configPath: env.configPath,
-      env: process.env,
-    },
+    { policy: testRulePolicy, configPath: env.configPath, env: process.env },
     defaultConfigPath(),
   );
   expect(inputs.preferences.map((p) => p.id)).toEqual(["pref-otters-first"]);

@@ -65,6 +65,7 @@ import { computeDedupHash, type DedupIndexEntry } from "../brain/dedup-hash.ts";
 import { buildDedupIndex } from "../audit/dedup-telemetry.ts";
 import { classifyDurability, resolveDurabilityDenylist } from "./gates/durability.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
+import type { RulePolicyPort } from "../brain/policy/index.ts";
 import { buildNeedsLlmStep, type NeedsLlmStep } from "../brain/llm-step.ts";
 import { brainDirsForWrite } from "../brain/paths.ts";
 import { resolveWriteApprovalEnabled } from "../brain/pending.ts";
@@ -89,8 +90,9 @@ import {
   readMiningSurvey,
 } from "./session-mining-surveys.ts";
 import { writeSignal } from "./signal.ts";
-import { isoDate, isoSecond } from "../brain/time.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE, type BrainSignalSign } from "../brain/types.ts";
+import { isoDateAt } from "../paths/index.ts";
+import { isoSecondAt } from "../paths/index.ts";
 
 /** Vault-relative directory an accepted auto-extracted signal lands in. */
 export const AUTO_EXTRACT_TARGET_DIR_REL = "Brain/inbox";
@@ -317,6 +319,8 @@ export interface CommitExtractedSignalsResult {
 }
 
 export interface PlanExtractSignalsOptions {
+  /** The policy operations the module takes from its caller. */
+  readonly policy: RulePolicyPort;
   readonly now: Date;
   /** Platform directories of the host, for the capture boundary's config read. */
   readonly platformDirsEnv: PlatformDirsEnv;
@@ -330,6 +334,8 @@ export interface PlanExtractSignalsOptions {
 }
 
 export interface CommitExtractedSignalsOptions {
+  /** The policy operations the module takes from its caller. */
+  readonly policy: RulePolicyPort;
   readonly agent: string;
   readonly now: Date;
   /** Platform directories of the host, for the capture boundary's config read. */
@@ -562,7 +568,7 @@ export function planExtractSignals(
   }
   const boundary = buildCaptureBoundary(
     vault,
-    { platformDirsEnv: opts.platformDirsEnv },
+    { platformDirsEnv: opts.platformDirsEnv, policy: opts.policy },
     configPath,
   );
   const boundaryDecision = boundary.sessionDecision(trimmed);
@@ -740,7 +746,7 @@ export function commitExtractedSignals(
   }
   const boundary = buildCaptureBoundary(
     vault,
-    { platformDirsEnv: opts.platformDirsEnv },
+    { platformDirsEnv: opts.platformDirsEnv, policy: opts.policy },
     configPath,
   );
   const boundaryDecision = boundary.sessionDecision(trimmed);
@@ -805,8 +811,8 @@ export function commitExtractedSignals(
           signal: item.signal,
           agent: opts.agent,
           principle: item.principle,
-          created_at: isoSecond(opts.now),
-          date: isoDate(opts.now),
+          created_at: isoSecondAt({ nowMs: opts.now.getTime() }),
+          date: isoDateAt({ nowMs: opts.now.getTime() }),
           slug: item.topic,
           ...(scope ? { scope } : {}),
           source: [`[[${trimmed}]]`],
@@ -821,6 +827,7 @@ export function commitExtractedSignals(
         {
           ...(targetDir !== undefined ? { targetDir } : {}),
           platformDirsEnv: opts.platformDirsEnv,
+          policy: opts.policy,
           warn: opts.warn,
         },
       );

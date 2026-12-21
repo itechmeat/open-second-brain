@@ -23,6 +23,7 @@
  * dream pass has other sources); a hallucinated fact pollutes memory.
  */
 
+import type { RulePolicyPort } from "../brain/policy/index.ts";
 import { createHash } from "node:crypto";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 
@@ -233,12 +234,15 @@ export interface FactRouteHost {
     options: {
       readonly targetDir?: string;
       readonly platformDirsEnv: PlatformDirsEnv;
+      readonly policy: RulePolicyPort;
       readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
     },
   ) => { readonly id: string; readonly path: string };
 }
 
 export interface RouteFactsInput {
+  /** The policy operations the signal writer reads from its caller. */
+  readonly policy: RulePolicyPort;
   readonly facts: ReadonlyArray<ExtractedFact>;
   /** The durability gate and the signal writer (required; see {@link FactRouteHost}). */
   readonly host: FactRouteHost;
@@ -682,6 +686,7 @@ export function routeExtractedFacts(
         {
           ...(targetDir !== undefined ? { targetDir } : {}),
           platformDirsEnv: input.platformDirsEnv,
+          policy: input.policy,
           warn: input.warn,
         },
       );

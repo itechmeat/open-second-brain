@@ -22,6 +22,8 @@ import type { BrainConfidence, TrustVerdict } from "../brain/types.ts";
 export type DigestFormat = "markdown" | "json";
 
 export interface RenderDigestOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
   /** Inclusive lower bound. Defaults to `until - 24h`. */
   readonly since?: Date;
   /** Exclusive upper bound. Defaults to `new Date()`. */

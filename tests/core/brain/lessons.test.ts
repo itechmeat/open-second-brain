@@ -13,6 +13,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *     (recency-wins) and purely-negative nodes `avoid`.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -257,7 +258,10 @@ describe("regenerateLessons", () => {
       },
       SNAPSHOT_GATE,
     );
-    const result = regenerateLessons(vault, defaultConfigPath(), { now: NOW });
+    const result = regenerateLessons(vault, defaultConfigPath(), {
+      policy: testRulePolicy,
+      now: NOW,
+    });
     expect(result.changed).toBe(true);
     expect(result.counts.avoid).toBe(1);
     expect(result.counts.total).toBe(1);
@@ -279,14 +283,23 @@ describe("regenerateLessons", () => {
       },
       SNAPSHOT_GATE,
     );
-    const first = regenerateLessons(vault, defaultConfigPath(), { now: NOW });
+    const first = regenerateLessons(vault, defaultConfigPath(), {
+      policy: testRulePolicy,
+      now: NOW,
+    });
     expect(first.changed).toBe(true);
-    const second = regenerateLessons(vault, defaultConfigPath(), { now: NOW });
+    const second = regenerateLessons(vault, defaultConfigPath(), {
+      policy: testRulePolicy,
+      now: NOW,
+    });
     expect(second.changed).toBe(false);
   });
 
   test("empty corpus renders a placeholder body", () => {
-    const result = regenerateLessons(vault, defaultConfigPath(), { now: NOW });
+    const result = regenerateLessons(vault, defaultConfigPath(), {
+      policy: testRulePolicy,
+      now: NOW,
+    });
     expect(result.counts.total).toBe(0);
     const body = require("node:fs").readFileSync(result.path, "utf8") as string;
     expect(body).toContain("No lessons yet");

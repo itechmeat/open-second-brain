@@ -17,7 +17,10 @@ import {
   collectMaintenanceActions,
   type MaintenanceCollectError,
 } from "../upkeep/maintenance/collect.ts";
-import { loadActiveMostAppliedSafe } from "../brain/policy/config-exports.ts";
+import {
+  loadActiveMostAppliedSafe,
+  loadIntegrityConfigSafe,
+} from "../brain/policy/config-exports.ts";
 import { normaliseWikilinkTarget } from "../brain/wikilink.ts";
 import { parseRetiredMeta } from "../rules/preference.ts";
 import {
@@ -65,6 +68,7 @@ export function collectDigestData(
   refs: ArtifactRefView,
   storePagesIn: (vault: string, dir: string) => ReadonlyArray<{ readonly text: string }>,
   configPath: string,
+  policy: import("../brain/policy/index.ts").RulePolicyPort,
 ): DigestData {
   const sinceMs = since.getTime();
   const untilMs = until.getTime();
@@ -140,7 +144,10 @@ export function collectDigestData(
   // for these rows - the same composed view the actions below are kept
   // through, so every section that reads past the windowed records asks
   // one question about what "hidden" means.
-  const scopedRefs = everyArtifactRefView(gatedOwnerScopeView(vault, agentScope, configPath), refs);
+  const scopedRefs = everyArtifactRefView(
+    gatedOwnerScopeView(vault, agentScope, configPath, policy),
+    refs,
+  );
   const confidenceShifts = extractConfidenceShifts(logEntries, idToPrinciple).filter((row) =>
     scopedRefs.visible(row.id),
   );
@@ -310,7 +317,9 @@ export function readAllPreferences(
   return collectPreferences(dirs.preferences, {
     namePrefix: PREFERENCE_ID_PREFIX,
     regularFilesOnly: true,
-    ownerScope: resolveOwnerScopeDelivery(vault, agentScope, configPath),
+    ownerScope: resolveOwnerScopeDelivery(vault, agentScope, configPath, {
+      loadIntegrityConfigSafe,
+    }),
   })
     .entries.filter(({ path }) => refs.visible(vaultRelative(path, vault)))
     .map(({ pref, path }) => ({ pref, path }));
@@ -333,7 +342,9 @@ export function readAllRetired(
   refs: ArtifactRefView,
   configPath: string,
 ): ReadonlyArray<RetiredWithPath> {
-  const scope = resolveOwnerScopeDelivery(vault, agentScope, configPath).enforcedScope;
+  const scope = resolveOwnerScopeDelivery(vault, agentScope, configPath, {
+    loadIntegrityConfigSafe,
+  }).enforcedScope;
   const out: RetiredWithPath[] = [];
   for (const entry of memoryFolderPages(vault, "retired", { regularFilesOnly: true })) {
     if (!entry.name.endsWith(".md")) continue;

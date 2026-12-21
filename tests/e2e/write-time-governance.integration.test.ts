@@ -10,6 +10,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * the lease-guarded maintenance lane (t_166d1226).
  */
 
+import { refuseDocumentDenyWithTestPolicy } from "../helpers/rule-policy.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -39,7 +40,7 @@ import { governWritePath, writeSharedSettingEntries } from "../helpers/policy-ca
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
-  refuseDocumentDeny,
+  refuseDocumentDeny: refuseDocumentDenyWithTestPolicy,
   resolveAgentName: () => resolveAgentName(),
   platformDirsEnv: () => processDirsEnv(),
   writeSharedSettingEntries,

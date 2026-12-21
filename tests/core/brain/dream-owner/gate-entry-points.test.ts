@@ -5,6 +5,7 @@
  * asks no model; every preview still answers there; and a device that
  * holds the role through an unsettled claim is refused once, then passes.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
@@ -234,6 +235,7 @@ describe("a device that is not the owner", () => {
     let otherRan = false;
     const calls = await countingDecides(async () => {
       const set = buildLaneTasks({
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         env: process.env,
@@ -299,6 +301,7 @@ describe("the owner's lane task when the role moves during the verdicts", () => 
     );
     try {
       const set = buildLaneTasks({
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         env: process.env,
@@ -383,7 +386,12 @@ describe("the staged dream lifecycle lock", () => {
     const spy = forceTransferInsideLock();
     try {
       expect(() =>
-        stageDream(vault, { platformDirsEnv: processDirsEnv(), now: new Date(), configPath }),
+        stageDream(vault, {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          now: new Date(),
+          configPath,
+        }),
       ).toThrow(expect.objectContaining({ reason: "ownership-changed", code: "dream_not_owner" }));
     } finally {
       spy.mockRestore();
@@ -406,6 +414,7 @@ describe("the staged dream lifecycle lock", () => {
     try {
       expect(() =>
         retriageDreamBundle(vault, RUN_ID, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           now: new Date(),
           configPath,
@@ -419,6 +428,7 @@ describe("the staged dream lifecycle lock", () => {
   test("apply rechecks under the lock before moving the staged bundle", () => {
     process.env["O2B_DEVICE_ID"] = "dev-a";
     const staged = stageDream(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date(),
       configPath,
@@ -439,6 +449,7 @@ describe("the staged dream lifecycle lock", () => {
     try {
       expect(() =>
         applyDreamBundle(vault, staged.runId, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           now: new Date(),
           configPath,
@@ -488,7 +499,11 @@ describe("previews on a device that is not the owner", () => {
       run: async () => {
         await buildReviewCandidates(
           vault,
-          { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() },
+          {
+            policy: testRulePolicy,
+            platformDirsEnv: processDirsEnv(),
+            configPath: defaultConfigPath(),
+          },
           defaultConfigPath(),
         );
       },

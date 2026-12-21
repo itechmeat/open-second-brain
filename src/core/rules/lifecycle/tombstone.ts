@@ -39,7 +39,7 @@ import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { StoreWriteError } from "../../store/store-write.ts";
 import { appendLogEvent } from "../../brain/log.ts";
 import { isTombstoneHost, type TombstoneHost } from "./host.ts";
-import { regenerateActiveQuiet } from "../active.ts";
+import { regenerateActiveQuiet, type ActivePolicy } from "../active.ts";
 import {
   LIFECYCLE_STATUS_KEY,
   LIFECYCLE_STATUS_KEY_NORMALIZED,
@@ -60,8 +60,8 @@ import {
   type MemoryPatch,
   type MemoryTarget,
 } from "./memory-target.ts";
-import { isoSecond } from "../../brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_TOMBSTONE_STATUS } from "../../brain/types.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 
 // Keep the read API available through this module for existing callers.
 export {
@@ -106,6 +106,8 @@ function toWikilink(raw: string): string {
 // ----- Tombstone / supersede ------------------------------------------------
 
 export interface TombstoneInput {
+  /** The policy operations the module takes from its caller. */
+  readonly policy: ActivePolicy;
   readonly vault: string;
   /**
    * The agent resolver and the decision-change receipt append (required;
@@ -197,7 +199,7 @@ export function tombstone(input: TombstoneInput): TombstoneResult {
     readScalar(rawMeta, LIFECYCLE_STATUS_KEY_NORMALIZED) ??
     "unknown";
   const now = input.now ?? new Date();
-  const tombstonedAt = isoSecond(now);
+  const tombstonedAt = isoSecondAt({ nowMs: now.getTime() });
   const supersededBy = input.supersededBy ? toWikilink(input.supersededBy) : null;
 
   const patchFields: Record<string, unknown> = {
@@ -296,12 +298,19 @@ export function tombstone(input: TombstoneInput): TombstoneResult {
     // Once switched the digests render on demand from the store, so there
     // is nothing to refresh (`legacyOnly`).
     if (target.kind === "preference") {
-      regenerateActiveQuiet(input.vault, { configPath: input.configPath, now, legacyOnly: true });
+      regenerateActiveQuiet(input.vault, {
+        configPath: input.configPath,
+        now,
+        legacyOnly: true,
+        policy: input.policy,
+      });
     }
   }
 }
 
 export interface SupersedeInput {
+  /** The policy operations the module takes from its caller. */
+  readonly policy: ActivePolicy;
   readonly vault: string;
   /** The host operations of the tombstone; see {@link TombstoneInput.host}. */
   readonly host: TombstoneHost;
@@ -328,6 +337,7 @@ export function supersede(input: SupersedeInput): TombstoneResult {
     throw new TombstoneError("supersede: successor is required");
   }
   return tombstone({
+    policy: input.policy,
     vault: input.vault,
     host: input.host,
     path: input.predecessor,

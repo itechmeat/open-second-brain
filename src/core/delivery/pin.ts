@@ -59,6 +59,8 @@ import { BrainPreferenceNotFoundError } from "../rules/apply-evidence.ts";
 const PIN_INPUT_OPAQUE: ReadonlySet<string> = opaqueFields("now");
 
 export interface SetPinnedOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../rules/active.ts").ActivePolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Override the wall clock used in the log event. */
@@ -197,6 +199,7 @@ export function setPinned(
       regenerateActiveQuiet(legacyVaultOf(vault, "setPinned"), {
         configPath: opts.configPath,
         now,
+        policy: opts.policy,
       });
 
     return { path, changed: true };

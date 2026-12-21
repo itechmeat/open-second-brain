@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * preference exists, so a second run over unchanged content is
  * SKIP_UNCHANGED.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
@@ -78,6 +79,7 @@ describe("promoteHostMemory on a switched machine", () => {
             explicit,
             configPath ?? defaultConfigPath(),
             processDirsEnv(),
+            testRulePolicy,
           ),
         existingPreferencePageText,
         writePreferencePageText,
@@ -120,6 +122,7 @@ describe("promoteHostMemory on a switched machine", () => {
             explicit,
             configPath ?? defaultConfigPath(),
             processDirsEnv(),
+            testRulePolicy,
           ),
         existingPreferencePageText,
         writePreferencePageText,
@@ -154,6 +157,7 @@ describe("promoteHostMemory on a switched machine", () => {
             explicit,
             configPath ?? defaultConfigPath(),
             processDirsEnv(),
+            testRulePolicy,
           ),
         existingPreferencePageText,
         writePreferencePageText,
@@ -183,6 +187,7 @@ describe("promoteHostMemory on a switched machine", () => {
             explicit,
             configPath ?? defaultConfigPath(),
             processDirsEnv(),
+            testRulePolicy,
           ),
         existingPreferencePageText,
         writePreferencePageText,

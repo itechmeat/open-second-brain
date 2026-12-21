@@ -12,6 +12,7 @@
  * real importer wrote from a real session fixture.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { defaultConfigPath } from "../../../src/core/config.ts";
@@ -112,6 +113,7 @@ test("an invocation citing an offer joins back to it across a real import", asyn
   const fixture = join(vault, "session.jsonl");
   writeSessionFixture(fixture, [{ id: "c1", skill: "release", offerId }]);
   const res = await importSession(vault, fixture, {
+    policy: testRulePolicy,
     configPath: defaultConfigPath(),
     env: process.env,
     agent: "test",
@@ -139,6 +141,7 @@ test("an invocation citing no offer is reported unattributed, never guessed into
     { id: "c2", skill: "triage" },
   ]);
   await importSession(vault, fixture, {
+    policy: testRulePolicy,
     configPath: defaultConfigPath(),
     env: process.env,
     agent: "test",
@@ -160,6 +163,7 @@ test("two invocations of the same offer group under one offer id", async () => {
     { id: "c2", skill: "triage", offerId },
   ]);
   await importSession(vault, fixture, {
+    policy: testRulePolicy,
     configPath: defaultConfigPath(),
     env: process.env,
     agent: "test",
@@ -178,6 +182,7 @@ test("a malformed offer id on the call is not an offer, and is not stamped", asy
   const fixture = join(vault, "session.jsonl");
   writeSessionFixture(fixture, [{ id: "c1", skill: "release", offerId: "not-an-offer-id" }]);
   await importSession(vault, fixture, {
+    policy: testRulePolicy,
     configPath: defaultConfigPath(),
     env: process.env,
     agent: "test",
@@ -199,6 +204,7 @@ test("per-skill usage reports how much of it came from a recorded offer", async 
     { id: "c3", skill: "triage" },
   ]);
   await importSession(vault, fixture, {
+    policy: testRulePolicy,
     configPath: defaultConfigPath(),
     env: process.env,
     agent: "test",

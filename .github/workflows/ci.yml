@@ -2113,6 +2113,16 @@ jobs:
           traces="tests/verification/$PROTOCOL/traces.ts"
           if [ -f "$traces" ]; then bun "$traces" --check; fi
 
+      - name: Rule lifecycle conformance and property tests
+        if: matrix.protocol == 'rule-lifecycle'
+        shell: bash
+        run: bun test tests/verification/rule-lifecycle --timeout 60000
+
+      - name: Rule lifecycle fault gate
+        if: matrix.protocol == 'rule-lifecycle'
+        shell: bash
+        run: bun tests/verification/rule-lifecycle/faults.ts
+
   verify-self-test:
     name: verify-self-test
     runs-on: ubuntu-26.04

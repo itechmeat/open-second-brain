@@ -6,6 +6,7 @@
  * rewritten by the board commands and at the end of a dream pass only. The
  * view pass loads the page's publisher only when it rewrites (ruling 2.3).
  */
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
@@ -140,6 +141,7 @@ describe("the maintenance lane's board page step", () => {
   test("looks for the page when the dream pass starts: a page opened after the lane was built is refreshed by the pass", async () => {
     const { e, paths } = store("o2b-html-lane-step-", false);
     const lane = buildLaneTasks({
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       env: process.env,

@@ -25,6 +25,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * `tests/core/search/`), and the MCP / CLI argument surfaces.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -254,6 +255,7 @@ describe("scaffolding a stub", () => {
   test("writes a real note with real frontmatter at the target's own path", () => {
     note("Projects/A.md", "[[Projects/Ghost]]\n");
     const res = scaffoldStub(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       target: "Projects/Ghost",
       sources: ["Projects/A.md"],
@@ -273,6 +275,7 @@ describe("scaffolding a stub", () => {
   test("dry run is the default and puts no file on disk", () => {
     note("Projects/A.md", "[[Projects/Ghost]]\n");
     const res = scaffoldStub(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       target: "Projects/Ghost",
       configPath: defaultConfigPath(),
@@ -286,6 +289,7 @@ describe("scaffolding a stub", () => {
     note("Projects/Real.md", "x\n");
     expect(() =>
       scaffoldStub(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         target: "Projects/Real",
         apply: true,
@@ -301,6 +305,7 @@ describe("scaffolding a stub", () => {
     let caught: unknown;
     try {
       scaffoldStub(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         target: "Dup",
         apply: true,
@@ -324,6 +329,7 @@ describe("scaffolding a stub", () => {
     declareNoteRoots(["Projects"]);
     note("Ghost.md", "already here\n");
     const res = scaffoldStub(vault, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       target: "Ghost",
       ifExists: "skip",
@@ -339,6 +345,7 @@ describe("scaffolding a stub", () => {
     note("Ghost.md", "already here\n");
     expect(() =>
       scaffoldStub(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         target: "Ghost",
         apply: true,
@@ -351,6 +358,7 @@ describe("scaffolding a stub", () => {
   test("puts the destination through the create-note path envelope", () => {
     expect(() =>
       scaffoldStub(vault, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         target: "Ghost",
         path: "Brain/Sneaky.md",
@@ -373,6 +381,7 @@ describe("the repair lane does not scaffold as a side effect", () => {
   test("a missing target is still skip-missing-target by default", () => {
     note("Projects/A.md", "x\n");
     const res = runRepairLane(vault, [candidate], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
@@ -386,6 +395,7 @@ describe("the repair lane does not scaffold as a side effect", () => {
   test("scaffolding is opt-in, and then the edge is written", () => {
     note("Projects/A.md", "x\n");
     const res = runRepairLane(vault, [candidate], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
@@ -400,6 +410,7 @@ describe("the repair lane does not scaffold as a side effect", () => {
   test("a dry run never scaffolds, whatever the opt-in says", () => {
     note("Projects/A.md", "x\n");
     const res = runRepairLane(vault, [candidate], {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       scaffoldMissingTargets: true,
       configPath: defaultConfigPath(),

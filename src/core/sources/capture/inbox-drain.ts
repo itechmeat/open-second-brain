@@ -107,6 +107,8 @@ export interface DrainReport {
 }
 
 export interface DrainOptions {
+  /** The policy operations the module reads from its caller. */
+  readonly policy: import("../../brain/policy/index.ts").RulePolicyPort;
   /** Platform directories of the host, forwarded to every source ingest. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
@@ -296,6 +298,7 @@ function planSource(
           readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
           platformDirsEnv: opts.platformDirsEnv,
           warn: opts.warn,
+          policy: opts.policy,
         },
       ).summaryPath,
   };

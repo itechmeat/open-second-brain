@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * or `Brain/inbox/**` with `readdirSync`, so each answered empty (or
  * removed nothing) once the rules lived in the store.
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -68,14 +69,17 @@ const pref = (slug: string, over: Partial<WritePreferenceInput> = {}): WritePref
 test("page dedup finds duplicate preferences held in the store", () => {
   env = switchedEnv("o2b-page-dedup-store-");
   writePreference(env.vault, pref("first", { principle: "Same rule" }), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
   writePreference(env.vault, pref("second", { principle: "Same rule" }), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
   writePreference(env.vault, pref("other", { principle: "Another rule" }), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
@@ -91,6 +95,7 @@ test("page dedup finds duplicate preferences held in the store", () => {
 test("the semantics backfill plan reads retired and active rules from the store", () => {
   env = switchedEnv("o2b-semantics-store-");
   const written = writePreference(env.vault, pref("old"), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
@@ -99,6 +104,7 @@ test("the semantics backfill plan reads retired and active rules from the store"
     retired_by: "[[Brain/log/2026-11-03]]",
   });
   writePreference(env.vault, pref("new", { supersedes: "[[ret-old]]" }), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
@@ -124,7 +130,7 @@ test("the sources dashboard counts the store's signals", () => {
         date: "2026-11-06",
         slug,
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
 
@@ -149,6 +155,7 @@ function installTeamPack(e: StoreEnv, vault: string): ReturnType<typeof readKnow
   mkdirSync(brainDirs(src).preferences, { recursive: true });
   mkdirSync(brainDirs(src).log, { recursive: true });
   writePreference(src, pref("team-rule", { topic: "team" }), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
@@ -172,6 +179,7 @@ function installTeamPack(e: StoreEnv, vault: string): ReturnType<typeof readKnow
     vault,
     pack,
     {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-11-02T00:00:00Z"),
     },
@@ -189,10 +197,12 @@ test("knowledge packs: owner block, list, conflicts and uninstall read the store
 
   // An owner-scoped rule of the switched vault is never packed.
   writePreference(vault, pref("owned", { topic: "secret", owner: "agent:someone" }), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
   writePreference(vault, pref("plain", { topic: "secret" }), {
+    policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });

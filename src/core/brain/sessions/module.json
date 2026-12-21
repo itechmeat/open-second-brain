@@ -1,7 +1,7 @@
 {
   "layer": "host",
   "tier": 1,
-  "allow": ["core/brain/policy", "core/claims", "core/paths"],
+  "allow": ["core/brain/policy", "core/claims", "core/paths", "core/rules"],
   "exceptions": [
     {
       "imports": "core/agent-identity.ts",
@@ -90,26 +90,6 @@
     {
       "imports": "core/path-safety.ts",
       "until": "core/fs claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/rules/capture-boundary.ts",
-      "until": "core/rules claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/rules/extract-signals.ts",
-      "until": "core/rules claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/rules/session-mining-ledger.ts",
-      "until": "core/rules claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/rules/signal.ts",
-      "until": "core/rules claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/rules/trust/assess-rule-quality.ts",
-      "until": "core/rules claims this file and the import uses its door"
     },
     {
       "imports": "core/runtime/host-facts.ts",

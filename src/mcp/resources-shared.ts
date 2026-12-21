@@ -1,3 +1,4 @@
+import { OWNER_SCOPE_DELIVERY_POLICY } from "./owner-scope-refusal.ts";
 import { defaultConfigPath } from "../core/config.ts";
 /**
  * The request plumbing every `o2b://` resource reader shares (task
@@ -27,6 +28,8 @@ import { spellingsOf } from "../core/short-name.ts";
 const RESOURCE_SCHEMES: ReadonlyArray<string> = spellingsOf("resourceScheme");
 
 export interface ResourceContext {
+  /** The policy operations the resource readers take from their caller. */
+  readonly policy: import("../core/brain/policy/index.ts").RulePolicyPort;
   readonly vault: string;
   /**
    * The identity this server resolved for the caller, threaded from
@@ -80,7 +83,12 @@ export interface ResourceContent {
 export const MIME_MARKDOWN = "text/markdown";
 
 export function requestView(ctx: ResourceContext): RequestView {
-  const owner = gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath());
+  const owner = gatedOwnerScopeView(
+    ctx.vault,
+    ctx.agentName,
+    defaultConfigPath(),
+    OWNER_SCOPE_DELIVERY_POLICY,
+  );
   const reach = reachView(ctx.vault, resolvedTransportReach(ctx.reach));
   return Object.freeze({
     ownerScope: owner.scope,

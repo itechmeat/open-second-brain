@@ -7,6 +7,7 @@
  * the same hash is the same record.
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
@@ -73,6 +74,7 @@ function ingest(sourcePath: string, now: Date, withFile = true) {
     { sourcePath, summary: "A summary.", extraction: { entities: [], relations: [] } },
     SNAPSHOT_GATE,
     {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now,
@@ -137,6 +139,7 @@ test("an old-slug summary the caller may not read answers as an absent one", () 
     { sourcePath, summary: "A summary.", extraction: { entities: [], relations: [] } },
     SNAPSHOT_GATE,
     {
+      policy: testRulePolicy,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,

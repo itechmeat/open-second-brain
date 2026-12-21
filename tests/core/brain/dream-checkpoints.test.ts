@@ -14,6 +14,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *      touches the stored configuration.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -92,7 +93,7 @@ function seedPromotion(target: string = vault, topic = "ckpt-topic"): void {
         slug: `${topic}-${i}`,
         scope: "writing",
       },
-      { platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
   }
 }
@@ -423,6 +424,7 @@ describe("the mutation stage does not absorb a safeguard stop", () => {
 
   function applyWith(safeguard: Safeguard): void {
     applyDreamPlan({
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       vault,
       healEnrichment: (v, o) => runHealEnrichment(v, o),
