@@ -263,8 +263,21 @@ export class Device {
   ): ReadonlyArray<string> {
     const created: string[] = [];
     for (const entry of entries) {
-      const body = rewrite === undefined ? { ...entry.record.body } : rewrite(entry.record.body);
-      const id = this.appendRaw(entry.record.kind, body, entry.partition, entry.record.agent);
+      // A delivery keeps the record's envelope, id and clock included
+      // (mapping.md item 1); only a record whose body the merge translation
+      // rewrites is appended anew, since its checksum covers the body.
+      let id: string;
+      if (rewrite === undefined) {
+        this.deliverRawCopy(entry.record, entry.partition);
+        id = entry.record.id;
+      } else {
+        id = this.appendRaw(
+          entry.record.kind,
+          rewrite(entry.record.body),
+          entry.partition,
+          entry.record.agent,
+        );
+      }
       const modelId = modelIdFor(entry);
       if (modelId !== null) this.modelIds.set(id, modelId);
       created.push(id);

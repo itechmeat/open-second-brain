@@ -7,7 +7,7 @@ import { resolveChainTip } from "../../../src/core/claims/index.ts";
 import type { DualWriteRecord } from "../../../src/core/store/dual-write.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import type { Trace } from "./trace-tool.ts";
-import { Device, prefState, replayIds, T0, T2 } from "./replay-device.ts";
+import { DAY, Device, prefState, replayIds, T0, T2 } from "./replay-device.ts";
 import type { StepCheck } from "./replay.ts";
 
 type Fact = Record<string, any>;
@@ -467,6 +467,11 @@ function runStrikeGate(trace: Trace): StepCheck[] {
                 ? "person:tone"
                 : "-";
         dev.activate();
+        // The remedy names the writer's strikes the gate counts: its own,
+        // from the window's start to one day after the write.
+        const counted = read().strikes.filter(
+          (s) => s.agent === "agent-a" && s.at >= writeAt - 30 * DAY && s.at <= writeAt + DAY,
+        ).length;
         const outcome = rules.classifyRules([item], {
           agent: owner ? "owner" : "agent-a",
           authority: owner ? "human" : "agent",
@@ -474,8 +479,7 @@ function runStrikeGate(trace: Trace): StepCheck[] {
           configPath: dev.env.configPath,
         })[0]!;
         const gated =
-          outcome.status === "refused" &&
-          outcome.reason === rules.strikeGateRemedy(read().strikes.length >= 2 ? 2 : 1);
+          outcome.status === "refused" && outcome.reason === rules.strikeGateRemedy(counted);
         const mapped =
           outcome.status === "classified"
             ? "accepted"

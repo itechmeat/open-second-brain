@@ -44,7 +44,7 @@ interface MergeSetup {
 function setupMergeDevice(dev: Device, ids: Map<string, string>): MergeSetup {
   dev.activate();
   dev.write("keep", "Keep the canonical rule", { authority: "agent", topic: "shared-topic" });
-  const drop = dev.write("drop", "Drop these words", {
+  dev.write("drop", "Drop these words", {
     authority: "agent",
     topic: "shared-topic",
   });
@@ -93,7 +93,6 @@ function setupMergeDevice(dev: Device, ids: Map<string, string>): MergeSetup {
   ids.set(dropId, "D");
   ids.set(e1, "E1");
   ids.set(e2, "E2");
-  void drop;
   return { keep: keepId, drop: dropId, e1, e2 };
 }
 
@@ -144,7 +143,6 @@ function runMergeOnce(trace: Trace): StepCheck[] {
   const { dev, setup } = setupFreshMerge(`o2b-mo-${trace.schedule}-`, "dev-mo", ids);
   const checks: StepCheck[] = [];
   const writerRef: { current: WriterPrepared | null } = { current: null };
-  const deliveredA = new Set<"E1" | "E2">();
   let completedA = false;
   let completedB = false;
   let mergeReported = false;
@@ -180,11 +178,9 @@ function runMergeOnce(trace: Trace): StepCheck[] {
       ids.modelIds.set(entry.record.id, source === "E2" ? "CA2" : "CA1");
       ids.copyWriter.set(entry.record.id, "A");
     }
-    const copyRecords = copies.toSorted((a, b) => {
-      const sa = ids.modelIds.get(String(a.record.body["merged_from"]));
-      const sb = ids.modelIds.get(String(b.record.body["merged_from"]));
-      return sa === "E1" ? -1 : sb === "E1" ? 1 : 0;
-    });
+    const rank = (entry: LocatedRecord) =>
+      ids.modelIds.get(String(entry.record.body["merged_from"])) === "E1" ? 0 : 1;
+    const copyRecords = copies.toSorted((a, b) => rank(a) - rank(b));
     const retire = made.filter(
       (e) =>
         e.record.kind === "preference-set" &&
@@ -204,7 +200,6 @@ function runMergeOnce(trace: Trace): StepCheck[] {
 
   const deliverA = (entries: ReadonlyArray<LocatedRecord>) => {
     for (const entry of entries) {
-      const aSetup = writerRef.current!.setup;
       const sourceModel = ids.modelIds.get(String(entry.record.body["merged_from"]));
       const rewrite = (body: Record<string, unknown>) => {
         if (sourceModel === "E1") return { ...body, merged_from: setup.e1 };
@@ -214,13 +209,9 @@ function runMergeOnce(trace: Trace): StepCheck[] {
       const [newId] = dev.copyInto(writerRef.current!.dev, [entry], () => "copy", rewrite);
       if (newId === undefined) continue;
       ids.copyWriter.set(newId, "A");
-      voids(aSetup);
-      if (sourceModel === "E2") deliveredA.add("E2");
-      else deliveredA.add("E1");
       firstCopiedA = true;
     }
   };
-  const voids = (value: unknown) => value;
 
   const deliverB = (entries: ReadonlyArray<LocatedRecord>) => {
     for (const entry of entries) {
@@ -366,16 +357,6 @@ function runMergeOnce(trace: Trace): StepCheck[] {
       } else if (record === "retryA") {
         const clone = cloneReaderInto(`o2b-mo-r-${trace.schedule}-`, "dev-rt", true);
         try {
-          for (const source of deliveredA) {
-            const sourceId = source === "E1" ? clone.setup.e1 : clone.setup.e2;
-            const id = clone.dev.appendRaw("preference-evidence", {
-              preference: "pref-keep",
-              result: "applied",
-              artifact: "[[notes/replayed]]",
-              merged_from: sourceId,
-            });
-            void id;
-          }
           const before = new Set(clone.dev.eventRecords().map((e) => e.record.id));
           clone.dev.activate();
           let mergeOk = true;
@@ -452,11 +433,8 @@ function runMergeOnce(trace: Trace): StepCheck[] {
           deliverB(
             made.filter(
               (e) =>
-                (e.record.kind === "preference-evidence" &&
-                  e.record.body["preference"] === "pref-keep") ||
-                (e.record.kind === "preference-set" &&
-                  e.record.body["preference"] === "pref-drop" &&
-                  e.record.body["fields"] !== undefined),
+                e.record.kind === "preference-evidence" &&
+                e.record.body["preference"] === "pref-keep",
             ),
           );
           for (const entry of made) {

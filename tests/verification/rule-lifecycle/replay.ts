@@ -5,8 +5,6 @@
  * module that declares it, a forget through the store engine door), and
  * the observations of every step are compared with the trace state.
  */
-import { join } from "node:path";
-
 import * as rules from "../../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
@@ -20,13 +18,10 @@ import {
   type ReplayIds,
   T1,
   T2,
-  DAY,
-  type LocatedRecord,
 } from "./replay-device.ts";
 import { replayMerge } from "./replay-more.ts";
 import { replayChainTip, replayStateOnly, replayStrikeGate } from "./replay-gate.ts";
 
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Fact = Record<string, any>;
 
 export interface StepCheck {
@@ -64,10 +59,6 @@ function clean(obs: PrefObservation, modelIds: Map<string, string>) {
     reason: obs.exists ? obs.reason : "",
     applied: obs.applied,
   };
-}
-
-function ruleRecordIds(dev: Device, records: ReadonlyArray<LocatedRecord>, model: string): void {
-  for (const entry of records) dev.modelIds.set(entry.record.id, model);
 }
 
 function runRetireKeeps(trace: Trace): StepCheck[] {
@@ -174,6 +165,10 @@ function runRetiredStays(trace: Trace): StepCheck[] {
   let everRetired = trace.initial === "retired";
   let retAuth = trace.initial === "retired" ? "agent" : "none";
   let createApplied = false;
+  // Accepted limit 3 of decisions.md: a merge from a device that has not
+  // folded the pass retirement brings the rule back at a later clock, and
+  // the folded retirement's reason stays beside the restored status.
+  let restoredByStaleMerge = false;
   try {
     dev.perform("K", () => dev.write("rule", "W1", { authority: "model", topic: "P1" }));
     if (trace.initial === "retired") {
@@ -199,7 +194,9 @@ function runRetiredStays(trace: Trace): StepCheck[] {
         });
         return "confirmed";
       } catch (err) {
-        if (err instanceof rules.BrainMergeError) return "keep-not-found";
+        if (err instanceof rules.BrainMergeError && err.code === "keep-not-found") {
+          return "keep-not-found";
+        }
         throw err;
       }
     };
@@ -232,7 +229,13 @@ function runRetiredStays(trace: Trace): StepCheck[] {
       };
       const actual = {
         status: obs.exists ? obs.status : "none",
-        reason: expectedReason === "-" && f["st"]["value"] === "confirmed" ? "-" : actualReason,
+        reason:
+          restoredByStaleMerge &&
+          expectedReason === "-" &&
+          obs.status === "confirmed" &&
+          actualReason === "stale-no-evidence"
+            ? "-"
+            : actualReason,
         ...(skipWords ? {} : { words: obs.words, principle: obs.principle }),
         createApplied,
         createNewLife: actualNewLife,
@@ -281,13 +284,10 @@ function runRetiredStays(trace: Trace): StepCheck[] {
         everRetired = true;
         retAuth = "human";
       } else if (record === "merge-local") {
-        try {
-          const result = merge(dev);
-          mergeResult = result;
-        } catch {
-          mergeResult = "keep-not-found";
-        }
+        mergeResult = merge(dev);
       } else if (record === "merge-stale") {
+        const retiredBefore =
+          rules.preferencePresence(dev.env.vault, "rule", dev.env.configPath) === "retired";
         const stale = freshStaysDevice(`o2b-rs-m-${trace.schedule}-`, "dev-ms", ids);
         try {
           writeStaysDrop(stale);
@@ -305,10 +305,12 @@ function runRetiredStays(trace: Trace): StepCheck[] {
             });
             result = "confirmed";
           } catch (err) {
-            if (err instanceof rules.BrainMergeError) result = "keep-not-found";
-            else throw err;
+            if (err instanceof rules.BrainMergeError && err.code === "keep-not-found") {
+              result = "keep-not-found";
+            } else throw err;
           }
           mergeResult = result;
+          restoredByStaleMerge = retiredBefore && result === "confirmed";
           for (const entry of stale.newRecords(before)) {
             dev.copyInto(
               stale,
@@ -332,19 +334,6 @@ function runRetiredStays(trace: Trace): StepCheck[] {
   } finally {
     dev.cleanup();
   }
-}
-
-function subjectClass(value: string): {
-  about: "person" | "project" | "environment";
-  facet: string | null;
-} {
-  if (value.startsWith("person:")) return { about: "person", facet: value.slice(7) };
-  if (value.startsWith("project:")) return { about: "project", facet: value.slice(8) };
-  return { about: "environment", facet: null };
-}
-
-function classOf(facet: string | null): string {
-  return facet === "working-style" ? "person:style" : `person:${facet ?? "tone"}`;
 }
 
 function runOwnerWins(trace: Trace): StepCheck[] {
@@ -428,8 +417,9 @@ function runOwnerWins(trace: Trace): StepCheck[] {
       const stale = new Device(`o2b-ow-s-${trace.schedule}-`, "dev-os", ids);
       try {
         stale.perform("K", () => stale.write("rule", "P1", { authority: "model", topic: "P1" }));
-        stale.perform(modelId, () => stale.retire("rule", "stale-no-evidence", auth));
-        const made = stale.newRecords(new Set());
+        const { records: made } = stale.perform(modelId, () =>
+          stale.retire("rule", "stale-no-evidence", auth),
+        );
         const retirement = made.filter(
           (e) =>
             e.record.kind === "preference-set" &&
@@ -457,8 +447,9 @@ function runOwnerWins(trace: Trace): StepCheck[] {
             stale.perform("K", () =>
               stale.write("rule", "P1", { authority: "model", topic: "P1" }),
             );
-            stale.perform("H", () => stale.retire("rule", "user-rejected", "human"));
-            const made = stale.newRecords(new Set());
+            const { records: made } = stale.perform("H", () =>
+              stale.retire("rule", "user-rejected", "human"),
+            );
             dev.copyInto(
               stale,
               made.filter((e) => e.record.kind === "preference-set"),
@@ -502,10 +493,9 @@ function runOwnerWins(trace: Trace): StepCheck[] {
             stale.perform("K", () =>
               stale.write("rule", "P1", { authority: "model", topic: "P1" }),
             );
-            stale.perform(modelId, () =>
+            const { records: made } = stale.perform(modelId, () =>
               stale.classify("pref-rule", "project", "alpha", auth as "agent", "agent-a"),
             );
-            const made = stale.newRecords(new Set());
             dev.copyInto(
               stale,
               made.filter((e) => e.record.kind === "rule-subject"),
