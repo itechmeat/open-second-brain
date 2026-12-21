@@ -244,6 +244,27 @@ function assertSourcesExist(
   }
 }
 
+/** The operations a stub scaffold reads: the note write's and those of the title lookup's walk. */
+const SCAFFOLD_POLICY_MEMBERS = Object.freeze([
+  ...NOTE_WRITE_POLICY_MEMBERS,
+  "getBrainSettingAt",
+  "carryOverBrainSetting",
+  "loadNotesConfigSafe",
+  "matchScope",
+  "mayDescend",
+  "pathCovers",
+] as const satisfies ReadonlyArray<keyof ScaffoldStubInput["policy"]>);
+
+/**
+ * Refuse a policy value that lacks an operation {@link scaffoldStub}
+ * reads, naming the member and `consumer`. A caller that answers a
+ * scaffold refusal with a skip checks this first, so a missing operation
+ * never reads as one.
+ */
+export function requireScaffoldPolicy(policy: unknown, consumer: string): void {
+  requirePolicyOperations(policy, SCAFFOLD_POLICY_MEMBERS, consumer);
+}
+
 /**
  * Materialise a stub note for one unresolved wikilink target.
  *
@@ -252,8 +273,9 @@ function assertSourcesExist(
  * this function is reached only when a caller asked for it.
  */
 export function scaffoldStub(vault: string, input: ScaffoldStubInput): ScaffoldStubResult {
-  // The note write's policy operations, checked before any read.
-  requirePolicyOperations(input?.policy, NOTE_WRITE_POLICY_MEMBERS, "scaffoldStub");
+  // The policy operations of the title lookup and the note write, checked
+  // before any read.
+  requireScaffoldPolicy(input?.policy, "scaffoldStub");
   const target = withoutSuffix(input.target.trim());
   if (target.length === 0) {
     throw new ScaffoldStubError("empty_target", "scaffold target must not be empty");
