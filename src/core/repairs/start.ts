@@ -36,7 +36,7 @@
 import { join } from "node:path";
 
 import { readDeviceId } from "../config.ts";
-import { compareVersions } from "../install/semver.ts";
+import { compareVersions } from "../text/index.ts";
 import { migrationGateRefuses } from "../migration-gate.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
 import {

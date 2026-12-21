@@ -195,7 +195,7 @@ export type ResolveTensionAgent = (configPath?: string) => string;
 /**
  * The walk over the vault's note roots the tension scan reads. The note
  * walker belongs to the notes module, a later module, so the caller
- * supplies it (`TENSION_NOTE_WALK` of `notes/note-walk.ts`).
+ * supplies it (`tensionNoteWalk` of `notes/note-walk.ts`).
  */
 /** The vault scope operations the note walk's files read, supplied by the caller. */
 export type TensionWalkFilesPolicy = Pick<

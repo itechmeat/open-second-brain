@@ -42,9 +42,9 @@
  * is not a preview.
  */
 
-import type { RuleCallerPort } from "../../rules/index.ts";
+import type { RuleCallerPort, RulesSignalsGroup } from "../../rules/index.ts";
 import { readFileSync } from "node:fs";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 import { relative, sep } from "node:path";
 
 import { emitIngestDedupReport, type IngestDedupSourceCount } from "../../audit/dedup-telemetry.ts";
@@ -59,20 +59,27 @@ import {
   type SkillProposalQueue,
 } from "./marker-routing.ts";
 import {
+  NOTE_WALK_POLICY_MEMBERS,
   buildNoteWalkRules,
   resolveNoteRoots,
   walkMarkdownFiles,
+  type FactMarkerPolicy,
   type NoteWalkPolicy,
 } from "./note-walk.ts";
-import { writeSignal } from "../../rules/signal.ts";
 import { isoDate, isoSecond } from "../time.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../types.ts";
 
 const MAX_FILE_SIZE_BYTES = 1_048_576; // 1 MiB
 
 export interface ScanInlineOptions {
-  /** The policy operations the module reads from its caller. */
-  readonly policy: RuleCallerPort & NoteWalkPolicy;
+  /**
+   * The operations the scan reads from its caller: the note walk, the
+   * signal writer, the routes of a fact marker and what those writers read.
+   */
+  readonly policy: RuleCallerPort &
+    NoteWalkPolicy &
+    FactMarkerPolicy &
+    Pick<RulesSignalsGroup, "writeSignal">;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, forwarded to the signal writer. */
@@ -96,6 +103,18 @@ export interface ScanInlineOptions {
    */
   readonly skillProposals: SkillProposalQueue;
 }
+
+/** The operations the scan reads from its policy value itself; the writers check their own. */
+const SCAN_INLINE_POLICY_MEMBERS = Object.freeze([
+  ...NOTE_WALK_POLICY_MEMBERS,
+  "writeSignal",
+  "deriveFact",
+  "DeriveFactError",
+  "parseDeriveFactInput",
+  "resolvePreferenceSlug",
+  "writePreference",
+  "memoryPageExists",
+] as const satisfies ReadonlyArray<keyof ScanInlineOptions["policy"]>);
 
 export interface ScanInlineErrorEntry {
   readonly path: string;
@@ -167,6 +186,7 @@ export async function scanInline(
       "scanInline requires the skill proposal queue (skillProposals) from the entry",
     );
   }
+  requirePolicyOperations(opts.policy, SCAN_INLINE_POLICY_MEMBERS, "scanInline");
   const now = opts.now ?? new Date();
   const errors: ScanInlineErrorEntry[] = [];
   const filesWithMarkers: ScanInlineFileSummary[] = [];
@@ -298,7 +318,7 @@ export async function scanInline(
         ? [...marker.source, `[[${vaultRelSource}]]`]
         : [`[[${vaultRelSource}]]`];
       try {
-        const res = writeSignal(
+        const res = opts.policy.writeSignal(
           vault,
           {
             topic: marker.topic,

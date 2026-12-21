@@ -470,7 +470,13 @@ export async function probeRetrievalCorpus(
       vault: config.vault,
       configPath: config.configPath ?? "",
     });
-    const policy = await policyHandle.rulePolicy();
+    const settings = await policyHandle.rulePolicy();
+    const rules = await (await import("../../rules/index.ts")).openRules().groups("vaultMap");
+    const policy = {
+      ...settings,
+      loadVaultMap: rules.loadVaultMap,
+      resolveTokens: rules.resolveTokens,
+    };
     // No vault: no note roots to cover (design D14).
     const authorizedRoots =
       config.vault === null

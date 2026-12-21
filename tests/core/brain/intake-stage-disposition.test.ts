@@ -124,7 +124,7 @@ describe("intakeExtraction under a stage disposition", () => {
     expect(listEntities(vault, { category: "concept", status: "quarantine" })).toHaveLength(0);
     // The queue holds one entry per created page, publishing at the page's
     // canonical path.
-    const listing = listPendingLane(vault, REVIEW_LANE.notes);
+    const listing = listPendingLane(vault, REVIEW_LANE.notes, testRulePolicy);
     expect(listing.entries).toHaveLength(2);
     const targets = listing.entries.map((e) => e.publishTarget).toSorted();
     expect(targets).toEqual(
@@ -150,7 +150,7 @@ describe("intakeExtraction under a stage disposition", () => {
       join(vault, "Brain", "pending", "notes", `${staged!.pendingId}.md`),
       "utf8",
     );
-    applyPendingLane(vault, staged!.pendingId, SNAPSHOT_GATE);
+    applyPendingLane(vault, staged!.pendingId, SNAPSHOT_GATE, { policy: testRulePolicy });
     const page = canonicalPage("concept", staged!.entityId);
     expect(existsSync(join(vault, page))).toBe(true);
     expect(readFileSync(join(vault, page), "utf8")).toBe(stagedBytes);
@@ -222,7 +222,7 @@ describe("intakeExtraction under a stage disposition", () => {
         .map((e) => e.id)
         .toSorted(),
     ).toEqual(before);
-    expect(listPendingLane(vault, REVIEW_LANE.notes).entries).toHaveLength(0);
+    expect(listPendingLane(vault, REVIEW_LANE.notes, testRulePolicy).entries).toHaveLength(0);
   });
 
   test("an absent disposition keeps the publish arm byte-identical", () => {
@@ -233,7 +233,7 @@ describe("intakeExtraction under a stage disposition", () => {
     });
     expect(res.stagedEntityPages).toBeUndefined();
     expect(listEntities(vault, { category: "concept" })).toHaveLength(2);
-    expect(listPendingLane(vault, REVIEW_LANE.notes).entries).toHaveLength(0);
+    expect(listPendingLane(vault, REVIEW_LANE.notes, testRulePolicy).entries).toHaveLength(0);
   });
 
   test("a malformed extraction still refuses before any write", () => {
@@ -244,7 +244,7 @@ describe("intakeExtraction under a stage disposition", () => {
         platformDirsEnv: processDirsEnv(),
       }),
     ).toThrow(IntakeValidationError);
-    expect(listPendingLane(vault, REVIEW_LANE.notes).entries).toHaveLength(0);
+    expect(listPendingLane(vault, REVIEW_LANE.notes, testRulePolicy).entries).toHaveLength(0);
   });
 });
 
@@ -282,7 +282,7 @@ describe("the manifest row owes the disposition verdict too", () => {
     // The stage arm engaged: the summary went to the review queue.
     expect(res.staged).toBe(true);
     expect(res.pendingId).toBeDefined();
-    expect(listPendingLane(vault, REVIEW_LANE.ingest).entries).toHaveLength(1);
+    expect(listPendingLane(vault, REVIEW_LANE.ingest, testRulePolicy).entries).toHaveLength(1);
     // The manifest would vouch that this source is ingested current; a
     // staged ingest must not record itself as done while its output
     // awaits review - the row shares the page's verdict. Nothing else in
@@ -317,14 +317,15 @@ describe("the manifest row owes the disposition verdict too", () => {
     // that is itself only staged.
     expect(listEntities(vault, { category: "concept" })).toHaveLength(0);
     expect(listEntities(vault, { category: "concept", status: "quarantine" })).toHaveLength(0);
-    const notesEntries = listPendingLane(vault, REVIEW_LANE.notes).entries;
+    const notesEntries = listPendingLane(vault, REVIEW_LANE.notes, testRulePolicy).entries;
     expect(notesEntries).toHaveLength(2);
     expect(notesEntries.map((e) => e.publishTarget).toSorted()).toEqual(
       res.entitiesCreated.map((id) => canonicalPage("concept", id)).toSorted(),
     );
     // Applying the staged entries publishes exactly what a publish-disposition
     // ingest would have left behind.
-    for (const entry of notesEntries) applyPendingLane(vault, entry.id, SNAPSHOT_GATE);
+    for (const entry of notesEntries)
+      applyPendingLane(vault, entry.id, SNAPSHOT_GATE, { policy: testRulePolicy });
     expect(listEntities(vault, { category: "concept" })).toHaveLength(2);
   });
 
@@ -537,7 +538,7 @@ describe("staged intake defers relations into published pages (review M13)", () 
     const res = stageValidatorsToRestaking();
     const staged = res.stagedEntityPages?.[0];
     expect(staged).toBeDefined();
-    applyPendingLane(vault, staged!.pendingId, SNAPSHOT_GATE);
+    applyPendingLane(vault, staged!.pendingId, SNAPSHOT_GATE, { policy: testRulePolicy });
     // The same extraction again - the re-run the held-back manifest row
     // guarantees. Both endpoints are published now, so nothing is deferred
     // and the edge lands on the published page.
@@ -552,7 +553,7 @@ describe("staged intake defers relations into published pages (review M13)", () 
     const validators = getEntity(vault, { category: "concept", query: "Validators" });
     expect(validators?.relations).toEqual([{ relation: "related", target: staged!.entityId }]);
     // And the re-run staged nothing: the queue is empty.
-    expect(listPendingLane(vault, REVIEW_LANE.notes).entries).toHaveLength(0);
+    expect(listPendingLane(vault, REVIEW_LANE.notes, testRulePolicy).entries).toHaveLength(0);
   });
 
   test("a re-ingest while the staged pages are still pending dedupes onto the open entries", () => {
@@ -568,7 +569,7 @@ describe("staged intake defers relations into published pages (review M13)", () 
       platformDirsEnv: processDirsEnv(),
     });
     // One open entry per publish target - not a second pair.
-    const entries = listPendingLane(vault, REVIEW_LANE.notes).entries;
+    const entries = listPendingLane(vault, REVIEW_LANE.notes, testRulePolicy).entries;
     expect(entries).toHaveLength(2);
     expect(entries.map((e) => e.publishTarget).toSorted()).toEqual(
       (first.stagedEntityPages ?? []).map((s) => s.publishTarget).toSorted(),
@@ -606,7 +607,7 @@ describe("the deny arm publishes nothing (pinned at the ingest pipeline)", () =>
     expect(existsSync(join(vault, "Brain", "sources"))).toBe(false);
     expect(listEntities(vault, { category: "concept" })).toHaveLength(0);
     expect(existsSync(join(vault, ".open-second-brain", "ingest-manifest.json"))).toBe(false);
-    expect(listPendingLane(vault, REVIEW_LANE.notes).entries).toHaveLength(0);
-    expect(listPendingLane(vault, REVIEW_LANE.ingest).entries).toHaveLength(0);
+    expect(listPendingLane(vault, REVIEW_LANE.notes, testRulePolicy).entries).toHaveLength(0);
+    expect(listPendingLane(vault, REVIEW_LANE.ingest, testRulePolicy).entries).toHaveLength(0);
   });
 });

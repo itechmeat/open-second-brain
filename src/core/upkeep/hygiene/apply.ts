@@ -29,6 +29,8 @@
  * that action's error the fixed answer, and the other actions proceed.
  */
 
+import { requireRetargetOperations } from "../page-dedup.ts";
+import type { WikilinkRetargetPolicy } from "../../brain/notes/note-walk.ts";
 import { join } from "node:path";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 
@@ -50,7 +52,7 @@ import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 
 export interface HygieneApplyOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../../rules/index.ts").RuleCallerPort;
+  readonly policy: import("../../rules/index.ts").RuleCallerPort & WikilinkRetargetPolicy;
   /** Platform directories of the host, for preference writes and retirements. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
@@ -257,6 +259,8 @@ export async function applyHygienePlan(
   if (typeof opts?.resolveDeviceId !== "function") {
     throw new TypeError("applyHygienePlan: the read of this device's id is required");
   }
+  // The loop below is fail-soft: a missing operation refuses the whole call instead.
+  requireRetargetOperations(opts.policy, "applyHygienePlan");
   const dryRun = opts.dryRun === true;
   // Vault-identity write guard (context-integrity-gates, Unit J), placed
   // per the one rule the three appliers now share: at the entry point,

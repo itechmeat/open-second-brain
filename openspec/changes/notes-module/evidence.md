@@ -1,4 +1,8 @@
-# Evidence: the policy context of notes (tasks 2.1 to 2.5 and 2.9 to 2.16)
+# Evidence
+
+The first part of this page is the policy context of notes (tasks 2.1 to 2.5 and 2.9 to 2.16), the second the rules and claims operations of notes (tasks 1.2, 2.6 and 2.17 to 2.25), each measured against its own base.
+
+# The policy context of notes
 
 Measured with Bun 1.5.0 on the head of this part (the page axes, tier map facts and rules block markers lowered into `core/paths`, the note mirror below rules, and tasks 2.1 to 2.5 and 2.9 to 2.13), against its base: the committed `HEAD`, which holds the light rules door, the first pull request of the link graph and the rule writers that take the claims operations from their caller, measured the same way in a repository of its own. Static load sets: `bun run boundaries:measure -- --save` of both trees, compared per load point. Traced loads: the `src/` files a fresh process loads, against fresh copies of the rules output fixture (`tests/helpers/rules-output-fixture.ts`), commands, tools and hooks through `tests/helpers/route-load-trace.ts`, by one script on both trees.
 
@@ -59,3 +63,64 @@ The census search resolves a call `policy.<member>(` of a member of the policy h
 ## Records
 
 `bun run boundaries:update -- --base HEAD` (entries removed only), `bun run scripts/pack-manifest.ts --write` (the two files lowered into `core/paths` leave the list), `bun run catalog:build` and `bun run sync-plugin-mirrors` (no change). The derived `allow` lists of `scripts/catalogue/measure.py fill` equal those of `docs/module-catalogue.json`, and both catalogue forms agree. A build of the OpenClaw bundle with Bun 1.4.4, the version the continuous integration pins, gives the bytes of `openclaw/index.js`, which holds the lowered facts.
+
+# The rules and claims operations of notes
+
+Measured with Bun 1.5.0 by the same scripts, against the tree that holds the policy context of notes. The fixture of the traced commands also holds a note with a feedback marker, two duplicate preferences and a configured note folder, so that the commands reach their operations.
+
+## Inner imports
+
+`boundaries/baseline/core/brain/notes.jsonl` held 40 D1 entries whose file lies in the module and holds one: `write-session/engine.ts` to `src/core/claims/schema-pack.ts` (design Decision 12 item 9). In a trial of this part that took the schema pack from the claims door, `brain session submit`, `brain session approve` and `brain panel submit` loaded 502 files against 434.
+
+## Loads of this part
+
+`bun run boundaries:measure -- --compare` prints `load points 384 added 0 removed 0 findings 0`. Of the 384 points, 0 grew and 290 shrank (largest: `src/cli/brain/verbs/page-dedup.ts` and `lifecycle.ts` by 42 files, `actions.ts` by 41; the claims door by 30).
+
+| Route or hook | Base | Head |
+| --- | --- | --- |
+| CLI `brain note`; MCP `brain_note` | 463; 1665 | 460; 1660 |
+| MCP `brain_create_note`, `brain_append_note`, `brain_write_batch` | 1691 each | 1688 each |
+| MCP `brain_note_lifecycle`, `brain_scaffold_stub`, `brain_write_session`, `brain_writes` | 1668, 1667, 1667, 1667 | 1665, 1662, 1662, 1662 |
+| CLI `note-lifecycle move` and `move-folder`, applied | 707, 707 | 699, 699 |
+| CLI `session submit`, `session approve`, `panel submit` | 434 each | 427 each |
+| CLI `scan-inline`, `apply-markers` | 538, 514 | 538, 486 |
+| CLI `pending list`, `pending list --lane notes`, `pending apply` | 431, 431, 431 | 428, 403, 433 (accepted load, design Decision 12 item 8) |
+| CLI `scaffold-stub write`, `writes` | 525, 407 | 504, 403 |
+| CLI `page-dedup`, `page-dedup --apply` | 404, 404 | 333, 404 |
+| CLI `repair-lane`, `inbox-drain`, `hygiene scan`, `lifecycle correct` | 570, 628, 763, 541 | 562, 611, 752, 529 |
+| CLI `doctor`, `doctor --repair`, `health`, `trigger scan` | 1112, 1112, 1083, 1090 | equal |
+| CLI `status`, `summary`, `vitals` | 1160, 1130, 1042 | 1158, 1128, 1039 |
+| CLI `today`, `scan-citations`, `tension scan`, `tension list` | 535, 500, 518, 466 | 517, 474, 493, 436 |
+| CLI `lint`, `actions`, `validate`, `orphan-repair`, `digest`, `dead-letters` | 361, 416, 406, 376, 653, 508 | 356, 371, 395, 359, 641, 508 |
+| CLI `search` with no result; MCP `brain_search` | 901; 1684 | 900; 1682 |
+| CLI `claims list`, `label list`, `import-session` | 443, 455, 473 | 421, 426, 458 |
+| MCP `brain_doctor`, `brain_hygiene`, `brain_tension`, `brain_brief`, `brain_claims` | 1691, 1691, 1691, 1691, 1690 | 1688, 1688, 1689, 1689, 1685 |
+| Hooks `active-inject`, `session-capture`, `subagent-inject` (after a tool, at a sub-agent start) | 987, 667, 685, 732 | 980, 663, 681, 719 |
+| Hooks `gap-promote`, `nav-inject`, `neighbour-updates`, `recall-inject` | 555, 540, 572, 560 | 552, 538, 571, 559 |
+| Hooks `pulse-reply`, `pulse-session-end`, `stop-log-guardrail`, `view-render` | 549, 540, 525, 502 | 544, 536, 522, 498 |
+| The other twelve hooks | 74 to 271 | 74 to 268, none above its base |
+
+`brain pending apply` is the one traced route that grew. Each route also answers with the same standard output and exit code on both trees, apart from the times, record ids and index paths two runs differ by. The pins of the notes, rules and link graph routes and of every hook are set to the head figures.
+
+## Times of this part
+
+Complete operation, interleaved runs of both trees against fresh copies of the fixture, median of 20 after 2 warm-up runs, two batches, in milliseconds.
+
+| Command | Base | Head |
+| --- | --- | --- |
+| `brain note` | 84.8, 85.0 | 85.6, 85.3 |
+| `brain today` | 93.5, 94.6 | 93.6, 94.0 |
+| `brain apply-markers` | 85.0, 84.9 | 84.3, 84.6 |
+| `brain scan-inline` | 99.6, 99.3 | 102.4, 102.9 |
+| `brain pending list` | 76.0, 75.7 | 78.2, 78.1 |
+| `brain pending apply --dry-run` | 73.3, 73.7 | 77.2, 77.5 |
+
+The last three belong to the module and are not hot: they load the rules groups at the demand point, about 2 to 4 milliseconds.
+
+## Refusals of this part
+
+`tests/core/brain/notes/rules-operations-required.test.ts` holds a case per entry and member for 24 entries, and the widened `policy-operations-required.test.ts` the new members of the note writers; each compares every file under the temporary root before and after.
+
+## The reach census of this part
+
+The census search resolves the members the notes ports pick from a rules group or the claims door. Against the search of the base tree every row keeps its handlers and none loses one; the composers join the lists, and 256 rows have no handler ancestor on both. With the new rule switched off, 17 rows change and the fixture case fails; with the reading of members passed on as values removed, the same case fails.

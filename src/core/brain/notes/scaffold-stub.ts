@@ -30,6 +30,7 @@
  * instead of returning nothing, live in `core/search/dangling-targets.ts`.
  */
 
+import { NOTE_WALK_POLICY_MEMBERS } from "./note-walk.ts";
 import { statSync } from "node:fs";
 import { join, posix } from "node:path";
 
@@ -38,7 +39,6 @@ import { renderStub } from "./stub-render.ts";
 import {
   NOTE_WRITE_POLICY_MEMBERS,
   createNote,
-  requirePolicyOperations,
   type CreateNoteIfExists,
   type CreateNoteInput,
   type CreateNoteOutcome,
@@ -47,7 +47,7 @@ import {
   NoteTitleResolutionError,
   resolveNoteTarget as resolveNoteTitle,
 } from "./note-title-resolver.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { type PlatformDirsEnv, requirePolicyOperations } from "../../paths/index.ts";
 
 // ----- Materialising one target ---------------------------------------------
 
@@ -244,6 +244,12 @@ function assertSourcesExist(
   }
 }
 
+/** The operations a stub reads from its policy value: the note write and the title walk. */
+const SCAFFOLD_POLICY_MEMBERS = Object.freeze([
+  ...NOTE_WRITE_POLICY_MEMBERS,
+  ...NOTE_WALK_POLICY_MEMBERS,
+] as const satisfies ReadonlyArray<keyof ScaffoldStubInput["policy"]>);
+
 /**
  * Materialise a stub note for one unresolved wikilink target.
  *
@@ -252,8 +258,8 @@ function assertSourcesExist(
  * this function is reached only when a caller asked for it.
  */
 export function scaffoldStub(vault: string, input: ScaffoldStubInput): ScaffoldStubResult {
-  // The note write's policy operations, checked before any read.
-  requirePolicyOperations(input?.policy, NOTE_WRITE_POLICY_MEMBERS, "scaffoldStub");
+  // The operations of the note write and of the title walk, checked before any read.
+  requirePolicyOperations(input?.policy, SCAFFOLD_POLICY_MEMBERS, "scaffoldStub");
   const target = withoutSuffix(input.target.trim());
   if (target.length === 0) {
     throw new ScaffoldStubError("empty_target", "scaffold target must not be empty");

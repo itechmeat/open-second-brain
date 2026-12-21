@@ -108,7 +108,7 @@ The door SHALL NOT forward a name defined outside the module, whatever form a mo
 
 #### Scenario: A foreign name
 
-- **WHEN** the door is made to export `WriteRefusedError`, which `core/rules` defines and a module file forwards
+- **WHEN** the door is made to export `WriteRefusedError`, which `core/paths` defines
 - **THEN** the inventory test fails
 
 #### Scenario: A test-only name
@@ -416,7 +416,7 @@ A notes-owned command whose handler opens the policy groups at its demand point 
 #### Scenario: The route pins
 
 - **WHEN** `tests/cli/notes-routes.test.ts` traces the session submit, the session approve and the panel submit commands in fresh processes
-- **THEN** each loads at most 434 files against 430 on the base, and the applied note lifecycle move at most 707 against 711
+- **THEN** each loads at most 427 files against 430 before the policy groups moved to the demand point, and the applied note lifecycle move at most 699 against 711
 
 ### Requirement: The reach census follows policy operations
 
@@ -425,11 +425,94 @@ The lane-private partition reach census SHALL resolve a call `policy.<member>(` 
 #### Scenario: The decision ledger append
 
 - **WHEN** the reach census runs
-- **THEN** the decision ledger append keeps its 21 handlers and the table holds 256 rows with no handler ancestor
+- **THEN** the decision ledger append keeps every handler that reached it by an import, and the table holds 256 rows with no handler ancestor
 
 #### Scenario: The rule switched off
 
 - **WHEN** the fixture case "a policy operation called on the policy a caller passes is the edge of the import it replaces" runs without the rule
+- **THEN** it fails, and it passes with the rule
+
+### Requirement: Rules and claims operations arrive through the notes ports
+
+A file of the module SHALL read an operation of `core/rules` or `core/claims` only as a member of the value its caller passes, typed by a port of `src/core/brain/notes/note-walk.ts` that names the members the function reads, and SHALL import no inner file of `core/rules`, `core/brain/policy` or `core/brain/secrets`.
+
+#### Scenario: The recorded edges of the module
+
+- **WHEN** `boundaries/baseline/core/brain/notes.jsonl` is read
+- **THEN** its only D1 entry whose file lies in the module names `src/core/claims/schema-pack.ts` as the target
+
+#### Scenario: A new inner import
+
+- **WHEN** a file of the module imports `src/core/rules/signal.ts`
+- **THEN** `bun run boundaries:check` reports a D1 breach naming both files
+
+### Requirement: The schema pack edge of a write session is the one left
+
+The import of `src/core/claims/schema-pack.ts` in `write-session/engine.ts` SHALL be the only import of an inner claims file, and SHALL end when the claims door serves the schema pack without loading its eager closure.
+
+#### Scenario: The session commands
+
+- **WHEN** `brain session submit` runs
+- **THEN** it loads no claims door and stays within its pin
+
+### Requirement: Every entry refuses a missing rules or claims operation
+
+Every entry of the module that reads a rules or claims operation from its caller, and every caller of one that collects failures or reports a failed part as empty, SHALL refuse a missing policy value and one without a member it reads with a `TypeError` naming the entry and the member, before any read or write.
+
+#### Scenario: A partial value
+
+- **WHEN** `mergePage`, `scanInline`, `applyPendingLane` or `buildTodayDashboard` is called with a value that lacks one member it reads
+- **THEN** the call throws a `TypeError` naming that member, and every file under the temporary root is as before the call
+
+#### Scenario: A batch that collects failures
+
+- **WHEN** `applyDedupCandidates` or `retireDocumentCopies` is called without the page writers
+- **THEN** the call throws, and no failure is collected for a page
+
+### Requirement: The pending lanes read signals only for the signals lane
+
+`listPendingLane` SHALL take the signal readers from its caller, `listPendingPages` SHALL list the notes or the ingest lane without them, and `applyPendingLane` and `rejectPendingLane` SHALL take the ledger append and the signal state writer. The file SHALL forward no name of `core/rules`.
+
+#### Scenario: A lane of pages
+
+- **WHEN** `brain pending list --lane notes` runs
+- **THEN** it answers as before and loads neither the rules door nor a signal reader
+
+### Requirement: The write approval lane is read from the policy value
+
+`routeExtractedFacts` and `commitExtractedSignals` SHALL read `resolveWriteApprovalLane` from the policy value they take, and the claims door SHALL NOT load `src/core/brain/pending.ts` or the pending lanes.
+
+#### Scenario: The closure of the claims door
+
+- **WHEN** the load set of `src/core/claims/index.ts` is measured
+- **THEN** it holds neither `src/core/brain/pending.ts` nor `src/core/brain/notes/pending/pending-lanes.ts`
+
+#### Scenario: A value without the lane read
+
+- **WHEN** either function is called with a policy value that lacks `resolveWriteApprovalLane`
+- **THEN** it throws a `TypeError` naming the member, and the approval is not read as off
+
+### Requirement: Demand points of rules operations grow no other route
+
+No hook and no route of another module SHALL load more files than before its operations moved to the demand point. `brain pending apply` SHALL load at most 4 files more, and `brain scan-inline`, `brain apply-markers`, `brain pending list` and `brain page-dedup --apply` SHALL be pinned at their measured figures.
+
+#### Scenario: The pins
+
+- **WHEN** `tests/cli/notes-routes.test.ts` traces those commands in fresh processes
+- **THEN** they load at most 433, 538, 486, 428 and 404 files, against 431, 538, 514, 431 and 404 before
+
+### Requirement: The reach census follows the notes ports
+
+The lane-private partition reach census SHALL resolve a member of `policy` that a port of `note-walk.ts` picks from a rules group to the function the rules opener forwards, and one it picks from the claims door to the claims function of that name, whether the member is called or passed on as a value.
+
+#### Scenario: The handlers of the real tree
+
+- **WHEN** the census runs on the repository
+- **THEN** every write keeps the handlers it had when the module imported the operations, and 256 rows have no handler ancestor
+
+#### Scenario: The rule switched off
+
+- **WHEN** the fixture case "a rules or claims operation named by the notes ports is the function its door forwards" runs without the rule
 - **THEN** it fails, and it passes with the rule
 
 ### Requirement: Store remainder rows do not expire at the declaration

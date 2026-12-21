@@ -43,6 +43,7 @@
  * the existing `doctor` legacy command on an empty vault.
  */
 
+import { requirePolicyOperations } from "../../paths/index.ts";
 import { join, relative, resolve } from "node:path";
 
 import { toPosix } from "../../path-safety.ts";
@@ -76,7 +77,13 @@ import {
   pinnedWithoutRecentEvidenceCheck,
 } from "./preference-hygiene.ts";
 import { duplicateIdCheck, preferenceCheck, retiredCheck, signalCheck } from "./record-checks.ts";
-import { collectAllBasenames, readLogSnapshot, type LogSnapshot } from "../notes/record-reads.ts";
+import {
+  collectAllBasenames,
+  readLogSnapshot,
+  requireBasenameReads,
+  RETIRED_READ_MEMBERS,
+  type LogSnapshot,
+} from "../notes/record-reads.ts";
 import { readAllPreferenceRecords } from "./records.ts";
 import { embeddingSunsetCheck } from "./embedding-sunset-check.ts";
 import { embeddingsHealthCheck } from "./embeddings-health-check.ts";
@@ -426,6 +433,10 @@ export function runDoctor(
   opts: RunDoctorOptions,
   configPath: string,
 ): RunDoctorResult {
+  // Asked before any check: a check that fails soft would report a
+  // missing reader as one more thing it could not measure.
+  requireBasenameReads(opts?.policy, "runDoctor");
+  requirePolicyOperations(opts.policy, RETIRED_READ_MEMBERS, "runDoctor");
   // The doctor writes nothing: a shard gone since this machine read it is
   // reported, and no shard is recorded as seen.
   // One pass verifies each store byte once: a shard the pass reads again
@@ -748,7 +759,7 @@ function runArchivedTreePass(
     // On a switched vault the link targets are the store's record pages
     // plus two directory listings (the Brain/ root and its log folder, the
     // log days a retirement's `retired_by` names); no walk of the tree.
-    knownBasenames: collectAllBasenames(vault, {
+    knownBasenames: collectAllBasenames(vault, opts.policy, {
       site: CONTEXT_SITE,
       consequence:
         "its files are absent from the basename universe every link check resolves against, so " +
@@ -909,7 +920,7 @@ function resolveContext(
     protectToOwner: opts.protectToOwner,
     platformDirsEnv: opts.platformDirsEnv,
     readIndexStamp: opts.readIndexStamp,
-    knownBasenames: collectAllBasenames(vault, {
+    knownBasenames: collectAllBasenames(vault, opts.policy, {
       site: CONTEXT_SITE,
       consequence:
         "its files are absent from the basename universe every link check resolves against, so " +

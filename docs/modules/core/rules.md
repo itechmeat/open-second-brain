@@ -8,6 +8,8 @@ The managed-block marker spellings and block ids of the agent rules files are lo
 
 The note mirror, its outcome table and the report composer of a mirror live in `src/core/brain/log.ts`, the appender the mirror writes through; the `mirror` group of the rules handle holds the signal mirror and the namespace resolver only, and the door exports no type `MirrorOutcome`.
 
+The group `vaultMap` holds the vault map readers a note walk takes, and the group `pageRecords` the parsed records of the store beside the page views of the group `pages`; each loads its one file.
+
 ## State
 
 The module writes the preference, preference-evidence and preference-remove records, signal states and removals, rule subjects, rule strikes and the setting `rules.strike_limit` that a vault holds. It owns the signals and their states, the preference records and their evidence, rule subjects, holds and strikes, the standing and scoped rules, the per-preference audit trail and the edit history of a vault; the folds of storage read them. Every door function that touches a vault, a store or an identity receives it as a parameter or a context field; no module-level value depends on a vault. The claims operations the module uses arrive from the caller with the policy operations, typed `RuleCallerPort`, so loading the door loads no claims code.

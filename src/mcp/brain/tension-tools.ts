@@ -34,7 +34,7 @@ import { wrapToolErrors } from "./shared.ts";
 import { laneVault, vaultForNoteAction } from "./lane-vault.ts";
 import { defaultConfigPath, resolveAgentName } from "../../core/config.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
-import { TENSION_NOTE_WALK } from "../../core/brain/notes/note-walk.ts";
+import { tensionNoteWalk } from "../../core/brain/notes/note-walk.ts";
 
 const TOOL = "brain_tension";
 
@@ -135,7 +135,9 @@ async function toolBrainTension(
           },
           configPath: ctx.configPath ?? defaultConfigPath(),
           platformDirsEnv: processDirsEnv(),
-          noteWalk: TENSION_NOTE_WALK,
+          noteWalk: tensionNoteWalk(
+            await (await import("../rule-claims-operations.ts")).vaultMapOperations(),
+          ),
           resolveAgentName,
           ...(jaccard !== undefined ? { jaccard } : {}),
           ...(agent ? { agent } : {}),
@@ -203,7 +205,9 @@ async function toolBrainTension(
             ...(await openRulePolicy()),
             ...(await (await import("../rule-claims-operations.ts")).policyGroups("scope")),
           },
-          noteWalk: TENSION_NOTE_WALK,
+          noteWalk: tensionNoteWalk(
+            await (await import("../rule-claims-operations.ts")).vaultMapOperations(),
+          ),
           configPath: ctx.configPath ?? defaultConfigPath(),
           protectToOwner: ctx.protectToOwner,
           markSource: processDirsEnv(),

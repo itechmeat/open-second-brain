@@ -92,8 +92,10 @@ describe.each(LANE_MODES)("the review queue's reject (%s)", (mode) => {
       "Brain/sources/src-paper.md",
       () => "---\nkind: brain-source\n---\nPaper.\n",
     );
-    const rejected = rejectPendingLane(vault, staged.pendingId, "not useful", SNAPSHOT_GATE);
-    expect(listPendingLane(vault, "ingest").entries).toEqual([]);
+    const rejected = rejectPendingLane(vault, staged.pendingId, "not useful", SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+    });
+    expect(listPendingLane(vault, "ingest", testRulePolicy).entries).toEqual([]);
     expect(lanePageExists(vault, rejected.path)).toBe(true);
     if (mode === "legacy") return;
     expect(lane.vaultHash()).toBe(before);
@@ -117,7 +119,9 @@ describe("a staged page's reject on a store-only machine", () => {
     // The reason names a private page: the retire copy is private. The
     // staged entry lives in shared, so its tombstone (no content) stays
     // there: a machine that holds only shared sees the staged page go.
-    rejectPendingLane(vault, staged.pendingId, "duplicates [[notes/secret]]", SNAPSHOT_GATE);
+    rejectPendingLane(vault, staged.pendingId, "duplicates [[notes/secret]]", SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+    });
     const added = lane.laneRecords("shared").slice(stagedShared);
     expect(added.map((r) => r.kind)).toEqual(["lane-entry-remove"]);
     expect(JSON.stringify(added.map((r) => r.body))).not.toContain("secret");
@@ -144,7 +148,7 @@ describe("a staged signal's reject on a store-only machine", () => {
       testRulePolicy,
     );
     holdMigrationGate(vault, "leftover");
-    rejectPending(vault, staged.id, "not a rule", SNAPSHOT_GATE);
+    rejectPending(vault, staged.id, "not a rule", SNAPSHOT_GATE, { policy: testRulePolicy });
     const states = readSignals({ vault }, { states: "all" }).map((s) => [s.id, s.state]);
     expect(states).toEqual([[staged.id, "rejected"]]);
   });

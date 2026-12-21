@@ -26,12 +26,13 @@
  * bytes, so it passes no cap.
  */
 
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 import { sep } from "node:path";
 
 import { resolveNotePath } from "../note-path.ts";
 import { ANCHORED_WIKILINK_RE, normaliseWikilinkTarget } from "../wikilink.ts";
 import {
+  NOTE_WALK_POLICY_MEMBERS,
   buildNoteWalkRules,
   resolveNoteRoots,
   walkMarkdownFiles,
@@ -75,6 +76,7 @@ export function resolveNoteTarget(
   configPath: string,
   policy: NoteWalkPolicy,
 ): string {
+  requirePolicyOperations(policy, NOTE_WALK_POLICY_MEMBERS, "resolveNoteTitle");
   const raw = rawTarget ?? "";
   const body = extractTargetBody(raw);
   if (body.length === 0) {

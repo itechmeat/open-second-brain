@@ -1,9 +1,13 @@
 /**
- * The notes commands that obtain the policy groups where they run: each
- * route traced in a fresh process against a fresh copy of the rules output
- * fixture, its resolved load within the pinned figure. The figure of each
- * includes the policy door's eager closure, which the command loads at its
- * demand point (an accepted load of these owned, non-hot routes).
+ * The commands that obtain the policy groups or the rules operations of
+ * the notes files where they run: each route traced in a fresh process
+ * against a fresh copy of the rules output fixture, its resolved load
+ * within the pinned figure. A figure includes the eager closure of each
+ * door the command loads at its demand point: the policy door (four files)
+ * and the rules door with its opener (two files), an accepted load of the
+ * notes-owned, non-hot routes. `brain page-dedup --apply` belongs to the
+ * upkeep module and loads no more than before it took the link rewrite's
+ * operations from its caller.
  */
 import {
   afterAll,
@@ -32,22 +36,32 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 3);
 
 /** The resolved files each route loads in a fresh process on this head. */
 const HEAD_PINS = {
-  noteMove: 707,
-  sessionSubmit: 434,
-  sessionApprove: 434,
-  panelSubmit: 434,
+  noteMove: 699,
+  sessionSubmit: 427,
+  sessionApprove: 427,
+  panelSubmit: 427,
+  scanInline: 538,
+  applyMarkers: 486,
+  pendingList: 428,
+  pendingApply: 433,
+  dedupApply: 404,
 } as const;
 
 /**
- * The resolved files each route loaded before the policy groups moved to
- * the demand point. The session branches gain the policy door's eager
- * closure (4 files); the applied move loads fewer files than before.
+ * The resolved files each route loaded before its operations moved to the
+ * demand point: the policy groups for the first four, the rules and claims
+ * operations for the others.
  */
 const BASE_FIGURES = {
   noteMove: 711,
   sessionSubmit: 430,
   sessionApprove: 430,
   panelSubmit: 430,
+  scanInline: 538,
+  applyMarkers: 514,
+  pendingList: 431,
+  pendingApply: 431,
+  dedupApply: 404,
 } as const;
 
 /** The most a route may load beyond its base figure: the policy door's eager closure. */
@@ -101,7 +115,7 @@ function parkedSession(f: Fixture): { readonly id: string; readonly body: string
   return { id, body };
 }
 
-describe("the notes routes that load the policy groups at their demand point", () => {
+describe("the routes that load the operations of the notes files at their demand point", () => {
   test("brain note-lifecycle move loads within its pinned figure", () => {
     const f = newFixture();
     mkdirSync(join(f.vault, "Notes"), { recursive: true });
@@ -154,5 +168,102 @@ describe("the notes routes that load the policy groups at their demand point", (
     expect(JSON.parse(trace.stdout)).toMatchObject({ status: "needs-llm-step" });
     console.log(`brain panel submit: ${trace.files.length} files`);
     expectWithinPin("panelSubmit", trace.files.length);
+  });
+
+  test("brain scan-inline loads within its pinned figure", () => {
+    const f = newFixture();
+    mkdirSync(join(f.vault, "Notes"), { recursive: true });
+    writeFileSync(
+      join(f.vault, "Notes", "route-pin.md"),
+      '# Route pin\n\n@osb feedback negative topic=route-pin principle="Pin the route"\n',
+      "utf8",
+    );
+    const trace = run(f, [
+      "brain",
+      "scan-inline",
+      "--path",
+      "Notes",
+      "--agent",
+      "fixture-agent",
+      "--json",
+    ]);
+    expect(trace.exitCode).toBe(0);
+    expect(JSON.parse(trace.stdout)).toMatchObject({ found: 1, created: 1, errors: [] });
+    console.log(`brain scan-inline: ${trace.files.length} files`);
+    expectWithinPin("scanInline", trace.files.length);
+  });
+
+  test("brain apply-markers loads within its pinned figure", () => {
+    const f = newFixture();
+    mkdirSync(join(f.vault, "Notes"), { recursive: true });
+    writeFileSync(join(f.vault, "Notes", "route-pin.md"), "# Route pin\n", "utf8");
+    const trace = run(f, ["brain", "apply-markers", "--path", "Notes", "--json"]);
+    expect(trace.exitCode).toBe(0);
+    expect(JSON.parse(trace.stdout)).toMatchObject({ ok: true, apply: false });
+    console.log(`brain apply-markers: ${trace.files.length} files`);
+    expectWithinPin("applyMarkers", trace.files.length);
+  });
+
+  test("brain pending list reads the staged signals within its pinned figure", () => {
+    const f = newFixture();
+    const trace = run(f, ["brain", "pending", "list", "--json"]);
+    expect(trace.exitCode).toBe(0);
+    console.log(`brain pending list: ${trace.files.length} files`);
+    expectWithinPin("pendingList", trace.files.length);
+  });
+
+  test("brain pending apply loads within its pinned figure", () => {
+    const f = newFixture();
+    const lane = join(f.vault, "Brain", "pending", "notes");
+    mkdirSync(lane, { recursive: true });
+    writeFileSync(join(lane, "note-2026-11-01-Route%20pin.md"), "# Route pin\n", "utf8");
+    const trace = run(f, [
+      "brain",
+      "pending",
+      "apply",
+      "note-2026-11-01-Route%20pin",
+      "--dry-run",
+      "--json",
+    ]);
+    expect(trace.exitCode).toBe(0);
+    expect(JSON.parse(trace.stdout)).toMatchObject({ status: "would-apply" });
+    console.log(`brain pending apply: ${trace.files.length} files`);
+    expectWithinPin("pendingApply", trace.files.length);
+  });
+
+  test("brain page-dedup --apply loads no more than before", () => {
+    const f = newFixture();
+    mkdirSync(join(f.vault, "Brain", "preferences"), { recursive: true });
+    for (const slug of ["pin-a", "pin-b"]) {
+      writeFileSync(
+        join(f.vault, "Brain", "preferences", `pref-${slug}.md`),
+        [
+          "---",
+          "kind: brain-preference",
+          `id: pref-${slug}`,
+          "created_at: 2026-01-01T00:00:00Z",
+          "tags: [brain, brain/preference]",
+          "topic: route-pin",
+          "_status: confirmed",
+          "principle: Pin the load of every route",
+          "_evidenced_by: []",
+          "_confidence: low",
+          "_applied_count: 0",
+          "_violated_count: 0",
+          "_last_evidence_at: null",
+          "pinned: false",
+          "---",
+          "see [[pref-pin-a]] and [[pref-pin-b]]",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+    }
+    const trace = run(f, ["brain", "page-dedup", "--apply", "--yes", "--json"]);
+    expect(trace.exitCode).toBe(0);
+    expect(JSON.parse(trace.stdout)).toMatchObject({ merged: 1, failures: [] });
+    console.log(`brain page-dedup --apply: ${trace.files.length} files`);
+    expectWithinPin("dedupApply", trace.files.length);
+    expect(trace.files.length).toBeLessThanOrEqual(BASE_FIGURES.dedupApply);
   });
 });

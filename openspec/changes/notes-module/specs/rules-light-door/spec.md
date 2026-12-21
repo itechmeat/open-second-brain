@@ -1,11 +1,16 @@
 # Spec Delta
 
+## RENAMED Requirements
+
+- FROM: `### Requirement: The handle has eighteen groups`
+- TO: `### Requirement: The handle has twenty groups`
+
 ## MODIFIED Requirements
 
 ### Requirement: The door holds the opener and the types
 
 `src/core/rules/index.ts` SHALL export the value `openRules` and type names only: the opener types
-`RulesHandle`, `RulesGroups`, `RulesGroupName`, `RulesGroupsOf` and the 18 group interfaces, 75 type
+`RulesHandle`, `RulesGroups`, `RulesGroupName`, `RulesGroupsOf` and the 20 group interfaces, 75 type
 names of the rule lifecycle door and `WriteDispositionPolicy`, each forwarded from the file that declares
 it. The types `MergePointerLookup`, `PageLifecycle` and `RulesBlockId` SHALL be exports of the `core/paths`
 door and the type `MirrorOutcome` an export of `src/core/brain/log.ts`, never of this door. No value the rule
@@ -26,6 +31,19 @@ lifecycle door exported SHALL be an export of the door. Loading the door SHALL l
 
 - **WHEN** the static closure of the door is computed
 - **THEN** it holds `src/core/rules/index.ts` and `src/core/rules/open.ts`
+
+### Requirement: The handle has twenty groups
+
+The handle `openRules()` returns SHALL have the method `groups` and one method per group, 20 in all: `facts`,
+`signals`, `preferencePages`, `preferences`, `pages`, `pageRecords`, `gates`, `checks`, `vaultMap`, `subjects`,
+`evidence`, `lifecycle`, `expiry`, `digests`, `capture`, `extraction`, `standing`, `trust`, `mirror` and
+`prefilter`, each typed by the group interface of its name, `RulesFactsGroup` to `RulesPrefilterGroup`.
+`vaultMap` SHALL load `gates/role-tokens.ts` alone and `pageRecords` SHALL load `memory-page-records.ts` alone.
+
+#### Scenario: The handle is opened
+
+- **WHEN** `openRules()` returns
+- **THEN** its keys are the 20 group names and `groups`, each a function
 
 ### Requirement: Every rule operation is a member of one group
 
@@ -66,12 +84,12 @@ resolve tracer, and its output and exit code SHALL equal the captured ones.
 #### Scenario: The owned commands
 
 - **WHEN** the CLI commands `brain feedback`, `apply-evidence`, `retention`, `reject`, `merge`, `audit`, `lifecycle`, `expire`, `rules`, `standing-rules`, `extract-signals`, `signal` and `lessons` run against the route fixture
-- **THEN** they load no more than 539, 370, 400, 540, 530, 370, 541, 521, 339, 414, 550, 402 and 535 source files
+- **THEN** they load no more than 534, 365, 396, 535, 518, 365, 525, 516, 336, 410, 545, 399 and 518 source files
 
 #### Scenario: The owned tools
 
 - **WHEN** the MCP tools `brain_feedback`, `brain_apply_evidence`, `brain_expire`, `brain_retention`, `brain_audit`, `brain_extract_signals`, `brain_lifecycle` and `brain_rules` run in a fresh server process
-- **THEN** they load no more than 1669, 1668, 1691, 1667, 1667, 1710, 1673 and 1667 source files
+- **THEN** they load no more than 1664, 1663, 1686, 1662, 1662, 1705, 1668 and 1662 source files
 
 #### Scenario: A route loads more than its pin
 

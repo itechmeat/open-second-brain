@@ -86,7 +86,10 @@ async function toolBrainDoctor(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const policy = await openRulePolicy();
+  const policy = {
+    ...(await openRulePolicy()),
+    ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),
+  };
   // `null` on a server with no vault: the pass runs the store-side checks
   // (design D14). A repair rewrites the legacy tree and reads `ctx.vault`,
   // which refuses with `vault_required` there.
@@ -363,7 +366,10 @@ async function toolBrainHealth(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const policy = await openRulePolicy();
+  const policy = {
+    ...(await openRulePolicy()),
+    ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),
+  };
   const format = coerceFormat(args);
   // The detectors run over the records this caller may read: a concept
   // gap is a term and its frequency taken over principle TEXT, so the
@@ -462,7 +468,10 @@ async function toolBrainStatus(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const policy = await openRulePolicy();
+  const policy = {
+    ...(await openRulePolicy()),
+    ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),
+  };
   const format = coerceFormat(args);
   // The hygiene count keeps the findings `brain_hygiene` would list for
   // this caller - the owner and reach views, ANDed over each finding's

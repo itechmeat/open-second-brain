@@ -37,19 +37,19 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 /** The resolved files each command loads in a fresh process on this head. */
 const HEAD_PINS: Readonly<Record<string, number>> = {
-  feedback: 539,
-  "apply-evidence": 370,
-  retention: 400,
-  reject: 540,
-  merge: 530,
-  audit: 370,
-  lifecycle: 541,
-  expire: 521,
-  rules: 339,
-  "standing-rules": 414,
-  "extract-signals": 550,
-  signal: 402,
-  lessons: 535,
+  feedback: 534,
+  "apply-evidence": 365,
+  retention: 396,
+  reject: 535,
+  merge: 518,
+  audit: 365,
+  lifecycle: 525,
+  expire: 516,
+  rules: 336,
+  "standing-rules": 410,
+  "extract-signals": 545,
+  signal: 399,
+  lessons: 518,
 };
 
 /** The resolved files each command loaded on the base, before the door. */
@@ -74,7 +74,7 @@ const BASE_PINS: Readonly<Record<string, number>> = {
  * The rule writers take the claims operations from their caller, so the
  * rules door loads no claims code and the head figure is below the base.
  */
-const BRAIN_NOTE_PIN = 463;
+const BRAIN_NOTE_PIN = 460;
 const BRAIN_NOTE_BASE = 516;
 const BRAIN_NOTE_ARGS = ["brain", "note", "route pin note", "--json"] as const;
 

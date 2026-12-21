@@ -26,7 +26,6 @@
 {"rule":"D1","file":"src/core/sources/research/research.ts","target":"src/core/brain/secrets/secret-resolver.ts"}
 {"rule":"D1","file":"src/core/sources/source-cleanup-reach.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/sources/source-cleanup.ts","target":"src/core/brain/policy/write-gate.ts"}
-{"rule":"D1","file":"src/core/sources/source-cleanup.ts","target":"src/core/rules/gates/recoverability.ts"}
 {"rule":"D1","file":"src/core/sources/source-cleanup.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/sources/source-cleanup.ts","target":"src/core/rules/rule-state-place.ts"}
 {"rule":"D1","file":"src/core/sources/source-cleanup.ts","target":"src/core/rules/signal-state.ts"}

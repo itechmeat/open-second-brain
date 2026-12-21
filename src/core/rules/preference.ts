@@ -109,8 +109,8 @@ import {
 } from "../brain/paths.ts";
 
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
-import { OWNER_UNRESOLVED, normalizeAgentScope, ownerStampFor } from "../graph/agent-scope.ts";
-import { normalizeAgentArgument } from "../agent-identity.ts";
+import { OWNER_UNRESOLVED, normalizeAgentScope, ownerStampFor } from "../paths/index.ts";
+import { normalizeAgentArgument } from "../paths/index.ts";
 import {
   requirePlatformDirsEnv,
   resolveAgentNameWith,

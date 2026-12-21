@@ -49,7 +49,14 @@
  * `<member>: typeof import("<file>").<name>`, or a member of
  * `RulePolicyPort` declared `<member>: <Group>["<groupMember>"]`, stands
  * for the function `<name>` of `<file>`, so `policy.checkWriteBinding(...)`
- * is the edge of the import of the write binding it replaces. A rules
+ * is the edge of the import of the write binding it replaces. The rules
+ * and claims operations a notes writer reads from the same `policy` are
+ * named by the ports of `src/core/brain/notes/note-walk.ts`: a member of
+ * `Pick<Rules<Name>Group, "<member>">` is the member the rules opener
+ * forwards, and one of `Pick<typeof import("<claims door>"), "<member>">`
+ * is the claims door function of that name. Such a member passed on as a
+ * value (`host: { writePreference: policy.writePreference }`) counts as a
+ * call, like every other function passed as a value. A rules
  * handle taken in one
  * of the followed forms of `tests/helpers/rules-opener-forms.ts` (a group
  * bound to a name, destructured, reached through the door or a handle, or
@@ -425,6 +432,9 @@ function spellingsIn(file: string, names: ReadonlyArray<string>): Spellings {
 /** A call of a member on `policy`, whitespace and line breaks allowed around the dot. */
 const PORT_CALL = /(?<![A-Za-z0-9_$])policy\s*\.\s*([A-Za-z0-9_$]+)\s*\(/g;
 
+/** A member of `policy` passed on as a value: an argument or a property value. */
+const PORT_VALUE = /[(,:]\s*(?:[A-Za-z0-9_$]+\.)?policy\.([A-Za-z0-9_$]+)\s*(?=[,)}\]])/g;
+
 /** The names a function's code lines call: plain names and `ns.name` pairs. */
 function calledNames(
   lines: ReadonlyArray<string>,
@@ -459,6 +469,7 @@ function calledNames(
   // receives, read over the joined code so a call the formatter splits
   // before its `.member(` still counts.
   for (const m of codes.join("\n").matchAll(PORT_CALL)) port.add(m[1]!);
+  for (const m of codes.join("\n").matchAll(PORT_VALUE)) port.add(m[1]!);
   return { plain, ns, port };
 }
 
@@ -524,6 +535,33 @@ function policyPortOf(src: string): ReadonlyMap<string, PolicyMember> {
     if (target !== undefined && !out.has(m[1]!)) out.set(m[1]!, target);
   }
   return out;
+}
+
+/** The rules and claims operations a notes writer reads from its caller, by the door that defines them. */
+interface NotesPort {
+  readonly rules: ReadonlySet<string>;
+  readonly claims: ReadonlySet<string>;
+}
+
+/** A `Pick` of a rules group or of the claims door in the notes ports, with its member names. */
+const NOTES_PORT_PICK =
+  /Pick<\s*(?:(Rules[A-Za-z]+Group)|typeof\s+import\(\s*"[^"]*\/claims\/index\.ts"\s*\))\s*,\s*((?:\|?\s*"[A-Za-z0-9_$]+"\s*)+),?\s*>/g;
+
+/** The members the port types of `note-walk.ts` pick from a rules group or the claims door. */
+function notesPortOf(src: string): NotesPort {
+  const rules = new Set<string>();
+  const claims = new Set<string>();
+  let declarations: string;
+  try {
+    declarations = readFileSync(join(src, "core", "brain", "notes", "note-walk.ts"), "utf8");
+  } catch {
+    return { rules, claims };
+  }
+  for (const m of declarations.matchAll(NOTES_PORT_PICK)) {
+    const into = m[1] === undefined ? claims : rules;
+    for (const member of m[2]!.matchAll(/"([A-Za-z0-9_$]+)"/g)) into.add(member[1]!);
+  }
+  return { rules, claims };
 }
 
 /** A name, or a `ns.name` pair, passed as a value. */
@@ -913,6 +951,7 @@ function callGraph(
   modules: ReadonlyArray<string>,
   claimsPort: ClaimsPort | null,
   policyPort: ReadonlyMap<string, PolicyMember>,
+  notesPort: NotesPort,
   door: string,
 ): {
   nodes: Map<string, Node>;
@@ -930,6 +969,7 @@ function callGraph(
     return l;
   };
   const opener = join(dirname(door), "open.ts");
+  const claimsDoor = join(dirname(door), "..", "claims", "index.ts");
   const ensureFile = (file: string): Map<string, Node[]> => {
     let named = byFile.get(file);
     if (named !== undefined) return named;
@@ -1013,8 +1053,14 @@ function callGraph(
             continue;
           }
           const member = policyPort.get(name);
-          if (member === undefined) continue;
-          for (const t of exported(member.file, member.name, new Set())) n.callees.add(t.id);
+          if (member !== undefined) {
+            for (const t of exported(member.file, member.name, new Set())) n.callees.add(t.id);
+          } else if (notesPort.rules.has(name)) {
+            forwarded(file, n.fn.start, name);
+            for (const t of exported(opener, name, new Set())) n.callees.add(t.id);
+          } else if (notesPort.claims.has(name)) {
+            for (const t of exported(claimsDoor, name, new Set())) n.callees.add(t.id);
+          }
         }
       }
     }
@@ -1053,6 +1099,7 @@ export function scanCensus(roots: CensusRoots = ROOTS): CensusSite[] {
     modules,
     claimsPortOf(SRC),
     policyPortOf(SRC),
+    notesPortOf(SRC),
     join(SRC, "core", "rules", "index.ts"),
   );
   // The readers of the caller's fold, to a fixed point over the graph.

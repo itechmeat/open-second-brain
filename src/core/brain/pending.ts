@@ -29,6 +29,7 @@
  */
 
 import type { PlatformDirsEnv } from "../paths/index.ts";
+import type { PendingResolutionPolicy, PendingSignalReads } from "./notes/note-walk.ts";
 import { brainDirsForWrite } from "./paths.ts";
 import { writeSignal, type WriteSignalInput } from "../rules/signal.ts";
 import type { BrainSignal, DestructiveSnapshotGate } from "./types.ts";
@@ -110,12 +111,12 @@ export function stagePendingSignal(
 
 /**
  * List the staged signals in `Brain/pending/`, sorted by id. Delegates to
- * the lanes engine; corrupt files are partitioned as unreadable there, so
+ * the lanes engine with the signal readers of the caller; corrupt files are partitioned as unreadable there, so
  * this historical surface keeps skipping them.
  */
-export function listPending(vault: string): PendingEntry[] {
+export function listPending(vault: string, signals: PendingSignalReads): PendingEntry[] {
   const out: PendingEntry[] = [];
-  for (const entry of listPendingLane(vault, REVIEW_LANE.signals).entries) {
+  for (const entry of listPendingLane(vault, REVIEW_LANE.signals, signals).entries) {
     if (entry.signal !== undefined)
       out.push({ id: entry.id, path: entry.path, signal: entry.signal });
   }
@@ -123,6 +124,8 @@ export function listPending(vault: string): PendingEntry[] {
 }
 
 export interface PendingApplyOptions {
+  /** The decision ledger append and the signal state writer, from the caller. */
+  readonly policy: PendingResolutionPolicy;
   /** True previews the move and writes nothing; false performs it. */
   readonly dryRun?: boolean;
 }
@@ -147,12 +150,14 @@ export function applyPending(
   vault: string,
   id: string,
   snapshotGate: DestructiveSnapshotGate,
-  opts: PendingApplyOptions = {},
+  opts: PendingApplyOptions,
 ): PendingApplyResult {
   return applyPendingLane(vault, id, snapshotGate, opts);
 }
 
 export interface RejectPendingOptions {
+  /** The decision ledger append and the signal state writer, from the caller. */
+  readonly policy: PendingResolutionPolicy;
   /** Injected clock for a deterministic `retired_at`. Defaults to now. */
   readonly now?: Date;
 }
@@ -170,7 +175,7 @@ export function rejectPending(
   id: string,
   reason: string,
   snapshotGate: DestructiveSnapshotGate,
-  opts: RejectPendingOptions = {},
+  opts: RejectPendingOptions,
 ): StageResult {
   return rejectPendingLane(vault, id, reason, snapshotGate, opts);
 }

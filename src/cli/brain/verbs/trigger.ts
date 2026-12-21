@@ -29,6 +29,7 @@ import {
   parse,
   resolveBrainVault,
   openRulePolicy,
+  doctorReadOperations,
 } from "../helpers.ts";
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
@@ -125,7 +126,7 @@ export async function cmdBrainTrigger(argv: string[]): Promise<number> {
 
     if (action === "scan") {
       const cooldownDays = resolveTriggerCooldownDays(config);
-      const policy = await openRulePolicy();
+      const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
       const result = scanTriggers(vault, {
         now,
         cooldownDays,

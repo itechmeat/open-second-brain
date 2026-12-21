@@ -688,6 +688,7 @@ export async function toolBrainToday(
   const policy = {
     ...(await openRulePolicy()),
     ...(await (await import("../rule-claims-operations.ts")).policyGroups("scope")),
+    ...(await (await import("../rule-claims-operations.ts")).vaultMapOperations()),
   };
   const dashboard = buildTodayDashboard(ctx.vault, {
     policy,

@@ -175,13 +175,15 @@ export function findDuplicateCandidates(vault: string): DedupReport {
 // in `notes/wikilink-retarget.ts` and is re-exported here by name.
 export {
   basenameCollides,
+  requireRetargetOperations,
   retargetWikilinks,
   type RetargetWikilinksOptions,
   type WikilinkRetarget,
   type WikilinkRetargetReport,
   type WikilinkRewriteFailure,
 } from "../brain/notes/wikilink-retarget.ts";
-import { retargetWikilinks } from "../brain/notes/wikilink-retarget.ts";
+import { requireRetargetOperations, retargetWikilinks } from "../brain/notes/wikilink-retarget.ts";
+import type { WikilinkRetargetPolicy } from "../brain/notes/note-walk.ts";
 
 /**
  * A wikilink rewrite that gave up partway: `rewritten` files were
@@ -225,7 +227,9 @@ export function patchWikilinks(
   configPath: string,
   oldTarget: string,
   newTarget: string,
+  policy: WikilinkRetargetPolicy,
 ): number {
+  requireRetargetOperations(policy, "patchWikilinks");
   if (oldTarget === newTarget) {
     // Vault-identity write guard (context-integrity-gates, Unit J):
     // asserted on the no-op path too, so a caller pointed at a foreign
@@ -233,7 +237,9 @@ export function patchWikilinks(
     assertVaultIdentityForWrite(vault);
     return 0;
   }
-  const report = retargetWikilinks(vault, configPath, [{ from: oldTarget, to: newTarget }]);
+  const report = retargetWikilinks(vault, configPath, [{ from: oldTarget, to: newTarget }], {
+    policy,
+  });
   const first = report.failed[0];
   if (first !== undefined) {
     throw new PatchWikilinksError(report.rewritten.length, first.path, first.reason);
@@ -269,9 +275,12 @@ export function mergePage(
   secondaryId: string,
   canonicalId: string,
   configPath: string,
+  policy: WikilinkRetargetPolicy,
 ): MergePageResult {
+  // Before the pointer lands: a policy value that cannot rewrite the links refuses the merge whole.
+  requireRetargetOperations(policy, "mergePage");
   setMergedInto(vault, secondaryId, canonicalId);
-  const touched = patchWikilinks(vault, configPath, secondaryId, canonicalId);
+  const touched = patchWikilinks(vault, configPath, secondaryId, canonicalId, policy);
   return Object.freeze({
     canonical: canonicalId,
     secondary: secondaryId,

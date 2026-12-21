@@ -9,11 +9,13 @@ The second pull request of the notes module lowers three groups of pure facts in
 - The `core/paths` door exports `DEFAULT_BEGIN_MARKER`, `DEFAULT_END_MARKER`, `RULES_BLOCK_ID`, `RULES_BLOCK_MARKERS` and the type `RulesBlockId` from `host-memory-facts.ts`; `PAGE_LIFECYCLE`, `PAGE_TIER`, `isMergeResolved`, `mergePointerLookup`, `readMergedInto` and the types `MergePointerLookup`, `PageLifecycle`, `PageTier` from `visibility.ts`; and `DEFAULT_TIER_MAP`, `FRONTMATTER_TIERS`, `resolveFieldTier`, `tieredFieldsForKind` and the types `FrontmatterTier`, `TierPack` from `schema-vocab.ts`.
 - The `kernel-doors` inventory gains one `core/paths` row with these 13 values and 6 types. The delta adds a requirement of its own that extends the inventory, as the open changes `rule-writer-inputs` and `link-graph-module` do, so it repeats none of their rows and the order in which the three are archived does not matter.
 
+- The third pull request of the notes module lowers four more pure facts: the refusal vocabulary of a write with `WriteRefusedError` (`policy-errors.ts`), `OWNER_SCOPE_WRITES_KEY` (`policy-vocabulary.ts`), and `requireOwnerProtection` and `requirePolicyOperations` (`platform-dirs.ts`), 7 values and 3 types.
+
 ## Capabilities
 
 ### Modified Capabilities
 
-- `kernel-doors`: the `core/paths` door inventory adds the lowered page, tier and block facts.
+- `kernel-doors`: the `core/paths` door inventory adds the lowered page, tier and block facts, the write refusal facts and the caller checks.
 
 ## Impact
 

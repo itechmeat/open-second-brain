@@ -45,6 +45,7 @@ import {
   usageError,
   requireBrainVaultFor,
   openRulePolicy,
+  doctorReadOperations,
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
@@ -250,7 +251,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
           );
         } else {
           const preview = applyRepair(requireBrainVaultFor(verbContext, "doctor --repair"), {
-            policy: await openRulePolicy(),
+            policy: { ...(await openRulePolicy()), ...(await doctorReadOperations()) },
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
             readIndexStamp: attestationIndexStamp,
@@ -285,7 +286,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         }
       }
       const outcome = applyRepair(requireBrainVaultFor(verbContext, "doctor --repair"), {
-        policy: await openRulePolicy(),
+        policy: { ...(await openRulePolicy()), ...(await doctorReadOperations()) },
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         readIndexStamp: attestationIndexStamp,
@@ -313,7 +314,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
     result = runDoctor(
       vault,
       {
-        policy: await openRulePolicy(),
+        policy: { ...(await openRulePolicy()), ...(await doctorReadOperations()) },
         env: process.env,
         strict: Boolean(flags["strict"]),
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

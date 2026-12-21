@@ -567,16 +567,17 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "./preferences-collect.ts",
     "./preference-body.ts",
   ],
-  pages: ["./memory-pages.ts", "./memory-page-records.ts"],
+  pages: ["./memory-pages.ts"],
+  pageRecords: ["./memory-page-records.ts"],
   gates: ["./write-disposition.ts", "./gates/view-guard.ts", "./trust/owner-write-gate.ts"],
   checks: [
     "./gates/recoverability.ts",
     "./gates/durability.ts",
     "./gates/legacy-archive.ts",
-    "./gates/role-tokens.ts",
     "./commitment.ts",
     "./confidence.ts",
   ],
+  vaultMap: ["./gates/role-tokens.ts"],
   subjects: [
     "./rule-subject.ts",
     "./rule-subject-write.ts",
@@ -642,6 +643,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   "RulesGatesGroup",
   "RulesLifecycleGroup",
   "RulesMirrorGroup",
+  "RulesPageRecordsGroup",
   "RulesPagesGroup",
   "RulesPreferencePagesGroup",
   "RulesPreferencesGroup",
@@ -650,6 +652,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   "RulesStandingGroup",
   "RulesSubjectsGroup",
   "RulesTrustGroup",
+  "RulesVaultMapGroup",
 ];
 
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();

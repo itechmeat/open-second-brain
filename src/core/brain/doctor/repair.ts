@@ -58,7 +58,8 @@ import type { FrontmatterMap } from "../../types.ts";
 
 import { UnclassifiedRepairCodeError, requireMechanicalRepair } from "../applier-capability.ts";
 
-import { collectAllBasenames } from "../notes/record-reads.ts";
+import { collectAllBasenames, requireBasenameReads } from "../notes/record-reads.ts";
+import type { BasenameReadPolicy } from "../notes/note-walk.ts";
 import { runDoctor } from "./run.ts";
 import { MARKDOWN_NEUTRALIZE_MODE } from "../text/neutralize-markdown.ts";
 import { scanDanglingWorkruns, WORKRUN_PHASE } from "../../dream/dream-workrun.ts";
@@ -167,7 +168,12 @@ interface Fixer {
   readonly coversDoctorCode: string;
   plan(vault: string, findings: ReadonlyArray<DoctorIssue>): RepairItem[];
   /** Apply one applicable item. Returns null on an idempotent no-op. */
-  apply(vault: string, item: RepairItem, platformDirsEnv: PlatformDirsEnv): AppliedFix | null;
+  apply(
+    vault: string,
+    item: RepairItem,
+    platformDirsEnv: PlatformDirsEnv,
+    policy: BasenameReadPolicy,
+  ): AppliedFix | null;
   /**
    * The consent preview (t_b6bcd984): what `apply` would write to the
    * item's file, as raw before/after bytes for the shared unified-diff
@@ -176,7 +182,11 @@ interface Fixer {
    * run renders it per applied item; the write path re-derives under
    * its lock and stays the authority.
    */
-  preview?(vault: string, item: RepairItem): { before: string; after: string } | null;
+  preview?(
+    vault: string,
+    item: RepairItem,
+    policy: BasenameReadPolicy,
+  ): { before: string; after: string } | null;
 }
 
 /** Doctor field name for the evidence list; its raw key is `_evidenced_by`. */
@@ -276,9 +286,10 @@ function evidencePruneDerived(
   vault: string,
   path: string,
   dead: string,
+  policy: BasenameReadPolicy,
 ): { meta: FrontmatterMap; body: string; next: FrontmatterMap; nextBody: string } | null {
   const [meta, body] = parseFrontmatter(path);
-  return evidencePruneOf(vault, meta, body, dead);
+  return evidencePruneOf(vault, meta, body, dead, policy);
 }
 
 /** {@link evidencePruneDerived} over a page already read (a store page). */
@@ -287,10 +298,11 @@ function evidencePruneOf(
   meta: FrontmatterMap,
   body: string,
   dead: string,
+  policy: BasenameReadPolicy,
 ): { meta: FrontmatterMap; body: string; next: FrontmatterMap; nextBody: string } | null {
   const arr = meta[EVIDENCED_BY_KEY];
   if (!Array.isArray(arr)) return null;
-  const known = collectAllBasenames(vault);
+  const known = collectAllBasenames(vault, policy);
   const next = arr.filter((raw) => {
     if (typeof raw !== "string") return true;
     const broken = isBrokenBrainRef(raw, known);
@@ -327,14 +339,18 @@ const orphanedReferenceFixer: Fixer = {
     }
     return items;
   },
-  preview(vault: string, item: RepairItem): { before: string; after: string } | null {
+  preview(
+    vault: string,
+    item: RepairItem,
+    policy: BasenameReadPolicy,
+  ): { before: string; after: string } | null {
     const [rel, field, dead] = item.target.split(TARGET_SEP);
     if (rel === undefined || field !== EVIDENCED_BY_KEY || dead === undefined) return null;
     if (memoryFromStore(vault)) {
       const page = storeMemoryPageAt(vault, rel);
       if (page === null) return null;
       const [meta, body] = page.read();
-      const pruned = evidencePruneOf(vault, meta, body, dead);
+      const pruned = evidencePruneOf(vault, meta, body, dead, policy);
       if (pruned === null) return null;
       return {
         before: formatFrontmatter(meta, body),
@@ -343,7 +359,7 @@ const orphanedReferenceFixer: Fixer = {
     }
     const path = join(vault, rel);
     if (!existsSync(path)) return null;
-    const derived = evidencePruneDerived(vault, path, dead);
+    const derived = evidencePruneDerived(vault, path, dead, policy);
     if (derived === null) return null;
     // M5: `before` is the file's raw bytes, not a re-serialization of the
     // parsed frontmatter. The write lands `formatFrontmatter(next)`, whose
@@ -357,13 +373,18 @@ const orphanedReferenceFixer: Fixer = {
       after: formatFrontmatter(derived.next, derived.nextBody),
     };
   },
-  apply(vault: string, item: RepairItem, platformDirsEnv: PlatformDirsEnv): AppliedFix | null {
+  apply(
+    vault: string,
+    item: RepairItem,
+    platformDirsEnv: PlatformDirsEnv,
+    policy: BasenameReadPolicy,
+  ): AppliedFix | null {
     const [rel, field, dead] = item.target.split(TARGET_SEP);
     if (rel === undefined || field !== EVIDENCED_BY_KEY || dead === undefined) return null;
     // Once switched the page is a store record: its file under `Brain/`
     // is absent (or a frozen legacy copy), so the prune is a store write.
     if (memoryFromStore(vault)) {
-      return applyStoreEvidencePrune(vault, item, rel, dead, platformDirsEnv);
+      return applyStoreEvidencePrune(vault, item, rel, dead, platformDirsEnv, policy);
     }
     const path = join(vault, rel);
     if (!existsSync(path)) return null;
@@ -375,7 +396,7 @@ const orphanedReferenceFixer: Fixer = {
       return null; // contended: leave for a later run
     }
     try {
-      const derived = evidencePruneDerived(vault, path, dead);
+      const derived = evidencePruneDerived(vault, path, dead, policy);
       if (derived === null) return null; // unreadable list or idempotent no-op
       // Keep the human `## Origin` prose consistent: drop the matching
       // `- [[dead]]` bullet so the same dead target cannot re-surface as a
@@ -403,6 +424,7 @@ function applyStoreEvidencePrune(
   rel: string,
   dead: string,
   platformDirsEnv: PlatformDirsEnv,
+  policy: BasenameReadPolicy,
 ): AppliedFix | null {
   const name = basename(rel, ".md");
   const slug = name.replace(/^(?:pref|ret)-/, "");
@@ -425,7 +447,7 @@ function applyStoreEvidencePrune(
     const page = storeMemoryPageAt(vault, rel);
     if (page === null) return null;
     const [meta, body] = page.read();
-    const derived = evidencePruneOf(vault, meta, body, dead);
+    const derived = evidencePruneOf(vault, meta, body, dead, policy);
     if (derived === null) return null;
     const fields = storeFieldsOf(derived.next);
     if (memoryEntities({ vault }) !== fold) return null;
@@ -537,7 +559,7 @@ export const REPAIR_FIXER_CODES: ReadonlySet<string> = Object.freeze(
 
 export interface PlanRepairOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../../rules/index.ts").RuleCallerPort;
+  readonly policy: import("./check.ts").DoctorPolicy;
   readonly protectToOwner: OwnerProtection;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
@@ -642,7 +664,7 @@ function collectDoctorIssues(
   platformDirsEnv: PlatformDirsEnv,
   readIndexStamp: (vault: string) => string | null,
   configPath: string,
-  policy: import("../../rules/index.ts").RuleCallerPort,
+  policy: import("./check.ts").DoctorPolicy,
 ): ReadonlyArray<DoctorIssue> {
   const doctor = runDoctor(
     vault,
@@ -702,7 +724,7 @@ export interface RepairOutcome {
 
 export interface ApplyRepairOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../../rules/index.ts").RuleCallerPort;
+  readonly policy: import("./check.ts").DoctorPolicy;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly readIndexStamp: (vault: string) => string | null;
@@ -793,6 +815,7 @@ function repairRefs(item: RepairItem): ReadonlyArray<string> {
  * changed disk. Idempotent: a second non-dry-run call finds nothing to do.
  */
 export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutcome {
+  requireBasenameReads(opts?.policy, "applyRepair");
   // Vault-identity write guard (context-integrity-gates, Unit J), placed
   // per the one rule the three appliers now share: at the entry point,
   // before any other work, and only when the call will write. A dry run
@@ -850,7 +873,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
       // the file, drawn by the fixer and rendered by the shared core
       // leaf. Best-effort - a fixer that cannot draw one omits the key.
       const fixer = FIXER_BY_CODE.get(f.code);
-      const preview = fixer?.preview?.(vault, f) ?? null;
+      const preview = fixer?.preview?.(vault, f, opts.policy) ?? null;
       return {
         code: f.code,
         target: f.target,
@@ -888,7 +911,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
     requireMechanicalRepair(item.code);
     const fixer = FIXER_BY_CODE.get(item.code);
     if (fixer === undefined) throw new UnclassifiedRepairCodeError(item.code);
-    const result = fixer.apply(vault, item, opts.platformDirsEnv);
+    const result = fixer.apply(vault, item, opts.platformDirsEnv, opts.policy);
     if (!result) continue; // idempotent no-op: nothing changed, no event
     const res = appendLogEvent(vault, {
       timestamp,

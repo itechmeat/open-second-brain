@@ -25,12 +25,17 @@
 
 import type { RulePolicyPort } from "../brain/policy/index.ts";
 import { createHash } from "node:crypto";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import {
+  isoDateAt,
+  isoSecondAt,
+  type PlatformDirsEnv,
+  requirePolicyOperations,
+  REVIEW_LANE,
+} from "../paths/index.ts";
 
 import { appendLogEvent } from "../brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SIGNAL_SOURCE_TYPE } from "../brain/types.ts";
 import { sanitiseTextField } from "../redactor.ts";
-import { resolveWriteApprovalEnabled } from "../brain/pending.ts";
 import { brainDirsForWrite } from "../brain/paths.ts";
 import type { DedupIndexEntry } from "../brain/dedup-hash.ts";
 import { buildEntityIndex } from "./entities/index-builder.ts";
@@ -45,7 +50,6 @@ import {
 } from "./entities/canonical.ts";
 import { resolveEntityLexicon } from "./entities/lexicon.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "./entities/status-scope.ts";
-import { isoSecondAt, isoDateAt } from "../paths/index.ts";
 
 export type FactFamily = "url" | "email" | "quantity";
 
@@ -530,6 +534,9 @@ export function routeExtractedFacts(
   if (typeof input.ambientTtlDays !== "number" || !Number.isFinite(input.ambientTtlDays)) {
     throw new TypeError("routeExtractedFacts requires ambientTtlDays from the caller");
   }
+  // Asked before any write: the lane read below falls back to "off" when the settings
+  // cannot be read, which a missing operation must never look like.
+  requirePolicyOperations(input.policy, ["resolveWriteApprovalLane"], "routeExtractedFacts");
   const ambientWriteback = input.ambientWriteback;
   const ambientTtlDays = input.ambientTtlDays;
 
@@ -595,7 +602,11 @@ export function routeExtractedFacts(
   let writeApprovalEnabled = input.writeApprovalEnabled ?? false;
   if (input.writeApprovalEnabled === undefined && !input.dryRun) {
     try {
-      writeApprovalEnabled = resolveWriteApprovalEnabled(input.configPath, input.env);
+      writeApprovalEnabled = input.policy.resolveWriteApprovalLane(
+        REVIEW_LANE.signals,
+        input.configPath,
+        input.env,
+      );
     } catch {
       writeApprovalEnabled = false;
     }

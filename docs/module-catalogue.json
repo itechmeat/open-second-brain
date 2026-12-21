@@ -559,6 +559,7 @@
         "core/rules",
         "core/store-engine",
         "core/store-migration",
+        "core/text",
         "core/topics"
       ]
     },
@@ -817,13 +818,13 @@
         "core/brain/secrets",
         "core/delivery",
         "core/graph",
-        "core/install",
         "core/maintenance",
         "core/pages",
         "core/paths",
         "core/pulse",
         "core/rules",
-        "core/runtime"
+        "core/runtime",
+        "core/text"
       ]
     },
     {

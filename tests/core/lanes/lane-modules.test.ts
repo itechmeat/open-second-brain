@@ -729,9 +729,11 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
       "Brain/sources/src-paper.md",
       () => "---\nkind: brain-source\n---\nPaper.\n",
     );
-    expect(listPendingLane(vault, "ingest").entries.map((e) => e.id)).toEqual([staged.pendingId]);
-    applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE);
-    expect(listPendingLane(vault, "ingest").entries).toEqual([]);
+    expect(listPendingLane(vault, "ingest", testRulePolicy).entries.map((e) => e.id)).toEqual([
+      staged.pendingId,
+    ]);
+    applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, { policy: testRulePolicy });
+    expect(listPendingLane(vault, "ingest", testRulePolicy).entries).toEqual([]);
     expect(readLanePage(vault, join(vault, "Brain", "sources", "src-paper.md"))?.body).toContain(
       "Paper.",
     );

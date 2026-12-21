@@ -291,3 +291,6 @@ export const REVIEW_LANES: ReadonlyArray<ReviewLane> = Object.freeze([
 export function isReviewLane(value: unknown): value is ReviewLane {
   return typeof value === "string" && (REVIEW_LANES as ReadonlyArray<string>).includes(value);
 }
+
+/** The operator key that makes the resolved identity authoritative for writes. */
+export const OWNER_SCOPE_WRITES_KEY = "integrity.owner_scope_writes";

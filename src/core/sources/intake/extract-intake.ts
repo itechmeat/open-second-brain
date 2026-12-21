@@ -88,7 +88,7 @@ import { isKnownRelation, normalizeRelation } from "../../graph/relation-vocab.t
 import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
 import { isPathReadableAtReach, type FrontmatterCache } from "../provenance/reach-read.ts";
 import { entityPath } from "../../brain/paths.ts";
-import { listPendingLane, stageForReview } from "../../brain/notes/pending/pending-lanes.ts";
+import { listPendingPages, stageForReview } from "../../brain/notes/pending/pending-lanes.ts";
 import { REVIEW_LANE } from "../../brain/policy/write-gate.ts";
 import {
   validateEntityCategory,
@@ -629,7 +629,7 @@ export function intakeExtraction(
   // duplicate is dropped and the entry the operator already has is reported.
   const openStagedTargets = new Map<string, string>();
   if (opts.disposition === "stage" && createdPages.length > 0) {
-    for (const entry of listPendingLane(vault, REVIEW_LANE.notes).entries) {
+    for (const entry of listPendingPages(vault, REVIEW_LANE.notes).entries) {
       if (entry.publishTarget !== undefined) openStagedTargets.set(entry.publishTarget, entry.id);
     }
   }

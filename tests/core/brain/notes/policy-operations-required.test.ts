@@ -24,6 +24,8 @@ import {
   noteLifecycle,
 } from "../../../../src/core/brain/notes/lifecycle.ts";
 import { scaffoldStub } from "../../../../src/core/brain/notes/scaffold-stub.ts";
+import { NOTE_WALK_POLICY_MEMBERS } from "../../../../src/core/brain/notes/note-walk.ts";
+import { WIKILINK_RETARGET_POLICY_MEMBERS } from "../../../../src/core/brain/notes/wikilink-retarget.ts";
 import { applyWriteBatch } from "../../../../src/core/brain/notes/write-batch.ts";
 import { writeBatchPrivacy } from "../../../../src/core/brain/notes/write-batch-privacy.ts";
 import {
@@ -124,7 +126,13 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "applyWriteBatch",
-    members: NOTE_WRITE_POLICY_MEMBERS,
+    members: [
+      ...NOTE_WRITE_POLICY_MEMBERS,
+      "applyEvidencePrivacy",
+      "appendApplyEvidence",
+      "isApplyEvidenceTargetPresent",
+      "refuseDocumentDeny",
+    ],
     invoke: (policy) =>
       applyWriteBatch(vault, [{ kind: "create_note", path: "Notes/New.md", content: "x" }], {
         policy: policy as Parameters<typeof applyWriteBatch>[2]["policy"],
@@ -134,7 +142,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "writeBatchPrivacy",
-    members: NOTE_TARGET_POLICY_MEMBERS,
+    members: [...NOTE_TARGET_POLICY_MEMBERS, "applyEvidencePrivacy"],
     invoke: (policy) =>
       writeBatchPrivacy(
         vault,
@@ -148,7 +156,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "noteLifecycle",
-    members: [...NOTE_TARGET_POLICY_MEMBERS, "pathCovers"],
+    members: [...NOTE_TARGET_POLICY_MEMBERS, ...WIKILINK_RETARGET_POLICY_MEMBERS],
     invoke: (policy) =>
       noteLifecycle(
         vault,
@@ -169,7 +177,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "folderLifecycle",
-    members: [...NOTE_TARGET_POLICY_MEMBERS, "pathCovers"],
+    members: [...NOTE_TARGET_POLICY_MEMBERS, ...WIKILINK_RETARGET_POLICY_MEMBERS],
     invoke: (policy) =>
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
@@ -186,7 +194,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "scaffoldStub",
-    members: NOTE_WRITE_POLICY_MEMBERS,
+    members: [...NOTE_WRITE_POLICY_MEMBERS, ...NOTE_WALK_POLICY_MEMBERS],
     invoke: (policy) =>
       scaffoldStub(vault, {
         policy: policy as Parameters<typeof scaffoldStub>[1]["policy"],

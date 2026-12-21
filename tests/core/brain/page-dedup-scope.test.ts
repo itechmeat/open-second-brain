@@ -19,6 +19,7 @@ import { join } from "node:path";
 
 import { findDuplicateCandidates, mergePage } from "../../../src/core/upkeep/page-dedup.ts";
 import { createTempVault } from "../../helpers/search-fixtures.ts";
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 
 let vault: string;
 let cleanup: () => void;
@@ -78,7 +79,8 @@ test("N2 idempotency: a second dedup pass over pre-existing scopeless rows re-co
   expect(first.candidates).toHaveLength(1);
   expect(first.candidates[0]!.secondaries).toHaveLength(1);
   for (const c of first.candidates) {
-    for (const s of c.secondaries) mergePage(vault, s.id, c.canonical.id, defaultConfigPath());
+    for (const s of c.secondaries)
+      mergePage(vault, s.id, c.canonical.id, defaultConfigPath(), testRulePolicy);
   }
 
   // Pass 2: rerun over the same rows. The scope key is still unaffected by

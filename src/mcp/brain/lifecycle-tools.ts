@@ -40,13 +40,11 @@ import { resolveAgentName } from "../../core/config.ts";
 import { appendDecisionChangeReceipt } from "../../core/commitments/decisions/receipts.ts";
 import { retargetWikilinks } from "../../core/upkeep/page-dedup.ts";
 
-// The host operations of the lifecycle writes (`TombstoneHost` and the
-// correction's retarget pass): the configuration's agent resolver, the
-// decision-change receipt append and the wikilink retarget pass.
+// The host operations of the lifecycle writes (`TombstoneHost`): the
+// configuration's agent resolver and the decision-change receipt append.
 const LIFECYCLE_HOST = Object.freeze({
   resolveAgentName: (configPath?: string) => resolveAgentName(configPath),
   appendDecisionChangeReceipt,
-  retargetWikilinks,
 });
 
 const TOOL = "brain_lifecycle";
@@ -169,10 +167,20 @@ async function toolBrainLifecycle(
           // false, so a caller that omits the flag gets the blast radius
           // and nothing else.
           const dryRun = args["dry_run"] !== false;
+          // The scope and the page writers the mention retarget reads.
+          const retarget = await (
+            await import("../rule-claims-operations.ts")
+          ).retargetOperations();
           const res = rules.correct({
             policy: await openRulePolicy(),
             vault: ctx.vault,
-            host: { ...LIFECYCLE_HOST, claimGraphStorePages, resolveDeviceId },
+            host: {
+              ...LIFECYCLE_HOST,
+              claimGraphStorePages,
+              resolveDeviceId,
+              retargetWikilinks: (root, configPath, retargets, options) =>
+                retargetWikilinks(root, configPath, retargets, { ...options, policy: retarget }),
+            },
             target,
             ...(value !== undefined ? { value } : {}),
             ...(successor !== undefined ? { successor } : {}),

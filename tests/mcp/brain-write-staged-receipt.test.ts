@@ -35,6 +35,7 @@ import { MCPError } from "../../src/mcp/protocol.ts";
 import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 
 const NOTES_ENV = "OPEN_SECOND_BRAIN_WRITE_APPROVAL_NOTES_ENABLED";
 const INGEST_ENV = "OPEN_SECOND_BRAIN_WRITE_APPROVAL_INGEST_ENABLED";
@@ -242,14 +243,14 @@ describe("a retried write over a still-pending stage answers the named code", ()
     // retry of the same source reuses the still-open entries instead of
     // colliding: the second ingest succeeds idempotently and the pending
     // lane holds no duplicates for it.
-    const laneBefore = listPendingLane(vault, REVIEW_LANE.notes).entries.length;
+    const laneBefore = listPendingLane(vault, REVIEW_LANE.notes, testRulePolicy).entries.length;
     const second = (await ingestSource(ctx, {
       source_path: "Articles/dup.md",
       summary: "Second ingest summary.",
       entities: [{ category: "concept", name: "Rollups" }],
     })) as Record<string, unknown>;
     expect(second["staged"]).toBe(true);
-    const laneAfter = listPendingLane(vault, REVIEW_LANE.notes).entries;
+    const laneAfter = listPendingLane(vault, REVIEW_LANE.notes, testRulePolicy).entries;
     expect(laneAfter.length).toBe(laneBefore);
     const targets = laneAfter.map((e) => e.publishTarget).toSorted();
     expect(new Set(targets).size).toBe(targets.length);

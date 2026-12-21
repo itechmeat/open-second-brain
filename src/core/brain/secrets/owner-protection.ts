@@ -50,14 +50,5 @@ export type OwnerProtection = OwnerRestriction & {
   readonly [ownerOnlyRestriction]: true;
 };
 
-/** Return `protectToOwner` itself, or refuse by name when it is absent. */
-export function requireOwnerProtection(
-  protectToOwner: OwnerProtection | undefined,
-): OwnerProtection {
-  if (typeof protectToOwner !== "function") {
-    throw new Error(
-      "owner protection is required: supply the current-user restriction from host or entry code",
-    );
-  }
-  return protectToOwner;
-}
+/** The one check of a supplied protection, defined in the paths kernel. */
+export { requireOwnerProtection } from "../../paths/index.ts";

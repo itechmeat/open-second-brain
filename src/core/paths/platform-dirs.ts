@@ -164,3 +164,42 @@ export function describeBaseDir(kind: BaseKind, platform: string): string {
 export function noVaultRootFrom(source: PlatformDirsEnv): string {
   return join(stateRootDir(source), "no-vault");
 }
+
+/**
+ * Return `protectToOwner` itself, or refuse by name when it is absent:
+ * the current-user restriction only host code may supply is required
+ * wherever protection runs, and nothing silently skips it.
+ */
+export function requireOwnerProtection<T extends (...args: never[]) => unknown>(
+  protectToOwner: T | undefined,
+): T {
+  if (typeof protectToOwner !== "function") {
+    throw new Error(
+      "owner protection is required: supply the current-user restriction from host or entry code",
+    );
+  }
+  return protectToOwner;
+}
+
+/**
+ * Refuse, before any read or write, a policy value that lacks an
+ * operation the caller's envelope reads. A missing value, or one without
+ * a member, fails here with a `TypeError` naming the member, never later
+ * as a client refusal, a default or a permissive verdict.
+ */
+export function requirePolicyOperations(
+  policy: unknown,
+  members: ReadonlyArray<string>,
+  consumer: string,
+): void {
+  if (policy === null || typeof policy !== "object") {
+    throw new TypeError(
+      `${consumer} requires its policy operations from the caller; missing the policy value`,
+    );
+  }
+  for (const member of members) {
+    if (typeof (policy as Readonly<Record<string, unknown>>)[member] !== "function") {
+      throw new TypeError(`${consumer} requires the policy operation ${member} from the caller`);
+    }
+  }
+}

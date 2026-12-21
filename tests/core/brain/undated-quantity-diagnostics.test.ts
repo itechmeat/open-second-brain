@@ -18,6 +18,7 @@ import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/regis
 import { nextCommandField, resolveNextStep } from "../../../src/core/brain/next-step.ts";
 import { UNDATED_QUANTITY_CODE, lintWrittenPages } from "../../../src/core/upkeep/page-lint.ts";
 import { READ_ALL_REFS } from "../../../src/core/brain/near-duplicate.ts";
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 
 let vault: string;
 
@@ -51,7 +52,10 @@ describe("the undated-quantity diagnostic signal", () => {
   test("an undated-quantity finding carries the resolved next command", () => {
     const rel = "Notes/Undated.md";
     writeFileSync(join(vault, rel), "---\ntitle: U\n---\n\nWe onboarded 5,000 users.\n", "utf8");
-    const report = lintWrittenPages(vault, [rel], { readable: READ_ALL_REFS });
+    const report = lintWrittenPages(vault, [rel], {
+      policy: testRulePolicy,
+      readable: READ_ALL_REFS,
+    });
     const finding = report.findings.find((f) => f.code === UNDATED_QUANTITY_CODE);
     expect(finding).toBeDefined();
     expect(finding!.next_command).toBe(resolveNextStep(UNDATED_QUANTITY_CODE)!.nextCommand);

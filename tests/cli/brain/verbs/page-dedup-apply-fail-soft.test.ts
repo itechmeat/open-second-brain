@@ -28,6 +28,7 @@ import {
   cmdBrainPageDedup,
 } from "../../../../src/cli/brain/verbs/page-dedup.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 
 let tmp: string;
 let vault: string;
@@ -99,7 +100,12 @@ describe("applyDedupCandidates", () => {
     const sabotaged = first.secondaries[0]!;
     unlinkSync(join(vault, "Brain", "preferences", `${sabotaged.id}.md`));
 
-    const applied = applyDedupCandidates(vault, report.candidates, defaultConfigPath());
+    const applied = applyDedupCandidates(
+      vault,
+      report.candidates,
+      defaultConfigPath(),
+      testRulePolicy,
+    );
 
     // The failure is named by cluster key, SECONDARY (review L8 - a cluster
     // can hold several secondaries, and the report must say which one
@@ -126,6 +132,7 @@ describe("applyDedupCandidates", () => {
       vault,
       findDuplicateCandidates(vault).candidates,
       defaultConfigPath(),
+      testRulePolicy,
     );
     expect(applied.failures).toEqual([]);
     expect(applied.merged).toBe(1);
@@ -145,7 +152,12 @@ describe("applyDedupCandidates", () => {
     const notesDir = join(vault, "Brain", "notes");
     chmodSync(notesDir, 0o555);
     try {
-      const applied = applyDedupCandidates(vault, report.candidates, defaultConfigPath());
+      const applied = applyDedupCandidates(
+        vault,
+        report.candidates,
+        defaultConfigPath(),
+        testRulePolicy,
+      );
 
       expect(applied.failures).toHaveLength(1);
       expect(applied.failures[0]!.key).toBe(report.candidates[0]!.key);

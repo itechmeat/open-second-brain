@@ -28,9 +28,10 @@ import { dirname, join } from "node:path";
 import { atomicWriteFileSync } from "../../../fs-atomic.ts";
 import { ensureInsideVault, realVaultRelative } from "../../../path-safety.ts";
 import type { NotesBindingPort } from "../note-walk.ts";
-import { assertStandingRulesNotTargeted } from "../../../rules/standing-rules.ts";
-import { appendLogEvent } from "../../log.ts";
 import { loadSchemaPack } from "../../../claims/schema-pack.ts";
+import { requirePolicyOperations } from "../../../paths/index.ts";
+import { assertStandingRulesNotTargeted } from "../../paths.ts";
+import { appendLogEvent } from "../../log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../types.ts";
 import { createWriteSession, readWriteSession, saveWriteSession } from "./store.ts";
 import { heldPanelDefaultNameAtReach } from "./panel-target.ts";
@@ -154,27 +155,21 @@ export interface SubmitToSessionInput {
   readonly policy: SessionBindingPolicy;
 }
 
-/** The write binding operation a session commit reads from its caller. */
+/** The write binding check a session commit reads from its caller. */
 export type SessionBindingPolicy = Pick<NotesBindingPort, "checkWriteBinding">;
 
+/** The operations a session commit reads from its policy value. */
+const SESSION_POLICY_MEMBERS = Object.freeze(["checkWriteBinding"] as const satisfies ReadonlyArray<
+  keyof SessionBindingPolicy
+>);
+
 /**
- * Refuse, before any read or write, a call whose policy value lacks the
- * write binding check: a missing or partial value fails here, naming the
- * member, never later inside the commit's governance checks.
+ * Refuse, before any read or write, a call whose policy value lacks an
+ * operation the commit reads: a missing or partial value fails here,
+ * naming the member, never later inside the commit's governance checks.
  */
 export function requireSessionBindingPolicy(policy: unknown, consumer: string): void {
-  if (policy === null || typeof policy !== "object") {
-    throw new TypeError(
-      `${consumer} requires its policy operations from the caller; missing the policy value`,
-    );
-  }
-  if (
-    typeof (policy as { readonly checkWriteBinding?: unknown }).checkWriteBinding !== "function"
-  ) {
-    throw new TypeError(
-      `${consumer} requires the policy operation checkWriteBinding from the caller`,
-    );
-  }
+  requirePolicyOperations(policy, SESSION_POLICY_MEMBERS, consumer);
 }
 
 /**

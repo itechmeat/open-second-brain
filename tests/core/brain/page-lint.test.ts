@@ -40,6 +40,7 @@ import {
 import { loadSchemaPack } from "../../../src/core/claims/schema-pack.ts";
 import { tokenise } from "../../../src/core/text/index.ts";
 import { ARTIFACT_MAX_BYTES } from "../../../src/core/brain/notes/write-session/validate.ts";
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 
 let vault: string;
 
@@ -80,7 +81,7 @@ function writePref(slug: string, fields: Record<string, string> = {}): void {
 describe("lintWrittenPages - the clean path", () => {
   test("a valid page with no broken links yields nothing to say", () => {
     const rel = writeNote("Notes/Clean.md", "---\ntitle: Clean\n---\n\nplain prose\n");
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.findings).toEqual([]);
     expect(report.total).toBe(0);
     expect(report.returned).toBe(0);
@@ -93,14 +94,16 @@ describe("lintWrittenPages - the clean path", () => {
   test("a wikilink to a non-Brain note is nobody's business here", () => {
     writeNote("Notes/Other.md", "---\ntitle: Other\n---\n\nx\n");
     const rel = writeNote("Notes/Links.md", "---\ntitle: Links\n---\n\nsee [[Other]]\n");
-    expect(lintWrittenPages(vault, [rel], READ_ALL).findings).toEqual([]);
+    expect(
+      lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL }).findings,
+    ).toEqual([]);
   });
 });
 
 describe("lintWrittenPages - findings", () => {
   test("a broken Brain wikilink is one warning carrying a next command", () => {
     const rel = writeNote("Notes/Broken.md", "---\ntitle: B\n---\n\nsee [[pref-ghost]]\n");
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.findings.length).toBe(1);
     expect(report.findings[0]).toMatchObject({
       severity: "warning",
@@ -119,11 +122,15 @@ describe("lintWrittenPages - findings", () => {
     // rule every link reader applies; it names no target, so it raises
     // no broken-link row, while a link after an even run stays live.
     const escaped = writeNote("Notes/Escaped.md", "---\ntitle: E\n---\n\nsee \\[[pref-ghost]]\n");
-    expect(lintWrittenPages(vault, [escaped], READ_ALL).findings).toEqual([]);
+    expect(
+      lintWrittenPages(vault, [escaped], { policy: testRulePolicy, ...READ_ALL }).findings,
+    ).toEqual([]);
     const closed = writeNote("Notes/EscClose.md", "---\ntitle: C\n---\n\nsee [[pref-ghost\\]]\n");
-    expect(lintWrittenPages(vault, [closed], READ_ALL).findings).toEqual([]);
+    expect(
+      lintWrittenPages(vault, [closed], { policy: testRulePolicy, ...READ_ALL }).findings,
+    ).toEqual([]);
     const live = writeNote("Notes/Live.md", "---\ntitle: L\n---\n\nsee \\\\[[pref-ghost]]\n");
-    const report = lintWrittenPages(vault, [live], READ_ALL);
+    const report = lintWrittenPages(vault, [live], { policy: testRulePolicy, ...READ_ALL });
     expect(report.findings.length).toBe(1);
     expect(report.findings[0]).toMatchObject({ code: "broken-wikilink", path: "pref-ghost" });
   });
@@ -133,7 +140,7 @@ describe("lintWrittenPages - findings", () => {
     writePref("mid", { merged_into: "pref-canon" });
     writePref("dup", { merged_into: "pref-mid" });
     const rel = writeNote("Notes/Merged.md", "---\ntitle: M\n---\n\nsee [[pref-dup]]\n");
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.findings.length).toBe(1);
     expect(report.findings[0]).toMatchObject({
       severity: "warning",
@@ -147,7 +154,7 @@ describe("lintWrittenPages - findings", () => {
 
   test("an invalid document reports error findings, ranked ahead of warnings", () => {
     const rel = writeNote("Notes/Invalid.md", "no frontmatter at all, see [[pref-ghost]]\n");
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.findings.length).toBeGreaterThanOrEqual(2);
     expect(report.findings[0]!.severity).toBe("error");
     expect(report.findings[0]!.code).toBe("frontmatter-missing");
@@ -157,7 +164,10 @@ describe("lintWrittenPages - findings", () => {
 
   test("a declared type outside the schema pack is an error finding", () => {
     const rel = writeNote("Notes/Typed.md", "---\ntitle: T\ntype: not-a-declared-type\n---\n\nx\n");
-    const codes = lintWrittenPages(vault, [rel], READ_ALL).findings.map((f) => f.code);
+    const codes = lintWrittenPages(vault, [rel], {
+      policy: testRulePolicy,
+      ...READ_ALL,
+    }).findings.map((f) => f.code);
     expect(codes).toContain("schema-type-unknown");
   });
 });
@@ -180,7 +190,7 @@ describe("lintWrittenPages - undated-quantity findings", () => {
 
   test("an undated numeric note is exactly one warning on the body path", () => {
     const rel = writeNote("Notes/Undated.md", `---\ntitle: U\n---\n\n${BODY}\n`);
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     const findings = undatedFindings(report);
     expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({
@@ -202,7 +212,7 @@ describe("lintWrittenPages - undated-quantity findings", () => {
       "Notes/DatedFrontmatter.md",
       `---\ntitle: D\nvalid_from: 2026-10-01\n---\n\n${BODY}\n`,
     );
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.findings).toEqual([]);
     expect(pageLintField(report)).toEqual({});
   });
@@ -215,7 +225,7 @@ describe("lintWrittenPages - undated-quantity findings", () => {
       "Notes/UndatedFrontmatter.md",
       `---\ntitle: D\nvalid_from: TBD\n---\n\n${BODY}\n`,
     );
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.findings.map((f) => f.code)).toContain(UNDATED_QUANTITY_CODE);
   });
 
@@ -224,7 +234,7 @@ describe("lintWrittenPages - undated-quantity findings", () => {
       "Notes/DatedBody.md",
       `---\ntitle: D\n---\n\nOn 2026-10-01 ${BODY.toLowerCase()}\n`,
     );
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(undatedFindings(report)).toEqual([]);
     expect(pageLintField(report)).toEqual({});
   });
@@ -239,7 +249,9 @@ describe("lintWrittenPages - undated-quantity findings", () => {
         "see https://x.com/posts/2026-10-01 and [[Report 2026-10-01]]\n\n" +
         `${BODY}\n`,
     );
-    const findings = undatedFindings(lintWrittenPages(vault, [rel], READ_ALL));
+    const findings = undatedFindings(
+      lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL }),
+    );
     expect(findings).toHaveLength(1);
     expect(findings[0]!.message).toContain(JSON.stringify(QUANTITY));
   });
@@ -247,7 +259,9 @@ describe("lintWrittenPages - undated-quantity findings", () => {
   test("the offset is named as a post-frontmatter body coordinate, not a file offset", () => {
     const raw = `---\ntitle: U\n---\n\n   ${BODY}\n`;
     const rel = writeNote("Notes/OffsetCoordinate.md", raw);
-    const finding = undatedFindings(lintWrittenPages(vault, [rel], READ_ALL))[0]!;
+    const finding = undatedFindings(
+      lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL }),
+    )[0]!;
     // The scanner sees the trimmed body, so the lexeme sits at its body
     // offset; in the raw file it sits later by the frontmatter and the
     // leading blank line and spaces. The message names the coordinate
@@ -263,7 +277,7 @@ describe("lintWrittenPages - undated-quantity findings", () => {
       "Notes/Cited.md",
       `---\ntitle: C\n---\n\n${QUANTITY} [Source: annual report, 2026-10-01]\n`,
     );
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(undatedFindings(report)).toEqual([]);
     expect(pageLintField(report)).toEqual({});
   });
@@ -273,7 +287,7 @@ describe("lintWrittenPages - undated-quantity findings", () => {
       "Notes/NotQuantities.md",
       "---\ntitle: N\n---\n\nupgraded to v1.73.0\n\n| 5,000 users | 35% |\n\n`5,000 users`\n",
     );
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(undatedFindings(report)).toEqual([]);
     expect(pageLintField(report)).toEqual({});
   });
@@ -281,7 +295,7 @@ describe("lintWrittenPages - undated-quantity findings", () => {
   test("the finding cap still counts what it drops", () => {
     const lines = Array.from({ length: PAGE_LINT_MAX_FINDINGS + 2 }, () => "5 users").join("\n");
     const rel = writeNote("Notes/ManyUndated.md", `---\ntitle: M\n---\n\n${lines}\n`);
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.total).toBe(PAGE_LINT_MAX_FINDINGS + 2);
     expect(report.returned).toBe(PAGE_LINT_MAX_FINDINGS);
     expect(report.truncated).toBe(true);
@@ -293,7 +307,7 @@ describe("lintWrittenPages - bounds", () => {
   test("a page over the artifact byte cap is skipped with a reason, never dropped", () => {
     const filler = "x".repeat(ARTIFACT_MAX_BYTES + 1024);
     const rel = writeNote("Notes/Huge.md", `---\ntitle: H\n---\n\n${filler}\n`);
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.findings).toEqual([]);
     expect(report.skipped).toEqual([
       { page: rel, reason: PAGE_LINT_SKIP_REASON.overByteCap, detail: expect.any(String) },
@@ -307,7 +321,7 @@ describe("lintWrittenPages - bounds", () => {
       (_, i) => `see [[pref-ghost-${i}]]`,
     ).join("\n");
     const rel = writeNote("Notes/Many.md", `---\ntitle: M\n---\n\n${links}\n`);
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.total).toBe(PAGE_LINT_MAX_FINDINGS + 5);
     expect(report.returned).toBe(PAGE_LINT_MAX_FINDINGS);
     expect(report.findings.length).toBe(PAGE_LINT_MAX_FINDINGS);
@@ -315,7 +329,10 @@ describe("lintWrittenPages - bounds", () => {
   });
 
   test("an unreadable page is skipped with its own reason", () => {
-    const report = lintWrittenPages(vault, ["Notes/NeverWritten.md"], READ_ALL);
+    const report = lintWrittenPages(vault, ["Notes/NeverWritten.md"], {
+      policy: testRulePolicy,
+      ...READ_ALL,
+    });
     expect(report.findings).toEqual([]);
     expect(report.skipped.map((s) => s.reason)).toEqual([PAGE_LINT_SKIP_REASON.unreadable]);
   });
@@ -330,7 +347,10 @@ describe("lintWrittenPages - bounds", () => {
  */
 describe("lintWrittenPages - nothing of the operator's filesystem crosses the wire", () => {
   test("an unreadable page carries the errno CODE, not the kernel's sentence", () => {
-    const report = lintWrittenPages(vault, ["Notes/NeverWritten.md"], READ_ALL);
+    const report = lintWrittenPages(vault, ["Notes/NeverWritten.md"], {
+      policy: testRulePolicy,
+      ...READ_ALL,
+    });
     expect(report.skipped).toEqual([
       {
         page: "Notes/NeverWritten.md",
@@ -344,14 +364,14 @@ describe("lintWrittenPages - nothing of the operator's filesystem crosses the wi
   test("a lint that cannot start names its errno code and no path", () => {
     mkdirSync(join(vault, "Brain", "_brain.yaml"), { recursive: true });
     const rel = writeNote("Notes/Any.md", "---\ntitle: A\n---\n\nx\n");
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.unavailable!.message).not.toContain(vault);
     expect(report.unavailable!.message).toMatch(/could not start: [A-Za-z][A-Za-z0-9_]*$/);
   });
 
   test("an over-cap skip is stated in bytes, which name nothing on disk", () => {
     const rel = writeNote("Notes/Huge.md", "x".repeat(ARTIFACT_MAX_BYTES + 8));
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.skipped[0]!.reason).toBe(PAGE_LINT_SKIP_REASON.overByteCap);
     expect(JSON.stringify(report)).not.toContain(vault);
   });
@@ -418,7 +438,7 @@ describe("lintWrittenPages - failure is named, never absent", () => {
     // EISDIR, which is a failure of the LINT, not of the page.
     mkdirSync(join(vault, "Brain", "_brain.yaml"), { recursive: true });
     const rel = writeNote("Notes/Any.md", "---\ntitle: A\n---\n\nx\n");
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.unavailable).toMatchObject({ code: PAGE_LINT_UNAVAILABLE_CODE });
     expect(report.unavailable!.message.length).toBeGreaterThan(0);
     expect(report.total).toBe(0);
@@ -485,7 +505,11 @@ describe("lintWrittenPages - near-duplicate findings", () => {
   test("a same-directory finding is byte-identical to the shipped receipt", () => {
     const first = writeNote("Notes/Alpha.md", alphaNote("Alpha"));
     const rel = writeNote("Notes/Beta.md", alphaNote("Beta"));
-    expect(nearDuplicateFindings(lintWrittenPages(vault, [rel], READ_ALL))).toEqual([
+    expect(
+      nearDuplicateFindings(
+        lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL }),
+      ),
+    ).toEqual([
       {
         severity: "warning",
         code: NEAR_DUPLICATE_CODE,
@@ -503,13 +527,17 @@ describe("lintWrittenPages - near-duplicate findings", () => {
     expect(tokenise(stub).size).toBe(NEAR_DUPLICATE_MIN_TOKENS - 1);
     writeNote("Notes/Alpha.md", `---\ntitle: Alpha\n---\n\n${stub}\n`);
     const rel = writeNote("Notes/Beta.md", `---\ntitle: Beta\n---\n\n${stub}\n`);
-    expect(nearDuplicateFindings(lintWrittenPages(vault, [rel], READ_ALL))).toEqual([]);
+    expect(
+      nearDuplicateFindings(
+        lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL }),
+      ),
+    ).toEqual([]);
   });
 
   test("a write closely matching a same-directory same-scope page yields the finding", () => {
     const first = writeNote("Notes/Alpha.md", alphaNote("Alpha"));
     const rel = writeNote("Notes/Beta.md", alphaNote("Beta"));
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     const findings = nearDuplicateFindings(report);
     expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({
@@ -528,7 +556,7 @@ describe("lintWrittenPages - near-duplicate findings", () => {
     // 4 shared tokens over a 5-token union is exactly 4/5 = 0.8.
     writeNote("Notes/Alpha.md", `---\ntitle: Alpha\n---\n\n${ALPHA_BODY}\n`);
     const rel = writeNote("Notes/Beta.md", "---\ntitle: Beta\n---\n\nalpha beta gamma delta\n");
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     const findings = nearDuplicateFindings(report);
     expect(findings).toHaveLength(1);
     expect(findings[0]!.message).toContain("jaccard=0.800");
@@ -537,7 +565,7 @@ describe("lintWrittenPages - near-duplicate findings", () => {
   test("a below-threshold resemblance yields nothing", () => {
     writeNote("Notes/Alpha.md", alphaNote("Alpha"));
     const rel = writeNote("Notes/Beta.md", "---\ntitle: Beta\n---\n\nalpha zeta eta theta iota\n");
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.findings).toEqual([]);
     expect(pageLintField(report)).toEqual({});
   });
@@ -545,21 +573,21 @@ describe("lintWrittenPages - near-duplicate findings", () => {
   test("a same-body page in a different directory is not a candidate", () => {
     writeNote("Elsewhere/Alpha.md", alphaNote("Alpha"));
     const rel = writeNote("Notes/Beta.md", alphaNote("Beta"));
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.findings).toEqual([]);
   });
 
   test("a same-body page in a different scope bucket is not a candidate", () => {
     writeNote("Notes/Alpha.md", alphaNote("Alpha", ["session: atlas"]));
     const rel = writeNote("Notes/Beta.md", alphaNote("Beta"));
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.findings).toEqual([]);
   });
 
   test("a same-body page in the SAME scope bucket is a candidate", () => {
     writeNote("Notes/Alpha.md", alphaNote("Alpha", ["session: atlas"]));
     const rel = writeNote("Notes/Beta.md", alphaNote("Beta", ["session: atlas"]));
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(nearDuplicateFindings(report)).toHaveLength(1);
   });
 
@@ -568,7 +596,7 @@ describe("lintWrittenPages - near-duplicate findings", () => {
     // be a REAL difference - it is a scope axis - so it must not appear here.)
     writeNote("Notes/Alpha.md", `---\ntitle: Alpha\ntype: note\n---\n\n${ALPHA_BODY}\n`);
     const rel = writeNote("Notes/Beta.md", alphaNote("Beta"));
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(nearDuplicateFindings(report)).toHaveLength(1);
   });
 
@@ -578,7 +606,7 @@ describe("lintWrittenPages - near-duplicate findings", () => {
       "Notes/Beta.md",
       "---\ntitle: Same\ntype: note\n---\n\nanother kind entirely\n",
     );
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.findings).toEqual([]);
   });
 
@@ -591,7 +619,7 @@ describe("lintWrittenPages - near-duplicate findings", () => {
       utimesSync(join(vault, rel), at, at);
     }
     const rel = writeNote("Notes/Beta.md", alphaNote("Beta"));
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     // The written page is the newest sibling, so the cap leaves out the oldest fillers.
     expect(report.candidates_skipped).toBe(extra + 1);
     expect(pageLintField(report)).toHaveProperty("lint");
@@ -599,14 +627,17 @@ describe("lintWrittenPages - near-duplicate findings", () => {
 
   test("the written page never resembles itself", () => {
     const rel = writeNote("Notes/Alpha.md", alphaNote("Alpha"));
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.findings).toEqual([]);
   });
 
   test("two near-identical pages written in one call report each other", () => {
     const first = writeNote("Notes/Alpha.md", alphaNote("Alpha"));
     const second = writeNote("Notes/Beta.md", alphaNote("Beta"));
-    const report = lintWrittenPages(vault, [first, second], READ_ALL);
+    const report = lintWrittenPages(vault, [first, second], {
+      policy: testRulePolicy,
+      ...READ_ALL,
+    });
     const pairs = nearDuplicateFindings(report)
       .map((f) => `${f.page} -> ${f.path}`)
       .toSorted();
@@ -619,7 +650,7 @@ describe("lintWrittenPages - near-duplicate findings", () => {
     // write-conflict advisory takes toward corrupt preference files.
     mkdirSync(join(vault, "Notes", "Stuck.md"), { recursive: true });
     const rel = writeNote("Notes/Beta.md", alphaNote("Beta"));
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.unavailable).toBeUndefined();
     expect(report.findings).toEqual([]);
     // Excluded by name, with the errno code, never silently.
@@ -630,7 +661,7 @@ describe("lintWrittenPages - near-duplicate findings", () => {
     const filler = `${ALPHA_BODY} `.repeat(ARTIFACT_MAX_BYTES / ALPHA_BODY.length + 1);
     writeNote("Notes/Alpha.md", `---\ntitle: Alpha\n---\n\n${filler}\n`);
     const rel = writeNote("Notes/Beta.md", alphaNote("Beta"));
-    const report = lintWrittenPages(vault, [rel], READ_ALL);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect(report.unavailable).toBeUndefined();
     expect(report.findings).toEqual([]);
     // The skip list stays reserved for WRITTEN pages.
@@ -648,7 +679,10 @@ describe("lintWrittenPages - near-duplicate findings", () => {
       writeFileSync(join(outside, "Escaped.md"), alphaNoteText, "utf8");
       // vault/../Escaped.md IS the file written above - the same bytes as
       // its neighbor, yet no near-duplicate may be reported about them.
-      const report = lintWrittenPages(vault, ["../Escaped.md"], READ_ALL);
+      const report = lintWrittenPages(vault, ["../Escaped.md"], {
+        policy: testRulePolicy,
+        ...READ_ALL,
+      });
       expect(report.unavailable).toBeUndefined();
       expect(report.findings.filter((f) => f.code === NEAR_DUPLICATE_CODE)).toEqual([]);
     } finally {
@@ -675,7 +709,7 @@ describe("lintWrittenPages - near-duplicate candidates at the caller's reach", (
   test("a withheld near-identical sibling is neither scored nor named", () => {
     writeNote("Notes/Hidden-Alpha.md", note("Alpha"));
     const rel = writeNote("Notes/Beta.md", note("Beta"));
-    const report = lintWrittenPages(vault, [rel], withholdHidden);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...withholdHidden });
     expect(report.findings).toEqual([]);
     expect(JSON.stringify(report)).not.toContain("Hidden-Alpha");
     // A clean write still contributes no key at all.
@@ -685,14 +719,16 @@ describe("lintWrittenPages - near-duplicate candidates at the caller's reach", (
   test("the same sibling at full reach is reported, so the filter is what hid it", () => {
     const sibling = writeNote("Notes/Hidden-Alpha.md", note("Alpha"));
     const rel = writeNote("Notes/Beta.md", note("Beta"));
-    const findings = nearDuplicateFindings(lintWrittenPages(vault, [rel], READ_ALL));
+    const findings = nearDuplicateFindings(
+      lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL }),
+    );
     expect(findings.map((f) => f.path)).toEqual([sibling]);
   });
 
   test("a withheld sibling that cannot be read is not counted as unreadable", () => {
     mkdirSync(join(vault, "Notes", "Hidden-Stuck.md"), { recursive: true });
     const rel = writeNote("Notes/Beta.md", note("Beta"));
-    const report = lintWrittenPages(vault, [rel], withholdHidden);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...withholdHidden });
     expect(report.candidates_unreadable).toBeUndefined();
     expect(pageLintField(report)).toEqual({});
   });
@@ -705,7 +741,7 @@ describe("lintWrittenPages - near-duplicate candidates at the caller's reach", (
       utimesSync(join(vault, rel), at, at);
     }
     const rel = writeNote("Notes/Beta.md", note("Beta"));
-    const report = lintWrittenPages(vault, [rel], withholdHidden);
+    const report = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...withholdHidden });
     expect(report.candidates_skipped).toBeUndefined();
     expect(pageLintField(report)).toEqual({});
   });
@@ -715,6 +751,7 @@ describe("lintWrittenPages - near-duplicate candidates at the caller's reach", (
     const rel = writeNote("Notes/Beta.md", note("Beta"));
     const asked: string[] = [];
     lintWrittenPages(vault, [rel], {
+      policy: testRulePolicy,
       readable: (path) => {
         asked.push(path);
         return true;
@@ -736,15 +773,22 @@ describe("lintWrittenPages - link findings at the caller's reach", () => {
 
   /** The report with `slug` withheld, then the report with `slug` deleted. */
   function withheldThenAbsent(slug: string, rel: string): [string, string] {
-    const withheld = JSON.stringify(lintWrittenPages(vault, [rel], withhold(slug)));
+    const withheld = JSON.stringify(
+      lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...withhold(slug) }),
+    );
     unlinkSync(join(vault, prefPath(slug)));
-    return [withheld, JSON.stringify(lintWrittenPages(vault, [rel], READ_ALL))];
+    return [
+      withheld,
+      JSON.stringify(lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL })),
+    ];
   }
 
   test("a link to a withheld page is reported as broken, as an absent one is", () => {
     writePref("hidden");
     const rel = writeNote("Notes/Links.md", "---\ntitle: L\n---\n\nsee [[pref-hidden]]\n");
-    expect(lintWrittenPages(vault, [rel], READ_ALL).findings).toEqual([]);
+    expect(
+      lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL }).findings,
+    ).toEqual([]);
     const [withheld, absent] = withheldThenAbsent("hidden", rel);
     expect(withheld).toBe(absent);
     expect(withheld).toContain("broken-wikilink");
@@ -792,6 +836,7 @@ describe("lintWrittenPages - widened near-duplicate candidates", () => {
   test("a cross-directory candidate yields the same code with the method in the message", () => {
     const rel = writeNote("Notes/Beta.md", note("Beta"));
     const report = lintWrittenPages(vault, [rel], {
+      policy: testRulePolicy,
       ...READ_ALL,
       extraCandidates: [candidate("Projects/Alpha.md")],
       widening: "used",
@@ -814,6 +859,7 @@ describe("lintWrittenPages - widened near-duplicate candidates", () => {
     const rel = writeNote("Notes/Beta.md", note("Beta"));
     const findings = nearDuplicateFindings(
       lintWrittenPages(vault, [rel], {
+        policy: testRulePolicy,
         ...READ_ALL,
         extraCandidates: [candidate(first)],
         widening: "used",
@@ -827,6 +873,7 @@ describe("lintWrittenPages - widened near-duplicate candidates", () => {
   test("a widened candidate in another scope bucket is not reported", () => {
     const rel = writeNote("Notes/Beta.md", note("Beta"));
     const report = lintWrittenPages(vault, [rel], {
+      policy: testRulePolicy,
       ...READ_ALL,
       extraCandidates: [candidate("Projects/Alpha.md", "session=atlas")],
       widening: "used",
@@ -837,6 +884,7 @@ describe("lintWrittenPages - widened near-duplicate candidates", () => {
   test("a widened candidate outside the caller's reach is not reported", () => {
     const rel = writeNote("Notes/Beta.md", note("Beta"));
     const report = lintWrittenPages(vault, [rel], {
+      policy: testRulePolicy,
       readable: (page) => page !== "Projects/Alpha.md",
       extraCandidates: [candidate("Projects/Alpha.md")],
       widening: "used",
@@ -846,9 +894,13 @@ describe("lintWrittenPages - widened near-duplicate candidates", () => {
 
   test("the widening status is absent unless passed, and a clean used widening says nothing", () => {
     const rel = writeNote("Notes/Beta.md", note("Beta"));
-    const off = lintWrittenPages(vault, [rel], READ_ALL);
+    const off = lintWrittenPages(vault, [rel], { policy: testRulePolicy, ...READ_ALL });
     expect("widening" in off).toBe(false);
-    const used = lintWrittenPages(vault, [rel], { ...READ_ALL, widening: "used" });
+    const used = lintWrittenPages(vault, [rel], {
+      policy: testRulePolicy,
+      ...READ_ALL,
+      widening: "used",
+    });
     expect(used.widening).toBe("used");
     expect(pageLintField(used)).toEqual({});
   });
@@ -856,6 +908,7 @@ describe("lintWrittenPages - widened near-duplicate candidates", () => {
   test("an unavailable index is stated on the receipt", () => {
     const rel = writeNote("Notes/Beta.md", note("Beta"));
     const report = lintWrittenPages(vault, [rel], {
+      policy: testRulePolicy,
       ...READ_ALL,
       extraCandidates: [],
       widening: "index_unavailable",

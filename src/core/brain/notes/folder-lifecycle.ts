@@ -98,17 +98,21 @@ import { dirname, join, posix, sep, win32 } from "node:path";
 import { ensureInsideVault, realVaultRelative, toPosix } from "../../path-safety.ts";
 import { assertExpectedCount } from "../count-guard.ts";
 import {
+  BrainConfigError,
   classifyRecoverability,
+  type PlatformDirsEnv,
   type RecoverabilityVerdict,
-} from "../../rules/gates/recoverability.ts";
+  requireOwnerProtection,
+  requirePlatformDirsEnv,
+  requirePolicyOperations,
+} from "../../paths/index.ts";
 import { minimalSpellingFor } from "./minimal-spelling.ts";
-import { retargetWikilinks } from "./wikilink-retarget.ts";
+import { WIKILINK_RETARGET_POLICY_MEMBERS, retargetWikilinks } from "./wikilink-retarget.ts";
 import { BRAIN_LOG_REL, BRAIN_CONFIG_FILE, BRAIN_ROOT_REL, isUnderBrainRoot } from "../paths.ts";
-import { viewFolderRefusalWith } from "../../rules/gates/view-guard.ts";
 import { requireNextStep } from "../next-step.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import type { InspectResult, VaultScope } from "../policy/index.ts";
-import type { NoteTargetPolicy, NotesScopePort } from "./note-walk.ts";
+import type { NoteTargetPolicy, WikilinkRetargetPolicy } from "./note-walk.ts";
 import {
   BASENAME_REWRITE,
   INDEX_REFRESH,
@@ -129,18 +133,15 @@ import {
   CreateNoteError,
   NOTE_CONFIG_INVALID_CODE,
   NOTE_TARGET_POLICY_MEMBERS,
-  requirePolicyOperations,
 } from "./create-note.ts";
-import { type OwnerProtection, requireOwnerProtection } from "../secrets/owner-protection.ts";
+import type { OwnerProtection } from "../secrets/index.ts";
 import { type NoteRefreshOperations, requireNoteRefreshOperations } from "./index-refresh.ts";
-import {
-  BrainConfigError,
-  type PlatformDirsEnv,
-  requirePlatformDirsEnv,
-} from "../../paths/index.ts";
 
 /** The operations a folder lifecycle reads from its policy value. */
-const LIFECYCLE_POLICY_MEMBERS = Object.freeze([...NOTE_TARGET_POLICY_MEMBERS, "pathCovers"]);
+const LIFECYCLE_POLICY_MEMBERS = Object.freeze([
+  ...NOTE_TARGET_POLICY_MEMBERS,
+  ...WIKILINK_RETARGET_POLICY_MEMBERS,
+]);
 
 // ----- What a caller may ask for --------------------------------------------
 
@@ -184,7 +185,7 @@ export function isFolderLifecycleAction(value: unknown): value is FolderLifecycl
 
 export interface FolderLifecycleInput {
   /** The vault scope and write binding operations, supplied by host or entry code. */
-  readonly policy: NoteTargetPolicy & Pick<NotesScopePort, "pathCovers">;
+  readonly policy: NoteTargetPolicy & WikilinkRetargetPolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** The post-write index operations, supplied by host or entry code. */
@@ -473,7 +474,12 @@ function resolveFolderTarget(
   // The human view folder in the vault is the view writer's
   // (`core/view/vault-guard.ts`): no folder moves into or out of it.
   for (const rel of new Set([relPath, landsAt])) {
-    const viewRefusal = viewFolderRefusalWith(vault, rel, "the folder lifecycle", platformDirsEnv);
+    const viewRefusal = policy.viewFolderRefusalWith(
+      vault,
+      rel,
+      "the folder lifecycle",
+      platformDirsEnv,
+    );
     if (viewRefusal !== null) throw new CreateNoteError("excluded", viewRefusal);
   }
   if (inspected.excluded) {
@@ -969,7 +975,7 @@ export async function folderLifecycle(
     input.policy,
   );
   // A folder that holds the view folder moves the view's pages with it.
-  const holdsView = viewFolderRefusalWith(
+  const holdsView = input.policy.viewFolderRefusalWith(
     vault,
     source.relPath,
     "the folder lifecycle",
@@ -999,6 +1005,7 @@ export async function folderLifecycle(
   // and the filesScanned denominator - one walk, so no two of those can
   // see different vaults.
   const walk = retargetWikilinks(vault, input.configPath, [], {
+    policy: input.policy,
     root: VAULT_ROOT_REL,
     apply: false,
   });
@@ -1145,7 +1152,7 @@ export async function folderLifecycle(
     vault,
     input.configPath,
     plannedPairs.map((pair) => ({ from: pair.from })),
-    { root: VAULT_ROOT_REL, apply: false },
+    { policy: input.policy, root: VAULT_ROOT_REL, apply: false },
   );
   const inboundFiles = probe.matched.filter(reported);
   const filesScanned = vaultFiles.filter(reported).length;
@@ -1349,6 +1356,7 @@ export async function folderLifecycle(
     );
     appliedPairs = pairsFor(movedPlanned);
     const pass = retargetWikilinks(vault, input.configPath, appliedPairs, {
+      policy: input.policy,
       root: VAULT_ROOT_REL,
       apply: true,
       neverRewrite: APPEND_ONLY_REL,

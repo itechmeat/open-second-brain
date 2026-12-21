@@ -208,6 +208,12 @@ const handleBody = (body: string): string =>
     "",
   ].join("\n");
 
+/** The handlers above the write row `key`, or `undefined` when the scan has no such row. */
+const handlersIn = (
+  sites: ReadonlyArray<CensusSite>,
+  key: string,
+): ReadonlyArray<string> | undefined => sites.find((s) => s.key === key)?.handlers;
+
 /** The two write rows a rules handle fixture can reach, as `[signal, mirror]` handlers. */
 const SIGNAL_KEY = "src/core/rules/signal.ts::writeSignal::writeLaneText";
 const MIRROR_KEY = "src/core/rules/shared-namespace.ts::mirrorSignal::writeLaneText";
@@ -857,6 +863,71 @@ await helper(vault, rules);`),
     expect(site("src/core/brain/policy/ledger.ts::appendRow::writeLaneText")?.handlers).toEqual([
       "handle",
     ]);
+  });
+
+  test("a rules or claims operation named by the notes ports is the function its door forwards", () => {
+    const files = rulesTree(
+      [
+        'import { saveByNotesPort, passByValue, saveByClaims } from "../core/brain/notes/save.ts";',
+        "export function handle(vault: string, policy: never): void {",
+        "  saveByNotesPort(vault, { policy });",
+        "  passByValue(vault, { policy });",
+        "  saveByClaims(vault, { policy });",
+        "}",
+        "",
+      ].join("\n"),
+    );
+    const scan = (ports: string): ReadonlyArray<CensusSite> =>
+      scanCensus(
+        tree({
+          ...files,
+          "src/core/brain/notes/note-walk.ts": ports,
+          "src/core/brain/notes/save.ts": [
+            'import type { SavePolicy } from "./note-walk.ts";',
+            'import type { RulesSignalsGroup } from "../../rules/index.ts";',
+            "export function saveByNotesPort(vault: string, opts: { policy: any }): void {",
+            "  opts.policy",
+            "    .writeSignal(vault);",
+            "}",
+            "export function passByValue(vault: string, opts: { policy: any }): void {",
+            "  run(vault, { mirror: opts.policy.mirrorSignal });",
+            "}",
+            "export function saveByClaims(vault: string, opts: { policy: any }): void {",
+            "  opts.policy.assignIt(vault);",
+            "}",
+            'export const door = () => import("../../claims/index.ts");',
+            "",
+          ].join("\n"),
+          "src/core/claims/index.ts": 'export { assignIt } from "./attributes.ts";\n',
+          "src/core/claims/attributes.ts": [
+            'import { writeLaneText } from "../../store/lane-pages.ts";',
+            "export function assignIt(vault: string): void {",
+            '  writeLaneText(vault, "attr.md", "x");',
+            "}",
+            "",
+          ].join("\n"),
+        }),
+      );
+    const CLAIMS_KEY = "src/core/claims/attributes.ts::assignIt::writeLaneText";
+    const named = scan(
+      [
+        'export type SavePolicy = Pick<RulesSignalsGroup, "writeSignal"> &',
+        "  Pick<",
+        "    RulesMirrorGroup,",
+        '    "mirrorSignal"',
+        "  > &",
+        '  Pick<typeof import("../../claims/index.ts"), "assignIt">;',
+        "",
+      ].join("\n"),
+    );
+    expect(handlersIn(named, SIGNAL_KEY)).toEqual(["handle"]);
+    expect(handlersIn(named, MIRROR_KEY)).toEqual(["handle"]);
+    expect(handlersIn(named, CLAIMS_KEY)).toEqual(["handle"]);
+    // Without the ports the members name nothing, so no handler reaches the writes.
+    const unnamed = scan("export type SavePolicy = object;\n");
+    expect(handlersIn(unnamed, SIGNAL_KEY)).toEqual([]);
+    expect(handlersIn(unnamed, MIRROR_KEY)).toEqual([]);
+    expect(handlersIn(unnamed, CLAIMS_KEY)).toEqual([]);
   });
 
   test("a function passed as a value is followed, and a primitive passed as a value is a call", () => {

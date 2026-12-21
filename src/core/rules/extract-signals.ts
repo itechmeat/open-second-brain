@@ -64,11 +64,16 @@ import {
 import { computeDedupHash, type DedupIndexEntry } from "../brain/dedup-hash.ts";
 import { buildDedupIndex } from "../audit/dedup-telemetry.ts";
 import { classifyDurability, resolveDurabilityDenylist } from "./gates/durability.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import {
+  isoDateAt,
+  isoSecondAt,
+  type PlatformDirsEnv,
+  requirePolicyOperations,
+  REVIEW_LANE,
+} from "../paths/index.ts";
 import type { RulePolicyPort } from "../brain/policy/index.ts";
 import { buildNeedsLlmStep, type NeedsLlmStep } from "../brain/llm-step.ts";
 import { brainDirsForWrite } from "../brain/paths.ts";
-import { resolveWriteApprovalEnabled } from "../brain/pending.ts";
 import {
   assertResponseCheck,
   registerResponseCheck,
@@ -91,8 +96,6 @@ import {
 } from "./session-mining-surveys.ts";
 import { writeSignal } from "./signal.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE, type BrainSignalSign } from "../brain/types.ts";
-import { isoDateAt } from "../paths/index.ts";
-import { isoSecondAt } from "../paths/index.ts";
 
 /** Vault-relative directory an accepted auto-extracted signal lands in. */
 export const AUTO_EXTRACT_TARGET_DIR_REL = "Brain/inbox";
@@ -740,6 +743,7 @@ export function commitExtractedSignals(
   opts: CommitExtractedSignalsOptions,
   configPath: string,
 ): CommitExtractedSignalsResult {
+  requirePolicyOperations(opts?.policy, ["resolveWriteApprovalLane"], "commitExtractedSignals");
   const trimmed = sessionId.trim();
   if (trimmed.length === 0) {
     throw new ExtractSignalsError("extract-signals needs a session reference");
@@ -774,7 +778,8 @@ export function commitExtractedSignals(
   // explicit config path decides the write approval only.
   const denylist = opts.durabilityDenylist ?? resolveDurabilityDenylist(opts.platformDirsEnv);
   const writeApprovalEnabled =
-    opts.writeApprovalEnabled ?? resolveWriteApprovalEnabled(opts.configPath, opts.env);
+    opts.writeApprovalEnabled ??
+    opts.policy.resolveWriteApprovalLane(REVIEW_LANE.signals, opts.configPath, opts.env);
   const targetDir = writeApprovalEnabled ? brainDirsForWrite(vault).pending : undefined;
 
   const written: ExtractedSignalWrite[] = [];

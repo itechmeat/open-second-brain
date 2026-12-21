@@ -22,7 +22,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { sessionStamp } from "../../delivery/agent-context/session-identity.ts";
-import { compareVersions } from "../../install/semver.ts";
+import { compareVersions } from "../../text/index.ts";
 import { controlRequest } from "./control.ts";
 import type { SharedStatus } from "./server.ts";
 

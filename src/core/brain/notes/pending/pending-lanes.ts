@@ -27,12 +27,10 @@
  *     frontmatter, stamping `o2b_pending_lane` at reject time only -
  *     reject transforms, publish never does.
  *
- * Dispositions resolve at {@link resolveWriteDisposition}, which lives in
- * `../write-disposition.ts` - a leaf below this module, because the
- * signals lane's parser is read back from here when the queue lists, so
- * a disposition consulted from that parser could not live above both.
- * The disposition vocabulary is re-exported so the historical import
- * surface holds.
+ * Dispositions resolve in the rules module, whose operations a writer
+ * takes from its caller; this module forwards none of its names. The
+ * signal readers and writers of the signals lane and the decision ledger
+ * arrive from the caller too.
  *
  * This module is the queue's engine; `../pending.ts` remains the
  * historical import surface and delegates here.
@@ -45,37 +43,15 @@ import { atomicCreateFileSyncExclusive, FileAlreadyExistsError } from "../../../
 import { ensureInsideVault } from "../../../path-safety.ts";
 import { parseFrontmatter, writeFrontmatterAtomic } from "../../../vault.ts";
 import type { FrontmatterMap } from "../../../types.ts";
-import { appendDecisionLedger } from "../../policy/permissions/ledger.ts";
 import type { PermissionSubject } from "../../policy/index.ts";
 import type { BrainDirs } from "../../paths.ts";
 import { BRAIN_INBOX_REL, BRAIN_SOURCES_REL, brainDirs } from "../../paths.ts";
-import { parseSignal, parseStoreSignal } from "../../../rules/signal.ts";
-import { routeSignalState, signalsStoreOnly, storeSignal } from "../../../rules/signal-state.ts";
+import type { PendingResolutionPolicy, PendingSignalReads } from "../note-walk.ts";
 import { readStoreEntities } from "../../../store/read/store-entities.ts";
+import { isStoreOnly } from "../../../store/store-only.ts";
 import type { BrainSignal, DestructiveSnapshotGate } from "../../types.ts";
-import { REVIEW_LANE, type ReviewLane } from "../../../paths/index.ts";
+import { requirePolicyOperations, REVIEW_LANE, type ReviewLane } from "../../../paths/index.ts";
 
-// ----- Disposition re-exports ----------------------------------------------
-
-// The disposition layer lives in `../write-disposition.ts` (a leaf the
-// signals parser can also import; see that module's docblock). The queue
-// re-exports it so every existing import of the vocabulary from this
-// module keeps resolving here.
-export {
-  WRITE_APPROVAL_SOURCES,
-  WRITE_REFUSAL_CODE_LIST,
-  WRITE_REFUSAL_CODES,
-  WriteRefusedError,
-  isWriteRefusalCode,
-  refuseDocumentDeny,
-  resolveWriteDisposition,
-  substrateSubject,
-  type ResolveWriteDispositionOptions,
-  type WriteDisposition,
-  type WriteRefusalCode,
-  type WriteRefusedFields,
-  type WriteSubject,
-} from "../../../rules/write-disposition.ts";
 import {
   assertLaneWrite,
   lanePageExists,
@@ -316,8 +292,7 @@ function publishTargetForId(vault: string, id: string): string {
  * Who is writing. Since Task 12 this IS the permissions substrate's
  * subject type, re-exported under the queue's historical name - the
  * structural twin this module used to declare is gone, so there is one
- * subject shape and one resolver that reads it. The resolver itself
- * lives in `../write-disposition.ts` and is re-exported above.
+ * subject shape and one resolver that reads it.
  */
 export type { PermissionSubject };
 
@@ -414,7 +389,7 @@ export function stageForReview(
   // as the same-day one (one id, silently rewritten bytes); an unreadable
   // entry names no target and so holds none.
   for (const path of laneDirFiles(vault, laneDir)) {
-    const entry = readLaneEntry(vault, lane, path);
+    const entry = readLaneEntry(vault, lane, path, null);
     if (entry.unreadableReason !== undefined) continue;
     if (entry.publishTarget === publishTarget) {
       throw new PendingStageConflictError(publishTarget, entry.id);
@@ -452,7 +427,8 @@ export function assertStagedTargetsAtReach(
 const STAGED_READS: StagedEntryReads = {
   dir: (vault, lane) => pendingLaneDirIn(brainDirs(vault), lane),
   files: laneDirFiles,
-  entry: readLaneEntry,
+  // Only pages are staged through this queue; a signal is staged by its writer.
+  entry: (vault, lane, path) => readLaneEntry(vault, lane, path, null),
 };
 
 /** A trailing `.md` in any casing - the extension a note target ends in. */
@@ -529,15 +505,24 @@ function laneDirFiles(vault: string, dir: string): string[] {
 }
 
 /** Read one staged file into an entry, or into a named-unreadable row. */
-function readLaneEntry(vault: string, lane: ReviewLane, path: string): PendingLaneEntry {
+function readLaneEntry(
+  vault: string,
+  lane: ReviewLane,
+  path: string,
+  policy: PendingSignalReads | null,
+): PendingLaneEntry {
   const id = basename(path).slice(0, -".md".length);
   const base: PendingLaneEntry = { lane, id, path };
   if (!PENDING_LANE_ID_RE.test(id)) {
     return { ...base, unreadableReason: "name does not match the pending id grammar" };
   }
   try {
-    if (lane === REVIEW_LANE.signals) {
-      return { ...base, ...signalFields(path), publishTarget: publishTargetForId(vault, id) };
+    if (policy !== null) {
+      return {
+        ...base,
+        signal: policy.parseSignal(path),
+        publishTarget: publishTargetForId(vault, id),
+      };
     }
     const [meta, body] = parseLanePage(vault, path);
     return {
@@ -554,30 +539,53 @@ function readLaneEntry(vault: string, lane: ReviewLane, path: string): PendingLa
   }
 }
 
-/** The signals lane parses its documents through the signal reader. */
-function signalFields(path: string): { readonly signal: BrainSignal } {
-  return { signal: parseSignal(path) };
-}
+/** The signal readers a listing of the signals lane reads from its policy value. */
+const PENDING_SIGNAL_READS = Object.freeze([
+  "parseSignal",
+  "parseStoreSignal",
+] as const satisfies ReadonlyArray<keyof PendingSignalReads>);
 
 /**
  * List the queue. `lane` selects one lane or `"all"`. Deterministic:
  * sorted by id, with unreadable files partitioned into a named list
  * rather than skipped silently or allowed to break the listing.
  */
-export function listPendingLane(vault: string, lane: ReviewLane | "all"): PendingLaneListing {
+export function listPendingLane(
+  vault: string,
+  lane: ReviewLane | "all",
+  policy: PendingSignalReads,
+): PendingLaneListing {
+  requirePolicyOperations(policy, PENDING_SIGNAL_READS, "listPendingLane");
   const lanes: ReadonlyArray<ReviewLane> =
     lane === "all" ? [REVIEW_LANE.signals, REVIEW_LANE.notes, REVIEW_LANE.ingest] : [lane];
+  return listLanes(vault, lanes, policy);
+}
+
+/** The lanes that stage pages: notes and ingest summaries. */
+export type PendingPageLane = Exclude<ReviewLane, "signals">;
+
+/** {@link listPendingLane} for one lane of staged pages, which reads no signal. */
+export function listPendingPages(vault: string, lane: PendingPageLane): PendingLaneListing {
+  return listLanes(vault, [lane], null);
+}
+
+function listLanes(
+  vault: string,
+  lanes: ReadonlyArray<ReviewLane>,
+  signalReads: PendingSignalReads | null,
+): PendingLaneListing {
   const entries: PendingLaneEntry[] = [];
   const unreadable: { path: string; reason: string }[] = [];
   for (const one of lanes) {
+    const policy = one === REVIEW_LANE.signals ? signalReads : null;
     // Store-only (task 2.10): the signals lane is the staged signals of the
     // store's signal fold; the other lanes stage notes and pages.
-    if (one === REVIEW_LANE.signals && signalsStoreOnly(vault)) {
-      entries.push(...storeStagedSignals(vault, unreadable));
+    if (policy !== null && isStoreOnly({ vault })) {
+      entries.push(...storeStagedSignals(vault, unreadable, policy));
       continue;
     }
     for (const path of laneDirFiles(vault, pendingLaneDir(vault, one))) {
-      const entry = readLaneEntry(vault, one, path);
+      const entry = readLaneEntry(vault, one, path, policy);
       if (entry.unreadableReason !== undefined) {
         unreadable.push({ path, reason: entry.unreadableReason });
       } else {
@@ -592,7 +600,20 @@ export function listPendingLane(vault: string, lane: ReviewLane | "all"): Pendin
 
 // ----- Apply / reject -------------------------------------------------------
 
+/** Whether the store's signal fold holds signal `id` as staged. */
+function stagedInStore(id: string): boolean {
+  return readStoreEntities()?.signals.get(id)?.state === "staged";
+}
+
+/** The operations an applied or rejected entry reads from its policy value. */
+const PENDING_RESOLUTION_POLICY_MEMBERS = Object.freeze([
+  "appendDecisionLedger",
+  "routeSignalState",
+] as const satisfies ReadonlyArray<keyof PendingResolutionPolicy>);
+
 export interface PendingLaneApplyOptions {
+  /** The decision ledger append and the signal state writers, from the caller. */
+  readonly policy: PendingResolutionPolicy;
   /** True previews the move and writes nothing; false performs it. */
   readonly dryRun?: boolean;
   /**
@@ -614,6 +635,8 @@ export interface PendingLaneApplyResult {
 }
 
 export interface PendingLaneRejectOptions {
+  /** The decision ledger append and the signal state writers, from the caller. */
+  readonly policy: PendingResolutionPolicy;
   /** True previews the retire render and writes nothing. */
   readonly dryRun?: boolean;
   /** Injected clock for a deterministic `retired_at`. Defaults to now. */
@@ -680,11 +703,15 @@ function recordResolutionRow(
   id: string,
   target: string,
   verdict: "resolved" | "rejected",
-  opts: { readonly actor?: string; readonly via?: PermissionSubject["via"] },
+  opts: {
+    readonly policy: Pick<PendingResolutionPolicy, "appendDecisionLedger">;
+    readonly actor?: string;
+    readonly via?: PermissionSubject["via"];
+  },
   reason: string,
   ts?: Date,
 ): void {
-  const appended = appendDecisionLedger(vault, {
+  const appended = opts.policy.appendDecisionLedger(vault, {
     ts: (ts ?? new Date()).toISOString(),
     actor: opts.actor ?? "operator",
     via: opts.via ?? "operator",
@@ -718,8 +745,9 @@ export function applyPendingLane(
   vault: string,
   id: string,
   snapshotGate: DestructiveSnapshotGate,
-  opts: PendingLaneApplyOptions = {},
+  opts: PendingLaneApplyOptions,
 ): PendingLaneApplyResult {
+  requirePolicyOperations(opts?.policy, PENDING_RESOLUTION_POLICY_MEMBERS, "applyPendingLane");
   const dryRun = opts.dryRun === true;
   if (laneOfId(id) === REVIEW_LANE.signals) return applyPendingSignal(vault, id, opts);
   const src = pendingLaneFilePath(vault, id, !dryRun);
@@ -770,18 +798,18 @@ function applyPendingSignal(
   const dryRun = opts.dryRun === true;
   const target = publishTargetForId(vault, id);
   const dest = ensureInsideVault(join(vault, target), vault);
-  const storeOnly = signalsStoreOnly(vault);
+  const storeOnly = isStoreOnly({ vault });
   let src = "";
   if (storeOnly) {
     if (!PENDING_LANE_ID_RE.test(id)) throw new InvalidPendingIdError(id);
-    if (storeSignal(id)?.state !== "staged") throw new PendingSignalNotFoundError(id);
+    if (!stagedInStore(id)) throw new PendingSignalNotFoundError(id);
   } else {
     src = pendingLaneFilePath(vault, id, !dryRun);
     if (!existsSync(src)) throw new PendingSignalNotFoundError(id);
     if (existsSync(dest)) throw new PendingApplyConflictError(id, dest);
   }
   if (dryRun) return { id, path: dest, dryRun: true };
-  routeSignalState({
+  opts.policy.routeSignalState({
     vault,
     id,
     state: "approved",
@@ -804,6 +832,7 @@ function applyPendingSignal(
 function storeStagedSignals(
   vault: string,
   unreadable: Array<{ path: string; reason: string }>,
+  policy: Pick<PendingSignalReads, "parseStoreSignal">,
 ): PendingLaneEntry[] {
   const out: PendingLaneEntry[] = [];
   for (const [id, entry] of readStoreEntities()?.signals ?? []) {
@@ -817,7 +846,7 @@ function storeStagedSignals(
         id,
         path,
         publishTarget: publishTargetForId(vault, id),
-        signal: parseStoreSignal(path, entry.frontmatter, raw, {
+        signal: policy.parseStoreSignal(path, entry.frontmatter, raw, {
           rawShape: signalRawShape(entry.record.body),
         }),
       });
@@ -844,12 +873,13 @@ export function rejectPendingLane(
   id: string,
   reason: string,
   snapshotGate: DestructiveSnapshotGate,
-  opts: PendingLaneRejectOptions = {},
+  opts: PendingLaneRejectOptions,
 ): PendingLaneRejectResult {
+  requirePolicyOperations(opts?.policy, PENDING_RESOLUTION_POLICY_MEMBERS, "rejectPendingLane");
   const dryRun = opts.dryRun === true;
   const lane = laneOfId(id);
   const now = opts.now ?? new Date();
-  const storeOnly = lane === REVIEW_LANE.signals && signalsStoreOnly(vault);
+  const storeOnly = lane === REVIEW_LANE.signals && isStoreOnly({ vault });
   // The write guard runs once: inside `pendingLaneFilePath` for a staged
   // page, here for a store-only signal (which has no page). Both are the
   // lane page store's guard, so reject and apply refuse alike.
@@ -862,7 +892,7 @@ export function rejectPendingLane(
   const asLanePage = lane !== REVIEW_LANE.signals;
   if (storeOnly) {
     if (!PENDING_LANE_ID_RE.test(id)) throw new InvalidPendingIdError(id);
-    if (storeSignal(id)?.state !== "staged") throw new PendingSignalNotFoundError(id);
+    if (!stagedInStore(id)) throw new PendingSignalNotFoundError(id);
   } else if (asLanePage ? !lanePageExists(vault, src) : !existsSync(src)) {
     throw new PendingSignalNotFoundError(id);
   }
@@ -905,7 +935,7 @@ export function rejectPendingLane(
     // A rejected signal is a `signal-state` record (task 2.10): the file
     // move on an unswitched machine plus the dual write, the record only
     // once switched.
-    routeSignalState({
+    opts.policy.routeSignalState({
       vault,
       id,
       state: "rejected",

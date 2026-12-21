@@ -36,6 +36,8 @@ import {
   parse,
   policyGroups,
   resolveBrainAgent,
+  vaultMapOperations,
+  noteAttributeOperations,
 } from "../helpers.ts";
 
 /** 1 MiB read cap, matching `scanInline`'s size limit for note walks. */
@@ -87,7 +89,12 @@ export async function cmdBrainApplyMarkers(argv: string[]): Promise<number> {
   const agent = resolveBrainAgent(flags, config);
   const apply = flags["apply"] === true;
   const asJson = flags["json"] === true;
-  const policy = { ...(await openRulePolicy()), ...(await policyGroups("scope", "binding")) };
+  const policy = {
+    ...(await openRulePolicy()),
+    ...(await policyGroups("scope", "binding")),
+    ...(await vaultMapOperations()),
+    ...(await noteAttributeOperations()),
+  };
 
   let report;
   try {

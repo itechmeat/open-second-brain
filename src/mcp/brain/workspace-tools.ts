@@ -221,7 +221,10 @@ async function toolBrainTrigger(
   const now = new Date();
   // A record-lane tool works with no vault: its pages are store records then.
   const vault = laneVault(ctx);
-  const policy = await openRulePolicy();
+  const policy = {
+    ...(await openRulePolicy()),
+    ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),
+  };
   // A trigger row is dropped WHOLE when any artifact it names is
   // withheld: `reason` and `cooldown_key` repeat the same ids the
   // `source_artifacts` list holds, so trimming the list alone would
