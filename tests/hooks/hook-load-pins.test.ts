@@ -33,6 +33,15 @@ import { waitForSelfHealChildren } from "../helpers/self-heal-children.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
+/**
+ * The folder a traced hook runs from: the repository, never the temp fixture.
+ * A SessionStart's detached search rebuild inherits the hook's working folder
+ * and outlives its own completion row by a moment; on Windows a folder that is
+ * a live process's working folder cannot be removed (EBUSY in the cleanup).
+ * The payload's `cwd` still names the fixture.
+ */
+const REPO_ROOT = join(import.meta.dir, "..", "..");
+
 /** Recursive removal that rides out a transient Windows refusal. */
 const REMOVE_TREE = { recursive: true, force: true, maxRetries: 5, retryDelay: 100 } as const;
 /** Teardown wait room inside the hook timeout, so the helper's error precedes it. */
@@ -124,8 +133,8 @@ async function removeFresh(): Promise<void> {
   for (const f of fresh.splice(0)) {
     try {
       // A SessionStart on an initialised store-only vault with no search
-      // index spawns a detached reindex whose process holds the fixture
-      // as its cwd; wait for it to finish before removing the tree.
+      // index spawns a detached reindex that reads and writes the fixture;
+      // wait for it to finish before removing the tree.
       await waitForSelfHealChildren(f.vault, Math.max(0, deadline - Date.now()));
     } catch (error) {
       failure ??= error;
@@ -198,7 +207,7 @@ describe("the load pins of the hook entries", () => {
         hook.name,
         payloadFor(hook, f),
         hookEnv(f),
-        f.root,
+        REPO_ROOT,
         ROUTE_NOW_ISO,
       );
       expect(trace.exitCode).toBe(0);
