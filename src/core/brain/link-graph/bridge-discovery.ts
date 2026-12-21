@@ -20,7 +20,7 @@
  * nothing.
  */
 
-import { basename, join, relative } from "node:path";
+import { basename, join, relative, resolve } from "node:path";
 
 import type { LinkGraphStore } from "./graph-store.ts";
 import { assertLaneWriteAtReach } from "../../store/lane-reach-guard.ts";
@@ -385,8 +385,11 @@ export function acceptBridge(
   // The link is written into the source note's frontmatter, a vault write
   // like any other: frozen vault, wrong store and running migration refuse.
   assertVaultIdentityForWrite(vault);
-  const sourceAbs = resolveNotePathIn({ vaultRoot: vault }, source, { mustExist: true });
-  resolveNotePathIn({ vaultRoot: vault }, target, { mustExist: true });
+  // The note context wants a fully qualified root; a vault named relative
+  // to the working directory (`--vault ./notes`) is resolved here, once.
+  const notes = { vaultRoot: resolve(vault) };
+  const sourceAbs = resolveNotePathIn(notes, source, { mustExist: true });
+  resolveNotePathIn(notes, target, { mustExist: true });
 
   const [meta, body] = parseFrontmatter(sourceAbs);
   const targetBase = noteId(target);
@@ -414,7 +417,7 @@ export function acceptBridge(
   if (opts.pack && Object.keys(opts.pack.link_constraints).length > 0) {
     const sourceType = frontmatterType(meta);
     const targetType = frontmatterType(
-      parseFrontmatter(resolveNotePathIn({ vaultRoot: vault }, target, { mustExist: true }))[0],
+      parseFrontmatter(resolveNotePathIn(notes, target, { mustExist: true }))[0],
     );
     if (!opts.linkConstraintAllows(opts.pack.link_constraints, "related", sourceType, targetType)) {
       const declared = opts.pack.link_constraints["related"] ?? [];

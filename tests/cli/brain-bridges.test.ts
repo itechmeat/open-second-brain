@@ -102,6 +102,17 @@ test("accept writes related into the source and is idempotent", async () => {
   expect(JSON.parse(again.stdout)).toMatchObject({ changed: false });
 });
 
+test("accept resolves a vault given relative to the working directory", async () => {
+  const r = await runCli(
+    ["brain", "bridges", "accept", "a-note.md", "b-note.md", "--vault", "vault", "--json"],
+    { cwd: tmp },
+  );
+  expect(r.stderr).toBe("");
+  expect(r.returncode).toBe(0);
+  expect(JSON.parse(r.stdout)).toMatchObject({ changed: true, related: ["[[b-note]]"] });
+  expect(readFileSync(join(vault, "a-note.md"), "utf-8")).toContain("[[b-note]]");
+});
+
 test("accept refuses a link the schema pack forbids with exit 1 and writes nothing", async () => {
   writeFileSync(
     join(vault, "Brain", "_brain.yaml"),
