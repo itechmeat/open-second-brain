@@ -42,7 +42,7 @@ import { canonicalCoOccurrenceKey, computeCoOccurrenceSuggestions } from "./co-o
 import { listAliasClaims } from "./alias-index.ts";
 import { resolveUniqueMatch } from "../../graph/unique-match.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
-import { scaffoldStub } from "../notes/scaffold-stub.ts";
+import { requireScaffoldPolicy, scaffoldStub } from "../notes/scaffold-stub.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 import { maskCodeRegions } from "../wikilink.ts";
 
@@ -280,6 +280,9 @@ export function runRepairLane(
   const decisions: RepairDecision[] = [];
   const scaffolded: string[] = [];
   const scaffold = apply && opts.scaffoldMissingTargets === true;
+  // A missing policy operation is a fault of the caller, never the skip a
+  // scaffold refusal falls back to.
+  if (scaffold) requireScaffoldPolicy(opts.policy, "runRepairLane");
   let written = 0;
 
   for (const candidate of orderCandidates(candidates)) {

@@ -415,13 +415,17 @@ export const NOTE_TARGET_POLICY_MEMBERS = Object.freeze([
   "checkWriteBinding",
 ] as const satisfies ReadonlyArray<keyof NoteTargetPolicy>);
 
-/** The operations a note write reads from its policy value: its target and its owner gate. */
+/**
+ * The operations a note write reads from its policy value: its target,
+ * its owner gate and its write disposition.
+ */
 export const NOTE_WRITE_POLICY_MEMBERS = Object.freeze([
   ...NOTE_TARGET_POLICY_MEMBERS,
   "loadIntegrityConfigSafe",
   "loadPermissionsDocumentFor",
   "appendDecisionLedger",
-] as const satisfies ReadonlyArray<keyof NoteWritePolicy>);
+  "resolveWriteApprovalLane",
+] as const satisfies ReadonlyArray<keyof CreateNoteInput["policy"]>);
 
 /**
  * Refuse, before any read or write, a policy value that lacks an
