@@ -1,0 +1,121 @@
+/**
+ * The resolved load pins of every hook entry: each hook runs in a fresh
+ * process against a copy of the rules-output fixture with the minimal
+ * payload of its event, and its resolved `src/` files stay within the
+ * figure measured on this tree.
+ */
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  setDefaultTimeout,
+  setSystemTime,
+  test,
+} from "bun:test";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import {
+  ROUTE_NOW_ISO,
+  copyFixture,
+  envFor,
+  makeFixture,
+  type Fixture,
+} from "../helpers/rules-output-fixture.ts";
+import { traceHookEntry } from "../helpers/route-load-trace.ts";
+
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+interface HookPin {
+  readonly name: string;
+  readonly event: string;
+  readonly pin: number;
+}
+
+/** The hook entries in event order with the measured figure of each. */
+const HOOKS: ReadonlyArray<HookPin> = [
+  { name: "session-capture", event: "UserPromptSubmit", pin: 670 },
+  { name: "recall-inject", event: "UserPromptSubmit", pin: 563 },
+  { name: "nav-inject", event: "UserPromptSubmit", pin: 543 },
+  { name: "neighbour-updates", event: "UserPromptSubmit", pin: 575 },
+  { name: "counterparty-brief", event: "UserPromptSubmit", pin: 257 },
+  { name: "pulse-reply", event: "UserPromptSubmit", pin: 551 },
+  { name: "reground-deliver", event: "UserPromptSubmit", pin: 165 },
+  { name: "post-write-reminder", event: "PostToolUse", pin: 84 },
+  { name: "subagent-inject", event: "PostToolUse", pin: 688 },
+  { name: "pretool-orient", event: "PreToolUse", pin: 219 },
+  { name: "pretool-host-backup", event: "PreToolUse", pin: 74 },
+  { name: "pulse-gate", event: "PreToolUse", pin: 76 },
+  { name: "active-inject", event: "SessionStart", pin: 1016 },
+  { name: "gap-agenda", event: "SessionStart", pin: 243 },
+  { name: "backlog-nudge", event: "SessionStart", pin: 176 },
+  { name: "log-catchup", event: "SessionStart", pin: 230 },
+  { name: "view-render", event: "SessionStart", pin: 504 },
+  { name: "stop-log-guardrail", event: "Stop", pin: 527 },
+  { name: "answer-quote-check", event: "Stop", pin: 272 },
+  { name: "hygiene-digest", event: "Stop", pin: 165 },
+  { name: "stop-advisory-deliver", event: "Stop", pin: 97 },
+  { name: "pulse-session-end", event: "SessionEnd", pin: 542 },
+  { name: "gap-promote", event: "SessionEnd", pin: 558 },
+];
+
+const SESSION_ID = "hook-load-pin-session";
+const PROMPT = "Review the current notes.";
+const TOOL_NAME = "Write";
+
+let template: Fixture;
+const fresh: Fixture[] = [];
+
+beforeAll(() => {
+  setSystemTime(new Date(ROUTE_NOW_ISO));
+  template = makeFixture("o2b-hook-load-template-");
+});
+afterEach(() => {
+  for (const f of fresh.splice(0)) rmSync(f.root, { recursive: true, force: true });
+});
+afterAll(() => {
+  setSystemTime();
+  if (template !== undefined) rmSync(template.root, { recursive: true, force: true });
+});
+
+function newFixture(): Fixture {
+  const f = copyFixture(template);
+  fresh.push(f);
+  return f;
+}
+
+function payloadFor(hook: HookPin, f: Fixture): string {
+  const payload: Record<string, unknown> = {
+    hook_event_name: hook.event,
+    session_id: SESSION_ID,
+    cwd: f.root,
+  };
+  if (hook.event === "UserPromptSubmit") payload["prompt"] = PROMPT;
+  if (hook.event === "PostToolUse" || hook.event === "PreToolUse") {
+    payload["tool_name"] = TOOL_NAME;
+    payload["tool_input"] = { file_path: join(f.vault, "Brain", "note.md") };
+  }
+  return JSON.stringify(payload);
+}
+
+describe("the load pins of the hook entries", () => {
+  for (const hook of HOOKS) {
+    test(`${hook.name} loads within its pinned figure`, () => {
+      const f = newFixture();
+      const trace = traceHookEntry(
+        hook.name,
+        payloadFor(hook, f),
+        { ...envFor(f), HOME: f.root },
+        f.root,
+        ROUTE_NOW_ISO,
+      );
+      expect(trace.exitCode).toBe(0);
+      const files = trace.files;
+      console.log(`${hook.name} loads ${files.length} src files`);
+      expect(files.length).toBeLessThanOrEqual(hook.pin);
+    });
+  }
+});
