@@ -18,6 +18,8 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { lingerGuardEnv } from "../helpers/hook-linger.ts";
+import { homeEnv } from "../helpers/platform.ts";
 import {
   ROUTE_NOW_ISO,
   copyFixture,
@@ -28,6 +30,9 @@ import {
 import { traceHookEntry } from "../helpers/route-load-trace.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+/** Recursive removal that rides out a transient Windows refusal. */
+const REMOVE_TREE = { recursive: true, force: true, maxRetries: 5, retryDelay: 100 } as const;
 
 interface HookPin {
   readonly name: string;
@@ -91,17 +96,33 @@ beforeAll(() => {
   template = makeFixture("o2b-hook-load-template-");
 });
 afterEach(() => {
-  for (const f of fresh.splice(0)) rmSync(f.root, { recursive: true, force: true });
+  for (const f of fresh.splice(0)) rmSync(f.root, REMOVE_TREE);
 });
 afterAll(() => {
   setSystemTime();
-  if (template !== undefined) rmSync(template.root, { recursive: true, force: true });
+  if (template !== undefined) rmSync(template.root, REMOVE_TREE);
 });
 
 function newFixture(): Fixture {
   const f = copyFixture(template);
   fresh.push(f);
   return f;
+}
+
+/**
+ * The child hook's environment: the fixture's own paths plus the
+ * background switches that keep a hook from starting workers (the
+ * deferred capture, refresh, repair, migration, dream and fresh index)
+ * that would outlive it and hold files in the fixture on Windows.
+ */
+function hookEnv(f: Fixture): Record<string, string> {
+  return {
+    ...homeEnv(f.root),
+    ...envFor(f),
+    HOME: f.root,
+    OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER: "0",
+    ...lingerGuardEnv(),
+  };
 }
 
 function payloadFor(hook: HookPin, f: Fixture): string {
@@ -126,7 +147,7 @@ describe("the load pins of the hook entries", () => {
       const trace = traceHookEntry(
         hook.name,
         payloadFor(hook, f),
-        { ...envFor(f), HOME: f.root },
+        hookEnv(f),
         f.root,
         ROUTE_NOW_ISO,
       );
