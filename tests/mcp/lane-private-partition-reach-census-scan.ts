@@ -377,6 +377,9 @@ function spellingsIn(file: string, names: ReadonlyArray<string>): Spellings {
   return { names, alias };
 }
 
+/** A call of a member on `policy`, whitespace and line breaks allowed around the dot. */
+const PORT_CALL = /(?<![A-Za-z0-9_$])policy\s*\.\s*([A-Za-z0-9_$]+)\s*\(/g;
+
 /** The names a function's code lines call: plain names and `ns.name` pairs. */
 function calledNames(
   lines: ReadonlyArray<string>,
@@ -385,22 +388,20 @@ function calledNames(
   const plain = new Set<string>();
   const ns: string[] = [];
   const port = new Set<string>();
+  const codes: string[] = [];
   // The declaration line too (a one-line function calls there); the name
   // it declares is not a call of itself.
   for (let i = fn.start; i < fn.end; i++) {
     const line = lines[i]!;
     if (isComment(line)) continue;
     const code = codeOf(line);
+    codes.push(code);
     for (const m of code.matchAll(/(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)\s*(?:<[^>]*>)?\(/g)) {
       if (i === fn.start && m[1] === fn.name) continue;
       plain.add(m[1]!);
     }
     for (const m of code.matchAll(/(?<![A-Za-z0-9_$.])([A-Za-z0-9_$]+)\.([A-Za-z0-9_$]+)\s*\(/g)) {
       ns.push(`${m[1]!}.${m[2]!}`);
-    }
-    // A member of the caller's port called on the `policy` the function receives.
-    for (const m of code.matchAll(/(?<![A-Za-z0-9_$])policy\.([A-Za-z0-9_$]+)\s*\(/g)) {
-      port.add(m[1]!);
     }
     // A function passed as a value: an edge to it when the name resolves.
     if (i >= fn.bodyEnd) continue;
@@ -409,6 +410,10 @@ function calledNames(
       else ns.push(`${m[1]!}.${m[2]}`);
     }
   }
+  // A member of the caller's port called on the `policy` the function
+  // receives, read over the joined code so a call the formatter splits
+  // before its `.member(` still counts.
+  for (const m of codes.join("\n").matchAll(PORT_CALL)) port.add(m[1]!);
   return { plain, ns, port };
 }
 

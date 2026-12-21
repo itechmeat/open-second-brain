@@ -283,6 +283,51 @@ describe("the census search on a small tree", () => {
     expect(reads("src/core/save.ts::saveByPort::writeLaneText")).toContain("via:listEnds@ends.ts");
   });
 
+  test("a claims operation called on the policy across a line break is the same edge", () => {
+    const fixture = tree({
+      "src/mcp/split-handler.ts": [
+        'import { saveBySplitPort } from "../core/split.ts";',
+        "export function handle(vault: string): void {",
+        "  saveBySplitPort(vault);",
+        "}",
+        "",
+      ].join("\n"),
+      "src/core/rules/claims-port.ts": [
+        'import type { listEnds } from "../claims/index.ts";',
+        "export interface RuleClaimsPort {",
+        "  readonly listEnds: typeof listEnds;",
+        "}",
+        "",
+      ].join("\n"),
+      "src/core/claims/index.ts": 'export { listEnds } from "./ends.ts";\n',
+      "src/core/claims/ends.ts": [
+        'import { listLaneFiles } from "../../store/lane-pages.ts";',
+        "export function listEnds(vault: string): string[] {",
+        '  return listLaneFiles(vault, "ends");',
+        "}",
+        "",
+      ].join("\n"),
+      // No import of the claims door here: only the split port call names the read.
+      "src/core/split.ts": [
+        'import { writeLaneText } from "../store/lane-pages.ts";',
+        "export function saveBySplitPort(",
+        "  vault: string,",
+        "  opts: { readonly policy: { listEnds(v: string): string[] } },",
+        "): void {",
+        "  const ends = opts.policy",
+        "    .listEnds(vault)",
+        "    .filter((e) => e.length > 0);",
+        '  if (ends.length === 0) writeLaneText(vault, "c.md", "z");',
+        "}",
+        "",
+      ].join("\n"),
+    });
+    const site = scanCensus(fixture).find(
+      (s) => s.key === "src/core/split.ts::saveBySplitPort::writeLaneText",
+    );
+    expect(site?.laneReads).toContain("via:listEnds@ends.ts");
+  });
+
   test("a function passed as a value is followed, and a primitive passed as a value is a call", () => {
     const fixture = tree({
       "src/mcp/handler.ts": handler(["run", "sweep"]),
