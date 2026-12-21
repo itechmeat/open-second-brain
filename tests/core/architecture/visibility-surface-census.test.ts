@@ -111,6 +111,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
+import { escapeRegex } from "../../../src/core/strings.ts";
 import { lexSource, type LexedSource } from "../../helpers/source-lexer.ts";
 import { buildToolTable } from "../../../src/mcp/tools.ts";
 import { listResources, listResourceTemplates } from "../../../src/mcp/resources.ts";
@@ -425,7 +426,7 @@ function importsNoteContentPrimitive(text: string): boolean {
   }
   for (const match of text.matchAll(DYNAMIC_NAMESPACE_RE)) {
     if (!CLAIMS_DOOR_RE.test(match[2]!)) continue;
-    const alias = match[1]!.replace(/\$/g, "\\$");
+    const alias = escapeRegex(match[1]!);
     for (const identifier of CLAIMS_DOOR_IDENTIFIERS) {
       if (new RegExp(`(?<![\\w$])${alias}\\.${identifier}\\b`).test(text)) return true;
     }
