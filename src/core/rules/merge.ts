@@ -22,7 +22,7 @@
  * recompute counters.
  */
 
-import { requireRulePolicy } from "./write-disposition.ts";
+import { requireRulePolicyMembers } from "./write-disposition.ts";
 import { eventTimeOf } from "../store/read/read-view.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { join } from "node:path";
@@ -37,7 +37,6 @@ import {
 import { storeWrite } from "../store/store-write.ts";
 
 import { regenerateActiveQuiet } from "./active.ts";
-import type { RulePolicyPort } from "../brain/policy/index.ts";
 import { preferencesStoreOnly, storePreferenceEntry } from "./preference-store.ts";
 import { countersForShared } from "../store/read/store-entities.ts";
 import { computeContentHash } from "../integrity/index.ts";
@@ -52,6 +51,7 @@ import {
   parsePreference,
   preferencePresence,
   writePreference,
+  PREFERENCE_POLICY_MEMBERS,
 } from "./preference.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_RETIRED_REASON, PREF_AUDIT_OP } from "../brain/types.ts";
 import { renderPrefLink } from "../brain/wikilink.ts";
@@ -114,13 +114,26 @@ export interface MergePlan {
   readonly retired_path: string;
 }
 
+/**
+ * The policy members the merge requires of its caller: the entity index
+ * and merge guard it reads itself, the members of the preference writer
+ * it rewrites the keep through, and the members of the digest render.
+ */
+const MERGE_POLICY_MEMBERS: ReadonlyArray<keyof RuleCallerPort> = [
+  "buildEntityIndex",
+  "guardEntityMerge",
+  ...PREFERENCE_POLICY_MEMBERS,
+  "loadBrainConfig",
+  "loadGuardrailsConfigSafe",
+];
+
 export function mergePreferences(
   vault: string,
   keepId: string,
   dropId: string,
   opts: MergeOptions,
 ): MergePlan {
-  requireRulePolicy(opts?.policy, "mergePreferences");
+  requireRulePolicyMembers(opts?.policy, "mergePreferences", MERGE_POLICY_MEMBERS);
   if (keepId === dropId) {
     throw new BrainMergeError("same-id", `keep and drop refer to the same preference '${keepId}'`);
   }

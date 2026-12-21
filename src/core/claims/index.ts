@@ -152,8 +152,6 @@ export { LabelSuggestPrivateNoteError, suggestNoteLabels } from "./label-suggest
 
 export { LabelVocabularyError, assignNoteLabel, readLabels, removeNoteLabel } from "./labels.ts";
 
-export { isPreferenceVisible, preferenceOwner } from "./owner-scoped-facts.ts";
-
 export {
   applySchemaAdminMutations,
   buildSchemaGraph,
@@ -274,23 +272,3 @@ export type { ResolveClaimDeviceId } from "./truth/store.ts";
 export type { ClaimEvent } from "./truth/types.ts";
 
 export { isValidityPoint } from "./truth/validity.ts";
-
-export {
-  LIFECYCLE_STATUS_KEY,
-  LIFECYCLE_STATUS_KEY_NORMALIZED,
-  TOMBSTONED_AT_KEY,
-  TOMBSTONE_REASON_KEY,
-  chainVerdict,
-  couplingVerdict,
-  isTombstoned,
-  provenanceLevelOf,
-  readLifecycleState,
-  sortByProvenanceTrust,
-} from "./owner-scoped-facts.ts";
-
-export type {
-  ChainResolution,
-  CouplingInput,
-  CouplingVerdict,
-  LifecycleState,
-} from "./owner-scoped-facts.ts";

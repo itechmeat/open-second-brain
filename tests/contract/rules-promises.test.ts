@@ -5,6 +5,8 @@
  * of the module that declares it.
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 
 import * as rules from "../../src/core/rules/index.ts";
 import { resolveChainTip } from "../../src/core/paths/index.ts";
@@ -473,4 +475,91 @@ describe("a writer named without its policy operations", () => {
     );
     expect(rules.preferencePresence(e.vault, "no-policy", e.configPath)).toBe("absent");
   });
+
+  /** The members the preference writer reads from its policy. */
+  const PREFERENCE_MEMBERS = [
+    "loadIntegrityConfigForWrite",
+    "loadIntegrityConfigSafe",
+    "loadPermissionsDocumentFor",
+    "appendDecisionLedger",
+    "loadSchemaPack",
+    "mergeFrontmatterTiered",
+    "FrontmatterTierConflictError",
+  ] as const;
+
+  /** The members the merge reads, itself and through the writers it calls. */
+  const MERGE_MEMBERS = [
+    "buildEntityIndex",
+    "guardEntityMerge",
+    ...PREFERENCE_MEMBERS,
+    "loadBrainConfig",
+    "loadGuardrailsConfigSafe",
+  ] as const;
+
+  for (const member of PREFERENCE_MEMBERS) {
+    test(`writePreference refuses a policy without ${member} and writes nothing`, () => {
+      const e = switched(`o2b-rules-partial-write-${member.toLowerCase()}-`);
+      const before = treeBytes([e.vault, e.storeRoot]);
+      const partial = {
+        ...testRulePolicy,
+        [member]: undefined,
+      } as unknown as typeof testRulePolicy;
+      expect(() =>
+        rules.writePreference(e.vault, prefInput("partial", "Name every member."), {
+          policy: partial,
+          platformDirsEnv: processDirsEnv(),
+          configPath: e.configPath,
+          warn: () => undefined,
+          overwrite: true,
+        }),
+      ).toThrow(
+        new TypeError(
+          `writePreference requires the policy operation ${member} from the caller; it is missing or not a function`,
+        ),
+      );
+      expect(treeBytes([e.vault, e.storeRoot])).toEqual(before);
+      expect(rules.preferencePresence(e.vault, "partial", e.configPath)).toBe("absent");
+    });
+  }
+
+  for (const member of MERGE_MEMBERS) {
+    test(`mergePreferences refuses a policy without ${member} and writes nothing`, () => {
+      const e = switched(`o2b-rules-partial-merge-${member.toLowerCase()}-`);
+      write(e, "keep", "Keep the canonical words");
+      write(e, "drop", "Drop these words");
+      const before = treeBytes([e.vault, e.storeRoot]);
+      const partial = {
+        ...testRulePolicy,
+        [member]: "not an operation",
+      } as unknown as typeof testRulePolicy;
+      expect(() =>
+        rules.mergePreferences(e.vault, "pref-keep", "pref-drop", {
+          policy: partial,
+          configPath: e.configPath,
+          platformDirsEnv: processDirsEnv(),
+          now: T2,
+          agentName: "merge-agent",
+        }),
+      ).toThrow(
+        new TypeError(
+          `mergePreferences requires the policy operation ${member} from the caller; it is missing or not a function`,
+        ),
+      );
+      expect(treeBytes([e.vault, e.storeRoot])).toEqual(before);
+      expect(rules.preferencePresence(e.vault, "drop", e.configPath)).toBe("active");
+    });
+  }
 });
+
+/** Every file under the given roots with its bytes, keyed by its path. */
+function treeBytes(roots: ReadonlyArray<string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const root of roots) {
+    if (!existsSync(root)) continue;
+    for (const rel of readdirSync(root, { recursive: true, encoding: "utf8" })) {
+      const path = join(root, rel);
+      if (statSync(path).isFile()) out[path] = readFileSync(path).toString("base64");
+    }
+  }
+  return out;
+}

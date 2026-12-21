@@ -26,7 +26,7 @@ import { readAllLogEntries } from "../../src/core/search/query.ts";
 import { memoryFolderPages } from "../../src/core/rules/memory-pages.ts";
 import { parseSignalPage } from "../../src/core/rules/signal.ts";
 import { parsePreferenceMeta, parseRetiredMeta } from "../../src/core/rules/preference.ts";
-import { preferenceOwner } from "../../src/core/claims/owner-scoped-facts.ts";
+import { preferenceOwner } from "../../src/core/paths/index.ts";
 
 let tmp: string;
 

@@ -28,7 +28,7 @@ import {
   PREFERENCE_ID_PREFIX,
   resolveOwnerScopeDelivery,
 } from "../rules/preferences-collect.ts";
-import { isPreferenceVisible } from "../claims/owner-scoped-facts.ts";
+import { isPreferenceVisible } from "../paths/index.ts";
 import { gatedOwnerScopeView } from "../brain/owner-scope-view.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
 import { memoryFolderPages } from "../rules/memory-pages.ts";

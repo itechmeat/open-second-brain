@@ -1,6 +1,6 @@
 --- a/src/core/rules/merge.ts
 +++ b/src/core/rules/merge.ts
-@@ -350,7 +350,7 @@
+@@ -363,7 +363,7 @@
          .filter((id): id is string => typeof id === "string"),
      );
      const evidence = (dropEntry?.state.history ?? []).filter(

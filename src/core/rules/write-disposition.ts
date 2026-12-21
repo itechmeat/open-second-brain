@@ -238,6 +238,29 @@ export function requireRulePolicy(policy: unknown, entry: string): void {
   }
 }
 
+/**
+ * Refuse a writer call whose policy operations lack a member the writer
+ * reads, before any read or write. Each named member must be a function;
+ * the refusal names the first one that is not, so a partial or untyped
+ * policy can never reach a writer's fallback path that would treat the
+ * missing operation as an empty answer.
+ */
+export function requireRulePolicyMembers(
+  policy: unknown,
+  entry: string,
+  members: ReadonlyArray<string>,
+): void {
+  requireRulePolicy(policy, entry);
+  const operations = policy as Readonly<Record<string, unknown>>;
+  for (const member of members) {
+    if (typeof operations[member] !== "function") {
+      throw new TypeError(
+        `${entry} requires the policy operation ${member} from the caller; it is missing or not a function`,
+      );
+    }
+  }
+}
+
 function documentActionFor(lane: ReviewLane): PermissionAction {
   return lane === REVIEW_LANE.ingest ? "ingest" : "write";
 }

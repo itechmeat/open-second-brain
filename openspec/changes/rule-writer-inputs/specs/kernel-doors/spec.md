@@ -1,42 +1,37 @@
 # Spec Delta
 
-## MODIFIED Requirements
+## ADDED Requirements
 
-### Requirement: Named kernel doors
+### Requirement: The kernel doors hold the claims facts the rule writers read
 
-Each module SHALL expose exactly the names in the public inventory from its root `index.ts`. Except for the new context API defined below, each export SHALL be the original binding with its existing signature and semantics.
+The doors of `core/text` and `core/paths` SHALL export, from existing kernel files with no import outside the kernel, the pure claims facts that the rule writers and their readers use by value, in addition to the names their inventories held before. Each moved binding SHALL keep its signature and semantics. No other door SHALL forward these names.
 
-#### Scenario: Public inventory
+#### Scenario: The added rows of the kernel inventories
 
-- **WHEN** a consumer examines the four doors
-- **THEN** the value and whole-statement type exports match the following table, combining all rows of each module
+- **WHEN** the inventories of the `core/text` and `core/paths` doors are compared with their pinned lists in `tests/contract/kernel-doors.test.ts`
+- **THEN** besides the names they held before, they include the rows of the following table
 - **AND** a class listed as a value also supplies its type
 
 | Module | Values | Types |
 | --- | --- | --- |
-| `core/fs` | `identityOfStats`, `pathIdentity`, `sameIdentity`, `sameDevIno` | `FileIdentity` |
-| `core/fs` | `RACY_WINDOW_MS`, `stampOfStats`, `statSettled`, `timesSettled`, `stampVouches`, `stampKey` | `FileStamp` |
-| `core/fs` | `IgnoreScope`, `parseIgnorePatterns`, `IGNORE_WARNING_NO_LINE`, `formatIgnoreWarning`, `buildRepositoryBaseScope`, `extendWithDirectoryIgnore`, `isNestedRepositoryBoundary` | `IgnoreLayer`, `IgnoreWarning`, `DiscoveredScope` |
-| `core/text` | `nearestName`, `normalizeForDedup` | none |
 | `core/text` | `topicKey`, `normalizeEntityShape`, `foldQuoteVariants`, `foldQuoteVariantsByClass`, `QUOTE_VARIANT_FOLD_TARGET`, `QUOTE_VARIANT_FOLD_TARGET_DOUBLE`, `ENTITY_CONTAMINATION_FRONTMATTER_KEY`, `hasEntityContaminationMarker`, `PROVENANCE_LEVELS`, `asProvenanceLevel`, `provenanceTrustRank`, `provenanceLevelOf`, `sortByProvenanceTrust` | `ProvenanceLevel` |
-| `core/integrity` | `DIGEST_ALGORITHM`, `sha256Hex`, `sha256HexOfFile`, `canonicalJson`, `sealWithDigest`, `digestVerifies`, `computeContentHash`, `verifyContentHash` | `ContentHashInput`, `ContentHashVerification` |
-| `core/integrity` | `GATE_MODE`, `GATE_MODES`, `isGateMode`, `STAMP_VERDICT`, `compareStamps`, `checkStamp`, `formatStampMismatch` | `GateMode`, `StampTokens`, `StampMismatch`, `StampVerdict`, `StampCheck` |
-| `core/integrity` | `DEGRADATION_CODE`, `DegradationNoticeError`, `degradationNotice`, `emitDegradationNotice`, `formatDegradationNotice` | `DegradationCode`, `DegradationNotice`, `DegradationNoticeInput` |
-| `core/integrity` | `SWEEP_ORIGIN`, `readSweptDir`, `readSweptFile`, `reportSweptFailure`, `reportSweptSkip`, `forwardSweepNotices`, `sweptFailureReason`, `sweptFailurePath`, `pushUncertain`, `uncertainStream`, `UNCERTAIN_MAX_PER_CODE`, `CLAUSE_SEP` | `SweptPath`, `SweepOrigin`, `UncertainAdmission`, `UncertainEntry` |
-| `core/paths` | `MS_PER_DAY`, `msToWholeDays`, `fileAgeMs`, `resolveNotePathIn`, `isoSecondAt`, `isoDateAt`, `compactRunStampAt`, `relativeAgeAt` | `ResolveNotePathOptions`, `NoteContext`, `TimeContext` |
 | `core/paths` | `VALID_FROM_KEY`, `VALID_UNTIL_KEY`, `boundaryToMs`, `isValidAt`, `BRAIN_TOMBSTONE_STATUS`, `LIFECYCLE_STATUS_KEY`, `LIFECYCLE_STATUS_KEY_NORMALIZED`, `TOMBSTONED_AT_KEY`, `TOMBSTONE_REASON_KEY`, `isTombstoned`, `readLifecycleState`, `SUPERSEDED_BY_KEY`, `MAX_CHAIN_DEPTH`, `readScalar`, `normalizeChainLink`, `resolveChainTip`, `chainVerdict`, `couplingVerdict`, `isPreferenceVisible`, `preferenceOwner` | `ValidityBounds`, `LifecycleState`, `ChainLookup`, `ChainLookupEntry`, `ResolveChainTipResult`, `ChainResolution`, `CouplingInput`, `CouplingVerdict`, `PreferenceOwnerField` |
 
-#### Scenario: A storage consumer
+#### Scenario: A lowered fact imports outside the kernel
 
-- **WHEN** a caller imports `stampVouches` and the type `FileStamp` from `core/fs/index.ts` and `sealWithDigest` from `core/integrity/index.ts` by relative path
-- **THEN** those imports type-check and need no knowledge of private files
+- **WHEN** a kernel file that holds a lowered claims fact imports a file outside the kernel
+- **THEN** the boundary gate reports the edge
 
-#### Scenario: A doctor check reads a swept path
+#### Scenario: A claims importer of a lowered fact
 
-- **WHEN** a diagnostic check imports `readSweptFile`, `pushUncertain` and the type `SweptPath` from `core/integrity/index.ts` by relative path
-- **THEN** those imports type-check, the reads keep their results, notices, per-code cap and clause merging, and no file of the doctor forwards them
+- **WHEN** a module reads `preferenceOwner`, `isTombstoned` or `sortByProvenanceTrust`
+- **THEN** it imports the name from the `core/paths` or `core/text` door, and the claims door does not export it
 
-#### Scenario: A helper remains private
+### Requirement: The paths contract states the preconditions of its lowered predicates
 
-- **WHEN** a caller requests `editDistance` from the text door or the default-clock `isoSecond` from the paths door
-- **THEN** the named import fails to type-check
+The contract page of `core/paths` SHALL state the caller preconditions of `chainVerdict` and `isPreferenceVisible`, which check nothing beyond their arguments: `chainVerdict` trusts a resolution walked over a chain lookup built only from the pages the caller may read at its reach, and `isPreferenceVisible` takes a requested scope already normalized by `normalizeAgentScope` and decides ownership only, after the caller has refused a preference file it may not read.
+
+#### Scenario: A reader of the paths contract
+
+- **WHEN** a caller reads `docs/modules/core/paths.md` before calling `chainVerdict` or `isPreferenceVisible`
+- **THEN** the page names the reach-filtered chain lookup, the normalized scope and the readability check the caller must supply

@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8916504 bytes
-# Maximum unpacked size: 30364787 bytes
+# Maximum packed size: 8916171 bytes
+# Maximum unpacked size: 30364485 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -983,7 +983,6 @@ src/core/claims/index.ts
 src/core/claims/label-suggest.ts
 src/core/claims/labels.ts
 src/core/claims/module.json
-src/core/claims/owner-scoped-facts.ts
 src/core/claims/schema-admin.ts
 src/core/claims/schema-integrity.ts
 src/core/claims/schema-mutate-store.ts

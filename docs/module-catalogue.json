@@ -367,7 +367,6 @@
         "core/brain/notes",
         "core/brain/policy",
         "core/brain/secrets",
-        "core/claims",
         "core/decision-model",
         "core/egress",
         "core/fs",

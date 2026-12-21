@@ -40,9 +40,7 @@
 {"rule":"D1","file":"src/mcp/brain/pack-shared.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/mcp/brain/pledge-tools.ts","target":"src/core/claims/entities/index-builder.ts"}
 {"rule":"D1","file":"src/mcp/brain/pledge-tools.ts","target":"src/core/claims/entities/status-scope.ts"}
-{"rule":"D1","file":"src/mcp/brain/query-agent-tools.ts","target":"src/core/claims/owner-scoped-facts.ts"}
 {"rule":"D1","file":"src/mcp/brain/query-tools.ts","target":"src/core/brain/policy/config-exports.ts"}
-{"rule":"D1","file":"src/mcp/brain/query-tools.ts","target":"src/core/claims/owner-scoped-facts.ts"}
 {"rule":"D1","file":"src/mcp/brain/query-tools.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/mcp/brain/query-tools.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"src/mcp/brain/query-tools.ts","target":"src/core/rules/signal.ts"}

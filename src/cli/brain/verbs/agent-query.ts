@@ -12,7 +12,7 @@ import { readAllLogEntries } from "../../../core/search/query.ts";
 import { memoryFolderPages } from "../../../core/rules/memory-pages.ts";
 import { parseSignalPage } from "../../../core/rules/signal.ts";
 import { parsePreferenceMeta, parseRetiredMeta } from "../../../core/rules/preference.ts";
-import { preferenceOwner } from "../../../core/claims/owner-scoped-facts.ts";
+import { preferenceOwner } from "../../../core/paths/index.ts";
 
 export async function cmdBrainAgentQuery(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {

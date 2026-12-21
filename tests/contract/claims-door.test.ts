@@ -167,23 +167,6 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     values: ["LabelVocabularyError", "assignNoteLabel", "readLabels", "removeNoteLabel"],
     types: [],
   },
-  "./owner-scoped-facts.ts": {
-    values: [
-      "LIFECYCLE_STATUS_KEY",
-      "LIFECYCLE_STATUS_KEY_NORMALIZED",
-      "TOMBSTONED_AT_KEY",
-      "TOMBSTONE_REASON_KEY",
-      "chainVerdict",
-      "couplingVerdict",
-      "isPreferenceVisible",
-      "isTombstoned",
-      "preferenceOwner",
-      "provenanceLevelOf",
-      "readLifecycleState",
-      "sortByProvenanceTrust",
-    ],
-    types: ["ChainResolution", "CouplingInput", "CouplingVerdict", "LifecycleState"],
-  },
   "./schema-admin.ts": {
     values: [
       "applySchemaAdminMutations",
@@ -281,8 +264,8 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./truth/validity.ts": { values: ["isValidityPoint"], types: [] },
 };
 
-const VALUE_COUNT = 162;
-const TYPE_COUNT = 43;
+const VALUE_COUNT = 150;
+const TYPE_COUNT = 39;
 const PRIVATE_NAMES = ["__clearEntityIndexCache", "__clearEntityLexiconCache"] as const;
 /** The compiler codes of an import of a name a module does not export. */
 const MISSING_EXPORT = [2305, 2724];

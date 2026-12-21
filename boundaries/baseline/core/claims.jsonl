@@ -9,7 +9,6 @@
 {"rule":"D1","file":"tests/contract/serve-with-correction.test.ts","target":"src/core/claims/truth/conflicts.ts"}
 {"rule":"D1","file":"tests/contract/serve-with-correction.test.ts","target":"src/core/claims/truth/store.ts"}
 {"rule":"D1","file":"tests/core/architecture/verdict-vocabulary-census.test.ts","target":"src/core/claims/schema-integrity.ts"}
-{"rule":"D1","file":"tests/core/brain.agent-source.provider.test.ts","target":"src/core/claims/owner-scoped-facts.ts"}
 {"rule":"D1","file":"tests/core/brain.policy.test.ts","target":"src/core/claims/schema-vocab.ts"}
 {"rule":"D1","file":"tests/core/brain/atomic-facts.test.ts","target":"src/core/claims/atomic-facts.ts"}
 {"rule":"D1","file":"tests/core/brain/atomic-facts.test.ts","target":"src/core/claims/entities/canonical.ts"}
@@ -117,7 +116,6 @@
 {"rule":"D1","file":"tests/core/brain/marker-routing.test.ts","target":"src/core/claims/derived-fact.ts"}
 {"rule":"D1","file":"tests/core/brain/marker-writeback.test.ts","target":"src/core/claims/attributes.ts"}
 {"rule":"D1","file":"tests/core/brain/negative-recall.test.ts","target":"src/core/claims/claim-graph.ts"}
-{"rule":"D1","file":"tests/core/brain/owner-scoped-facts.test.ts","target":"src/core/claims/owner-scoped-facts.ts"}
 {"rule":"D1","file":"tests/core/brain/owner-stamp.test.ts","target":"src/core/claims/derived-fact.ts"}
 {"rule":"D1","file":"tests/core/brain/page-lint.test.ts","target":"src/core/claims/schema-pack.ts"}
 {"rule":"D1","file":"tests/core/brain/pending.test.ts","target":"src/core/claims/fact-extract.ts"}
@@ -280,7 +278,6 @@
 {"rule":"D1","file":"tests/helpers/report-reads.ts","target":"src/core/claims/entities/canonical.ts"}
 {"rule":"D1","file":"tests/helpers/report-reads.ts","target":"src/core/claims/entities/index-builder.ts"}
 {"rule":"D1","file":"tests/helpers/report-reads.ts","target":"src/core/claims/entities/status-scope.ts"}
-{"rule":"D1","file":"tests/helpers/report-reads.ts","target":"src/core/claims/owner-scoped-facts.ts"}
 {"rule":"D1","file":"tests/helpers/report-reads.ts","target":"src/core/claims/tensions.ts"}
 {"rule":"D1","file":"tests/hooks/counterparty-brief.test.ts","target":"src/core/claims/entities/registry.ts"}
 {"rule":"D1","file":"tests/hooks/hygiene-digest-store-only.test.ts","target":"src/core/claims/truth/store.ts"}

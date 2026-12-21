@@ -39,7 +39,7 @@
  *      only, so nothing under `Brain/` changes.
  */
 
-import { requireRulePolicy } from "./write-disposition.ts";
+import { requireRulePolicyMembers } from "./write-disposition.ts";
 import type { StorePreference } from "../store/read/store-entities.ts";
 import { canonicalJson } from "../integrity/index.ts";
 import { legacyVaultOf } from "../brain/no-vault.ts";
@@ -169,6 +169,22 @@ export type PreferencePolicy = Pick<
     RuleClaimsPort,
     "loadSchemaPack" | "mergeFrontmatterTiered" | "FrontmatterTierConflictError"
   >;
+
+/** Every member of {@link PreferencePolicy}, checked before the writer reads or writes. */
+const PREFERENCE_POLICY_KEYS: Readonly<Record<keyof PreferencePolicy, true>> = {
+  loadIntegrityConfigForWrite: true,
+  loadIntegrityConfigSafe: true,
+  loadPermissionsDocumentFor: true,
+  appendDecisionLedger: true,
+  loadSchemaPack: true,
+  mergeFrontmatterTiered: true,
+  FrontmatterTierConflictError: true,
+};
+
+/** The policy members the preference writer requires of its caller. */
+export const PREFERENCE_POLICY_MEMBERS: ReadonlyArray<keyof PreferencePolicy> = Object.keys(
+  PREFERENCE_POLICY_KEYS,
+) as Array<keyof PreferencePolicy>;
 
 // ----- Errors ---------------------------------------------------------------
 
@@ -499,7 +515,7 @@ export function writePreference(
   options: WritePreferenceOptions,
 ): WritePreferenceResult {
   requirePlatformDirsEnv(options?.platformDirsEnv, "writePreference");
-  requireRulePolicy(options?.policy, "writePreference");
+  requireRulePolicyMembers(options?.policy, "writePreference", PREFERENCE_POLICY_MEMBERS);
   // Vault-identity guard (context-integrity-gates, Unit J). This writer
   // reaches the tree through `preferencePath`, not `brainDirs`, so
   // `brainDirsForWrite` cannot cover it - the assertion has to sit at

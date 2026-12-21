@@ -49,7 +49,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   { name: "pretool-orient", event: "PreToolUse", pin: 219 },
   { name: "pretool-host-backup", event: "PreToolUse", pin: 74 },
   { name: "pulse-gate", event: "PreToolUse", pin: 76 },
-  { name: "active-inject", event: "SessionStart", pin: 1016 },
+  { name: "active-inject", event: "SessionStart", pin: 1015 },
   { name: "gap-agenda", event: "SessionStart", pin: 243 },
   { name: "backlog-nudge", event: "SessionStart", pin: 176 },
   { name: "log-catchup", event: "SessionStart", pin: 230 },
