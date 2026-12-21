@@ -22,7 +22,7 @@ The binding group of the policy handle SHALL carry `governCallerNamedWritePath`,
 
 ### Requirement: Pure policy facts live in the kernel
 
-The stance primitives, the schema vocabulary, the defaults of the health block and the brain log event kinds SHALL live in `core/paths`, and the untrusted-source fence and intake facts, the schema token grammar, the setting key, the collision command, the similarity primitives and the untrusted-text neutralizer in `core/text`. The policy files that held them SHALL import them from those doors and keep exporting the names their importers take.
+The stance primitives, the schema vocabulary, the defaults of the health block and the brain log event kinds SHALL live in `core/paths`, and the untrusted-source fence and intake facts, the schema token grammar, the setting key, the collision command, the similarity primitives and the untrusted-text neutralizer in `core/text`. A policy file keeping a lowered fact SHALL import it from its door and re-export it; a moved file is imported through its door.
 
 #### Scenario: Claims takes a pure fact
 
