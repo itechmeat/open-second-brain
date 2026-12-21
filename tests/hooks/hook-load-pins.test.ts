@@ -21,6 +21,7 @@ import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { lingerGuardEnv } from "../helpers/hook-linger.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import {
+  CONCISE_PREFERENCE_ID,
   ROUTE_NOW_ISO,
   copyFixture,
   envFor,
@@ -44,10 +45,19 @@ interface HookPin {
   readonly extra?: Readonly<Record<string, unknown>>;
   /** A file the route must load: proof that the run got past the entry's early gates. */
   readonly reaches?: string;
+  /** The route must deliver the rendered memory context, not fail open to nothing. */
+  readonly rendersMemory?: true;
 }
 
 /** The claims door the memory entries load at their memory path. */
 const CLAIMS_DOOR = "src/core/claims/index.ts";
+
+/** The fixture preference the rendered active body carries. */
+const RENDERED_MEMORY_MARKER = CONCISE_PREFERENCE_ID;
+
+interface HookOutput {
+  readonly hookSpecificOutput?: { readonly additionalContext?: string };
+}
 
 /** The hook entries in event order with the measured figure of each. */
 const HOOKS: ReadonlyArray<HookPin> = [
@@ -70,11 +80,18 @@ const HOOKS: ReadonlyArray<HookPin> = [
     route: "sub-agent delivery",
     extra: { agent_id: "hook-load-pin-agent" },
     reaches: CLAIMS_DOOR,
+    rendersMemory: true,
   },
   { name: "pretool-orient", event: "PreToolUse", pin: 219 },
   { name: "pretool-host-backup", event: "PreToolUse", pin: 74 },
   { name: "pulse-gate", event: "PreToolUse", pin: 76 },
-  { name: "active-inject", event: "SessionStart", pin: 1015, reaches: CLAIMS_DOOR },
+  {
+    name: "active-inject",
+    event: "SessionStart",
+    pin: 1015,
+    reaches: CLAIMS_DOOR,
+    rendersMemory: true,
+  },
   { name: "gap-agenda", event: "SessionStart", pin: 243 },
   { name: "backlog-nudge", event: "SessionStart", pin: 176 },
   { name: "log-catchup", event: "SessionStart", pin: 230 },
@@ -158,6 +175,13 @@ describe("the load pins of the hook entries", () => {
       const files = trace.files;
       console.log(`${label} loads ${files.length} src files`);
       if (hook.reaches !== undefined) expect(files).toContain(hook.reaches);
+      if (hook.rendersMemory === true) {
+        expect(trace.stdout.trim()).not.toBe("");
+        const output = JSON.parse(trace.stdout) as HookOutput;
+        expect(output.hookSpecificOutput?.additionalContext ?? "").toContain(
+          RENDERED_MEMORY_MARKER,
+        );
+      }
       expect(files.length).toBeLessThanOrEqual(hook.pin);
     });
   }

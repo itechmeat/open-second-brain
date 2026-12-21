@@ -21,6 +21,7 @@ const WRITE_FIXTURES = process.env["O2B_WRITE_RULES_OUTPUT"] === "1";
 const STORE_ID = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 const DEVICE = "test-device";
 export const AGENT = "capture-agent";
+export const CONCISE_PREFERENCE_ID = "pref-concise-notes";
 export const ROUTE_NOW_ISO = "2026-11-15T12:00:00.000Z";
 const BASE_MS = Date.parse("2026-11-01T09:00:00.000Z");
 const DAY = 86_400_000;
@@ -135,7 +136,7 @@ export function makeFixture(prefix: string): Fixture {
       agent: "agent-one",
       body: {
         authority: "agent",
-        preference: "pref-concise-notes",
+        preference: CONCISE_PREFERENCE_ID,
         fields: prefFields("Keep notes short.", "concise-notes"),
       },
     },
@@ -149,7 +150,7 @@ export function makeFixture(prefix: string): Fixture {
       agent: "owner",
       body: {
         authority: "human",
-        preference: "pref-concise-notes",
+        preference: CONCISE_PREFERENCE_ID,
         fields: { principle: "Keep notes short and plain." },
       },
     },
@@ -163,7 +164,7 @@ export function makeFixture(prefix: string): Fixture {
       agent: "owner",
       body: {
         authority: "human",
-        preference: "pref-concise-notes",
+        preference: CONCISE_PREFERENCE_ID,
         about: "person",
         facet: "tone",
       },
@@ -493,7 +494,7 @@ export const COMMANDS: ReadonlyArray<{
       "brain",
       "apply-evidence",
       "--pref",
-      "pref-concise-notes",
+      CONCISE_PREFERENCE_ID,
       "--artifact",
       "[[notes/captured]]",
       "--result",
@@ -528,8 +529,8 @@ export const COMMANDS: ReadonlyArray<{
       "--json",
     ],
   },
-  { name: "audit", args: ["brain", "audit", "pref-concise-notes", "--json"] },
-  { name: "lifecycle", args: ["brain", "lifecycle", "tip", "pref-concise-notes", "--json"] },
+  { name: "audit", args: ["brain", "audit", CONCISE_PREFERENCE_ID, "--json"] },
+  { name: "lifecycle", args: ["brain", "lifecycle", "tip", CONCISE_PREFERENCE_ID, "--json"] },
   {
     name: "expire",
     args: ["brain", "expire", "pref-local-formatter", "--expires", "2027-01-15", "--json"],
@@ -569,7 +570,7 @@ export const TOOLS: ReadonlyArray<{
   {
     name: "brain_apply_evidence",
     args: {
-      pref_id: "pref-concise-notes",
+      pref_id: CONCISE_PREFERENCE_ID,
       artifact: "[[notes/captured]]",
       result: "applied",
       agent: "evidence-agent",
@@ -577,8 +578,8 @@ export const TOOLS: ReadonlyArray<{
   },
   { name: "brain_expire", args: { id: "pref-local-formatter", expires: "2027-02-01" } },
   { name: "brain_retention", args: {} },
-  { name: "brain_audit", args: { pref_id: "pref-concise-notes" } },
+  { name: "brain_audit", args: { pref_id: CONCISE_PREFERENCE_ID } },
   { name: "brain_extract_signals", args: { session: "missing-session" } },
-  { name: "brain_lifecycle", args: { action: "tip", id: "pref-concise-notes" } },
+  { name: "brain_lifecycle", args: { action: "tip", id: CONCISE_PREFERENCE_ID } },
   { name: "brain_rules", args: { action: "unclassified" } },
 ];
