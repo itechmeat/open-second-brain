@@ -272,7 +272,7 @@ describe("promise 4: the chain validates and fails over only on network or timeo
           resolveSecret: resolveNamedSecret,
         },
       );
-      expect(["ok", "degraded"]).toContain(result.status);
+      expect(result).toMatchObject({ status: "degraded", reason: "invalid_reply" });
       expect(provider.requests).toHaveLength(1);
     } finally {
       cleanup();
