@@ -1,7 +1,9 @@
 /**
  * The resolve tracer of the route load pins: spawn one real CLI command
  * or one MCP tool call under a preload that records every module the
- * process resolves, and return the repo-relative `src/` files.
+ * process resolves, and return the repo-relative `src/` files with the
+ * way the child ended, so a caller holds the measured route to the
+ * outcome it captured: a child that failed early loads fewer files.
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,13 +33,23 @@ process.on("exit", () => {
 });
 `;
 
+/** The files one traced child resolved, and how it ended. */
+export interface RouteTrace {
+  readonly files: ReadonlyArray<string>;
+  readonly exitCode: number;
+  readonly stdout: string;
+}
+
+/** The longest one traced child may run before the trace fails. */
+const TRACE_TIMEOUT_MS = 120_000;
+
 function traceSpawn(
   script: string,
   args: ReadonlyArray<string>,
   input: string,
   env: Record<string, string>,
   cwd: string,
-): ReadonlyArray<string> {
+): RouteTrace {
   const dir = mkdtempSync(join(tmpdir(), "o2b-route-trace-"));
   try {
     const preload = join(dir, "trace-preload.ts");
@@ -49,7 +61,11 @@ function traceSpawn(
       stdin: new Blob([input]),
       stdout: "pipe",
       stderr: "pipe",
+      timeout: TRACE_TIMEOUT_MS,
     });
+    if (result.exitCode === null) {
+      throw new Error(`route trace child did not finish: ${result.stderr.toString()}`);
+    }
     if (!existsSync(trace)) {
       throw new Error(`route trace wrote no trace: ${result.stderr.toString()}`);
     }
@@ -62,7 +78,11 @@ function traceSpawn(
         .join("/");
       if (rel.startsWith("src/")) files.push(rel);
     }
-    return [...new Set(files)].toSorted();
+    return {
+      files: [...new Set(files)].toSorted(),
+      exitCode: result.exitCode,
+      stdout: result.stdout.toString(),
+    };
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   }
@@ -72,7 +92,7 @@ export function traceCliRoute(
   args: ReadonlyArray<string>,
   env: Record<string, string>,
   cwd: string,
-): ReadonlyArray<string> {
+): RouteTrace {
   return traceSpawn(CLI, args, "", { ...env, TMPDIR: tmpdir() }, cwd);
 }
 
@@ -80,7 +100,7 @@ export function traceCliUnowned(
   args: ReadonlyArray<string>,
   env: Record<string, string>,
   cwd: string,
-): ReadonlyArray<string> {
+): RouteTrace {
   return traceSpawn(CLI, args, "", { ...env, TMPDIR: tmpdir() }, cwd);
 }
 
@@ -90,11 +110,12 @@ export function traceMcpRoute(
   name: string,
   args: Record<string, unknown>,
   env: Record<string, string>,
-): ReadonlyArray<string> {
+  now: string,
+): RouteTrace {
   return traceSpawn(
     CHILD,
     [],
-    JSON.stringify({ vault, configPath, name, args }),
+    JSON.stringify({ vault, configPath, name, args, now }),
     { ...env, TMPDIR: tmpdir() },
     ROOT,
   );

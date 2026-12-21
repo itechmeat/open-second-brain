@@ -135,7 +135,24 @@ describe("the tool routes of the rules door", () => {
         ...envFor(f),
         OPEN_SECOND_BRAIN_CONFIG: harness.configPath,
       };
-      const files = traceMcpRoute(harness.vault, harness.configPath, tool.name, tool.args, env);
+      const trace = traceMcpRoute(
+        harness.vault,
+        harness.configPath,
+        tool.name,
+        tool.args,
+        env,
+        ROUTE_NOW_ISO,
+      );
+      const captured = JSON.parse(fixtureFile(join("tools", `${tool.name}.json`))) as {
+        readonly isError: boolean;
+        readonly structured?: { readonly code?: string } | null;
+      };
+      expect(trace.exitCode).toBe(0);
+      expect(JSON.parse(trace.stdout)).toEqual({
+        isError: captured.isError,
+        code: captured.isError ? (captured.structured?.code ?? null) : null,
+      });
+      const files = trace.files;
       const pin = HEAD_PINS[tool.name];
       expect(pin).toBeGreaterThan(0);
       expect(files.length).toBeLessThanOrEqual(pin!);
@@ -151,13 +168,17 @@ describe("the tool routes of the rules door", () => {
       ...envFor(f),
       OPEN_SECOND_BRAIN_CONFIG: harness.configPath,
     };
-    const files = traceMcpRoute(
+    const trace = traceMcpRoute(
       harness.vault,
       harness.configPath,
       "brain_note",
       BRAIN_NOTE_ARGS,
       env,
+      ROUTE_NOW_ISO,
     );
+    expect(trace.exitCode).toBe(0);
+    expect(JSON.parse(trace.stdout)).toEqual({ isError: false, code: null });
+    const files = trace.files;
     expect(files.length).toBeLessThanOrEqual(BRAIN_NOTE_PIN);
     expect(files.length).toBeLessThanOrEqual(BRAIN_NOTE_BASE + 600);
   });
