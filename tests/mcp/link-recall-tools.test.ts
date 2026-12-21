@@ -169,6 +169,57 @@ test("brain_bridges accept writes the related wikilink through the vault boundar
   expect(escape.code).toBe(-32602);
 });
 
+test("brain_bridges accept answers INVALID_PARAMS for a link the schema pack forbids", async () => {
+  writeFileSync(
+    join(vault, "Brain", "_brain.yaml"),
+    [
+      "schema_version: 1",
+      "schema:",
+      "  page_types: [paper, person]",
+      "  link_types:",
+      "    - related",
+      "  link_constraints:",
+      "    - related=paper->paper",
+    ].join("\n") + "\n",
+  );
+  const sourceText = "---\ntype: paper\n---\n\n# Paper\n\nBody.\n";
+  writeFileSync(join(vault, "paper.md"), sourceText);
+  writeFileSync(join(vault, "person.md"), "---\ntype: person\n---\n\n# Person\n\nBody.\n");
+  const server = new MCPServer({ vault, configPath });
+  await initialize(server);
+  const refused = await callError(server, "brain_bridges", {
+    operation: "accept",
+    source: "paper.md",
+    target: "person.md",
+  });
+  expect(refused.code).toBe(-32602);
+  expect(refused.message).toContain(
+    "link constraint violation: related paper->person is not allowed",
+  );
+  expect(readFileSync(join(vault, "paper.md"), "utf8")).toBe(sourceText);
+});
+
+test.skipIf(process.platform !== "win32")(
+  "brain_bridges accept answers INVALID_PARAMS for a drive-relative source or target",
+  async () => {
+    writeGroup();
+    const server = new MCPServer({ vault, configPath });
+    await initialize(server);
+    const source = await callError(server, "brain_bridges", {
+      operation: "accept",
+      source: "C:note.md",
+      target: "canary.md",
+    });
+    expect(source.code).toBe(-32602);
+    const target = await callError(server, "brain_bridges", {
+      operation: "accept",
+      source: "team-a.md",
+      target: "C:note.md",
+    });
+    expect(target.code).toBe(-32602);
+  },
+);
+
 test("brain_clusters run materializes derived notes and the metric", async () => {
   writeGroup();
   await indexDefaultLocation();

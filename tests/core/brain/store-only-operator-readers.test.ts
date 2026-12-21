@@ -71,7 +71,10 @@ import {
 } from "../../../src/core/rules/preference.ts";
 import { parseSignal, parseStoreSignal } from "../../../src/core/rules/signal.ts";
 import type { FrontmatterMap } from "../../../src/core/types.ts";
-import { loadBrainConfig as policyLoadBrainConfig } from "../../helpers/policy-capabilities.ts";
+import {
+  linkGraphSettings,
+  loadBrainConfig as policyLoadBrainConfig,
+} from "../../helpers/policy-capabilities.ts";
 
 // The memory page reads and parsers the schema command supplies (`SchemaReportReads`).
 const SCHEMA_REPORT_READS = {
@@ -305,6 +308,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
           minOutboundLinks: 3,
           minLinkRatio: 0.05,
           configPath: defaultConfigPath(),
+          settings: linkGraphSettings,
         }) as unknown as Record<string, unknown>;
         return report;
       } catch (err) {
@@ -319,7 +323,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
       const { generatedAt: _generated, ...cluster } = buildConceptCluster(
         vault,
         FIXTURE_IDS.prefNaming,
-        { includeUnlinked: true },
+        { nowMs: FIXTURE_NOW.getTime(), includeUnlinked: true },
       ) as unknown as Record<string, unknown>;
       return cluster;
     },

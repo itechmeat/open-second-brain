@@ -171,6 +171,8 @@ export class Store {
   private readonly vecExtensionLoaded: boolean;
   private readonly release: (() => Promise<void>) | null;
   private closed = false;
+  /** Values held for the lifetime of this open store, closed before the database. */
+  private readonly slots = new Map<symbol, { close(): void }>();
   /** Empty unless a gated read-mode open found ABI drift; see {@link embeddingAbiMismatches}. */
   private abiDrift: ReadonlyArray<StampMismatch> = Object.freeze([]);
 
@@ -297,9 +299,34 @@ export class Store {
     return readSchemaVersion(this.db);
   }
 
+  /**
+   * The value held under `key` for this store, created by `create` on
+   * first use. Every slot value is closed, in insertion order, before
+   * the database closes; a request after close is refused.
+   */
+  slot<T extends { close(): void }>(key: symbol, create: () => T): T {
+    if (this.closed) throw new Error("store is closed");
+    const held = this.slots.get(key);
+    if (held !== undefined) return held as T;
+    const value = create();
+    this.slots.set(key, value);
+    return value;
+  }
+
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
+    // A slot that fails to close still lets the rest and the database
+    // close; the first failure is raised once the database is closed.
+    let slotFailure: { readonly error: unknown } | null = null;
+    for (const value of this.slots.values()) {
+      try {
+        value.close();
+      } catch (error) {
+        slotFailure ??= { error };
+      }
+    }
+    this.slots.clear();
     // Orderly close owns consolidation below; drop the exit-hook entry.
     unregisterWriterDb(this.db);
     try {
@@ -308,6 +335,7 @@ export class Store {
     } finally {
       if (this.release) await this.release();
     }
+    if (slotFailure !== null) throw slotFailure.error;
   }
 
   // ── index_state KV ─────────────────────────────────────────────────────────

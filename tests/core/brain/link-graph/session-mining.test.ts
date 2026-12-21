@@ -13,7 +13,7 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import {
@@ -37,15 +37,23 @@ import {
   SESSION_ENTITY_MENTION_KIND,
   SESSION_MINING_FAMILIES,
   isSecretShapedMention,
-  mineAndRecordTurn,
   mineTurnEntities,
   miningDedupeId,
   miningKey,
+  openSessionMining,
+  type MineTurnInput,
+  type SessionMiningRun,
 } from "../../../../src/core/brain/link-graph/session-mining.ts";
+
+/**
+ * A synthetic home directory, supplied explicitly: no textual home
+ * convention matches it, so only the supplied home can abbreviate it.
+ */
+const TEST_HOME = "/srv/o2b-mining-home";
 
 /** Flat list of (family, key) pairs, for order-insensitive assertions. */
 function mined(text: string): ReadonlyArray<readonly [string, string]> {
-  return mineTurnEntities(text).map((m) => [m.family, m.key] as const);
+  return mineTurnEntities(text, TEST_HOME).map((m) => [m.family, m.key] as const);
 }
 
 describe("session-mining families", () => {
@@ -141,11 +149,10 @@ describe("session-mining families", () => {
 
   test("path: a host home path mines home-relative, never with the username", () => {
     // The design's "never a host absolute path" rule: a username in a
-    // mined key reaches hallways.md and promoted pages, so the home
-    // directory is replaced by `~` before the key is minted.
-    const home = homedir();
+    // mined key reaches hallways.md and promoted pages, so the supplied
+    // home directory is replaced by `~` before the key is minted.
     const out = mined(
-      `see ${home}/notes/todo.md, /home/alice/notes/x.md and C:\\Users\\bob\\docs\\plan.md`,
+      `see ${TEST_HOME}/notes/todo.md, /home/alice/notes/x.md and C:\\Users\\bob\\docs\\plan.md`,
     );
     expect(out).toContainEqual(["path", "~/notes/todo.md"]);
     expect(out).toContainEqual(["path", "~/notes/x.md"]);
@@ -154,6 +161,15 @@ describe("session-mining families", () => {
     expect(out.some(([, key]) => key.startsWith("/home/") || key.includes("\\Users\\"))).toBe(
       false,
     );
+  });
+
+  test("path: a supplied home spelled with backslashes is abbreviated with its own separator", () => {
+    const home = "D:\\o2b-mining-home";
+    const out = mineTurnEntities(`open ${home}\\notes\\todo.md now`, home).map(
+      (m) => [m.family, m.key] as const,
+    );
+    expect(out).toContainEqual(["path", "~\\notes\\todo.md"]);
+    expect(out.some(([, key]) => key.includes("o2b-mining-home"))).toBe(false);
   });
 
   test("path: a non-home path keeps its form", () => {
@@ -192,8 +208,8 @@ describe("session-mining families", () => {
 
   test("mentions are deduped within a turn and deterministic", () => {
     const text = "use `SessionStore` twice `SessionStore` and once more";
-    const first = mineTurnEntities(text);
-    const second = mineTurnEntities(text);
+    const first = mineTurnEntities(text, TEST_HOME);
+    const second = mineTurnEntities(text, TEST_HOME);
     expect([...first]).toEqual([...second]);
     expect(first.filter((m) => m.key === "SessionStore").length).toBe(1);
   });
@@ -341,28 +357,34 @@ describe("dedupe granularity", () => {
 describe("mineAndRecordTurn", () => {
   // bootstrapBrain(vault) bare is the shape the sibling link-graph tests use.
   let vault: string;
+  let runs: SessionMiningRun[];
 
   beforeEach(() => {
     vault = mkdtempSync(join(tmpdir(), "o2b-mine-record-"));
     bootstrapBrain(vault);
+    runs = [];
   });
 
   afterEach(() => {
+    for (const run of runs) run.close();
     rmSync(vault, { recursive: true, force: true });
   });
 
   const NOW = new Date("2026-06-13T12:00:00Z");
 
-  function input(
-    overrides: Partial<Parameters<typeof mineAndRecordTurn>[1]> = {},
-  ): Parameters<typeof mineAndRecordTurn>[1] {
+  /** One importing run's miner, closed after the test. */
+  function openRun(): SessionMiningRun {
+    const run = openSessionMining({ vault, home: TEST_HOME });
+    runs.push(run);
+    return run;
+  }
+
+  function input(overrides: Partial<MineTurnInput> = {}): MineTurnInput {
     return {
-      vault,
       text: "touch `SessionStore` and src/core/store.ts today",
       sessionRef: "s1.jsonl",
       turnId: "t1",
       now: NOW,
-      seen: new Set(),
       ...overrides,
     };
   }
@@ -385,14 +407,17 @@ describe("mineAndRecordTurn", () => {
   }
 
   test("an applied turn writes its mentions and counts them extracted", () => {
-    const seen = new Set<string>();
-    const out = mineAndRecordTurn(vault, input({ seen }));
+    const run = openRun();
+    const out = run.mineAndRecordTurn(input());
     expect(out.extracted).toBe(2);
     expect(out.ledgerFailed).toBe(0);
     expect(out.secretRefused).toBe(0);
     expect(ledgerLines()).toBe(2);
-    // The written mentions are marked seen, so a re-fold dedupes.
-    expect(seen.size).toBe(2);
+    // The written mentions are marked seen, so a re-fold in the run dedupes.
+    const again = run.mineAndRecordTurn(input());
+    expect(again.extracted).toBe(0);
+    expect(again.deduped).toBe(2);
+    expect(ledgerLines()).toBe(2);
   });
 
   test("a fresh run seeds its dedupe set from the ledger: a re-import dedupes", () => {
@@ -400,10 +425,10 @@ describe("mineAndRecordTurn", () => {
     // new process has. The first turn of the run reads the existing
     // mention rows once and seeds the set from them, so the re-import
     // folds to dedupe counters instead of appending duplicate rows.
-    mineAndRecordTurn(vault, input());
+    openRun().mineAndRecordTurn(input());
     expect(ledgerLines()).toBe(2);
 
-    const reimport = mineAndRecordTurn(vault, input({ seen: new Set() }));
+    const reimport = openRun().mineAndRecordTurn(input());
     expect(reimport.extracted).toBe(0);
     expect(reimport.deduped).toBe(2);
     expect(ledgerLines()).toBe(2);
@@ -415,7 +440,7 @@ describe("mineAndRecordTurn", () => {
     // turn must never fail - but the never-silent convention demands the
     // failures be COUNTED, not swallowed.
     writeFileSync(continuityLogDir(vault), "not a directory\n");
-    const out = mineAndRecordTurn(vault, input());
+    const out = openRun().mineAndRecordTurn(input());
     expect(out.extracted).toBe(0);
     expect(out.ledgerFailed).toBe(2);
     expect(ledgerLines()).toBe(0);
@@ -423,12 +448,11 @@ describe("mineAndRecordTurn", () => {
 
   test("a failed append leaves the mention unseen, so it re-folds on a later run", () => {
     writeFileSync(continuityLogDir(vault), "not a directory\n");
-    const seen = new Set<string>();
-    mineAndRecordTurn(vault, input({ seen }));
-    expect(seen.size).toBe(0);
-    // Repair the ledger: the same mention re-folds and lands.
+    const run = openRun();
+    expect(run.mineAndRecordTurn(input()).ledgerFailed).toBe(2);
+    // Repair the ledger: the same mention re-folds and lands in the same run.
     rmSync(continuityLogDir(vault), { force: true });
-    const retried = mineAndRecordTurn(vault, input({ seen }));
+    const retried = run.mineAndRecordTurn(input());
     expect(retried.extracted).toBe(2);
     expect(retried.ledgerFailed).toBe(0);
   });
@@ -445,11 +469,24 @@ describe("mineAndRecordTurn", () => {
       `see https://o2b.example/pull?token=${FAKE_QUERY_KEY} inside`,
       "```",
     ].join("\n");
-    const seen = new Set<string>();
-    const out = mineAndRecordTurn(vault, input({ text, seen }));
+    const out = openRun().mineAndRecordTurn(input({ text }));
     expect(out.secretRefused).toBe(1);
     expect(out.extracted).toBe(1);
     expect(mined(text)).toEqual([["symbol", "loadWebhook"]]);
+  });
+
+  test("a missing home refuses at open, before any append", () => {
+    expect(() => openSessionMining({ vault, home: "" })).toThrow(/home directory is required/);
+    expect(ledgerLines()).toBe(0);
+  });
+
+  test("a run refuses a turn after close, and a repeated close does nothing", () => {
+    const run = openRun();
+    run.mineAndRecordTurn(input());
+    run.close();
+    expect(() => run.close()).not.toThrow();
+    expect(() => run.mineAndRecordTurn(input({ turnId: "t2" }))).toThrow(/run is closed/);
+    expect(ledgerLines()).toBe(2);
   });
 });
 
@@ -481,19 +518,17 @@ describe("the per-session key cap", () => {
   }
 
   test("an over-cap session stops minting and counts the overflow, never silently", () => {
-    const seen = new Set<string>();
+    const run = openSessionMining({ vault, home: TEST_HOME });
     // One hostile turn carrying more distinct keys than a session may
     // hold, one span per line (each line stays under the per-line scan
     // cap, so every span is really scanned).
     const overCap = MAX_MINED_KEYS_PER_SESSION + 10;
     const text = Array.from({ length: overCap }, (_, i) => `\`Cap_key_${i}\``).join("\n");
-    const first = mineAndRecordTurn(vault, {
-      vault,
+    const first = run.mineAndRecordTurn({
       text,
       sessionRef: "hostile.jsonl",
       turnId: "u-1",
       now: NOW,
-      seen,
     });
     expect(first.extracted).toBe(MAX_MINED_KEYS_PER_SESSION);
     expect(first.capOverflow).toBe(10);
@@ -501,43 +536,39 @@ describe("the per-session key cap", () => {
 
     // A later turn of the SAME session mints nothing: every fresh key is
     // overflow now, counted by name.
-    const second = mineAndRecordTurn(vault, {
-      vault,
+    const second = run.mineAndRecordTurn({
       text: "`Cap_after_a` `Cap_after_b`",
       sessionRef: "hostile.jsonl",
       turnId: "u-2",
       now: NOW,
-      seen,
     });
     expect(second.extracted).toBe(0);
     expect(second.capOverflow).toBe(2);
     expect(ledgerMentionRows()).toBe(MAX_MINED_KEYS_PER_SESSION);
+    run.close();
   });
 
   test("the cap is per session: another session in the run keeps its own budget", () => {
-    const seen = new Set<string>();
+    const run = openSessionMining({ vault, home: TEST_HOME });
     const hostile = Array.from(
       { length: MAX_MINED_KEYS_PER_SESSION },
       (_, i) => `\`Cap_full_${i}\``,
     ).join("\n");
-    mineAndRecordTurn(vault, {
-      vault,
+    run.mineAndRecordTurn({
       text: hostile,
       sessionRef: "hostile.jsonl",
       turnId: "u-1",
       now: NOW,
-      seen,
     });
-    const other = mineAndRecordTurn(vault, {
-      vault,
+    const other = run.mineAndRecordTurn({
       text: "`Cap_calm_key`",
       sessionRef: "calm.jsonl",
       turnId: "u-1",
       now: NOW,
-      seen,
     });
     expect(other.extracted).toBe(1);
     expect(other.capOverflow).toBe(0);
+    run.close();
   });
 });
 

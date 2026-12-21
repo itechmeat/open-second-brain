@@ -56,7 +56,7 @@ import { resolveUniqueMatch } from "../../graph/unique-match.ts";
 import { BRAIN_INTERNAL_STATE_REL } from "../path-constants.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { normaliseWikilinkTarget } from "../wikilink.ts";
-import { isHubBody, resolveHubThresholds } from "./moc-audit.ts";
+import { isHubBody, resolveHubThresholds, type LinkGraphSettingsPort } from "./moc-audit.ts";
 import {
   HUB_CANDIDATE_CONFIDENCE,
   IDENTITY_STRENGTH,
@@ -140,17 +140,22 @@ export interface HubPagePool {
   readonly thresholds: ReturnType<typeof resolveHubThresholds>;
 }
 
-export function loadHubPagePool(vault: string, configPath: string): HubPagePool {
-  return { pages: loadPages(vault), thresholds: resolveHubThresholds(vault, configPath) };
+export function loadHubPagePool(
+  vault: string,
+  configPath: string,
+  settings: LinkGraphSettingsPort,
+): HubPagePool {
+  return { pages: loadPages(vault), thresholds: resolveHubThresholds(vault, configPath, settings) };
 }
 
 export function selectHubCandidate(
   vault: string,
   configPath: string,
   routedRelPath: string,
+  settings: LinkGraphSettingsPort,
   pool?: HubPagePool,
 ): HubSelection {
-  const resolvedPool = pool ?? loadHubPagePool(vault, configPath);
+  const resolvedPool = pool ?? loadHubPagePool(vault, configPath, settings);
   const routedRel = canonicalNotePath(routedRelPath);
   let routedAbs: string;
   try {
@@ -414,12 +419,17 @@ export type IdeaHubStager = (vault: string, target: string) => number;
  * is loaded once, on the first idea the drain routes, and reused for
  * every later idea of the same drain.
  */
-export function createIdeaHubStager(configPath: string): IdeaHubStager {
+export function createIdeaHubStager(
+  configPath: string,
+  settings: LinkGraphSettingsPort,
+): IdeaHubStager {
   let hubPool: HubPagePool | undefined;
   return (vault, target) => {
-    hubPool ??= loadHubPagePool(vault, configPath);
-    return stageHubSelection(vault, selectHubCandidate(vault, configPath, target, hubPool))
-      .skippedCorrupt;
+    hubPool ??= loadHubPagePool(vault, configPath, settings);
+    return stageHubSelection(
+      vault,
+      selectHubCandidate(vault, configPath, target, settings, hubPool),
+    ).skippedCorrupt;
   };
 }
 

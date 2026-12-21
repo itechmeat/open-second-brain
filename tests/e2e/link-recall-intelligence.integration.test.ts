@@ -40,6 +40,7 @@ import { Store } from "../../src/core/search/store.ts";
 import { makeConfig } from "../helpers/search-fixtures.ts";
 import type { ResolvedSearchConfig } from "../../src/core/search/types.ts";
 import { hostReindexStartInput } from "../helpers/reindex-start-input.ts";
+import { bridgeAcceptContext } from "../helpers/policy-capabilities.ts";
 
 const NOW = new Date("2026-06-05T12:00:00Z");
 
@@ -117,7 +118,12 @@ test("the suite composes end to end on one vault", async () => {
       payload: { proposals: report.proposals.length },
     });
 
-    const accepted = acceptBridge(vault, defaultConfigPath(), pair!.source, pair!.target);
+    const accepted = acceptBridge(
+      vault,
+      pair!.source,
+      pair!.target,
+      await bridgeAcceptContext(vault, defaultConfigPath()),
+    );
     expect(accepted.changed).toBe(true);
 
     // -- 4. Communities: the 4-clique materializes a cluster note --------

@@ -75,7 +75,11 @@ export async function cmdBrainOrphanRepair(argv: string[]): Promise<number> {
 
   let report;
   try {
-    report = runOrphanRepair(vault, { apply, confirm: ORPHAN_REPAIR_CONFIRM_PHRASE });
+    report = runOrphanRepair(vault, {
+      nowMs: Date.now(),
+      apply,
+      confirm: ORPHAN_REPAIR_CONFIRM_PHRASE,
+    });
   } catch (exc) {
     return refuse(`orphan repair failed: ${(exc as Error).message ?? String(exc)}`);
   }

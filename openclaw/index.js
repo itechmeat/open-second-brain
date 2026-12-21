@@ -1280,7 +1280,14 @@ var init_slug = __esm(() => {
 });
 
 // src/core/text/plain-text.ts
-var init_plain_text = () => {};
+var WIKI_LINK_FORMATS;
+var init_plain_text = __esm(() => {
+  WIKI_LINK_FORMATS = Object.freeze([
+    "preserve",
+    "full",
+    "short"
+  ]);
+});
 
 // src/core/text/session-stamp.ts
 var init_session_stamp = () => {};
@@ -3851,67 +3858,6 @@ var init_path_constants = __esm(() => {
   ]);
 });
 
-// src/core/brain/wikilink.ts
-import { basename as basename2 } from "node:path";
-function normaliseWikilinkTarget(value) {
-  let s = value.trim();
-  const wm = ANCHORED_WIKILINK_RE.exec(s);
-  if (wm)
-    s = wm[1].trim();
-  return stripBasenameDecoration(s);
-}
-function stripWikilinkDecoration(body) {
-  let s = body.trim();
-  const pipe = s.indexOf("|");
-  if (pipe >= 0)
-    s = s.slice(0, pipe).trim();
-  const hash = s.indexOf("#");
-  if (hash >= 0)
-    s = s.slice(0, hash).trim();
-  return s;
-}
-function stripBasenameDecoration(body) {
-  let s = stripWikilinkDecoration(body);
-  s = basename2(s);
-  if (s.endsWith(".md"))
-    s = s.slice(0, -".md".length);
-  return s;
-}
-function stripBrainIdPrefix(id) {
-  return id.trim().replace(BRAIN_ID_PREFIX_RE, "").trim();
-}
-function parseWikilink(value) {
-  const m = EXACT_WIKILINK_RE.exec(value.trim());
-  if (!m)
-    return null;
-  return normaliseWikilinkTarget(m[1]);
-}
-function extractId(linkOrId) {
-  const stripped = linkOrId.replace(LINK_REASON_RE, "").trim();
-  const target = parseWikilink(stripped) ?? stripped;
-  return ID_PREFIX_RE.test(target) ? target : undefined;
-}
-var ANCHORED_WIKILINK_RE, EXACT_WIKILINK_RE, BRAIN_ID_PREFIX_RE, LINK_REASON_RE, ID_PREFIX_RE;
-var init_wikilink = __esm(() => {
-  ANCHORED_WIKILINK_RE = /^\[\[([^\]]+)\]\]/;
-  EXACT_WIKILINK_RE = /^\[\[([^\]]+)\]\]$/;
-  BRAIN_ID_PREFIX_RE = /^(?:pref-|ret-)/;
-  LINK_REASON_RE = /\(([^)]+)\)\s*$/;
-  ID_PREFIX_RE = /^(pref|ret)-[A-Za-z0-9-]+$/;
-});
-
-// src/core/brain/link-graph/format-wikilink.ts
-var WIKI_LINK_FORMATS, SUFFIX_INDEX_MEMO;
-var init_format_wikilink = __esm(() => {
-  init_wikilink();
-  WIKI_LINK_FORMATS = Object.freeze([
-    "preserve",
-    "full",
-    "short"
-  ]);
-  SUFFIX_INDEX_MEMO = new WeakMap;
-});
-
 // src/core/store/constants.ts
 var STORE_FORMAT_VERSION = 1, STORE_FORMAT_FILE = "FORMAT.md", STORE_IDENTITY_FILE = "store.json", STORE_PARTITIONS, STORE_STREAMS, LEDGER_STREAM = "ledgers", STORE_BLOBS_DIR = "blobs", STORE_SHARD_EXT = "jsonl", ENVELOPE_FIELDS, BLOB_REF_KEY = "$blob", BLOB_REF_BYTES_KEY = "bytes", COMPACTED_KIND = "compacted", STORE_RECORD_KINDS, STORE_LINE_CAP_BYTES, STORE_BODY_MAX_DEPTH = 64, STORE_BLOB_MAX_BYTES, GC_HINT_EVERY = 32768, STORE_ROOT_CONFIG_KEY = "store_root", STORE_ROOT_ENV = "OPEN_SECOND_BRAIN_STORE_ROOT", STORE_DEFAULT_DIR = "store", STORE_RELOCATED_FILE = "relocated.json", STORE_STATE_DIR = "stores", STORE_LOCKS_DIR = "locks", STORE_CLOCK_DIR = "clock", SEEN_SHARDS_FILE = "seen-shards.json", AUTHORITY_FIELD = "authority", VAULT_ID_FIELD = "vault_id", AUTHORITIES, PREFERENCE_SET_KIND = "preference-set", PREFERENCE_REMOVE_KIND = "preference-remove", PREFERENCE_EVIDENCE_KIND = "preference-evidence", PINNED_SET_KIND = "pinned-set", PINNED_CLEAR_KIND = "pinned-clear", SETTING_SET_KIND = "setting-set", SETTING_UNSET_KIND = "setting-unset", SETTING_ENTRY_KIND = "setting-entry", DEVICE_RETIRE_KIND = "device-retire", STATE_DIGEST_KIND = "state-digest", FOLD_RECORD_KINDS, EVIDENCE_RESULTS, PREFERENCE_COUNTER_FIELDS, SETTING_TOPIC_MIN_RECORDS = "topics.new_min_records", SETTING_TOPIC_MIN_SESSIONS = "topics.new_min_sessions", SETTING_TOPIC_QUIET_DAYS = "topics.quiet_days", SETTING_TOPIC_MIN_NOTES = "topics.new_min_notes", SETTING_TOPIC_MIN_NOTE_SESSIONS = "topics.new_min_note_sessions", SETTING_TOPIC_MIN_NOTE_DAYS = "topics.new_min_note_days", SETTING_SILENT_DEVICE_DAYS = "migration.silent_device_days", SETTING_DREAM_APPLY_DRAFTS = "dream.apply_drafts", SETTING_DREAM_AUTO = "dream.auto", SETTING_BOARD_CAPTURE = "board.capture", SETTING_BOARD_SESSION_CARDS = "board.session_cards", SETTING_BOARD_VAULT_BOARD = "board.vault_board", SETTING_BOARD_VAULT_NOTES = "board.vault_notes", SETTING_BOARD_VAULT_CAP = "board.vault_cap", SETTING_BOARD_OBLIGATION_LEAD_DAYS = "board.obligation_lead_days", SETTING_BOARD_DUE_SOON_DAYS = "board.due_soon_days", SETTING_BOARD_INBOX_EXPIRY_DAYS = "board.inbox_expiry_days", SETTING_BOARD_QUIET_DAYS = "board.quiet_days", SETTING_BOARD_DONE_WINDOW_DAYS = "board.done_window_days", SETTING_BOARD_TRIGGER_DAILY_CAP = "board.trigger_daily_cap", SETTING_PULSE_TURN_REMINDER = "pulse.turn_reminder", SETTING_PULSE_PROJECT_ORDER = "pulse.project_order", SETTING_PULSE_PROJECT_NAMES = "pulse.project_names", SETTING_VIEW_ABOUT_ME_LIMIT = "view.about_me_limit", SETTING_RULES_STRIKE_LIMIT = "rules.strike_limit", SETTING_REPAIRS_OFF = "repairs.off", PULSE_OWNER_SETTINGS, OWNER_SETTINGS, SETTING_KEYS, STATE_DIGEST_FOLDS, STATE_DIGEST_REQUIRED_FOLDS, DAY_MS, STORE_DUAL_WRITE_CONFIG_KEY = "store_dual_write", STORE_DUAL_WRITE_ENV = "OPEN_SECOND_BRAIN_STORE_DUAL_WRITE", SIGNAL_KIND = "signal", LOG_EVENT_KIND = "log-event", LEDGER_ROW_KIND = "ledger-row", DUAL_WRITE_RECORD_KINDS, DUAL_WRITE_STATUS_FILE = "dual-write.json", STORE_TMP_DIR = "tmp", BLOB_TEMP_PREFIX = ".tmp-";
 var init_constants = __esm(() => {
@@ -4271,7 +4217,7 @@ var init_config = __esm(() => {
   init_pointer();
   init_errors();
   init_path_constants();
-  init_format_wikilink();
+  init_text();
   init_constants();
   init_fs_lock();
   init_paths();
@@ -5131,7 +5077,7 @@ var init_ledger_shards = __esm(() => {
 // src/core/path-safety.ts
 import { lstatSync as lstatSync3, realpathSync as realpathSync2, statSync as statSync7 } from "node:fs";
 import {
-  basename as basename3,
+  basename as basename2,
   dirname as dirname6,
   join as join8,
   posix as pathPosix,
@@ -5174,7 +5120,7 @@ function realpathOrUnexaminable(path, vault) {
     if (!isUnexaminableLook(err))
       throw err;
     if (!decidesLayout(path, vault) && !lstatSync3(path).isSymbolicLink()) {
-      return join8(realpathOrUnexaminable(dirname6(path), vault), basename3(path));
+      return join8(realpathOrUnexaminable(dirname6(path), vault), basename2(path));
     }
     throw unexaminablePath(vault, path, err);
   }
@@ -5419,7 +5365,7 @@ import {
   unlinkSync as unlinkSync3,
   writeSync as writeSync2
 } from "node:fs";
-import { basename as basename4, dirname as dirname7, join as join9 } from "node:path";
+import { basename as basename3, dirname as dirname7, join as join9 } from "node:path";
 function sleepSyncMs(ms) {
   try {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -5453,7 +5399,7 @@ function publishText(target, text) {
 function publishTextMode(target, text, mode) {
   const dir = dirname7(target);
   mkdirSync6(dir, { recursive: true });
-  const temp = join9(dir, `.${basename4(target)}.0.${Date.now()}.${randomBytes3(6).toString("hex")}.tmp`);
+  const temp = join9(dir, `.${basename3(target)}.0.${Date.now()}.${randomBytes3(6).toString("hex")}.tmp`);
   let fd = null;
   let renamed = false;
   try {
@@ -5595,7 +5541,7 @@ import {
   readlinkSync,
   realpathSync as realpathSync3
 } from "node:fs";
-import { basename as basename5, dirname as dirname8, isAbsolute as isAbsolute2, join as join11, parse, relative as relative2, resolve as resolve7, sep as sep2 } from "node:path";
+import { basename as basename4, dirname as dirname8, isAbsolute as isAbsolute2, join as join11, parse, relative as relative2, resolve as resolve7, sep as sep2 } from "node:path";
 function errnoCode(err) {
   return err?.code;
 }
@@ -5609,7 +5555,7 @@ function lstatOrNull(path) {
   }
 }
 function hasVaultStoreName(path) {
-  const name = basename5(path);
+  const name = basename4(path);
   return process.platform === "win32" || process.platform === "darwin" ? name.toLowerCase() === STORE_VAULT_DIR : name === STORE_VAULT_DIR;
 }
 function withoutTrailingSeparators(path) {
@@ -6071,7 +6017,7 @@ import {
   unlinkSync as unlinkSync4,
   writeSync as writeSync3
 } from "node:fs";
-import { basename as basename6, dirname as dirname10, join as join14 } from "node:path";
+import { basename as basename5, dirname as dirname10, join as join14 } from "node:path";
 function errnoCode3(err) {
   return err?.code;
 }
@@ -6103,10 +6049,10 @@ function tempPathFor(target, tempDir, processId) {
     try {
       mkdirSync8(tempDir, { recursive: true });
       if (sameFilesystem(tempDir, blobDir))
-        return join14(tempDir, `${basename6(target)}.${unique}`);
+        return join14(tempDir, `${basename5(target)}.${unique}`);
     } catch {}
   }
-  return join14(blobDir, `${BLOB_TEMP_PREFIX}${basename6(target)}.${unique}`);
+  return join14(blobDir, `${BLOB_TEMP_PREFIX}${basename5(target)}.${unique}`);
 }
 function verifies(path, sha, size, attempts, sleepMs) {
   for (let attempt = 0;attempt < attempts; attempt += 1) {
@@ -6255,7 +6201,7 @@ var init_hlc = __esm(() => {
 
 // src/core/store-engine/clock.ts
 import { closeSync as closeSync8, fsyncSync as fsyncSync4, openSync as openSync8, readFileSync as readFileSync7, unlinkSync as unlinkSync5, writeFileSync } from "node:fs";
-import { basename as basename7, dirname as dirname11, join as join15 } from "node:path";
+import { basename as basename6, dirname as dirname11, join as join15 } from "node:path";
 function clockFilePath(deviceStateDir, device) {
   return join15(deviceStateDir, STORE_CLOCK_DIR, `${device}.json`);
 }
@@ -6276,7 +6222,7 @@ function readSavedClock(deviceStateDir, device) {
   }
 }
 function replaceClock(path, text, processId) {
-  const tmp = join15(dirname11(path), `.${basename7(path)}.${processId}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`);
+  const tmp = join15(dirname11(path), `.${basename6(path)}.${processId}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`);
   try {
     const fd = openSync8(tmp, "wx", 384);
     try {
@@ -7516,11 +7462,11 @@ var init_blob_read = __esm(() => {
 // src/core/store-engine/prefix-trust.ts
 import { createHash as createHash4 } from "node:crypto";
 import { fstatSync as fstatSync8 } from "node:fs";
-import { basename as basename8, dirname as dirname15, relative as relative4, resolve as resolve10 } from "node:path";
+import { basename as basename7, dirname as dirname15, relative as relative4, resolve as resolve10 } from "node:path";
 function prefixTrustFor(request) {
   const { state, mode, keeps, fd, path, partitionRoot } = request;
   const readAtMs = Date.now();
-  const partition = basename8(partitionRoot);
+  const partition = basename7(partitionRoot);
   if (!isPartition(partition))
     return null;
   let memory;
@@ -7910,7 +7856,7 @@ var init_torn_line = __esm(() => {
 
 // src/core/store-engine/scan.ts
 import { closeSync as closeSync11, fstatSync as fstatSync9, readSync as readSync5 } from "node:fs";
-import { basename as basename9, dirname as dirname16, relative as relative5 } from "node:path";
+import { basename as basename8, dirname as dirname16, relative as relative5 } from "node:path";
 function isPaths(value) {
   return Array.isArray(value) && value.every((item) => typeof item === "string" && item.length > 0);
 }
@@ -7933,9 +7879,9 @@ function resolveBody(record, partitionRoot) {
   return "pending";
 }
 function shardDeviceOf(path) {
-  if (!isShardFileName(basename9(path)))
+  if (!isShardFileName(basename8(path)))
     return null;
-  const device = basename9(dirname16(path));
+  const device = basename8(dirname16(path));
   return isValidDeviceId2(device) ? device : null;
 }
 function readLine(text, lineOffset, length, isLast, shardDevice, partitionRoot, trusted) {
@@ -8750,7 +8696,7 @@ import {
   realpathSync as realpathSync4,
   unlinkSync as unlinkSync6
 } from "node:fs";
-import { basename as basename10, dirname as dirname18, isAbsolute as isAbsolute4, join as join22, relative as relative6, resolve as resolve13, sep as sep4 } from "node:path";
+import { basename as basename9, dirname as dirname18, isAbsolute as isAbsolute4, join as join22, relative as relative6, resolve as resolve13, sep as sep4 } from "node:path";
 function errnoCode4(err) {
   return err?.code;
 }
@@ -8764,7 +8710,7 @@ function lstatOrNull3(path) {
   }
 }
 function hasVaultStoreName2(path) {
-  const name = basename10(path);
+  const name = basename9(path);
   return process.platform === "win32" || process.platform === "darwin" ? name.toLowerCase() === STORE_VAULT_DIR : name === STORE_VAULT_DIR;
 }
 function aliasHops2(root) {
@@ -9499,7 +9445,7 @@ var init_sync_lockfile = __esm(() => {
 
 // src/core/store/local-lock.ts
 import { mkdirSync as mkdirSync14, readdirSync as readdirSync3, readFileSync as readFileSync17, statSync as statSync12, unlinkSync as unlinkSync8, writeFileSync as writeFileSync2 } from "node:fs";
-import { basename as basename11, dirname as dirname20, join as join26, resolve as resolve15 } from "node:path";
+import { basename as basename10, dirname as dirname20, join as join26, resolve as resolve15 } from "node:path";
 function storeLockWaitMs() {
   const configured = resolveLockWaitBudgetMs();
   const wait = background === null ? configured : Math.max(configured, background.budgetMs ?? BACKGROUND_LOCK_WAIT_MS);
@@ -9513,7 +9459,7 @@ function lockDirPath(lockTarget) {
 }
 function processCommand() {
   const script = process.argv[1];
-  const name = script !== undefined && script !== "" ? basename11(script) : basename11(process.argv0);
+  const name = script !== undefined && script !== "" ? basename10(script) : basename10(process.argv0);
   const verb = process.argv.slice(2, 4).filter((a) => !a.startsWith("-"));
   return [name, ...verb].join(" ").slice(0, 120);
 }
@@ -9566,8 +9512,8 @@ function sweepAbandonedTemps(lockTarget, writeTemps, bound) {
     return;
   sweptTemps.add(path);
   const dir = dirname20(path);
-  const prefix = `${basename11(path)}.`;
-  const file = basename11(resolve15(lockTarget));
+  const prefix = `${basename10(path)}.`;
+  const file = basename10(resolve15(lockTarget));
   let names;
   try {
     names = readdirSync3(dir);
@@ -9760,7 +9706,7 @@ var init_local_lock = __esm(() => {
 // src/core/store/seen-shards.ts
 import { mkdirSync as mkdirSync15, readFileSync as readFileSync18, statSync as statSync13 } from "node:fs";
 import { createHash as createHash7 } from "node:crypto";
-import { basename as basename12, dirname as dirname21, join as join27, resolve as resolve16 } from "node:path";
+import { basename as basename11, dirname as dirname21, join as join27, resolve as resolve16 } from "node:path";
 function withLocalLock2(lockTarget, fn, budgetMs) {
   const lock = (init_local_lock(), {});
   return withLocalLock(lockTarget, fn, budgetMs);
@@ -9874,7 +9820,7 @@ function seenLedgerFile(storeRoot, storeId) {
   return join27(deviceStateDirFor(storeId, processDirsEnv()), name);
 }
 function ledgerPath(partitionRoot) {
-  const partition = basename12(partitionRoot);
+  const partition = basename11(partitionRoot);
   if (!isPartition2(partition))
     return null;
   let storeId;
@@ -10681,7 +10627,7 @@ import {
   writeFileSync as writeFileSync3,
   writeSync as writeSync6
 } from "node:fs";
-import { basename as basename13, dirname as dirname23, join as join31, relative as relative7, sep as sep5 } from "node:path";
+import { basename as basename12, dirname as dirname23, join as join31, relative as relative7, sep as sep5 } from "node:path";
 function filesBelow(path) {
   let stat;
   try {
@@ -10690,7 +10636,7 @@ function filesBelow(path) {
     return [];
   }
   if (stat.isFile())
-    return TEMP_NAME_RE.test(basename13(path)) ? [] : [path];
+    return TEMP_NAME_RE.test(basename12(path)) ? [] : [path];
   if (!stat.isDirectory())
     return [];
   return readdirSync4(path).toSorted().flatMap((name) => filesBelow(join31(path, name)));
@@ -10730,7 +10676,7 @@ function copyNoClobber(file, target) {
   if (existsSync6(target))
     return false;
   mkdirOwnerOnly(dirname23(target));
-  const temp = join31(dirname23(target), `.${basename13(target)}${TEMP_INFIX}${randomBytes5(6).toString("hex")}`);
+  const temp = join31(dirname23(target), `.${basename12(target)}${TEMP_INFIX}${randomBytes5(6).toString("hex")}`);
   const { atime, mtime } = statSync14(file);
   try {
     copyFileSync(file, temp, constants6.COPYFILE_EXCL);
@@ -10804,7 +10750,7 @@ function adoptFolder(from, to) {
   if (!existsSync6(from))
     return true;
   let settled = true;
-  const aside = join31(dirname23(to), ADOPT_CONFLICTS_DIR, basename13(from));
+  const aside = join31(dirname23(to), ADOPT_CONFLICTS_DIR, basename12(from));
   for (const file of filesBelow(from)) {
     const rel = relative7(from, file);
     const target = join31(to, rel);
@@ -11256,7 +11202,7 @@ var QUERY_TIMEOUT_MS2 = 15000;
 // src/core/migration-gate.ts
 import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
 import { mkdirSync as mkdirSync18, readFileSync as readFileSync23, realpathSync as realpathSync5, statSync as statSync16, unlinkSync as unlinkSync10 } from "node:fs";
-import { basename as basename14, dirname as dirname25, isAbsolute as isAbsolute7, join as join34, relative as relative10, resolve as resolve19, sep as sep7 } from "node:path";
+import { basename as basename13, dirname as dirname25, isAbsolute as isAbsolute7, join as join34, relative as relative10, resolve as resolve19, sep as sep7 } from "node:path";
 function gateRunKind(gate) {
   if (gate.run_id.startsWith("migrate-"))
     return GATE_RUN_KIND.migration;
@@ -12053,6 +11999,55 @@ var init_privacy_markers2 = __esm(() => {
 // src/core/graph/visibility.ts
 var init_visibility2 = __esm(() => {
   init_paths();
+});
+
+// src/core/brain/wikilink.ts
+import { basename as basename14 } from "node:path";
+function normaliseWikilinkTarget(value) {
+  let s = value.trim();
+  const wm = ANCHORED_WIKILINK_RE.exec(s);
+  if (wm)
+    s = wm[1].trim();
+  return stripBasenameDecoration(s);
+}
+function stripWikilinkDecoration(body) {
+  let s = body.trim();
+  const pipe = s.indexOf("|");
+  if (pipe >= 0)
+    s = s.slice(0, pipe).trim();
+  const hash = s.indexOf("#");
+  if (hash >= 0)
+    s = s.slice(0, hash).trim();
+  return s;
+}
+function stripBasenameDecoration(body) {
+  let s = stripWikilinkDecoration(body);
+  s = basename14(s);
+  if (s.endsWith(".md"))
+    s = s.slice(0, -".md".length);
+  return s;
+}
+function stripBrainIdPrefix(id) {
+  return id.trim().replace(BRAIN_ID_PREFIX_RE, "").trim();
+}
+function parseWikilink(value) {
+  const m = EXACT_WIKILINK_RE.exec(value.trim());
+  if (!m)
+    return null;
+  return normaliseWikilinkTarget(m[1]);
+}
+function extractId(linkOrId) {
+  const stripped = linkOrId.replace(LINK_REASON_RE, "").trim();
+  const target = parseWikilink(stripped) ?? stripped;
+  return ID_PREFIX_RE.test(target) ? target : undefined;
+}
+var ANCHORED_WIKILINK_RE, EXACT_WIKILINK_RE, BRAIN_ID_PREFIX_RE, LINK_REASON_RE, ID_PREFIX_RE;
+var init_wikilink = __esm(() => {
+  ANCHORED_WIKILINK_RE = /^\[\[([^\]]+)\]\]/;
+  EXACT_WIKILINK_RE = /^\[\[([^\]]+)\]\]$/;
+  BRAIN_ID_PREFIX_RE = /^(?:pref-|ret-)/;
+  LINK_REASON_RE = /\(([^)]+)\)\s*$/;
+  ID_PREFIX_RE = /^(pref|ret)-[A-Za-z0-9-]+$/;
 });
 
 // src/core/vault.ts

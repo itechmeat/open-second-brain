@@ -51,7 +51,7 @@ import {
   type DerivedArtifact,
 } from "../derived-artifact.ts";
 import { formatFrontmatter } from "../../vault.ts";
-import { isoSecond } from "../time.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 import { OPERATION, type Safeguard } from "../policy/index.ts";
 import { progressCounter, withProgress, type ProgressSink } from "../progress.ts";
 import { listContinuityRecords } from "../../audit/continuity/store.ts";
@@ -526,7 +526,7 @@ export function writeHallwaysProposals(
   const content = formatFrontmatter(
     {
       kind: "brain-hallway-proposals",
-      generated_at: isoSecond(opts.now),
+      generated_at: isoSecondAt({ nowMs: opts.now.getTime() }),
       proposals: candidates.length,
       keys: result.keys.length,
       pairs: visiblePairs.length,

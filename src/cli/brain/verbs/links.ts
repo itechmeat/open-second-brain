@@ -11,9 +11,12 @@ import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
 import { defaultConfigPath, resolveWikiLinkFormat } from "../../../core/config.ts";
 import {
   isWikiLinkFormat,
-  normalizeWikilinks,
   WIKI_LINK_FORMATS,
   type WikiLinkFormat,
+} from "../../../core/text/index.ts";
+import {
+  buildWikilinkIndex,
+  normalizeWikilinks,
 } from "../../../core/brain/link-graph/format-wikilink.ts";
 import { resolveSearchConfig } from "../../../core/search/search-config.ts";
 import { walkVault } from "../../../core/search/walker.ts";
@@ -81,13 +84,14 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
     const knownPaths = files.map((f) =>
       f.relPath.endsWith(".md") ? f.relPath.slice(0, -".md".length) : f.relPath,
     );
+    const knownIndex = buildWikilinkIndex(knownPaths);
 
     const changes: FileChange[] = [];
     let totalChanged = 0;
     for (const file of files) {
       if (!file.relPath.startsWith(pathPrefix)) continue;
       const before = readFileSync(file.absPath, "utf8");
-      const result = normalizeWikilinks(before, mode, knownPaths);
+      const result = normalizeWikilinks(before, mode, knownIndex);
       if (result.changed === 0 && result.ambiguous.length === 0) continue;
       changes.push({
         path: file.relPath,

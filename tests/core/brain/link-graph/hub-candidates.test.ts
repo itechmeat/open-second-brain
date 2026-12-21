@@ -29,6 +29,7 @@ import {
   type RepairCandidate,
 } from "../../../../src/core/brain/link-graph/repair-lane.ts";
 import { BRAIN_INTERNAL_STATE_REL } from "../../../../src/core/brain/path-constants.ts";
+import { linkGraphSettings } from "../../../helpers/policy-capabilities.ts";
 
 let vault: string;
 
@@ -101,7 +102,7 @@ describe("selectHubCandidate", () => {
   test("a unique scope-matching hub yields a full-confidence candidate naming the hub", () => {
     writeRouted();
     writeHub("Brain/areas/ops.md", "Ops Hub");
-    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED);
+    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED, linkGraphSettings);
     expect(selection.outcome).toBe("candidate");
     if (selection.outcome !== "candidate") return;
     expect(selection.candidate.source).toBe(ROUTED);
@@ -118,7 +119,7 @@ describe("selectHubCandidate", () => {
       { kind: "brain-note", title: "Prose" },
       "plain prose that links nothing and is no hub",
     );
-    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED);
+    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED, linkGraphSettings);
     expect(selection.outcome).toBe("refusal");
     if (selection.outcome !== "refusal") return;
     expect(selection.refusal.action).toBe("skip-no-hub");
@@ -130,7 +131,7 @@ describe("selectHubCandidate", () => {
     writeRouted();
     writeHub("Brain/areas/beta-hub.md", "Beta Hub");
     writeHub("Brain/areas/alpha-hub.md", "Alpha Hub");
-    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED);
+    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED, linkGraphSettings);
     expect(selection.outcome).toBe("refusal");
     if (selection.outcome !== "refusal") return;
     expect(selection.refusal.action).toBe("skip-ambiguous-hub");
@@ -145,7 +146,7 @@ describe("selectHubCandidate", () => {
     writeRouted({ project: "atlas" });
     writeHub("Brain/areas/ops.md", "Ops Hub", { project: "other" });
     writeHub("Brain/areas/atlas-hub.md", "Atlas Hub", { project: "atlas" });
-    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED);
+    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED, linkGraphSettings);
     expect(selection.outcome).toBe("candidate");
     if (selection.outcome !== "candidate") return;
     expect(selection.candidate.target).toBe("Brain/areas/atlas-hub.md");
@@ -154,7 +155,7 @@ describe("selectHubCandidate", () => {
   test("a scopeless routed page matches scopeless hubs only", () => {
     writeRouted();
     writeHub("Brain/areas/ops.md", "Ops Hub", { project: "atlas" });
-    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED);
+    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED, linkGraphSettings);
     expect(selection.outcome).toBe("refusal");
     if (selection.outcome !== "refusal") return;
     expect(selection.refusal.action).toBe("skip-no-hub");
@@ -162,7 +163,7 @@ describe("selectHubCandidate", () => {
 
   test("the routed page is never its own hub", () => {
     writeHub(ROUTED, "Ops Hub");
-    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED);
+    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED, linkGraphSettings);
     expect(selection.outcome).toBe("refusal");
     if (selection.outcome !== "refusal") return;
     expect(selection.refusal.action).toBe("skip-no-hub");
@@ -181,16 +182,16 @@ describe("selectHubCandidate", () => {
       { kind: "brain-note", title: "Small Hub" },
       "[[alpha]] [[beta]]",
     );
-    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED);
+    const selection = selectHubCandidate(vault, defaultConfigPath(), ROUTED, linkGraphSettings);
     expect(selection.outcome).toBe("candidate");
     if (selection.outcome !== "candidate") return;
     expect(selection.candidate.target).toBe("Brain/areas/small-hub.md");
   });
 
   test("a routed page that does not exist is a named error, never a silent refusal", () => {
-    expect(() => selectHubCandidate(vault, defaultConfigPath(), "captured/missing.md")).toThrow(
-      HubCandidateError,
-    );
+    expect(() =>
+      selectHubCandidate(vault, defaultConfigPath(), "captured/missing.md", linkGraphSettings),
+    ).toThrow(HubCandidateError);
   });
 });
 

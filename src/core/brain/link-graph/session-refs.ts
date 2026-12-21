@@ -70,8 +70,9 @@ import { continuityLogDir, listContinuityRecords } from "../../audit/continuity/
 import { CONTINUITY_SESSION_ID_KEY } from "../../audit/continuity/types.ts";
 import type { BrainLogEntry } from "../log.ts";
 import { storeMemoryRead } from "../../rules/memory-pages.ts";
-import { readLogSnapshot, type UnreadableLogDay } from "../notes/record-reads.ts";
+import type { UnreadableLogDay } from "../notes/record-reads.ts";
 import { brainDirs } from "../paths.ts";
+import { isoDateAt } from "../../paths/index.ts";
 import { parseSignal } from "../../rules/signal.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
 
@@ -138,23 +139,32 @@ export interface SessionUniverse {
 export interface SessionLogSnapshot {
   readonly entries: ReadonlyArray<BrainLogEntry>;
   readonly unreadableDays: ReadonlyArray<UnreadableLogDay>;
+  /**
+   * What the caller's own log walk reported unreadable, in the shape of
+   * this sweep. Each entry makes the universe partial and is named in
+   * `uncertain` after the continuity ledger and before the log days.
+   */
+  readonly readFailures?: ReadonlyArray<UncertainEntry>;
 }
 
 /**
  * Read both resolution surfaces.
  *
- * `logSnapshot` - the doctor pass's pre-parsed log snapshot - stands in
- * for a second log walk when the caller has one. Without it the log is
- * read here, under the same sweep sink, so both paths report an
- * unreadable surface the same way and neither reads it as empty. A log
- * day that could not be read makes the universe partial, exactly like an
+ * `logSnapshot` is the caller's pre-parsed log snapshot. A log day that
+ * could not be read makes the universe partial, exactly like an
  * unreadable directory: the session whose lifecycle lived in it would
- * otherwise read as an orphan.
+ * otherwise read as an orphan. `nowMs` is the observation instant: the
+ * store-only lifecycle read ends on its UTC day, inclusive, and an
+ * instant that is not a finite number throws before any surface is read.
  */
 export function collectKnownSessionIds(
   vault: string,
-  logSnapshot?: SessionLogSnapshot,
+  logSnapshot: SessionLogSnapshot,
+  nowMs: number,
 ): SessionUniverse {
+  // The inclusive last day of the store-only lifecycle read; an instant
+  // that is not a finite number refuses here, before any surface is read.
+  const throughDay = isoDateAt({ nowMs });
   const uncertain: UncertainEntry[] = [];
   const swept: SweptPath = {
     site: ORPHAN_SESSION_SITE,
@@ -194,16 +204,16 @@ export function collectKnownSessionIds(
       );
     }
   }
-  const log = logSnapshot ?? readLogEntries(vault, swept);
-  for (const day of log.unreadableDays) {
+  for (const failure of logSnapshot.readFailures ?? []) uncertain.push(failure);
+  for (const day of logSnapshot.unreadableDays) {
     reportSweptSkip(
       join(brainDirs(vault).log, day.date),
       `log day ${day.date} could not be read: ${day.detail}`,
       swept,
     );
   }
-  const storeEntries = storeOnly ? readStoreLifecycleEvents(vault, swept) : [];
-  for (const entry of [...log.entries, ...storeEntries]) {
+  const storeEntries = storeOnly ? readStoreLifecycleEvents(vault, swept, throughDay) : [];
+  for (const entry of [...logSnapshot.entries, ...storeEntries]) {
     if (entry.eventType !== BRAIN_LOG_EVENT_KIND.sessionLifecycle) continue;
     const sid = entry.body["session_id"];
     if (typeof sid === "string" && sid.trim().length > 0) ids.add(sid.trim());
@@ -215,12 +225,16 @@ export function collectKnownSessionIds(
 const LIFECYCLE_EVENTS: ReadonlySet<string> = new Set([BRAIN_LOG_EVENT_KIND.sessionLifecycle]);
 
 /** Every lifecycle event of the store, for a store-only machine; a failed read is reported, not silent. */
-function readStoreLifecycleEvents(vault: string, swept: SweptPath): ReadonlyArray<BrainLogEntry> {
+function readStoreLifecycleEvents(
+  vault: string,
+  swept: SweptPath,
+  throughDay: string,
+): ReadonlyArray<BrainLogEntry> {
   try {
     // Only the lifecycle events, the one type the sweep reads: a store
     // log holds every event the store ever recorded.
     const read = readLogEventsReport(
-      { from: STORE_LOG_EPOCH, to: isoDate(new Date()) },
+      { from: STORE_LOG_EPOCH, to: throughDay },
       { vault },
       { eventTypes: LIFECYCLE_EVENTS },
     );
@@ -241,18 +255,6 @@ const STORE_LOG_EPOCH = "1970-01-01";
 
 /** The name a failed store log read is reported under. */
 const STORE_LOG_SITE = "store:log";
-
-function isoDate(at: Date): string {
-  return at.toISOString().slice(0, 10);
-}
-
-function readLogEntries(vault: string, swept: SweptPath): SessionLogSnapshot {
-  const snapshot = readLogSnapshot(vault, swept);
-  return {
-    entries: snapshot.records.flatMap((record) => record.entries),
-    unreadableDays: snapshot.unreadableDays,
-  };
-}
 
 /** One observation whose parent session could not be found. */
 export interface OrphanFinding {

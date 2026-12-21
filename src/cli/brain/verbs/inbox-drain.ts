@@ -65,19 +65,33 @@ export async function cmdBrainInboxDrain(argv: string[]): Promise<number> {
   });
   const { config, vault } = brainVerbContext(flags);
   const agent = resolveBrainAgent(flags, config);
-  const report = drainInbox(vault, defaultConfigSnapshotGate(), {
-    policy: await openRulePolicy(),
-    platformDirsEnv: processDirsEnv(),
-    warn: permissionWarningSinkFor(vault, config),
-    apply: flags["apply"] === true,
-    agent,
-    now: new Date(),
-    configPath: config,
-    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
-    obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
-  });
+  const { openPolicy } = await import("../../../core/brain/policy/index.ts");
+  const linkGraphPolicy = openPolicy({ vault: null, configPath: "unused" });
+  let report;
+  try {
+    const { loadBrainConfig, resolveLinkGraph, BRAIN_LINK_GRAPH_DEFAULTS, DEFAULT_BRAIN_CONFIG } =
+      await linkGraphPolicy.settings();
+    report = drainInbox(vault, defaultConfigSnapshotGate(), {
+      policy: await openRulePolicy(),
+      platformDirsEnv: processDirsEnv(),
+      warn: permissionWarningSinkFor(vault, config),
+      apply: flags["apply"] === true,
+      agent,
+      now: new Date(),
+      configPath: config,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), {
+        loadBrainConfig,
+        resolveLinkGraph,
+        BRAIN_LINK_GRAPH_DEFAULTS,
+        DEFAULT_BRAIN_CONFIG,
+      }),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
+    });
+  } finally {
+    linkGraphPolicy.close();
+  }
 
   const pending = flags["apply"] !== true && report.items.length > 0;
 

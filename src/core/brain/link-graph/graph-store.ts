@@ -31,4 +31,6 @@ export interface LinkGraphStore {
     opts: { readonly limit: number },
   ): ReadonlyArray<LinkGraphSemanticHit>;
   entitiesForDocument(documentId: number): ReadonlyArray<string>;
+  /** The value held under `key` for the lifetime of this open index. */
+  slot<T extends { close(): void }>(key: symbol, create: () => T): T;
 }
