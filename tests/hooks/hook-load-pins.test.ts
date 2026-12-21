@@ -29,6 +29,7 @@ import {
   type Fixture,
 } from "../helpers/rules-output-fixture.ts";
 import { traceHookEntry } from "../helpers/route-load-trace.ts";
+import { waitForSelfHealChildren } from "../helpers/self-heal-children.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -115,8 +116,14 @@ beforeAll(() => {
   setSystemTime(new Date(ROUTE_NOW_ISO));
   template = makeFixture("o2b-hook-load-template-");
 });
-afterEach(() => {
-  for (const f of fresh.splice(0)) rmSync(f.root, REMOVE_TREE);
+afterEach(async () => {
+  for (const f of fresh.splice(0)) {
+    // A SessionStart on an initialised store-only vault with no search index
+    // spawns a detached reindex whose process holds the fixture as its cwd;
+    // wait for it to finish before removing the tree.
+    await waitForSelfHealChildren(f.vault);
+    rmSync(f.root, REMOVE_TREE);
+  }
 });
 afterAll(() => {
   setSystemTime();
@@ -133,7 +140,9 @@ function newFixture(): Fixture {
  * The child hook's environment: the fixture's own paths plus the
  * background switches that keep a hook from starting workers (the
  * deferred capture, refresh, repair, migration, dream and fresh index)
- * that would outlive it and hold files in the fixture on Windows.
+ * that would outlive it and hold files in the fixture on Windows. A
+ * SessionStart's self-heal reindex still starts; the teardown waits for
+ * it before removing the tree.
  */
 function hookEnv(f: Fixture): Record<string, string> {
   return {
