@@ -1,4 +1,5 @@
 import type { StatedClaim } from "../../core/claims/index.ts";
+import { join, relative } from "node:path";
 import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
@@ -9,7 +10,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * registry, which preserves the public KNOWLEDGE_TOOLS surface.
  */
 
-import { callerCwd } from "../../core/runtime/connection-context.ts";
+import { absoluteVaultRoot, callerCwd } from "../../core/runtime/connection-context.ts";
 import { resolveAgentName, resolveDeviceId } from "../../core/config.ts";
 import { listContextPackEvidence } from "../../core/delivery/context-pack-evidence.ts";
 import { listContextPackOutcomes } from "../../core/delivery/context-pack-outcome.ts";
@@ -141,10 +142,13 @@ export async function toolBrainTruth(
     // mistyped parameter, so it answers as the same failure class as the
     // sibling mistyped inputs (entity, since/until, limit) - typed
     // INVALID_PARAMS, never an internal error.
+    // The claims door takes an absolute vault root; the path is shown in
+    // the form the server was given the vault.
+    const noteRoot = absoluteVaultRoot(ctx.vault);
     let result;
     try {
       result = appendClaimEvent(
-        ctx.vault,
+        noteRoot,
         {
           ts: isoSecond(new Date()),
           agent,
@@ -170,7 +174,7 @@ export async function toolBrainTruth(
       ok: true,
       entity: result.event.entity,
       aspect: result.event.aspect,
-      path: result.path,
+      path: noteRoot === ctx.vault ? result.path : join(ctx.vault, relative(noteRoot, result.path)),
       ...(result.event.validFrom !== undefined ? { valid_from: result.event.validFrom } : {}),
       ...(result.event.validUntil !== undefined ? { valid_until: result.event.validUntil } : {}),
     };
@@ -259,8 +263,9 @@ export async function toolBrainTruth(
     // absent one's.
     const readable = readableAtContextReachOrUndefined(ctx);
     try {
+      const noteRoot = absoluteVaultRoot(ctx.vault);
       const outcome = appendStatedClaims(
-        ctx.vault,
+        noteRoot,
         {
           claims: stated,
           text: requireStr("text"),
@@ -270,7 +275,7 @@ export async function toolBrainTruth(
           ...(sampleId !== undefined ? { sampleId } : {}),
         },
         {
-          entities: statedClaimEntities(ctx.vault),
+          entities: statedClaimEntities(noteRoot),
           resolveDeviceId,
           ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
           ...(readable !== undefined ? { readableSource: readable } : {}),

@@ -1,7 +1,7 @@
 import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
 import { defaultConfigPath } from "../../core/config.ts";
-import { callerEnv } from "../../core/runtime/connection-context.ts";
+import { absoluteVaultRoot, callerEnv } from "../../core/runtime/connection-context.ts";
 /**
  * The vault-policy tools of the admin family: the label vocabulary
  * (`brain_labels`), the frontmatter tier guard (`brain_tiers`) and the
@@ -57,7 +57,7 @@ export async function labelsSuggest(
   const dimensions = coerceStrList(args, "dimensions");
   try {
     const result = await suggestNoteLabels(
-      ctx.vault,
+      absoluteVaultRoot(ctx.vault),
       path,
       {
         protectToOwner: ctx.protectToOwner,
@@ -133,7 +133,7 @@ export async function toolBrainLabels(
     if (op === "remove") {
       return {
         ...removeNoteLabel(
-          ctx.vault,
+          absoluteVaultRoot(ctx.vault),
           path,
           { dimension, pack, ...reach, governWritePath },
           defaultConfigPath(),
@@ -150,7 +150,7 @@ export async function toolBrainLabels(
       resolveAgentName(ctx.configPath ?? undefined);
     return {
       ...assignNoteLabel(
-        ctx.vault,
+        absoluteVaultRoot(ctx.vault),
         path,
         {
           platformDirsEnv: processDirsEnv(),

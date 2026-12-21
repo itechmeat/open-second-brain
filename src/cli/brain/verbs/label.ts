@@ -22,6 +22,7 @@ import { resolveNotePath } from "../../../core/brain/note-path.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import { parseFrontmatter } from "../../../core/vault.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import { absoluteVaultRoot } from "../../../core/runtime/connection-context.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
@@ -92,6 +93,9 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
   }
 
   const { config, vault } = brainVerbContext(flags);
+  // The claims door takes an absolute vault root; a relative --vault is
+  // resolved here, where the working folder is the process's own.
+  const noteRoot = absoluteVaultRoot(vault);
 
   try {
     if (show) {
@@ -111,7 +115,7 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
         .map((d) => d.trim())
         .filter((d) => d.length > 0);
       const result = await suggestNoteLabels(
-        vault,
+        noteRoot,
         relPath,
         {
           markSource: processDirsEnv(),
@@ -142,7 +146,7 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
     if (remove !== undefined) {
       const result = await withWriteCheck(vault, (governWritePath) =>
         removeNoteLabel(
-          vault,
+          noteRoot,
           relPath,
           { dimension: remove, pack, governWritePath },
           defaultConfigPath(),
@@ -161,7 +165,7 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
     }
     const result = await withWriteCheck(vault, (governWritePath) =>
       assignNoteLabel(
-        vault,
+        noteRoot,
         relPath,
         {
           platformDirsEnv: processDirsEnv(),

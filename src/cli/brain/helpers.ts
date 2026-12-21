@@ -38,7 +38,6 @@ import { servedVault, configuredVaultMissing } from "../../core/store/store-only
 
 import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";
 import {
-  absoluteVaultRoot,
   NO_VAULT_ERROR,
   NoVaultConfiguredError,
   normalizeFlagString,
@@ -60,7 +59,7 @@ export function resolveBrainVault(flagVal: string | undefined, configPath: strin
   if (vault === null || vault === undefined) {
     throw new CliError(NO_VAULT_ERROR);
   }
-  return absoluteVaultRoot(vault);
+  return vault;
 }
 
 // ── Verb context ────────────────────────────────────────────────────────────

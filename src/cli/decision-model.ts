@@ -42,7 +42,6 @@
  */
 
 import { readFileSync } from "node:fs";
-import { isAbsolute, resolve } from "node:path";
 
 import { CliError, parseFlags } from "./argparse.ts";
 import { defaultConfigPath, discoverConfig, resolveVault } from "../core/config.ts";
@@ -54,6 +53,7 @@ import type {
 
 type DecisionModelDoor = typeof import("../core/decision-model/index.ts");
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { absoluteVaultRoot } from "../core/runtime/connection-context.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { recallInjectFilterOutcome } from "../core/delivery/recall-inject.ts";
 import { REPORT_READS } from "./decision-model-report-reads.ts";
@@ -79,11 +79,7 @@ function resolveTargets(flags: Record<string, unknown>): {
   const configPath = (flags["config"] as string | undefined) ?? defaultConfigPath();
   const config = discoverConfig(configPath).data;
   const vault = (flags["vault"] as string | undefined) ?? resolveVault(configPath) ?? null;
-  // The reports read notes through the claims door, which takes absolute
-  // vault roots: a relative one resolves against the working directory, as
-  // `absoluteVaultRoot` of `./helpers.ts` does, without loading that file.
-  const root = vault === null || isAbsolute(vault) ? vault : resolve(vault);
-  return { configPath, config, vault: root };
+  return { configPath, config, vault };
 }
 
 async function checkVerb(
@@ -167,7 +163,9 @@ function reportVerb(
   if (vault === null) {
     throw new CliError("no vault configured. Pass --vault <path>.");
   }
-  const report = buildDecisionModelReport(vault, {
+  // The use reports read notes through the claims door, which takes an
+  // absolute vault root; the configuration keeps the vault as given.
+  const report = buildDecisionModelReport(absoluteVaultRoot(vault), {
     reads: REPORT_READS,
     ...(since !== undefined ? { since } : {}),
     ...(use !== undefined ? { use } : {}),

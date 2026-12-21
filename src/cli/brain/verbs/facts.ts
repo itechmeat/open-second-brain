@@ -14,6 +14,7 @@ import { readFileSync } from "node:fs";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { resolveDeviceId } from "../../../core/config.ts";
 import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
+import { absoluteVaultRoot } from "../../../core/runtime/connection-context.ts";
 
 const USAGE =
   "usage: o2b brain facts decompose (--file <path> | --text <text>) " +
@@ -95,7 +96,7 @@ export async function cmdBrainFacts(argv: string[]): Promise<number> {
           source: sourceRef,
         });
         for (const claim of claims) {
-          appendClaimEvent(vault, claim, { resolveDeviceId });
+          appendClaimEvent(absoluteVaultRoot(vault), claim, { resolveDeviceId });
           ingested++;
         }
       }

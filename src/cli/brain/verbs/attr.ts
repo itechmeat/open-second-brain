@@ -13,6 +13,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveNotePath } from "../../../core/brain/note-path.ts";
 import { parseFrontmatter } from "../../../core/vault.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import { absoluteVaultRoot } from "../../../core/runtime/connection-context.ts";
 
 const USAGE =
   "usage: o2b brain attr <path> <field>=<value> | " +
@@ -72,6 +73,9 @@ export async function cmdBrainAttr(argv: string[]): Promise<number> {
   }
 
   const { vault } = brainVerbContext(flags);
+  // The claims door takes an absolute vault root; a relative --vault is
+  // resolved here, where the working folder is the process's own.
+  const noteRoot = absoluteVaultRoot(vault);
 
   try {
     if (show) {
@@ -91,7 +95,7 @@ export async function cmdBrainAttr(argv: string[]): Promise<number> {
     if (remove !== undefined) {
       const result = await withWriteCheck(vault, (governWritePath) =>
         removeNoteAttribute(
-          vault,
+          noteRoot,
           relPath,
           { field: remove, governWritePath },
           defaultConfigPath(),
@@ -110,7 +114,7 @@ export async function cmdBrainAttr(argv: string[]): Promise<number> {
     }
     const result = await withWriteCheck(vault, (governWritePath) =>
       assignNoteAttribute(
-        vault,
+        noteRoot,
         relPath,
         {
           field: assignment!.slice(0, eq),

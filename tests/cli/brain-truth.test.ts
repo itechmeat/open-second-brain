@@ -86,6 +86,38 @@ test("truth ingest appends one claim and reports the slot", async () => {
   expect(readClaimEvents(vault).events).toHaveLength(1);
 });
 
+test("truth ingest with a relative --vault reads the source window and shows the path as given", async () => {
+  mkdirSync(join(vault, "Notes"), { recursive: true });
+  writeFileSync(
+    join(vault, "Notes", "standup.md"),
+    "---\nvalid_from: 2026-06-01\nvalid_until: 2026-12-31\n---\n\nstandup\n",
+  );
+  const res = await runCli(
+    [
+      "brain",
+      "truth",
+      "ingest",
+      "--vault",
+      "vault",
+      "--entity",
+      "Alice Mason",
+      "--aspect",
+      "employer",
+      "--value",
+      "Google",
+      "--source",
+      "[[Notes/standup.md]]",
+      "--json",
+    ],
+    { cwd: tmp },
+  );
+  expect(res.stderr).toBe("");
+  expect(res.returncode).toBe(0);
+  const body = JSON.parse(res.stdout) as { path: string; valid_from?: string };
+  expect(body.valid_from).toBe("2026-06-01");
+  expect(body.path.startsWith(join("vault", "Brain"))).toBe(true);
+});
+
 test("truth ingest and truth state append to this device's claim shard", async () => {
   // The command supplies the read of this device's id to the ledger
   // append: the claims land in the shard named for the device the
