@@ -3,8 +3,10 @@
  * tree once into a temporary directory, links node_modules, runs the named
  * conformance tests there unpatched and compares their results with the
  * checkout, then applies each patch in turn and requires its named test to
- * fail with the named wrong result. A patch that does not apply or a fault
- * that survives fails the gate.
+ * fail with the named wrong result: the assertion diff of the trace the
+ * fault breaks, with the expected and the received line of the field it
+ * changes. A patch that does not apply, a fault that survives and a
+ * failure of another kind (a thrown error, another field) fail the gate.
  *
  *   bun tests/verification/rule-lifecycle/faults.ts
  */
@@ -34,8 +36,15 @@ export interface Fault {
   readonly patch: string;
   readonly row: string;
   readonly test: string;
-  readonly wrongResult: string;
+  /** The trace the fault breaks first and the diff lines of the field it changes. */
+  readonly wrongResult: {
+    readonly trace: string;
+    readonly expected: string;
+    readonly received: string;
+  };
 }
+
+const ASSERTION_DIFF = "error: expect(received).toEqual(expected)";
 
 /** The eight patches and the row each breaks. */
 export const FAULTS: ReadonlyArray<Fault> = [
@@ -43,49 +52,81 @@ export const FAULTS: ReadonlyArray<Fault> = [
     patch: "retireKeeps.patch",
     row: "retireKeeps",
     test: "replay retireKeeps",
-    wrongResult: "replay retireKeeps",
+    wrongResult: {
+      trace: "retireKeeps-witness",
+      expected: '"exists": true,',
+      received: '"exists": false,',
+    },
   },
   {
     patch: "retiredStays.patch",
     row: "retiredStays",
     test: "replay retiredStays",
-    wrongResult: "replay retiredStays",
+    wrongResult: {
+      trace: "retiredStays-witness",
+      expected: '"mergeResult": "keep-not-found",',
+      received: '"mergeResult": "confirmed",',
+    },
   },
   {
     patch: "ownerWins.patch",
     row: "ownerWins",
     test: "replay ownerWins",
-    wrongResult: "replay ownerWins",
+    wrongResult: {
+      trace: "ownerWins-witness",
+      expected: '"statusWinner": "H",',
+      received: '"statusWinner": "RM",',
+    },
   },
   {
     patch: "mergeOnce.patch",
     row: "mergeOnce",
     test: "replay mergeOnce",
-    wrongResult: "replay mergeOnce",
+    wrongResult: {
+      trace: "mergeOnce-witness",
+      expected: '"cA2": 1,',
+      received: '"cA2": 2,',
+    },
   },
   {
     patch: "chainTip.patch",
     row: "chainTip",
     test: "replay chainTip",
-    wrongResult: "replay chainTip",
+    wrongResult: {
+      trace: "chainTip-witness",
+      expected: '"resolvedAll": false,',
+      received: '"resolvedAll": true,',
+    },
   },
   {
     patch: "stateOnly-order.patch",
     row: "stateOnly",
     test: "replay stateOnly",
-    wrongResult: "replay stateOnly",
+    wrongResult: {
+      trace: "stateOnly-source-before",
+      expected: '"statusWinnerKind": "content",',
+      received: '"statusWinnerKind": "state",',
+    },
   },
   {
     patch: "stateOnly-flag.patch",
     row: "stateOnly",
     test: "replay stateOnly",
-    wrongResult: "replay stateOnly",
+    wrongResult: {
+      trace: "stateOnly-witness",
+      expected: '"ruleExists": false,',
+      received: '"ruleExists": true,',
+    },
   },
   {
     patch: "strikeGate.patch",
     row: "strikeGate",
     test: "replay strikeGate",
-    wrongResult: "replay strikeGate",
+    wrongResult: {
+      trace: "strikeGate-write-later",
+      expected: '"outcome": "accepted",',
+      received: '"outcome": "refused",',
+    },
   },
 ];
 
@@ -134,6 +175,28 @@ function summaryOf(output: string): string {
   const match = /(\d+) pass\s*\n\s*(\d+) fail/.exec(output);
   if (match === null) throw new GateError(`no test summary in output:\n${output.slice(-2000)}`);
   return `${match[1]} pass, ${match[2]} fail`;
+}
+
+/** Whitespace runs as one space, so a diff line matches whatever its indent. */
+function squeezed(text: string): string {
+  return text.replace(/\s+/g, " ");
+}
+
+/** Why the output is not the named wrong result of the fault, or null when it is. */
+export function wrongResultMismatch(output: string, fault: Fault): string | null {
+  const text = squeezed(output);
+  const { trace, expected, received } = fault.wrongResult;
+  const wanted = [
+    ASSERTION_DIFF,
+    `"trace": "${trace}"`,
+    `- ${squeezed(expected)}`,
+    `+ ${squeezed(received)}`,
+    `(fail) rule lifecycle conformance replay > ${fault.test}`,
+  ];
+  const missing = wanted.filter((fragment) => !text.includes(fragment));
+  if (missing.length > 0) return `missing ${missing.map((m) => JSON.stringify(m)).join(", ")}`;
+  if (text.split(ASSERTION_DIFF).length !== 2) return "more than one failed assertion";
+  return null;
 }
 
 function applyStrict(text: string, path: string): ReadonlyArray<FilePatch> {
@@ -192,9 +255,10 @@ async function main(): Promise<void> {
         if (result.status === 0) {
           throw new GateError(`the fault of ${fault.row} survived: ${fault.patch}`);
         }
-        if (!result.output.includes(`(fail)`) || !result.output.includes(fault.wrongResult)) {
+        const mismatch = wrongResultMismatch(result.output, fault);
+        if (mismatch !== null) {
           throw new GateError(
-            `${fault.patch} did not report the named wrong result ${fault.wrongResult}:\n${result.output.slice(-3000)}`,
+            `${fault.patch} did not report its named wrong result (${mismatch}):\n${result.output.slice(-3000)}`,
           );
         }
         console.log(`fault caught: ${fault.patch} makes ${fault.test} report its wrong result`);
