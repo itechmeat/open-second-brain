@@ -15,11 +15,13 @@ import {
   test,
 } from "bun:test";
 import { rmSync } from "node:fs";
-import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { lingerGuardEnv } from "../helpers/hook-linger.ts";
 import { homeEnv } from "../helpers/platform.ts";
+import { PROCESS_MARK_ENV, markedProcesses } from "../helpers/process-mark.ts";
 import {
   CONCISE_PREFERENCE_ID,
   ROUTE_NOW_ISO,
@@ -29,23 +31,10 @@ import {
   type Fixture,
 } from "../helpers/rules-output-fixture.ts";
 import { traceHookEntry } from "../helpers/route-load-trace.ts";
-import { waitForSelfHealChildren } from "../helpers/self-heal-children.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
-/**
- * The folder a traced hook runs from: the repository, never the temp fixture.
- * A SessionStart's detached search rebuild inherits the hook's working folder
- * and outlives its own completion row by a moment; on Windows a folder that is
- * a live process's working folder cannot be removed (EBUSY in the cleanup).
- * The payload's `cwd` still names the fixture.
- */
-const REPO_ROOT = join(import.meta.dir, "..", "..");
-
-/** Recursive removal that rides out a transient Windows refusal. */
-const REMOVE_TREE = { recursive: true, force: true, maxRetries: 5, retryDelay: 100 } as const;
-/** Teardown wait room inside the hook timeout, so the helper's error precedes it. */
-const TEARDOWN_WAIT_BUDGET_MS = CLI_SPAWN_BUDGET_MS / 2;
+const CLI = join(import.meta.dir, "..", "..", "src", "cli", "main.ts");
 
 interface HookPin {
   readonly name: string;
@@ -59,6 +48,11 @@ interface HookPin {
   readonly reaches?: string;
   /** The route must deliver the rendered memory context, not fail open to nothing. */
   readonly rendersMemory?: true;
+  /**
+   * The fixture holds a current search index: the entry starts a detached
+   * rebuild of a missing one, a process that would outlive the trace.
+   */
+  readonly indexed?: true;
 }
 
 /** The claims door the memory entries load at their memory path. */
@@ -103,6 +97,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
     pin: 1015,
     reaches: CLAIMS_DOOR,
     rendersMemory: true,
+    indexed: true,
   },
   { name: "gap-agenda", event: "SessionStart", pin: 243 },
   { name: "backlog-nudge", event: "SessionStart", pin: 176 },
@@ -127,52 +122,27 @@ beforeAll(() => {
   setSystemTime(new Date(ROUTE_NOW_ISO));
   template = makeFixture("o2b-hook-load-template-");
 });
-async function removeFresh(): Promise<void> {
-  const deadline = Date.now() + TEARDOWN_WAIT_BUDGET_MS;
-  let failure: unknown;
-  for (const f of fresh.splice(0)) {
-    try {
-      // A SessionStart on an initialised store-only vault with no search
-      // index spawns a detached reindex that reads and writes the fixture;
-      // wait for it to finish before removing the tree.
-      await waitForSelfHealChildren(f.vault, Math.max(0, deadline - Date.now()));
-    } catch (error) {
-      failure ??= error;
-    } finally {
-      rmSync(f.root, REMOVE_TREE);
-    }
-  }
-  if (failure !== undefined) throw failure;
-}
-
-afterEach(async () => {
-  // The suite pins the mocked clock for the traces; the wait's deadline is
-  // wall time, so teardown runs on the real clock and restores the pin.
-  setSystemTime();
-  try {
-    await removeFresh();
-  } finally {
-    setSystemTime(new Date(ROUTE_NOW_ISO));
-  }
+afterEach(() => {
+  for (const f of fresh.splice(0)) rmSync(f.root, { recursive: true, force: true });
 });
 afterAll(() => {
   setSystemTime();
-  if (template !== undefined) rmSync(template.root, REMOVE_TREE);
+  if (template !== undefined) rmSync(template.root, { recursive: true, force: true });
 });
 
-function newFixture(): Fixture {
+function newFixture(hook: HookPin): Fixture {
   const f = copyFixture(template);
   fresh.push(f);
+  if (hook.indexed === true) buildSearchIndex(f);
   return f;
 }
 
 /**
- * The child hook's environment: the fixture's own paths plus the
- * background switches that keep a hook from starting workers (the
- * deferred capture, refresh, repair, migration, dream and fresh index)
- * that would outlive it and hold files in the fixture on Windows. A
- * SessionStart's self-heal reindex still starts; the teardown waits for
- * it before removing the tree.
+ * The child hook's environment: the fixture's own paths, the background
+ * switches that keep a hook from starting workers that would outlive it
+ * (the deferred capture, freshen, repair, migration, dream and pulse
+ * watch service), and a mark every process it starts hands on, so a
+ * detached one is found after the hook has exited.
  */
 function hookEnv(f: Fixture): Record<string, string> {
   return {
@@ -181,7 +151,31 @@ function hookEnv(f: Fixture): Record<string, string> {
     HOME: f.root,
     OPEN_SECOND_BRAIN_SESSION_CAPTURE_DEFER: "0",
     ...lingerGuardEnv(),
+    [PROCESS_MARK_ENV]: basename(f.root),
   };
+}
+
+/**
+ * Build the fixture's search index: a session start on a store-only vault
+ * with no index starts a detached rebuild, a process that outlives the
+ * traced hook and writes into the fixture. With a current index the
+ * session start has nothing to repair. The index's folder is named after
+ * the vault's path, so each copy builds its own.
+ */
+function buildSearchIndex(f: Fixture): void {
+  const result = Bun.spawnSync(
+    [process.execPath, CLI, "search", "reindex", "--vault", f.vault, "--config", f.configPath],
+    {
+      cwd: f.root,
+      env: { ...hookEnv(f), PATH: process.env["PATH"] ?? "", TMPDIR: tmpdir() },
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: CLI_SPAWN_BUDGET_MS - 5_000,
+    },
+  );
+  if (result.exitCode !== 0) {
+    throw new Error(`search reindex of the fixture failed: ${result.stderr.toString()}`);
+  }
 }
 
 function payloadFor(hook: HookPin, f: Fixture): string {
@@ -202,15 +196,18 @@ describe("the load pins of the hook entries", () => {
   for (const hook of HOOKS) {
     const label = hook.route === undefined ? hook.name : `${hook.name} (${hook.route})`;
     test(`${label} loads within its pinned figure`, () => {
-      const f = newFixture();
+      const f = newFixture(hook);
       const trace = traceHookEntry(
         hook.name,
         payloadFor(hook, f),
         hookEnv(f),
-        REPO_ROOT,
+        f.root,
         ROUTE_NOW_ISO,
       );
       expect(trace.exitCode).toBe(0);
+      // Nothing the run started outlives it: no process carrying the
+      // fixture's mark is alive (Linux lists them).
+      expect(markedProcesses(basename(f.root))).toEqual([]);
       const files = trace.files;
       console.log(`${label} loads ${files.length} src files`);
       if (hook.reaches !== undefined) expect(files).toContain(hook.reaches);
