@@ -68,7 +68,7 @@ import {
 import { storeEntryMeta } from "./preference-page-meta.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { preferencePageBody } from "./preference-body.ts";
-import { CODEC_VERSION, expand } from "./lifecycle/session-codec.ts";
+import { CODEC_VERSION, expand } from "../text/index.ts";
 import { textOfFields } from "./preference-store.ts";
 
 export { memoryFromStore, memorySource } from "../store/read/memory-ids.ts";

@@ -23,17 +23,29 @@ export {
   titleKeySlug,
   titleSlug,
 } from "./slug.ts";
-export { plainText, WIKI_LINK_FORMATS, isWikiLinkFormat } from "./plain-text.ts";
+export {
+  CODEC_ESC,
+  CODEC_ESC_LITERAL,
+  CODEC_VERSION,
+  WIKI_LINK_FORMATS,
+  compress,
+  expand,
+  isWikiLinkFormat,
+  plainText,
+} from "./plain-text.ts";
 export type { WikiLinkFormat } from "./plain-text.ts";
 export {
   CLAUDE_CODE_SESSION_ENV,
+  KNOWLEDGE_PACK_FIELD,
   SESSION_ENV,
   SESSION_FIELD,
+  parseKnowledgePackStamp,
   recordSessionOf,
   sessionKey,
   sessionStamp,
   writerSessionKey,
 } from "./session-stamp.ts";
+export type { KnowledgePackStamp } from "./session-stamp.ts";
 export {
   SESSION_SCOPE_MAX_LENGTH,
   SessionScopeError,

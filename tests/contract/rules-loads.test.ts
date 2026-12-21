@@ -26,7 +26,6 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "./gates/repair-key.ts",
     "./gates/view-names.ts",
     "./gates/view-paths.ts",
-    "./lifecycle/session-codec.ts",
     "./preference-provenance.ts",
     "./signal-archive.ts",
     "./trust/assess-rule-quality.ts",

@@ -145,7 +145,6 @@ import type { PageLifecycle } from "../paths/index.ts";
 import type { PageTier } from "../paths/index.ts";
 import { computeContentHash } from "../integrity/index.ts";
 import { EXPIRATION_DATE_FIELD, normalizeExpirationDate } from "./expiration.ts";
-import { KNOWLEDGE_PACK_FIELD, parseKnowledgePackStamp } from "./trust/pack-stamp-read.ts";
 import {
   computePayloadHash,
   IdempotencyPayloadMismatchError,
@@ -155,7 +154,13 @@ import {
 import { appendPrefAudit } from "./pref-audit.ts";
 import { PREF_AUDIT_OP } from "../brain/types.ts";
 import type { RuleClaimsPort } from "./claims-port.ts";
-import { asProvenanceLevel, topicKey, type ProvenanceLevel } from "../text/index.ts";
+import {
+  KNOWLEDGE_PACK_FIELD,
+  asProvenanceLevel,
+  parseKnowledgePackStamp,
+  topicKey,
+  type ProvenanceLevel,
+} from "../text/index.ts";
 
 /** The policy operations the preference writer reads from its caller. */
 export type PreferencePolicy = Pick<

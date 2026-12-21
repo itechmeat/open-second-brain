@@ -13,10 +13,12 @@ import { join } from "node:path";
 import {
   VAULT_POINTER_FILE,
   findVaultPointer,
+  readVaultPointer,
+} from "../../../src/core/paths/index.ts";
+import {
   linkedProjectsStatus,
   listLinkedProjects,
   projectsRegistryPath,
-  readVaultPointer,
   registerLinkedProject,
   removeVaultPointer,
   resolvePointerVault,

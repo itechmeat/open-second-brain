@@ -112,3 +112,27 @@ export function recordSessionOf(body: Readonly<Record<string, unknown>>): string
   const value = body[SESSION_FIELD];
   return typeof value === "string" && /^[0-9a-f]{32}$/.test(value) ? value : undefined;
 }
+
+/*
+ * The read half of the knowledge-pack provenance stamp, a frontmatter
+ * stamp one writer (the pack installer) writes and readers parse, as the
+ * session stamp above is. The writer's facts stay with the installer.
+ */
+
+/** Frontmatter key carrying the stamp on installed preferences and pages. */
+export const KNOWLEDGE_PACK_FIELD = "knowledge_pack";
+
+const STAMP_RE = /^([a-z0-9][a-z0-9._-]{0,63})@([0-9a-f]{12})$/;
+
+export interface KnowledgePackStamp {
+  readonly name: string;
+  /** First twelve hex chars of the pack's integrity digest. */
+  readonly digest: string;
+}
+
+/** Parse a frontmatter value into a stamp, or `null` when it is not one. */
+export function parseKnowledgePackStamp(value: unknown): KnowledgePackStamp | null {
+  if (typeof value !== "string") return null;
+  const m = STAMP_RE.exec(value.trim());
+  return m ? { name: m[1]!, digest: m[2]! } : null;
+}

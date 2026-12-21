@@ -38,7 +38,7 @@ import {
 } from "../brain/policy/permissions/document.ts";
 
 import { brainConfigPath } from "../brain/paths.ts";
-import { VAULT_MAP_REL, VAULT_MAP_SETTING } from "../brain/portability/vault-map-document.ts";
+import { VAULT_MAP_REL, VAULT_MAP_SETTING } from "../paths/index.ts";
 import { DEFAULT_BRAIN_CONFIG } from "../brain/policy/defaults.ts";
 import { brainConfigKey, brainKeyHome, brainSettingKey } from "../brain/policy/settings-keys.ts";
 import {
