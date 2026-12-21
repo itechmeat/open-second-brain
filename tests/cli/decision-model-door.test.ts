@@ -74,9 +74,15 @@ async function capture(name: string): Promise<LeafFixture> {
     writeFileSync(configPath, `vault: ${vault}\nagent_name: tester\n`, "utf8");
     const args = LEAVES[name]!(vault, configPath);
     const result = await runCli(args, { env: { OPEN_SECOND_BRAIN_CONFIG: configPath } });
-    // Fixtures are captured with POSIX path spelling; a Windows separator
-    // names the same temporary root.
-    const normal = (text: string): string => text.replaceAll(root, "<root>").replaceAll(sep, "/");
+    // Fixtures are captured with POSIX path spelling. Replace the raw and
+    // JSON-escaped temporary root first, then fold separators only inside a
+    // path that follows `<root>` so prose escapes are left untouched.
+    const escapedRoot = JSON.stringify(root).slice(1, -1);
+    const normal = (text: string): string =>
+      text
+        .replaceAll(escapedRoot, "<root>")
+        .replaceAll(root, "<root>")
+        .replace(/<root>[^\s"']*/g, (path) => path.replaceAll("\\\\", "/").replaceAll(sep, "/"));
     return {
       stdout: normal(result.stdout),
       stderr: normal(result.stderr),
