@@ -53,11 +53,6 @@ export interface DerivedPreferenceFields {
   readonly provenance: ProvenanceLevel;
 }
 
-/**
- * The memory reads and the preference write a derivation runs through.
- * Both belong to later modules (the memory pages and the rule lifecycle),
- * so the caller supplies them: `memoryPageExists` and `writePreference`.
- */
 /** The policy operations and the claims operations the preference write reads. */
 export type DerivedPreferencePolicy = RulePolicyPort & {
   readonly loadSchemaPack: typeof loadSchemaPack;
@@ -65,6 +60,11 @@ export type DerivedPreferencePolicy = RulePolicyPort & {
   readonly FrontmatterTierConflictError: typeof FrontmatterTierConflictError;
 };
 
+/**
+ * The memory reads and the preference write a derivation runs through.
+ * Both belong to later modules (the memory pages and the rule lifecycle),
+ * so the caller supplies them: `memoryPageExists` and `writePreference`.
+ */
 export interface DeriveFactHost {
   /** Whether the memory page at vault-relative `rel` exists (`memoryPageExists`). */
   readonly memoryPageExists: (vault: string, rel: string) => boolean;
