@@ -45,6 +45,8 @@ export interface Fault {
 }
 
 const ASSERTION_DIFF = "error: expect(received).toEqual(expected)";
+/** CI turns each failure into a workflow command that repeats it; only the test output counts. */
+const WORKFLOW_COMMAND_PREFIX = "::";
 
 /** The eight patches and the row each breaks. */
 export const FAULTS: ReadonlyArray<Fault> = [
@@ -182,9 +184,17 @@ function squeezed(text: string): string {
   return text.replace(/\s+/g, " ");
 }
 
+/** The test runner output without the workflow command lines a CI runner adds. */
+function withoutWorkflowCommands(output: string): string {
+  return output
+    .split("\n")
+    .filter((line) => !line.startsWith(WORKFLOW_COMMAND_PREFIX))
+    .join("\n");
+}
+
 /** Why the output is not the named wrong result of the fault, or null when it is. */
 export function wrongResultMismatch(output: string, fault: Fault): string | null {
-  const text = squeezed(output);
+  const text = squeezed(withoutWorkflowCommands(output));
   const { trace, expected, received } = fault.wrongResult;
   const wanted = [
     ASSERTION_DIFF,
@@ -195,7 +205,9 @@ export function wrongResultMismatch(output: string, fault: Fault): string | null
   ];
   const missing = wanted.filter((fragment) => !text.includes(fragment));
   if (missing.length > 0) return `missing ${missing.map((m) => JSON.stringify(m)).join(", ")}`;
-  if (text.split(ASSERTION_DIFF).length !== 2) return "more than one failed assertion";
+  const assertionDiffs = text.split(ASSERTION_DIFF).length - 1;
+  if (assertionDiffs > 1) return "more than one failed assertion";
+  if (assertionDiffs === 0) return "no failed assertion";
   return null;
 }
 
