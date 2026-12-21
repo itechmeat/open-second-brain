@@ -8,7 +8,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
@@ -65,23 +65,6 @@ const LEAVES: Readonly<Record<string, (vault: string, configPath: string) => str
   ],
 };
 
-function runLeaf(
-  name: string,
-  argsOf: (vault: string, configPath: string) => string[],
-): LeafFixture {
-  const root = mkdtempSync(join(tmpdir(), "o2b-dm-cli-leaf-"));
-  try {
-    const vault = join(root, "vault");
-    mkdirSync(join(vault, "Brain"), { recursive: true });
-    const configPath = join(root, "config.yaml");
-    writeFileSync(configPath, `vault: ${vault}\nagent_name: tester\n`, "utf8");
-    const args = argsOf(vault, configPath);
-    return { name, args, run: null } as never;
-  } finally {
-    // run synchronously in the caller before cleanup
-  }
-}
-
 async function capture(name: string): Promise<LeafFixture> {
   const root = mkdtempSync(join(tmpdir(), "o2b-dm-cli-leaf-"));
   try {
@@ -91,7 +74,9 @@ async function capture(name: string): Promise<LeafFixture> {
     writeFileSync(configPath, `vault: ${vault}\nagent_name: tester\n`, "utf8");
     const args = LEAVES[name]!(vault, configPath);
     const result = await runCli(args, { env: { OPEN_SECOND_BRAIN_CONFIG: configPath } });
-    const normal = (text: string): string => text.replaceAll(root, "<root>");
+    // Fixtures are captured with POSIX path spelling; a Windows separator
+    // names the same temporary root.
+    const normal = (text: string): string => text.replaceAll(root, "<root>").replaceAll(sep, "/");
     return {
       stdout: normal(result.stdout),
       stderr: normal(result.stderr),
