@@ -1022,6 +1022,50 @@ await helper(vault, rules);`),
     ]);
   });
 
+  test("a port member that names a wrapped group member is an edge, and one that resolves to nothing is refused", () => {
+    const portTree = (groupMember: string): ReturnType<typeof tree> =>
+      tree({
+        "src/mcp/handler.ts": handler(["saveByRulePort"]),
+        "src/core/brain/policy/open.ts": [
+          "export interface PolicyLedgerGroup {",
+          "  appendRowAt: (",
+          "    vault: string,",
+          `  ) => ${groupMember};`,
+          "}",
+          "export interface RulePolicyPort {",
+          '  readonly appendRow: PolicyLedgerGroup["appendRowAt"];',
+          "}",
+          'export const loadLedger = () => import("./ledger.ts");',
+          "",
+        ].join("\n"),
+        "src/core/brain/policy/ledger.ts": [
+          'import { writeLaneText } from "../../../store/lane-pages.ts";',
+          "export function appendRow(vault: string): void {",
+          '  writeLaneText(vault, "ledger.md", "row");',
+          "}",
+          "",
+        ].join("\n"),
+        "src/core/save.ts": [
+          'export const policyHandle = () => import("./brain/policy/open.ts");',
+          "export function saveByRulePort(",
+          "  vault: string,",
+          "  policy: { appendRow(v: string): void },",
+          "): void {",
+          "  policy.appendRow(vault);",
+          "}",
+          "",
+        ].join("\n"),
+      });
+    const wrapped = scanCensus(portTree('ReturnType<typeof import("./ledger.ts").appendRow>'));
+    expect(
+      wrapped.find((s) => s.key === "src/core/brain/policy/ledger.ts::appendRow::writeLaneText")
+        ?.handlers,
+    ).toEqual(["handle"]);
+    expect(() => scanCensus(portTree("void"))).toThrow(
+      "the policy port member appendRow names no function the census can follow",
+    );
+  });
+
   test("a function passed as a value is followed, and a primitive passed as a value is a call", () => {
     const fixture = tree({
       "src/mcp/handler.ts": handler(["run", "sweep"]),

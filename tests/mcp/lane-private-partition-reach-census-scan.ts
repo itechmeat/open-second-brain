@@ -500,8 +500,11 @@ interface PolicyMember {
  * members of the operation groups of the policy handle that name their
  * function by type (`<member>: typeof import("./<file>").<name>;`), and the
  * members of `RulePolicyPort` that name a group member
- * (`readonly <member>: <Group>["<groupMember>"];`). Empty when the tree
- * holds no policy handle.
+ * (`readonly <member>: <Group>["<groupMember>"];`). A group member that
+ * wraps its function names it by its return type
+ * (`<member>: (...) => ReturnType<typeof import("./<file>").<name>>;`). A
+ * port member that resolves to no function is refused, so no declaration
+ * form drops an edge unseen. Empty when the tree holds no policy handle.
  */
 function policyPortOf(src: string): ReadonlyMap<string, PolicyMember> {
   const dir = join(src, "core", "brain", "policy");
@@ -517,11 +520,19 @@ function policyPortOf(src: string): ReadonlyMap<string, PolicyMember> {
   for (const m of declarations.matchAll(typed)) {
     out.set(m[1]!, { file: resolve(dir, m[2]!), name: m[3]! });
   }
+  const wrapped =
+    /^\s+(?:readonly\s+)?([A-Za-z0-9_$]+)\s*:\s*\([^()]*\)\s*=>\s*ReturnType<\s*typeof\s+import\(\s*"(\.{1,2}\/[^"]+)"\s*\)\.([A-Za-z0-9_$]+)\s*>\s*;/gm;
+  for (const m of declarations.matchAll(wrapped)) {
+    out.set(m[1]!, { file: resolve(dir, m[2]!), name: m[3]! });
+  }
   const aliased =
     /^\s+readonly\s+([A-Za-z0-9_$]+)\s*:\s*Policy[A-Za-z]*Group\["([A-Za-z0-9_$]+)"\]\s*;/gm;
   for (const m of declarations.matchAll(aliased)) {
     const target = out.get(m[2]!);
-    if (target !== undefined && !out.has(m[1]!)) out.set(m[1]!, target);
+    if (target === undefined) {
+      throw new Error(`the policy port member ${m[1]} names no function the census can follow`);
+    }
+    if (!out.has(m[1]!)) out.set(m[1]!, target);
   }
   return out;
 }
