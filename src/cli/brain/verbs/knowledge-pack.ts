@@ -67,7 +67,7 @@ export async function cmdBrainKnowledgePack(argv: string[]): Promise<number> {
       case "preview":
         return previewPack(rest);
       case "install":
-        return installPack(rest);
+        return await installPack(rest);
       case "uninstall":
         return uninstallPack(rest);
       case "list":

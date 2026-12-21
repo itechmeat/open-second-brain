@@ -148,6 +148,8 @@ describe("o2b brain knowledge-pack", () => {
     const install = await o2b(["brain", "knowledge-pack", "install", packDir, "--vault", dest]);
     expect(install.returncode).toBe(1);
     expect(install.stderr).toContain("integrity check failed");
+    // The verb's own refusal line, not an error escaping its handler.
+    expect(install.stderr).toContain("knowledge-pack install: ");
     expect(existsSync(join(dest, "OKF Review"))).toBe(false);
   });
 });
