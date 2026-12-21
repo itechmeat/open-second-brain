@@ -147,7 +147,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/session-paths-clear.ts | portable | * | core/store-engine | file-gone | Device-local transcript path index names and the clear of its file when the private partition leaves |
 | src/core/store/setting-grammar.ts | domain | normalizeSchemaToken, splitCompoundSchemaKey | core/claims | symbols-gone | Schema key grammar |
 | src/core/store/setting-grammar.ts | domain | PULSE_LINE_BREAK_CHARS, PULSE_NAMES_MAX, PULSE_NAME_MARKS_MAX, PULSE_NAME_MAX, PULSE_NAME_SEPARATOR, PulseNameEntry, isPulseGroupKey, pulseNameEntryProblem, pulseNameProblem, pulseNamesValueProblem, pulseTrimName, splitPulseNameEntry | core/pulse | symbols-gone | Pulse project name grammar |
-| src/core/store/setting-grammar.ts | domain | SCOPED_RULE_KEY_MAX_CHARS, scopedRuleKey | core/store-engine | symbols-gone | Scoped rule key grammar; storage folds the file itself for its digests and entity reads |
+| src/core/store/setting-grammar.ts | domain | SCOPED_RULE_KEY_MAX_CHARS, scopedRuleKey | core/store-engine | symbols-gone | Scoped rule key grammar, taken from the core/text kernel and forwarded for the setting validators |
 | src/core/store/shard-list.ts | compatibility | * | core/store-engine | file-gone | Legacy shard listing over the path reads |
 | src/core/store/shard-quarantine-write.ts | compatibility | * | core/store-engine | file-gone | Legacy quarantine ledger writes |
 | src/core/store/shard-quarantine.ts | compatibility | * | core/store-engine | file-gone | Legacy quarantine ledger reads; caches loaded ledgers |
