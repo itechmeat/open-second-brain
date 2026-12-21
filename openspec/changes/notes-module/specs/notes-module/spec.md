@@ -469,14 +469,56 @@ Every entry of the module that reads a rules or claims operation from its caller
 - **WHEN** `applyDedupCandidates` or `retireDocumentCopies` is called without the page writers
 - **THEN** the call throws, and no failure is collected for a page
 
+### Requirement: An entry asks for what a writer behind its catch reads
+
+Where a writer runs behind a catch that collects, counts or drops its failure, the entry SHALL ask for the members that writer reads as well, before its first early return. A failure such a catch absorbed before SHALL be absorbed as before.
+
+#### Scenario: A member only the writer reads
+
+- **WHEN** `scanInline`, `routeCaptureMarker`, `routeExtractedFacts`, `commitExtractedSignals`, `captureSessionLifecycleEvent`, `importSession`, `retireDocumentCopies` or `applyHygienePlan` is called with a value that lacks `appendDecisionLedger`
+- **THEN** the call throws a `TypeError` naming that member, no error list or refusal count receives it, and nothing is written
+
+#### Scenario: The owner gate with no owner named
+
+- **WHEN** `noteOwnerGateVerdict` is called for a note without an `owner` and with a value that lacks `refuseCrossOwnerWrite`
+- **THEN** it throws a `TypeError` naming that member
+
+### Requirement: Owner protection stays branded
+
+`requireOwnerProtection` SHALL take and return the branded type `OwnerProtection`, and SHALL refuse a missing value and a function without the warning channel of the host restriction.
+
+#### Scenario: A plain function
+
+- **WHEN** a caller passes `() => true` as the owner protection
+- **THEN** the call does not type-check, and at run time it throws `owner protection is required`
+
 ### Requirement: The pending lanes read signals only for the signals lane
 
-`listPendingLane` SHALL take the signal readers from its caller, `listPendingPages` SHALL list the notes or the ingest lane without them, and `applyPendingLane` and `rejectPendingLane` SHALL take the ledger append and the signal state writer. The file SHALL forward no name of `core/rules`.
+`listPendingLane` SHALL take the signal readers from its caller, `listPendingPages` SHALL list the notes or the ingest lane without them, and `applyPendingLane` and `rejectPendingLane` SHALL take the ledger append, and the signal state writer for a `sig-` id. A preview SHALL need neither. The file SHALL forward no name of `core/rules`.
 
 #### Scenario: A lane of pages
 
 - **WHEN** `brain pending list --lane notes` runs
-- **THEN** it answers as before and loads neither the rules door nor a signal reader
+- **THEN** it answers as before, loads neither the rules door nor a signal reader, and loads at most 403 files
+
+#### Scenario: A page resolved and previewed
+
+- **WHEN** `brain pending apply` or `reject` runs for a `note-` id, with and without `--dry-run`
+- **THEN** it loads no rules door, and the preview does not load the decision ledger
+
+### Requirement: The declarations and the catalogue follow the edges
+
+The `module.json` files of `core/claims` and `core/rules` SHALL name no exception for `src/core/brain/pending.ts`. In both catalogue forms the rows `core/repairs` and `core/serving` SHALL allow `core/text`, and the row `core/serving` SHALL NOT allow `core/install`.
+
+#### Scenario: The declarations
+
+- **WHEN** `bun run boundaries:check` runs
+- **THEN** it reports no edge from `core/claims` or `core/rules` to `src/core/brain/pending.ts` and no stale exception for it
+
+#### Scenario: The catalogue
+
+- **WHEN** `bun run boundaries:catalogue` compares the rows with the tree
+- **THEN** it passes for both forms, with the three changed entries
 
 ### Requirement: The write approval lane is read from the policy value
 
@@ -494,12 +536,17 @@ Every entry of the module that reads a rules or claims operation from its caller
 
 ### Requirement: Demand points of rules operations grow no other route
 
-No hook and no route of another module SHALL load more files than before its operations moved to the demand point. `brain pending apply` SHALL load at most 4 files more, and `brain scan-inline`, `brain apply-markers`, `brain pending list` and `brain page-dedup --apply` SHALL be pinned at their measured figures.
+No hook and no route of another module SHALL load more files than before its operations moved to the demand point. `brain pending apply` SHALL load at most 4 files more for a `sig-` id and no file more for a page, and `brain scan-inline`, `brain apply-markers`, `brain pending list` and `brain page-dedup --apply` SHALL be pinned at their measured figures.
 
 #### Scenario: The pins
 
 - **WHEN** `tests/cli/notes-routes.test.ts` traces those commands in fresh processes
 - **THEN** they load at most 433, 538, 486, 428 and 404 files, against 431, 538, 514, 431 and 404 before
+
+#### Scenario: An operation that reads none of the values
+
+- **WHEN** `tests/mcp/notes-caller-routes.test.ts` traces `brain_trigger` with `list`, `history` and `dismiss`, and `brain_hygiene` with `archive_get`, `scan` and `refresh`
+- **THEN** none loads the rules handle, and none loads more files than before
 
 ### Requirement: The reach census follows the notes ports
 

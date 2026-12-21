@@ -270,10 +270,6 @@ async function toolBrainHygiene(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const policy = {
-    ...(await openRulePolicy()),
-    ...(await (await import("../rule-claims-operations.ts")).retargetOperations()),
-  };
   const mode = args["mode"] ?? "scan";
   if (mode !== "scan" && mode !== "apply" && mode !== "refresh" && mode !== "archive_get") {
     throw new MCPError(INVALID_PARAMS, "'mode' must be one of: scan, apply, refresh, archive_get");
@@ -319,6 +315,7 @@ async function toolBrainHygiene(
   const dryRun = coerceBool(args, "dry_run") === true;
 
   if (mode === "refresh") {
+    const policy = await openRulePolicy();
     // A derived page the caller cannot read at its reach is treated as
     // absent: it is neither planned, named nor re-derived or archived, so
     // the plan and the result read as in a vault without it.
@@ -481,6 +478,11 @@ async function toolBrainHygiene(
     willMutate: !dryRun,
     matchList: plan.selected.map((finding) => finding.id),
   });
+  // Only an apply writes pages and retargets links, so only it loads those operations.
+  const policy = {
+    ...(await openRulePolicy()),
+    ...(await (await import("../rule-claims-operations.ts")).retargetOperations()),
+  };
   // Each action is judged on its own members below local reach
   // (`members-at-reach.ts`): a refused action is one entry of `errors`.
   const result = await applyHygienePlan(ctx.vault, plan, {

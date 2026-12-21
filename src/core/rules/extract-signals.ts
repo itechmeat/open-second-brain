@@ -95,7 +95,14 @@ import {
   readMiningSurvey,
 } from "./session-mining-surveys.ts";
 import { writeSignal } from "./signal.ts";
+import { WRITE_DISPOSITION_POLICY_MEMBERS } from "./write-disposition.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE, type BrainSignalSign } from "../brain/types.ts";
+
+/** The policy members a commit reads itself, in the capture boundary and in the signal writer. */
+const COMMIT_POLICY_MEMBERS = Object.freeze([
+  "loadBrainConfigDetailedAt",
+  ...WRITE_DISPOSITION_POLICY_MEMBERS,
+] as const satisfies ReadonlyArray<keyof RulePolicyPort>);
 
 /** Vault-relative directory an accepted auto-extracted signal lands in. */
 export const AUTO_EXTRACT_TARGET_DIR_REL = "Brain/inbox";
@@ -743,7 +750,7 @@ export function commitExtractedSignals(
   opts: CommitExtractedSignalsOptions,
   configPath: string,
 ): CommitExtractedSignalsResult {
-  requirePolicyOperations(opts?.policy, ["resolveWriteApprovalLane"], "commitExtractedSignals");
+  requirePolicyOperations(opts?.policy, COMMIT_POLICY_MEMBERS, "commitExtractedSignals");
   const trimmed = sessionId.trim();
   if (trimmed.length === 0) {
     throw new ExtractSignalsError("extract-signals needs a session reference");

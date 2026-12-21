@@ -22,33 +22,6 @@
  * warn-and-continue behaviour are the ones the files had before.
  */
 
-/** Restrict `path` to the current user: the Windows ACL, a no-op elsewhere. */
-export type OwnerRestriction = (
-  path: string,
-  kind: "file" | "directory",
-  platform?: NodeJS.Platform,
-  force?: boolean,
-) => boolean;
-
-/** Report a warning the operation continues past; the host writes it to standard error. */
-export type OwnerWarning = (text: string) => void;
-
-/** Brand that only the host restriction carries; never declared at run time. */
-declare const ownerOnlyRestriction: unique symbol;
-
-/**
- * The restriction as the custody files take it, with its warning
- * channel. The brand has no value and no exported name, so a plain
- * function does not type-check here:
- * the one value of this type is `restrictToOwner`, branded where it is
- * defined in `core/runtime/owner-acl.ts`, and every other supply forwards
- * a value it received. `tests/core/architecture/owner-protection-census.test.ts`
- * holds the one branding cast to that file.
- */
-export type OwnerProtection = OwnerRestriction & {
-  readonly warn: OwnerWarning;
-  readonly [ownerOnlyRestriction]: true;
-};
-
-/** The one check of a supplied protection, defined in the paths kernel. */
+/** The type of the restriction, its brand and its one check, defined in the paths kernel. */
+export type { OwnerProtection, OwnerRestriction, OwnerWarning } from "../../paths/index.ts";
 export { requireOwnerProtection } from "../../paths/index.ts";

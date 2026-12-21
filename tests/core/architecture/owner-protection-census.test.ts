@@ -28,7 +28,7 @@ const ROOTS = ["src", "hooks", "scripts", "plugins/opencode"] as const;
 const HOST_RESTRICTION = "src/core/runtime/owner-acl.ts";
 
 /** Where the type and its brand are declared. */
-const DECLARATION = "src/core/brain/secrets/owner-protection.ts";
+const DECLARATION = "src/core/paths/platform-dirs.ts";
 
 function sourceFiles(root: string): string[] {
   const out: string[] = [];

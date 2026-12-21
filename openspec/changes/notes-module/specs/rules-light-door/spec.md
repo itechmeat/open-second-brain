@@ -48,11 +48,11 @@ The handle `openRules()` returns SHALL have the method `groups` and one method p
 ### Requirement: Every rule operation is a member of one group
 
 Each group method SHALL load exactly the files pinned for its group and return their members, each member
-the identical binding its file declares. Each value the rule lifecycle door exported, except the ten that
-left the module, and `storeSignal` of `signal-state.ts`, SHALL be a member of exactly one group: 312 members
-in all. The ten are the page axes `PAGE_LIFECYCLE`, `isMergeResolved`, `mergePointerLookup` and
+the identical binding its file declares. Each value the rule lifecycle door exported, except the twelve that
+left the module, and `storeSignal` of `signal-state.ts`, SHALL be a member of exactly one group: 310 members
+in all. The twelve are the page axes `PAGE_LIFECYCLE`, `isMergeResolved`, `mergePointerLookup` and
 `readMergedInto` and the block markers `DEFAULT_BEGIN_MARKER`, `DEFAULT_END_MARKER`, `RULES_BLOCK_ID` and
-`RULES_BLOCK_MARKERS`, which the `core/paths` door exports, and `mirrorNote` and `mirrorReportFields`, which
+`RULES_BLOCK_MARKERS`, with `WriteRefusedError` and `OWNER_SCOPE_WRITES_KEY`, which the `core/paths` door exports, and `mirrorNote` and `mirrorReportFields`, which
 `src/core/brain/log.ts` exports; no group SHALL hold any of them. `groups` SHALL return the members of the
 named groups in one object.
 
@@ -75,6 +75,11 @@ named groups in one object.
 
 - **WHEN** the groups `facts` and `mirror` resolve
 - **THEN** `facts` holds 41 members of 14 files and `mirror` holds `mirrorSignal` and `resolveSharedNamespace` only
+
+#### Scenario: The write refusal and the owner gate key
+
+- **WHEN** the group `gates` resolves
+- **THEN** it holds 8 members, and neither `WriteRefusedError` nor `OWNER_SCOPE_WRITES_KEY` is among them
 
 ### Requirement: Owned routes stay within their pins
 

@@ -44,6 +44,7 @@ import type {
   NoteAttributePolicy,
   NoteRootsPolicy,
   NoteTargetPolicy,
+  PendingPageResolutionPolicy,
   PendingResolutionPolicy,
   PendingSignalReads,
   RetiredReadPolicy,
@@ -391,9 +392,15 @@ export async function pendingSignalReads(): Promise<PendingSignalReads> {
   return { parseSignal: rules.parseSignal, parseStoreSignal: rules.parseStoreSignal };
 }
 
-/** The ledger append and the signal state writer an applied or rejected queue entry reads. */
-export async function pendingResolutionOperations(): Promise<PendingResolutionPolicy> {
+/** The ledger append an applied or rejected page of the queue reads. */
+export async function pendingPageOperations(): Promise<PendingPageResolutionPolicy> {
   const { appendDecisionLedgerAt: appendDecisionLedger } = await policyGroups("ledger");
+  return { appendDecisionLedger };
+}
+
+/** The ledger append and the signal state writer an applied or rejected signal reads. */
+export async function pendingResolutionOperations(): Promise<PendingResolutionPolicy> {
+  const { appendDecisionLedger } = await pendingPageOperations();
   const rules = await (await import("../../core/rules/index.ts")).openRules().groups("signals");
   return { appendDecisionLedger, routeSignalState: rules.routeSignalState };
 }

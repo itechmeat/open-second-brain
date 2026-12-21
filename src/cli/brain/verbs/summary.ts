@@ -38,7 +38,6 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
     "top-actions": { type: "string" },
   });
   const { vault } = brainVerbContext(flags);
-  const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
 
   let topActionsN: number | undefined;
   const topRaw = flags["top-actions"] as string | undefined;
@@ -50,6 +49,7 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
     topActionsN = n;
   }
 
+  const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
   let dreamSummary;
   let dreamError: string | undefined;
   if (!flags["skip-dream"]) {

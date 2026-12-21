@@ -44,7 +44,11 @@ const HEAD_PINS = {
   scanInline: 485,
   applyMarkers: 430,
   pendingList: 426,
-  pendingApply: 431,
+  pendingListNotes: 401,
+  pendingApply: 406,
+  pendingPreview: 401,
+  pendingReject: 406,
+  pendingSignal: 431,
   dedupApply: 403,
 } as const;
 
@@ -61,9 +65,17 @@ const BASE_FIGURES = {
   scanInline: 538,
   applyMarkers: 514,
   pendingList: 431,
+  pendingListNotes: 431,
   pendingApply: 431,
+  pendingPreview: 431,
+  pendingReject: 431,
+  pendingSignal: 431,
   dedupApply: 404,
 } as const;
+
+const RULES_DOOR = "src/core/rules/open.ts";
+const SIGNAL_READER = "src/core/rules/signal.ts";
+const DECISION_LEDGER = "src/core/brain/policy/permissions/ledger.ts";
 
 /** The most a route may load beyond its base figure: the policy door's eager closure. */
 const OPENER_FLOOR = 4;
@@ -87,6 +99,15 @@ afterAll(() => {
   setSystemTime();
   if (template !== undefined) rmSync(template.root, { recursive: true, force: true });
 });
+
+/** Stage one page in the notes lane of the queue and return its pending id. */
+function stagedPage(f: Fixture): string {
+  const id = "note-2026-11-01-Route%20pin";
+  const lane = join(f.vault, "Brain", "pending", "notes");
+  mkdirSync(lane, { recursive: true });
+  writeFileSync(join(lane, `${id}.md`), "# Route pin\n", "utf8");
+  return id;
+}
 
 function newFixture(): Fixture {
   const f = copyFixture(template);
@@ -213,23 +234,43 @@ describe("the routes that load the operations of the notes files at their demand
     expectWithinPin("pendingList", trace.files.length);
   });
 
-  test("brain pending apply loads within its pinned figure", () => {
+  test("brain pending list of a lane of pages opens neither the rules handle nor a signal reader", () => {
     const f = newFixture();
-    const lane = join(f.vault, "Brain", "pending", "notes");
-    mkdirSync(lane, { recursive: true });
-    writeFileSync(join(lane, "note-2026-11-01-Route%20pin.md"), "# Route pin\n", "utf8");
-    const trace = run(f, [
-      "brain",
-      "pending",
-      "apply",
-      "note-2026-11-01-Route%20pin",
-      "--dry-run",
-      "--json",
-    ]);
+    const trace = run(f, ["brain", "pending", "list", "--lane", "notes", "--json"]);
     expect(trace.exitCode).toBe(0);
-    expect(JSON.parse(trace.stdout)).toMatchObject({ status: "would-apply" });
-    console.log(`brain pending apply: ${trace.files.length} files`);
-    expectWithinPin("pendingApply", trace.files.length);
+    console.log(`brain pending list --lane notes: ${trace.files.length} files`);
+    expect(trace.files).not.toContain(RULES_DOOR);
+    expect(trace.files).not.toContain(SIGNAL_READER);
+    expectWithinPin("pendingListNotes", trace.files.length);
+  });
+
+  test("brain pending resolves a page without the rules handle, and a preview without the ledger", () => {
+    for (const [name, verb, status, extra] of [
+      ["pendingPreview", "apply", "would-apply", ["--dry-run"]],
+      ["pendingApply", "apply", "applied", []],
+      ["pendingReject", "reject", "rejected", ["--reason", "no"]],
+    ] as const) {
+      const f = newFixture();
+      const id = stagedPage(f);
+      const trace = run(f, ["brain", "pending", verb, id, ...extra, "--json"]);
+      expect(trace.exitCode).toBe(0);
+      expect(JSON.parse(trace.stdout)).toMatchObject({ status });
+      console.log(`brain pending ${verb} ${extra.join(" ")}: ${trace.files.length} files`);
+      expect(trace.files).not.toContain(RULES_DOOR);
+      expect(trace.files.includes(DECISION_LEDGER)).toBe(name !== "pendingPreview");
+      expectWithinPin(name, trace.files.length);
+      expect(trace.files.length).toBeLessThanOrEqual(BASE_FIGURES[name]);
+    }
+  });
+
+  test("brain pending apply of a signal opens the group that writes its state", () => {
+    const f = newFixture();
+    const trace = run(f, ["brain", "pending", "apply", "sig-2026-11-01-absent", "--json"]);
+    // The queue holds no such signal: refused after its operations are loaded.
+    expect(trace.exitCode).toBe(2);
+    console.log(`brain pending apply sig-: ${trace.files.length} files`);
+    expect(trace.files).toContain(RULES_DOOR);
+    expectWithinPin("pendingSignal", trace.files.length);
   });
 
   test("brain page-dedup --apply loads no more than before", () => {

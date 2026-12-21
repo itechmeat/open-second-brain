@@ -180,16 +180,13 @@ export interface RulesGatesGroup
   extends
     Pick<
       typeof import("./write-disposition.ts"),
-      "WriteRefusedError" | "decideWriteDisposition" | "refuseDocumentDeny" | "substrateSubject"
+      "decideWriteDisposition" | "refuseDocumentDeny" | "substrateSubject"
     >,
     Pick<
       typeof import("./gates/view-guard.ts"),
       "inVault" | "isInViewFolder" | "viewFolderRefusalFor" | "viewFolderRefusalWith"
     >,
-    Pick<
-      typeof import("./trust/owner-write-gate.ts"),
-      "OWNER_SCOPE_WRITES_KEY" | "refuseCrossOwnerWrite"
-    > {}
+    Pick<typeof import("./trust/owner-write-gate.ts"), "refuseCrossOwnerWrite"> {}
 
 /** The checks operation group. */
 export interface RulesChecksGroup
@@ -727,7 +724,6 @@ export function openRules(): RulesHandle {
         import("./trust/owner-write-gate.ts"),
       ]);
       return {
-        WriteRefusedError: writeDisposition.WriteRefusedError,
         decideWriteDisposition: writeDisposition.decideWriteDisposition,
         refuseDocumentDeny: writeDisposition.refuseDocumentDeny,
         substrateSubject: writeDisposition.substrateSubject,
@@ -735,7 +731,6 @@ export function openRules(): RulesHandle {
         isInViewFolder: gatesViewGuard.isInViewFolder,
         viewFolderRefusalFor: gatesViewGuard.viewFolderRefusalFor,
         viewFolderRefusalWith: gatesViewGuard.viewFolderRefusalWith,
-        OWNER_SCOPE_WRITES_KEY: trustOwnerWriteGate.OWNER_SCOPE_WRITES_KEY,
         refuseCrossOwnerWrite: trustOwnerWriteGate.refuseCrossOwnerWrite,
       };
     },

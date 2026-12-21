@@ -97,7 +97,13 @@ export {
   windowsLocalAppData,
   windowsRoamingAppData,
 } from "./platform-dirs.ts";
-export type { BaseKind, PlatformDirsEnv } from "./platform-dirs.ts";
+export type {
+  BaseKind,
+  OwnerProtection,
+  OwnerRestriction,
+  OwnerWarning,
+  PlatformDirsEnv,
+} from "./platform-dirs.ts";
 export {
   ConfigReadError,
   discoverConfigAt,

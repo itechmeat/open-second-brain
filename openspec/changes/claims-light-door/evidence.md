@@ -12,7 +12,8 @@ Measured with Bun 1.5.0 on the head of this change against its base, the tree th
 | --- | --- | --- |
 | CLI `bridges accept`, `bridges list`, `moc-audit`, `inbox-drain` | 689, 638, 452, 611 | 640, 637, 451, 573 |
 | CLI `session submit`, `session approve`, `panel submit` | 427, 427, 427 | 427, 423, 423 |
-| CLI `scan-inline`, `apply-markers`, `pending list`, `pending apply` | 538, 486, 428, 433 | 485, 430, 426, 431 |
+| CLI `scan-inline`, `apply-markers`, `pending list`, `pending apply` of a `sig-` id | 538, 486, 428, 433 | 485, 430, 426, 431 |
+| CLI `pending list --lane notes`, `pending apply` and `reject` of a page, `pending apply --dry-run` | 403, 408, 408, 403 | 401, 406, 406, 401 |
 | CLI `note-lifecycle move`, `page-dedup --apply`, `note` | 699, 404, 460 | 698, 403, 459 |
 | CLI `claims`, `entity set`, `entity list`, `entity lexicon rebuild` | 421, 476, 476, 476 | 343, 420, 421, 407 |
 | CLI `schema report`, `label --show`, `attr --show`, `dead-end list` | 699, 426, 414, 474 | 661, 371, 329, 401 |
@@ -23,8 +24,10 @@ Measured with Bun 1.5.0 on the head of this change against its base, the tree th
 | MCP `brain_bridges` accept, list; `brain_moc_audit` | 1683, 1660; 1660 | 1663, 1660; 1660 |
 | MCP `brain_claims`, `brain_entity`, `brain_dead_ends`, `brain_tension` | 1683 each | 1663 each |
 | MCP `brain_truth`, `brain_design_note`, `brain_labels`, `schema_inspect` | 1684, 1684, 1683, 1683 | 1673, 1669, 1664, 1665 |
+| MCP `brain_trigger` scan, `brain_hygiene` refresh, `brain_hygiene` apply | 1686, 1684, 1686 | 1670, 1668, 1670 |
+| MCP `brain_scaffold_stub` write, `brain_ingest_source` | 1687, 1684 | 1671, 1668 |
 | MCP `brain_expire`, `brain_extract_signals` | 1686, 1705 | 1670, 1689 |
-| MCP `brain_note` and the other pinned rules tools | 1660 to 1668 | equal |
+| MCP `brain_note` and the other pinned rules and notes tools | 1660 to 1680 | equal |
 | Hooks `active-inject`, `subagent-inject` at a sub-agent start | 980, 719 | 948, 683 |
 | The other 22 hook rows | 74 to 681 | equal or up to 2 below |
 

@@ -46,7 +46,11 @@ import type { FrontmatterMap } from "../../../types.ts";
 import type { PermissionSubject } from "../../policy/index.ts";
 import type { BrainDirs } from "../../paths.ts";
 import { BRAIN_INBOX_REL, BRAIN_SOURCES_REL, brainDirs } from "../../paths.ts";
-import type { PendingResolutionPolicy, PendingSignalReads } from "../note-walk.ts";
+import type {
+  PendingPageResolutionPolicy,
+  PendingResolutionPolicy,
+  PendingSignalReads,
+} from "../note-walk.ts";
 import { readStoreEntities } from "../../../store/read/store-entities.ts";
 import { isStoreOnly } from "../../../store/store-only.ts";
 import type { BrainSignal, DestructiveSnapshotGate } from "../../types.ts";
@@ -155,7 +159,7 @@ export const PENDING_LANE_ID_RE = /^(sig|note|ing)-\d{4}-\d{2}-\d{2}-[A-Za-z0-9]
 const PENDING_LANE_ID_SOURCE = "sig-|note-|ing-<YYYY-MM-DD>-<name>";
 
 /** The lane a pending id belongs to, from its prefix. */
-function laneOfId(id: string): ReviewLane {
+export function laneOfId(id: string): ReviewLane {
   if (id.startsWith("sig-")) return REVIEW_LANE.signals;
   if (id.startsWith("note-")) return REVIEW_LANE.notes;
   return REVIEW_LANE.ingest;
@@ -605,17 +609,56 @@ function stagedInStore(id: string): boolean {
   return readStoreEntities()?.signals.get(id)?.state === "staged";
 }
 
-/** The operations an applied or rejected entry reads from its policy value. */
-const PENDING_RESOLUTION_POLICY_MEMBERS = Object.freeze([
+/** The operations a resolved page of the queue reads from its policy value. */
+const PENDING_PAGE_POLICY_MEMBERS = Object.freeze([
   "appendDecisionLedger",
+] as const satisfies ReadonlyArray<keyof PendingPageResolutionPolicy>);
+
+/** The operations a resolved signal of the queue reads from its policy value. */
+const PENDING_RESOLUTION_POLICY_MEMBERS = Object.freeze([
+  ...PENDING_PAGE_POLICY_MEMBERS,
   "routeSignalState",
 ] as const satisfies ReadonlyArray<keyof PendingResolutionPolicy>);
 
-export interface PendingLaneApplyOptions {
-  /** The decision ledger append and the signal state writers, from the caller. */
-  readonly policy: PendingResolutionPolicy;
-  /** True previews the move and writes nothing; false performs it. */
-  readonly dryRun?: boolean;
+/**
+ * The writes of a resolution, from the caller: the decision ledger append,
+ * and for a `sig-` id the signal state writer. A preview writes nothing and
+ * reads neither, so only a dry run may leave them out.
+ */
+type PendingResolutionWrites =
+  | { readonly dryRun: true; readonly policy?: PendingPageResolutionPolicy }
+  | {
+      /** True previews the move and writes nothing; false performs it. */
+      readonly dryRun?: boolean;
+      readonly policy: PendingPageResolutionPolicy | PendingResolutionPolicy;
+    };
+
+/** Refuse, before any read or write, a real resolution without an operation its lane writes through. */
+function requireResolutionWrites(
+  opts: PendingResolutionWrites | undefined,
+  lane: ReviewLane,
+  consumer: string,
+): void {
+  if (opts?.dryRun === true) return;
+  requirePolicyOperations(
+    opts?.policy,
+    lane === REVIEW_LANE.signals ? PENDING_RESOLUTION_POLICY_MEMBERS : PENDING_PAGE_POLICY_MEMBERS,
+    consumer,
+  );
+}
+
+/** The writes of a signal's resolution, which {@link requireResolutionWrites} asked for. */
+function signalWrites(
+  policy: PendingPageResolutionPolicy | PendingResolutionPolicy,
+): PendingResolutionPolicy {
+  if ("routeSignalState" in policy) return policy;
+  throw new TypeError("a resolved signal requires the policy operation routeSignalState");
+}
+
+export type PendingLaneApplyOptions = PendingResolutionWrites & PendingResolver;
+
+/** Who resolves the entry. */
+interface PendingResolver {
   /**
    * The identity resolving the door, for the resolution row the apply
    * appends. Absent means the operator surface answered and the row
@@ -634,18 +677,11 @@ export interface PendingLaneApplyResult {
   readonly dryRun: boolean;
 }
 
-export interface PendingLaneRejectOptions {
-  /** The decision ledger append and the signal state writers, from the caller. */
-  readonly policy: PendingResolutionPolicy;
-  /** True previews the retire render and writes nothing. */
-  readonly dryRun?: boolean;
-  /** Injected clock for a deterministic `retired_at`. Defaults to now. */
-  readonly now?: Date;
-  /** The identity resolving the door, for the resolution row. See {@link PendingLaneApplyOptions.actor}. */
-  readonly actor?: string;
-  /** The credential path `actor` arrived by. Absent means the operator. */
-  readonly via?: PermissionSubject["via"];
-}
+export type PendingLaneRejectOptions = PendingResolutionWrites &
+  PendingResolver & {
+    /** Injected clock for a deterministic `retired_at`. Defaults to now. */
+    readonly now?: Date;
+  };
 
 /**
  * The staged page's frontmatter and body: none for a store-only signal
@@ -747,7 +783,7 @@ export function applyPendingLane(
   snapshotGate: DestructiveSnapshotGate,
   opts: PendingLaneApplyOptions,
 ): PendingLaneApplyResult {
-  requirePolicyOperations(opts?.policy, PENDING_RESOLUTION_POLICY_MEMBERS, "applyPendingLane");
+  requireResolutionWrites(opts, laneOfId(id), "applyPendingLane");
   const dryRun = opts.dryRun === true;
   if (laneOfId(id) === REVIEW_LANE.signals) return applyPendingSignal(vault, id, opts);
   const src = pendingLaneFilePath(vault, id, !dryRun);
@@ -809,7 +845,7 @@ function applyPendingSignal(
     if (existsSync(dest)) throw new PendingApplyConflictError(id, dest);
   }
   if (dryRun) return { id, path: dest, dryRun: true };
-  opts.policy.routeSignalState({
+  signalWrites(opts.policy).routeSignalState({
     vault,
     id,
     state: "approved",
@@ -875,9 +911,9 @@ export function rejectPendingLane(
   snapshotGate: DestructiveSnapshotGate,
   opts: PendingLaneRejectOptions,
 ): PendingLaneRejectResult {
-  requirePolicyOperations(opts?.policy, PENDING_RESOLUTION_POLICY_MEMBERS, "rejectPendingLane");
-  const dryRun = opts.dryRun === true;
   const lane = laneOfId(id);
+  requireResolutionWrites(opts, lane, "rejectPendingLane");
+  const dryRun = opts.dryRun === true;
   const now = opts.now ?? new Date();
   const storeOnly = lane === REVIEW_LANE.signals && isStoreOnly({ vault });
   // The write guard runs once: inside `pendingLaneFilePath` for a staged
@@ -935,7 +971,7 @@ export function rejectPendingLane(
     // A rejected signal is a `signal-state` record (task 2.10): the file
     // move on an unswitched machine plus the dual write, the record only
     // once switched.
-    opts.policy.routeSignalState({
+    signalWrites(opts.policy).routeSignalState({
       vault,
       id,
       state: "rejected",

@@ -81,7 +81,8 @@ import {
 import { requireObsidianTagValue, scopeTagValues, topicTagValue } from "../brain/tag-syntax.ts";
 import { REVIEW_LANE } from "../paths/index.ts";
 import {
-  requireRulePolicy,
+  requireRulePolicyMembers,
+  WRITE_DISPOSITION_POLICY_MEMBERS,
   resolveWriteDisposition,
   type WriteDispositionPolicy,
 } from "./write-disposition.ts";
@@ -391,7 +392,7 @@ export function writeSignal(
   options: WriteSignalOptions,
 ): WriteSignalResult {
   requirePlatformDirsEnv(options?.platformDirsEnv, "writeSignal");
-  requireRulePolicy(options?.policy, "writeSignal");
+  requireRulePolicyMembers(options?.policy, "writeSignal", WRITE_DISPOSITION_POLICY_MEMBERS);
   // Resolve the effective scope FIRST: an explicit non-empty per-call
   // scope wins; otherwise the configured `defaultScope` fallback applies;
   // otherwise the field is dropped so the signal stays scope-less and
