@@ -25,7 +25,11 @@
  */
 
 import type { DecisionProvider } from "./contract.ts";
-import { resolvedProviderEntries, type ResolvedDecisionModelConfig } from "./config.ts";
+import {
+  resolveDecisionKeyValue,
+  resolvedProviderEntries,
+  type ResolvedDecisionModelConfig,
+} from "./config.ts";
 import type { ResolveDecisionSecret, ResolvedDecisionProvider } from "./config-types.ts";
 import type { OwnerProtection } from "../brain/secrets/index.ts";
 
@@ -68,10 +72,7 @@ export function makeEntryDecisionProvider(
   // Reference-shaped values resolve through the custody store; `null`
   // (no vault) and plain values pass through untouched, byte-identical
   // to the pre-routing factory.
-  const keyValue =
-    secretsVault !== undefined && secretsVault !== null && typeof raw === "string"
-      ? resolveSecret(secretsVault, raw.trim(), protectToOwner)
-      : raw;
+  const keyValue = resolveDecisionKeyValue(raw, secretsVault, protectToOwner, resolveSecret);
   const apiKey = typeof keyValue === "string" && keyValue.trim() !== "" ? keyValue.trim() : null;
   // Only a loopback server whose preset allows it runs without a key.
   if (apiKey === null && entry.keyRequired !== false) return null;

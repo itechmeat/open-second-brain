@@ -149,6 +149,24 @@ function isCustodyNamedError(err: unknown): boolean {
   );
 }
 
+/**
+ * Resolve one decision-model key value written as a `$secret:` reference
+ * through the caller's custody port; a plain value, and any value with no
+ * vault, passes through untouched. Callers choose how a refusal surfaces:
+ * config resolution collects it in `errors`, the provider factory lets it
+ * throw.
+ */
+export function resolveDecisionKeyValue(
+  raw: string | undefined,
+  secretsVault: string | null | undefined,
+  protectToOwner: OwnerProtection,
+  resolveSecret: ResolveDecisionSecret,
+): string | undefined {
+  if (typeof raw !== "string" || secretsVault === null || secretsVault === undefined) return raw;
+  if (!isSecretReferenceValue(raw)) return raw;
+  return resolveSecret(secretsVault, raw.trim(), protectToOwner);
+}
+
 function resolveKeyValue(
   raw: string | undefined,
   secretsVault: string | null | undefined,
@@ -156,10 +174,8 @@ function resolveKeyValue(
   protectToOwner: OwnerProtection,
   resolveSecret: ResolveDecisionSecret,
 ): string | undefined {
-  if (typeof raw !== "string" || secretsVault === null || secretsVault === undefined) return raw;
-  if (!isSecretReferenceValue(raw)) return raw;
   try {
-    return resolveSecret(secretsVault, raw.trim(), protectToOwner);
+    return resolveDecisionKeyValue(raw, secretsVault, protectToOwner, resolveSecret);
   } catch (err) {
     if (err instanceof SecretReferenceError || isCustodyNamedError(err)) {
       errors.push((err as Error).message);
