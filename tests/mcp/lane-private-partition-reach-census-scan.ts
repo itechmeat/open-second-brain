@@ -564,11 +564,15 @@ function handleLiteralOf(lines: ReadonlyArray<string>): HandleLiteral | null {
   return line < 0 ? null : { line, depth, count };
 }
 
-/** A half-open line range of one group method inside the handle literal. */
+/** The 0-based line range of one group method inside the handle literal, both ends inclusive. */
 interface LineRange {
   readonly start: number;
   readonly end: number;
 }
+
+/** Whether `line` lies in `range`, both ends inclusive. */
+const inRange = (range: LineRange, line: number): boolean =>
+  line >= range.start && line <= range.end;
 
 /** The brace balance of one line of the code view. */
 const braceDelta = (line: string): number =>
@@ -681,7 +685,7 @@ function openerMethodScopes(views: LexedSource, file: string): OpenerMethodScope
     bindings: new Map<string, BoundModule>(),
   }));
   const bind = (line: number, local: string, target: string): void => {
-    const scope = scopes.find(({ range }) => line >= range.start && line <= range.end);
+    const scope = scopes.find(({ range }) => inRange(range, line));
     if (scope === undefined) return;
     const previous = scope.bindings.get(local);
     if (previous !== undefined && previous.file !== target) {
@@ -829,9 +833,7 @@ function linksOf(file: string, door: string): ModuleLinks {
   if (file === opener) {
     const methodScopes = openerMethodScopes(views, file);
     for (const member of openerMembers(views.code)) {
-      const scope = methodScopes.find(
-        ({ range }) => member.line >= range.start && member.line <= range.end,
-      );
+      const scope = methodScopes.find(({ range }) => inRange(range, member.line));
       const target = scope?.bindings.get(member.module);
       if (target !== undefined) {
         reexports.set(member.name, { file: target.file, name: member.member });

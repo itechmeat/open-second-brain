@@ -590,7 +590,7 @@ rules.mirrorSignal(vault);`),
       '      ]);\n      const signal = await import("./shared-namespace.ts");',
     );
     expect(() => scanCensus(tree({ ...files, "src/core/rules/open.ts": open }))).toThrow(
-      "the rules opener binds signal to two modules in one method",
+      /src\/core\/rules\/open\.ts:8: the rules opener binds signal to two modules in one method \(lines 4 and 8\)/,
     );
   });
 
