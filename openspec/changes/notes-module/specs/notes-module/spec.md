@@ -378,7 +378,12 @@ The render functions of the note templates SHALL take a required configuration o
 
 ### Requirement: A missing policy operation is a fault of the caller
 
-Every notes envelope that reads policy operations from its caller (`resolveNoteTarget`, `createNote`, `applyWriteBatch`, the batch privacy judge, the note and folder lifecycles, the stub scaffold, the repair lane when it scaffolds, and the write session functions) SHALL refuse a missing policy value, and a value without a member the envelope reads, with a `TypeError` naming that member, before any read or write. A `TypeError` the policy value raises inside the path check SHALL NOT become a refusal of the path.
+Every notes envelope that reads policy operations from its caller, the repair lane when it scaffolds included, SHALL refuse a missing policy value, and a value without a member the envelope reads, with a `TypeError` naming that member, before any read or write. A `TypeError` the policy value raises inside the path check SHALL NOT become a refusal of the path.
+
+#### Scenario: The envelopes
+
+- **WHEN** `tests/core/brain/notes/policy-operations-required.test.ts` runs
+- **THEN** it holds a case per member for `resolveNoteTarget`, `createNote`, `applyWriteBatch`, the batch privacy judge, the note and folder lifecycles, the stub scaffold, the repair lane and the write session functions
 
 #### Scenario: A partial policy value
 
@@ -443,7 +448,7 @@ Each row of the store remainder inventory that names `core/brain/notes` SHALL be
 
 ### Requirement: Surfaces and stored data stay as they were
 
-Claiming and declaring the module SHALL NOT change any command, tool, profile, resource, plugin record, shipped file content, stored byte or supported upgrade of Open Second Brain.
+Claiming and declaring the module SHALL NOT change any command, tool, profile, resource, plugin record, shipped file content, stored byte or supported upgrade of Open Second Brain, except that `brain_write_session` approves under the configuration the server was started with, as "A session commit reads the caller's binding and configuration" states.
 
 #### Scenario: Compatibility evidence
 
