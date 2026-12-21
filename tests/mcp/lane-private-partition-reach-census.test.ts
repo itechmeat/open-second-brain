@@ -594,6 +594,23 @@ rules.mirrorSignal(vault);`),
     );
   });
 
+  test("conflicting member aliases in one file fail the census naming the line", () => {
+    const handlerText = [
+      "export async function write(vault: string): Promise<void> {",
+      `  const { writeSignal: put } = await (await import(${DOOR})).openRules().signals();`,
+      "  put(vault);",
+      "}",
+      "export async function mirror(vault: string): Promise<void> {",
+      `  const { mirrorSignal: put } = await (await import(${DOOR})).openRules().mirror();`,
+      "  put(vault);",
+      "}",
+      "",
+    ].join("\n");
+    expect(() => scanCensus(tree(rulesTree(handlerText)))).toThrow(
+      /src\/mcp\/handler\.ts:6: the rules opener is used in a form the census does not follow: the group member alias `put` names both `writeSignal` and `mirrorSignal`/,
+    );
+  });
+
   test("a use of the opener the census cannot follow fails it, naming the line", () => {
     const load = `await (await import(${DOOR})).openRules()`;
     const helper = [
@@ -649,6 +666,20 @@ await helper(vault, rules);`),
         form: "a member read by a computed key",
         files: rulesTree(
           handleBody(`const rules = ${load}.signals();\nrules["writeSignal"](vault);`),
+        ),
+        line: 3,
+      },
+      {
+        form: "a member chain on a bound group",
+        files: rulesTree(
+          handleBody(`const rules = ${load}.signals();\nrules.writeSignal.call(undefined, vault);`),
+        ),
+        line: 3,
+      },
+      {
+        form: "an optional member call on a bound group",
+        files: rulesTree(
+          handleBody(`const rules = ${load}.signals();\nrules.writeSignal?.(vault);`),
         ),
         line: 3,
       },

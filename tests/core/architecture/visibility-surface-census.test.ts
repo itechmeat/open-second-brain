@@ -1151,6 +1151,11 @@ const RULES_HANDLE_REFUSALS: ReadonlyArray<{
     body: `const rules = ${RULES_LOAD}.signals();\nreturn rules\n  .x(vault)\n  .filter(Boolean);`,
     line: 3,
   },
+  {
+    form: "a member chain on a bound group",
+    body: `const rules = ${RULES_LOAD}.signals();\nreturn rules.x.call(undefined, vault);`,
+    line: 3,
+  },
 ];
 
 describe("the census can fail", () => {

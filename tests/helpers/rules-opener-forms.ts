@@ -89,8 +89,12 @@ const BINDING_BEFORE = new RegExp(
 );
 /** The members of a promise, which a chain on a group load reads, not the group. */
 const PROMISE_MEMBERS: ReadonlySet<string> = new Set(["then", "catch", "finally"]);
-/** A member read on a bound group, written on the line of the group's name: `rules.writeSignal`. */
-const GROUP_MEMBER_READ = new RegExp(`^\\.${ID}`);
+/**
+ * A member read on a bound group, written on the line of the group's name:
+ * `rules.writeSignal`. A further member, call or assertion on the member is
+ * not the member read, so `rules.writeSignal.call(...)` is refused.
+ */
+const GROUP_MEMBER_READ = new RegExp(`^\\.${ID}(?![A-Za-z0-9_$])(?!\\s*(?:\\??\\.|!))`);
 /** A group method called on a bound handle: `handle.signals(`. */
 const HANDLE_GROUP_CALL = new RegExp(`^\\s*\\.\\s*${ID}\\s*\\(`);
 /** What stands before a whole value that is a ternary's branch: `cond ? `, `cond ? await `. */
@@ -263,7 +267,16 @@ export function rulesOpenerForms(
     if (bound.startsWith("{")) {
       for (const raw of bound.slice(1, -1).split(",")) {
         const item = itemOf(raw);
-        if (item !== null) memberAliases.set(item.local, item.orig);
+        if (item === null) continue;
+        const previous = memberAliases.get(item.local);
+        if (previous !== undefined && previous !== item.orig) {
+          refuse(
+            start,
+            `the group member alias \`${item.local}\` names both \`${previous}\` and \`${item.orig}\``,
+          );
+          continue;
+        }
+        memberAliases.set(item.local, item.orig);
       }
     } else memberNamespaces.add(bound);
     spans.push([Math.max(0, start - BINDING_WINDOW) + binding.index, afterGroup]);
