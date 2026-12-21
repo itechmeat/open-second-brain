@@ -11,16 +11,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import fc from "fast-check";
 
-import {
-  computeTruthStateWithConflicts,
-  currentTruth,
-  listEntities,
-  normalizeEntityName,
-  truthAt,
-  upsertEntity,
-  type ClaimEvent,
-  type ClaimGraph,
-} from "../../src/core/claims/index.ts";
+import { openClaims } from "../../src/core/claims/index.ts";
+import type { ClaimEvent, ClaimGraph } from "../../src/core/claims/index.ts";
 import { isValidAt } from "../../src/core/paths/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
@@ -30,6 +22,15 @@ import {
   composedLetterOutsideLatin,
   letterWithLastingMark,
 } from "../helpers/unicode-samples.ts";
+
+const {
+  computeTruthStateWithConflicts,
+  currentTruth,
+  listEntities,
+  normalizeEntityName,
+  truthAt,
+  upsertEntity,
+} = await openClaims().groups("claimGraph", "entities", "entityNames", "truth");
 
 const mkTemp = tempDirs();
 const SEED = 20261220;

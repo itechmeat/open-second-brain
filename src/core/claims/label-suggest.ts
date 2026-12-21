@@ -34,7 +34,7 @@ import { stripPrivateRegions } from "../redactor.ts";
 import { parseFrontmatter } from "../vault.ts";
 import { LabelVocabularyError, readLabels } from "./labels.ts";
 import type { SchemaPack } from "./schema-pack.ts";
-import { normalizeSchemaToken } from "./schema-vocab.ts";
+import { normalizeSchemaToken } from "../text/index.ts";
 import { resolveNotePathIn } from "../paths/index.ts";
 
 /** Refusal of a note that may not leave the machine. */

@@ -206,7 +206,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "submitToSession",
-    members: ["checkWriteBinding"],
+    members: ["checkWriteBinding", "loadSchemaPack"],
     prepare: () =>
       openArtifactSession(vault, {
         agent: "fixture-agent",
@@ -274,7 +274,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
   },
   {
     name: "dispatchSubmit",
-    members: ["checkWriteBinding"],
+    members: ["checkWriteBinding", "loadSchemaPack"],
     prepare: () =>
       openArtifactSession(vault, {
         agent: "fixture-agent",

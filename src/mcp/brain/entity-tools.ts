@@ -45,7 +45,11 @@ async function toolBrainEntity(
     isBrainEntityStatus,
     listEntities,
     validateEntityCategory,
-  } = await import("../../core/claims/index.ts");
+  } = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("entities", "entityNames", "entityScope");
   // Argument validation happens at the boundary so INVALID_PARAMS is
   // reserved for genuine client-input errors; unexpected registry
   // failures (malformed entity file, I/O) surface as INTERNAL_ERROR.

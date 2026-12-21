@@ -8,7 +8,7 @@
  */
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
-import * as claims from "../../src/core/claims/index.ts";
+import { openClaims } from "../../src/core/claims/index.ts";
 import type { PolicyGroupsOf } from "../../src/core/brain/policy/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import type { RuleCallerPort } from "../../src/core/rules/index.ts";
@@ -35,6 +35,16 @@ export {
 } from "../../src/core/rules/write-disposition.ts";
 
 const policy = openPolicy({ vault: null, configPath: "unused" });
+const claims = await openClaims().groups(
+  "attributes",
+  "claimGraph",
+  "deadEnds",
+  "derivedFacts",
+  "entityIndex",
+  "guards",
+  "ledger",
+  "schemaPack",
+);
 const rules = await openRules().groups(
   "evidence",
   "gates",

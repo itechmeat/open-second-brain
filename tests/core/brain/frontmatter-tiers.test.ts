@@ -18,14 +18,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  FrontmatterTierConflictError,
-  mergeFrontmatterTiered,
-} from "../../../src/core/claims/index.ts";
+import { openClaims } from "../../../src/core/claims/index.ts";
 import { resolveFieldTier, tieredFieldsForKind } from "../../../src/core/paths/index.ts";
 import { writePreference, type WritePreferenceInput } from "../../../src/core/rules/preference.ts";
 import { parseSchemaPack } from "../../../src/core/claims/schema-pack.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
+
+const { FrontmatterTierConflictError, mergeFrontmatterTiered } =
+  await openClaims().groups("guards");
 
 const EMPTY_PACK = parseSchemaPack("schema_version: 1\n");
 

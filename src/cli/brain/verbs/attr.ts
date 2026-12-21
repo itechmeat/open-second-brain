@@ -53,7 +53,11 @@ export async function cmdBrainAttr(argv: string[]): Promise<number> {
     loadSchemaPack,
     readAttributes,
     removeNoteAttribute,
-  } = await import("../../../core/claims/index.ts");
+  } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("attributes", "schemaPack");
 
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },

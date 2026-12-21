@@ -746,7 +746,11 @@ export async function importSession(
       // Facts from USER turns only (the HANDOFF carve-out's conservative
       // core: bare assistant output is never auto-extracted).
       if (mayWrite && turn.text && turn.role === "user") {
-        const { extractFacts, routeExtractedFacts } = await import("../../claims/index.ts");
+        const { extractFacts, routeExtractedFacts } = await (
+          await import("../../claims/index.ts")
+        )
+          .openClaims()
+          .groups("extraction");
         const facts = extractFacts(turn.text);
         // No fact routes nothing and reads no guardrails, as the router itself
         // returns before its consent read for an empty capture.

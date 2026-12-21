@@ -49,8 +49,11 @@ async function toolBrainDeriveFact(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const { deriveFact, DeriveFactError, parseDeriveFactInput } =
-    await import("../../core/claims/index.ts");
+  const { deriveFact, DeriveFactError, parseDeriveFactInput } = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("derivedFacts");
   return wrapToolErrors(TOOL, [DeriveFactError, ResponseShapeError], async () => {
     if (!loadGuardrailsConfigSafe(ctx.vault, defaultConfigPath()).derived_fact_synthesis) {
       throw new MCPError(

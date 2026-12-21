@@ -31,7 +31,6 @@ import {
   resolveSafeguardTimeoutMs,
   SafeguardTimeoutError,
 } from "../../../core/brain/policy/index.ts";
-import { loadSchemaPack } from "../../../core/claims/schema-pack.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { resolveSearchConfig } from "../../../core/search/search-config.ts";
 import { Store } from "../../../core/search/store.ts";
@@ -76,8 +75,12 @@ export async function cmdBrainBridges(argv: string[]): Promise<number> {
 
   try {
     if (action === "accept") {
-      const pack = loadSchemaPack(vault);
-      const claims = await import("../../../core/claims/index.ts");
+      const claims = await (
+        await import("../../../core/claims/index.ts")
+      )
+        .openClaims()
+        .groups("entityScope", "schemaPack");
+      const pack = claims.loadSchemaPack(vault);
       const { openPolicy } = await import("../../../core/brain/policy/index.ts");
       const policy = openPolicy({ vault, configPath: config });
       let result;

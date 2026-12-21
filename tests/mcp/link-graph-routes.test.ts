@@ -48,7 +48,7 @@ const TOOLS: ReadonlyArray<{
     name: "brain_bridges",
     args: { operation: "accept", source: "alpha.md", target: "beta.md" },
     answer: { isError: false, code: null },
-    pin: 1683,
+    pin: 1663,
     base: 1671,
   },
   {

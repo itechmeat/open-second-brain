@@ -64,7 +64,11 @@ export async function toolBrainTruth(
     readClaimEvents,
     recordDeadEnd,
     statedClaimEntities,
-  } = await import("../../core/claims/index.ts");
+  } = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("deadEnds", "entityNames", "ledger", "truth");
   const op = args["operation"];
   if (
     op !== "ingest" &&
@@ -358,7 +362,11 @@ export async function toolBrainDeadEnds(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const { listDeadEnds, recordDeadEnd } = await import("../../core/claims/index.ts");
+  const { listDeadEnds, recordDeadEnd } = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("deadEnds");
   const op = args["operation"];
   if (op !== "record" && op !== "list") {
     throw unknownOperationError("brain_dead_ends: operation must be record|list");

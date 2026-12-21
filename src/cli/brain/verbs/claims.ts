@@ -66,7 +66,7 @@ export async function cmdBrainClaims(argv: string[]): Promise<number> {
     truthAt,
     whatContests,
     whatReplaced,
-  } = await import("../../../core/claims/index.ts");
+  } = await (await import("../../../core/claims/index.ts")).openClaims().groups("claimGraph");
   // Load the persisted projection, or build a fresh in-memory one.
   const resolveGraph = (vault: string): ClaimGraph =>
     loadClaimGraph(vault) ?? buildClaimGraph(vault, { storePages: claimGraphStorePages });

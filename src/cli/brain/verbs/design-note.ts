@@ -45,8 +45,11 @@ const USAGE =
   "[--agent <name>] [--vault <path>] [--json]";
 
 export async function cmdBrainDesignNote(argv: string[]): Promise<number> {
-  const { commitDesignNote, DesignNoteError, planDesignNote } =
-    await import("../../../core/claims/index.ts");
+  const { commitDesignNote, DesignNoteError, planDesignNote } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("designNotes");
   const namedRefusals = [DesignNoteError, ResponseShapeError, ResponseCheckError] as const;
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },

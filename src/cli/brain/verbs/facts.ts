@@ -27,7 +27,11 @@ export async function cmdBrainFacts(argv: string[]): Promise<number> {
     claimsFromAssertion,
     decomposeAtomicFacts,
     resolveEntityLexicon,
-  } = await import("../../../core/claims/index.ts");
+  } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("decomposition", "entityIndex", "entityLexicon", "ledger");
 
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },

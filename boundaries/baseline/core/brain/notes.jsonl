@@ -1,4 +1,3 @@
-{"rule":"D1","file":"src/core/brain/notes/write-session/engine.ts","target":"src/core/claims/schema-pack.ts"}
 {"rule":"R4","file":"src/core/brain/notes/inline-scan.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/notes/marker-writeback.ts","target":"src/core/brain/note-path.ts"}
 {"rule":"R4","file":"src/core/brain/notes/note-title-resolver.ts","target":"src/core/brain/note-path.ts"}

@@ -27,14 +27,13 @@
 
 import { parseFrontmatter, writeFrontmatterAtomic } from "../vault.ts";
 import { assertStandingRulesNotTargeted } from "../brain/paths.ts";
-import { normalizeSchemaToken } from "./schema-vocab.ts";
 import { assertUpsertsAtReach, upsertEntity } from "./entities/registry.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import type { SchemaPack } from "./schema-pack.ts";
 
 import { resolveNotePathIn } from "../paths/index.ts";
-import { readLabels } from "../text/index.ts";
+import { normalizeSchemaToken, readLabels } from "../text/index.ts";
 
 export { readLabels } from "../text/index.ts";
 

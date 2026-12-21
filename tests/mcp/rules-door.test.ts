@@ -39,10 +39,10 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 const HEAD_PINS: Readonly<Record<string, number>> = {
   brain_feedback: 1664,
   brain_apply_evidence: 1663,
-  brain_expire: 1686,
+  brain_expire: 1670,
   brain_retention: 1662,
   brain_audit: 1662,
-  brain_extract_signals: 1705,
+  brain_extract_signals: 1689,
   brain_lifecycle: 1668,
   brain_rules: 1662,
 };

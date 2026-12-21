@@ -28,7 +28,7 @@ import { dirname, join } from "node:path";
 import { atomicWriteFileSync } from "../../../fs-atomic.ts";
 import { ensureInsideVault, realVaultRelative } from "../../../path-safety.ts";
 import type { NotesBindingPort } from "../note-walk.ts";
-import { loadSchemaPack } from "../../../claims/schema-pack.ts";
+import type { RuleCallerPort } from "../../../rules/index.ts";
 import { requirePolicyOperations } from "../../../paths/index.ts";
 import { assertStandingRulesNotTargeted } from "../../paths.ts";
 import { appendLogEvent } from "../../log.ts";
@@ -151,12 +151,18 @@ export interface SubmitToSessionInput {
   readonly sessionId: string;
   readonly artifact: string;
   readonly now?: string;
-  /** The write binding the commit reads from its caller. */
-  readonly policy: SessionBindingPolicy;
+  /** The schema pack read and the write binding the submit reads from its caller. */
+  readonly policy: SessionSubmitPolicy;
 }
 
 /** The write binding check a session commit reads from its caller. */
 export type SessionBindingPolicy = Pick<NotesBindingPort, "checkWriteBinding">;
+
+/** The schema pack read an artifact validation takes from its caller. */
+export type SessionSchemaPolicy = Pick<RuleCallerPort, "loadSchemaPack">;
+
+/** What the submit of an artifact session reads from its caller: its vocabulary and its write binding. */
+export type SessionSubmitPolicy = SessionBindingPolicy & SessionSchemaPolicy;
 
 /** The operations a session commit reads from its policy value. */
 const SESSION_POLICY_MEMBERS = Object.freeze(["checkWriteBinding"] as const satisfies ReadonlyArray<
@@ -172,6 +178,17 @@ export function requireSessionBindingPolicy(policy: unknown, consumer: string): 
   requirePolicyOperations(policy, SESSION_POLICY_MEMBERS, consumer);
 }
 
+/** The operations the submit of an artifact session reads from its policy value. */
+const SESSION_SUBMIT_POLICY_MEMBERS = Object.freeze([
+  "checkWriteBinding",
+  "loadSchemaPack",
+] as const satisfies ReadonlyArray<keyof SessionSubmitPolicy>);
+
+/** Refuse, before any read or write, a submit whose policy value lacks an operation it reads. */
+export function requireSessionSubmitPolicy(policy: unknown, consumer: string): void {
+  requirePolicyOperations(policy, SESSION_SUBMIT_POLICY_MEMBERS, consumer);
+}
+
 /**
  * Submit the current step's text. Artifact sessions validate + commit;
  * panel sessions are routed by the caller through the panel module
@@ -182,7 +199,7 @@ export function submitToSession(
   input: SubmitToSessionInput,
   configPath: string,
 ): WriteSessionEnvelope {
-  requireSessionBindingPolicy(input.policy, "submitToSession");
+  requireSessionSubmitPolicy(input.policy, "submitToSession");
   const now = resolveNow(input.now);
   const session = loadLiveSession(vault, input.sessionId, now);
   if (session.kind !== "artifact") {
@@ -200,7 +217,7 @@ export function submitToSession(
   // may have appeared between open and submit (another device, another
   // agent). `create` intent treats an occupied target as an error.
   const errors: WriteSessionError[] = [
-    ...validateArtifactForSession(vault, session, input.artifact),
+    ...validateArtifactForSession(vault, session, input.artifact, input.policy),
   ];
   if (session.intent === "create" && inspectExistingTarget(vault, session.targetPath) !== null) {
     errors.push(
@@ -362,10 +379,11 @@ export function validateArtifactForSession(
   vault: string,
   session: WriteSessionRecord,
   artifact: string,
+  policy: SessionSchemaPolicy,
 ): ReadonlyArray<WriteSessionError> {
   return validateArtifact(artifact, {
     schemaType: session.schemaType,
-    vocabulary: loadSchemaPack(vault).vocabulary,
+    vocabulary: policy.loadSchemaPack(vault).vocabulary,
   });
 }
 

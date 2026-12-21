@@ -70,7 +70,7 @@ export async function cmdBrainTension(argv: string[]): Promise<number> {
     resolveTension,
     showTension,
     verifyTensions,
-  } = await import("../../../core/claims/index.ts");
+  } = await (await import("../../../core/claims/index.ts")).openClaims().groups("tensions");
 
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },

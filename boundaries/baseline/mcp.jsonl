@@ -33,7 +33,6 @@
 {"rule":"D1","file":"src/mcp/brain/hygiene-tools.ts","target":"src/core/decision-model/pair-verdict.ts"}
 {"rule":"D1","file":"src/mcp/brain/ingest-source-tools.ts","target":"src/core/brain/policy/signals/check-codes.ts"}
 {"rule":"D1","file":"src/mcp/brain/knowledge-claim-tools.ts","target":"src/core/rules/memory-pages.ts"}
-{"rule":"D1","file":"src/mcp/brain/knowledge-lane-tools.ts","target":"src/core/claims/schema-pack.ts"}
 {"rule":"D1","file":"src/mcp/brain/notes-shared.ts","target":"src/core/brain/policy/write-binding/index.ts"}
 {"rule":"D1","file":"src/mcp/brain/pack-context-tools.ts","target":"src/core/rules/preferences-collect.ts"}
 {"rule":"D1","file":"src/mcp/brain/pack-preset-tools.ts","target":"src/core/brain/policy/config-exports.ts"}

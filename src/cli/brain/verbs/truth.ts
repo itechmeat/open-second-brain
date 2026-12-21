@@ -89,7 +89,11 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
     readClaimEvents,
     statedClaimEntities,
     sweepClaimEvents,
-  } = await import("../../../core/claims/index.ts");
+  } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("entityNames", "ledger", "truth");
 
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },

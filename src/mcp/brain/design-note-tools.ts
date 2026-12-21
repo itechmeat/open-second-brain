@@ -29,8 +29,11 @@ async function toolBrainDesignNote(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const { commitDesignNote, DesignNoteError, planDesignNote } =
-    await import("../../core/claims/index.ts");
+  const { commitDesignNote, DesignNoteError, planDesignNote } = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("designNotes");
   // The refusal classes this tool reports as caller errors, not server faults.
   const namedRefusals = [DesignNoteError, ResponseShapeError, ResponseCheckError];
   const topic = coerceStr(args, "topic", true)!;

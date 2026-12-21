@@ -7,12 +7,11 @@
  * own files.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import ts from "typescript";
 
 import { openRules } from "../../src/core/rules/index.ts";
 import { measureTree } from "../../scripts/boundaries/measure-save.ts";
+import { OUTSIDE_A_METHOD, openerFacts } from "../helpers/opener-facts.ts";
 
 setDefaultTimeout(60_000);
 
@@ -106,43 +105,6 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
   prefilter: ["./extract-signals-prefilter.ts"],
 };
 
-/** Where an import of the opener sits: the group method that holds it, or none. */
-const OUTSIDE_A_METHOD = "<outside a group method>";
-
-interface OpenerFacts {
-  readonly staticValueImports: ReadonlyArray<string>;
-  readonly importsByMethod: ReadonlyMap<string, ReadonlyArray<string>>;
-  readonly methods: ReadonlyArray<string>;
-}
-
-function openerFacts(): OpenerFacts {
-  const source = ts.createSourceFile(OPEN, readFileSync(OPEN, "utf8"), ts.ScriptTarget.Latest);
-  const staticValueImports: string[] = [];
-  const importsByMethod = new Map<string, string[]>();
-  const methods: string[] = [];
-  const visit = (node: ts.Node, method: string): void => {
-    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
-      if (node.importClause?.isTypeOnly !== true) {
-        staticValueImports.push(node.moduleSpecifier.text);
-      }
-    }
-    let inside = method;
-    if (ts.isMethodDeclaration(node) && ts.isIdentifier(node.name)) {
-      inside = node.name.text;
-      methods.push(inside);
-    }
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      const arg = node.arguments[0];
-      const specifier =
-        arg !== undefined && ts.isStringLiteral(arg) ? arg.text : "<non-literal import>";
-      importsByMethod.set(inside, [...(importsByMethod.get(inside) ?? []), specifier]);
-    }
-    ts.forEachChild(node, (child) => visit(child, inside));
-  };
-  visit(source, OUTSIDE_A_METHOD);
-  return { staticValueImports, importsByMethod, methods };
-}
-
 describe("the load shape of the rules door", () => {
   test("the static closure of the door is the door and the opener", () => {
     const measured = measureTree(REPO);
@@ -153,11 +115,11 @@ describe("the load shape of the rules door", () => {
   });
 
   test("the opener has no static value import", () => {
-    expect(openerFacts().staticValueImports).toEqual([]);
+    expect(openerFacts(OPEN).staticValueImports).toEqual([]);
   });
 
   test("each group method imports exactly its files, literally, so opening the handle resolves no file", () => {
-    const { importsByMethod, methods } = openerFacts();
+    const { importsByMethod, methods } = openerFacts(OPEN);
     expect(importsByMethod.has(OUTSIDE_A_METHOD)).toBe(false);
     expect(methods.toSorted()).toEqual([...Object.keys(GROUP_FILES), "groups"].toSorted());
     expect(importsByMethod.has("groups")).toBe(false);

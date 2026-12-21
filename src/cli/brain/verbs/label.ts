@@ -20,6 +20,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
 
 import { resolveNotePath } from "../../../core/brain/note-path.ts";
 import { resolveAgentName } from "../../../core/config.ts";
+import { readLabels } from "../../../core/text/index.ts";
 import { parseFrontmatter } from "../../../core/vault.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
 import { absoluteVaultRoot } from "../../../core/runtime/connection-context.ts";
@@ -64,10 +65,13 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
     LabelVocabularyError,
     assignNoteLabel,
     loadSchemaPack,
-    readLabels,
     removeNoteLabel,
     suggestNoteLabels,
-  } = await import("../../../core/claims/index.ts");
+  } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("labels", "schemaPack");
 
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },

@@ -27,6 +27,7 @@ import { requiredStringArg } from "./shared.ts";
 import { writeFrontmatterAtomic } from "../../core/vault.ts";
 import { resolveNotePath } from "../../core/brain/note-path.ts";
 import type { FrontmatterMap } from "../../core/types.ts";
+import { readLabels } from "../../core/text/index.ts";
 import { parseFrontmatter } from "../../core/vault.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
 import { coerceStrList, unknownOperationError } from "../coerce.ts";
@@ -46,7 +47,7 @@ export async function labelsSuggest(
   path: string,
 ): Promise<Record<string, unknown>> {
   const { LabelSuggestPrivateNoteError, LabelVocabularyError, loadSchemaPack, suggestNoteLabels } =
-    await import("../../core/claims/index.ts");
+    await (await import("../../core/claims/index.ts")).openClaims().groups("labels", "schemaPack");
   const abs = vaultContainedPath(ctx.vault, path, "brain_labels suggest");
   // Same reach rule as `show`: a page reserved against remote reads
   // answers exactly as an absent one.
@@ -85,8 +86,11 @@ export async function toolBrainLabels(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const { LabelVocabularyError, assignNoteLabel, loadSchemaPack, readLabels, removeNoteLabel } =
-    await import("../../core/claims/index.ts");
+  const { LabelVocabularyError, assignNoteLabel, loadSchemaPack, removeNoteLabel } = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("labels", "schemaPack");
   const op = args["operation"];
   if (op !== "assign" && op !== "remove" && op !== "show" && op !== "suggest") {
     throw unknownOperationError("brain_labels: operation must be assign|remove|show|suggest");

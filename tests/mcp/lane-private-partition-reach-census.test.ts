@@ -195,6 +195,24 @@ const rulesTree = (
   ].join("\n"),
 });
 
+/** The files of a claims door whose opener forwards `member` of `<file>.ts` in the group `<file>`. */
+const claimsDoor = (file: string, member: string): Record<string, string> => ({
+  "src/core/claims/index.ts": 'export { openClaims } from "./open.ts";\n',
+  "src/core/claims/open.ts": [
+    "export function openClaims() {",
+    "  return {",
+    `    async ${file}() {`,
+    `      const loaded = await import("./${file}.ts");`,
+    "      return {",
+    `        ${member}: loaded.${member},`,
+    "      };",
+    "    },",
+    "  };",
+    "}",
+    "",
+  ].join("\n"),
+});
+
 /** A handler module whose function `handle` runs `body`. */
 const DOOR = '"../core/rules/index.ts"';
 const handleBody = (body: string): string =>
@@ -217,6 +235,20 @@ const handlersIn = (
 /** The two write rows a rules handle fixture can reach, as `[signal, mirror]` handlers. */
 const SIGNAL_KEY = "src/core/rules/signal.ts::writeSignal::writeLaneText";
 const MIRROR_KEY = "src/core/rules/shared-namespace.ts::mirrorSignal::writeLaneText";
+/** The doors a rules handle fixture is run for: itself, and the same tree as the claims door. */
+const FIXTURE_DOORS = ["rules", "claims"] as const;
+type FixtureDoor = (typeof FIXTURE_DOORS)[number];
+/** The text of a rules handle fixture written for `door`: its folder and its opener renamed. */
+const asDoor = (text: string, door: FixtureDoor): string =>
+  door === "rules"
+    ? text
+    : text.replaceAll("core/rules/", "core/claims/").replaceAll("openRules", "openClaims");
+/** A rules handle fixture as the tree of `door`. */
+const treeFor = (files: Record<string, string>, door: FixtureDoor): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(files).map(([path, text]) => [asDoor(path, door), asDoor(text, door)]),
+  );
+
 /** The body of a handler that binds the `signals` group across the lines the formatter gives it. */
 const BOUND_SIGNALS = `const rules = await (
     await import(${DOOR})
@@ -244,11 +276,14 @@ describe("the census search on a small tree", () => {
   }
 
   /** The handlers above the two write rows a rules handle fixture reaches, as `[signal, mirror]`. */
-  const handlersOf = (files: Record<string, string>): [unknown, unknown] => {
-    const scanned = scanCensus(tree(files));
+  const handlersOf = (
+    files: Record<string, string>,
+    door: FixtureDoor = "rules",
+  ): [unknown, unknown] => {
+    const scanned = scanCensus(tree(treeFor(files, door)));
     return [
-      scanned.find((s) => s.key === SIGNAL_KEY)?.handlers,
-      scanned.find((s) => s.key === MIRROR_KEY)?.handlers,
+      handlersIn(scanned, asDoor(SIGNAL_KEY, door)),
+      handlersIn(scanned, asDoor(MIRROR_KEY, door)),
     ];
   };
 
@@ -348,13 +383,13 @@ describe("the census search on a small tree", () => {
     const fixture = tree({
       "src/mcp/handler.ts": handler(["saveByImport", "saveByPort"]),
       "src/core/rules/claims-port.ts": [
-        'import type { listEnds } from "../claims/index.ts";',
+        'import type { ClaimsEndsGroup } from "../claims/index.ts";',
         "export interface RuleClaimsPort {",
-        "  readonly listEnds: typeof listEnds;",
+        '  readonly listEnds: ClaimsEndsGroup["listEnds"];',
         "}",
         "",
       ].join("\n"),
-      "src/core/claims/index.ts": 'export { listEnds } from "./ends.ts";\n',
+      ...claimsDoor("ends", "listEnds"),
       "src/core/claims/ends.ts": [
         'import { listLaneFiles } from "../../store/lane-pages.ts";',
         "export function listEnds(vault: string): string[] {",
@@ -364,7 +399,7 @@ describe("the census search on a small tree", () => {
       ].join("\n"),
       "src/core/save.ts": [
         'import { writeLaneText } from "../store/lane-pages.ts";',
-        'import { listEnds } from "./claims/index.ts";',
+        'import { listEnds } from "./claims/ends.ts";',
         "export function saveByImport(vault: string): void {",
         '  if (listEnds(vault).length === 0) writeLaneText(vault, "a.md", "x");',
         "}",
@@ -397,13 +432,13 @@ describe("the census search on a small tree", () => {
         "",
       ].join("\n"),
       "src/core/rules/claims-port.ts": [
-        'import type { listEnds } from "../claims/index.ts";',
+        'import type { ClaimsEndsGroup } from "../claims/index.ts";',
         "export interface RuleClaimsPort {",
-        "  readonly listEnds: typeof listEnds;",
+        '  readonly listEnds: ClaimsEndsGroup["listEnds"];',
         "}",
         "",
       ].join("\n"),
-      "src/core/claims/index.ts": 'export { listEnds } from "./ends.ts";\n',
+      ...claimsDoor("ends", "listEnds"),
       "src/core/claims/ends.ts": [
         'import { listLaneFiles } from "../../store/lane-pages.ts";',
         "export function listEnds(vault: string): string[] {",
@@ -432,6 +467,35 @@ describe("the census search on a small tree", () => {
     expect(site?.laneReads).toContain("via:listEnds@ends.ts");
   });
 
+  test("a claims operation of a port that the claims opener does not forward fails the census", () => {
+    const ports: ReadonlyArray<readonly [string, string]> = [
+      [
+        "src/core/rules/claims-port.ts",
+        'export interface RuleClaimsPort {\n  readonly gone: ClaimsEndsGroup["gone"];\n}\n',
+      ],
+      [
+        "src/core/brain/notes/note-walk.ts",
+        'export type GonePolicy = Pick<ClaimsEndsGroup, "gone">;\n',
+      ],
+    ];
+    for (const [path, port] of ports) {
+      const fixture = tree({
+        "src/mcp/handler.ts": [
+          "export function handle(vault: string, policy: any): void {",
+          "  policy.gone(vault);",
+          "}",
+          "",
+        ].join("\n"),
+        [path]: port,
+        ...claimsDoor("ends", "listEnds"),
+        "src/core/claims/ends.ts": "export function listEnds(): void {}\n",
+      });
+      expect(() => scanCensus(fixture)).toThrow(
+        "src/mcp/handler.ts:1: the claims opener is used in a form the census does not follow: the member gone is not one of its members",
+      );
+    }
+  });
+
   test("a rules handle member is the function its file defines, through the opener's member line", () => {
     const withMember = scanCensus(tree(rulesTree(handleBody(BOUND_SIGNALS))));
     expect(withMember.find((s) => s.key === SIGNAL_KEY)?.handlers).toEqual(["handle"]);
@@ -443,7 +507,7 @@ describe("the census search on a small tree", () => {
     );
   });
 
-  test("every followed form of the rules opener reaches the function its file defines", () => {
+  test("every followed form of an opener reaches the function its file defines", () => {
     const load = `await (await import(${DOOR})).openRules()`;
     const forms: ReadonlyArray<{
       readonly form: string;
@@ -506,12 +570,15 @@ run(vault, rules.writeSignal);`,
         mirror: false,
       },
     ];
-    for (const { form, body, mirror } of forms) {
-      expect([form, ...handlersOf(rulesTree(handleBody(body)))]).toEqual([
-        form,
-        ["handle"],
-        mirror ? ["handle"] : [],
-      ]);
+    for (const door of FIXTURE_DOORS) {
+      for (const { form, body, mirror } of forms) {
+        expect([door, form, ...handlersOf(rulesTree(handleBody(body)), door)]).toEqual([
+          door,
+          form,
+          ["handle"],
+          mirror ? ["handle"] : [],
+        ]);
+      }
     }
     // The opener imported by a static value import, as a whole module file.
     const [signal] = handlersOf(
@@ -535,6 +602,25 @@ run(vault, rules.writeSignal);`,
       ),
     );
     expect(throughNamespace).toEqual(["handle"]);
+  });
+
+  test("an opener forwards its members and calls none, so it is no reader above their writes", () => {
+    const files = {
+      ...rulesTree(handleBody(BOUND_SIGNALS)),
+      "src/core/rules/signal-state.ts": [
+        'import { listLaneFiles } from "../../store/lane-pages.ts";',
+        "export function storeSignal(vault: string): string[] {",
+        '  return listLaneFiles(vault, "signals");',
+        "}",
+        "",
+      ].join("\n"),
+    };
+    for (const door of FIXTURE_DOORS) {
+      const site = scanCensus(tree(treeFor(files, door))).find(
+        (s) => s.key === asDoor(SIGNAL_KEY, door),
+      );
+      expect([door, site?.handlers, site?.laneReads]).toEqual([door, ["handle"], []]);
+    }
   });
 
   test("a package import in the opener's Promise.all binds its local to no module file", () => {
@@ -595,9 +681,12 @@ rules.mirrorSignal(vault);`),
       "      ]);",
       '      ]);\n      const signal = await import("./shared-namespace.ts");',
     );
-    expect(() => scanCensus(tree({ ...files, "src/core/rules/open.ts": open }))).toThrow(
-      /src\/core\/rules\/open\.ts:8: the rules opener binds signal to two modules in one method \(lines 4 and 8\)/,
-    );
+    for (const door of FIXTURE_DOORS) {
+      const conflicting = treeFor({ ...files, "src/core/rules/open.ts": open }, door);
+      expect(() => scanCensus(tree(conflicting))).toThrow(
+        `src/core/${door}/open.ts:8: the ${door} opener binds signal to two modules in one method (lines 4 and 8)`,
+      );
+    }
   });
 
   test("a use of the opener the census cannot follow fails it, naming the line", () => {
@@ -780,20 +869,60 @@ await helper(vault, rules);`),
         line: 3,
       },
     ];
-    for (const { form, files, line } of refused) {
-      let message = "no refusal";
-      try {
-        scanCensus(tree(files));
-      } catch (error) {
-        message = String((error as Error).message);
+    for (const door of FIXTURE_DOORS) {
+      for (const { form, files, line } of refused) {
+        let message = "no refusal";
+        try {
+          scanCensus(tree(treeFor(files, door)));
+        } catch (error) {
+          message = String((error as Error).message);
+        }
+        expect([door, form, message]).toEqual([
+          door,
+          form,
+          expect.stringContaining(
+            `:${line}: the ${door} opener is used in a form the census does not follow`,
+          ),
+        ]);
       }
-      expect([form, message]).toEqual([
-        form,
-        expect.stringContaining(
-          `:${line}: the rules opener is used in a form the census does not follow`,
-        ),
-      ]);
     }
+  });
+
+  test("one name bound through the openers of two doors fails the census, naming the line", () => {
+    const load = `await (await import(${DOOR})).openRules()`;
+    const claimsLoad = asDoor(load, "claims");
+    const both = (handlerText: string): Record<string, string> => ({
+      ...treeFor(rulesTree(""), "claims"),
+      ...rulesTree(handlerText),
+    });
+    // Two names, one for each door: both are followed.
+    const scanned = scanCensus(
+      tree(
+        both(
+          handleBody(
+            `const rules = ${load}.signals();\nconst claims = ${claimsLoad}.mirror();\nrules.writeSignal(vault);\nclaims.mirrorSignal(vault);`,
+          ),
+        ),
+      ),
+    );
+    expect(handlersIn(scanned, SIGNAL_KEY)).toEqual(["handle"]);
+    expect(handlersIn(scanned, asDoor(MIRROR_KEY, "claims"))).toEqual(["handle"]);
+    expect(handlersIn(scanned, MIRROR_KEY)).toEqual([]);
+    // One name for both: a read of it would resolve through one door alone.
+    const shared = [
+      "export async function first(vault: string): Promise<void> {",
+      `  const ops = ${load}.signals();`,
+      "  ops.writeSignal(vault);",
+      "}",
+      "export async function second(vault: string): Promise<void> {",
+      `  const ops = ${claimsLoad}.mirror();`,
+      "  ops.mirrorSignal(vault);",
+      "}",
+      "",
+    ].join("\n");
+    expect(() => scanCensus(tree(both(shared)))).toThrow(
+      "src/mcp/handler.ts:6: the claims opener is used in a form the census does not follow: `ops` is bound through the rules opener too",
+    );
   });
 
   test("a policy operation called on the policy a caller passes is the edge of the import it replaces", () => {
@@ -895,10 +1024,10 @@ await helper(vault, rules);`),
             "export function saveByClaims(vault: string, opts: { policy: any }): void {",
             "  opts.policy.assignIt(vault);",
             "}",
-            'export const door = () => import("../../claims/index.ts");',
+            'export const later = () => import("../../claims/attributes.ts");',
             "",
           ].join("\n"),
-          "src/core/claims/index.ts": 'export { assignIt } from "./attributes.ts";\n',
+          ...claimsDoor("attributes", "assignIt"),
           "src/core/claims/attributes.ts": [
             'import { writeLaneText } from "../../store/lane-pages.ts";',
             "export function assignIt(vault: string): void {",
@@ -916,7 +1045,7 @@ await helper(vault, rules);`),
         "    RulesMirrorGroup,",
         '    "mirrorSignal"',
         "  > &",
-        '  Pick<typeof import("../../claims/index.ts"), "assignIt">;',
+        '  Pick<ClaimsAttributesGroup, "assignIt">;',
         "",
       ].join("\n"),
     );

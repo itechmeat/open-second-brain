@@ -10,7 +10,6 @@
 {"rule":"D1","file":"src/cli/brain/verbs/anticipate.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/attest.ts","target":"src/core/brain/policy/signals/codes.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/board.ts","target":"src/core/brain/policy/untrusted-source.ts"}
-{"rule":"D1","file":"src/cli/brain/verbs/bridges.ts","target":"src/core/claims/schema-pack.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/claims.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/clusters.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/clusters.ts","target":"src/core/brain/policy/load.ts"}
