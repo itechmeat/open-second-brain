@@ -566,6 +566,24 @@ rules.mirrorSignal(vault);`),
     expect([signal, mirror]).toEqual([["handle"], ["handle"]]);
   });
 
+  test("an opener call written inside a string or comment is not a use", () => {
+    const load = `await (await import(${DOOR})).openRules()`;
+    const [signal] = handlersOf(
+      rulesTree(
+        handleBody(
+          [
+            `const rules = ${load}.signals();`,
+            'const openerExample = "openRules()";',
+            'const memberExample = "rules.writeSignal(vault)";',
+            "// rules.writeSignal(vault);",
+            "return openerExample + memberExample;",
+          ].join("\n"),
+        ),
+      ),
+    );
+    expect(signal).toEqual([]);
+  });
+
   test("a commented or quoted import declaration in the opener binds nothing", () => {
     const files = rulesTree(
       handleBody(`const rules = await (await import(${DOOR})).openRules().groups("signals", "mirror");
@@ -773,6 +791,27 @@ await helper(vault, rules);`),
           ),
         ),
         line: 3,
+      },
+      {
+        form: "a member invocation parenthesis on the next line",
+        files: rulesTree(
+          handleBody(`const rules = ${load}.signals();\nrules.writeSignal\n  (vault);`),
+        ),
+        line: 3,
+      },
+      {
+        form: "a loaded group destructured into a rest element",
+        files: rulesTree(
+          handleBody(`const { ...copy } = ${load}.signals();\ncopy.writeSignal(vault);`),
+        ),
+        line: 2,
+      },
+      {
+        form: "a loaded group destructured with a default",
+        files: rulesTree(
+          handleBody(`const { writeSignal = fallback } = ${load}.signals();\nwriteSignal(vault);`),
+        ),
+        line: 2,
       },
       {
         form: "a two-step member alias called optionally",
