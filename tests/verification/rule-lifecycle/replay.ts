@@ -253,6 +253,9 @@ function runRetiredStays(trace: Trace): StepCheck[] {
     check(0);
     for (let i = 1; i <= trace.steps.length; i += 1) {
       const record = recordOf(trace, i);
+      // The limit covers the reason the stale merge left; a later step that
+      // decides the reason again is compared as the door returns it.
+      if (record !== "merge-stale" && record !== "merge-local") restoredByStaleMerge = false;
       if (record === "retire-agent" || record === "retire-model") {
         const auth = record === "retire-agent" ? "agent" : "model";
         if (rules.preferencePresence(dev.env.vault, "rule", dev.env.configPath) === "retired") {
@@ -264,13 +267,7 @@ function runRetiredStays(trace: Trace): StepCheck[] {
             const before = new Set(stale.eventRecords().map((e) => e.record.id));
             stale.perform("R", () => stale.retire("rule", "stale-no-evidence", auth));
             const made = stale.newRecords(before);
-            for (const entry of made)
-              dev.copyInto(
-                stale,
-                [entry],
-                () => "R",
-                (body) => body,
-              );
+            for (const entry of made) dev.copyInto(stale, [entry], () => "R");
           } finally {
             stale.cleanup();
           }
@@ -312,12 +309,7 @@ function runRetiredStays(trace: Trace): StepCheck[] {
           mergeResult = result;
           restoredByStaleMerge = retiredBefore && result === "confirmed";
           for (const entry of stale.newRecords(before)) {
-            dev.copyInto(
-              stale,
-              [entry],
-              () => "M",
-              (body) => body,
-            );
+            dev.copyInto(stale, [entry], () => "M");
           }
         } finally {
           stale.cleanup();
@@ -426,12 +418,7 @@ function runOwnerWins(trace: Trace): StepCheck[] {
             e.record.body["preference"] === "pref-rule" &&
             e.record.body["fields"] !== undefined,
         );
-        dev.copyInto(
-          stale,
-          retirement,
-          () => modelId,
-          (body) => body,
-        );
+        dev.copyInto(stale, retirement, () => modelId);
       } finally {
         stale.cleanup();
       }
@@ -454,7 +441,6 @@ function runOwnerWins(trace: Trace): StepCheck[] {
               stale,
               made.filter((e) => e.record.kind === "preference-set"),
               () => "H",
-              (body) => body,
             );
           } finally {
             stale.cleanup();
@@ -500,7 +486,6 @@ function runOwnerWins(trace: Trace): StepCheck[] {
               stale,
               made.filter((e) => e.record.kind === "rule-subject"),
               () => modelId,
-              (body) => body,
             );
           } finally {
             stale.cleanup();
