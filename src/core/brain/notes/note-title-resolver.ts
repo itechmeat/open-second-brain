@@ -76,7 +76,7 @@ export function resolveNoteTarget(
   configPath: string,
   policy: NoteWalkPolicy,
 ): string {
-  requirePolicyOperations(policy, NOTE_WALK_POLICY_MEMBERS, "resolveNoteTitle");
+  requirePolicyOperations(policy, NOTE_WALK_POLICY_MEMBERS, "resolveNoteTarget");
   const raw = rawTarget ?? "";
   const body = extractTargetBody(raw);
   if (body.length === 0) {

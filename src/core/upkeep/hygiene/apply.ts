@@ -32,23 +32,32 @@
 import { requireRetargetOperations } from "../page-dedup.ts";
 import type { WikilinkRetargetPolicy } from "../../brain/notes/note-walk.ts";
 import { join } from "node:path";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 
 import { appendAuditRecord } from "../../reliability/audit.ts";
 import { HYGIENE_AUDIT_DIR } from "../../brain/audit-dirs.ts";
 import { retireDocumentCopies } from "../../brain/document-retire.ts";
-import { mergePreferences } from "../../rules/merge.ts";
+import { MERGE_POLICY_MEMBERS, mergePreferences } from "../../rules/merge.ts";
 import { brainDirsForWrite } from "../../brain/paths.ts";
 import { archivePage, executeRecompile, planRecompile } from "../../brain/recompile.ts";
 import { LaneEntryWithheldError } from "../../store/lane-reach-guard.ts";
 import { appendClaimEvent, type ResolveClaimDeviceId } from "../../claims/truth/store.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
-import type { WriteSubject } from "../../rules/write-disposition.ts";
+import {
+  WRITE_DISPOSITION_POLICY_MEMBERS,
+  type WriteSubject,
+} from "../../rules/write-disposition.ts";
 import { assertHygieneActionAtReach } from "./members-at-reach.ts";
 import { defaultConfigSnapshotGate } from "../../snapshots/snapshot-gate.ts";
 import type { HygienePlan } from "./plan.ts";
 import type { HygieneFinding } from "./types.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
+
+/** What the executors below read through the rule writers: a merge, a retirement, a digest. */
+const HYGIENE_WRITER_MEMBERS = Object.freeze([
+  ...MERGE_POLICY_MEMBERS,
+  ...WRITE_DISPOSITION_POLICY_MEMBERS,
+] satisfies ReadonlyArray<keyof HygieneApplyOptions["policy"]>);
 
 export interface HygieneApplyOptions {
   /** The policy operations the module reads from its caller. */
@@ -261,6 +270,7 @@ export async function applyHygienePlan(
   }
   // The loop below is fail-soft: a missing operation refuses the whole call instead.
   requireRetargetOperations(opts.policy, "applyHygienePlan");
+  requirePolicyOperations(opts.policy, HYGIENE_WRITER_MEMBERS, "applyHygienePlan");
   const dryRun = opts.dryRun === true;
   // Vault-identity write guard (context-integrity-gates, Unit J), placed
   // per the one rule the three appliers now share: at the entry point,

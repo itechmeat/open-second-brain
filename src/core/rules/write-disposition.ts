@@ -182,6 +182,15 @@ export function requireRulePolicyMembers(
   }
 }
 
+/** The policy members the disposition resolver requires of its caller. */
+export const WRITE_DISPOSITION_POLICY_MEMBERS = Object.freeze(
+  Object.keys({
+    loadPermissionsDocumentFor: true,
+    resolveWriteApprovalLane: true,
+    appendDecisionLedger: true,
+  } satisfies Record<keyof WriteDispositionPolicy, true>) as Array<keyof WriteDispositionPolicy>,
+);
+
 function documentActionFor(lane: ReviewLane): PermissionAction {
   return lane === REVIEW_LANE.ingest ? "ingest" : "write";
 }

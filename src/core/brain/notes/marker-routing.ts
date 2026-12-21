@@ -24,8 +24,8 @@
  * vocabulary, nothing touched.
  */
 
-import type { RuleCallerPort } from "../../rules/index.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import type { RuleCallerPort, RulesPreferencesGroup } from "../../rules/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 import {
   isFactMarker,
   isSkillMarker,
@@ -47,6 +47,34 @@ export const ROUTED_MARKER_KINDS: ReadonlySet<MarkerKind> = new Set<MarkerKind>(
 
 /** The parsed input of a derived fact. */
 type DeriveFactInput = ReturnType<FactMarkerPolicy["parseDeriveFactInput"]>;
+
+/** What the preference writer reads of the policy value handed on to it. */
+type PreferenceWriterPolicy = Parameters<RulesPreferencesGroup["writePreference"]>[2]["policy"];
+
+/**
+ * Every operation of a fact marker: the ones its route reads and the ones
+ * the preference writer reads. The route runs inside the fail-soft marker
+ * loop of its caller, so all of them are asked for before that loop.
+ */
+export const FACT_MARKER_POLICY_MEMBERS = Object.freeze(
+  Object.keys({
+    deriveFact: true,
+    DeriveFactError: true,
+    parseDeriveFactInput: true,
+    resolvePreferenceSlug: true,
+    writePreference: true,
+    memoryPageExists: true,
+    loadIntegrityConfigForWrite: true,
+    loadIntegrityConfigSafe: true,
+    loadPermissionsDocumentFor: true,
+    appendDecisionLedger: true,
+    loadSchemaPack: true,
+    mergeFrontmatterTiered: true,
+    FrontmatterTierConflictError: true,
+  } satisfies Record<keyof (FactMarkerPolicy & PreferenceWriterPolicy), true>) as Array<
+    keyof (FactMarkerPolicy & PreferenceWriterPolicy)
+  >,
+);
 
 /** Where the marker was found, and the clock to stamp the artifact with. */
 export interface CaptureRouteContext {
@@ -125,6 +153,7 @@ export function routeCaptureMarker(
   ctx: CaptureRouteContext,
   configPath: string,
 ): CaptureRouteResult {
+  requirePolicyOperations(ctx?.policy, FACT_MARKER_POLICY_MEMBERS, "routeCaptureMarker");
   if (isFactMarker(marker)) return routeFactMarker(vault, marker, ctx, configPath);
   if (isSkillMarker(marker)) return routeSkillMarker(vault, marker, ctx);
   throw new Error(`no capture route for marker kind: ${marker.kind}`);
@@ -143,6 +172,7 @@ export function previewCaptureMarker(
   marker: ParsedMarker,
   ctx: CaptureRouteContext,
 ): CaptureRouteResult {
+  requirePolicyOperations(ctx?.policy, FACT_MARKER_POLICY_MEMBERS, "previewCaptureMarker");
   if (isFactMarker(marker)) return previewFactMarker(vault, marker, ctx.policy);
   if (isSkillMarker(marker)) {
     return skillRouteResult(ctx.skillProposals.preview(vault, skillInput(marker, ctx)));

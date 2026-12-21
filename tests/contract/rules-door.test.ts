@@ -493,7 +493,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: ["OperatorDreamSummary", "SummaryDoctorPass"],
   },
   "./trust/owner-write-gate.ts": {
-    values: ["OWNER_SCOPE_WRITES_KEY", "refuseCrossOwnerWrite"],
+    values: ["refuseCrossOwnerWrite"],
     types: [],
   },
   "./trust/retrieval-gate.ts": {
@@ -531,12 +531,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: ["IntakeTrust"],
   },
   "./write-disposition.ts": {
-    values: [
-      "WriteRefusedError",
-      "decideWriteDisposition",
-      "refuseDocumentDeny",
-      "substrateSubject",
-    ],
+    values: ["decideWriteDisposition", "refuseDocumentDeny", "substrateSubject"],
     types: ["ResolveWriteDispositionOptions", "WriteDispositionPolicy", "WriteSubject"],
   },
 };

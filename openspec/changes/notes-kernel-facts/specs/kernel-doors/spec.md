@@ -22,7 +22,7 @@ The door of `core/paths` SHALL export, from existing kernel files with no import
 
 ### Requirement: The paths door holds the write refusal facts and the caller checks
 
-The door of `core/paths` SHALL export, from existing kernel files, the refusal vocabulary of a write with its error class, the key of the owner write gate and the two checks of a value a caller supplies, in addition to the names its inventory held before. The files that defined the first two SHALL forward the same bindings, so that `instanceof` holds for an error raised through either path.
+The door of `core/paths` SHALL export, from existing kernel files, the refusal vocabulary of a write with its error class, the key of the owner write gate and the two checks of a value a caller supplies, in addition to the names its inventory held before.
 
 #### Scenario: The added row of the inventory
 
@@ -31,14 +31,18 @@ The door of `core/paths` SHALL export, from existing kernel files, the refusal v
 
 | Module | Values | Types |
 | --- | --- | --- |
-| `core/paths` | `requireOwnerProtection`, `requirePolicyOperations`, `OWNER_SCOPE_WRITES_KEY`, `WRITE_REFUSAL_CODE_LIST`, `WRITE_REFUSAL_CODES`, `WriteRefusedError`, `isWriteRefusalCode` | `WriteRefusalCode`, `WriteRefusalVia`, `WriteRefusedFields` |
-
-#### Scenario: A refusal raised by the rules module
-
-- **WHEN** a write a permissions document denies raises its refusal in `src/core/rules/write-disposition.ts`
-- **THEN** a tool that imports `WriteRefusedError` from the `core/paths` door recognises it by `instanceof`
+| `core/paths` | `requireOwnerProtection`, `requirePolicyOperations`, `OWNER_SCOPE_WRITES_KEY`, `WRITE_REFUSAL_CODE_LIST`, `WRITE_REFUSAL_CODES`, `WriteRefusedError`, `isWriteRefusalCode` | `OwnerProtection`, `OwnerRestriction`, `OwnerWarning`, `WriteRefusalCode`, `WriteRefusalVia`, `WriteRefusedFields` |
 
 #### Scenario: A value without an operation
 
 - **WHEN** `requirePolicyOperations` is called with a value that lacks a named member
 - **THEN** it throws a `TypeError` naming the consumer and the member
+
+### Requirement: The lowered refusal facts are forwarded by their former files
+
+The three files that defined the refusal vocabulary, the key and the check of the owner protection SHALL forward the same bindings, so that `instanceof` holds for an error raised through either path. No group of the rules handle SHALL hold `WriteRefusedError` or `OWNER_SCOPE_WRITES_KEY`.
+
+#### Scenario: A refusal raised by the rules module
+
+- **WHEN** a write a permissions document denies raises its refusal in `src/core/rules/write-disposition.ts`
+- **THEN** a tool that imports `WriteRefusedError` from the `core/paths` door recognises it by `instanceof`

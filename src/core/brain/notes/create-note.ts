@@ -407,13 +407,18 @@ export const NOTE_TARGET_POLICY_MEMBERS = Object.freeze([
   "viewFolderRefusalWith",
 ] as const satisfies ReadonlyArray<keyof NoteTargetPolicy>);
 
-/** The operations a note write reads from its policy value (`NoteWritePolicy`). */
-export const NOTE_WRITE_POLICY_MEMBERS = Object.freeze([
-  ...NOTE_TARGET_POLICY_MEMBERS,
+/** The operations the owner gate of a note reads from its policy value. */
+export const NOTE_OWNER_GATE_POLICY_MEMBERS = Object.freeze([
   "loadIntegrityConfigSafe",
   "loadPermissionsDocumentFor",
   "appendDecisionLedger",
   "refuseCrossOwnerWrite",
+] as const satisfies ReadonlyArray<keyof NoteOwnerGatePolicy>);
+
+/** The operations a note write reads from its policy value (`NoteWritePolicy`). */
+export const NOTE_WRITE_POLICY_MEMBERS = Object.freeze([
+  ...NOTE_TARGET_POLICY_MEMBERS,
+  ...NOTE_OWNER_GATE_POLICY_MEMBERS,
   "resolveWriteApprovalLane",
   "decideWriteDisposition",
   "loadSchemaPack",
@@ -694,6 +699,7 @@ export function noteOwnerGateVerdict(
   subject?: WriteSubject,
   warn?: ((path: string, field: string, message: string) => void) | undefined,
 ): NoteOwnerGateOutcome {
+  requirePolicyOperations(policy, NOTE_OWNER_GATE_POLICY_MEMBERS, "noteOwnerGateVerdict");
   const claim = frontmatter?.[NOTE_OWNER_FRONTMATTER_KEY];
   if (claim === undefined || claim === null) {
     return { refused: false, watch: false, named: "", resolvedIdentity: "" };

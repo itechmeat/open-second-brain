@@ -127,8 +127,11 @@ export type WikilinkRetargetPolicy = WikilinkWalkPolicy &
 /** The signal readers a listing of the staged signals reads from its caller. */
 export type PendingSignalReads = Pick<RulesSignalsGroup, "parseSignal" | "parseStoreSignal">;
 
-/** The operations an applied or rejected queue entry reads from its caller. */
-export type PendingResolutionPolicy = Pick<RulePolicyPort, "appendDecisionLedger"> &
+/** The operation an applied or rejected page of the queue reads from its caller. */
+export type PendingPageResolutionPolicy = Pick<RulePolicyPort, "appendDecisionLedger">;
+
+/** The operations an applied or rejected signal of the queue reads from its caller. */
+export type PendingResolutionPolicy = PendingPageResolutionPolicy &
   Pick<RulesSignalsGroup, "routeSignalState">;
 
 /** The attribute operations of the claims door a marker write-back reads from its caller. */

@@ -78,10 +78,12 @@ import {
   classifyRecoverability,
   type DestructiveBlastRadius,
   type RecoverabilityVerdict,
+  requirePolicyOperations,
 } from "../paths/index.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import {
   refuseDocumentDeny,
+  WRITE_DISPOSITION_POLICY_MEMBERS,
   type WriteDispositionPolicy,
   type WriteSubject,
 } from "../rules/write-disposition.ts";
@@ -248,6 +250,7 @@ export function retireDocumentCopies(
 ): RetireDocumentsResult {
   // Each copy below fails on its own: a missing operation refuses the call instead.
   requireRetargetOperations(opts?.policy, "retireDocumentCopies");
+  requirePolicyOperations(opts.policy, WRITE_DISPOSITION_POLICY_MEMBERS, "retireDocumentCopies");
   // Write guard first - see the module header. This applier always
   // writes when called; the dry-run boundary lives in the hygiene plan.
   assertVaultIdentityForWrite(vault);

@@ -16,6 +16,7 @@
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 import {
   applyPendingLane,
+  laneOfId,
   listPendingLane,
   listPendingPages,
   PendingSignalNotFoundError,
@@ -31,6 +32,7 @@ import {
   parse,
   usageError,
   pendingSignalReads,
+  pendingPageOperations,
   pendingResolutionOperations,
 } from "../helpers.ts";
 
@@ -124,6 +126,15 @@ async function pendingList(argv: string[]): Promise<number> {
   }
 }
 
+/** The writes of one resolution, loaded for its lane only; a preview writes nothing. */
+async function resolutionWrites(id: string, dryRun: boolean) {
+  if (dryRun) return { dryRun: true } as const;
+  const signal = laneOfId(id) === REVIEW_LANE.signals;
+  return {
+    policy: signal ? await pendingResolutionOperations() : await pendingPageOperations(),
+  };
+}
+
 async function pendingApply(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
@@ -134,10 +145,12 @@ async function pendingApply(argv: string[]): Promise<number> {
   const { vault } = brainVerbContext(flags);
   const dryRun = flags["dry-run"] === true;
   try {
-    const res = applyPendingLane(vault, positional[0]!, defaultConfigSnapshotGate(), {
-      policy: await pendingResolutionOperations(),
-      dryRun,
-    });
+    const res = applyPendingLane(
+      vault,
+      positional[0]!,
+      defaultConfigSnapshotGate(),
+      await resolutionWrites(positional[0]!, dryRun),
+    );
     // `status` is the one field that distinguishes the preview from the
     // move, so a caller reading JSON cannot mistake one for the other.
     if (flags["json"]) {
@@ -174,8 +187,7 @@ async function pendingReject(argv: string[]): Promise<number> {
   const dryRun = flags["dry-run"] === true;
   try {
     const res = rejectPendingLane(vault, positional[0]!, reason, defaultConfigSnapshotGate(), {
-      policy: await pendingResolutionOperations(),
-      dryRun,
+      ...(await resolutionWrites(positional[0]!, dryRun)),
       now: new Date(),
     });
     if (flags["json"]) {

@@ -165,15 +165,44 @@ export function noVaultRootFrom(source: PlatformDirsEnv): string {
   return join(stateRootDir(source), "no-vault");
 }
 
+/** Restrict `path` to the current user: the Windows ACL, a no-op elsewhere. */
+export type OwnerRestriction = (
+  path: string,
+  kind: "file" | "directory",
+  platform?: NodeJS.Platform,
+  force?: boolean,
+) => boolean;
+
+/** Report a warning the operation continues past; the host writes it to standard error. */
+export type OwnerWarning = (text: string) => void;
+
+/** Brand that only the host restriction carries; never declared at run time. */
+declare const ownerOnlyRestriction: unique symbol;
+
 /**
- * Return `protectToOwner` itself, or refuse by name when it is absent:
- * the current-user restriction only host code may supply is required
- * wherever protection runs, and nothing silently skips it.
+ * The restriction as the custody files take it, with its warning
+ * channel. The brand has no value and no exported name, so a plain
+ * function does not type-check here:
+ * the one value of this type is `restrictToOwner`, branded where it is
+ * defined in `core/runtime/owner-acl.ts`, and every other supply forwards
+ * a value it received. `tests/core/architecture/owner-protection-census.test.ts`
+ * holds the one branding cast to that file.
  */
-export function requireOwnerProtection<T extends (...args: never[]) => unknown>(
-  protectToOwner: T | undefined,
-): T {
-  if (typeof protectToOwner !== "function") {
+export type OwnerProtection = OwnerRestriction & {
+  readonly warn: OwnerWarning;
+  readonly [ownerOnlyRestriction]: true;
+};
+
+/**
+ * Return `protectToOwner` itself, or refuse by name when it is absent or
+ * is a plain function without the warning channel of the restriction. The
+ * current-user restriction only host code may supply is required wherever
+ * protection runs, and nothing silently skips it.
+ */
+export function requireOwnerProtection(
+  protectToOwner: OwnerProtection | undefined,
+): OwnerProtection {
+  if (typeof protectToOwner !== "function" || typeof protectToOwner.warn !== "function") {
     throw new Error(
       "owner protection is required: supply the current-user restriction from host or entry code",
     );

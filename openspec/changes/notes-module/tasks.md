@@ -1,6 +1,6 @@
 # Tasks for the notes module
 
-Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduation.md`, both catalogue forms, then this change folder. Work in order: sections 0 to 6 are part A and section 7 is part B, and part B starts from the merged part A. Before each task, read the design decision and the spec requirement it names. Tick each box as soon as its evidence is complete, so that an interrupted run resumes at the first open box. Part A lands in several pull requests: the second, the policy context of notes, did tasks 2.1 to 2.5 and 2.9 to 2.16, and the third, the rules and claims operations of notes, did tasks 1.2, 2.6 and 2.17 to 2.25, each with its own records and gates; sections 0, 8, 9 and 10 run in full for the pull request that declares the module and for part B, and stay open until then. Partial edits from an earlier attempt may already be in the tree: review them, keep what is right and finish the rest. If the design and the code disagree, stop at that task and report the exact difference.
+Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduation.md`, both catalogue forms, then this change folder. Work in order: sections 0 to 6 are part A and section 7 is part B, and part B starts from the merged part A. Before each task, read the design decision and the spec requirement it names. Tick each box as soon as its evidence is complete, so that an interrupted run resumes at the first open box. Part A lands in several pull requests: the second, the policy context of notes, did tasks 2.1 to 2.5 and 2.9 to 2.16, and the third, the rules and claims operations of notes, did tasks 1.2, 2.6, 2.17 to 2.25 and 2.27 to 2.29, each with its own records and gates; sections 0, 8, 9 and 10 run in full for the pull request that declares the module and for part B, and stay open until then. Partial edits from an earlier attempt may already be in the tree: review them, keep what is right and finish the rest. If the design and the code disagree, stop at that task and report the exact difference.
 
 ## Environment and rules
 
@@ -54,6 +54,9 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 - [x] 2.24 The reach census follows the members of the notes ports, with a fixture case that fails without the rule.
 - [x] 2.25 Records, pins and gates of this pull request as in 2.14 and 2.15, with the figures in `evidence.md`.
 - [ ] 2.26 The schema pack read of `write-session/engine.ts` (Decision 12 item 9), after the claims door loads its operations on demand.
+- [x] 2.27 Owner protection branded in its type and its check, and the members a writer reads behind a fail-soft catch asked for at the entry (Decision 12 items 1 and 7), a case per entry and member.
+- [x] 2.28 Values composed in the branch that reads them (Decision 12 item 8): `brain_trigger`, `brain_hygiene`, `brain pending apply` and `reject`; `tests/mcp/notes-caller-routes.test.ts` and the pending cases of `tests/cli/notes-routes.test.ts`.
+- [x] 2.29 `WriteRefusedError` and `OWNER_SCOPE_WRITES_KEY` out of the group `gates`, with the door test, the delta and the page.
 
 ## 3. Part A: store remainder rows (design Decision 9)
 

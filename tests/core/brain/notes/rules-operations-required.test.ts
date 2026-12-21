@@ -24,6 +24,7 @@ import {
 import {
   applyPendingLane,
   listPendingLane,
+  PendingSignalNotFoundError,
   rejectPendingLane,
 } from "../../../../src/core/brain/notes/pending/pending-lanes.ts";
 import {
@@ -41,7 +42,15 @@ import {
 } from "../../../../src/core/brain/notes/wikilink-retarget.ts";
 import { buildTodayDashboard } from "../../../../src/core/brain/temporal/today-dashboard.ts";
 import { routeExtractedFacts } from "../../../../src/core/claims/index.ts";
+import { captureSessionLifecycleEvent } from "../../../../src/core/brain/session-lifecycle.ts";
+import { noteOwnerGateVerdict } from "../../../../src/core/brain/notes/create-note.ts";
+import {
+  previewCaptureMarker,
+  routeCaptureMarker,
+} from "../../../../src/core/brain/notes/marker-routing.ts";
+import { resolveNoteTarget as resolveNoteTitle } from "../../../../src/core/brain/notes/note-title-resolver.ts";
 import { openRules } from "../../../../src/core/rules/index.ts";
+import type { RulesPreferencesGroup, RulesSignalsGroup } from "../../../../src/core/rules/index.ts";
 import { applyHygienePlan } from "../../../../src/core/upkeep/hygiene/apply.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
@@ -108,15 +117,69 @@ const ADVISORY_READS = [
 ];
 const RETIRED_READS = ["storeRetiredRecords", "parseRetired"];
 const RESOLUTION = ["appendDecisionLedger", "routeSignalState"];
-const FACT_MARKERS = [
-  "writeSignal",
-  "deriveFact",
-  "DeriveFactError",
-  "parseDeriveFactInput",
-  "resolvePreferenceSlug",
-  "writePreference",
-  "memoryPageExists",
+type SignalWriterPolicy = Parameters<RulesSignalsGroup["writeSignal"]>[2]["policy"];
+type PreferenceWriterPolicy = Parameters<RulesPreferencesGroup["writePreference"]>[2]["policy"];
+
+/** What the signal writer reads behind the call that hands the policy value on. */
+const SIGNAL_WRITER = Object.keys({
+  loadPermissionsDocumentFor: true,
+  resolveWriteApprovalLane: true,
+  appendDecisionLedger: true,
+} satisfies Record<keyof SignalWriterPolicy, true>);
+/** What the preference writer reads behind the call that hands the policy value on. */
+const PREFERENCE_WRITER = Object.keys({
+  loadIntegrityConfigForWrite: true,
+  loadIntegrityConfigSafe: true,
+  loadPermissionsDocumentFor: true,
+  appendDecisionLedger: true,
+  loadSchemaPack: true,
+  mergeFrontmatterTiered: true,
+  FrontmatterTierConflictError: true,
+} satisfies Record<keyof PreferenceWriterPolicy, true>);
+/** What a merge of two preferences reads, its rewrite and its digest included. */
+const PREFERENCE_MERGE = [
+  "buildEntityIndex",
+  "guardEntityMerge",
+  ...PREFERENCE_WRITER,
+  "loadBrainConfig",
+  "loadGuardrailsConfigSafe",
 ];
+/** What a fact marker reads itself, and what the preference writer reads behind it. */
+const FACT_MARKERS = [
+  ...new Set([
+    "deriveFact",
+    "DeriveFactError",
+    "parseDeriveFactInput",
+    "resolvePreferenceSlug",
+    "writePreference",
+    "memoryPageExists",
+    ...PREFERENCE_WRITER,
+  ]),
+];
+const OWNER_GATE = [
+  "loadIntegrityConfigSafe",
+  "loadPermissionsDocumentFor",
+  "appendDecisionLedger",
+  "refuseCrossOwnerWrite",
+];
+const CAPTURE = ["loadBrainConfigDetailedAt", ...SIGNAL_WRITER];
+const FACT_MARKER = {
+  kind: "fact",
+  topic: "t",
+  principle: "p",
+  premise: ["pref-a"],
+  level: "deduced",
+  originLine: 1,
+} as never;
+const routeContext = (policy: never) =>
+  ({
+    policy,
+    platformDirsEnv: processDirsEnv(),
+    sourceRef: "[[Notes/Old]]",
+    now: new Date("2026-06-04T10:00:00Z"),
+    skillProposals: DECLARED_SKILL_PROPOSALS,
+    unconfirmedWindowDays: 7,
+  }) as never;
 
 const ENTRIES: ReadonlyArray<Entry> = [
   {
@@ -152,7 +215,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "retireDocumentCopies",
-    members: WIKILINK_RETARGET_POLICY_MEMBERS,
+    members: [...WIKILINK_RETARGET_POLICY_MEMBERS, ...SIGNAL_WRITER],
     invoke: (policy) =>
       retireDocumentCopies(vault, [{ path: "Brain/x.md", canonical: "Brain/y.md" }], {
         policy,
@@ -185,7 +248,9 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "scanInline",
-    members: [...NOTE_WALK_POLICY_MEMBERS, ...FACT_MARKERS],
+    members: [
+      ...new Set([...NOTE_WALK_POLICY_MEMBERS, "writeSignal", ...SIGNAL_WRITER, ...FACT_MARKERS]),
+    ],
     invoke: (policy) =>
       scanInline(vault, {
         policy,
@@ -278,7 +343,9 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "applyHygienePlan",
-    members: WIKILINK_RETARGET_POLICY_MEMBERS,
+    members: [
+      ...new Set([...WIKILINK_RETARGET_POLICY_MEMBERS, ...PREFERENCE_MERGE, ...SIGNAL_WRITER]),
+    ],
     invoke: (policy) =>
       applyHygienePlan(
         vault,
@@ -290,8 +357,46 @@ const ENTRIES: ReadonlyArray<Entry> = [
       ),
   },
   {
+    name: "noteOwnerGateVerdict",
+    members: OWNER_GATE,
+    // No owner named: the refusal still comes before the early return.
+    invoke: (policy) =>
+      noteOwnerGateVerdict(vault, undefined, defaultConfigPath(), processDirsEnv(), policy),
+  },
+  {
+    name: "routeCaptureMarker",
+    members: FACT_MARKERS,
+    invoke: (policy) =>
+      routeCaptureMarker(vault, FACT_MARKER, routeContext(policy), defaultConfigPath()),
+  },
+  {
+    name: "previewCaptureMarker",
+    members: FACT_MARKERS,
+    invoke: (policy) => previewCaptureMarker(vault, FACT_MARKER, routeContext(policy)),
+  },
+  {
+    name: "resolveNoteTarget",
+    members: NOTE_WALK_POLICY_MEMBERS,
+    invoke: (policy) =>
+      resolveNoteTitle(vault, "[[Old]]", processDirsEnv(), defaultConfigPath(), policy),
+  },
+  {
+    name: "captureSessionLifecycleEvent",
+    members: CAPTURE,
+    invoke: (policy) =>
+      captureSessionLifecycleEvent(
+        vault,
+        {
+          hook_event_name: "UserPromptSubmit",
+          session_id: "session",
+          prompt: "see https://example.com/a for the rule",
+        },
+        { policy, platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() } as never,
+      ),
+  },
+  {
     name: "routeExtractedFacts",
-    members: ["resolveWriteApprovalLane"],
+    members: SIGNAL_WRITER,
     invoke: (policy) =>
       routeExtractedFacts(
         vault,
@@ -320,7 +425,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "commitExtractedSignals",
-    members: ["resolveWriteApprovalLane"],
+    members: CAPTURE,
     invoke: async (policy) => {
       const { commitExtractedSignals } = await openRules().extraction();
       return commitExtractedSignals(
@@ -380,4 +485,80 @@ test("the basename universe names the missing set of signal states", () => {
   expect(() => collectAllBasenames(vault, rest as never)).toThrow(
     new TypeError("collectAllBasenames requires the policy value UNSTAGED_STATES from the caller"),
   );
+});
+
+describe("a routed fact with nothing to route", () => {
+  for (const member of SIGNAL_WRITER) {
+    test(`is refused without ${member} before its early return`, () => {
+      expect(() =>
+        routeExtractedFacts(
+          vault,
+          {
+            policy: without(member),
+            host: {
+              classifyDurability: () => ({ durable: true }),
+              resolveDurabilityDenylist: () => [],
+              writeSignal: () => ({ id: "", path: "" }),
+            },
+            facts: [],
+          } as never,
+          defaultConfigPath(),
+        ),
+      ).toThrow(
+        new TypeError(
+          `routeExtractedFacts requires the policy operation ${member} from the caller`,
+        ),
+      );
+    });
+  }
+});
+
+describe("the signal writer asks for what its disposition reads", () => {
+  for (const member of SIGNAL_WRITER) {
+    test(`a policy value without ${member} is refused by name and nothing is written`, async () => {
+      const { writeSignal } = await openRules().signals();
+      const before = tree();
+      expect(() =>
+        writeSignal(vault, { topic: "t" } as never, {
+          policy: without(member),
+          platformDirsEnv: processDirsEnv(),
+        }),
+      ).toThrow(`writeSignal requires the policy operation ${member} from the caller`);
+      expect(tree()).toBe(before);
+    });
+  }
+});
+
+describe("a resolution of the queue asks for the writes of its lane", () => {
+  const page = "note-2026-06-04-Old";
+  const { routeSignalState: _state, appendDecisionLedger: _ledger, ...neither } = testRulePolicy;
+
+  test("a page is refused without the ledger append and needs no signal writer", () => {
+    expect(() =>
+      applyPendingLane(vault, page, defaultConfigSnapshotGate(), { policy: neither as never }),
+    ).toThrow(
+      new TypeError(
+        "applyPendingLane requires the policy operation appendDecisionLedger from the caller",
+      ),
+    );
+    const { appendDecisionLedger } = testRulePolicy;
+    expect(() =>
+      applyPendingLane(vault, page, defaultConfigSnapshotGate(), {
+        policy: { appendDecisionLedger },
+      }),
+    ).toThrow(PendingSignalNotFoundError);
+  });
+
+  test("a preview writes nothing and reads neither, for a page and for a signal", () => {
+    const before = tree();
+    for (const id of [page, "sig-2026-06-04-x"]) {
+      expect(() =>
+        applyPendingLane(vault, id, defaultConfigSnapshotGate(), { dryRun: true }),
+      ).toThrow(PendingSignalNotFoundError);
+      expect(() =>
+        rejectPendingLane(vault, id, "no", defaultConfigSnapshotGate(), { dryRun: true }),
+      ).toThrow(PendingSignalNotFoundError);
+    }
+    expect(tree()).toBe(before);
+  });
 });

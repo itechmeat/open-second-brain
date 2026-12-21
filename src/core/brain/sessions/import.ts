@@ -72,7 +72,7 @@ import { discoverMarkersDetailed, isFeedbackMarker } from "../notes/inline.ts";
 
 import { stampPromptDerivedLine } from "../../sources/provenance/content-class.ts";
 import { importSessionRecall } from "../session-recall.ts";
-import { isoDateAt, isoSecondAt } from "../../paths/index.ts";
+import { isoDateAt, isoSecondAt, requirePolicyOperations } from "../../paths/index.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../types.ts";
 import {
   clearSessionCheckpoint,
@@ -400,11 +400,21 @@ async function chooseAdapter(
   return a;
 }
 
+/** The policy members a capture reads in its boundary and through the signal writer. */
+const CAPTURE_POLICY_MEMBERS = Object.freeze([
+  "loadBrainConfigDetailedAt",
+  "loadPermissionsDocumentFor",
+  "resolveWriteApprovalLane",
+  "appendDecisionLedger",
+] as const satisfies ReadonlyArray<keyof import("../../brain/policy/index.ts").RulePolicyPort>);
+
 export async function importSession(
   vault: string,
   path: string,
   opts: ImportSessionOptions,
 ): Promise<ImportSessionResult> {
+  // A turn that cannot be written is one collected error: a missing operation refuses the call.
+  requirePolicyOperations(opts?.policy, CAPTURE_POLICY_MEMBERS, "importSession");
   const rules = await (
     await import("../../rules/index.ts")
   )

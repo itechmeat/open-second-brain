@@ -964,7 +964,7 @@ function noVaultRootFrom(source) {
   return join2(stateRootDir(source), "no-vault");
 }
 function requireOwnerProtection(protectToOwner) {
-  if (typeof protectToOwner !== "function") {
+  if (typeof protectToOwner !== "function" || typeof protectToOwner.warn !== "function") {
     throw new Error("owner protection is required: supply the current-user restriction from host or entry code");
   }
   return protectToOwner;

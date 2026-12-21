@@ -53,6 +53,7 @@ import { loadDedupIndex } from "../../audit/dedup-telemetry.ts";
 import { discoverMarkersDetailed, isFeedbackMarker } from "./inline.ts";
 import { rewriteMarkers, type RewriteOp } from "./inline-rewrite.ts";
 import {
+  FACT_MARKER_POLICY_MEMBERS,
   previewCaptureMarker,
   routeCaptureMarker,
   ROUTED_MARKER_KINDS,
@@ -104,16 +105,27 @@ export interface ScanInlineOptions {
   readonly skillProposals: SkillProposalQueue;
 }
 
-/** The operations the scan reads from its policy value itself; the writers check their own. */
+/** What the signal writer reads of the policy value handed on to it. */
+type SignalWriterPolicy = Parameters<RulesSignalsGroup["writeSignal"]>[2]["policy"];
+
+const SIGNAL_WRITER_POLICY_MEMBERS = Object.freeze(
+  Object.keys({
+    loadPermissionsDocumentFor: true,
+    resolveWriteApprovalLane: true,
+    appendDecisionLedger: true,
+  } satisfies Record<keyof SignalWriterPolicy, true>) as Array<keyof SignalWriterPolicy>,
+);
+
+/**
+ * The operations the scan reads and the ones its writers read. A refusal of
+ * a writer is one collected error of the scan, so a missing operation of a
+ * writer is asked for here, before any marker is read.
+ */
 const SCAN_INLINE_POLICY_MEMBERS = Object.freeze([
   ...NOTE_WALK_POLICY_MEMBERS,
   "writeSignal",
-  "deriveFact",
-  "DeriveFactError",
-  "parseDeriveFactInput",
-  "resolvePreferenceSlug",
-  "writePreference",
-  "memoryPageExists",
+  ...SIGNAL_WRITER_POLICY_MEMBERS,
+  ...FACT_MARKER_POLICY_MEMBERS,
 ] as const satisfies ReadonlyArray<keyof ScanInlineOptions["policy"]>);
 
 export interface ScanInlineErrorEntry {

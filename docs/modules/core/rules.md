@@ -6,6 +6,8 @@ The pure page axes of a memory page's frontmatter (the lifecycle and tier values
 
 The managed-block marker spellings and block ids of the agent rules files are lowered into `core/paths`, whose door exports them; no group of the rules handle holds them.
 
+The refusal vocabulary of a write with its error `WriteRefusedError` and the key of the owner write gate are lowered into `core/paths`, whose door exports them. `write-disposition.ts` and `trust/owner-write-gate.ts` forward them to the files that import them there; no group of the rules handle holds them.
+
 The note mirror, its outcome table and the report composer of a mirror live in `src/core/brain/log.ts`, the appender the mirror writes through; the `mirror` group of the rules handle holds the signal mirror and the namespace resolver only, and the door exports no type `MirrorOutcome`.
 
 The group `vaultMap` holds the vault map readers a note walk takes, and the group `pageRecords` the parsed records of the store beside the page views of the group `pages`; each loads its one file.

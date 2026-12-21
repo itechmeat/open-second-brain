@@ -476,6 +476,13 @@ function unionAnchors(
   return out;
 }
 
+/** The policy members the lane read and the signal writer read of a routed fact. */
+const FACT_ROUTE_POLICY_MEMBERS = Object.freeze([
+  "loadPermissionsDocumentFor",
+  "resolveWriteApprovalLane",
+  "appendDecisionLedger",
+] as const satisfies ReadonlyArray<keyof RulePolicyPort>);
+
 /**
  * Write extracted facts as `source_type: extracted` signals. Facts
  * that name a registered canonical entity (or alias) carry the
@@ -498,6 +505,7 @@ export function routeExtractedFacts(
     );
   }
   if (input.facts.length === 0) {
+    requirePolicyOperations(input.policy, FACT_ROUTE_POLICY_MEMBERS, "routeExtractedFacts");
     return { created: 0, withheld: 0, deduped: 0, durabilityRejected: 0, ambientWithheld: 0 };
   }
   // The write-approval toggle below is resolved from the caller's config
@@ -534,9 +542,9 @@ export function routeExtractedFacts(
   if (typeof input.ambientTtlDays !== "number" || !Number.isFinite(input.ambientTtlDays)) {
     throw new TypeError("routeExtractedFacts requires ambientTtlDays from the caller");
   }
-  // Asked before any write: the lane read below falls back to "off" when the settings
-  // cannot be read, which a missing operation must never look like.
-  requirePolicyOperations(input.policy, ["resolveWriteApprovalLane"], "routeExtractedFacts");
+  // Asked before any write: the lane read below falls back to "off" and a refused signal
+  // write is only counted, which a missing operation must never look like.
+  requirePolicyOperations(input.policy, FACT_ROUTE_POLICY_MEMBERS, "routeExtractedFacts");
   const ambientWriteback = input.ambientWriteback;
   const ambientTtlDays = input.ambientTtlDays;
 

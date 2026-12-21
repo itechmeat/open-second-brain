@@ -84,7 +84,8 @@ Measured with Bun 1.5.0 by the same scripts, against the tree that holds the pol
 | CLI `note-lifecycle move` and `move-folder`, applied | 707, 707 | 699, 699 |
 | CLI `session submit`, `session approve`, `panel submit` | 434 each | 427 each |
 | CLI `scan-inline`, `apply-markers` | 538, 514 | 538, 486 |
-| CLI `pending list`, `pending list --lane notes`, `pending apply` | 431, 431, 431 | 428, 403, 433 (accepted load, design Decision 12 item 8) |
+| CLI `pending list`, `pending list --lane notes`, `pending apply` of a `sig-` id | 431, 431, 431 | 428, 403, 433 (accepted load, design Decision 12 item 8) |
+| CLI `pending apply` of a page, `pending reject` of a page, `pending apply --dry-run` | 431, 431, 431 | 408, 408, 403 |
 | CLI `scaffold-stub write`, `writes` | 525, 407 | 504, 403 |
 | CLI `page-dedup`, `page-dedup --apply` | 404, 404 | 333, 404 |
 | CLI `repair-lane`, `inbox-drain`, `hygiene scan`, `lifecycle correct` | 570, 628, 763, 541 | 562, 611, 752, 529 |
@@ -94,13 +95,16 @@ Measured with Bun 1.5.0 by the same scripts, against the tree that holds the pol
 | CLI `lint`, `actions`, `validate`, `orphan-repair`, `digest`, `dead-letters` | 361, 416, 406, 376, 653, 508 | 356, 371, 395, 359, 641, 508 |
 | CLI `search` with no result; MCP `brain_search` | 901; 1684 | 900; 1682 |
 | CLI `claims list`, `label list`, `import-session` | 443, 455, 473 | 421, 426, 458 |
-| MCP `brain_doctor`, `brain_hygiene`, `brain_tension`, `brain_brief`, `brain_claims` | 1691, 1691, 1691, 1691, 1690 | 1688, 1688, 1689, 1689, 1685 |
+| MCP `brain_doctor`, `brain_tension`, `brain_brief`, `brain_claims` | 1691, 1691, 1691, 1690 | 1688, 1689, 1689, 1685 |
+| MCP `brain_trigger` `list`, `history`, `dismiss`, `scan` | 1689 each | 1660, 1660, 1660, 1686 |
+| MCP `brain_hygiene` `archive_get`, `scan`, `refresh`, `apply` | 1689 each | 1660, 1660, 1684, 1686 |
+| MCP `brain_scaffold_stub` `list`, `write`; `brain_ingest_source`; `brain_file_context` | 1665, 1689; 1689; 1682 | 1660, 1687; 1684; 1680 |
 | Hooks `active-inject`, `session-capture`, `subagent-inject` (after a tool, at a sub-agent start) | 987, 667, 685, 732 | 980, 663, 681, 719 |
 | Hooks `gap-promote`, `nav-inject`, `neighbour-updates`, `recall-inject` | 555, 540, 572, 560 | 552, 538, 571, 559 |
 | Hooks `pulse-reply`, `pulse-session-end`, `stop-log-guardrail`, `view-render` | 549, 540, 525, 502 | 544, 536, 522, 498 |
 | The other twelve hooks | 74 to 271 | 74 to 268, none above its base |
 
-`brain pending apply` is the one traced route that grew. Each route also answers with the same standard output and exit code on both trees, apart from the times, record ids and index paths two runs differ by. The pins of the notes, rules and link graph routes and of every hook are set to the head figures.
+`brain pending apply` of a `sig-` id is the one traced route that grew. The operations of `brain_trigger` and `brain_hygiene`, a stub write, a source ingest and a file context are traced with arguments they accept, each to a completed answer, except `dismiss`, which names an absent trigger. Each route also answers with the same standard output and exit code on both trees, apart from the times, record ids and index paths two runs differ by. The pins of the notes, rules and link graph routes and of every hook are set to the head figures.
 
 ## Times of this part
 
@@ -119,7 +123,7 @@ The last three belong to the module and are not hot: they load the rules groups 
 
 ## Refusals of this part
 
-`tests/core/brain/notes/rules-operations-required.test.ts` holds a case per entry and member for 24 entries, and the widened `policy-operations-required.test.ts` the new members of the note writers; each compares every file under the temporary root before and after.
+`tests/core/brain/notes/rules-operations-required.test.ts` holds a case per entry and member for 29 entries, and the widened `policy-operations-required.test.ts` the new members of the note writers; each compares every file under the temporary root before and after.
 
 ## The reach census of this part
 

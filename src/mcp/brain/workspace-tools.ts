@@ -221,10 +221,6 @@ async function toolBrainTrigger(
   const now = new Date();
   // A record-lane tool works with no vault: its pages are store records then.
   const vault = laneVault(ctx);
-  const policy = {
-    ...(await openRulePolicy()),
-    ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),
-  };
   // A trigger row is dropped WHOLE when any artifact it names is
   // withheld: `reason` and `cooldown_key` repeat the same ids the
   // `source_artifacts` list holds, so trimming the list alone would
@@ -236,6 +232,11 @@ async function toolBrainTrigger(
     reachView(vault, contextReach(ctx)),
   );
   if (operation === "scan") {
+    // Only a scan runs the doctor pass, so only it loads what the pass reads.
+    const policy = {
+      ...(await openRulePolicy()),
+      ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),
+    };
     const cooldownDays = resolveTriggerCooldownDays(ctx.configPath ?? undefined);
     // The sources run over the records this caller may read, so the
     // `candidates` total counts none it may not, and a scan from a remote
