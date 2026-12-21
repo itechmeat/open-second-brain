@@ -16,7 +16,7 @@ import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
@@ -115,6 +115,26 @@ describe("importSession - session entity mining", () => {
       expect(record.payload["session_ref"]).toBe("mining-basic.jsonl");
       expect(record.sourceRefs[0]!.id.startsWith("mining-basic.jsonl:")).toBe(true);
     }
+  });
+
+  test("a path under the host home mines home-relative, with the home the import supplies", async () => {
+    // The import hands the host home to the mining run; a username in a
+    // mined key would reach hallways.md and promoted pages.
+    const home = homedir();
+    const path = writeUserSession("mining-home.jsonl", [`see ${home}/notes/todo.md today`]);
+
+    await importSession(vault, path, {
+      policy: testRulePolicy,
+      configPath: defaultConfigPath(),
+      env: process.env,
+      agent: "tester",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+    });
+
+    const keys = ledgerMentions().map((r) => `${r.payload["family"]}:${r.payload["key"]}`);
+    expect(keys).toContain("path:~/notes/todo.md");
+    expect(keys.some((key) => key.includes(home))).toBe(false);
   });
 
   test("assistant turns are mined too, and the per-session fold dedupes repeats", async () => {
