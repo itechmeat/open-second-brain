@@ -50,7 +50,7 @@ import type {
 import { appendLogEvent } from "../../../core/brain/log.ts";
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
-import type { RulePolicyPort } from "../../../core/brain/policy/index.ts";
+import type { RuleCallerPort } from "../../../core/rules/index.ts";
 import { BRAIN_LOG_EVENT_KIND, type BrainLogEventKind } from "../../../core/brain/types.ts";
 import { AGENT_INSTRUCTION_FILES } from "../../../core/brain/notes/writeback-contract.ts";
 import { renderPrefLink } from "../../../core/brain/wikilink.ts";
@@ -162,7 +162,7 @@ function qualify(
   vault: string,
   configPath: string,
   approvals: ReadonlyArray<LessonApprovalRow>,
-  policy: RulePolicyPort,
+  policy: RuleCallerPort,
 ): Qualification {
   const inputs = door().gatherLessonsPromotionInputs(
     vault,
@@ -228,7 +228,7 @@ function canonicalRenderFor(
   approvals: ReadonlyArray<LessonApprovalRow>,
   file: string,
   vault: string,
-  policy: RulePolicyPort,
+  policy: RuleCallerPort,
 ): RenderedLessonsBlock | null {
   const qualified = qualifiedForFile(promotable, approvals, file);
   if (qualified.length === 0) return null;
@@ -243,7 +243,7 @@ function canonicalBodyFor(
   approvals: ReadonlyArray<LessonApprovalRow>,
   file: string,
   vault: string,
-  policy: RulePolicyPort,
+  policy: RuleCallerPort,
 ): string | null {
   return canonicalRenderFor(promotable, approvals, file, vault, policy)?.body ?? null;
 }
@@ -358,7 +358,7 @@ function approvePlanLines(
   promotable: ReadonlyArray<LessonPromotionCandidate>,
   approvals: ReadonlyArray<LessonApprovalRow>,
   targets: ReadonlyArray<string>,
-  policy: RulePolicyPort,
+  policy: RuleCallerPort,
 ): string[] {
   const lines: string[] = [
     `approve plan for ${prefId} (nothing written until --apply):`,

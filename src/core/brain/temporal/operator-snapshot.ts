@@ -209,7 +209,7 @@ export type SnapshotDoctorPass = (
 
 export interface BuildOperatorSnapshotOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../policy/index.ts").RulePolicyPort;
+  readonly policy: import("../../rules/index.ts").RuleCallerPort;
   /** The doctor pass, bound by entry composition. */
   readonly doctorPass: SnapshotDoctorPass;
   readonly protectToOwner: OwnerProtection;

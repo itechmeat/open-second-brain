@@ -72,7 +72,7 @@ import {
   type ExportedPreferenceRow,
   type PreferenceParseFailure,
 } from "./export.ts";
-import { topicKey } from "../../claims/entities/topic-key.ts";
+import { topicKey } from "../../text/index.ts";
 import {
   BrainCollisionError,
   BRAIN_COLLISION_KIND,

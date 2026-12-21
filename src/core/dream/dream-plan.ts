@@ -15,7 +15,7 @@ import type { BrainPreference, BrainRetiredReason, BrainSignalSign } from "../br
 import { PREF_ID_PREFIX } from "../brain/wikilink.ts";
 import type { SignalArchivePlan, SignalRecord } from "../rules/lifecycle/signal-records.ts";
 
-export { topicKey } from "../claims/entities/topic-key.ts";
+export { topicKey } from "../text/index.ts";
 export type { SignalArchivePlan, SignalRecord } from "../rules/lifecycle/signal-records.ts";
 
 /**

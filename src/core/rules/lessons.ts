@@ -64,10 +64,12 @@ import {
 } from "../brain/types.ts";
 import { isoSecondAt } from "../paths/index.ts";
 import type { RulePolicyPort } from "../brain/policy/index.ts";
-import { listDeadEnds, type DeadEndEntry } from "../claims/index.ts";
+import type { DeadEndEntry } from "../claims/index.ts";
+import type { RuleClaimsPort } from "./claims-port.ts";
 
 /** The policy operation the lessons digest reads from its caller. */
-export type LessonsPolicy = Pick<RulePolicyPort, "loadBrainConfig">;
+export type LessonsPolicy = Pick<RulePolicyPort, "loadBrainConfig"> &
+  Pick<RuleClaimsPort, "listDeadEnds">;
 
 const FRONTMATTER_KIND = "brain-lessons";
 
@@ -443,11 +445,13 @@ function renderLessons(
   // The dead-end lane works in every mode: with no vault it lives under
   // its stand-in root, and its paths are judged relative to that root.
   const deadEndRoot = laneVaultRoot(vault);
-  const deadEnds = listDeadEnds(deadEndRoot).entries.filter((de) =>
-    vault === null
-      ? (opts.readable?.(vaultRelative(de.path, deadEndRoot)) ?? true)
-      : visible(de.path),
-  );
+  const deadEnds = opts.policy
+    .listDeadEnds(deadEndRoot)
+    .entries.filter((de) =>
+      vault === null
+        ? (opts.readable?.(vaultRelative(de.path, deadEndRoot)) ?? true)
+        : visible(de.path),
+    );
 
   // Tunables from `_brain.yaml:lessons.*`. A malformed config never
   // blocks the digest — fall back to the defaults (doctor's job).

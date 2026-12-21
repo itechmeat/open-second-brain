@@ -124,7 +124,7 @@ export function createBrain(
   vault: string,
   configPath: string,
   snapshotGateForCall: () => DestructiveSnapshotGate,
-  policy: import("./policy/index.ts").RulePolicyPort,
+  policy: import("../rules/index.ts").RuleCallerPort,
 ): BrainSdk {
   return {
     vault,

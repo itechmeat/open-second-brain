@@ -18,7 +18,6 @@
 {"rule":"D1","file":"src/core/dream/dream-plan-topics.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/dream/dream-plan-topics.ts","target":"src/core/rules/expiration.ts"}
 {"rule":"D1","file":"src/core/dream/dream-plan-topics.ts","target":"src/core/rules/trust/self-approval-guardrail.ts"}
-{"rule":"D1","file":"src/core/dream/dream-plan.ts","target":"src/core/claims/entities/topic-key.ts"}
 {"rule":"D1","file":"src/core/dream/dream-plan.ts","target":"src/core/rules/lifecycle/signal-records.ts"}
 {"rule":"D1","file":"src/core/dream/dream-refresh.ts","target":"src/core/rules/confidence.ts"}
 {"rule":"D1","file":"src/core/dream/dream-refresh.ts","target":"src/core/rules/preference-store.ts"}

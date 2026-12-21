@@ -11,33 +11,30 @@
  * per-request fact-recall surface); only preferences carry an `owner`.
  *
  * The default is byte-identical: when no scope is requested (null), every fact
- * is visible exactly as today.
- */
-
-import { isOwnerVisible, ownerToken } from "../graph/agent-scope.ts";
-import type { BrainPreference } from "../brain/types.ts";
-
-/**
- * The normalized owner token of a preference, or null when ownerless.
+ * is visible exactly as today. The paths kernel declares both functions; this
+ * file keeps its exports by name.
  *
- * Resolves through {@link ownerToken}, the same function `pageOwner` uses,
- * so a preference whose page declared an unresolvable `owner:` (a YAML
- * list, a nested mapping) carries the same `OWNER_UNRESOLVED` verdict here
- * as the page does on the search path — never `null`, which would publish
- * it to every scope.
+ * It is also the one file through which the claims door forwards the other
+ * pure facts lowered to the kernel: the memory lifecycle state with the
+ * tombstone predicate and the serve-with-correction verdict from the paths
+ * kernel, and the provenance trust ordering from the text kernel.
  */
-export function preferenceOwner(pref: Pick<BrainPreference, "owner">): string | null {
-  return ownerToken(pref.owner);
-}
 
-/**
- * Whether a preference is visible under a requested owner scope. A null scope
- * (no scope requested) makes everything visible; an ownerless fact is always
- * visible; an owned fact is visible only to its own normalized scope.
- */
-export function isPreferenceVisible(
-  pref: Pick<BrainPreference, "owner">,
-  requestedScope: string | null,
-): boolean {
-  return isOwnerVisible(preferenceOwner(pref), requestedScope);
-}
+export { isPreferenceVisible, preferenceOwner } from "../paths/index.ts";
+export {
+  LIFECYCLE_STATUS_KEY,
+  LIFECYCLE_STATUS_KEY_NORMALIZED,
+  TOMBSTONED_AT_KEY,
+  TOMBSTONE_REASON_KEY,
+  chainVerdict,
+  couplingVerdict,
+  isTombstoned,
+  readLifecycleState,
+} from "../paths/index.ts";
+export type {
+  ChainResolution,
+  CouplingInput,
+  CouplingVerdict,
+  LifecycleState,
+} from "../paths/index.ts";
+export { provenanceLevelOf, sortByProvenanceTrust } from "../text/index.ts";

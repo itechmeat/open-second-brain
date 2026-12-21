@@ -178,16 +178,8 @@ export type BrainApplyOutcome = (typeof BRAIN_APPLY_OUTCOME)[keyof typeof BRAIN_
 
 export type BrainLogEventKind = (typeof BRAIN_LOG_EVENT_KIND)[keyof typeof BRAIN_LOG_EVENT_KIND];
 
-/**
- * Cross-type lifecycle status value (Belief lifecycle suite, t_7d5a3589).
- * Written into the `_status` frontmatter slot by the tombstone/supersede
- * lifecycle module to mark a memory of any type retired-in-place. Lives
- * here (not in the lifecycle module) so `preference.ts` can tolerate the
- * value on read without importing from `lifecycle/` - the design's
- * one-directional import rule (lifecycle imports from types/preference,
- * never the reverse).
- */
-export const BRAIN_TOMBSTONE_STATUS = "tombstoned";
+/** Cross-type lifecycle status value; the paths kernel declares it. */
+export { BRAIN_TOMBSTONE_STATUS } from "../paths/index.ts";
 
 /**
  * Commitment-tier vocabulary (Belief lifecycle suite, B3, t_e112c63c).

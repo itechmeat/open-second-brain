@@ -304,7 +304,10 @@ const READERS: ReadonlyArray<Reader> = [
   },
   {
     name: "hook injected context",
-    read: (env) => assembleActiveContext(env.vault, 20_000, createInjectionMeter(20_000)),
+    read: (env) =>
+      assembleActiveContext(env.vault, 20_000, createInjectionMeter(20_000), {
+        listDeadEnds: testRulePolicy.listDeadEnds,
+      }),
     holdsData: mentions(FIXTURE.confirmed),
   },
 ];

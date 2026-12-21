@@ -6,7 +6,7 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 
 import * as rules from "../../../src/core/rules/index.ts";
-import { MAX_CHAIN_DEPTH, resolveChainTip } from "../../../src/core/claims/index.ts";
+import { MAX_CHAIN_DEPTH, resolveChainTip } from "../../../src/core/paths/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { Device, prefState, replayIds, T1, T2, DAY } from "./replay-device.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";

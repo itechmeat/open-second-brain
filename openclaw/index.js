@@ -1252,6 +1252,21 @@ var NEAREST_NAME_MAX_DISTANCE_RATIO;
 var init_nearest_name = __esm(() => {
   NEAREST_NAME_MAX_DISTANCE_RATIO = 1 / 3;
 });
+
+// src/core/text/normalize.ts
+var DOUBLE_WIDTH_QUOTE_VARIANTS, MODIFIER_LETTER_APOSTROPHE, QUOTE_VARIANT_RE;
+var init_normalize = __esm(() => {
+  DOUBLE_WIDTH_QUOTE_VARIANTS = new Set([
+    "«",
+    "»",
+    "“",
+    "”",
+    "‟"
+  ]);
+  MODIFIER_LETTER_APOSTROPHE = String.fromCodePoint(700);
+  QUOTE_VARIANT_RE = new RegExp(`[\\p{Pi}\\p{Pf}${MODIFIER_LETTER_APOSTROPHE}]`, "gu");
+});
+
 // src/core/text/iso-time.ts
 var init_iso_time = () => {};
 
@@ -1353,8 +1368,14 @@ var init_neutralize_untrusted = __esm(() => {
 });
 
 // src/core/text/untrusted-source.ts
+var PROVENANCE_LEVELS;
 var init_untrusted_source = __esm(() => {
   init_neutralize_untrusted();
+  PROVENANCE_LEVELS = Object.freeze([
+    "stated",
+    "deduced",
+    "inferred"
+  ]);
 });
 // src/core/text/similarity.ts
 var TOKEN_STOPWORDS;
@@ -1366,6 +1387,7 @@ var init_text = __esm(() => {
   init_citation_markers();
   init_fenced_lines();
   init_nearest_name();
+  init_normalize();
   init_iso_time();
   init_scoped_key();
   init_slug();

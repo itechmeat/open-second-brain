@@ -1,11 +1,14 @@
 export {
   isOwnerVisible,
+  isPreferenceVisible,
   normalizeAgentScope,
   OWNER_UNRESOLVED,
   ownerStampFor,
   ownerToken,
   pageOwner,
+  preferenceOwner,
 } from "./agent-scope.ts";
+export type { PreferenceOwnerField } from "./agent-scope.ts";
 export {
   delegatedAgentName,
   deriveRuntimeAgentName,
@@ -66,7 +69,16 @@ export {
   SKILL_REWRITE_ROUNDS_DIR,
   skillBenchmarkRelPath,
 } from "./skill-benchmark-path.ts";
-export { MS_PER_DAY, fileAgeMs, msToWholeDays } from "./time.ts";
+export {
+  MS_PER_DAY,
+  VALID_FROM_KEY,
+  VALID_UNTIL_KEY,
+  boundaryToMs,
+  fileAgeMs,
+  isValidAt,
+  msToWholeDays,
+} from "./time.ts";
+export type { ValidityBounds } from "./time.ts";
 export {
   APP_DIR_NAME,
   cacheBaseDir,
@@ -182,6 +194,29 @@ export {
   REMOTE_DENY_VISIBILITY_TOKEN,
   strictestVisibility,
   strictestVisibilityOf,
+  BRAIN_TOMBSTONE_STATUS,
+  LIFECYCLE_STATUS_KEY,
+  LIFECYCLE_STATUS_KEY_NORMALIZED,
+  MAX_CHAIN_DEPTH,
+  SUPERSEDED_BY_KEY,
+  TOMBSTONED_AT_KEY,
+  TOMBSTONE_REASON_KEY,
+  isTombstoned,
+  normalizeChainLink,
+  readLifecycleState,
+  readScalar,
+  resolveChainTip,
+  chainVerdict,
+  couplingVerdict,
+} from "./visibility.ts";
+export type {
+  ChainLookup,
+  ChainLookupEntry,
+  LifecycleState,
+  ResolveChainTipResult,
+  ChainResolution,
+  CouplingInput,
+  CouplingVerdict,
 } from "./visibility.ts";
 
 export {

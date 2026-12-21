@@ -51,12 +51,9 @@ export {
   ENTITY_QUOTE_VARIANT_CAUSE,
   InvalidEntityLabelError,
   MIN_ANCHOR_FORM_LENGTH,
-  QUOTE_VARIANT_FOLD_TARGET,
-  QUOTE_VARIANT_FOLD_TARGET_DOUBLE,
   anyDiffersOnlyByQuoteVariant,
   entityIdentityKey,
   entityMatchForms,
-  foldQuoteVariantsByClass,
   matchFormVariants,
   matchVariantsOccurIn,
   normalizeEntityName,
@@ -137,8 +134,6 @@ export {
 export type { EntityAliasCandidate } from "./entities/semantic-dedup.ts";
 
 export { ENTITY_STATUS_SCOPE, entityStatusInScope } from "./entities/status-scope.ts";
-
-export { topicKey } from "./entities/topic-key.ts";
 
 export {
   BRAIN_ENTITY_KIND,
@@ -244,17 +239,9 @@ export { collisionCandidates, detectAgentCollisions } from "./truth/collision.ts
 
 export { computeTruthStateWithConflicts } from "./truth/conflicts.ts";
 
-export { checkEntityContamination, hasEntityContaminationMarker } from "./truth/contamination.ts";
+export { checkEntityContamination } from "./truth/contamination.ts";
 
 export type { ContaminationEntityLike } from "./truth/contamination.ts";
-
-export { chainVerdict, couplingVerdict } from "./truth/correction-coupling.ts";
-
-export type {
-  ChainResolution,
-  CouplingInput,
-  CouplingVerdict,
-} from "./truth/correction-coupling.ts";
 
 export { correctionEndState } from "./truth/correction-policy.ts";
 
@@ -262,53 +249,15 @@ export type { CorrectionEndState } from "./truth/correction-policy.ts";
 
 export { claimEventLimit } from "./truth/events-window.ts";
 
-export {
-  VALID_FROM_KEY,
-  VALID_UNTIL_KEY,
-  boundaryToMs,
-  isValidAt,
-} from "./truth/frontmatter-validity.ts";
-
-export type { ValidityBounds } from "./truth/frontmatter-validity.ts";
-
 export { claimsFromAssertion } from "./truth/ingest.ts";
 
 export { guardEntityMerge } from "./truth/merge-guard.ts";
 
 export type { GuardEntityLike } from "./truth/merge-guard.ts";
 
-export {
-  PROVENANCE_LEVELS,
-  asProvenanceLevel,
-  provenanceTrustRank,
-} from "./truth/provenance-level.ts";
-
-export type { ProvenanceLevel } from "./truth/provenance-level.ts";
-
 export { StatedClaimsRefusal, appendStatedClaims } from "./truth/stated-claims.ts";
 
 export type { StatedClaim } from "./truth/stated-claims.ts";
-
-export {
-  LIFECYCLE_STATUS_KEY,
-  LIFECYCLE_STATUS_KEY_NORMALIZED,
-  MAX_CHAIN_DEPTH,
-  SUPERSEDED_BY_KEY,
-  TOMBSTONED_AT_KEY,
-  TOMBSTONE_REASON_KEY,
-  isTombstoned,
-  normalizeChainLink,
-  readLifecycleState,
-  readScalar,
-  resolveChainTip,
-} from "./truth/memory-lifecycle-state.ts";
-
-export type {
-  ChainLookup,
-  ChainLookupEntry,
-  LifecycleState,
-  ResolveChainTipResult,
-} from "./truth/memory-lifecycle-state.ts";
 
 export {
   CLAIMS_GRAMMAR,
@@ -322,8 +271,26 @@ export {
 
 export type { ResolveClaimDeviceId } from "./truth/store.ts";
 
-export { provenanceLevelOf, sortByProvenanceTrust } from "./truth/trust-order.ts";
-
 export type { ClaimEvent } from "./truth/types.ts";
 
 export { isValidityPoint } from "./truth/validity.ts";
+
+export {
+  LIFECYCLE_STATUS_KEY,
+  LIFECYCLE_STATUS_KEY_NORMALIZED,
+  TOMBSTONED_AT_KEY,
+  TOMBSTONE_REASON_KEY,
+  chainVerdict,
+  couplingVerdict,
+  isTombstoned,
+  provenanceLevelOf,
+  readLifecycleState,
+  sortByProvenanceTrust,
+} from "./owner-scoped-facts.ts";
+
+export type {
+  ChainResolution,
+  CouplingInput,
+  CouplingVerdict,
+  LifecycleState,
+} from "./owner-scoped-facts.ts";

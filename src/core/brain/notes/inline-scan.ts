@@ -42,7 +42,7 @@
  * is not a preview.
  */
 
-import type { RulePolicyPort } from "../../brain/policy/index.ts";
+import type { RuleCallerPort } from "../../rules/index.ts";
 import { readFileSync } from "node:fs";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { relative, sep } from "node:path";
@@ -67,7 +67,7 @@ const MAX_FILE_SIZE_BYTES = 1_048_576; // 1 MiB
 
 export interface ScanInlineOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: RulePolicyPort;
+  readonly policy: RuleCallerPort;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, forwarded to the signal writer. */

@@ -29,7 +29,7 @@ const RESOURCE_SCHEMES: ReadonlyArray<string> = spellingsOf("resourceScheme");
 
 export interface ResourceContext {
   /** The policy operations the resource readers take from their caller. */
-  readonly policy: import("../core/brain/policy/index.ts").RulePolicyPort;
+  readonly policy: import("../core/rules/index.ts").RuleCallerPort;
   readonly vault: string;
   /**
    * The identity this server resolved for the caller, threaded from

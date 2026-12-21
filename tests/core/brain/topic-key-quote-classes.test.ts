@@ -56,13 +56,13 @@ import { join } from "node:path";
 
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { dream } from "../../helpers/dream.ts";
+import { normalizeEntityName } from "../../../src/core/claims/entities/canonical.ts";
 import {
   foldQuoteVariants,
   foldQuoteVariantsByClass,
-  normalizeEntityName,
   QUOTE_VARIANT_FOLD_TARGET,
   QUOTE_VARIANT_FOLD_TARGET_DOUBLE,
-} from "../../../src/core/claims/entities/canonical.ts";
+} from "../../../src/core/text/index.ts";
 import { topicKey } from "../../../src/core/dream/dream-plan.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";

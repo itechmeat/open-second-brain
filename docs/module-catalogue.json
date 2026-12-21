@@ -254,7 +254,6 @@
         "core/audit",
         "core/brain/notes",
         "core/brain/policy",
-        "core/claims",
         "core/egress",
         "core/fs",
         "core/graph",
@@ -262,7 +261,8 @@
         "core/paths",
         "core/rules",
         "core/sources",
-        "core/store-engine"
+        "core/store-engine",
+        "core/text"
       ]
     },
     {

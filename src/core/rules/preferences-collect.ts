@@ -69,7 +69,7 @@ import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
 import { parsePreference, parsePreferenceMeta } from "./preference.ts";
 import type { RulePolicyPort } from "../brain/policy/index.ts";
 import type { BrainPreference } from "../brain/types.ts";
-import { isPreferenceVisible } from "../claims/index.ts";
+import { isPreferenceVisible } from "../paths/index.ts";
 
 /** Attribution recorded on the notices this module's reads produce. */
 const COLLECT_SITE = "brain.preferences-collect";

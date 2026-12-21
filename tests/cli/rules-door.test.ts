@@ -37,19 +37,19 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 /** The resolved files each command loads in a fresh process on this head. */
 const HEAD_PINS: Readonly<Record<string, number>> = {
-  feedback: 650,
-  "apply-evidence": 624,
-  retention: 624,
-  reject: 641,
-  merge: 639,
-  audit: 624,
-  lifecycle: 647,
-  expire: 638,
-  rules: 624,
-  "standing-rules": 650,
-  "extract-signals": 640,
-  signal: 624,
-  lessons: 659,
+  feedback: 644,
+  "apply-evidence": 556,
+  retention: 556,
+  reject: 635,
+  merge: 632,
+  audit: 556,
+  lifecycle: 641,
+  expire: 632,
+  rules: 556,
+  "standing-rules": 583,
+  "extract-signals": 634,
+  signal: 556,
+  lessons: 653,
 };
 
 /** The resolved files each command loaded on the base, before the door. */
@@ -71,11 +71,10 @@ const BASE_PINS: Readonly<Record<string, number>> = {
 
 /**
  * The unowned command pinned at its traced head figure and base ceiling.
- * The head figure is 71 files above the base: the claims door closure the
- * rule writers' static claims door import adds (the schema pack reader of
- * `src/core/rules/preference.ts`), stated in the design of the change.
+ * The rule writers take the claims operations from their caller, so the
+ * rules door loads no claims code and the head figure is below the base.
  */
-const BRAIN_NOTE_PIN = 587;
+const BRAIN_NOTE_PIN = 508;
 const BRAIN_NOTE_BASE = 516;
 const BRAIN_NOTE_ARGS = ["brain", "note", "route pin note", "--json"] as const;
 

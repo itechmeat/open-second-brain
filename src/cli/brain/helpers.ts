@@ -35,7 +35,7 @@ import { isoSecond } from "../../core/brain/time.ts";
 import type { UpgradePlan } from "../../core/maintenance/upgrade.ts";
 import { noVaultRoot } from "../../core/runtime/platform-dirs.ts";
 import { servedVault, configuredVaultMissing } from "../../core/store/store-only.ts";
-import type { RulePolicyPort } from "../../core/brain/policy/index.ts";
+import type { RuleCallerPort } from "../../core/rules/index.ts";
 
 import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";
 import {
@@ -264,8 +264,9 @@ export function localTimeFields(configPath: string | null): Record<string, strin
 }
 
 /**
- * The policy operations a brain verb hands to a later module: the door and
- * its handle groups load at the demand point, never at the load of this
+ * The policy operations and the claims operations a brain verb hands to the
+ * rule writers: the policy door with its handle groups and the claims
+ * door both load at the demand point, never at the load of this
  * facade.
  *
  * The handle is not closed, on purpose: the members of the port are
@@ -273,8 +274,25 @@ export function localTimeFields(configPath: string | null): Record<string, strin
  * their vault and configuration path as arguments, so they never fill
  * the handle's run memo, the one thing a close releases.
  */
-export async function openRulePolicy(): Promise<RulePolicyPort> {
+export async function openRulePolicy(): Promise<RuleCallerPort> {
   const { openPolicy } = await import("../../core/brain/policy/index.ts");
+  const claims = await import("../../core/claims/index.ts");
   const handle = openPolicy({ vault: null, configPath: "unused" });
-  return handle.rulePolicy();
+  return {
+    ...(await handle.rulePolicy()),
+    loadSchemaPack: claims.loadSchemaPack,
+    listDeadEnds: claims.listDeadEnds,
+    buildEntityIndex: claims.buildEntityIndex,
+    guardEntityMerge: claims.guardEntityMerge,
+    mergeFrontmatterTiered: claims.mergeFrontmatterTiered,
+    FrontmatterTierConflictError: claims.FrontmatterTierConflictError,
+    buildClaimGraph: claims.buildClaimGraph,
+    whatContests: claims.whatContests,
+    whatReplaced: claims.whatReplaced,
+    readClaimEvents: claims.readClaimEvents,
+    appendClaimEvent: claims.appendClaimEvent,
+    ClaimWindowRefusal: claims.ClaimWindowRefusal,
+    correctionEndState: claims.correctionEndState,
+    isValidityPoint: claims.isValidityPoint,
+  };
 }

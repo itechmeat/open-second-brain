@@ -186,7 +186,6 @@
 {"rule":"D1","file":"tests/core/brain/tensions.test.ts","target":"src/core/claims/tensions.ts"}
 {"rule":"D1","file":"tests/core/brain/title-lookup/stem-lanes.test.ts","target":"src/core/claims/design-note.ts"}
 {"rule":"D1","file":"tests/core/brain/topic-key-quote-classes.test.ts","target":"src/core/claims/entities/canonical.ts"}
-{"rule":"D1","file":"tests/core/brain/trust/retrieval-gate.test.ts","target":"src/core/claims/truth/contamination.ts"}
 {"rule":"D1","file":"tests/core/brain/truth/aggregate.test.ts","target":"src/core/claims/truth/aggregate.ts"}
 {"rule":"D1","file":"tests/core/brain/truth/aggregate.test.ts","target":"src/core/claims/truth/fold.ts"}
 {"rule":"D1","file":"tests/core/brain/truth/aggregate.test.ts","target":"src/core/claims/truth/types.ts"}
@@ -259,8 +258,6 @@
 {"rule":"D1","file":"tests/core/search/entity-variant-rank.test.ts","target":"src/core/claims/entities/registry.ts"}
 {"rule":"D1","file":"tests/core/search/link-constraints.test.ts","target":"src/core/claims/schema-admin.ts"}
 {"rule":"D1","file":"tests/core/search/query-expansion.test.ts","target":"src/core/claims/entities/registry.ts"}
-{"rule":"D1","file":"tests/core/search/relational-arm.test.ts","target":"src/core/claims/truth/contamination.ts"}
-{"rule":"D1","file":"tests/core/search/retrieval-trust-gate.test.ts","target":"src/core/claims/truth/contamination.ts"}
 {"rule":"D1","file":"tests/core/store/dual-write-legacy-bytes.test.ts","target":"src/core/claims/truth/store.ts"}
 {"rule":"D1","file":"tests/core/store/dual-write-private-regions.test.ts","target":"src/core/claims/truth/store.ts"}
 {"rule":"D1","file":"tests/core/store/dual-write.test.ts","target":"src/core/claims/truth/store.ts"}

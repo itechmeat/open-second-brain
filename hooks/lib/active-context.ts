@@ -366,6 +366,13 @@ export function assembleActiveContext(
      * what an empty vault looks like.
      */
     readonly missing?: { readonly vault: string; readonly notice: string };
+    /**
+     * The dead-ends reader of the claims door, which the lessons digest
+     * reads when it renders on demand (a store-only machine). The hook
+     * entry loads the claims door at its demand point and passes the
+     * reader here; a render on demand without it is refused.
+     */
+    readonly listDeadEnds?: DeadEndsReader;
   } = {},
 ): string {
   const measure = opts.measure ?? ((text: string) => text.length);
@@ -417,7 +424,7 @@ export function assembleActiveContext(
     );
   }
   const activeBody = existsSync(activePath)
-    ? readActiveBody(vault, activePath, budget, meter, measure, bodyRoom)
+    ? readActiveBody(vault, activePath, budget, meter, measure, bodyRoom, opts.listDeadEnds)
     : "";
 
   // Consumed only once the body is assembled: a read that throws sends the
@@ -494,7 +501,8 @@ function readActiveBody(
   configuredBudget: number,
   meter: InjectionMeter,
   measure: (text: string) => number,
-  room?: number,
+  room: number | undefined,
+  listDeadEnds: DeadEndsReader | undefined,
 ): string {
   // With a shared room the active body takes at most the room, and the
   // lessons body what the active body leaves of it.
@@ -560,7 +568,14 @@ function readActiveBody(
       : room - measure(activeBlock) - (activeBlock.length > 0 ? BLOCK_SEPARATOR.length : 0);
   const lessonsBudget =
     lessonsRoom === undefined ? configuredBudget : Math.min(configuredBudget, lessonsRoom);
-  const lessonsBody = readLessonsBody(vault, lessonsBudget, meter, measure, lessonsRoom);
+  const lessonsBody = readLessonsBody(
+    vault,
+    lessonsBudget,
+    meter,
+    measure,
+    lessonsRoom,
+    listDeadEnds,
+  );
   if (activeBlock.length > 0) {
     meter.sources.push({
       name: SOURCE_ACTIVE_BODY,
@@ -599,12 +614,14 @@ function readLessonsBody(
   meter: InjectionMeter,
   measure: (text: string) => number,
   room: number | undefined,
+  listDeadEnds: DeadEndsReader | undefined,
 ): string | null {
   try {
     // Rendered on demand on a store-only machine; a failure is the same
-    // fail-soft skip as an unreadable file.
+    // fail-soft skip as an unreadable file, apart from a render reached
+    // without the dead-ends reader, which is refused.
     const lessonsPath = lessonsDigestPathForRead(vault, defaultConfigPath(), {
-      policy: { loadBrainConfig },
+      policy: { loadBrainConfig, listDeadEnds: listDeadEnds ?? refuseMissingDeadEndsReader },
     });
     if (!existsSync(lessonsPath)) return null;
     const raw = readFileSync(lessonsPath, "utf8");
@@ -634,7 +651,27 @@ function readLessonsBody(
     }
     if (budgeted.cut !== null) meter.cuts.push({ source: SOURCE_LESSONS_BODY, ...budgeted.cut });
     return frameMemoryBody(SOURCE_LESSONS_BODY, budgeted.content);
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingDeadEndsReaderError) throw err;
     return null;
   }
+}
+
+/** The dead-ends reader of the claims door. */
+type DeadEndsReader = typeof import("../../src/core/claims/index.ts").listDeadEnds;
+
+/** A lessons digest rendered on demand without the dead-ends reader. */
+class MissingDeadEndsReaderError extends TypeError {
+  constructor() {
+    super(
+      "assembleActiveContext: the lessons digest renders on demand here and needs the " +
+        "listDeadEnds option, which the hook entry loads from the claims door",
+    );
+    this.name = "MissingDeadEndsReaderError";
+  }
+}
+
+/** The reader that stands in when none was passed: reached only by a render on demand. */
+function refuseMissingDeadEndsReader(): never {
+  throw new MissingDeadEndsReaderError();
 }

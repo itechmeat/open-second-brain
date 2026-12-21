@@ -59,7 +59,8 @@ import { privateWithheld, withPrivateShown } from "../store/caller-reach.ts";
 import { LaneEntryWithheldError } from "../store/lane-reach-guard.ts";
 import { isoDateAt } from "../paths/index.ts";
 import { isoSecondAt } from "../paths/index.ts";
-import { buildEntityIndex, guardEntityMerge, type GuardEntityLike } from "../claims/index.ts";
+import type { GuardEntityLike } from "../claims/index.ts";
+import type { RuleCallerPort } from "./claims-port.ts";
 
 export type BrainMergeErrorCode =
   | "same-id"
@@ -83,7 +84,7 @@ export class BrainMergeError extends Error {
 
 export interface MergeOptions {
   /** The policy operations the module takes from its caller. */
-  readonly policy: RulePolicyPort;
+  readonly policy: RuleCallerPort;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string /** Platform directories of the host, for the agent-identity read. */;
   readonly platformDirsEnv: PlatformDirsEnv;
@@ -207,11 +208,11 @@ export function mergePreferences(
     try {
       // The guard reads every entity on the fold of every partition,
       // whatever the caller's reach (the write rule).
-      entities = withPrivateShown(() => buildEntityIndex(vault).entities);
+      entities = withPrivateShown(() => opts.policy.buildEntityIndex(vault).entities);
     } catch {
       // No readable registry means nothing to anchor against.
     }
-    const verdict = guardEntityMerge({
+    const verdict = opts.policy.guardEntityMerge({
       keepText: `${keep.topic} ${keep.principle}`,
       dropText: `${drop.topic} ${drop.principle}`,
       entities,
@@ -225,11 +226,11 @@ export function mergePreferences(
       if (privateWithheld()) {
         let shown: ReadonlyArray<GuardEntityLike> = [];
         try {
-          shown = buildEntityIndex(vault).entities;
+          shown = opts.policy.buildEntityIndex(vault).entities;
         } catch {
           // No readable registry: nothing the caller reads refuses it.
         }
-        const narrowed = guardEntityMerge({
+        const narrowed = opts.policy.guardEntityMerge({
           keepText: `${keep.topic} ${keep.principle}`,
           dropText: `${drop.topic} ${drop.principle}`,
           entities: shown,

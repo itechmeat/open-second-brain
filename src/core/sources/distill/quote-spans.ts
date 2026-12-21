@@ -51,7 +51,7 @@ import {
   foldQuoteVariantsByClass,
   QUOTE_VARIANT_FOLD_TARGET,
   QUOTE_VARIANT_FOLD_TARGET_DOUBLE,
-} from "../../claims/entities/canonical.ts";
+} from "../../text/index.ts";
 import { listItemLines, LIST_ITEM_RE } from "./block-resolve.ts";
 
 /** A quotation mark, by Unicode property rather than by a list. */

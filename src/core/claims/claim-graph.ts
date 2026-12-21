@@ -34,12 +34,8 @@ import { listLaneFiles, parseLanePage } from "../store/lane-pages.ts";
 import { memoryFromStore } from "../store/read/memory-ids.ts";
 import { brainDirs } from "../brain/paths.ts";
 import { claimGraphPath } from "../state/machine-state-paths.ts";
-import {
-  isTombstoned,
-  normalizeChainLink,
-  resolveChainTip,
-} from "./truth/memory-lifecycle-state.ts";
-import { isValidAt } from "./truth/frontmatter-validity.ts";
+import { isTombstoned, normalizeChainLink, resolveChainTip } from "../paths/index.ts";
+import { isValidAt } from "../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 
 // ----- Constants ------------------------------------------------------------

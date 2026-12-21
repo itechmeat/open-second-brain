@@ -28,6 +28,7 @@ export {
 export type { AppendApplyEvidenceInput, AppendApplyEvidenceOptions } from "./apply-evidence.ts";
 export { buildCaptureBoundary } from "./capture-boundary.ts";
 export type { CaptureBoundary, SessionCaptureDecision } from "./capture-boundary.ts";
+export type { RuleCallerPort, RuleClaimsPort } from "./claims-port.ts";
 export { readCommitmentTier, validateCommitmentTier } from "./commitment.ts";
 export {
   compiledDigestPath,

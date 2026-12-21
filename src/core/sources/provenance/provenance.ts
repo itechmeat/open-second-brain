@@ -32,15 +32,15 @@
 
 import { createHash } from "node:crypto";
 
-// The level vocabulary and its guard live with the claims, an earlier
-// module that reads them too; this module re-exports them by name.
+// The level vocabulary and its guard live in the text kernel, which the
+// claims read too; this module re-exports them by name.
 export {
   asProvenanceLevel,
   PROVENANCE_LEVELS,
   provenanceTrustRank,
   type ProvenanceLevel,
-} from "../../claims/truth/provenance-level.ts";
-import type { ProvenanceLevel } from "../../claims/truth/provenance-level.ts";
+} from "../../text/index.ts";
+import type { ProvenanceLevel } from "../../text/index.ts";
 
 /** Provenance stamped onto a generated page or fact. */
 export interface Provenance {

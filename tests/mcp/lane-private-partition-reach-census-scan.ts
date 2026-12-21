@@ -39,7 +39,11 @@
  * a function of that name in the file (or its imports) when there is one,
  * and a function passed as a value (an argument, a property value, an
  * assigned value) whose name is a statically known function is an edge to
- * it, as if called there. The census reads more decisions than there are
+ * it, as if called there. A rule writer calls the claims operations its
+ * caller supplies on the `policy` it receives (`opts.policy.listDeadEnds(...)`,
+ * the members of `RuleClaimsPort` in `src/core/rules/claims-port.ts`): such a
+ * call resolves to the claims door function of that name, the same edge
+ * as the static import of the door it replaces. The census reads more decisions than there are
  * (a read after the write, or one deciding another entry, is listed too);
  * every listed read is judged by hand in the table's class and note.
  *
@@ -374,9 +378,13 @@ function spellingsIn(file: string, names: ReadonlyArray<string>): Spellings {
 }
 
 /** The names a function's code lines call: plain names and `ns.name` pairs. */
-function calledNames(lines: ReadonlyArray<string>, fn: Fn): { plain: Set<string>; ns: string[] } {
+function calledNames(
+  lines: ReadonlyArray<string>,
+  fn: Fn,
+): { plain: Set<string>; ns: string[]; port: Set<string> } {
   const plain = new Set<string>();
   const ns: string[] = [];
+  const port = new Set<string>();
   // The declaration line too (a one-line function calls there); the name
   // it declares is not a call of itself.
   for (let i = fn.start; i < fn.end; i++) {
@@ -390,6 +398,10 @@ function calledNames(lines: ReadonlyArray<string>, fn: Fn): { plain: Set<string>
     for (const m of code.matchAll(/(?<![A-Za-z0-9_$.])([A-Za-z0-9_$]+)\.([A-Za-z0-9_$]+)\s*\(/g)) {
       ns.push(`${m[1]!}.${m[2]!}`);
     }
+    // A member of the caller's port called on the `policy` the function receives.
+    for (const m of code.matchAll(/(?<![A-Za-z0-9_$])policy\.([A-Za-z0-9_$]+)\s*\(/g)) {
+      port.add(m[1]!);
+    }
     // A function passed as a value: an edge to it when the name resolves.
     if (i >= fn.bodyEnd) continue;
     for (const m of code.matchAll(VALUE_NAME)) {
@@ -397,7 +409,34 @@ function calledNames(lines: ReadonlyArray<string>, fn: Fn): { plain: Set<string>
       else ns.push(`${m[1]!}.${m[2]}`);
     }
   }
-  return { plain, ns };
+  return { plain, ns, port };
+}
+
+/** The claims operations a rule writer reads from its caller, and the door that defines them. */
+interface ClaimsPort {
+  readonly door: string;
+  readonly members: ReadonlySet<string>;
+}
+
+/**
+ * The members of `RuleClaimsPort` (`readonly <name>: typeof <name>;`) and
+ * the claims door, or `null` when the tree holds no such port.
+ */
+function claimsPortOf(src: string): ClaimsPort | null {
+  const portFile = join(src, "core", "rules", "claims-port.ts");
+  const door = join(src, "core", "claims", "index.ts");
+  let text: string;
+  try {
+    text = readFileSync(portFile, "utf8");
+    statSync(door);
+  } catch {
+    return null;
+  }
+  const body = /interface\s+RuleClaimsPort\s*\{([^}]*)\}/.exec(text)?.[1] ?? "";
+  const members = new Set(
+    [...body.matchAll(/readonly\s+([A-Za-z0-9_$]+)\s*:\s*typeof\s+\1\s*;/g)].map((m) => m[1]!),
+  );
+  return { door, members };
 }
 
 /** A name, or a `ns.name` pair, passed as a value. */
@@ -522,7 +561,10 @@ interface Node {
 }
 
 /** The call graph of `modules`: nodes by id (`<file>#<name>@<start>`) and by file and name. */
-function callGraph(modules: ReadonlyArray<string>): {
+function callGraph(
+  modules: ReadonlyArray<string>,
+  claimsPort: ClaimsPort | null,
+): {
   nodes: Map<string, Node>;
   byFile: Map<string, Map<string, Node[]>>;
 } {
@@ -593,6 +635,12 @@ function callGraph(modules: ReadonlyArray<string>): {
           if (target === undefined || LANE_WRITERS.has(name)) continue;
           for (const t of exported(target, name, new Set())) n.callees.add(t.id);
         }
+        if (claimsPort !== null) {
+          for (const name of called.port) {
+            if (!claimsPort.members.has(name)) continue;
+            for (const t of exported(claimsPort.door, name, new Set())) n.callees.add(t.id);
+          }
+        }
       }
     }
   }
@@ -626,7 +674,7 @@ export function scanCensus(roots: CensusRoots = ROOTS): CensusSite[] {
   const modules = reachableModules(roots).filter(
     (f) => f.startsWith(join(SRC, "core")) || f.startsWith(join(SRC, "mcp")),
   );
-  const { nodes, byFile } = callGraph(modules);
+  const { nodes, byFile } = callGraph(modules, claimsPortOf(SRC));
   // The readers of the caller's fold, to a fixed point over the graph.
   const readers = new Set<string>();
   for (const node of nodes.values()) {

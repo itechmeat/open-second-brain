@@ -154,14 +154,8 @@ import {
 } from "../brain/idempotency-ledger.ts";
 import { appendPrefAudit } from "./pref-audit.ts";
 import { PREF_AUDIT_OP } from "../brain/types.ts";
-import {
-  FrontmatterTierConflictError,
-  asProvenanceLevel,
-  loadSchemaPack,
-  mergeFrontmatterTiered,
-  topicKey,
-  type ProvenanceLevel,
-} from "../claims/index.ts";
+import type { RuleClaimsPort } from "./claims-port.ts";
+import { asProvenanceLevel, topicKey, type ProvenanceLevel } from "../text/index.ts";
 
 /** The policy operations the preference writer reads from its caller. */
 export type PreferencePolicy = Pick<
@@ -170,7 +164,11 @@ export type PreferencePolicy = Pick<
   | "loadIntegrityConfigSafe"
   | "loadPermissionsDocumentFor"
   | "appendDecisionLedger"
->;
+> &
+  Pick<
+    RuleClaimsPort,
+    "loadSchemaPack" | "mergeFrontmatterTiered" | "FrontmatterTierConflictError"
+  >;
 
 // ----- Errors ---------------------------------------------------------------
 
@@ -614,12 +612,12 @@ function writeJudgedPreference(
     // file or schema pack falls back to the plain framework write.
     try {
       const [existingMeta] = parseFrontmatter(path);
-      metadata = mergeFrontmatterTiered(existingMeta, metadata, {
+      metadata = options.policy.mergeFrontmatterTiered(existingMeta, metadata, {
         kind: "brain-preference",
-        pack: loadSchemaPack(vault),
+        pack: options.policy.loadSchemaPack(vault),
       });
     } catch (exc) {
-      if (exc instanceof FrontmatterTierConflictError) throw exc;
+      if (exc instanceof options.policy.FrontmatterTierConflictError) throw exc;
     }
     // Content-level idempotency: skip the rename when the file would
     // be byte-identical. Keeps the dream invariant "a no-op rerun
@@ -1226,12 +1224,12 @@ export function wouldRewritePreference(
     let metadata = rendered;
     try {
       const [existingMeta] = parseFrontmatter(path);
-      metadata = mergeFrontmatterTiered(existingMeta, rendered, {
+      metadata = policy.mergeFrontmatterTiered(existingMeta, rendered, {
         kind: "brain-preference",
-        pack: loadSchemaPack(vault),
+        pack: policy.loadSchemaPack(vault),
       });
     } catch (exc) {
-      if (exc instanceof FrontmatterTierConflictError) throw exc;
+      if (exc instanceof policy.FrontmatterTierConflictError) throw exc;
     }
     const next = formatFrontmatter(metadata, body);
     const prev = readFileSync(path, "utf8");

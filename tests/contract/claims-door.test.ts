@@ -70,12 +70,9 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "ENTITY_QUOTE_VARIANT_CAUSE",
       "InvalidEntityLabelError",
       "MIN_ANCHOR_FORM_LENGTH",
-      "QUOTE_VARIANT_FOLD_TARGET",
-      "QUOTE_VARIANT_FOLD_TARGET_DOUBLE",
       "anyDiffersOnlyByQuoteVariant",
       "entityIdentityKey",
       "entityMatchForms",
-      "foldQuoteVariantsByClass",
       "matchFormVariants",
       "matchVariantsOccurIn",
       "normalizeEntityName",
@@ -149,7 +146,6 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     values: ["ENTITY_STATUS_SCOPE", "entityStatusInScope"],
     types: [],
   },
-  "./entities/topic-key.ts": { values: ["topicKey"], types: [] },
   "./entities/types.ts": {
     values: [
       "BRAIN_ENTITY_KIND",
@@ -171,7 +167,23 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     values: ["LabelVocabularyError", "assignNoteLabel", "readLabels", "removeNoteLabel"],
     types: [],
   },
-  "./owner-scoped-facts.ts": { values: ["isPreferenceVisible", "preferenceOwner"], types: [] },
+  "./owner-scoped-facts.ts": {
+    values: [
+      "LIFECYCLE_STATUS_KEY",
+      "LIFECYCLE_STATUS_KEY_NORMALIZED",
+      "TOMBSTONED_AT_KEY",
+      "TOMBSTONE_REASON_KEY",
+      "chainVerdict",
+      "couplingVerdict",
+      "isPreferenceVisible",
+      "isTombstoned",
+      "preferenceOwner",
+      "provenanceLevelOf",
+      "readLifecycleState",
+      "sortByProvenanceTrust",
+    ],
+    types: ["ChainResolution", "CouplingInput", "CouplingVerdict", "LifecycleState"],
+  },
   "./schema-admin.ts": {
     values: [
       "applySchemaAdminMutations",
@@ -242,41 +254,13 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./truth/collision.ts": { values: ["collisionCandidates", "detectAgentCollisions"], types: [] },
   "./truth/conflicts.ts": { values: ["computeTruthStateWithConflicts"], types: [] },
   "./truth/contamination.ts": {
-    values: ["checkEntityContamination", "hasEntityContaminationMarker"],
+    values: ["checkEntityContamination"],
     types: ["ContaminationEntityLike"],
-  },
-  "./truth/correction-coupling.ts": {
-    values: ["chainVerdict", "couplingVerdict"],
-    types: ["ChainResolution", "CouplingInput", "CouplingVerdict"],
   },
   "./truth/correction-policy.ts": { values: ["correctionEndState"], types: ["CorrectionEndState"] },
   "./truth/events-window.ts": { values: ["claimEventLimit"], types: [] },
-  "./truth/frontmatter-validity.ts": {
-    values: ["VALID_FROM_KEY", "VALID_UNTIL_KEY", "boundaryToMs", "isValidAt"],
-    types: ["ValidityBounds"],
-  },
   "./truth/ingest.ts": { values: ["claimsFromAssertion"], types: [] },
   "./truth/merge-guard.ts": { values: ["guardEntityMerge"], types: ["GuardEntityLike"] },
-  "./truth/memory-lifecycle-state.ts": {
-    values: [
-      "LIFECYCLE_STATUS_KEY",
-      "LIFECYCLE_STATUS_KEY_NORMALIZED",
-      "MAX_CHAIN_DEPTH",
-      "SUPERSEDED_BY_KEY",
-      "TOMBSTONED_AT_KEY",
-      "TOMBSTONE_REASON_KEY",
-      "isTombstoned",
-      "normalizeChainLink",
-      "readLifecycleState",
-      "readScalar",
-      "resolveChainTip",
-    ],
-    types: ["ChainLookup", "ChainLookupEntry", "LifecycleState", "ResolveChainTipResult"],
-  },
-  "./truth/provenance-level.ts": {
-    values: ["PROVENANCE_LEVELS", "asProvenanceLevel", "provenanceTrustRank"],
-    types: ["ProvenanceLevel"],
-  },
   "./truth/stated-claims.ts": {
     values: ["StatedClaimsRefusal", "appendStatedClaims"],
     types: ["StatedClaim"],
@@ -293,13 +277,12 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     ],
     types: ["ResolveClaimDeviceId"],
   },
-  "./truth/trust-order.ts": { values: ["provenanceLevelOf", "sortByProvenanceTrust"], types: [] },
   "./truth/types.ts": { values: [], types: ["ClaimEvent"] },
   "./truth/validity.ts": { values: ["isValidityPoint"], types: [] },
 };
 
-const VALUE_COUNT = 179;
-const TYPE_COUNT = 48;
+const VALUE_COUNT = 162;
+const TYPE_COUNT = 43;
 const PRIVATE_NAMES = ["__clearEntityIndexCache", "__clearEntityLexiconCache"] as const;
 /** The compiler codes of an import of a name a module does not export. */
 const MISSING_EXPORT = [2305, 2724];

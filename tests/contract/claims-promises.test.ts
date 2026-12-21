@@ -14,7 +14,6 @@ import fc from "fast-check";
 import {
   computeTruthStateWithConflicts,
   currentTruth,
-  isValidAt,
   listEntities,
   normalizeEntityName,
   truthAt,
@@ -22,6 +21,7 @@ import {
   type ClaimEvent,
   type ClaimGraph,
 } from "../../src/core/claims/index.ts";
+import { isValidAt } from "../../src/core/paths/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import {

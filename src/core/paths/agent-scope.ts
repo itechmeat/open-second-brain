@@ -145,3 +145,35 @@ export function isOwnerVisible(owner: string | null, scope: string | null): bool
   if (owner === null) return true;
   return owner === scope;
 }
+
+// ----- Owner-scoped preferences -------------------------------------------
+
+/** The owner field of a preference, the one field the owner checks read. */
+export interface PreferenceOwnerField {
+  readonly owner?: string;
+}
+
+/**
+ * The normalized owner token of a preference, or null when ownerless.
+ *
+ * Resolves through {@link ownerToken}, the same function `pageOwner` uses,
+ * so a preference whose page declared an unresolvable `owner:` (a YAML
+ * list, a nested mapping) carries the same `OWNER_UNRESOLVED` verdict here
+ * as the page does on the search path - never `null`, which would publish
+ * it to every scope.
+ */
+export function preferenceOwner(pref: PreferenceOwnerField): string | null {
+  return ownerToken(pref.owner);
+}
+
+/**
+ * Whether a preference is visible under a requested owner scope. A null scope
+ * (no scope requested) makes everything visible; an ownerless fact is always
+ * visible; an owned fact is visible only to its own normalized scope.
+ */
+export function isPreferenceVisible(
+  pref: PreferenceOwnerField,
+  requestedScope: string | null,
+): boolean {
+  return isOwnerVisible(preferenceOwner(pref), requestedScope);
+}

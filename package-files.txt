@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8913738 bytes
-# Maximum unpacked size: 30354172 bytes
+# Maximum packed size: 8916504 bytes
+# Maximum unpacked size: 30364787 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -976,7 +976,6 @@ src/core/claims/entities/person-variants.ts
 src/core/claims/entities/registry.ts
 src/core/claims/entities/semantic-dedup.ts
 src/core/claims/entities/status-scope.ts
-src/core/claims/entities/topic-key.ts
 src/core/claims/entities/types.ts
 src/core/claims/entities/upsert-reach.ts
 src/core/claims/fact-extract.ts
@@ -1001,20 +1000,15 @@ src/core/claims/truth/claim-provenance.ts
 src/core/claims/truth/collision.ts
 src/core/claims/truth/conflicts.ts
 src/core/claims/truth/contamination.ts
-src/core/claims/truth/correction-coupling.ts
 src/core/claims/truth/correction-policy.ts
 src/core/claims/truth/events-window.ts
 src/core/claims/truth/fold.ts
-src/core/claims/truth/frontmatter-validity.ts
 src/core/claims/truth/grounding.ts
 src/core/claims/truth/ingest.ts
-src/core/claims/truth/memory-lifecycle-state.ts
 src/core/claims/truth/merge-guard.ts
-src/core/claims/truth/provenance-level.ts
 src/core/claims/truth/stated-claims.ts
 src/core/claims/truth/store.ts
 src/core/claims/truth/succession.ts
-src/core/claims/truth/trust-order.ts
 src/core/claims/truth/types.ts
 src/core/claims/truth/validity.ts
 src/core/commitments/agenda.ts
@@ -1495,6 +1489,7 @@ src/core/rules/active-budget.ts
 src/core/rules/active.ts
 src/core/rules/apply-evidence.ts
 src/core/rules/capture-boundary.ts
+src/core/rules/claims-port.ts
 src/core/rules/commitment.ts
 src/core/rules/compiled-digest-path.ts
 src/core/rules/confidence.ts
@@ -2433,6 +2428,7 @@ src/mcp/resources-record-readers.ts
 src/mcp/resources-shared.ts
 src/mcp/resources-topic-readers.ts
 src/mcp/resources.ts
+src/mcp/rule-claims-operations.ts
 src/mcp/schema-tools.ts
 src/mcp/search-tools.ts
 src/mcp/server.ts

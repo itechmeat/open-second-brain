@@ -59,7 +59,14 @@ interface Inventory {
  * collision command, the similarity primitives and the untrusted-text
  * neutralizer to `core/text`; the secret reference grammar, the stance
  * primitives, the schema vocabulary, the health defaults, the log event
- * kinds and the signal sign to `core/paths`.
+ * kinds and the signal sign to `core/paths`. The change
+ * `rule-writer-inputs` lowers the pure claims facts the rule writers read
+ * into existing kernel files: the topic key with its quote folds, the
+ * contamination marker and the provenance level to `core/text`, and the
+ * provenance trust ordering to `core/text`, and the validity window, the
+ * memory lifecycle state with the tombstone status, the chain walk, the
+ * serve-with-correction verdict and the owner check of a preference to
+ * `core/paths`.
  */
 const INVENTORY: Readonly<Record<string, Inventory>> = {
   "core/fs": {
@@ -180,6 +187,19 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "untrustedSourceFrontmatter",
       "WRITE_REFUSAL_NEXT_COMMAND",
       "readLabels",
+      "QUOTE_VARIANT_FOLD_TARGET",
+      "QUOTE_VARIANT_FOLD_TARGET_DOUBLE",
+      "foldQuoteVariants",
+      "foldQuoteVariantsByClass",
+      "normalizeEntityShape",
+      "topicKey",
+      "ENTITY_CONTAMINATION_FRONTMATTER_KEY",
+      "hasEntityContaminationMarker",
+      "PROVENANCE_LEVELS",
+      "asProvenanceLevel",
+      "provenanceTrustRank",
+      "provenanceLevelOf",
+      "sortByProvenanceTrust",
     ],
     types: [
       "CitationMarker",
@@ -192,6 +212,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "FindSimilarPairsOptions",
       "SimilarPair",
       "SimilarityEntry",
+      "ProvenanceLevel",
     ],
   },
   "core/integrity": {
@@ -461,6 +482,26 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "BrainSettingsUnreadableError",
       "canonicalPermissionTarget",
       "resolvePermission",
+      "VALID_FROM_KEY",
+      "VALID_UNTIL_KEY",
+      "boundaryToMs",
+      "isValidAt",
+      "BRAIN_TOMBSTONE_STATUS",
+      "LIFECYCLE_STATUS_KEY",
+      "LIFECYCLE_STATUS_KEY_NORMALIZED",
+      "MAX_CHAIN_DEPTH",
+      "SUPERSEDED_BY_KEY",
+      "TOMBSTONED_AT_KEY",
+      "TOMBSTONE_REASON_KEY",
+      "isTombstoned",
+      "normalizeChainLink",
+      "readLifecycleState",
+      "readScalar",
+      "resolveChainTip",
+      "isPreferenceVisible",
+      "preferenceOwner",
+      "chainVerdict",
+      "couplingVerdict",
     ],
     types: [
       "NoteContext",
@@ -525,6 +566,15 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "PermissionDecision",
       "PermissionSubject",
       "PermissionVerdict",
+      "ValidityBounds",
+      "ChainLookup",
+      "ChainLookupEntry",
+      "LifecycleState",
+      "ResolveChainTipResult",
+      "PreferenceOwnerField",
+      "ChainResolution",
+      "CouplingInput",
+      "CouplingVerdict",
     ],
   },
 };

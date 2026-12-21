@@ -123,7 +123,7 @@ export interface ReviewCandidatesReport {
 
 export interface BuildReviewCandidatesOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("./policy/index.ts").RulePolicyPort;
+  readonly policy: import("../rules/index.ts").RuleCallerPort;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string /** Platform directories of the host, forwarded to the dream pass. */;
   readonly platformDirsEnv: PlatformDirsEnv;

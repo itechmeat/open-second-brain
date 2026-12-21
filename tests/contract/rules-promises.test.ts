@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
 import * as rules from "../../src/core/rules/index.ts";
-import { resolveChainTip } from "../../src/core/claims/index.ts";
+import { resolveChainTip } from "../../src/core/paths/index.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";

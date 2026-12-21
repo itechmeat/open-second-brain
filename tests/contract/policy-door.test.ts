@@ -82,8 +82,12 @@ const expectedTypes = sorted(Object.values(INVENTORY).flatMap((f) => f.types));
 
 const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
   settings: [
+    "BRAIN_HEALTH_DEFAULTS",
+    "BRAIN_LINK_GRAPH_DEFAULTS",
+    "BrainConfigError",
     "BrainSettingError",
     "DEFAULT_BRAIN_CONFIG",
+    "REVIEW_LANE",
     "brainSettingsFromStore",
     "getBrainSetting",
     "listBrainSettings",
@@ -97,7 +101,9 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "resolveLessonsPromotionScopes",
     "resolveWriteApprovalLane",
     "loadGuardrailsConfigSafe",
+    "loadNotesConfigSafe",
     "parseSettingValue",
+    "resolveLinkGraph",
     "resolveSettingName",
     "setBrainSetting",
     "unsetBrainSetting",
@@ -116,11 +122,25 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "applyProtect",
     "computeProtect",
     "computeUnprotect",
+    "guardBrainContextSnippet",
     "printSnippet",
     "unprotect",
   ],
-  scope: ["inspectPath", "resolveVaultScope", "walkVaultScope"],
-  binding: ["governCallerNamedWritePath", "resolveWriteBinding", "writeBindingAdmits"],
+  scope: [
+    "inspectPath",
+    "matchScope",
+    "mayDescend",
+    "pathCovers",
+    "resolveVaultScope",
+    "walkVaultScope",
+  ],
+  binding: [
+    "GovernedPathWriteRefusedError",
+    "checkWriteBinding",
+    "governCallerNamedWritePath",
+    "resolveWriteBinding",
+    "writeBindingAdmits",
+  ],
 };
 
 interface DoorStatements extends Forwarded {

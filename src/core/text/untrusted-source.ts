@@ -1,7 +1,9 @@
 /**
  * The untrusted-source vocabulary of Open Second Brain as pure text: the
  * delimiter tag, the fence that wraps vault-derived text for a model, and
- * the frontmatter facts a writer stamps on content of untrusted intake.
+ * the frontmatter facts a writer stamps on content of untrusted intake,
+ * with the other trust stamps of a page: the entity-contamination marker
+ * and the provenance level with the trust ordering it gives recall.
  * Policy, claims and the decision model take them from this door; the
  * policy file that wraps whole notes keeps its exports by importing them.
  */
@@ -110,4 +112,89 @@ export function untrustedSourceFrontmatter(trust: IntakeTrust): FrontmatterMap {
  */
 export function sourceContentHashFrontmatter(contentHash: string | undefined): FrontmatterMap {
   return contentHash === undefined ? {} : { [SOURCE_CONTENT_HASH_FRONTMATTER_KEY]: contentHash };
+}
+
+// ----- Contamination marker ------------------------------------------------
+
+/**
+ * Frontmatter marker key stamped on a page whose synthesized conclusion
+ * failed the entity-contamination check (asserted provenance for an
+ * entity absent from every cited source). This module owns the name so
+ * contamination stays a single boundary: the detector here and any
+ * read-time trust consumer (the retrieval trust gate) agree on the one
+ * structural key rather than each hardcoding it. Structural, not lexical.
+ */
+export const ENTITY_CONTAMINATION_FRONTMATTER_KEY = "entity_contamination";
+
+/**
+ * True when a raw frontmatter map carries a truthy entity-contamination
+ * marker (boolean `true` or the string `"true"`). A missing or falsey
+ * value is clean. Reads only the one structural key - never note prose.
+ */
+export function hasEntityContaminationMarker(meta: Readonly<Record<string, unknown>>): boolean {
+  const value = meta[ENTITY_CONTAMINATION_FRONTMATTER_KEY];
+  return value === true || value === "true";
+}
+
+// ----- Provenance level ----------------------------------------------------
+
+/**
+ * Trust band of a piece of knowledge, ordered most-trusted first:
+ *   - `stated`   - asserted by the operator (or promoted from operator signals),
+ *   - `deduced`  - a logically-entailed conclusion from stated premises,
+ *   - `inferred` - a machine-generalized pattern, the least authoritative.
+ */
+export type ProvenanceLevel = "stated" | "deduced" | "inferred";
+
+/** Every level exactly once, most-trusted first. The trust rank is the index. */
+export const PROVENANCE_LEVELS: readonly ProvenanceLevel[] = Object.freeze([
+  "stated",
+  "deduced",
+  "inferred",
+]);
+
+/**
+ * Narrow an arbitrary value to a {@link ProvenanceLevel}, or null when it is
+ * not one. Case- and whitespace-insensitive. Returns null for non-strings so
+ * a frontmatter read never needs an `as` cast to satisfy the type.
+ */
+export function asProvenanceLevel(value: unknown): ProvenanceLevel | null {
+  if (typeof value !== "string") return null;
+  const token = value.trim().toLowerCase();
+  for (const level of PROVENANCE_LEVELS) {
+    if (level === token) return level;
+  }
+  return null;
+}
+
+/**
+ * Trust rank: the position of the level in {@link PROVENANCE_LEVELS}. Lower is
+ * more trusted (`stated` = 0). Recall sorts ascending by this rank so that an
+ * operator-stated rule outranks a machine-inferred one.
+ */
+export function provenanceTrustRank(level: ProvenanceLevel): number {
+  return PROVENANCE_LEVELS.indexOf(level);
+}
+
+// ----- Provenance trust ordering -------------------------------------------
+
+/** The provenance level of a record; absent reads as the most-trusted `stated`. */
+export function provenanceLevelOf(record: {
+  readonly provenance?: ProvenanceLevel;
+}): ProvenanceLevel {
+  return record.provenance ?? "stated";
+}
+
+/**
+ * Stable-sort records by provenance trust (most-trusted first) when enabled.
+ * Returns the input order unchanged when disabled.
+ */
+export function sortByProvenanceTrust<T extends { readonly provenance?: ProvenanceLevel }>(
+  records: readonly T[],
+  enabled: boolean,
+): T[] {
+  if (!enabled) return [...records];
+  return [...records].toSorted(
+    (a, b) => provenanceTrustRank(provenanceLevelOf(a)) - provenanceTrustRank(provenanceLevelOf(b)),
+  );
 }

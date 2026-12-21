@@ -1,6 +1,6 @@
 /**
- * The capabilities of the policy door that claims takes from its caller,
- * for tests: taken once from the binding and settings groups of one policy
+ * The capabilities of the policy door that claims and later modules take
+ * from their caller, for tests: taken once from the groups of one policy
  * handle, which stays open for the test process.
  */
 
@@ -9,6 +9,8 @@ import { openPolicy } from "../../src/core/brain/policy/index.ts";
 const policy = openPolicy({ vault: null, configPath: "unused" });
 const binding = await policy.binding();
 const settings = await policy.settings();
+const scope = await policy.scope();
+const protection = await policy.protection();
 
 /** The caller-named write check of the policy door (`governCallerNamedWritePath`). */
 export const governWritePath = binding.governCallerNamedWritePath;
@@ -18,6 +20,42 @@ export const loadBrainConfig = settings.loadBrainConfig;
 
 /** The shared settings batch write of the policy door (`writeSharedSettingEntries`). */
 export const writeSharedSettingEntries = settings.writeSharedSettingEntries;
+
+/** The safe notes block read of the policy door (`loadNotesConfigSafe`). */
+export const loadNotesConfigSafe = settings.loadNotesConfigSafe;
+
+/** The health block defaults of the policy door (`BRAIN_HEALTH_DEFAULTS`). */
+export const BRAIN_HEALTH_DEFAULTS = settings.BRAIN_HEALTH_DEFAULTS;
+
+/** The settings failure class of the policy door (`BrainConfigError`). */
+export const BrainConfigError = settings.BrainConfigError;
+
+/** The review lanes of the policy door (`REVIEW_LANE`). */
+export const REVIEW_LANE = settings.REVIEW_LANE;
+
+/** The link graph block resolution of the policy door (`resolveLinkGraph`). */
+export const resolveLinkGraph = settings.resolveLinkGraph;
+
+/** The link graph block defaults of the policy door (`BRAIN_LINK_GRAPH_DEFAULTS`). */
+export const BRAIN_LINK_GRAPH_DEFAULTS = settings.BRAIN_LINK_GRAPH_DEFAULTS;
+
+/** The scope match of the policy door (`matchScope`). */
+export const matchScope = scope.matchScope;
+
+/** The scope descent check of the policy door (`mayDescend`). */
+export const mayDescend = scope.mayDescend;
+
+/** The path prefix cover check of the policy door (`pathCovers`). */
+export const pathCovers = scope.pathCovers;
+
+/** The write binding check of the policy door (`checkWriteBinding`). */
+export const checkWriteBinding = binding.checkWriteBinding;
+
+/** The governed path refusal of the policy door (`GovernedPathWriteRefusedError`). */
+export const GovernedPathWriteRefusedError = binding.GovernedPathWriteRefusedError;
+
+/** The context snippet guard of the policy door (`guardBrainContextSnippet`). */
+export const guardBrainContextSnippet = protection.guardBrainContextSnippet;
 
 /**
  * The ambient guardrails of a vault as the router takes them, read through

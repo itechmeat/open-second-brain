@@ -64,23 +64,15 @@ import { isTombstoneHost, type LifecycleRetargetWikilinks, type TombstoneHost } 
 import { stripWikilinkDecoration } from "../../brain/wikilink.ts";
 
 import { isoSecondAt } from "../../paths/index.ts";
-import {
-  buildClaimGraph,
-  whatContests,
-  whatReplaced,
-  type ClaimGraph,
-  type ClaimGraphStorePages,
-  type ClaimNode,
+import type {
+  ClaimEvent,
+  ClaimGraph,
+  ClaimGraphStorePages,
+  ClaimNode,
+  CorrectionEndState,
+  ResolveClaimDeviceId,
 } from "../../claims/index.ts";
-import { correctionEndState, type CorrectionEndState } from "../../claims/index.ts";
-import {
-  appendClaimEvent,
-  ClaimWindowRefusal,
-  readClaimEvents,
-  type ResolveClaimDeviceId,
-} from "../../claims/index.ts";
-import { isValidityPoint } from "../../claims/index.ts";
-import type { ClaimEvent } from "../../claims/index.ts";
+import type { RuleClaimsPort } from "../claims-port.ts";
 
 /** The receipt reason code a validity-close retirement is recorded under. */
 const REASON_CODE_SUPERSEDE = "supersede" as const;
@@ -127,7 +119,18 @@ export interface CorrectionHost extends TombstoneHost {
 
 export interface CorrectInput {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../active.ts").ActivePolicy;
+  readonly policy: import("../active.ts").ActivePolicy &
+    Pick<
+      RuleClaimsPort,
+      | "buildClaimGraph"
+      | "whatContests"
+      | "whatReplaced"
+      | "readClaimEvents"
+      | "appendClaimEvent"
+      | "ClaimWindowRefusal"
+      | "correctionEndState"
+      | "isValidityPoint"
+    >;
   readonly vault: string;
   /** The reads the command supplies (required; see {@link CorrectionHost}). */
   readonly host: CorrectionHost;
@@ -358,7 +361,7 @@ export function correct(input: CorrectInput): CorrectResult {
   // here with the SAME check the ledger append boundary applies, before
   // anything is written - otherwise a malformed bound would sit in the
   // record unread until a window parse found it.
-  if (input.windowEnd !== undefined && !isValidityPoint(input.windowEnd)) {
+  if (input.windowEnd !== undefined && !input.policy.isValidityPoint(input.windowEnd)) {
     throw new CorrectionError(
       `correct: window_end must be a bare ISO date or canonical ISO-8601 UTC instant: ` +
         `${JSON.stringify(input.windowEnd)}`,
@@ -375,11 +378,11 @@ export function correct(input: CorrectInput): CorrectResult {
   const targetId = resolved.id;
 
   // ----- Discovery (within the caller's reach) -----------------------------
-  const graph: ClaimGraph = buildClaimGraph(input.vault, {
+  const graph: ClaimGraph = input.policy.buildClaimGraph(input.vault, {
     now,
     storePages: input.host.claimGraphStorePages,
   });
-  const replacedNode = whatReplaced(graph, targetId);
+  const replacedNode = input.policy.whatReplaced(graph, targetId);
   // A record with no successor pointer is its own chain tip; only a
   // genuine successor counts as what replaced the target.
   const replacedBy =
@@ -388,7 +391,8 @@ export function correct(input: CorrectInput): CorrectResult {
     nodeWithinReach(replacedNode, input.readable)
       ? replacedNode.id
       : null;
-  const contests = whatContests(graph, targetId)
+  const contests = input.policy
+    .whatContests(graph, targetId)
     .filter((n) => nodeWithinReach(n, input.readable))
     .map((n) => n.id)
     .toSorted();
@@ -410,7 +414,7 @@ export function correct(input: CorrectInput): CorrectResult {
   );
   const mentions = mentionScan.matched.filter((rel) => withinReach(rel, input.readable));
 
-  const allEvents = readClaimEvents(input.vault).events;
+  const allEvents = input.policy.readClaimEvents(input.vault).events;
   // The target's own events name the resolved target path - the full
   // vault-relative spelling or its extensionless form - never a bare
   // basename: a basename fold also matched a same-named page in another
@@ -460,7 +464,7 @@ export function correct(input: CorrectInput): CorrectResult {
   }
 
   // ----- Applied: ledger, retirement, retargeting, receipts ---------------
-  const policy = correctionEndState(
+  const policy = input.policy.correctionEndState(
     {
       flatlyWrong: input.flatlyWrong === true,
       ...(input.windowEnd !== undefined ? { windowEnd: input.windowEnd } : {}),
@@ -526,7 +530,7 @@ export function correct(input: CorrectInput): CorrectResult {
       // surfaces as the verb's named refusal class, strict (nothing was
       // written), naming the record and the close that blocks it.
       try {
-        appendClaimEvent(
+        input.policy.appendClaimEvent(
           input.vault,
           {
             ts: correctionTs,
@@ -542,7 +546,7 @@ export function correct(input: CorrectInput): CorrectResult {
             : { resolveDeviceId: input.host.resolveDeviceId },
         );
       } catch (err) {
-        if (err instanceof ClaimWindowRefusal) {
+        if (err instanceof input.policy.ClaimWindowRefusal) {
           throw new CorrectionError(
             `correct: ${targetRel} is already validity-closed` +
               (typeof storedUntil === "string" && storedUntil !== "" ? ` at ${storedUntil}` : "") +

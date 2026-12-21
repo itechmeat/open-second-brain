@@ -55,7 +55,7 @@ import type { DreamHost } from "../../dream/dream-types.ts";
 
 export interface LaneTaskBuildOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../../brain/policy/index.ts").RulePolicyPort;
+  readonly policy: import("../../rules/index.ts").RuleCallerPort;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
