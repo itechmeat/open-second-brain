@@ -84,7 +84,7 @@ const DOUBLE_WIDTH_QUOTE_VARIANTS: ReadonlySet<string> = new Set([
  * its own entry - and it is an apostrophe by function, which is why an
  * editor or a paste can substitute it for U+0027 in a label. Built from
  * its code point so the OpenClaw bundle, which inlines string constants,
- * stays ASCII.
+ * carries no literal letter beyond ASCII (quote punctuation stays allowed).
  */
 const MODIFIER_LETTER_APOSTROPHE = String.fromCodePoint(0x02bc);
 

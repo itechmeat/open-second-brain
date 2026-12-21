@@ -35,7 +35,7 @@ The five added literal imports are demand-point loaders of the policy handle. Th
 
 ## Kernel additions
 
-Each moved binding keeps its body byte for byte apart from its import lines; no kernel file is created. The one exception is the modifier letter apostrophe of the quote class, built from its code point instead of a string escape, because the OpenClaw bundle inlines the constant and the bundle stays ASCII.
+Each moved binding keeps its body byte for byte apart from its import lines; no kernel file is created. The one exception is the modifier letter apostrophe of the quote class, built from its code point instead of a string escape, because the OpenClaw bundle inlines the constant and ships no literal letter beyond ASCII; the double-width quote marks beside it are punctuation and stay literal.
 
 | Kernel file | Names | From |
 | --- | --- | --- |
