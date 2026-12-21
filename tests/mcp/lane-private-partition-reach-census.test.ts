@@ -784,6 +784,38 @@ await helper(vault, rules);`),
         line: 4,
       },
       {
+        form: "a non-null assertion on a destructured member alias",
+        files: rulesTree(
+          handleBody(`const { writeSignal: put } = ${load}.signals();\nput!(vault);`),
+        ),
+        line: 3,
+      },
+      {
+        form: "a type assertion on a destructured member alias",
+        files: rulesTree(
+          handleBody(
+            `const { writeSignal: put } = ${load}.signals();\n(put as (v: string) => void)(vault);`,
+          ),
+        ),
+        line: 3,
+      },
+      {
+        form: "a destructuring of a chained bound group member",
+        files: rulesTree(
+          handleBody(
+            `const rules = ${load}.signals();\nconst { call: send } = rules.writeSignal.meta;`,
+          ),
+        ),
+        line: 3,
+      },
+      {
+        form: "a destructuring of an asserted bound group member",
+        files: rulesTree(
+          handleBody(`const rules = ${load}.signals();\nconst { a } = rules.writeSignal as X;`),
+        ),
+        line: 3,
+      },
+      {
         form: "a group loaded without a binding",
         files: rulesTree(handleBody(`return ${load}.signals();`)),
         line: 2,

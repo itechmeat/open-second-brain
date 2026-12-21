@@ -99,8 +99,9 @@ const PROMISE_MEMBERS: ReadonlySet<string> = new Set(["then", "catch", "finally"
 const GROUP_MEMBER_READ = new RegExp(
   `^\\.${ID}(?![A-Za-z0-9_$])(?!\\s*(?:\\??\\.|\\[|!(?!=)|(?:as|satisfies)(?![A-Za-z0-9_$])))`,
 );
-/** A call-like continuation on a destructured member alias: `put.call(`, `put?.()`, `put["call"](`. */
-const ALIAS_CALL_CHAIN = /^\s*(?:\?\.|\[|\.\s*(?:call|apply|bind)(?![A-Za-z0-9_$]))/;
+/** A call-like or asserted continuation on a destructured member alias: `put.call(`, `put?.()`, `put!(`, `put as T`. */
+const ALIAS_CALL_CHAIN =
+  /^\s*(?:\?\.|\[|!(?!=)|(?:as|satisfies)(?![A-Za-z0-9_$])|\.\s*(?:call|apply|bind)(?![A-Za-z0-9_$]))/;
 /** A group method called on a bound handle: `handle.signals(`. */
 const HANDLE_GROUP_CALL = new RegExp(`^\\s*\\.\\s*${ID}\\s*\\(`);
 /** What stands before a whole value that is a ternary's branch: `cond ? `, `cond ? await `. */
@@ -330,9 +331,14 @@ export function rulesOpenerForms(
         }
         // An object key, a parameter or a type annotation (`rules: ...`), never a ternary's branch.
         if (/^\s*:/.test(after) && !TERNARY_BRANCH.test(before)) continue;
-        // The right side of a declaration destructuring named members of a bound group.
+        // The right side of a declaration destructuring named members of a bound group, whole.
         const pattern = DESTRUCTURING_BEFORE.exec(before);
-        if (destructured && pattern !== null && namedMembersOnly(pattern[1]!)) {
+        if (
+          destructured &&
+          pattern !== null &&
+          namedMembersOnly(pattern[1]!) &&
+          /^\s*;/.test(after)
+        ) {
           addMemberAliases(pattern.index, pattern[1]!);
           continue;
         }
