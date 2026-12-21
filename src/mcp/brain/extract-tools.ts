@@ -45,7 +45,11 @@ async function toolBrainExtractSignals(
     agentArg && agentArg.trim().length > 0
       ? agentArg
       : resolveAgentName(ctx.configPath ?? undefined);
-  const rules = await import("../../core/rules/index.ts");
+  const rules = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("extraction", "prefilter");
 
   return wrapToolErrors(
     TOOL,

@@ -63,7 +63,11 @@ const USAGE =
   "[--surveyed-turns-hash <sha256>] [--force] [--agent <name>] [--vault <path>] [--json]";
 
 export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
-  const rules = await import("../../../core/rules/index.ts");
+  const rules = await (
+    await import("../../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("extraction", "prefilter");
   const namedRefusals = [
     rules.ExtractSignalsError,
     ResponseShapeError,

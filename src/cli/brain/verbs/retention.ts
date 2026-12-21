@@ -6,7 +6,7 @@ import { CliError, brainVerbContext, parse } from "../helpers.ts";
  * Recommendation-only lifecycle review over retired preferences and processed signals.
  */
 export async function cmdBrainRetention(argv: string[]): Promise<number> {
-  const rules = await import("../../../core/rules/index.ts");
+  const rules = await (await import("../../../core/rules/index.ts")).openRules().groups("expiry");
   const { flags } = parse(argv, {
     vault: { type: "string" },
     now: { type: "string" },

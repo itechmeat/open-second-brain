@@ -35,7 +35,7 @@ export async function toolBrainRules(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const rules = await import("../../core/rules/index.ts");
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("subjects");
   function itemsOf(value: unknown): ClassifyItem[] {
     if (!Array.isArray(value))
       throw new rules.ClassifyError("items must be an array of rules to classify");

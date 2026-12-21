@@ -6,11 +6,13 @@
 import { afterEach, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import * as rules from "../../src/core/rules/index.ts";
+import { openRules } from "../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
+
+const rules = await openRules().groups("evidence", "lifecycle", "preferences", "subjects");
 
 const T1 = new Date("2026-11-02T10:00:00.000Z");
 const T2 = new Date("2026-11-03T10:00:00.000Z");

@@ -2,13 +2,15 @@
  * Replay of the chainTip, stateOnly and strikeGate rows of the rule
  * lifecycle model through the doors.
  */
-import * as rules from "../../../src/core/rules/index.ts";
+import { openRules } from "../../../src/core/rules/index.ts";
 import { resolveChainTip } from "../../../src/core/paths/index.ts";
 import type { DualWriteRecord } from "../../../src/core/store/dual-write.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import type { Trace } from "./trace-tool.ts";
 import { DAY, Device, prefState, replayIds, T0, T2 } from "./replay-device.ts";
 import type { StepCheck } from "./replay.ts";
+
+const rules = await openRules().groups("lifecycle", "preferences", "subjects");
 
 type Fact = Record<string, any>;
 

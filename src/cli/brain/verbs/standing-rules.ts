@@ -35,7 +35,7 @@ const USAGE =
  * `Brain/standing-rules.md` (or the scoped file) as an editor would.
  */
 export async function cmdBrainStandingRules(argv: string[]): Promise<number> {
-  const rules = await import("../../../core/rules/index.ts");
+  const rules = await (await import("../../../core/rules/index.ts")).openRules().groups("standing");
   const sub = argv[0];
   if (sub === undefined || sub === "-h" || sub === "--help") {
     process.stdout.write(`${USAGE}\n`);

@@ -23,7 +23,7 @@ const USAGE =
   "       o2b brain rules check [--dry-run] [--json]";
 
 export async function cmdBrainRules(argv: string[]): Promise<number> {
-  const rules = await import("../../../core/rules/index.ts");
+  const rules = await (await import("../../../core/rules/index.ts")).openRules().groups("subjects");
   const { flags, positional } = parse(argv, {
     about: { type: "string" },
     facet: { type: "string" },

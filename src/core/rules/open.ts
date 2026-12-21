@@ -1,0 +1,1100 @@
+/**
+ * The rules handle: the operations of the rule lifecycle in groups loaded
+ * on demand.
+ *
+ * `openRules()` is synchronous, reads nothing and holds no state. Every
+ * group is loaded through literal dynamic imports of its own files, so
+ * loading the door loads only the door and this opener; a caller loads the
+ * groups it needs at the point where it needs them. Each member is the
+ * function, class or value its file declares, unchanged: every operation
+ * that touches a vault, a store or an identity receives it as a parameter,
+ * and the rule writers take the policy and claims operations of their
+ * caller as `RuleCallerPort`.
+ */
+
+/** The facts operation group. */
+export interface RulesFactsGroup
+  extends
+    Pick<typeof import("./gates/repair-key.ts"), "isExempt" | "repairKey">,
+    Pick<
+      typeof import("./gates/view-names.ts"),
+      | "VIEW_ABOUT_ME_PAGE"
+      | "VIEW_DECISIONS_DIR"
+      | "VIEW_DECISIONS_PAGE"
+      | "VIEW_HISTORY_DIR"
+      | "VIEW_PROJECTS_DIR"
+      | "VIEW_PULSE_PAGE"
+      | "VIEW_REPORTS_DIR"
+      | "VIEW_RULES_PAGE"
+      | "VIEW_SOURCES_DIR"
+      | "VIEW_TOPIC_ARCHIVE_PAGE"
+      | "VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED"
+      | "VIEW_TOPIC_PAGE"
+    >,
+    Pick<
+      typeof import("./gates/view-paths.ts"),
+      | "RESERVED_DEVICE_NAME_RE"
+      | "isRetiringPageShape"
+      | "isTopicArchivePage"
+      | "isTopicMainPage"
+      | "pageFileInside"
+      | "retiringPageFile"
+      | "topicPageNames"
+    >,
+    Pick<
+      typeof import("./lifecycle/page-axes.ts"),
+      "PAGE_LIFECYCLE" | "isMergeResolved" | "mergePointerLookup" | "readMergedInto"
+    >,
+    Pick<
+      typeof import("./lifecycle/session-codec.ts"),
+      "CODEC_ESC" | "CODEC_ESC_LITERAL" | "CODEC_VERSION" | "compress" | "expand"
+    >,
+    Pick<typeof import("./preference-provenance.ts"), "resolvePreferenceProvenance">,
+    Pick<
+      typeof import("./signal-archive.ts"),
+      "archiveEnabled" | "planSignalArchive" | "selectArchivableSignals"
+    >,
+    Pick<typeof import("./trust/assess-rule-quality.ts"), "assessRuleQuality">,
+    Pick<typeof import("./trust/compute-trust-verdict.ts"), "computeTrustVerdict">,
+    Pick<typeof import("./trust/instruction-file-ceiling.ts"), "checkInstructionFileCeiling">,
+    Pick<
+      typeof import("./trust/retrieval-receipts.ts"),
+      "RETRIEVAL_TRUST_REFUSAL_LANE" | "buildMemoryTrustAssessment" | "buildRetrievalDecisionTrace"
+    >,
+    Pick<typeof import("./trust/role.ts"), "BRAIN_ROLES">,
+    Pick<
+      typeof import("./trust/rules-block-id.ts"),
+      "DEFAULT_BEGIN_MARKER" | "DEFAULT_END_MARKER" | "RULES_BLOCK_ID" | "RULES_BLOCK_MARKERS"
+    >,
+    Pick<typeof import("./trust/self-approval-guardrail.ts"), "applySelfApprovalGuardrail">,
+    Pick<typeof import("./active-budget.ts"), "budgetActiveBodyContent" | "wholeBodyCut">,
+    Pick<typeof import("./active-budget-pressure.ts"), "computeActiveBudgetPressure"> {}
+
+/** The signals operation group. */
+export interface RulesSignalsGroup
+  extends
+    Pick<
+      typeof import("./signal.ts"),
+      | "FACT_ROUTE_HOST"
+      | "parseSignal"
+      | "parseSignalPage"
+      | "parseStoreSignal"
+      | "resolveEffectiveScope"
+      | "signalRecordExists"
+      | "writeSignal"
+    >,
+    Pick<
+      typeof import("./signal-state.ts"),
+      | "removeStoreSignal"
+      | "routeSignalState"
+      | "signalsStoreOnly"
+      | "storeSignal"
+      | "writeStoreSignalStates"
+    > {}
+
+/** The preferencePages operation group. */
+export interface RulesPreferencePagesGroup
+  extends
+    Pick<
+      typeof import("./preference-page-write.ts"),
+      | "existingPreferencePageText"
+      | "rewriteStorePreference"
+      | "routePreferencePage"
+      | "storePreferencePages"
+      | "writePreferencePageText"
+    >,
+    Pick<
+      typeof import("./preference-store.ts"),
+      | "PREFERENCE_TEXT_FIELD"
+      | "isRetiredEntry"
+      | "preferenceLockTarget"
+      | "preferencesStoreOnly"
+      | "storePreferenceEntry"
+    > {}
+
+/** The preferences operation group. */
+export interface RulesPreferencesGroup
+  extends
+    Pick<
+      typeof import("./preference.ts"),
+      | "BrainStatusFolderMismatchError"
+      | "DERIVED_FIELDS"
+      | "loadPreference"
+      | "moveToRetired"
+      | "normalizeDerivedKeys"
+      | "parsePinned"
+      | "parsePreference"
+      | "parsePreferenceMeta"
+      | "parseRetired"
+      | "parseRetiredMeta"
+      | "preferenceFromStoreEntry"
+      | "preferencePageBody"
+      | "preferencePresence"
+      | "preferencePrivacy"
+      | "preferenceStoreRecords"
+      | "resolvePreferenceSlug"
+      | "resolvedOwnerFor"
+      | "storeFieldsOf"
+      | "storePreferenceMeta"
+      | "withPreferenceProse"
+      | "wouldRewritePreference"
+      | "writePreference"
+    >,
+    Pick<
+      typeof import("./preference-txn.ts"),
+      "BRAIN_COLLISION_KIND" | "BrainCollisionError" | "noRevisionRewind" | "writePreferenceTxn"
+    >,
+    Pick<
+      typeof import("./preferences-collect.ts"),
+      | "PREFERENCE_ID_PREFIX"
+      | "collectPreferencePages"
+      | "collectPreferences"
+      | "formatOwnerScopeWarning"
+      | "listPreferenceFiles"
+      | "resolveOwnerScopeDelivery"
+    >,
+    Pick<typeof import("./preference-body.ts"), "preferencePageProse"> {}
+
+/** The pages operation group. */
+export interface RulesPagesGroup
+  extends
+    Pick<
+      typeof import("./memory-pages.ts"),
+      | "INBOX_FOLDER_STATES"
+      | "UNSTAGED_STATES"
+      | "legacyMemoryPage"
+      | "memoryFolderPages"
+      | "memoryFromStore"
+      | "memoryPageExists"
+      | "memoryPageNamed"
+      | "memoryRecordReads"
+      | "memorySource"
+      | "signalPageRaw"
+      | "storeMemoryPage"
+      | "storeMemoryPageAt"
+      | "storeMemoryPages"
+      | "storeMemoryRead"
+      | "storePageInPreferenceFolders"
+      | "storePagesIn"
+      | "storeRecordPages"
+    >,
+    Pick<
+      typeof import("./memory-page-records.ts"),
+      "storePreferenceRecords" | "storeRetiredRecords" | "storeSignalRecords"
+    > {}
+
+/** The gates operation group. */
+export interface RulesGatesGroup
+  extends
+    Pick<
+      typeof import("./write-disposition.ts"),
+      "WriteRefusedError" | "decideWriteDisposition" | "refuseDocumentDeny" | "substrateSubject"
+    >,
+    Pick<
+      typeof import("./gates/view-guard.ts"),
+      "inVault" | "isInViewFolder" | "viewFolderRefusalFor" | "viewFolderRefusalWith"
+    >,
+    Pick<
+      typeof import("./trust/owner-write-gate.ts"),
+      "OWNER_SCOPE_WRITES_KEY" | "refuseCrossOwnerWrite"
+    > {}
+
+/** The checks operation group. */
+export interface RulesChecksGroup
+  extends
+    Pick<
+      typeof import("./gates/recoverability.ts"),
+      "DEFAULT_DESTRUCTIVE_BLAST_RADIUS" | "classifyRecoverability"
+    >,
+    Pick<
+      typeof import("./gates/durability.ts"),
+      "classifyDurability" | "resolveDurabilityDenylist"
+    >,
+    Pick<typeof import("./gates/legacy-archive.ts"), "readRemovalMarker" | "sameVaultPath">,
+    Pick<
+      typeof import("./gates/role-tokens.ts"),
+      "DEFAULT_ROLE_TOKENS" | "loadVaultMap" | "resolveRoleToken" | "resolveTokens"
+    >,
+    Pick<typeof import("./commitment.ts"), "readCommitmentTier" | "validateCommitmentTier">,
+    Pick<
+      typeof import("./confidence.ts"),
+      "BAND_RANK" | "computeConfidence" | "rebandConfidence"
+    > {}
+
+/** The subjects operation group. */
+export interface RulesSubjectsGroup
+  extends
+    Pick<
+      typeof import("./rule-subject.ts"),
+      | "PERSON_FACETS"
+      | "RULE_ABOUT"
+      | "RULE_QUARANTINE_KIND"
+      | "RULE_SUBJECT_KIND"
+      | "activeStrikes"
+      | "foldRuleSubjects"
+      | "heldBackFromAboutMe"
+      | "holdsOwnerSentence"
+      | "knownProjects"
+      | "movedAt"
+      | "movedAuthority"
+      | "namedProject"
+      | "personRuleProblem"
+      | "ruleStrikes"
+      | "strikeGateRemedy"
+    >,
+    Pick<
+      typeof import("./rule-subject-write.ts"),
+      "RuleSubjectRefusedError" | "checkSubject" | "recordSubject" | "strikeLimitOf" | "subjectOf"
+    >,
+    Pick<typeof import("./rule-subject-store.ts"), "readRuleSubjects">,
+    Pick<
+      typeof import("./rule-subject-summary.ts"),
+      "readRuleSummary" | "ruleSessionLines" | "ruleSummaryOf" | "writeRuleSummary"
+    >,
+    Pick<typeof import("./rule-subject-place.ts"), "projectKey" | "subjectPlacement">,
+    Pick<
+      typeof import("./rule-classify.ts"),
+      | "CLASSIFY_BATCH_MAX"
+      | "ClassifyError"
+      | "classifyRules"
+      | "holdBackMisfiled"
+      | "listUnclassified"
+      | "ownerWordsOf"
+      | "unclassifiedIds"
+    >,
+    Pick<
+      typeof import("./rule-state-place.ts"),
+      "isShownVersion" | "ruleStateFields" | "shownNow" | "withRuleState"
+    > {}
+
+/** The evidence operation group. */
+export interface RulesEvidenceGroup
+  extends
+    Pick<
+      typeof import("./apply-evidence.ts"),
+      | "BrainPreferenceNotFoundError"
+      | "appendApplyEvidence"
+      | "applyEvidencePrivacy"
+      | "isApplyEvidenceTargetPresent"
+    >,
+    Pick<typeof import("./evidence.ts"), "matchEvidenceForSlug">,
+    Pick<typeof import("./evidence-read.ts"), "privateEvidenceCounts" | "readEvidenceDays">,
+    Pick<typeof import("./most-applied.ts"), "computeMostApplied">,
+    Pick<
+      typeof import("./pref-audit.ts"),
+      "PREF_AUDIT_GRAMMAR" | "readPrefAudit" | "renderPrefAudit"
+    > {}
+
+/** The lifecycle operation group. */
+export interface RulesLifecycleGroup
+  extends
+    Pick<typeof import("./merge.ts"), "BrainMergeError" | "mergePreferences">,
+    Pick<
+      typeof import("./merge-candidates.ts"),
+      "JACCARD_MERGE_SUGGEST_THRESHOLD" | "findMergeCandidates"
+    >,
+    Pick<typeof import("./lifecycle/correction.ts"), "CorrectionError" | "correct">,
+    Pick<typeof import("./lifecycle/curator.ts"), "curatorSlices">,
+    Pick<
+      typeof import("./lifecycle/tombstone.ts"),
+      "TombstoneError" | "resolveChainTipInVault" | "supersede" | "tombstone"
+    >,
+    Pick<typeof import("./lifecycle/tombstone-read.ts"), "buildChainLookup">,
+    Pick<
+      typeof import("./lifecycle/temporal-replace.ts"),
+      "TemporalReplaceError" | "temporalReplace"
+    >,
+    Pick<typeof import("./lifecycle/memory-target.ts"), "memoryIdOfStoreRef">,
+    Pick<typeof import("./lifecycle/edit-history.ts"), "readEditHistory" | "renderEditHistory">,
+    Pick<
+      typeof import("./retire-siblings.ts"),
+      | "RETIRE_SIBLING_TRIGGER_REASONS"
+      | "compareRetireSiblings"
+      | "planRetireSiblings"
+      | "retireSiblingPool"
+    >,
+    Pick<
+      typeof import("./signal-retire.ts"),
+      "InvalidSignalIdError" | "SignalAlreadyRetiredError" | "SignalNotFoundError" | "retireSignal"
+    > {}
+
+/** The expiry operation group. */
+export interface RulesExpiryGroup
+  extends
+    Pick<
+      typeof import("./expiration.ts"),
+      "filterExpired" | "isExpired" | "normalizeExpirationDate"
+    >,
+    Pick<
+      typeof import("./expiration-set.ts"),
+      | "EXPIRATION_CLEAR"
+      | "EXPIRATION_REFUSAL_CODE"
+      | "EXPIRATION_REFUSAL_CODES"
+      | "ExpirationTargetNotFoundError"
+      | "ExpirationValueError"
+      | "InvalidExpirationTargetError"
+      | "setExpiration"
+    >,
+    Pick<typeof import("./retention.ts"), "buildRetentionReview" | "summarizeRetention"> {}
+
+/** The digests operation group. */
+export interface RulesDigestsGroup
+  extends
+    Pick<
+      typeof import("./active.ts"),
+      | "activeDigestPathForRead"
+      | "legacyActiveIsStale"
+      | "readActiveForReader"
+      | "readerNarrowsActive"
+      | "regenerateActive"
+      | "regenerateActiveQuiet"
+      | "renderActiveForReader"
+    >,
+    Pick<
+      typeof import("./compiled-digest-path.ts"),
+      "compiledDigestPath" | "digestCacheRoot" | "digestsRenderedOnDemand"
+    >,
+    Pick<
+      typeof import("./lessons.ts"),
+      | "LESSON_STANCE"
+      | "LESSON_TIER"
+      | "computeLessons"
+      | "lessonsDigestPathForRead"
+      | "regenerateLessons"
+      | "regenerateLessonsQuiet"
+      | "renderLessonsForReader"
+    >,
+    Pick<
+      typeof import("./lessons-promotion.ts"),
+      | "LESSONS_APPROVALS_FILE"
+      | "LESSON_PROMOTION_BLOCKED"
+      | "currentApprovalFor"
+      | "gatherLessonsPromotionInputs"
+      | "lessonApprovalCounts"
+      | "lessonIdsInBlockBody"
+      | "lessonPromotionCandidates"
+      | "lessonsApprovalsPath"
+      | "lessonsBlockLimit"
+      | "markLessonPromoted"
+      | "planLessonsBlock"
+      | "readLessonApprovals"
+      | "recordLessonApproval"
+      | "renderLessonsBlockWithDrops"
+    > {}
+
+/** The capture operation group. */
+export interface RulesCaptureGroup
+  extends
+    Pick<typeof import("./capture-boundary.ts"), "buildCaptureBoundary">,
+    Pick<typeof import("./session-mining-ledger.ts"), "minedTurnsHash" | "readSessionMiningLedger">,
+    Pick<typeof import("./session-mining-surveys.ts"), "recordMiningSurvey"> {}
+
+/** The extraction operation group. */
+export interface RulesExtractionGroup
+  extends
+    Pick<
+      typeof import("./extract-signals.ts"),
+      "ExtractSignalsError" | "buildMiningStep" | "commitExtractedSignals" | "selectMinedTurns"
+    >,
+    Pick<
+      typeof import("./dead-letter.ts"),
+      | "DeadLetterError"
+      | "deadLetterPath"
+      | "isDeadLetterLane"
+      | "listDeadLetters"
+      | "readDeadLetter"
+    > {}
+
+/** The standing operation group. */
+export interface RulesStandingGroup
+  extends
+    Pick<
+      typeof import("./standing-rules.ts"),
+      | "StandingRulesWriteRefusedError"
+      | "assertStandingRulesNotTargeted"
+      | "readStandingRules"
+      | "renderStandingRules"
+      | "renderStandingRulesFailure"
+    >,
+    Pick<
+      typeof import("./standing-rules-write.ts"),
+      "OperatorRuleTargetError" | "clearOperatorRules" | "readOperatorRules" | "writeOperatorRules"
+    >,
+    Pick<
+      typeof import("./scoped-rules.ts"),
+      | "HARNESS_IDS"
+      | "SCOPED_RULES_HEADER"
+      | "SCOPED_RULES_MAX_CHARS_DEFAULT"
+      | "SCOPED_RULES_NOTICE_RESERVE"
+      | "SCOPED_RULE_AXES"
+      | "isHarnessId"
+      | "readScopedRules"
+    >,
+    Pick<typeof import("./scoped-rule-key.ts"), "scopedRuleKey"> {}
+
+/** The trust operation group. */
+export interface RulesTrustGroup
+  extends
+    Pick<
+      typeof import("./trust/retrieval-gate.ts"),
+      | "RETRIEVAL_TRUST_EXCLUSION_REASON"
+      | "SEARCH_TRUST_GATE_MODE"
+      | "SEARCH_TRUST_GATE_MODE_CONFIG"
+      | "SEARCH_TRUST_GATE_MODE_ENV"
+      | "classifyRetrievalTrust"
+      | "collectTrustGateRefusals"
+      | "isSearchTrustGateMode"
+      | "resolveSearchTrustGateLegacyEnabled"
+      | "trustGateAdjuster"
+    >,
+    Pick<
+      typeof import("./trust/untrusted-provenance.ts"),
+      | "INTAKE_TRUST"
+      | "UNTRUSTED_SOURCE_FRONTMATTER_KEY"
+      | "hasUntrustedSourceMarker"
+      | "sourceContentHashFrontmatter"
+      | "untrustedSourceFrontmatter"
+    >,
+    Pick<
+      typeof import("./trust/operator-summary.ts"),
+      "buildOperatorSummary" | "renderOperatorSummaryMarkdown"
+    >,
+    Pick<typeof import("./trust/compute-verification-delta.ts"), "computeVerificationDelta"> {}
+
+/** The mirror operation group. */
+export interface RulesMirrorGroup extends Pick<
+  typeof import("./shared-namespace.ts"),
+  "mirrorNote" | "mirrorReportFields" | "mirrorSignal" | "resolveSharedNamespace"
+> {}
+
+/** The prefilter operation group. */
+export interface RulesPrefilterGroup extends Pick<
+  typeof import("./extract-signals-prefilter.ts"),
+  | "EXTRACT_MINING_TOMBSTONE_SKIP_REASON"
+  | "extractPrefilterActive"
+  | "planExtractSignalsPrefiltered"
+  | "recordExtractPrefilterCommit"
+  | "resolveExtractPrefilterConfig"
+> {}
+
+/** Every group by name. */
+export interface RulesGroups {
+  readonly facts: RulesFactsGroup;
+  readonly signals: RulesSignalsGroup;
+  readonly preferencePages: RulesPreferencePagesGroup;
+  readonly preferences: RulesPreferencesGroup;
+  readonly pages: RulesPagesGroup;
+  readonly gates: RulesGatesGroup;
+  readonly checks: RulesChecksGroup;
+  readonly subjects: RulesSubjectsGroup;
+  readonly evidence: RulesEvidenceGroup;
+  readonly lifecycle: RulesLifecycleGroup;
+  readonly expiry: RulesExpiryGroup;
+  readonly digests: RulesDigestsGroup;
+  readonly capture: RulesCaptureGroup;
+  readonly extraction: RulesExtractionGroup;
+  readonly standing: RulesStandingGroup;
+  readonly trust: RulesTrustGroup;
+  readonly mirror: RulesMirrorGroup;
+  readonly prefilter: RulesPrefilterGroup;
+}
+
+/** The name of a group. */
+export type RulesGroupName = keyof RulesGroups;
+
+type Intersection<U> = (U extends unknown ? (u: U) => void : never) extends (i: infer I) => void
+  ? I
+  : never;
+
+/** The members of several groups in one object. */
+export type RulesGroupsOf<K extends RulesGroupName> = Intersection<RulesGroups[K]>;
+
+/** The rules handle: one loader per group, and the members of several groups at once. */
+export interface RulesHandle {
+  facts(): Promise<RulesFactsGroup>;
+  signals(): Promise<RulesSignalsGroup>;
+  preferencePages(): Promise<RulesPreferencePagesGroup>;
+  preferences(): Promise<RulesPreferencesGroup>;
+  pages(): Promise<RulesPagesGroup>;
+  gates(): Promise<RulesGatesGroup>;
+  checks(): Promise<RulesChecksGroup>;
+  subjects(): Promise<RulesSubjectsGroup>;
+  evidence(): Promise<RulesEvidenceGroup>;
+  lifecycle(): Promise<RulesLifecycleGroup>;
+  expiry(): Promise<RulesExpiryGroup>;
+  digests(): Promise<RulesDigestsGroup>;
+  capture(): Promise<RulesCaptureGroup>;
+  extraction(): Promise<RulesExtractionGroup>;
+  standing(): Promise<RulesStandingGroup>;
+  trust(): Promise<RulesTrustGroup>;
+  mirror(): Promise<RulesMirrorGroup>;
+  prefilter(): Promise<RulesPrefilterGroup>;
+  /** Load the named groups together and return their members in one object. */
+  groups<K extends RulesGroupName>(...names: ReadonlyArray<K>): Promise<RulesGroupsOf<K>>;
+}
+
+export function openRules(): RulesHandle {
+  const handle: RulesHandle = {
+    async facts(): Promise<RulesFactsGroup> {
+      const [
+        gatesRepairKey,
+        gatesViewNames,
+        gatesViewPaths,
+        lifecyclePageAxes,
+        lifecycleSessionCodec,
+        preferenceProvenance,
+        signalArchive,
+        trustAssessRuleQuality,
+        trustComputeTrustVerdict,
+        trustInstructionFileCeiling,
+        trustRetrievalReceipts,
+        trustRole,
+        trustRulesBlockId,
+        trustSelfApprovalGuardrail,
+        activeBudget,
+        activeBudgetPressure,
+      ] = await Promise.all([
+        import("./gates/repair-key.ts"),
+        import("./gates/view-names.ts"),
+        import("./gates/view-paths.ts"),
+        import("./lifecycle/page-axes.ts"),
+        import("./lifecycle/session-codec.ts"),
+        import("./preference-provenance.ts"),
+        import("./signal-archive.ts"),
+        import("./trust/assess-rule-quality.ts"),
+        import("./trust/compute-trust-verdict.ts"),
+        import("./trust/instruction-file-ceiling.ts"),
+        import("./trust/retrieval-receipts.ts"),
+        import("./trust/role.ts"),
+        import("./trust/rules-block-id.ts"),
+        import("./trust/self-approval-guardrail.ts"),
+        import("./active-budget.ts"),
+        import("./active-budget-pressure.ts"),
+      ]);
+      return {
+        isExempt: gatesRepairKey.isExempt,
+        repairKey: gatesRepairKey.repairKey,
+        VIEW_ABOUT_ME_PAGE: gatesViewNames.VIEW_ABOUT_ME_PAGE,
+        VIEW_DECISIONS_DIR: gatesViewNames.VIEW_DECISIONS_DIR,
+        VIEW_DECISIONS_PAGE: gatesViewNames.VIEW_DECISIONS_PAGE,
+        VIEW_HISTORY_DIR: gatesViewNames.VIEW_HISTORY_DIR,
+        VIEW_PROJECTS_DIR: gatesViewNames.VIEW_PROJECTS_DIR,
+        VIEW_PULSE_PAGE: gatesViewNames.VIEW_PULSE_PAGE,
+        VIEW_REPORTS_DIR: gatesViewNames.VIEW_REPORTS_DIR,
+        VIEW_RULES_PAGE: gatesViewNames.VIEW_RULES_PAGE,
+        VIEW_SOURCES_DIR: gatesViewNames.VIEW_SOURCES_DIR,
+        VIEW_TOPIC_ARCHIVE_PAGE: gatesViewNames.VIEW_TOPIC_ARCHIVE_PAGE,
+        VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED: gatesViewNames.VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED,
+        VIEW_TOPIC_PAGE: gatesViewNames.VIEW_TOPIC_PAGE,
+        RESERVED_DEVICE_NAME_RE: gatesViewPaths.RESERVED_DEVICE_NAME_RE,
+        isRetiringPageShape: gatesViewPaths.isRetiringPageShape,
+        isTopicArchivePage: gatesViewPaths.isTopicArchivePage,
+        isTopicMainPage: gatesViewPaths.isTopicMainPage,
+        pageFileInside: gatesViewPaths.pageFileInside,
+        retiringPageFile: gatesViewPaths.retiringPageFile,
+        topicPageNames: gatesViewPaths.topicPageNames,
+        PAGE_LIFECYCLE: lifecyclePageAxes.PAGE_LIFECYCLE,
+        isMergeResolved: lifecyclePageAxes.isMergeResolved,
+        mergePointerLookup: lifecyclePageAxes.mergePointerLookup,
+        readMergedInto: lifecyclePageAxes.readMergedInto,
+        CODEC_ESC: lifecycleSessionCodec.CODEC_ESC,
+        CODEC_ESC_LITERAL: lifecycleSessionCodec.CODEC_ESC_LITERAL,
+        CODEC_VERSION: lifecycleSessionCodec.CODEC_VERSION,
+        compress: lifecycleSessionCodec.compress,
+        expand: lifecycleSessionCodec.expand,
+        resolvePreferenceProvenance: preferenceProvenance.resolvePreferenceProvenance,
+        archiveEnabled: signalArchive.archiveEnabled,
+        planSignalArchive: signalArchive.planSignalArchive,
+        selectArchivableSignals: signalArchive.selectArchivableSignals,
+        assessRuleQuality: trustAssessRuleQuality.assessRuleQuality,
+        computeTrustVerdict: trustComputeTrustVerdict.computeTrustVerdict,
+        checkInstructionFileCeiling: trustInstructionFileCeiling.checkInstructionFileCeiling,
+        RETRIEVAL_TRUST_REFUSAL_LANE: trustRetrievalReceipts.RETRIEVAL_TRUST_REFUSAL_LANE,
+        buildMemoryTrustAssessment: trustRetrievalReceipts.buildMemoryTrustAssessment,
+        buildRetrievalDecisionTrace: trustRetrievalReceipts.buildRetrievalDecisionTrace,
+        BRAIN_ROLES: trustRole.BRAIN_ROLES,
+        DEFAULT_BEGIN_MARKER: trustRulesBlockId.DEFAULT_BEGIN_MARKER,
+        DEFAULT_END_MARKER: trustRulesBlockId.DEFAULT_END_MARKER,
+        RULES_BLOCK_ID: trustRulesBlockId.RULES_BLOCK_ID,
+        RULES_BLOCK_MARKERS: trustRulesBlockId.RULES_BLOCK_MARKERS,
+        applySelfApprovalGuardrail: trustSelfApprovalGuardrail.applySelfApprovalGuardrail,
+        budgetActiveBodyContent: activeBudget.budgetActiveBodyContent,
+        wholeBodyCut: activeBudget.wholeBodyCut,
+        computeActiveBudgetPressure: activeBudgetPressure.computeActiveBudgetPressure,
+      };
+    },
+    async signals(): Promise<RulesSignalsGroup> {
+      const [signal, signalState] = await Promise.all([
+        import("./signal.ts"),
+        import("./signal-state.ts"),
+      ]);
+      return {
+        FACT_ROUTE_HOST: signal.FACT_ROUTE_HOST,
+        parseSignal: signal.parseSignal,
+        parseSignalPage: signal.parseSignalPage,
+        parseStoreSignal: signal.parseStoreSignal,
+        resolveEffectiveScope: signal.resolveEffectiveScope,
+        signalRecordExists: signal.signalRecordExists,
+        writeSignal: signal.writeSignal,
+        removeStoreSignal: signalState.removeStoreSignal,
+        routeSignalState: signalState.routeSignalState,
+        signalsStoreOnly: signalState.signalsStoreOnly,
+        storeSignal: signalState.storeSignal,
+        writeStoreSignalStates: signalState.writeStoreSignalStates,
+      };
+    },
+    async preferencePages(): Promise<RulesPreferencePagesGroup> {
+      const [preferencePageWrite, preferenceStore] = await Promise.all([
+        import("./preference-page-write.ts"),
+        import("./preference-store.ts"),
+      ]);
+      return {
+        existingPreferencePageText: preferencePageWrite.existingPreferencePageText,
+        rewriteStorePreference: preferencePageWrite.rewriteStorePreference,
+        routePreferencePage: preferencePageWrite.routePreferencePage,
+        storePreferencePages: preferencePageWrite.storePreferencePages,
+        writePreferencePageText: preferencePageWrite.writePreferencePageText,
+        PREFERENCE_TEXT_FIELD: preferenceStore.PREFERENCE_TEXT_FIELD,
+        isRetiredEntry: preferenceStore.isRetiredEntry,
+        preferenceLockTarget: preferenceStore.preferenceLockTarget,
+        preferencesStoreOnly: preferenceStore.preferencesStoreOnly,
+        storePreferenceEntry: preferenceStore.storePreferenceEntry,
+      };
+    },
+    async preferences(): Promise<RulesPreferencesGroup> {
+      const [preference, preferenceTxn, preferencesCollect, preferenceBody] = await Promise.all([
+        import("./preference.ts"),
+        import("./preference-txn.ts"),
+        import("./preferences-collect.ts"),
+        import("./preference-body.ts"),
+      ]);
+      return {
+        BrainStatusFolderMismatchError: preference.BrainStatusFolderMismatchError,
+        DERIVED_FIELDS: preference.DERIVED_FIELDS,
+        loadPreference: preference.loadPreference,
+        moveToRetired: preference.moveToRetired,
+        normalizeDerivedKeys: preference.normalizeDerivedKeys,
+        parsePinned: preference.parsePinned,
+        parsePreference: preference.parsePreference,
+        parsePreferenceMeta: preference.parsePreferenceMeta,
+        parseRetired: preference.parseRetired,
+        parseRetiredMeta: preference.parseRetiredMeta,
+        preferenceFromStoreEntry: preference.preferenceFromStoreEntry,
+        preferencePageBody: preference.preferencePageBody,
+        preferencePresence: preference.preferencePresence,
+        preferencePrivacy: preference.preferencePrivacy,
+        preferenceStoreRecords: preference.preferenceStoreRecords,
+        resolvePreferenceSlug: preference.resolvePreferenceSlug,
+        resolvedOwnerFor: preference.resolvedOwnerFor,
+        storeFieldsOf: preference.storeFieldsOf,
+        storePreferenceMeta: preference.storePreferenceMeta,
+        withPreferenceProse: preference.withPreferenceProse,
+        wouldRewritePreference: preference.wouldRewritePreference,
+        writePreference: preference.writePreference,
+        BRAIN_COLLISION_KIND: preferenceTxn.BRAIN_COLLISION_KIND,
+        BrainCollisionError: preferenceTxn.BrainCollisionError,
+        noRevisionRewind: preferenceTxn.noRevisionRewind,
+        writePreferenceTxn: preferenceTxn.writePreferenceTxn,
+        PREFERENCE_ID_PREFIX: preferencesCollect.PREFERENCE_ID_PREFIX,
+        collectPreferencePages: preferencesCollect.collectPreferencePages,
+        collectPreferences: preferencesCollect.collectPreferences,
+        formatOwnerScopeWarning: preferencesCollect.formatOwnerScopeWarning,
+        listPreferenceFiles: preferencesCollect.listPreferenceFiles,
+        resolveOwnerScopeDelivery: preferencesCollect.resolveOwnerScopeDelivery,
+        preferencePageProse: preferenceBody.preferencePageProse,
+      };
+    },
+    async pages(): Promise<RulesPagesGroup> {
+      const [memoryPages, memoryPageRecords] = await Promise.all([
+        import("./memory-pages.ts"),
+        import("./memory-page-records.ts"),
+      ]);
+      return {
+        INBOX_FOLDER_STATES: memoryPages.INBOX_FOLDER_STATES,
+        UNSTAGED_STATES: memoryPages.UNSTAGED_STATES,
+        legacyMemoryPage: memoryPages.legacyMemoryPage,
+        memoryFolderPages: memoryPages.memoryFolderPages,
+        memoryFromStore: memoryPages.memoryFromStore,
+        memoryPageExists: memoryPages.memoryPageExists,
+        memoryPageNamed: memoryPages.memoryPageNamed,
+        memoryRecordReads: memoryPages.memoryRecordReads,
+        memorySource: memoryPages.memorySource,
+        signalPageRaw: memoryPages.signalPageRaw,
+        storeMemoryPage: memoryPages.storeMemoryPage,
+        storeMemoryPageAt: memoryPages.storeMemoryPageAt,
+        storeMemoryPages: memoryPages.storeMemoryPages,
+        storeMemoryRead: memoryPages.storeMemoryRead,
+        storePageInPreferenceFolders: memoryPages.storePageInPreferenceFolders,
+        storePagesIn: memoryPages.storePagesIn,
+        storeRecordPages: memoryPages.storeRecordPages,
+        storePreferenceRecords: memoryPageRecords.storePreferenceRecords,
+        storeRetiredRecords: memoryPageRecords.storeRetiredRecords,
+        storeSignalRecords: memoryPageRecords.storeSignalRecords,
+      };
+    },
+    async gates(): Promise<RulesGatesGroup> {
+      const [writeDisposition, gatesViewGuard, trustOwnerWriteGate] = await Promise.all([
+        import("./write-disposition.ts"),
+        import("./gates/view-guard.ts"),
+        import("./trust/owner-write-gate.ts"),
+      ]);
+      return {
+        WriteRefusedError: writeDisposition.WriteRefusedError,
+        decideWriteDisposition: writeDisposition.decideWriteDisposition,
+        refuseDocumentDeny: writeDisposition.refuseDocumentDeny,
+        substrateSubject: writeDisposition.substrateSubject,
+        inVault: gatesViewGuard.inVault,
+        isInViewFolder: gatesViewGuard.isInViewFolder,
+        viewFolderRefusalFor: gatesViewGuard.viewFolderRefusalFor,
+        viewFolderRefusalWith: gatesViewGuard.viewFolderRefusalWith,
+        OWNER_SCOPE_WRITES_KEY: trustOwnerWriteGate.OWNER_SCOPE_WRITES_KEY,
+        refuseCrossOwnerWrite: trustOwnerWriteGate.refuseCrossOwnerWrite,
+      };
+    },
+    async checks(): Promise<RulesChecksGroup> {
+      const [
+        gatesRecoverability,
+        gatesDurability,
+        gatesLegacyArchive,
+        gatesRoleTokens,
+        commitment,
+        confidence,
+      ] = await Promise.all([
+        import("./gates/recoverability.ts"),
+        import("./gates/durability.ts"),
+        import("./gates/legacy-archive.ts"),
+        import("./gates/role-tokens.ts"),
+        import("./commitment.ts"),
+        import("./confidence.ts"),
+      ]);
+      return {
+        DEFAULT_DESTRUCTIVE_BLAST_RADIUS: gatesRecoverability.DEFAULT_DESTRUCTIVE_BLAST_RADIUS,
+        classifyRecoverability: gatesRecoverability.classifyRecoverability,
+        classifyDurability: gatesDurability.classifyDurability,
+        resolveDurabilityDenylist: gatesDurability.resolveDurabilityDenylist,
+        readRemovalMarker: gatesLegacyArchive.readRemovalMarker,
+        sameVaultPath: gatesLegacyArchive.sameVaultPath,
+        DEFAULT_ROLE_TOKENS: gatesRoleTokens.DEFAULT_ROLE_TOKENS,
+        loadVaultMap: gatesRoleTokens.loadVaultMap,
+        resolveRoleToken: gatesRoleTokens.resolveRoleToken,
+        resolveTokens: gatesRoleTokens.resolveTokens,
+        readCommitmentTier: commitment.readCommitmentTier,
+        validateCommitmentTier: commitment.validateCommitmentTier,
+        BAND_RANK: confidence.BAND_RANK,
+        computeConfidence: confidence.computeConfidence,
+        rebandConfidence: confidence.rebandConfidence,
+      };
+    },
+    async subjects(): Promise<RulesSubjectsGroup> {
+      const [
+        ruleSubject,
+        ruleSubjectWrite,
+        ruleSubjectStore,
+        ruleSubjectSummary,
+        ruleSubjectPlace,
+        ruleClassify,
+        ruleStatePlace,
+      ] = await Promise.all([
+        import("./rule-subject.ts"),
+        import("./rule-subject-write.ts"),
+        import("./rule-subject-store.ts"),
+        import("./rule-subject-summary.ts"),
+        import("./rule-subject-place.ts"),
+        import("./rule-classify.ts"),
+        import("./rule-state-place.ts"),
+      ]);
+      return {
+        PERSON_FACETS: ruleSubject.PERSON_FACETS,
+        RULE_ABOUT: ruleSubject.RULE_ABOUT,
+        RULE_QUARANTINE_KIND: ruleSubject.RULE_QUARANTINE_KIND,
+        RULE_SUBJECT_KIND: ruleSubject.RULE_SUBJECT_KIND,
+        activeStrikes: ruleSubject.activeStrikes,
+        foldRuleSubjects: ruleSubject.foldRuleSubjects,
+        heldBackFromAboutMe: ruleSubject.heldBackFromAboutMe,
+        holdsOwnerSentence: ruleSubject.holdsOwnerSentence,
+        knownProjects: ruleSubject.knownProjects,
+        movedAt: ruleSubject.movedAt,
+        movedAuthority: ruleSubject.movedAuthority,
+        namedProject: ruleSubject.namedProject,
+        personRuleProblem: ruleSubject.personRuleProblem,
+        ruleStrikes: ruleSubject.ruleStrikes,
+        strikeGateRemedy: ruleSubject.strikeGateRemedy,
+        RuleSubjectRefusedError: ruleSubjectWrite.RuleSubjectRefusedError,
+        checkSubject: ruleSubjectWrite.checkSubject,
+        recordSubject: ruleSubjectWrite.recordSubject,
+        strikeLimitOf: ruleSubjectWrite.strikeLimitOf,
+        subjectOf: ruleSubjectWrite.subjectOf,
+        readRuleSubjects: ruleSubjectStore.readRuleSubjects,
+        readRuleSummary: ruleSubjectSummary.readRuleSummary,
+        ruleSessionLines: ruleSubjectSummary.ruleSessionLines,
+        ruleSummaryOf: ruleSubjectSummary.ruleSummaryOf,
+        writeRuleSummary: ruleSubjectSummary.writeRuleSummary,
+        projectKey: ruleSubjectPlace.projectKey,
+        subjectPlacement: ruleSubjectPlace.subjectPlacement,
+        CLASSIFY_BATCH_MAX: ruleClassify.CLASSIFY_BATCH_MAX,
+        ClassifyError: ruleClassify.ClassifyError,
+        classifyRules: ruleClassify.classifyRules,
+        holdBackMisfiled: ruleClassify.holdBackMisfiled,
+        listUnclassified: ruleClassify.listUnclassified,
+        ownerWordsOf: ruleClassify.ownerWordsOf,
+        unclassifiedIds: ruleClassify.unclassifiedIds,
+        isShownVersion: ruleStatePlace.isShownVersion,
+        ruleStateFields: ruleStatePlace.ruleStateFields,
+        shownNow: ruleStatePlace.shownNow,
+        withRuleState: ruleStatePlace.withRuleState,
+      };
+    },
+    async evidence(): Promise<RulesEvidenceGroup> {
+      const [applyEvidence, evidence, evidenceRead, mostApplied, prefAudit] = await Promise.all([
+        import("./apply-evidence.ts"),
+        import("./evidence.ts"),
+        import("./evidence-read.ts"),
+        import("./most-applied.ts"),
+        import("./pref-audit.ts"),
+      ]);
+      return {
+        BrainPreferenceNotFoundError: applyEvidence.BrainPreferenceNotFoundError,
+        appendApplyEvidence: applyEvidence.appendApplyEvidence,
+        applyEvidencePrivacy: applyEvidence.applyEvidencePrivacy,
+        isApplyEvidenceTargetPresent: applyEvidence.isApplyEvidenceTargetPresent,
+        matchEvidenceForSlug: evidence.matchEvidenceForSlug,
+        privateEvidenceCounts: evidenceRead.privateEvidenceCounts,
+        readEvidenceDays: evidenceRead.readEvidenceDays,
+        computeMostApplied: mostApplied.computeMostApplied,
+        PREF_AUDIT_GRAMMAR: prefAudit.PREF_AUDIT_GRAMMAR,
+        readPrefAudit: prefAudit.readPrefAudit,
+        renderPrefAudit: prefAudit.renderPrefAudit,
+      };
+    },
+    async lifecycle(): Promise<RulesLifecycleGroup> {
+      const [
+        merge,
+        mergeCandidates,
+        lifecycleCorrection,
+        lifecycleCurator,
+        lifecycleTombstone,
+        lifecycleTombstoneRead,
+        lifecycleTemporalReplace,
+        lifecycleMemoryTarget,
+        lifecycleEditHistory,
+        retireSiblings,
+        signalRetire,
+      ] = await Promise.all([
+        import("./merge.ts"),
+        import("./merge-candidates.ts"),
+        import("./lifecycle/correction.ts"),
+        import("./lifecycle/curator.ts"),
+        import("./lifecycle/tombstone.ts"),
+        import("./lifecycle/tombstone-read.ts"),
+        import("./lifecycle/temporal-replace.ts"),
+        import("./lifecycle/memory-target.ts"),
+        import("./lifecycle/edit-history.ts"),
+        import("./retire-siblings.ts"),
+        import("./signal-retire.ts"),
+      ]);
+      return {
+        BrainMergeError: merge.BrainMergeError,
+        mergePreferences: merge.mergePreferences,
+        JACCARD_MERGE_SUGGEST_THRESHOLD: mergeCandidates.JACCARD_MERGE_SUGGEST_THRESHOLD,
+        findMergeCandidates: mergeCandidates.findMergeCandidates,
+        CorrectionError: lifecycleCorrection.CorrectionError,
+        correct: lifecycleCorrection.correct,
+        curatorSlices: lifecycleCurator.curatorSlices,
+        TombstoneError: lifecycleTombstone.TombstoneError,
+        resolveChainTipInVault: lifecycleTombstone.resolveChainTipInVault,
+        supersede: lifecycleTombstone.supersede,
+        tombstone: lifecycleTombstone.tombstone,
+        buildChainLookup: lifecycleTombstoneRead.buildChainLookup,
+        TemporalReplaceError: lifecycleTemporalReplace.TemporalReplaceError,
+        temporalReplace: lifecycleTemporalReplace.temporalReplace,
+        memoryIdOfStoreRef: lifecycleMemoryTarget.memoryIdOfStoreRef,
+        readEditHistory: lifecycleEditHistory.readEditHistory,
+        renderEditHistory: lifecycleEditHistory.renderEditHistory,
+        RETIRE_SIBLING_TRIGGER_REASONS: retireSiblings.RETIRE_SIBLING_TRIGGER_REASONS,
+        compareRetireSiblings: retireSiblings.compareRetireSiblings,
+        planRetireSiblings: retireSiblings.planRetireSiblings,
+        retireSiblingPool: retireSiblings.retireSiblingPool,
+        InvalidSignalIdError: signalRetire.InvalidSignalIdError,
+        SignalAlreadyRetiredError: signalRetire.SignalAlreadyRetiredError,
+        SignalNotFoundError: signalRetire.SignalNotFoundError,
+        retireSignal: signalRetire.retireSignal,
+      };
+    },
+    async expiry(): Promise<RulesExpiryGroup> {
+      const [expiration, expirationSet, retention] = await Promise.all([
+        import("./expiration.ts"),
+        import("./expiration-set.ts"),
+        import("./retention.ts"),
+      ]);
+      return {
+        filterExpired: expiration.filterExpired,
+        isExpired: expiration.isExpired,
+        normalizeExpirationDate: expiration.normalizeExpirationDate,
+        EXPIRATION_CLEAR: expirationSet.EXPIRATION_CLEAR,
+        EXPIRATION_REFUSAL_CODE: expirationSet.EXPIRATION_REFUSAL_CODE,
+        EXPIRATION_REFUSAL_CODES: expirationSet.EXPIRATION_REFUSAL_CODES,
+        ExpirationTargetNotFoundError: expirationSet.ExpirationTargetNotFoundError,
+        ExpirationValueError: expirationSet.ExpirationValueError,
+        InvalidExpirationTargetError: expirationSet.InvalidExpirationTargetError,
+        setExpiration: expirationSet.setExpiration,
+        buildRetentionReview: retention.buildRetentionReview,
+        summarizeRetention: retention.summarizeRetention,
+      };
+    },
+    async digests(): Promise<RulesDigestsGroup> {
+      const [active, compiledDigestPath, lessons, lessonsPromotion] = await Promise.all([
+        import("./active.ts"),
+        import("./compiled-digest-path.ts"),
+        import("./lessons.ts"),
+        import("./lessons-promotion.ts"),
+      ]);
+      return {
+        activeDigestPathForRead: active.activeDigestPathForRead,
+        legacyActiveIsStale: active.legacyActiveIsStale,
+        readActiveForReader: active.readActiveForReader,
+        readerNarrowsActive: active.readerNarrowsActive,
+        regenerateActive: active.regenerateActive,
+        regenerateActiveQuiet: active.regenerateActiveQuiet,
+        renderActiveForReader: active.renderActiveForReader,
+        compiledDigestPath: compiledDigestPath.compiledDigestPath,
+        digestCacheRoot: compiledDigestPath.digestCacheRoot,
+        digestsRenderedOnDemand: compiledDigestPath.digestsRenderedOnDemand,
+        LESSON_STANCE: lessons.LESSON_STANCE,
+        LESSON_TIER: lessons.LESSON_TIER,
+        computeLessons: lessons.computeLessons,
+        lessonsDigestPathForRead: lessons.lessonsDigestPathForRead,
+        regenerateLessons: lessons.regenerateLessons,
+        regenerateLessonsQuiet: lessons.regenerateLessonsQuiet,
+        renderLessonsForReader: lessons.renderLessonsForReader,
+        LESSONS_APPROVALS_FILE: lessonsPromotion.LESSONS_APPROVALS_FILE,
+        LESSON_PROMOTION_BLOCKED: lessonsPromotion.LESSON_PROMOTION_BLOCKED,
+        currentApprovalFor: lessonsPromotion.currentApprovalFor,
+        gatherLessonsPromotionInputs: lessonsPromotion.gatherLessonsPromotionInputs,
+        lessonApprovalCounts: lessonsPromotion.lessonApprovalCounts,
+        lessonIdsInBlockBody: lessonsPromotion.lessonIdsInBlockBody,
+        lessonPromotionCandidates: lessonsPromotion.lessonPromotionCandidates,
+        lessonsApprovalsPath: lessonsPromotion.lessonsApprovalsPath,
+        lessonsBlockLimit: lessonsPromotion.lessonsBlockLimit,
+        markLessonPromoted: lessonsPromotion.markLessonPromoted,
+        planLessonsBlock: lessonsPromotion.planLessonsBlock,
+        readLessonApprovals: lessonsPromotion.readLessonApprovals,
+        recordLessonApproval: lessonsPromotion.recordLessonApproval,
+        renderLessonsBlockWithDrops: lessonsPromotion.renderLessonsBlockWithDrops,
+      };
+    },
+    async capture(): Promise<RulesCaptureGroup> {
+      const [captureBoundary, sessionMiningLedger, sessionMiningSurveys] = await Promise.all([
+        import("./capture-boundary.ts"),
+        import("./session-mining-ledger.ts"),
+        import("./session-mining-surveys.ts"),
+      ]);
+      return {
+        buildCaptureBoundary: captureBoundary.buildCaptureBoundary,
+        minedTurnsHash: sessionMiningLedger.minedTurnsHash,
+        readSessionMiningLedger: sessionMiningLedger.readSessionMiningLedger,
+        recordMiningSurvey: sessionMiningSurveys.recordMiningSurvey,
+      };
+    },
+    async extraction(): Promise<RulesExtractionGroup> {
+      const [extractSignals, deadLetter] = await Promise.all([
+        import("./extract-signals.ts"),
+        import("./dead-letter.ts"),
+      ]);
+      return {
+        ExtractSignalsError: extractSignals.ExtractSignalsError,
+        buildMiningStep: extractSignals.buildMiningStep,
+        commitExtractedSignals: extractSignals.commitExtractedSignals,
+        selectMinedTurns: extractSignals.selectMinedTurns,
+        DeadLetterError: deadLetter.DeadLetterError,
+        deadLetterPath: deadLetter.deadLetterPath,
+        isDeadLetterLane: deadLetter.isDeadLetterLane,
+        listDeadLetters: deadLetter.listDeadLetters,
+        readDeadLetter: deadLetter.readDeadLetter,
+      };
+    },
+    async standing(): Promise<RulesStandingGroup> {
+      const [standingRules, standingRulesWrite, scopedRules, scopedRuleKey] = await Promise.all([
+        import("./standing-rules.ts"),
+        import("./standing-rules-write.ts"),
+        import("./scoped-rules.ts"),
+        import("./scoped-rule-key.ts"),
+      ]);
+      return {
+        StandingRulesWriteRefusedError: standingRules.StandingRulesWriteRefusedError,
+        assertStandingRulesNotTargeted: standingRules.assertStandingRulesNotTargeted,
+        readStandingRules: standingRules.readStandingRules,
+        renderStandingRules: standingRules.renderStandingRules,
+        renderStandingRulesFailure: standingRules.renderStandingRulesFailure,
+        OperatorRuleTargetError: standingRulesWrite.OperatorRuleTargetError,
+        clearOperatorRules: standingRulesWrite.clearOperatorRules,
+        readOperatorRules: standingRulesWrite.readOperatorRules,
+        writeOperatorRules: standingRulesWrite.writeOperatorRules,
+        HARNESS_IDS: scopedRules.HARNESS_IDS,
+        SCOPED_RULES_HEADER: scopedRules.SCOPED_RULES_HEADER,
+        SCOPED_RULES_MAX_CHARS_DEFAULT: scopedRules.SCOPED_RULES_MAX_CHARS_DEFAULT,
+        SCOPED_RULES_NOTICE_RESERVE: scopedRules.SCOPED_RULES_NOTICE_RESERVE,
+        SCOPED_RULE_AXES: scopedRules.SCOPED_RULE_AXES,
+        isHarnessId: scopedRules.isHarnessId,
+        readScopedRules: scopedRules.readScopedRules,
+        scopedRuleKey: scopedRuleKey.scopedRuleKey,
+      };
+    },
+    async trust(): Promise<RulesTrustGroup> {
+      const [
+        trustRetrievalGate,
+        trustUntrustedProvenance,
+        trustOperatorSummary,
+        trustComputeVerificationDelta,
+      ] = await Promise.all([
+        import("./trust/retrieval-gate.ts"),
+        import("./trust/untrusted-provenance.ts"),
+        import("./trust/operator-summary.ts"),
+        import("./trust/compute-verification-delta.ts"),
+      ]);
+      return {
+        RETRIEVAL_TRUST_EXCLUSION_REASON: trustRetrievalGate.RETRIEVAL_TRUST_EXCLUSION_REASON,
+        SEARCH_TRUST_GATE_MODE: trustRetrievalGate.SEARCH_TRUST_GATE_MODE,
+        SEARCH_TRUST_GATE_MODE_CONFIG: trustRetrievalGate.SEARCH_TRUST_GATE_MODE_CONFIG,
+        SEARCH_TRUST_GATE_MODE_ENV: trustRetrievalGate.SEARCH_TRUST_GATE_MODE_ENV,
+        classifyRetrievalTrust: trustRetrievalGate.classifyRetrievalTrust,
+        collectTrustGateRefusals: trustRetrievalGate.collectTrustGateRefusals,
+        isSearchTrustGateMode: trustRetrievalGate.isSearchTrustGateMode,
+        resolveSearchTrustGateLegacyEnabled: trustRetrievalGate.resolveSearchTrustGateLegacyEnabled,
+        trustGateAdjuster: trustRetrievalGate.trustGateAdjuster,
+        INTAKE_TRUST: trustUntrustedProvenance.INTAKE_TRUST,
+        UNTRUSTED_SOURCE_FRONTMATTER_KEY: trustUntrustedProvenance.UNTRUSTED_SOURCE_FRONTMATTER_KEY,
+        hasUntrustedSourceMarker: trustUntrustedProvenance.hasUntrustedSourceMarker,
+        sourceContentHashFrontmatter: trustUntrustedProvenance.sourceContentHashFrontmatter,
+        untrustedSourceFrontmatter: trustUntrustedProvenance.untrustedSourceFrontmatter,
+        buildOperatorSummary: trustOperatorSummary.buildOperatorSummary,
+        renderOperatorSummaryMarkdown: trustOperatorSummary.renderOperatorSummaryMarkdown,
+        computeVerificationDelta: trustComputeVerificationDelta.computeVerificationDelta,
+      };
+    },
+    async mirror(): Promise<RulesMirrorGroup> {
+      const sharedNamespace = await import("./shared-namespace.ts");
+      return {
+        mirrorNote: sharedNamespace.mirrorNote,
+        mirrorReportFields: sharedNamespace.mirrorReportFields,
+        mirrorSignal: sharedNamespace.mirrorSignal,
+        resolveSharedNamespace: sharedNamespace.resolveSharedNamespace,
+      };
+    },
+    async prefilter(): Promise<RulesPrefilterGroup> {
+      const extractSignalsPrefilter = await import("./extract-signals-prefilter.ts");
+      return {
+        EXTRACT_MINING_TOMBSTONE_SKIP_REASON:
+          extractSignalsPrefilter.EXTRACT_MINING_TOMBSTONE_SKIP_REASON,
+        extractPrefilterActive: extractSignalsPrefilter.extractPrefilterActive,
+        planExtractSignalsPrefiltered: extractSignalsPrefilter.planExtractSignalsPrefiltered,
+        recordExtractPrefilterCommit: extractSignalsPrefilter.recordExtractPrefilterCommit,
+        resolveExtractPrefilterConfig: extractSignalsPrefilter.resolveExtractPrefilterConfig,
+      };
+    },
+    async groups<K extends RulesGroupName>(...names: ReadonlyArray<K>): Promise<RulesGroupsOf<K>> {
+      const loaded = await Promise.all(names.map((name) => handle[name]()));
+      return Object.assign({}, ...loaded) as RulesGroupsOf<K>;
+    },
+  };
+  return handle;
+}

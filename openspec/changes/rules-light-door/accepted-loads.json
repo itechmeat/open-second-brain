@@ -1,0 +1,3 @@
+{
+  "src/core/rules/index.ts": ["src/core/rules/open.ts"]
+}
