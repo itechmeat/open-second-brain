@@ -91,11 +91,16 @@ const BINDING_BEFORE = new RegExp(
 const PROMISE_MEMBERS: ReadonlySet<string> = new Set(["then", "catch", "finally"]);
 /**
  * A member read on a bound group, written on the line of the group's name:
- * `rules.writeSignal`. A further member, call, computed access or assertion
- * on the member is not the member read, so `rules.writeSignal.call(...)` is
- * refused; a comparison (`rules.writeSignal !== null`) is.
+ * `rules.writeSignal`. A further member, call, computed access, type
+ * assertion or non-null assertion on the member is not the member read, so
+ * `rules.writeSignal.call(...)` is refused; a comparison
+ * (`rules.writeSignal !== null`) is.
  */
-const GROUP_MEMBER_READ = new RegExp(`^\\.${ID}(?![A-Za-z0-9_$])(?!\\s*(?:\\??\\.|\\[|!(?!=)))`);
+const GROUP_MEMBER_READ = new RegExp(
+  `^\\.${ID}(?![A-Za-z0-9_$])(?!\\s*(?:\\??\\.|\\[|!(?!=)|(?:as|satisfies)(?![A-Za-z0-9_$])))`,
+);
+/** A call-like continuation on a destructured member alias: `put.call(`, `put?.()`, `put["call"](`. */
+const ALIAS_CALL_CHAIN = /^\s*(?:\?\.|\[|\.\s*(?:call|apply|bind)(?![A-Za-z0-9_$]))/;
 /** A group method called on a bound handle: `handle.signals(`. */
 const HANDLE_GROUP_CALL = new RegExp(`^\\s*\\.\\s*${ID}\\s*\\(`);
 /** What stands before a whole value that is a ternary's branch: `cond ? `, `cond ? await `. */
@@ -215,6 +220,13 @@ export function rulesOpenerForms(
     }
     memberAliases.set(local, member);
   };
+  /** Record the items of a member destructuring list as aliases. */
+  const addMemberAliases = (index: number, list: string): void => {
+    for (const raw of list.split(",")) {
+      const item = itemOf(raw);
+      if (item !== null) addMemberAlias(index, item.orig, item.local);
+    }
+  };
 
   /** The binding on the left of the opener call that starts at `start`, or null. */
   const bindingBefore = (start: number): RegExpExecArray | null =>
@@ -279,10 +291,7 @@ export function rulesOpenerForms(
     }
     const bound = binding[1]!;
     if (bound.startsWith("{")) {
-      for (const raw of bound.slice(1, -1).split(",")) {
-        const item = itemOf(raw);
-        if (item !== null) addMemberAlias(start, item.orig, item.local);
-      }
+      addMemberAliases(start, bound.slice(1, -1));
     } else memberNamespaces.add(bound);
     spans.push([Math.max(0, start - BINDING_WINDOW) + binding.index, afterGroup]);
   }
@@ -324,13 +333,22 @@ export function rulesOpenerForms(
         // The right side of a declaration destructuring named members of a bound group.
         const pattern = DESTRUCTURING_BEFORE.exec(before);
         if (destructured && pattern !== null && namedMembersOnly(pattern[1]!)) {
-          for (const raw of pattern[1]!.split(",")) {
-            const item = itemOf(raw);
-            if (item !== null) addMemberAlias(pattern.index, item.orig, item.local);
-          }
+          addMemberAliases(pattern.index, pattern[1]!);
           continue;
         }
         refuse(m.index, `${what} (\`${name}\`) is read as a whole value`);
+      }
+    }
+  }
+  // A destructured member alias is called directly or read as a value; handing it to a
+  // call-like method, an optional call or a computed key is not followed.
+  for (const local of memberAliases.keys()) {
+    for (const m of code.matchAll(
+      new RegExp(`${WHOLE}${escapeRegex(local)}(?![A-Za-z0-9_$])`, "g"),
+    )) {
+      if (followed(m.index)) continue;
+      if (ALIAS_CALL_CHAIN.test(code.slice(m.index + m[0].length))) {
+        refuse(m.index, `a member alias (\`${local}\`) is chained instead of called`);
       }
     }
   }

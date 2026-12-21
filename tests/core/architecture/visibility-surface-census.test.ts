@@ -1165,6 +1165,11 @@ const RULES_HANDLE_REFUSALS: ReadonlyArray<{
     body: `const rules = ${RULES_LOAD}.signals();\nreturn rules.x["call"](undefined, vault);`,
     line: 3,
   },
+  {
+    form: "a member alias handed to call",
+    body: `const { x: read } = ${RULES_LOAD}.signals();\nreturn read.call(undefined, vault);`,
+    line: 3,
+  },
 ];
 
 describe("the census can fail", () => {

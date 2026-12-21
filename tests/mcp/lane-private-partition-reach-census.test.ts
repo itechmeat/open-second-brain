@@ -750,6 +750,40 @@ await helper(vault, rules);`),
         line: 3,
       },
       {
+        form: "a non-null assertion on a bound group member",
+        files: rulesTree(
+          handleBody(`const rules = ${load}.signals();\nrules.writeSignal!(vault);`),
+        ),
+        line: 3,
+      },
+      {
+        form: "a type assertion on a bound group member",
+        files: rulesTree(
+          handleBody(
+            `const rules = ${load}.signals();\n(rules.writeSignal as (v: string) => void)(vault);`,
+          ),
+        ),
+        line: 3,
+      },
+      {
+        form: "a member alias handed to call",
+        files: rulesTree(
+          handleBody(
+            `const { writeSignal: put } = ${load}.signals();\nput.call(undefined, vault);`,
+          ),
+        ),
+        line: 3,
+      },
+      {
+        form: "a two-step member alias called optionally",
+        files: rulesTree(
+          handleBody(
+            `const rules = ${load}.mirror();\nconst { mirrorSignal: send } = rules;\nsend?.(vault);`,
+          ),
+        ),
+        line: 4,
+      },
+      {
         form: "a group loaded without a binding",
         files: rulesTree(handleBody(`return ${load}.signals();`)),
         line: 2,
