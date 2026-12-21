@@ -492,6 +492,9 @@ const MEMBER_BLOCK_CLOSE = /^\s*\};?\s*$/;
 const HANDLE_LITERAL =
   /^\s*(?:return\s*\{|(?:const\s+[A-Za-z_$][A-Za-z0-9_$]*\s*(?::[^=]+)?=\s*)\{)\s*$/;
 
+/** The defect of an opener with no member block nested in a handle object literal the census can read. */
+const NO_MEMBER_BLOCK = "no member block nested in a handle object literal the census can read";
+
 /** A member of a loaded module that a file returns, by the line it is written on. */
 interface OpenerMember {
   readonly name: string;
@@ -527,17 +530,19 @@ function openerMembers(code: string): OpenerMember[] {
  */
 function openerMemberDefects(
   code: string,
-): Array<{ readonly line: number; readonly text: string }> {
+): Array<{ readonly line: number; readonly form: string }> {
   const lines = code.split("\n");
-  const defects: Array<{ line: number; text: string }> = [];
+  const defects: Array<{ line: number; form: string }> = [];
   const handleDepth = Math.min(
     ...lines.flatMap((line) =>
       HANDLE_LITERAL.test(line) ? [line.length - line.trimStart().length] : [],
     ),
   );
+  let checked = 0;
   for (let i = 0; i < lines.length; i++) {
     if (!MEMBER_BLOCK_OPEN.test(lines[i]!)) continue;
     if (lines[i]!.length - lines[i]!.trimStart().length <= handleDepth) continue;
+    checked += 1;
     let j = i + 1;
     for (; j < lines.length && !MEMBER_BLOCK_CLOSE.test(lines[j]!); j++) {
       if (MEMBER_LINE.test(lines[j]!)) continue;
@@ -545,10 +550,12 @@ function openerMemberDefects(
         j += 1;
         continue;
       }
-      defects.push({ line: j, text: lines[j]!.trim() });
+      defects.push({ line: j, form: `a member written as \`${lines[j]!.trim()}\`` });
     }
     i = j;
   }
+  // A handle literal the census cannot tell from its member blocks leaves none checked: the opener is refused.
+  if (checked === 0) defects.push({ line: 0, form: NO_MEMBER_BLOCK });
   return defects;
 }
 
@@ -632,7 +639,7 @@ function linksOf(file: string, door: string): ModuleLinks {
         defects
           .map(
             (defect) =>
-              `${relative(REPO, file)}:${defect.line + 1}: the rules opener is used in a form the census does not follow: a member written as \`${defect.text}\``,
+              `${relative(REPO, file)}:${defect.line + 1}: the rules opener is used in a form the census does not follow: ${defect.form}`,
           )
           .join("\n"),
       );
@@ -670,8 +677,9 @@ function linksOf(file: string, door: string): ModuleLinks {
   const loaded = new Map<string, string>();
   for (const m of src.matchAll(PROMISE_ALL_IMPORTS)) {
     const locals = m[1]!.split(",").map((x) => x.trim());
-    const specs = [...m[2]!.matchAll(/import\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g)].map(
-      (x) => x[1]!,
+    // Every import keeps its position, so a package import binds its local to nothing.
+    const specs = [...m[2]!.matchAll(/import\(\s*["']([^"']+)["']\s*\)/g)].map((x) =>
+      /^\.{1,2}\//.test(x[1]!) ? x[1]! : undefined,
     );
     locals.forEach((local, i) => {
       const target = specs[i] === undefined ? null : moduleFile(file, specs[i]!);

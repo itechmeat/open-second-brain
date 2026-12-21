@@ -530,6 +530,18 @@ run(vault, rules.writeSignal);`,
     expect(throughNamespace).toEqual(["handle"]);
   });
 
+  test("a package import in the opener's Promise.all binds its local to no module file", () => {
+    const files = rulesTree(handleBody(BOUND_SIGNALS));
+    const [signal] = handlersOf({
+      ...files,
+      "src/core/rules/open.ts": files["src/core/rules/open.ts"]!.replace(
+        "const [signal, signalState]",
+        "const [path, signal, signalState]",
+      ).replace('import("./signal.ts"),', 'import("node:path"),\n        import("./signal.ts"),'),
+    });
+    expect(signal).toEqual(["handle"]);
+  });
+
   test("a member line the formatter wrapped is the function its file defines", () => {
     const wrapped = {
       mirrorSignal: "        mirrorSignal:\n          sharedNamespace.mirrorSignal,",
@@ -656,6 +668,20 @@ await helper(vault, rules);`),
           ),
         ),
         line: 3,
+      },
+      {
+        form: "an opener whose handle object literal the census cannot read",
+        files: {
+          ...rulesTree(handleBody(`const rules = ${load}.mirror();\nrules.mirrorSignal(vault);`), {
+            mirrorSignal: '        mirrorSignal: sharedNamespace["mirrorSignal"],',
+          }),
+          "src/core/rules/open.ts": rulesOpener({
+            mirrorSignal: '        mirrorSignal: sharedNamespace["mirrorSignal"],',
+          })
+            .replace("  return {\n    async signals", "  return Object.freeze({\n    async signals")
+            .replace("  };\n}\n", "  });\n}\n"),
+        },
+        line: 1,
       },
       {
         form: "a member of a bound group read on another line",
