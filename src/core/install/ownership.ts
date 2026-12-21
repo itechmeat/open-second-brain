@@ -718,11 +718,11 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "outlives the run outside the vault",
   ],
   [
-    "src/core/brain/link-graph/session-mining.ts",
-    "it reads the home root only to replace it with a `~` prefix inside a mined " +
-      "path key, so a session transcript can never mint a host-absolute path " +
-      "with the operator's username into the ledger; it builds no out-of-vault " +
-      "path to write, read or create, and every artifact it writes lands in the vault",
+    "src/core/brain/sessions/import.ts",
+    "it reads the home root once per import only to hand it to the session mining run, which " +
+      "replaces it with a `~` prefix inside a mined path key, so a session transcript can never " +
+      "mint a host-absolute path with the operator's username into the ledger; it builds no " +
+      "out-of-vault path from it to write, read or create",
   ],
   [
     "src/mcp/error-redaction.ts",

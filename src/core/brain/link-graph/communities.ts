@@ -28,7 +28,7 @@ import { basename, join } from "node:path";
 
 import type { LinkGraphStore } from "./graph-store.ts";
 import { getGraphSnapshot } from "./graph-index.ts";
-import { isoSecond } from "../time.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 import { OPERATION, progressCounter, withProgress, type ProgressCounter } from "../progress.ts";
 import { formatFrontmatter } from "../../vault.ts";
 import {
@@ -408,7 +408,7 @@ function renderClusterNote(
     {
       kind: GENERATED_KIND,
       cluster: community.id,
-      generated_at: isoSecond(opts.now),
+      generated_at: isoSecondAt({ nowMs: opts.now.getTime() }),
       size: community.size,
       density: community.density.toFixed(2),
       members: community.members.map((m) => m.path),

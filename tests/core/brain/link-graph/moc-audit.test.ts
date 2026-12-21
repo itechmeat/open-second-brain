@@ -21,6 +21,8 @@ import {
   MocAuditError,
 } from "../../../../src/core/brain/link-graph/moc-audit.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import { openPolicy } from "../../../../src/core/brain/policy/index.ts";
+import { linkGraphSettings } from "../../../helpers/policy-capabilities.ts";
 
 let vault: string;
 
@@ -70,9 +72,12 @@ describe("auditMoc - MOC detection threshold", () => {
       },
       "Just [[pref-a]] and [[pref-b]] here.",
     );
-    expect(() => auditMoc(vault, "pref-not-moc", { configPath: defaultConfigPath() })).toThrow(
-      MocAuditError,
-    );
+    expect(() =>
+      auditMoc(vault, "pref-not-moc", {
+        configPath: defaultConfigPath(),
+        settings: linkGraphSettings,
+      }),
+    ).toThrow(MocAuditError);
   });
 
   test("note with high outbound link count + link density qualifies", () => {
@@ -92,7 +97,10 @@ describe("auditMoc - MOC detection threshold", () => {
       },
       "[[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]] [[pref-f]]",
     );
-    const r = auditMoc(vault, "pref-hub", { configPath: defaultConfigPath() });
+    const r = auditMoc(vault, "pref-hub", {
+      configPath: defaultConfigPath(),
+      settings: linkGraphSettings,
+    });
     expect(r.hubId).toBe("pref-hub");
     expect(r.outboundCount).toBe(6);
   });
@@ -126,7 +134,10 @@ describe("auditMoc - bucket classification", () => {
       { kind: "preference", topic: "hub", status: "confirmed", principle: "p" },
       "[[pref-popular]] [[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]]",
     );
-    const r = auditMoc(vault, "pref-hub", { configPath: defaultConfigPath() });
+    const r = auditMoc(vault, "pref-hub", {
+      configPath: defaultConfigPath(),
+      settings: linkGraphSettings,
+    });
     const wellNames = r.wellCovered.map((c) => c.id);
     expect(wellNames).toContain("pref-popular");
   });
@@ -147,7 +158,10 @@ describe("auditMoc - bucket classification", () => {
       { kind: "preference", topic: "hub", status: "confirmed", principle: "p" },
       "[[pref-thin]] [[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]]",
     );
-    const r = auditMoc(vault, "pref-hub", { configPath: defaultConfigPath() });
+    const r = auditMoc(vault, "pref-hub", {
+      configPath: defaultConfigPath(),
+      settings: linkGraphSettings,
+    });
     const fragileNames = r.fragile.map((c) => c.id);
     expect(fragileNames).toContain("pref-thin");
   });
@@ -163,7 +177,10 @@ describe("auditMoc - bucket classification", () => {
       { kind: "preference", topic: "hub", status: "confirmed", principle: "p" },
       "[[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]] [[pref-missing]]",
     );
-    const r = auditMoc(vault, "pref-hub", { configPath: defaultConfigPath() });
+    const r = auditMoc(vault, "pref-hub", {
+      configPath: defaultConfigPath(),
+      settings: linkGraphSettings,
+    });
     const missingNames = r.candidateMissing.map((c) => c.id);
     expect(missingNames).toContain("pref-missing");
   });
@@ -189,7 +206,10 @@ describe("auditMoc - bucket classification", () => {
       { kind: "preference", topic: "hub", status: "confirmed", principle: "p" },
       "[[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]] [[pref-popular-missing]] [[pref-rare-missing]]",
     );
-    const r = auditMoc(vault, "pref-hub", { configPath: defaultConfigPath() });
+    const r = auditMoc(vault, "pref-hub", {
+      configPath: defaultConfigPath(),
+      settings: linkGraphSettings,
+    });
     expect(r.suggestedNext?.id).toBe("pref-popular-missing");
   });
 });
@@ -206,7 +226,10 @@ describe("auditMoc - shape", () => {
       { kind: "preference", topic: "hub", status: "confirmed", principle: "p" },
       "[[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]] [[pref-a]]",
     );
-    const r = auditMoc(vault, "pref-hub", { configPath: defaultConfigPath() });
+    const r = auditMoc(vault, "pref-hub", {
+      configPath: defaultConfigPath(),
+      settings: linkGraphSettings,
+    });
     expect(Object.isFrozen(r)).toBe(true);
     expect(Object.isFrozen(r.wellCovered)).toBe(true);
     expect(Object.isFrozen(r.fragile)).toBe(true);
@@ -243,9 +266,64 @@ describe("isHubBody - the shared structural hub predicate (t_23bd347d)", () => {
   });
 
   test("resolveHubThresholds falls back to the shipped link_graph defaults", () => {
-    const thresholds = resolveHubThresholds(vault, defaultConfigPath());
+    const thresholds = resolveHubThresholds(vault, defaultConfigPath(), linkGraphSettings);
     expect(thresholds.minOutbound).toBe(5);
     expect(thresholds.minRatio).toBe(0.3);
+  });
+
+  test("resolveHubThresholds falls back to the defaults when the settings file is invalid", () => {
+    writeFileSync(join(vault, "Brain", "_brain.yaml"), "schema_version: [unclosed\n");
+    expect(() => linkGraphSettings.loadBrainConfig(vault, defaultConfigPath())).toThrow();
+    const thresholds = resolveHubThresholds(vault, defaultConfigPath(), linkGraphSettings);
+    expect(thresholds.minOutbound).toBe(5);
+    expect(thresholds.minRatio).toBe(0.3);
+  });
+
+  test("resolveHubThresholds falls back to the defaults on any failure of the settings read", () => {
+    // A store-only machine reports an unreadable store with errors of the
+    // store, not of the settings: the read fails and the defaults answer.
+    const failingRead = {
+      ...linkGraphSettings,
+      loadBrainConfig: (): never => {
+        throw new Error("the store cannot be read");
+      },
+    };
+    const thresholds = resolveHubThresholds(vault, defaultConfigPath(), failingRead);
+    expect(thresholds.minOutbound).toBe(5);
+    expect(thresholds.minRatio).toBe(0.3);
+  });
+
+  test("resolveHubThresholds surfaces a closed settings handle instead of the defaults", async () => {
+    const policy = openPolicy({ vault: null, configPath: "unused" });
+    const { loadBrainConfig, resolveLinkGraph, BRAIN_LINK_GRAPH_DEFAULTS, DEFAULT_BRAIN_CONFIG } =
+      await policy.settings();
+    policy.close();
+    const closed = {
+      loadBrainConfig,
+      resolveLinkGraph,
+      BRAIN_LINK_GRAPH_DEFAULTS,
+      DEFAULT_BRAIN_CONFIG,
+    };
+    expect(() => resolveHubThresholds(vault, defaultConfigPath(), closed)).toThrow(
+      /policy handle is closed/,
+    );
+  });
+
+  test("resolveHubThresholds refuses a settings port that lacks a member", () => {
+    for (const name of [
+      "loadBrainConfig",
+      "resolveLinkGraph",
+      "BRAIN_LINK_GRAPH_DEFAULTS",
+      "DEFAULT_BRAIN_CONFIG",
+    ] as const) {
+      const partial = {
+        ...linkGraphSettings,
+        [name]: undefined,
+      } as unknown as typeof linkGraphSettings;
+      expect(() => resolveHubThresholds(vault, defaultConfigPath(), partial)).toThrow(
+        new RegExp(`require ${name} from their caller`),
+      );
+    }
   });
 
   test("auditMoc refusal messages stay byte-identical through the shared predicate", () => {
@@ -254,16 +332,22 @@ describe("isHubBody - the shared structural hub predicate (t_23bd347d)", () => {
       { kind: "preference", topic: "n", status: "confirmed", principle: "p" },
       "Just [[pref-a]] and [[pref-b]] here.",
     );
-    expect(() => auditMoc(vault, "pref-not-moc", { configPath: defaultConfigPath() })).toThrow(
-      "not a MOC: outbound link count 2 < threshold 5",
-    );
+    expect(() =>
+      auditMoc(vault, "pref-not-moc", {
+        configPath: defaultConfigPath(),
+        settings: linkGraphSettings,
+      }),
+    ).toThrow("not a MOC: outbound link count 2 < threshold 5");
     writePref(
       "pref-thin-links",
       { kind: "preference", topic: "t", status: "confirmed", principle: "p" },
       `${"prose. ".repeat(30)}[[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]]`,
     );
-    expect(() => auditMoc(vault, "pref-thin-links", { configPath: defaultConfigPath() })).toThrow(
-      /link ratio .* < threshold 0.3/,
-    );
+    expect(() =>
+      auditMoc(vault, "pref-thin-links", {
+        configPath: defaultConfigPath(),
+        settings: linkGraphSettings,
+      }),
+    ).toThrow(/link ratio .* < threshold 0.3/);
   });
 });

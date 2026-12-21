@@ -21,7 +21,7 @@
  *      same hash; dedup-check; create signal.
  *
  * Mined mentions (recall-quality, B1) ride the same loop: admitted
- * turns of either role are scanned by {@link mineAndRecordTurn} while
+ * turns of either role are scanned by the run's miner ({@link openSessionMining}) while
  * the raw text still exists, folding one `session_entity_mention`
  * continuity record per (family, key, session). Provenance-grade only -
  * nothing here writes an entity page.
@@ -59,6 +59,7 @@
 
 import { existsSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
+import { homedir } from "node:os";
 
 import { delegatedAgentName } from "../../agent-identity.ts";
 import { readSkillOfferId, SKILL_OFFER_ID_KEY } from "../../surface/skill-offer.ts";
@@ -98,7 +99,7 @@ import { validateBrainFeedbackInput } from "./validate-feedback.ts";
 import type { SessionCaptureDecision } from "../../rules/index.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { emitIngestDedupReport } from "../../audit/dedup-telemetry.ts";
-import { mineAndRecordTurn } from "../link-graph/session-mining.ts";
+import { openSessionMining } from "../link-graph/session-mining.ts";
 import { readLineageLedger } from "../../audit/lineage/ledger.ts";
 import { resolveSessionLineage } from "../../audit/lineage/resolve.ts";
 import type { SessionLineage } from "../../audit/lineage/types.ts";
@@ -459,519 +460,528 @@ export async function importSession(
   let minedLedgerFailed = 0;
   let minedCapOverflow = 0;
   /**
-   * The run's mined-mention dedupe set, keyed at (family, key,
-   * sessionRef) - owned here across turns so one session folds to one
-   * record per (family, key).
+   * The run's miner: it owns the mined-mention dedupe set, keyed at
+   * (family, key, sessionRef), across turns so one session folds to one
+   * record per (family, key). The home directory is read once here, so a
+   * missing home refuses before any append.
    */
-  const minedSeen = new Set<string>();
-  /**
-   * Hashes a dry run has already forecast. The dedup index only learns a
-   * hash when a signal actually lands, so without this a marker repeated
-   * inside one rehearsal would be forecast twice where the real run counts
-   * one write and one dedup.
-   */
-  const withheldHashes = new Set<string>();
-  /**
-   * Dedup hashes of the signals this run actually wrote - the claim the
-   * post-import census reads back against the vault.
-   */
-  const createdHashes: string[] = [];
-  const recallTurns: SessionTurn[] = [];
-  const filterRoles =
-    opts.filterRoles && opts.filterRoles.length > 0 ? new Set(opts.filterRoles) : null;
-  const filterNeedle = opts.filterTextIncludes?.trim().toLowerCase() ?? null;
+  const mining = openSessionMining({ vault, home: homedir() });
+  try {
+    /**
+     * Hashes a dry run has already forecast. The dedup index only learns a
+     * hash when a signal actually lands, so without this a marker repeated
+     * inside one rehearsal would be forecast twice where the real run counts
+     * one write and one dedup.
+     */
+    const withheldHashes = new Set<string>();
+    /**
+     * Dedup hashes of the signals this run actually wrote - the claim the
+     * post-import census reads back against the vault.
+     */
+    const createdHashes: string[] = [];
+    const recallTurns: SessionTurn[] = [];
+    const filterRoles =
+      opts.filterRoles && opts.filterRoles.length > 0 ? new Set(opts.filterRoles) : null;
+    const filterNeedle = opts.filterTextIncludes?.trim().toLowerCase() ?? null;
 
-  // Inline helper that wraps the rules.writeSignal call with the consistent
-  // shape every session-imported signal shares.
-  const emit = (input: {
-    topic: string;
-    signal: "positive" | "negative";
-    principle: string;
-    scope?: string;
-    agent: string;
-    note?: string;
-    turnId: string;
-    /** Origin turn's ISO timestamp; used for per-row event-time backfill. */
-    eventTimestamp?: string;
-    dedupHash: string;
-  }): void => {
-    if (dedup.has(input.dedupHash)) {
-      signalsDeduped++;
-      return;
-    }
-    if (opts.dryRun) {
-      // Nothing is written, and the result says so: `signals_created` stays
-      // 0 and the forecast lands in `signals_withheld` instead.
-      if (withheldHashes.has(input.dedupHash)) {
+    // Inline helper that wraps the rules.writeSignal call with the consistent
+    // shape every session-imported signal shares.
+    const emit = (input: {
+      topic: string;
+      signal: "positive" | "negative";
+      principle: string;
+      scope?: string;
+      agent: string;
+      note?: string;
+      turnId: string;
+      /** Origin turn's ISO timestamp; used for per-row event-time backfill. */
+      eventTimestamp?: string;
+      dedupHash: string;
+    }): void => {
+      if (dedup.has(input.dedupHash)) {
         signalsDeduped++;
         return;
       }
-      withheldHashes.add(input.dedupHash);
-      signalsWithheld++;
-      return;
-    }
-    const sessionRef = `${sessionKey}#${input.turnId}`;
-    // Per-row event-time (A2): stamp the turn's original instant when
-    // preservation is on and the timestamp is usable; otherwise fall
-    // back to `now` and emit NO bi-temporal slots (byte-identical path).
-    const { instant, fromTurn } = resolveEventInstant(
-      input.eventTimestamp,
-      now,
-      opts.preserveEventTime === true,
-    );
-    try {
-      const res = rules.writeSignal(
-        vault,
-        {
-          topic: input.topic,
-          signal: input.signal,
-          agent: input.agent,
-          principle: input.principle,
-          created_at: isoSecondAt({ nowMs: instant.getTime() }),
-          date: isoDateAt({ nowMs: instant.getTime() }),
-          slug: input.topic,
-          ...(fromTurn
-            ? {
-                recorded_at: isoSecondAt({ nowMs: instant.getTime() }),
-                valid_from: isoSecondAt({ nowMs: instant.getTime() }),
-                // Conversation chronology (S1): carry the turn instant as
-                // the authoring time so the search layer can expose it and
-                // break exact hybrid-score ties toward more recent turns.
-                authored_at: isoSecondAt({ nowMs: instant.getTime() }),
-              }
-            : {}),
-          ...(input.scope ? { scope: input.scope } : {}),
-          source: [`[[${sessionRef}]]`],
-          source_type: BRAIN_SIGNAL_SOURCE_TYPE.session,
-          dedup_hash: input.dedupHash,
-          session_ref: sessionRef,
-          ...(input.note || opts.ingestScope
-            ? {
-                raw: [
-                  opts.ingestScope ? `[ingest_scope:${opts.ingestScope}]` : "",
-                  input.note ?? "",
-                ]
-                  .filter((chunk) => chunk.length > 0)
-                  .join("\n"),
-              }
-            : {}),
-          ...(opts.rawCodec === true ? { rawCodec: true } : {}),
-        },
-        { platformDirsEnv: opts.platformDirsEnv, warn: opts.warn, policy: opts.policy },
+      if (opts.dryRun) {
+        // Nothing is written, and the result says so: `signals_created` stays
+        // 0 and the forecast lands in `signals_withheld` instead.
+        if (withheldHashes.has(input.dedupHash)) {
+          signalsDeduped++;
+          return;
+        }
+        withheldHashes.add(input.dedupHash);
+        signalsWithheld++;
+        return;
+      }
+      const sessionRef = `${sessionKey}#${input.turnId}`;
+      // Per-row event-time (A2): stamp the turn's original instant when
+      // preservation is on and the timestamp is usable; otherwise fall
+      // back to `now` and emit NO bi-temporal slots (byte-identical path).
+      const { instant, fromTurn } = resolveEventInstant(
+        input.eventTimestamp,
+        now,
+        opts.preserveEventTime === true,
       );
-      // A session-replayed signal is prompt-derived material by
-      // definition - it is a turn of an agent conversation - so the
-      // content-class stamp rides the same run that wrote it (F5). The
-      // signal writer composes its own frontmatter and exposes no
-      // extension point, so the stamp lands as a line insert on the
-      // bytes this call just wrote; a deduped write (empty path) has
-      // nothing new to stamp. The stamp failing never loses the signal:
-      // the error surfaces by name in this import's errors, separate
-      // from the rules.writeSignal arm so neither stage can be mistaken for
-      // the other.
-      if (res.path !== "") {
-        try {
-          stampPromptDerivedLine(res.path);
-        } catch (err) {
-          // The row names `res.path` - the signal page the failure is
-          // about - never `absPath`, which is the transcript this import
-          // only read. An operator following the row must land on the
-          // page that went unstamped.
-          errors.push({
-            path: res.path,
-            message: `content-class stamp failed: ${(err as Error).message ?? String(err)}`,
+      try {
+        const res = rules.writeSignal(
+          vault,
+          {
+            topic: input.topic,
+            signal: input.signal,
+            agent: input.agent,
+            principle: input.principle,
+            created_at: isoSecondAt({ nowMs: instant.getTime() }),
+            date: isoDateAt({ nowMs: instant.getTime() }),
+            slug: input.topic,
+            ...(fromTurn
+              ? {
+                  recorded_at: isoSecondAt({ nowMs: instant.getTime() }),
+                  valid_from: isoSecondAt({ nowMs: instant.getTime() }),
+                  // Conversation chronology (S1): carry the turn instant as
+                  // the authoring time so the search layer can expose it and
+                  // break exact hybrid-score ties toward more recent turns.
+                  authored_at: isoSecondAt({ nowMs: instant.getTime() }),
+                }
+              : {}),
+            ...(input.scope ? { scope: input.scope } : {}),
+            source: [`[[${sessionRef}]]`],
+            source_type: BRAIN_SIGNAL_SOURCE_TYPE.session,
+            dedup_hash: input.dedupHash,
+            session_ref: sessionRef,
+            ...(input.note || opts.ingestScope
+              ? {
+                  raw: [
+                    opts.ingestScope ? `[ingest_scope:${opts.ingestScope}]` : "",
+                    input.note ?? "",
+                  ]
+                    .filter((chunk) => chunk.length > 0)
+                    .join("\n"),
+                }
+              : {}),
+            ...(opts.rawCodec === true ? { rawCodec: true } : {}),
+          },
+          { platformDirsEnv: opts.platformDirsEnv, warn: opts.warn, policy: opts.policy },
+        );
+        // A session-replayed signal is prompt-derived material by
+        // definition - it is a turn of an agent conversation - so the
+        // content-class stamp rides the same run that wrote it (F5). The
+        // signal writer composes its own frontmatter and exposes no
+        // extension point, so the stamp lands as a line insert on the
+        // bytes this call just wrote; a deduped write (empty path) has
+        // nothing new to stamp. The stamp failing never loses the signal:
+        // the error surfaces by name in this import's errors, separate
+        // from the rules.writeSignal arm so neither stage can be mistaken for
+        // the other.
+        if (res.path !== "") {
+          try {
+            stampPromptDerivedLine(res.path);
+          } catch (err) {
+            // The row names `res.path` - the signal page the failure is
+            // about - never `absPath`, which is the transcript this import
+            // only read. An operator following the row must land on the
+            // page that went unstamped.
+            errors.push({
+              path: res.path,
+              message: `content-class stamp failed: ${(err as Error).message ?? String(err)}`,
+            });
+          }
+        }
+        dedup.set(input.dedupHash, { id: res.id, path: res.path });
+        createdHashes.push(input.dedupHash);
+        signalsCreated++;
+      } catch (err) {
+        errors.push({
+          path: absPath,
+          message: `writeSignal failed: ${(err as Error).message ?? String(err)}`,
+        });
+      }
+    };
+
+    // Capture boundary (Memory Integrity Suite): classify the session
+    // FIRST. An ignored file imports nothing; a stateless file is
+    // scanned read-only (no signals, no recall records, no facts).
+    const boundary = rules.buildCaptureBoundary(
+      vault,
+      { platformDirsEnv: opts.platformDirsEnv, policy: opts.policy },
+      opts.configPath,
+    );
+    // A dream session's transcript (its first user message is the session
+    // line) is never captured, whatever the patterns say.
+    const boundaryDecision = (await isDreamSessionTranscript(
+      absPath,
+      adapter.id as SessionAdapterId,
+    ))
+      ? ("ignore" as const)
+      : boundary.sessionDecision(opts.recallSessionId, absPath);
+    const mayWrite = boundaryDecision === "capture";
+    const emptyResult = (): ImportSessionResult =>
+      Object.freeze({
+        file: absPath,
+        format: adapter.id,
+        write_mode: writeMode,
+        turns_scanned: 0,
+        signals_created: 0,
+        signals_withheld: 0,
+        signals_deduped: 0,
+        tool_replays: 0,
+        skill_invocations: 0,
+        malformed: 0,
+        filtered_turns: 0,
+        boundary_decision: boundaryDecision,
+        suppressed_turns: 0,
+        facts_extracted: 0,
+        facts_withheld: 0,
+        facts_deduped: 0,
+        facts_ambient_withheld: 0,
+        mined_extracted: 0,
+        mined_deduped: 0,
+        mined_withheld: 0,
+        mined_secret_refused: 0,
+        mined_private_withheld: 0,
+        mined_ledger_failed: 0,
+        mined_cap_overflow: 0,
+        recall_turns_imported: 0,
+        recall_summary_nodes: 0,
+        turns_resumed: 0,
+        resume_discarded: null,
+        census: censusSessionSignals(vault, []),
+        errors: Object.freeze([]),
+      });
+    if (boundaryDecision === "ignore") return emptyResult();
+
+    // Resume (Unit F). Only an APPLIED capture run checkpoints: a dry run
+    // writes nothing to resume, and a stateless/ignored file is scanned
+    // read-only. The id folds the import's filters in, so a differently
+    // filtered run never inherits this one's boundary.
+    const checkpointActive = opts.dryRun !== true && mayWrite && checkpointingEnabled();
+    const importId = computeSessionImportId(absPath, opts);
+    let resumeFrom = 0;
+    let resumeDiscarded: SessionResumeDiscard | null = null;
+    let turnsResumed = 0;
+    let fileIdentity = { headHash: "", bytes: 0 };
+    if (checkpointActive) {
+      fileIdentity = {
+        headHash: computeSessionHeadHash(await readFirstLineForHash()),
+        bytes: statSync(absPath).size,
+      };
+      const decision = resolveSessionResume(vault, importId, fileIdentity);
+      resumeFrom = decision.turns;
+      resumeDiscarded = decision.discarded;
+    }
+
+    /**
+     * Whether a turn belongs to this run's question, and which counter says
+     * so when it does not. One function because the resumed prefix has to ask
+     * the same question the main body does - a filter applied on one path and
+     * not the other would put a turn in the recall DAG that the run's own
+     * filters exclude.
+     */
+    const admitTurn = (turn: SessionTurn): "admit" | "before_since" | "filtered" | "suppressed" => {
+      if (sinceMs !== undefined) {
+        const t = Date.parse(turn.timestamp);
+        if (Number.isFinite(t) && t < sinceMs) return "before_since";
+      }
+      if (filterRoles !== null && !filterRoles.has(turn.role)) return "filtered";
+      if (filterNeedle !== null) {
+        const haystack = turn.text?.toLowerCase() ?? "";
+        if (!haystack.includes(filterNeedle)) return "filtered";
+      }
+      // Message-level boundary: suppressed text never reaches marker or
+      // fact extraction (and is not stored for recall).
+      if (turn.text && boundary.suppressMessage(turn.text)) return "suppressed";
+      return "admit";
+    };
+
+    for await (const turn of adapter.iterate(path)) {
+      turnsScanned++;
+      // Past the boundary an earlier run recorded: the extraction, the
+      // hashing and the writes for these turns already happened. The lines
+      // are still read because a JSONL transcript cannot be seeked into.
+      if (turnsScanned <= resumeFrom) {
+        turnsResumed++;
+        // Recall is the one thing the boundary does NOT vouch for. It is
+        // accumulated in memory and committed after this loop, so the run
+        // that stopped at the boundary committed none of it - skipping these
+        // turns would leave the head of the transcript permanently absent
+        // from the recall DAG while the run reported success. Re-collecting
+        // them is cheap (the lines are read either way) and idempotent (the
+        // recall importer keys each turn on a content dedupe key).
+        if (opts.recall === true && mayWrite && admitTurn(turn) === "admit") recallTurns.push(turn);
+        continue;
+      }
+      // Everything before THIS turn is done, so the boundary is recorded
+      // here rather than at the foot of the loop - the body has several
+      // early `continue`s, and a turn skipped by a filter needs no re-work
+      // either.
+      const completedTurns = turnsScanned - 1;
+      if (
+        checkpointActive &&
+        completedTurns > resumeFrom &&
+        completedTurns % SESSION_CHECKPOINT_TURN_INTERVAL === 0
+      ) {
+        recordSessionProgress(
+          vault,
+          importId,
+          {
+            sessionFile: absPath,
+            headHash: fileIdentity.headHash,
+            bytes: fileIdentity.bytes,
+            turnsCompleted: completedTurns,
+          },
+          now,
+        );
+      }
+      const admission = admitTurn(turn);
+      if (admission === "filtered") {
+        filteredTurns++;
+        continue;
+      }
+      if (admission === "suppressed") {
+        suppressedTurns++;
+        continue;
+      }
+      if (admission === "before_since") continue;
+      if (opts.recall === true && mayWrite) recallTurns.push(turn);
+
+      // Facts from USER turns only (the HANDOFF carve-out's conservative
+      // core: bare assistant output is never auto-extracted).
+      if (mayWrite && turn.text && turn.role === "user") {
+        const { extractFacts, routeExtractedFacts } = await import("../../claims/index.ts");
+        const facts = extractFacts(turn.text);
+        // No fact routes nothing and reads no guardrails, as the router itself
+        // returns before its consent read for an empty capture.
+        const ambient =
+          facts.length > 0
+            ? await ambientGuardrails(vault, opts.configPath)
+            : { ambientWriteback: true, ambientTtlDays: 0 };
+        const routed = routeExtractedFacts(
+          vault,
+          {
+            ...ambient,
+            host: rules.FACT_ROUTE_HOST,
+            platformDirsEnv: opts.platformDirsEnv,
+            warn: opts.warn,
+            policy: opts.policy,
+            facts,
+            agent: agentLabelForTurn(turn, opts.agent),
+            now,
+            sessionRef: `${sessionKey}#${turn.turnId}`,
+            dedup,
+            configPath: opts.configPath,
+            env: opts.env,
+            ...(opts.dryRun === true ? { dryRun: true } : {}),
+          },
+          opts.configPath,
+        );
+        factsExtracted += routed.created;
+        factsWithheld += routed.withheld;
+        factsDeduped += routed.deduped;
+        factsAmbientWithheld += routed.ambientWithheld;
+      }
+
+      // Mined mentions (recall-quality, B1): provenance-grade, from BOTH
+      // roles, here in the loop where the raw turn text predates payload
+      // externalization. A dry run forecasts; a stateless scan never gets
+      // here (mayWrite is capture-only). Secret-shaped candidates are
+      // refused and counted inside the miner.
+      if (mayWrite && turn.text) {
+        const mined = mining.mineAndRecordTurn({
+          text: turn.text,
+          sessionRef: sessionKey,
+          turnId: turn.turnId,
+          turnTimestamp: turn.timestamp,
+          now,
+          ...(opts.dryRun === true ? { dryRun: true } : {}),
+        });
+        minedExtracted += mined.extracted;
+        minedDeduped += mined.deduped;
+        minedWithheld += mined.withheld;
+        minedSecretRefused += mined.secretRefused;
+        minedPrivateWithheld += mined.privateWithheld;
+        minedLedgerFailed += mined.ledgerFailed;
+        minedCapOverflow += mined.capOverflow;
+      }
+
+      // Path A - markers in text.
+      if (mayWrite && turn.text && (turn.role === "user" || turn.role === "assistant")) {
+        const discovery = discoverMarkersDetailed(turn.text);
+        malformed += discovery.malformed;
+        const markers = discovery.markers;
+        for (const m of markers) {
+          // Feedback markers only: loop / set markers are never imported
+          // as signals (loops live-derive, set markers apply via write-back).
+          if (!isFeedbackMarker(m)) continue;
+          const hash = computeDedupHash({
+            topic: m.topic,
+            signal: m.signal,
+            principle: m.principle,
+            ...(m.scope ? { scope: m.scope } : {}),
+          });
+          emit({
+            topic: m.topic,
+            signal: m.signal,
+            principle: m.principle,
+            ...(m.scope ? { scope: m.scope } : {}),
+            agent: m.agent ?? agentLabelForTurn(turn, opts.agent),
+            ...(m.note ? { note: m.note } : {}),
+            turnId: turn.turnId,
+            eventTimestamp: turn.timestamp,
+            dedupHash: hash,
           });
         }
       }
-      dedup.set(input.dedupHash, { id: res.id, path: res.path });
-      createdHashes.push(input.dedupHash);
-      signalsCreated++;
-    } catch (err) {
-      errors.push({
-        path: absPath,
-        message: `writeSignal failed: ${(err as Error).message ?? String(err)}`,
-      });
-    }
-  };
 
-  // Capture boundary (Memory Integrity Suite): classify the session
-  // FIRST. An ignored file imports nothing; a stateless file is
-  // scanned read-only (no signals, no recall records, no facts).
-  const boundary = rules.buildCaptureBoundary(
-    vault,
-    { platformDirsEnv: opts.platformDirsEnv, policy: opts.policy },
-    opts.configPath,
-  );
-  // A dream session's transcript (its first user message is the session
-  // line) is never captured, whatever the patterns say.
-  const boundaryDecision = (await isDreamSessionTranscript(absPath, adapter.id as SessionAdapterId))
-    ? ("ignore" as const)
-    : boundary.sessionDecision(opts.recallSessionId, absPath);
-  const mayWrite = boundaryDecision === "capture";
-  const emptyResult = (): ImportSessionResult =>
-    Object.freeze({
-      file: absPath,
-      format: adapter.id,
-      write_mode: writeMode,
-      turns_scanned: 0,
-      signals_created: 0,
-      signals_withheld: 0,
-      signals_deduped: 0,
-      tool_replays: 0,
-      skill_invocations: 0,
-      malformed: 0,
-      filtered_turns: 0,
-      boundary_decision: boundaryDecision,
-      suppressed_turns: 0,
-      facts_extracted: 0,
-      facts_withheld: 0,
-      facts_deduped: 0,
-      facts_ambient_withheld: 0,
-      mined_extracted: 0,
-      mined_deduped: 0,
-      mined_withheld: 0,
-      mined_secret_refused: 0,
-      mined_private_withheld: 0,
-      mined_ledger_failed: 0,
-      mined_cap_overflow: 0,
-      recall_turns_imported: 0,
-      recall_summary_nodes: 0,
-      turns_resumed: 0,
-      resume_discarded: null,
-      census: censusSessionSignals(vault, []),
-      errors: Object.freeze([]),
-    });
-  if (boundaryDecision === "ignore") return emptyResult();
-
-  // Resume (Unit F). Only an APPLIED capture run checkpoints: a dry run
-  // writes nothing to resume, and a stateless/ignored file is scanned
-  // read-only. The id folds the import's filters in, so a differently
-  // filtered run never inherits this one's boundary.
-  const checkpointActive = opts.dryRun !== true && mayWrite && checkpointingEnabled();
-  const importId = computeSessionImportId(absPath, opts);
-  let resumeFrom = 0;
-  let resumeDiscarded: SessionResumeDiscard | null = null;
-  let turnsResumed = 0;
-  let fileIdentity = { headHash: "", bytes: 0 };
-  if (checkpointActive) {
-    fileIdentity = {
-      headHash: computeSessionHeadHash(await readFirstLineForHash()),
-      bytes: statSync(absPath).size,
-    };
-    const decision = resolveSessionResume(vault, importId, fileIdentity);
-    resumeFrom = decision.turns;
-    resumeDiscarded = decision.discarded;
-  }
-
-  /**
-   * Whether a turn belongs to this run's question, and which counter says
-   * so when it does not. One function because the resumed prefix has to ask
-   * the same question the main body does - a filter applied on one path and
-   * not the other would put a turn in the recall DAG that the run's own
-   * filters exclude.
-   */
-  const admitTurn = (turn: SessionTurn): "admit" | "before_since" | "filtered" | "suppressed" => {
-    if (sinceMs !== undefined) {
-      const t = Date.parse(turn.timestamp);
-      if (Number.isFinite(t) && t < sinceMs) return "before_since";
-    }
-    if (filterRoles !== null && !filterRoles.has(turn.role)) return "filtered";
-    if (filterNeedle !== null) {
-      const haystack = turn.text?.toLowerCase() ?? "";
-      if (!haystack.includes(filterNeedle)) return "filtered";
-    }
-    // Message-level boundary: suppressed text never reaches marker or
-    // fact extraction (and is not stored for recall).
-    if (turn.text && boundary.suppressMessage(turn.text)) return "suppressed";
-    return "admit";
-  };
-
-  for await (const turn of adapter.iterate(path)) {
-    turnsScanned++;
-    // Past the boundary an earlier run recorded: the extraction, the
-    // hashing and the writes for these turns already happened. The lines
-    // are still read because a JSONL transcript cannot be seeked into.
-    if (turnsScanned <= resumeFrom) {
-      turnsResumed++;
-      // Recall is the one thing the boundary does NOT vouch for. It is
-      // accumulated in memory and committed after this loop, so the run
-      // that stopped at the boundary committed none of it - skipping these
-      // turns would leave the head of the transcript permanently absent
-      // from the recall DAG while the run reported success. Re-collecting
-      // them is cheap (the lines are read either way) and idempotent (the
-      // recall importer keys each turn on a content dedupe key).
-      if (opts.recall === true && mayWrite && admitTurn(turn) === "admit") recallTurns.push(turn);
-      continue;
-    }
-    // Everything before THIS turn is done, so the boundary is recorded
-    // here rather than at the foot of the loop - the body has several
-    // early `continue`s, and a turn skipped by a filter needs no re-work
-    // either.
-    const completedTurns = turnsScanned - 1;
-    if (
-      checkpointActive &&
-      completedTurns > resumeFrom &&
-      completedTurns % SESSION_CHECKPOINT_TURN_INTERVAL === 0
-    ) {
-      recordSessionProgress(
-        vault,
-        importId,
-        {
-          sessionFile: absPath,
-          headHash: fileIdentity.headHash,
-          bytes: fileIdentity.bytes,
-          turnsCompleted: completedTurns,
-        },
-        now,
-      );
-    }
-    const admission = admitTurn(turn);
-    if (admission === "filtered") {
-      filteredTurns++;
-      continue;
-    }
-    if (admission === "suppressed") {
-      suppressedTurns++;
-      continue;
-    }
-    if (admission === "before_since") continue;
-    if (opts.recall === true && mayWrite) recallTurns.push(turn);
-
-    // Facts from USER turns only (the HANDOFF carve-out's conservative
-    // core: bare assistant output is never auto-extracted).
-    if (mayWrite && turn.text && turn.role === "user") {
-      const { extractFacts, routeExtractedFacts } = await import("../../claims/index.ts");
-      const facts = extractFacts(turn.text);
-      // No fact routes nothing and reads no guardrails, as the router itself
-      // returns before its consent read for an empty capture.
-      const ambient =
-        facts.length > 0
-          ? await ambientGuardrails(vault, opts.configPath)
-          : { ambientWriteback: true, ambientTtlDays: 0 };
-      const routed = routeExtractedFacts(
-        vault,
-        {
-          ...ambient,
-          host: rules.FACT_ROUTE_HOST,
-          platformDirsEnv: opts.platformDirsEnv,
-          warn: opts.warn,
-          policy: opts.policy,
-          facts,
-          agent: agentLabelForTurn(turn, opts.agent),
-          now,
-          sessionRef: `${sessionKey}#${turn.turnId}`,
-          dedup,
-          configPath: opts.configPath,
-          env: opts.env,
-          ...(opts.dryRun === true ? { dryRun: true } : {}),
-        },
-        opts.configPath,
-      );
-      factsExtracted += routed.created;
-      factsWithheld += routed.withheld;
-      factsDeduped += routed.deduped;
-      factsAmbientWithheld += routed.ambientWithheld;
-    }
-
-    // Mined mentions (recall-quality, B1): provenance-grade, from BOTH
-    // roles, here in the loop where the raw turn text predates payload
-    // externalization. A dry run forecasts; a stateless scan never gets
-    // here (mayWrite is capture-only). Secret-shaped candidates are
-    // refused and counted inside the miner.
-    if (mayWrite && turn.text) {
-      const mined = mineAndRecordTurn(vault, {
-        vault,
-        text: turn.text,
-        sessionRef: sessionKey,
-        turnId: turn.turnId,
-        turnTimestamp: turn.timestamp,
-        now,
-        seen: minedSeen,
-        ...(opts.dryRun === true ? { dryRun: true } : {}),
-      });
-      minedExtracted += mined.extracted;
-      minedDeduped += mined.deduped;
-      minedWithheld += mined.withheld;
-      minedSecretRefused += mined.secretRefused;
-      minedPrivateWithheld += mined.privateWithheld;
-      minedLedgerFailed += mined.ledgerFailed;
-      minedCapOverflow += mined.capOverflow;
-    }
-
-    // Path A — markers in text.
-    if (mayWrite && turn.text && (turn.role === "user" || turn.role === "assistant")) {
-      const discovery = discoverMarkersDetailed(turn.text);
-      malformed += discovery.malformed;
-      const markers = discovery.markers;
-      for (const m of markers) {
-        // Feedback markers only: loop / set markers are never imported
-        // as signals (loops live-derive, set markers apply via write-back).
-        if (!isFeedbackMarker(m)) continue;
+      // Path B - brain_feedback tool_use replay.
+      if (!mayWrite) continue;
+      for (const call of turn.toolCalls ?? []) {
+        // Per-skill invocation telemetry (t_56a12bde): count real skill
+        // invocations across runtimes as append-only skill_invoked records.
+        // Deterministic and idempotent across re-imports (the source ref keys on
+        // the session + call id + skill, so re-running dedupes rather than
+        // double-counts). Skipped on a dry run.
+        const invokedSkill = resolveInvokedSkill(call);
+        if (invokedSkill !== null && opts.dryRun !== true) {
+          // Offer provenance (t_ccb05134): when the call cites the offer that
+          // produced it, the id rides onto the record so the invocation can be
+          // joined back to that offer. A call citing none is stamped exactly as
+          // before - the key is omitted, never defaulted, so "no offer was
+          // cited" can never be read as "offer unknown-but-present".
+          const citedOffer = readSkillOfferId(call.input);
+          try {
+            appendContinuityRecord(vault, {
+              kind: "skill_invoked",
+              createdAt: invocationTimestamp(turn.timestamp, now),
+              sourceRefs: [{ id: `${sessionKey}:${call.id ?? turn.turnId}:${invokedSkill}` }],
+              payload: {
+                skill: invokedSkill,
+                agent: agentLabelForTurn(turn, opts.agent),
+                tool: call.name,
+                runtime: adapter.id,
+                ...(citedOffer !== null ? { [SKILL_OFFER_ID_KEY]: citedOffer } : {}),
+              },
+            });
+            skillInvocations++;
+          } catch {
+            // Telemetry is best-effort; a failed append never fails the import.
+          }
+        }
+        if (call.name !== "brain_feedback") continue;
+        const validated = await validateBrainFeedbackInput(call.input);
+        if (!validated.ok) {
+          malformed++;
+          continue;
+        }
+        const v = validated.value;
         const hash = computeDedupHash({
-          topic: m.topic,
-          signal: m.signal,
-          principle: m.principle,
-          ...(m.scope ? { scope: m.scope } : {}),
+          topic: v.topic,
+          signal: v.signal,
+          principle: v.principle,
+          ...(v.scope ? { scope: v.scope } : {}),
         });
+        toolReplays++;
         emit({
-          topic: m.topic,
-          signal: m.signal,
-          principle: m.principle,
-          ...(m.scope ? { scope: m.scope } : {}),
-          agent: m.agent ?? agentLabelForTurn(turn, opts.agent),
-          ...(m.note ? { note: m.note } : {}),
-          turnId: turn.turnId,
+          topic: v.topic,
+          signal: v.signal,
+          principle: v.principle,
+          ...(v.scope ? { scope: v.scope } : {}),
+          agent: v.agent ?? agentLabelForTurn(turn, opts.agent),
+          ...(v.raw ? { note: v.raw } : {}),
+          turnId: call.id ?? turn.turnId,
           eventTimestamp: turn.timestamp,
           dedupHash: hash,
         });
       }
     }
 
-    // Path B — brain_feedback tool_use replay.
-    if (!mayWrite) continue;
-    for (const call of turn.toolCalls ?? []) {
-      // Per-skill invocation telemetry (t_56a12bde): count real skill
-      // invocations across runtimes as append-only skill_invoked records.
-      // Deterministic and idempotent across re-imports (the source ref keys on
-      // the session + call id + skill, so re-running dedupes rather than
-      // double-counts). Skipped on a dry run.
-      const invokedSkill = resolveInvokedSkill(call);
-      if (invokedSkill !== null && opts.dryRun !== true) {
-        // Offer provenance (t_ccb05134): when the call cites the offer that
-        // produced it, the id rides onto the record so the invocation can be
-        // joined back to that offer. A call citing none is stamped exactly as
-        // before - the key is omitted, never defaulted, so "no offer was
-        // cited" can never be read as "offer unknown-but-present".
-        const citedOffer = readSkillOfferId(call.input);
-        try {
-          appendContinuityRecord(vault, {
-            kind: "skill_invoked",
-            createdAt: invocationTimestamp(turn.timestamp, now),
-            sourceRefs: [{ id: `${sessionKey}:${call.id ?? turn.turnId}:${invokedSkill}` }],
-            payload: {
-              skill: invokedSkill,
-              agent: agentLabelForTurn(turn, opts.agent),
-              tool: call.name,
-              runtime: adapter.id,
-              ...(citedOffer !== null ? { [SKILL_OFFER_ID_KEY]: citedOffer } : {}),
-            },
-          });
-          skillInvocations++;
-        } catch {
-          // Telemetry is best-effort; a failed append never fails the import.
-        }
+    let recallTurnsImported = 0;
+    let recallSummaryNodes = 0;
+    if (opts.recall === true && opts.dryRun !== true && recallTurns.length > 0) {
+      try {
+        // Same portable identity used for signal/fact provenance above, so
+        // the recall DAG and the emitted signals key this session identically.
+        const recallSessionId = sessionKey;
+        // Persisted-link resolution only: without a clock the crutch
+        // never infers a new link, so an unknown session imports flat.
+        const lineage =
+          opts.recallLineage ??
+          resolveSessionLineage(
+            { sessionId: recallSessionId },
+            { ledger: readLineageLedger(vault) },
+          );
+        const recalled = importSessionRecall(vault, {
+          sessionId: recallSessionId,
+          turns: recallTurns,
+          createdAt: isoSecondAt({ nowMs: now.getTime() }),
+          ...(opts.recallSummaryGroupSize !== undefined
+            ? { summaryGroupSize: opts.recallSummaryGroupSize }
+            : {}),
+          ...(lineage.source !== "flat" ? { lineage } : {}),
+          configPath: opts.configPath,
+        });
+        recallTurnsImported = recalled.rawTurns.length;
+        recallSummaryNodes = recalled.summaryNodes.length;
+      } catch (err) {
+        errors.push({
+          path: absPath,
+          message: `importSessionRecall failed: ${(err as Error).message ?? String(err)}`,
+        });
       }
-      if (call.name !== "brain_feedback") continue;
-      const validated = await validateBrainFeedbackInput(call.input);
-      if (!validated.ok) {
-        malformed++;
-        continue;
-      }
-      const v = validated.value;
-      const hash = computeDedupHash({
-        topic: v.topic,
-        signal: v.signal,
-        principle: v.principle,
-        ...(v.scope ? { scope: v.scope } : {}),
-      });
-      toolReplays++;
-      emit({
-        topic: v.topic,
-        signal: v.signal,
-        principle: v.principle,
-        ...(v.scope ? { scope: v.scope } : {}),
-        agent: v.agent ?? agentLabelForTurn(turn, opts.agent),
-        ...(v.raw ? { note: v.raw } : {}),
-        turnId: call.id ?? turn.turnId,
-        eventTimestamp: turn.timestamp,
-        dedupHash: hash,
+    }
+
+    // Dedup observability (Unit F): one record per import run that actually
+    // dropped something, keyed by the portable session identity this import
+    // stamps on every signal it writes. A dry run reports its count and
+    // writes nothing.
+    if (opts.dryRun !== true) {
+      emitIngestDedupReport(vault, {
+        surface: "session_import",
+        sources: [{ ref: sessionKey, exactDeduped: signalsDeduped + factsDeduped }],
+        createdAt: now.toISOString(),
       });
     }
-  }
 
-  let recallTurnsImported = 0;
-  let recallSummaryNodes = 0;
-  if (opts.recall === true && opts.dryRun !== true && recallTurns.length > 0) {
-    try {
-      // Same portable identity used for signal/fact provenance above, so
-      // the recall DAG and the emitted signals key this session identically.
-      const recallSessionId = sessionKey;
-      // Persisted-link resolution only: without a clock the crutch
-      // never infers a new link, so an unknown session imports flat.
-      const lineage =
-        opts.recallLineage ??
-        resolveSessionLineage({ sessionId: recallSessionId }, { ledger: readLineageLedger(vault) });
-      const recalled = importSessionRecall(vault, {
-        sessionId: recallSessionId,
-        turns: recallTurns,
-        createdAt: isoSecondAt({ nowMs: now.getTime() }),
-        ...(opts.recallSummaryGroupSize !== undefined
-          ? { summaryGroupSize: opts.recallSummaryGroupSize }
-          : {}),
-        ...(lineage.source !== "flat" ? { lineage } : {}),
-        configPath: opts.configPath,
-      });
-      recallTurnsImported = recalled.rawTurns.length;
-      recallSummaryNodes = recalled.summaryNodes.length;
-    } catch (err) {
-      errors.push({
-        path: absPath,
-        message: `importSessionRecall failed: ${(err as Error).message ?? String(err)}`,
-      });
-    }
-  }
+    // The run drained the file, so its resume point has nothing left to say -
+    // the same settle the ingest lane performs on a fully drained plan, after
+    // which the dedup index is the authoritative final state.
+    if (checkpointActive) clearSessionCheckpoint(vault, importId);
 
-  // Dedup observability (Unit F): one record per import run that actually
-  // dropped something, keyed by the portable session identity this import
-  // stamps on every signal it writes. A dry run reports its count and
-  // writes nothing.
-  if (opts.dryRun !== true) {
-    emitIngestDedupReport(vault, {
-      surface: "session_import",
-      sources: [{ ref: sessionKey, exactDeduped: signalsDeduped + factsDeduped }],
-      createdAt: now.toISOString(),
+    return Object.freeze({
+      file: absPath,
+      format: adapter.id,
+      write_mode: writeMode,
+      turns_scanned: turnsScanned,
+      signals_created: signalsCreated,
+      signals_withheld: signalsWithheld,
+      signals_deduped: signalsDeduped,
+      tool_replays: toolReplays,
+      skill_invocations: skillInvocations,
+      malformed,
+      boundary_decision: boundaryDecision,
+      suppressed_turns: suppressedTurns,
+      facts_extracted: factsExtracted,
+      facts_withheld: factsWithheld,
+      facts_deduped: factsDeduped,
+      facts_ambient_withheld: factsAmbientWithheld,
+      mined_extracted: minedExtracted,
+      mined_deduped: minedDeduped,
+      mined_withheld: minedWithheld,
+      mined_secret_refused: minedSecretRefused,
+      mined_private_withheld: minedPrivateWithheld,
+      mined_ledger_failed: minedLedgerFailed,
+      mined_cap_overflow: minedCapOverflow,
+      filtered_turns: filteredTurns,
+      recall_turns_imported: recallTurnsImported,
+      recall_summary_nodes: recallSummaryNodes,
+      turns_resumed: turnsResumed,
+      resume_discarded: resumeDiscarded,
+      // Read back AFTER every write this run makes, including the recall
+      // import above: the point is to ask the disk, not the run's own belief.
+      census: censusSessionSignals(vault, createdHashes),
+      errors: Object.freeze(errors),
     });
+  } finally {
+    mining.close();
   }
-
-  // The run drained the file, so its resume point has nothing left to say -
-  // the same settle the ingest lane performs on a fully drained plan, after
-  // which the dedup index is the authoritative final state.
-  if (checkpointActive) clearSessionCheckpoint(vault, importId);
-
-  return Object.freeze({
-    file: absPath,
-    format: adapter.id,
-    write_mode: writeMode,
-    turns_scanned: turnsScanned,
-    signals_created: signalsCreated,
-    signals_withheld: signalsWithheld,
-    signals_deduped: signalsDeduped,
-    tool_replays: toolReplays,
-    skill_invocations: skillInvocations,
-    malformed,
-    boundary_decision: boundaryDecision,
-    suppressed_turns: suppressedTurns,
-    facts_extracted: factsExtracted,
-    facts_withheld: factsWithheld,
-    facts_deduped: factsDeduped,
-    facts_ambient_withheld: factsAmbientWithheld,
-    mined_extracted: minedExtracted,
-    mined_deduped: minedDeduped,
-    mined_withheld: minedWithheld,
-    mined_secret_refused: minedSecretRefused,
-    mined_private_withheld: minedPrivateWithheld,
-    mined_ledger_failed: minedLedgerFailed,
-    mined_cap_overflow: minedCapOverflow,
-    filtered_turns: filteredTurns,
-    recall_turns_imported: recallTurnsImported,
-    recall_summary_nodes: recallSummaryNodes,
-    turns_resumed: turnsResumed,
-    resume_discarded: resumeDiscarded,
-    // Read back AFTER every write this run makes, including the recall
-    // import above: the point is to ask the disk, not the run's own belief.
-    census: censusSessionSignals(vault, createdHashes),
-    errors: Object.freeze(errors),
-  });
 }
 
 /**

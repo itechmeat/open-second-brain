@@ -4,6 +4,18 @@
  * review, below both.
  */
 
+export type WikiLinkFormat = "preserve" | "full" | "short";
+
+export const WIKI_LINK_FORMATS: ReadonlyArray<WikiLinkFormat> = Object.freeze([
+  "preserve",
+  "full",
+  "short",
+]);
+
+export function isWikiLinkFormat(value: string): value is WikiLinkFormat {
+  return (WIKI_LINK_FORMATS as ReadonlyArray<string>).includes(value);
+}
+
 const WIKILINK_RE = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
 
 /** One line of quoted source text: no newlines, no Obsidian-only links. */

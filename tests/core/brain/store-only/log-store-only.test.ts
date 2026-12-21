@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { appendContinuityRecord } from "../../../../src/core/audit/continuity/store.ts";
 import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
 import { collectKnownSessionIds } from "../../../../src/core/brain/link-graph/session-refs.ts";
+import { readLogSnapshot } from "../../../../src/core/brain/notes/record-reads.ts";
 import { STORE_WRITE_FAIL_OPEN_CODE } from "../../../../src/core/brain/doctor/store-check.ts";
 import { appendLogEvent, LOG_CHAIN_FIELDS } from "../../../../src/core/brain/log.ts";
 import { appendBrainNote } from "../../../../src/core/brain/notes/note.ts";
@@ -47,6 +48,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const DATE = "2026-06-01";
 const TS = `${DATE}T10:00:00Z`;
+const NOW_MS = Date.parse("2026-06-02T00:00:00Z");
 
 let env: StoreEnv | undefined;
 
@@ -332,7 +334,15 @@ describe("the orphan-session check on a store-only machine", () => {
       createdAt: "2026-06-01T10:00:00.000Z",
       payload: { session_id: "s-continuity" },
     });
-    const universe = collectKnownSessionIds(env.vault);
+    const snapshot = readLogSnapshot(env.vault);
+    const universe = collectKnownSessionIds(
+      env.vault,
+      {
+        entries: snapshot.records.flatMap((record) => record.entries),
+        unreadableDays: snapshot.unreadableDays,
+      },
+      NOW_MS,
+    );
     expect(universe.complete).toBe(true);
     expect(universe.ids.has("s-log")).toBe(true);
     expect(universe.ids.has("s-continuity")).toBe(true);

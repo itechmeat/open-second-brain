@@ -15,7 +15,7 @@ import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -32,6 +32,9 @@ import { importSession } from "../../../../src/core/brain/sessions/import.ts";
 import { brainConfigPath } from "../../../../src/core/brain/paths.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { FAKE_VENDOR_KEY, fakeCredential } from "../../../helpers/fake-credentials.ts";
+import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
+import { runCli } from "../../../helpers/run-cli.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 
 let tmp: string;
 let vault: string;
@@ -116,6 +119,35 @@ describe("importSession - session entity mining", () => {
       expect(record.sourceRefs[0]!.id.startsWith("mining-basic.jsonl:")).toBe(true);
     }
   });
+
+  // A child process, because the home directory is read once per process.
+  // The home sits outside the `/home/<user>` and `/Users/<user>` forms the
+  // miner abbreviates by pattern, so only the home the import hands over
+  // can turn it into `~`. Windows reads the home from USERPROFILE under a
+  // drive root the patterns cover, so the case is POSIX only.
+  test.skipIf(process.platform === "win32")(
+    "a path under the host home mines home-relative, with the home the import supplies",
+    async () => {
+      const home = join(tmp, "o2b-home");
+      mkdirSync(home);
+      const path = writeUserSession("mining-home.jsonl", [`see ${home}/notes/todo.md today`]);
+
+      // The child writes into the store this process reads the ledger from.
+      const storeRoot = process.env[STORE_ROOT_ENV];
+      if (storeRoot === undefined) throw new Error(`${STORE_ROOT_ENV} is not set by the preload`);
+      const r = await runCli(["brain", "import-session", path, "--vault", vault], {
+        subprocess: true,
+        env: { HOME: home, [STORE_ROOT_ENV]: storeRoot },
+      });
+      expect(r.stderr).toBe("");
+      expect(r.returncode).toBe(0);
+
+      const keys = ledgerMentions().map((rec) => `${rec.payload["family"]}:${rec.payload["key"]}`);
+      expect(keys).toContain("path:~/notes/todo.md");
+      expect(keys.some((key) => key.includes(home))).toBe(false);
+    },
+    CLI_SPAWN_BUDGET_MS,
+  );
 
   test("assistant turns are mined too, and the per-session fold dedupes repeats", async () => {
     const path = writeSession("mining-dedupe.jsonl", [

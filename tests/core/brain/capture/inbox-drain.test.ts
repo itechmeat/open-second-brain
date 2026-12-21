@@ -45,6 +45,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { createIdeaHubStager } from "../../../../src/core/brain/link-graph/hub-candidates.ts";
 import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../../src/core/commitments/obligations.ts";
 import { evaluateIngestAdmission } from "../../../../src/core/upkeep/storage/gate.ts";
+import { linkGraphSettings } from "../../../helpers/policy-capabilities.ts";
 
 const NOW = new Date("2026-07-19T12:00:00Z");
 /** Two ideographs: a word of a script written without word spaces, with no Latin slug. */
@@ -90,7 +91,7 @@ test("dry-run is the default: it classifies every capture and writes nothing", (
   seed();
   const report = drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -118,7 +119,7 @@ test("apply routes each class and archives the processed captures", () => {
   seed();
   const report = drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -144,7 +145,7 @@ test("rerun after apply is a no-op via the processed-marker idempotency", () => 
   seed();
   drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -157,7 +158,7 @@ test("rerun after apply is a no-op via the processed-marker idempotency", () => 
   const obligationsBefore = listObligations(vault, { now: NOW }).length;
   const rerun = drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -181,7 +182,7 @@ test("an idea whose slug already exists merges instead of forking", () => {
   });
   drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -198,7 +199,7 @@ test("an idea whose slug already exists merges instead of forking", () => {
   });
   const report = drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -225,7 +226,7 @@ test("an obligation marker without a title is unroutable and left in place", () 
   });
   const report = drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -258,7 +259,7 @@ test("a route that succeeds but whose archive fails is a distinct state; a re-ru
 
   const first = drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -280,7 +281,7 @@ test("a route that succeeds but whose archive fails is a distinct state; a re-ru
   rmSync(processed, { force: true });
   const rerun = drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -326,7 +327,7 @@ describe("the drain's ingest route under a capacity cap", () => {
     for (const apply of [false, true]) {
       const report = drainInbox(vault, SNAPSHOT_GATE, {
         policy: testRulePolicy,
-        stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+        stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
         obligations: CAPTURE_DRAIN_OBLIGATIONS,
         admitIngest: evaluateIngestAdmission,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -363,7 +364,7 @@ describe("the drain's ingest route under a capacity cap", () => {
     });
     const report = drainInbox(vault, SNAPSHOT_GATE, {
       policy: testRulePolicy,
-      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -392,7 +393,7 @@ describe("the drain's ingest route under a capacity cap", () => {
     });
     const report = drainInbox(vault, SNAPSHOT_GATE, {
       policy: testRulePolicy,
-      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -415,7 +416,7 @@ describe("the drain's ingest route under a capacity cap", () => {
     });
     drainInbox(vault, SNAPSHOT_GATE, {
       policy: testRulePolicy,
-      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -445,7 +446,7 @@ describe("the drain's ingest route under a capacity cap", () => {
     });
     const report = drainInbox(vault, SNAPSHOT_GATE, {
       policy: testRulePolicy,
-      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -469,7 +470,7 @@ test("an obligation marker defaults the cadence when none is given", () => {
   });
   const report = drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -508,7 +509,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
     writeConfig(["note"]);
     const report = drainInbox(vault, SNAPSHOT_GATE, {
       policy: testRulePolicy,
-      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -538,7 +539,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
     writeConfig(["note"]);
     const report = drainInbox(vault, SNAPSHOT_GATE, {
       policy: testRulePolicy,
-      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -567,7 +568,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
     writeConfig(["note", "captured-idea"]);
     const report = drainInbox(vault, SNAPSHOT_GATE, {
       policy: testRulePolicy,
-      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -587,7 +588,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
     seedIdea();
     const report = drainInbox(vault, SNAPSHOT_GATE, {
       policy: testRulePolicy,
-      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -623,7 +624,7 @@ test("two ideas that differ only in their words outside the Latin script land in
   });
   const report = drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -655,7 +656,7 @@ test("an idea whose words are a Windows device name never lands in a note named 
   });
   const report = drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -686,7 +687,7 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
   });
   drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -712,7 +713,7 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
   });
   const report = drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -740,7 +741,7 @@ test("a replayed multiline idea resolves to the old Latin-only note that holds i
   });
   drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -762,7 +763,7 @@ test("a replayed multiline idea resolves to the old Latin-only note that holds i
   });
   const report = drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -787,7 +788,7 @@ test("a multiline idea replayed into its own note is not appended twice", () => 
   });
   drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -804,7 +805,7 @@ test("a multiline idea replayed into its own note is not appended twice", () => 
   });
   drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -829,7 +830,7 @@ test("an obligation marker whose title an older release stored under the Latin-o
   });
   drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -850,7 +851,7 @@ test("an obligation marker whose title an older release stored under the Latin-o
   });
   const report = drainInbox(vault, SNAPSHOT_GATE, {
     policy: testRulePolicy,
-    stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+    stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
     admitIngest: evaluateIngestAdmission,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -874,7 +875,7 @@ describe("required operations", () => {
   ] as const;
   function fullOptions() {
     return {
-      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

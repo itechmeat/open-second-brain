@@ -9,7 +9,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  */
 
 import { test, expect, beforeEach, afterEach, describe } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -25,6 +25,7 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
+import { bridgeAcceptContext } from "../../helpers/policy-capabilities.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 
 const NOW = new Date("2026-06-05T12:00:00Z");
@@ -168,41 +169,42 @@ describe("proposal artifact + dismiss state", () => {
 
 describe("acceptBridge", () => {
   test("writes one related wikilink into the source frontmatter, idempotently", async () => {
+    const accept = await bridgeAcceptContext(vault, defaultConfigPath());
     writeTwinNotes();
     await indexVault(config, { embeddings: true });
-    const first = acceptBridge(vault, defaultConfigPath(), "alpha-deploy.md", "beta-deploy.md");
+    const first = acceptBridge(vault, "alpha-deploy.md", "beta-deploy.md", accept);
     expect(first.changed).toBe(true);
     const [fm, body] = parseFrontmatter(join(vault, "alpha-deploy.md"));
     expect(fm["related"]).toEqual("[[beta-deploy]]");
     expect(body).toContain("Canary deployment runbook");
 
-    const again = acceptBridge(vault, defaultConfigPath(), "alpha-deploy.md", "beta-deploy.md");
+    const again = acceptBridge(vault, "alpha-deploy.md", "beta-deploy.md", accept);
     expect(again.changed).toBe(false);
   });
 
   test("appends to an existing related list without clobbering", async () => {
+    const accept = await bridgeAcceptContext(vault, defaultConfigPath());
     writeFileSync(join(vault, "src.md"), '---\nrelated: "[[existing]]"\n---\n\n# Src\n\nBody.\n');
     writeFileSync(join(vault, "tgt.md"), "# Tgt\n\nBody.\n");
-    const result = acceptBridge(vault, defaultConfigPath(), "src.md", "tgt.md");
+    const result = acceptBridge(vault, "src.md", "tgt.md", accept);
     expect(result.changed).toBe(true);
     const [fm] = parseFrontmatter(join(vault, "src.md"));
     expect(fm["related"]).toEqual(["[[existing]]", "[[tgt]]"]);
   });
 
   test("an ambiguous target basename keeps the full path in the wikilink", async () => {
+    const accept = await bridgeAcceptContext(vault, defaultConfigPath());
     mkdirSync(join(vault, "a-dir"), { recursive: true });
     mkdirSync(join(vault, "b-dir"), { recursive: true });
     writeFileSync(join(vault, "a-dir", "topic.md"), "# Topic A\n\nBody.\n");
     writeFileSync(join(vault, "b-dir", "topic.md"), "# Topic B\n\nBody.\n");
     writeFileSync(join(vault, "src.md"), "# Src\n\nBody.\n");
-    const result = acceptBridge(vault, defaultConfigPath(), "src.md", "a-dir/topic.md");
+    const result = acceptBridge(vault, "src.md", "a-dir/topic.md", accept);
     expect(result.changed).toBe(true);
     const [fm] = parseFrontmatter(join(vault, "src.md"));
     expect(fm["related"]).toEqual("[[a-dir/topic]]");
     // Re-accept of the same pair stays idempotent on the full form.
-    expect(acceptBridge(vault, defaultConfigPath(), "src.md", "a-dir/topic.md").changed).toBe(
-      false,
-    );
+    expect(acceptBridge(vault, "src.md", "a-dir/topic.md", accept).changed).toBe(false);
   });
 
   /** One in-scope target, one twin under `dir`, and the link they earn. */
@@ -216,64 +218,148 @@ describe("acceptBridge", () => {
 
   test.each(["node_modules", join("Brain", ".snapshots"), ".open-second-brain"])(
     "a twin under the default-ignored %s does not make the target ambiguous",
-    (dir) => {
+    async (dir) => {
+      const accept = await bridgeAcceptContext(vault, defaultConfigPath());
       seedTwinUnder(dir);
-      const result = acceptBridge(vault, defaultConfigPath(), "src.md", "a-dir/topic.md");
+      const result = acceptBridge(vault, "src.md", "a-dir/topic.md", accept);
       expect(result.changed).toBe(true);
       const [fm] = parseFrontmatter(join(vault, "src.md"));
       expect(fm["related"]).toEqual("[[topic]]");
     },
   );
 
-  test("a twin under an operator-ignored directory does not make the target ambiguous", () => {
+  test("a twin under an operator-ignored directory does not make the target ambiguous", async () => {
+    const accept = await bridgeAcceptContext(vault, defaultConfigPath());
     seedTwinUnder("Archive");
     mkdirSync(join(vault, "Brain"), { recursive: true });
     writeFileSync(
       join(vault, "Brain", "_brain.yaml"),
       "schema_version: 1\nvault:\n  ignore_paths:\n    - Archive\n",
     );
-    const result = acceptBridge(vault, defaultConfigPath(), "src.md", "a-dir/topic.md");
+    const result = acceptBridge(vault, "src.md", "a-dir/topic.md", accept);
     expect(result.changed).toBe(true);
     const [fm] = parseFrontmatter(join(vault, "src.md"));
     expect(fm["related"]).toEqual("[[topic]]");
   });
 
-  test("an out-of-scope target is counted itself, so an in-scope twin cannot take the bare basename", () => {
+  test("an out-of-scope target is counted itself, so an in-scope twin cannot take the bare basename", async () => {
+    const accept = await bridgeAcceptContext(vault, defaultConfigPath());
     seedTwinUnder("Archive");
     mkdirSync(join(vault, "Brain"), { recursive: true });
     writeFileSync(
       join(vault, "Brain", "_brain.yaml"),
       "schema_version: 1\nvault:\n  ignore_paths:\n    - Archive\n",
     );
-    const result = acceptBridge(vault, defaultConfigPath(), "src.md", "Archive/topic.md");
+    const result = acceptBridge(vault, "src.md", "Archive/topic.md", accept);
     expect(result.changed).toBe(true);
     const [fm] = parseFrontmatter(join(vault, "src.md"));
     expect(fm["related"]).toEqual("[[Archive/topic]]");
     // Re-accept of the same pair stays idempotent on the full form.
-    expect(acceptBridge(vault, defaultConfigPath(), "src.md", "Archive/topic.md").changed).toBe(
-      false,
-    );
+    expect(acceptBridge(vault, "src.md", "Archive/topic.md", accept).changed).toBe(false);
   });
 
-  test("a twin outside the include_paths allowlist does not make the target ambiguous", () => {
+  test("a twin outside the include_paths allowlist does not make the target ambiguous", async () => {
+    const accept = await bridgeAcceptContext(vault, defaultConfigPath());
     seedTwinUnder("b-dir");
     mkdirSync(join(vault, "Brain"), { recursive: true });
     writeFileSync(
       join(vault, "Brain", "_brain.yaml"),
       "schema_version: 1\nvault:\n  include_paths:\n    - a-dir\n",
     );
-    const result = acceptBridge(vault, defaultConfigPath(), "src.md", "a-dir/topic.md");
+    const result = acceptBridge(vault, "src.md", "a-dir/topic.md", accept);
     expect(result.changed).toBe(true);
     const [fm] = parseFrontmatter(join(vault, "src.md"));
     expect(fm["related"]).toEqual("[[topic]]");
   });
 
-  test("refuses paths outside the vault and missing notes", () => {
-    expect(() => acceptBridge(vault, defaultConfigPath(), "../escape.md", "x.md")).toThrow(
-      /outside the vault/,
-    );
-    expect(() => acceptBridge(vault, defaultConfigPath(), "ghost.md", "also-ghost.md")).toThrow(
+  test("refuses paths outside the vault and missing notes", async () => {
+    const accept = await bridgeAcceptContext(vault, defaultConfigPath());
+    expect(() => acceptBridge(vault, "../escape.md", "x.md", accept)).toThrow(/outside the vault/);
+    expect(() => acceptBridge(vault, "ghost.md", "also-ghost.md", accept)).toThrow(
       /does not exist/,
     );
   });
+
+  test.skipIf(process.platform === "win32")(
+    "refuses a target linked out of the vault and writes nothing",
+    async () => {
+      const accept = await bridgeAcceptContext(vault, defaultConfigPath());
+      const outside = mkdtempSync(join(tmpdir(), "o2b-bridge-outside-"));
+      try {
+        writeFileSync(join(outside, "elsewhere.md"), "# Elsewhere\n\nBody.\n");
+        symlinkSync(join(outside, "elsewhere.md"), join(vault, "escape.md"));
+        const sourceText = "# Src\n\nBody.\n";
+        writeFileSync(join(vault, "src.md"), sourceText);
+        expect(() => acceptBridge(vault, "src.md", "escape.md", accept)).toThrow(
+          /outside the vault/,
+        );
+        expect(() => acceptBridge(vault, "escape.md", "src.md", accept)).toThrow(
+          /outside the vault/,
+        );
+        expect(readFileSync(join(vault, "src.md"), "utf8")).toBe(sourceText);
+        expect(readFileSync(join(outside, "elsewhere.md"), "utf8")).toBe("# Elsewhere\n\nBody.\n");
+      } finally {
+        rmSync(outside, { recursive: true, force: true });
+      }
+    },
+  );
+
+  test("a port without one of its operations refuses before anything is read or written", async () => {
+    const accept = await bridgeAcceptContext(vault, defaultConfigPath());
+    const sourceText = "# Src\n\nBody.\n";
+    writeFileSync(join(vault, "src.md"), sourceText);
+    writeFileSync(join(vault, "tgt.md"), "# Tgt\n\nBody.\n");
+    for (const name of [
+      "matchScope",
+      "resolveScopeRules",
+      "linkConstraintAllows",
+      "vaultPageInStatusScope",
+      "ENTITY_STATUS_SCOPE",
+    ] as const) {
+      const partial = { ...accept, [name]: undefined } as unknown as typeof accept;
+      expect(() => acceptBridge(vault, "src.md", "tgt.md", partial)).toThrow(
+        new RegExp(`acceptBridge requires ${name} from its caller`),
+      );
+    }
+    expect(readFileSync(join(vault, "src.md"), "utf8")).toBe(sourceText);
+  });
+
+  test("a link the schema pack forbids is refused through the composed port", async () => {
+    writeFileSync(
+      join(vault, "Brain", "_brain.yaml"),
+      [
+        "schema_version: 1",
+        "schema:",
+        "  page_types: [paper, person]",
+        "  link_types:",
+        "    - related",
+        "  link_constraints:",
+        "    - related=paper->paper",
+      ].join("\n") + "\n",
+    );
+    const sourceText = "---\ntype: paper\n---\n\n# Src\n\nBody.\n";
+    writeFileSync(join(vault, "src.md"), sourceText);
+    writeFileSync(join(vault, "tgt.md"), "---\ntype: person\n---\n\n# Tgt\n\nBody.\n");
+    const { loadSchemaPack } = await import("../../../src/core/claims/index.ts");
+    const accept = await bridgeAcceptContext(vault, defaultConfigPath());
+    expect(() =>
+      acceptBridge(vault, "src.md", "tgt.md", { ...accept, pack: loadSchemaPack(vault) }),
+    ).toThrow(/link constraint violation: related paper->person is not allowed/);
+    expect(readFileSync(join(vault, "src.md"), "utf8")).toBe(sourceText);
+  });
+
+  test.skipIf(process.platform !== "win32")(
+    "refuses a drive-relative source or target with the context refusal",
+    async () => {
+      const accept = await bridgeAcceptContext(vault, defaultConfigPath());
+      writeFileSync(join(vault, "src.md"), "# Src\n\nBody.\n");
+      writeFileSync(join(vault, "tgt.md"), "# Tgt\n\nBody.\n");
+      expect(() => acceptBridge(vault, "C:note.md", "tgt.md", accept)).toThrow(
+        /drive-relative note path/,
+      );
+      expect(() => acceptBridge(vault, "src.md", "C:note.md", accept)).toThrow(
+        /drive-relative note path/,
+      );
+    },
+  );
 });

@@ -18,6 +18,8 @@ import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 
 let vault: string;
 
+const NOW_MS = Date.parse("2026-06-05T12:00:00Z");
+
 const DERIVED_KEYS = new Set([
   "status",
   "applied_count",
@@ -54,10 +56,11 @@ afterEach(() => {
 
 describe("buildConceptCluster - shape", () => {
   test("clean vault returns envelope with empty linkers + frozen", () => {
-    const r = buildConceptCluster(vault, "pref-missing");
+    const r = buildConceptCluster(vault, "pref-missing", { nowMs: NOW_MS });
     expect(r.targetId).toBe("pref-missing");
     expect(r.linkers).toEqual([]);
     expect(r.unlinkedMentions).toEqual([]);
+    expect(r.generatedAt).toBe("2026-06-05T12:00:00Z");
     expect(Object.isFrozen(r)).toBe(true);
     expect(Object.isFrozen(r.linkers)).toBe(true);
     expect(Object.isFrozen(r.unlinkedMentions)).toBe(true);
@@ -71,7 +74,7 @@ describe("buildConceptCluster - shape", () => {
       principle: "p",
       title: "Subject Line",
     });
-    const r = buildConceptCluster(vault, "pref-tgt");
+    const r = buildConceptCluster(vault, "pref-tgt", { nowMs: NOW_MS });
     expect(r.targetTitle).toBe("Subject Line");
   });
 
@@ -82,7 +85,7 @@ describe("buildConceptCluster - shape", () => {
       status: "confirmed",
       principle: "p",
     });
-    const r = buildConceptCluster(vault, "pref-titleless");
+    const r = buildConceptCluster(vault, "pref-titleless", { nowMs: NOW_MS });
     expect(r.targetTitle).toBe("pref-titleless");
   });
 });
@@ -105,7 +108,7 @@ describe("buildConceptCluster - linkers", () => {
       },
       "I reference [[pref-tgt]] in this body.",
     );
-    const r = buildConceptCluster(vault, "pref-tgt");
+    const r = buildConceptCluster(vault, "pref-tgt", { nowMs: NOW_MS });
     expect(r.linkers.length).toBe(1);
     expect(r.linkers[0]?.source).toBe("pref-linker");
     expect(r.linkers[0]?.sourceKind).toBe("preference");
@@ -136,7 +139,7 @@ describe("buildConceptCluster - linkers", () => {
       },
       "Mentions [[pref-tgt]] in body.",
     );
-    const r = buildConceptCluster(vault, "pref-tgt");
+    const r = buildConceptCluster(vault, "pref-tgt", { nowMs: NOW_MS });
     expect(r.linkers.length).toBe(2);
     const sources = r.linkers.map((l: { source: string }) => l.source).toSorted();
     expect(sources).toEqual(["pref-a", "pref-b"]);
@@ -159,7 +162,7 @@ describe("buildConceptCluster - linkers", () => {
       },
       "See [[pref-tgt#Important]] for details.",
     );
-    const r = buildConceptCluster(vault, "pref-tgt");
+    const r = buildConceptCluster(vault, "pref-tgt", { nowMs: NOW_MS });
     expect(r.linkers[0]?.targetAnchor).toBe("Important");
   });
 });
@@ -183,7 +186,7 @@ describe("buildConceptCluster - unlinked mentions toggle", () => {
       },
       "I mention Subject Line in prose.",
     );
-    const r = buildConceptCluster(vault, "pref-tgt");
+    const r = buildConceptCluster(vault, "pref-tgt", { nowMs: NOW_MS });
     expect(r.unlinkedMentions.length).toBe(0);
   });
 
@@ -205,7 +208,7 @@ describe("buildConceptCluster - unlinked mentions toggle", () => {
       },
       "I mention Subject Line in prose.",
     );
-    const r = buildConceptCluster(vault, "pref-tgt", { includeUnlinked: true });
+    const r = buildConceptCluster(vault, "pref-tgt", { nowMs: NOW_MS, includeUnlinked: true });
     expect(r.unlinkedMentions.length).toBe(1);
     expect(r.unlinkedMentions[0]?.source).toBe("pref-linker");
   });
@@ -222,7 +225,7 @@ describe("buildConceptCluster - determinism", () => {
       status: "confirmed",
       principle: "p",
     });
-    const r = buildConceptCluster(vault, "pref-tgt");
+    const r = buildConceptCluster(vault, "pref-tgt", { nowMs: NOW_MS });
     expect(r).toBeDefined();
   });
 });

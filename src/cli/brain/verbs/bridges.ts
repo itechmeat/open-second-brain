@@ -77,7 +77,23 @@ export async function cmdBrainBridges(argv: string[]): Promise<number> {
   try {
     if (action === "accept") {
       const pack = loadSchemaPack(vault);
-      const result = acceptBridge(vault, config, positional[1]!, positional[2]!, { pack });
+      const claims = await import("../../../core/claims/index.ts");
+      const { openPolicy } = await import("../../../core/brain/policy/index.ts");
+      const policy = openPolicy({ vault, configPath: config });
+      let result;
+      try {
+        const scope = await policy.scope();
+        result = acceptBridge(vault, positional[1]!, positional[2]!, {
+          pack,
+          matchScope: scope.matchScope,
+          resolveScopeRules: () => scope.resolveVaultScope().rules,
+          linkConstraintAllows: claims.linkConstraintAllows,
+          vaultPageInStatusScope: claims.vaultPageInStatusScope,
+          ENTITY_STATUS_SCOPE: claims.ENTITY_STATUS_SCOPE,
+        });
+      } finally {
+        policy.close();
+      }
       if (asJson) okJson({ ...result, source: positional[1], target: positional[2] });
       else if (result.changed) ok(`bridge accepted: related now ${result.related.join(", ")}`);
       else ok("bridge already accepted (related target present)");

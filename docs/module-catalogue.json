@@ -670,7 +670,6 @@
       "groups": ["core/config.ts"],
       "hypothesis": true,
       "allow": [
-        "core/brain/link-graph",
         "core/brain/policy",
         "core/brain/portability",
         "core/brain/secrets",

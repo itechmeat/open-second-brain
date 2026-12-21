@@ -50,11 +50,7 @@ import { resolvePointerVault } from "./brain/portability/pointer.ts";
 import { parseBrainYaml } from "./brain/yaml-parse.ts";
 import { BrainConfigError } from "./brain/policy/errors.ts";
 import { BRAIN_CONFIG_FILE, BRAIN_ROOT_REL } from "./brain/path-constants.ts";
-import {
-  isWikiLinkFormat,
-  WIKI_LINK_FORMATS,
-  type WikiLinkFormat,
-} from "./brain/link-graph/format-wikilink.ts";
+import { isWikiLinkFormat, WIKI_LINK_FORMATS, type WikiLinkFormat } from "./text/index.ts";
 import type { LinkOutputFormat } from "./brain/wikilink.ts";
 import { STORE_DUAL_WRITE_CONFIG_KEY, STORE_DUAL_WRITE_ENV } from "./store/constants.ts";
 import type { ConfigDiscovery } from "./types.ts";

@@ -45,7 +45,16 @@ import type { FrontmatterMap } from "../../types.ts";
 import { vaultRelative } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { routeSignalState } from "../../rules/signal-state.ts";
-import { collectKnownSessionIds, scanOrphanedSessionRefs, signalFoldGap } from "./session-refs.ts";
+import {
+  collectKnownSessionIds,
+  ORPHAN_SESSION_CONSEQUENCE,
+  ORPHAN_SESSION_SITE,
+  scanOrphanedSessionRefs,
+  signalFoldGap,
+  type SessionLogSnapshot,
+} from "./session-refs.ts";
+import { readLogSnapshot } from "../notes/record-reads.ts";
+import { isoDateAt } from "../../paths/index.ts";
 import { readStoreEntities } from "../../store/read/store-entities.ts";
 import type { SweptPath, UncertainEntry } from "../../integrity/index.ts";
 
@@ -102,12 +111,23 @@ export interface OrphanRepairReport {
 }
 
 export interface OrphanRepairOptions {
+  /** Observation instant in Unix milliseconds. */
+  readonly nowMs: number;
   /** Apply the writes. Default false (dry-run). */
   readonly apply?: boolean;
   /** Exact confirmation phrase; required when `apply` is true. */
   readonly confirm?: string;
   /** Per-run cap override. Defaults to {@link ORPHAN_REPAIR_WRITE_CAP}. */
   readonly writeCap?: number;
+}
+
+function readLogEntries(vault: string, swept: SweptPath): SessionLogSnapshot {
+  const snapshot = readLogSnapshot(vault, swept);
+  return {
+    entries: snapshot.records.flatMap((record) => record.entries),
+    unreadableDays: snapshot.unreadableDays,
+    readFailures: swept.uncertain,
+  };
 }
 
 /** What the repair's own signal sweep reports an unreadable path under. */
@@ -118,7 +138,7 @@ const REPAIR_SITE = "brain.orphan-repair";
  * deterministically, and - only on a confirmed apply - detaches each one
  * until the cap stops the run.
  */
-export function runOrphanRepair(vault: string, opts: OrphanRepairOptions = {}): OrphanRepairReport {
+export function runOrphanRepair(vault: string, opts: OrphanRepairOptions): OrphanRepairReport {
   const apply = opts.apply === true;
   if (apply && opts.confirm !== ORPHAN_REPAIR_CONFIRM_PHRASE) {
     throw new OrphanRepairConfirmationError();
@@ -126,8 +146,17 @@ export function runOrphanRepair(vault: string, opts: OrphanRepairOptions = {}): 
   // Vault-identity write guard (context-integrity-gates, Unit J).
   // A dry run reports decisions and writes nothing.
   if (apply) assertVaultIdentityForWrite(vault);
+  // The observation instant is checked before the log is read.
+  isoDateAt({ nowMs: opts.nowMs });
 
-  const universe = collectKnownSessionIds(vault);
+  const logUncertain: UncertainEntry[] = [];
+  const logSwept: SweptPath = {
+    site: ORPHAN_SESSION_SITE,
+    consequence: ORPHAN_SESSION_CONSEQUENCE,
+    uncertain: logUncertain,
+  };
+  const logSnapshot = readLogEntries(vault, logSwept);
+  const universe = collectKnownSessionIds(vault, logSnapshot, opts.nowMs);
   if (!universe.complete) {
     throw new OrphanRepairStoreUnreadableError(
       universe.uncertain.map((entry) => entry.message).join("; ") ||

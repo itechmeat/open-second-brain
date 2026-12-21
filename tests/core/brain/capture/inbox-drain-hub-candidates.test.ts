@@ -35,6 +35,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { createIdeaHubStager } from "../../../../src/core/brain/link-graph/hub-candidates.ts";
 import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../../src/core/commitments/obligations.ts";
 import { evaluateIngestAdmission } from "../../../../src/core/upkeep/storage/gate.ts";
+import { linkGraphSettings } from "../../../helpers/policy-capabilities.ts";
 
 let vault: string;
 
@@ -88,7 +89,7 @@ describe("drainInbox hub candidates", () => {
     });
     const report = drainInbox(vault, SNAPSHOT_GATE, {
       policy: testRulePolicy,
-      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -118,7 +119,7 @@ describe("drainInbox hub candidates", () => {
     });
     drainInbox(vault, SNAPSHOT_GATE, {
       policy: testRulePolicy,
-      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -146,7 +147,7 @@ describe("drainInbox hub candidates", () => {
     });
     drainInbox(vault, SNAPSHOT_GATE, {
       policy: testRulePolicy,
-      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -176,7 +177,7 @@ describe("drainInbox hub candidates", () => {
     });
     const report = drainInbox(vault, SNAPSHOT_GATE, {
       policy: testRulePolicy,
-      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -204,7 +205,7 @@ describe("drainInbox hub candidates", () => {
     });
     const report = drainInbox(vault, SNAPSHOT_GATE, {
       policy: testRulePolicy,
-      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -227,7 +228,7 @@ describe("drainInbox hub candidates", () => {
     });
     const report = drainInbox(vault, SNAPSHOT_GATE, {
       policy: testRulePolicy,
-      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -254,7 +255,7 @@ describe("drainInbox hub candidates", () => {
     writeFileSync(capturesProcessedDir(vault), "blocker");
     const first = drainInbox(vault, SNAPSHOT_GATE, {
       policy: testRulePolicy,
-      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -270,7 +271,7 @@ describe("drainInbox hub candidates", () => {
     rmSync(capturesProcessedDir(vault), { force: true });
     const rerun = drainInbox(vault, SNAPSHOT_GATE, {
       policy: testRulePolicy,
-      stageIdeaHub: createIdeaHubStager(defaultConfigPath()),
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

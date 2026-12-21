@@ -145,6 +145,8 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "titleKeySlug",
       "titleSlug",
       "plainText",
+      "WIKI_LINK_FORMATS",
+      "isWikiLinkFormat",
       "CLAUDE_CODE_SESSION_ENV",
       "SESSION_ENV",
       "SESSION_FIELD",
@@ -213,6 +215,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "SimilarPair",
       "SimilarityEntry",
       "ProvenanceLevel",
+      "WikiLinkFormat",
     ],
   },
   "core/integrity": {
