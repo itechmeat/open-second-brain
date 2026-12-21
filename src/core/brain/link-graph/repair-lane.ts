@@ -265,6 +265,11 @@ export function runRepairLane(
   if (apply && opts.confirm !== REPAIR_CONFIRM_PHRASE) {
     throw new RepairConfirmationError();
   }
+  const scaffold = apply && opts.scaffoldMissingTargets === true;
+  // A missing policy operation is a fault of the caller, never the skip a
+  // scaffold refusal falls back to. Checked before the vault guard, which
+  // reads and may settle device-local state.
+  if (scaffold) requireScaffoldPolicy(opts.policy, "runRepairLane");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   // A non-apply run reports decisions and writes nothing.
   if (apply) assertVaultIdentityForWrite(vault);
@@ -279,10 +284,6 @@ export function runRepairLane(
   const linkedBySource = new Map<string, Set<string>>();
   const decisions: RepairDecision[] = [];
   const scaffolded: string[] = [];
-  const scaffold = apply && opts.scaffoldMissingTargets === true;
-  // A missing policy operation is a fault of the caller, never the skip a
-  // scaffold refusal falls back to.
-  if (scaffold) requireScaffoldPolicy(opts.policy, "runRepairLane");
   let written = 0;
 
   for (const candidate of orderCandidates(candidates)) {

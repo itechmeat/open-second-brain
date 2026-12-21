@@ -21,6 +21,7 @@ import {
   REPAIR_CONFIRM_PHRASE,
   runRepairLane,
 } from "../../../../src/core/brain/link-graph/repair-lane.ts";
+import { openPolicy } from "../../../../src/core/brain/policy/index.ts";
 import { folderLifecycle } from "../../../../src/core/brain/notes/folder-lifecycle.ts";
 import {
   NOTE_LIFECYCLE_ACTION,
@@ -370,6 +371,24 @@ for (const envelope of ENVELOPES) {
     }
   });
 }
+
+test("runRepairLane names a missing policy operation before the vault guard answers", async () => {
+  const operator = openPolicy({
+    vault,
+    configPath: defaultConfigPath(),
+    deviceProvider: () => "device-a",
+  });
+  (await operator.freeze()).freezeVault({ agent: "operator" });
+  operator.close();
+  const lane = ENVELOPES.find((envelope) => envelope.name === "runRepairLane")!;
+  const complete = await refusalOf(() => lane.invoke(testRulePolicy, ""));
+  expect((complete as Error).message).toContain("frozen");
+  const partial = await refusalOf(() => lane.invoke(without("mayDescend"), ""));
+  expect(partial).toBeInstanceOf(TypeError);
+  expect((partial as Error).message).toBe(
+    "runRepairLane requires the policy operation mayDescend from the caller",
+  );
+});
 
 describe("the path check keeps a fault of the policy value a fault", () => {
   const faulty = {
