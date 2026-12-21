@@ -39,6 +39,10 @@ import { governWritePath, writeSharedSettingEntries } from "../helpers/policy-ca
 
 const mkTemp = tempDirs();
 
+/** A preference type the vault pack does not declare, and one of its aliases. */
+const PREVIEW_PREFERENCE_TYPE = "decision";
+const PREVIEW_PREFERENCE_ALIAS = "choice";
+
 function configText(extra: ReadonlyArray<string> = []): string {
   return (
     [
@@ -261,15 +265,17 @@ describe("promise 5: schema changes are previewed before they are written", () =
     const configPath = join(vault, "Brain", "_brain.yaml");
     const before = readFileSync(configPath);
     const mutations: SchemaMutation[] = [
-      { op: "add_type", category: "preference_types", token: "decision" },
-      { op: "add_alias", token: "decision", alias: "choice" },
+      { op: "add_type", category: "preference_types", token: PREVIEW_PREFERENCE_TYPE },
+      { op: "add_alias", token: PREVIEW_PREFERENCE_TYPE, alias: PREVIEW_PREFERENCE_ALIAS },
     ];
     const preview = previewSchemaMutations(vault, mutations);
     expect(preview.dry_run).toBe(true);
     expect(preview.would_apply).toBe(2);
-    expect(preview.pack.declarations.preference_types).toContain("decision");
+    expect(preview.pack.declarations.preference_types).toContain(PREVIEW_PREFERENCE_TYPE);
     expect(readFileSync(configPath).equals(before)).toBe(true);
-    expect(loadSchemaPack(vault).declarations.preference_types).not.toContain("decision");
+    expect(loadSchemaPack(vault).declarations.preference_types).not.toContain(
+      PREVIEW_PREFERENCE_TYPE,
+    );
     const applied = await applySchemaAdminMutations(vault, mutations, {
       actor: "tester",
       configPath: defaultConfigPath(),
