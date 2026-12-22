@@ -150,7 +150,6 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/shard-list.ts | compatibility | * | core/store-engine | file-gone | Legacy shard listing over the path reads |
 | src/core/store/shard-quarantine-write.ts | compatibility | * | core/store-engine | file-gone | Legacy quarantine ledger writes |
 | src/core/store/shard-quarantine.ts | compatibility | * | core/store-engine | file-gone | Legacy quarantine ledger reads; caches loaded ledgers |
-| src/core/store/state-digest-check.ts | domain | * | core/brain/doctor | unit-declared:core/brain/doctor | State digest check run by its registered pass |
 | src/core/store/state-digest-compare.ts | portable | * | core/store-engine | file-gone | Generic comparison of published digests |
 | src/core/store/state-digest.ts | portable | * | core/store-engine | file-gone | Generic cuts and digest publication; topics supply their contribution |
 | src/core/store/store-handle.ts | compatibility | * | core/store-engine | file-gone | The legacy descriptor type of an opened store |

@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9095077 bytes
-# Maximum unpacked size: 31153480 bytes
+# Maximum packed size: 9103078 bytes
+# Maximum unpacked size: 31184606 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -591,6 +591,7 @@ src/core/brain/doctor/health/stale-claim.ts
 src/core/brain/doctor/health/thesis.ts
 src/core/brain/doctor/host.ts
 src/core/brain/doctor/inbox-archive-check.ts
+src/core/brain/doctor/index.ts
 src/core/brain/doctor/installation-checks.ts
 src/core/brain/doctor/lane-id-check.ts
 src/core/brain/doctor/lessons-block-check.ts
@@ -600,6 +601,7 @@ src/core/brain/doctor/log-checks.ts
 src/core/brain/doctor/mcp-token-agent-check.ts
 src/core/brain/doctor/merge-chain-check.ts
 src/core/brain/doctor/migration-check.ts
+src/core/brain/doctor/open.ts
 src/core/brain/doctor/orphan-session-check.ts
 src/core/brain/doctor/payload-checks.ts
 src/core/brain/doctor/permissions-check.ts
@@ -625,6 +627,7 @@ src/core/brain/doctor/secrets-sync-check.ts
 src/core/brain/doctor/semantic-health-check.ts
 src/core/brain/doctor/session-identity-check.ts
 src/core/brain/doctor/stale-dependency-check.ts
+src/core/brain/doctor/state-digest.ts
 src/core/brain/doctor/storage-capacity.ts
 src/core/brain/doctor/store-check.ts
 src/core/brain/doctor/store-gap-check.ts
@@ -2071,7 +2074,6 @@ src/core/store/setting-grammar.ts
 src/core/store/shard-list.ts
 src/core/store/shard-quarantine-write.ts
 src/core/store/shard-quarantine.ts
-src/core/store/state-digest-check.ts
 src/core/store/state-digest-compare.ts
 src/core/store/state-digest.ts
 src/core/store/store-handle.ts

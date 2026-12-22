@@ -11,17 +11,17 @@
  * format text or decide exit codes.
  */
 
-import type { WallClock } from "./clock-store.ts";
-import { STORE_PARTITIONS, type StorePartition } from "./constants.ts";
-import type { StoreRecord } from "./envelope.ts";
+import type { WallClock } from "../../store/clock-store.ts";
+import { STORE_PARTITIONS, type StorePartition } from "../../store/constants.ts";
+import type { StoreRecord } from "../../store/envelope.ts";
 import {
   compareDigests,
   type DigestComparison,
   type DigestFinding,
-} from "./state-digest-compare.ts";
-import { readPartitionView, type PartitionView } from "./partition-view.ts";
-import type { StoreHandle } from "./store-open.ts";
-import { partitionDir } from "./store-paths.ts";
+} from "../../store/state-digest-compare.ts";
+import { readPartitionView, type PartitionView } from "../../store/partition-view.ts";
+import type { StoreHandle } from "../../store/store-open.ts";
+import { partitionDir } from "../../store/store-paths.ts";
 
 export interface StateDigestReport {
   /** One comparison per partition this machine holds, in partition order. */

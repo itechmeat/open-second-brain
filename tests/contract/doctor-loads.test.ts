@@ -29,9 +29,9 @@ const HOME = join(REPO, "src", "core", "brain", "doctor");
 const CLOSURE_SIZES: Readonly<Record<string, number>> = {
   aliasVerdicts: 2,
   exits: 2,
-  pass: 66,
+  pass: 67,
   remediation: 1,
-  repair: 67,
+  repair: 68,
   semantic: 7,
 };
 

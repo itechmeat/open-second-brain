@@ -1,6 +1,6 @@
 /**
  * One held partition read record by record into what the store checks
- * need of it (the doctor's store checks, `state-digest-check.ts`), never
+ * need of it (the doctor's store checks, `../brain/doctor/state-digest.ts`), never
  * the records themselves: a migrated store's busiest shard can hold every
  * record a migration imported, and a check that held every partition
  * whole needed several times the store's size in memory.
