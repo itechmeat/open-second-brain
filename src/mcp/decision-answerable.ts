@@ -15,8 +15,7 @@ import {
   DECISION_ANSWERABLE_OFF_WARNING,
   type DecisionAnswerableVerdict,
 } from "../core/decision-model/answerable.ts";
-import type { RecallAdequacyLevel } from "../core/search/recall-adequacy.ts";
-import { resolveSearchConfig } from "../core/search/search-config.ts";
+import type { RecallAdequacyLevel } from "../core/audit/receipts/answer-quote-facts.ts";
 import type { ServerContext } from "./tool-contract.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
@@ -38,6 +37,11 @@ export async function decisionAnswerableFor(
   let mode: ReturnType<typeof answerableModeFor> = "off";
   const configPath = ctx.configPath ?? defaultConfigPath();
   const searchOperations = await searchConfigOperations(configPath);
+  const { resolveSearchConfig } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
   try {
     const config = resolveSearchConfig({
       protectToOwner: restrictToOwner,

@@ -19,14 +19,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { sha256Hex } from "../integrity/index.ts";
-import { search } from "../search/search.ts";
-import { requirePolicyOperations } from "../paths/index.ts";
-import { walkVault, WALK_SCOPE_MEMBERS, type WalkScope } from "../search/walker.ts";
 import type {
   BrainSearchResult,
   ReindexStartInput,
   ResolvedSearchConfig,
-} from "../search/types.ts";
+  WalkScope,
+} from "../search/index.ts";
+import { requirePolicyOperations } from "../paths/index.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import { buildEntityIndex } from "../claims/entities/index-builder.ts";
 import { extractWikilinkRichBodies, parseWikilinkRich } from "./wikilink.ts";
@@ -388,6 +387,11 @@ export async function deepSynthesis(
   topic: string,
   opts: DeepSynthesisOptions,
 ): Promise<DeepSynthesisReport> {
+  const { WALK_SCOPE_MEMBERS, search, walkVault } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .groups("search", "walk");
   requirePolicyOperations(opts?.walkScope, WALK_SCOPE_MEMBERS, "deepSynthesis");
   // A dossier over vault notes: a vault-adapter feature (design D14 item 8).
   const vault = requireVaultAdapter(config.vault, "deep synthesis");

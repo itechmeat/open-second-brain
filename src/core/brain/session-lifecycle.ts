@@ -16,7 +16,7 @@
  */
 
 import { beginsWithDreamSessionLine, insideDreamSession } from "../dream/queue/dream-session.ts";
-import type { SearchConfigOperations } from "../search/types.ts";
+import type { PackStampReads, SearchConfigOperations } from "../search/index.ts";
 import { isDreamSessionTranscript } from "./sessions/dream-transcript.ts";
 import { existsSync } from "node:fs";
 import { recordOriginOf } from "./record-origin.ts";
@@ -39,8 +39,6 @@ import type { NotesMarkersGroup } from "./notes/index.ts";
 import { FACT_ROUTE_HOST, writeSignal } from "../rules/signal.ts";
 import { isoDate, isoSecond } from "./time.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SIGNAL_SOURCE_TYPE } from "./types.ts";
-import { resolveSearchConfig, SEARCH_CONFIG_MEMBERS } from "../search/search-config.ts";
-import { clearSessionFocus, sessionFocusPath } from "../search/session-focus.ts";
 import { discoverConfig, resolveSessionHandoff, VIEW_TARGET_HOST } from "../config.ts";
 import type { HandoffNoteResult } from "../delivery/handoff.ts";
 import { detectAdapterFromHead } from "./sessions/registry.ts";
@@ -61,7 +59,6 @@ import { readGitWorkspaceIdentity } from "../project-history/git/reader.ts";
 import { type DegradationNotice, formatDegradationNotice } from "../integrity/index.ts";
 import { isCompressionEvidenceEvent, type SessionLineage } from "../audit/lineage/types.ts";
 import { refreshAnticipatoryCache } from "../delivery/anticipatory-cache.ts";
-import { PACK_STAMP_READ_MEMBERS, type PackStampReads } from "../search/pack-stamp.ts";
 import type { OwnerProtection } from "./secrets/owner-protection.ts";
 import {
   requirePolicyOperations,
@@ -319,6 +316,17 @@ export async function captureSessionLifecycleEvent(
 ): Promise<CaptureSessionLifecycleResult> {
   // The capture steps below are fail-soft: a missing operation refuses the call instead.
   requirePolicyOperations(opts?.policy, CAPTURE_POLICY_MEMBERS, "captureSessionLifecycleEvent");
+  const {
+    PACK_STAMP_READ_MEMBERS,
+    SEARCH_CONFIG_MEMBERS,
+    resolveSearchConfig,
+    sessionFocusPath,
+    clearSessionFocus,
+  } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "focus", "packStamp");
   requirePolicyOperations(opts.stampReads, PACK_STAMP_READ_MEMBERS, "captureSessionLifecycleEvent");
   requirePolicyOperations(
     opts.searchOperations,
@@ -699,7 +707,7 @@ export async function captureSessionLifecycleEvent(
         now,
       };
       if (opts.deferAnticipatoryRefresh === undefined || !opts.deferAnticipatoryRefresh(request)) {
-        refreshAnticipatoryCache(
+        await refreshAnticipatoryCache(
           vault,
           {
             ...request,

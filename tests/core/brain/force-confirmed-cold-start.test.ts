@@ -49,6 +49,7 @@ import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.t
 import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/brain/types.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -224,7 +225,7 @@ describe("zero outranks absent on both surfaces that rank on the number", () => 
 
   test("the pre-compress pack ranks the zero above the absent value", () => {
     seedPair();
-    const pack = buildPreCompressPack(vault, { topK: 5 }, defaultConfigPath());
+    const pack = buildPreCompressPack(vault, { topK: 5 }, defaultConfigPath(), searchMembers);
     const ids = pack.items.map((item) => item.id);
     expect(ids.indexOf("pref-zero-valued")).toBeLessThan(ids.indexOf("pref-value-absent"));
     expect(ids.indexOf("pref-zero-valued")).toBe(0);

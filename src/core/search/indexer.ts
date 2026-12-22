@@ -25,8 +25,8 @@ import {
   SEMANTIC_CAPABILITY_TIER,
   semanticCapabilityIsBlocked,
   semanticCapabilityLabel,
-  SEMANTIC_VECTOR_CODE,
 } from "./capability-tier.ts";
+import { SEMANTIC_VECTOR_CODE } from "./vocabulary.ts";
 import { sha256Hex } from "../integrity/index.ts";
 import { parseAuthoredAtSeconds } from "./authored-at.ts";
 import { CHUNKER_VERSION, chunkMarkdown } from "./chunker.ts";

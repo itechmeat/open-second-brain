@@ -16,7 +16,7 @@ import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { feedbackDir } from "../../src/core/search/feedback.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { RETRIEVAL_DEGRADATION } from "../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../../src/core/search/vocabulary.ts";
 import { FAKE_PROVIDER_KEY } from "../helpers/fake-credentials.ts";
 import { startFakeHttp, type FakeHttp } from "../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../helpers/sqlite-vec.ts";

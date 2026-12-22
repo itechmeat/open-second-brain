@@ -26,6 +26,7 @@ import type {
   ContextPackItem,
   ContextPackReport,
 } from "../../../src/core/delivery/context-pack.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 import { defaultRetrievalPlanPack } from "../../../src/mcp/brain/retrieval-plan-pack.ts";
 import type { TokenImpactSummary } from "../../../src/core/audit/token-impact.ts";
 import type { McpRouteLatencySummary } from "../../../src/core/brain/mcp-route-metrics.ts";
@@ -266,7 +267,8 @@ test("the real composition is read-only (no config or store writes)", () => {
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     tokenBudget: 1500,
-    pack: defaultRetrievalPlanPack,
+    pack: (packVault, budget, scope, protect, dirs) =>
+      defaultRetrievalPlanPack(packVault, budget, scope, protect, dirs, searchMembers),
   });
   expect(plan.question).toBe("how do i configure staging deploys");
   expect(plan.allocation.tokenBudget).toBe(1500);

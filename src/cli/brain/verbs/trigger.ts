@@ -35,7 +35,6 @@ import {
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { attestationIndexStampReader } from "../../../core/search/attestation-index-stamp.ts";
 
 /**
  * Verb to lifecycle action, stated exhaustively.
@@ -122,6 +121,11 @@ export async function cmdBrainTrigger(argv: string[]): Promise<number> {
   const json = flags["json"] === true;
   const now = new Date();
 
+  const { attestationIndexStampReader } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .stamp();
   try {
     const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
 

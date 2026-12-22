@@ -30,7 +30,7 @@ import { resolveSearchConfig } from "../../../../src/core/search/search-config.t
 import {
   RETRIEVAL_DEGRADATION,
   type RetrievalDegradationCode,
-} from "../../../../src/core/search/retrieval-trail.ts";
+} from "../../../../src/core/search/vocabulary.ts";
 import { writeFrontmatterAtomic } from "../../../../src/core/vault.ts";
 import { FAKE_PROVIDER_KEY } from "../../../helpers/fake-credentials.ts";
 import { startFakeHttp, type FakeHttp } from "../../../helpers/fake-http.ts";

@@ -35,6 +35,7 @@ import type { ServerContext } from "../tool-contract.ts";
 import { coercePositiveInteger, optionalStringArg, requiredStringArg } from "./shared.ts";
 import { cursorOffsetArg } from "./pagination.ts";
 import { unknownOperationError } from "../coerce.ts";
+import type { SearchGroupsOf } from "../../core/search/index.ts";
 
 // ----- brain_context_presets ----------------------------------------------
 
@@ -45,7 +46,18 @@ export async function toolBrainSessionGrep(
   // Coverage-first selection (t_2c2a883c) rides this tool as an explicit
   // operation; omitted (the default) is the historical grep, byte-identical.
   const operation = args["operation"] ?? "match";
-  if (operation === "coverage") return toolBrainSessionGrepCoverage(ctx, args);
+  const { caseInsensitiveIndex, NO_MATCH_OFFSET, charSpanToLineSpan, snippetAround } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .lines();
+  if (operation === "coverage")
+    return toolBrainSessionGrepCoverage(ctx, args, {
+      caseInsensitiveIndex,
+      NO_MATCH_OFFSET,
+      charSpanToLineSpan,
+      snippetAround,
+    });
   if (operation !== "match") {
     // The dispatch contract (surface-error-codes census): every tool whose
     // schema declares a dispatch enum answers an unknown value with the
@@ -76,7 +88,7 @@ export async function toolBrainSessionGrep(
   // onto the range's inclusive upper edge.
   const since = optionalStringArg("brain_session_grep", args, "since");
   const before = optionalStringArg("brain_session_grep", args, "before");
-  const bounds = resolveTimeBounds(since, before);
+  const bounds = await resolveTimeBounds(since, before);
   // Inline-raw disclosure (C2): opt-in flag inlines the raw captures beside
   // each derived record and stamps an extracted discriminator. Omitted, the
   // response stays byte-identical.
@@ -99,16 +111,20 @@ export async function toolBrainSessionGrep(
   // only its items are decorated.
   const offset = cursorOffsetArg("brain_session_grep", args);
   const sessionIdArg = optionalStringArg("brain_session_grep", args, "session_id");
-  const hits = searchSessionRecall(ctx.vault, {
-    query: requiredStringArg("brain_session_grep", args, "query"),
-    ...withheldAtRemoteReach(ctx),
-    ...(sessionIdArg !== undefined ? { sessionId: sessionIdArg } : {}),
-    limit: Number.MAX_SAFE_INTEGER,
-    ...(snippetChars !== undefined ? { snippetChars } : {}),
-    ...(bounds.sinceMs !== null ? { sinceMs: bounds.sinceMs } : {}),
-    ...(bounds.untilMs !== null ? { untilMs: bounds.untilMs } : {}),
-    ...(rawBudgetChars !== undefined ? { rawBudgetChars } : {}),
-  });
+  const hits = searchSessionRecall(
+    ctx.vault,
+    {
+      query: requiredStringArg("brain_session_grep", args, "query"),
+      ...withheldAtRemoteReach(ctx),
+      ...(sessionIdArg !== undefined ? { sessionId: sessionIdArg } : {}),
+      limit: Number.MAX_SAFE_INTEGER,
+      ...(snippetChars !== undefined ? { snippetChars } : {}),
+      ...(bounds.sinceMs !== null ? { sinceMs: bounds.sinceMs } : {}),
+      ...(bounds.untilMs !== null ? { untilMs: bounds.untilMs } : {}),
+      ...(rawBudgetChars !== undefined ? { rawBudgetChars } : {}),
+    },
+    { caseInsensitiveIndex, NO_MATCH_OFFSET, charSpanToLineSpan, snippetAround },
+  );
   const page = pageSlice(hits.hits, offset, limit ?? SESSION_RECALL_DEFAULT_LIMIT);
   if (!includeRaw) {
     return { hits: page.items, total: page.total, next_cursor: page.next_cursor };
@@ -137,6 +153,15 @@ export async function toolBrainSessionGrep(
 export function toolBrainSessionGrepCoverage(
   ctx: ServerContext,
   args: Record<string, unknown>,
+  {
+    caseInsensitiveIndex,
+    NO_MATCH_OFFSET,
+    charSpanToLineSpan,
+    snippetAround,
+  }: Pick<
+    SearchGroupsOf<"lines">,
+    "caseInsensitiveIndex" | "NO_MATCH_OFFSET" | "charSpanToLineSpan" | "snippetAround"
+  >,
 ): Record<string, unknown> {
   if (args["query"] !== undefined) {
     throw new MCPError(
@@ -182,12 +207,16 @@ export function toolBrainSessionGrepCoverage(
   );
   let result;
   try {
-    result = coverageSessionRecall(ctx.vault, {
-      ...withheldAtRemoteReach(ctx),
-      ...(sessionId !== undefined ? { sessionId } : {}),
-      ...(entityKey !== undefined ? { entityKey } : {}),
-      charBudget,
-    });
+    result = coverageSessionRecall(
+      ctx.vault,
+      {
+        ...withheldAtRemoteReach(ctx),
+        ...(sessionId !== undefined ? { sessionId } : {}),
+        ...(entityKey !== undefined ? { entityKey } : {}),
+        charBudget,
+      },
+      { caseInsensitiveIndex, NO_MATCH_OFFSET, charSpanToLineSpan, snippetAround },
+    );
   } catch (err) {
     if (err instanceof SessionCoverageInfeasibleError) {
       throw new MCPError(INVALID_PARAMS, err.message);

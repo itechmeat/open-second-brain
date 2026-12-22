@@ -21,7 +21,7 @@ The change has two parts, one pull request each.
 
 **Part 2, door and declaration.**
 
-- `src/core/search/index.ts` exports `openSearch`, types and 10 dependency-free values that a table or a class check reads when its file is loaded. Every other value is a member of one of 26 groups.
+- `src/core/search/index.ts` exports `openSearch`, types and 12 dependency-free values that a table or a class check reads when its file is loaded. Every other value is a member of one of 45 groups.
 - Commands, tools, hooks and other modules take their groups at their demand points. The importers that cannot do so without a larger contract change or an added load keep recorded edges, each with its reason.
 - `core/search` is declared as a domain module of tier 1, with its contract page, promises, route pins and records.
 

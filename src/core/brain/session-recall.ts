@@ -46,6 +46,7 @@ import {
   sourceRecordIds,
   DEFAULT_LIMIT,
 } from "../upkeep/hygiene/session-recall-search.ts";
+import type { SearchGroupsOf } from "../search/index.ts";
 
 export {
   DEFAULT_LIMIT,
@@ -415,6 +416,15 @@ export interface SessionCoverageResult {
 export function coverageSessionRecall(
   vault: string,
   input: SessionCoverageInput,
+  {
+    caseInsensitiveIndex,
+    NO_MATCH_OFFSET,
+    charSpanToLineSpan,
+    snippetAround,
+  }: Pick<
+    SearchGroupsOf<"lines">,
+    "caseInsensitiveIndex" | "NO_MATCH_OFFSET" | "charSpanToLineSpan" | "snippetAround"
+  >,
 ): SessionCoverageResult {
   if (
     typeof input.charBudget !== "number" ||
@@ -436,7 +446,12 @@ export function coverageSessionRecall(
     seed === undefined
       ? facets.slice(0, budget)
       : seededFacetsFirst(facets, input.entityKey!).slice(0, budget);
-  const matches = rankTopicMatches(records, topics);
+  const matches = rankTopicMatches(records, topics, {
+    caseInsensitiveIndex,
+    NO_MATCH_OFFSET,
+    charSpanToLineSpan,
+    snippetAround,
+  });
   const serialized = matches.map((match) => JSON.stringify(expandedRawTurn(match.record)));
   const budgeted = applyCharBudget(
     matches.map((match, index) => ({ item: match, text: serialized[index]! })),
@@ -908,6 +923,15 @@ interface TopicMatch {
 function rankTopicMatches(
   records: ReadonlyArray<ContinuityRecord>,
   topics: ReadonlyArray<ThreadFacet>,
+  {
+    caseInsensitiveIndex,
+    NO_MATCH_OFFSET,
+    charSpanToLineSpan,
+    snippetAround,
+  }: Pick<
+    SearchGroupsOf<"lines">,
+    "caseInsensitiveIndex" | "NO_MATCH_OFFSET" | "charSpanToLineSpan" | "snippetAround"
+  >,
 ): TopicMatch[] {
   const turnRecords = records.filter((record) => record.kind === "session_turn");
   // Membership facets name their turns by the same session-qualified
@@ -936,7 +960,12 @@ function rankTopicMatches(
     if (facet.origin === "mined" && facet.needle !== null) {
       const needle = facet.needle.toLowerCase();
       for (const record of turnRecords) {
-        const hit = hitFor(record, needle, 1);
+        const hit = hitFor(record, needle, 1, {
+          caseInsensitiveIndex,
+          NO_MATCH_OFFSET,
+          charSpanToLineSpan,
+          snippetAround,
+        });
         if (hit !== null) add(record, hit.score, facet.key);
       }
       continue;

@@ -18,10 +18,8 @@ import { Store } from "../../../src/core/search/store.ts";
 import { assembleRankedResults } from "../../../src/core/search/pipeline/assemble.ts";
 import { collectCandidateSignals } from "../../../src/core/search/pipeline/candidate-signals.ts";
 import { parseBenchPinnedKnobs } from "../../../src/cli/brain/verbs/bench.ts";
-import {
-  RETRIEVAL_DEGRADATION,
-  type RetrievalDegradation,
-} from "../../../src/core/search/retrieval-trail.ts";
+import { type RetrievalDegradation } from "../../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/vocabulary.ts";
 import type { ResolvedRecallConfig, ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import type { KeywordHit } from "../../../src/core/search/store.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";

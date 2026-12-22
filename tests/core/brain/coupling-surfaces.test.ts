@@ -33,6 +33,7 @@ import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { recordReads } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 let vault: string;
 let configHome: string;
@@ -160,6 +161,7 @@ describe("context pack", () => {
         includeHistorical: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const ids = historical.items.map((i) => i.id).toSorted();
     expect(ids).toEqual(["pref-anc", "pref-tip"]);
@@ -177,6 +179,7 @@ describe("context pack", () => {
         includeHistorical: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(historical.items.map((i) => i.id)).not.toContain("pref-anc-dangling");
   });
@@ -194,6 +197,7 @@ describe("context pack", () => {
         maxTokens: 4000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const ids = out.items.map((i) => i.id).toSorted();
     expect(ids).toEqual(["pref-plain", "pref-tip"]);

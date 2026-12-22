@@ -51,6 +51,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 // Whole migrations run here; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -335,6 +336,7 @@ describe("a transport that drops hidden folders", () => {
         oneTime: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const line = first.find((n) => n.code === "store_migration_waiting");
     expect(line?.message).toContain(STORE_VAULT_DIR);
@@ -350,6 +352,7 @@ describe("a transport that drops hidden folders", () => {
         oneTime: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(second.some((n) => n.code === "store_migration_waiting")).toBe(false);
     // The status block and the doctor say it every time.
@@ -358,6 +361,7 @@ describe("a transport that drops hidden folders", () => {
         { vault: b.vault, configPath: null },
         { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
+        searchMembers,
       ),
     );
     expect(status).toContain("hidden folders");

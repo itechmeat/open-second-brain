@@ -12,7 +12,6 @@ import {
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { attestationIndexStampReader } from "../../../core/search/attestation-index-stamp.ts";
 
 /**
  * `o2b brain health` - print the semantic-health report (contradictory
@@ -27,6 +26,11 @@ export async function cmdBrainHealth(argv: string[]): Promise<number> {
   const { vault } = brainVerbContext(flags);
 
   let result;
+  const { attestationIndexStampReader } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .stamp();
   try {
     result = runDoctor(
       vault,

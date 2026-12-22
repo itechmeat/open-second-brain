@@ -166,9 +166,16 @@ async function computeDigest(payload: HookPayloadBase): Promise<HygieneDigest | 
   // Heavy imports, only past every gate: the detector sweep and the
   // search index are the whole cost of this hook.
   const { runHygieneScan } = await import("../src/core/upkeep/hygiene/scan.ts");
-  const { resolveSearchConfig, SEARCH_CONFIG_MEMBERS } =
-    await import("../src/core/search/search-config.ts");
-  const { measureFromIndex } = await import("../src/core/search/link-ratchet.ts");
+  const { resolveSearchConfig, SEARCH_CONFIG_MEMBERS } = await (
+    await import("../src/core/search/index.ts")
+  )
+    .openSearch()
+    .config();
+  const { measureFromIndex } = await (
+    await import("../src/core/search/index.ts")
+  )
+    .openSearch()
+    .ratchet();
   // The ledger is machine state: the vault before the switch, the
   // device-local state once store-only (nothing written into the vault).
   const { machineStateRoot } = await import("../src/core/state/machine-state.ts");

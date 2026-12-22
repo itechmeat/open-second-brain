@@ -16,12 +16,10 @@
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import type { SearchConfigOperations } from "../../search/types.ts";
+import type { SearchConfigOperations, SearchGroupsOf } from "../../search/index.ts";
 import { join } from "node:path";
 
-import { resolveSearchConfig } from "../../search/search-config.ts";
 import { withVerifiedOnceAsync } from "../../store/verified-prefixes.ts";
-import { isWriterLockHeld } from "../../search/store/writer-lock.ts";
 import { FREEZE_NEXT_COMMAND, readFreezeMarker, type FreezeMarker } from "../freeze-marker.ts";
 import { resolveSignal } from "../policy/signals/registry.ts";
 import {
@@ -290,6 +288,11 @@ async function buildOperatorSnapshotBody(
   // A vault switched to the store keeps them there too.
   const configPresent = brainConfigExists(vault, configPath);
   let searchDbPath: string | null = null;
+  const { resolveSearchConfig, isWriterLockHeld } = await (
+    await import("../../search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "maintenance");
   try {
     searchDbPath = resolveSearchConfig({
       vault,
@@ -308,7 +311,7 @@ async function buildOperatorSnapshotBody(
   }
 
   // --- Store ownership (t_cfe2ce5d) ---
-  const store = readStoreGroup(searchDbPath, now, opts.writerLockHeldAt);
+  const store = readStoreGroup(searchDbPath, now, opts.writerLockHeldAt, { isWriterLockHeld });
 
   // --- Automatic upgrade ---
   // Both read files a vault's upgrade writes; with no vault there are none.
@@ -459,6 +462,7 @@ function readStoreGroup(
   dbPath: string | null,
   now: Date,
   probe: ((dbPath: string) => boolean) | undefined,
+  { isWriterLockHeld }: Pick<SearchGroupsOf<"maintenance">, "isWriterLockHeld">,
 ): SnapshotStore {
   if (dbPath === null) {
     return Object.freeze({

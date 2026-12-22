@@ -17,13 +17,14 @@
  */
 
 import { existsSync, readdirSync } from "node:fs";
-import type { SearchConfigOperations } from "../../../search/types.ts";
+import type {
+  EmbeddingProvider,
+  SearchConfigOperations,
+  SearchGroupsOf,
+} from "../../../search/index.ts";
+import { providerProducesVectors } from "../../../egress/provider-vectors.ts";
 import { join } from "node:path";
 
-import { resolveSearchConfig } from "../../../search/search-config.ts";
-import { makeProvider } from "../../../search/embeddings/provider.ts";
-import { providerProducesVectors } from "../../../search/embeddings/contract.ts";
-import type { EmbeddingProvider } from "../../../search/embeddings/contract.ts";
 import { findMergeCandidates } from "../../../rules/merge-candidates.ts";
 import { brainDirs } from "../../../brain/paths.ts";
 import { memoryFromStore, storePagesIn } from "../../../rules/memory-pages.ts";
@@ -144,6 +145,10 @@ function resolveConfiguredProvider(
   platformDirsEnv: PlatformDirsEnv,
   searchOperations: SearchConfigOperations,
   configPath: string,
+  {
+    resolveSearchConfig,
+    makeProvider,
+  }: Pick<SearchGroupsOf<"config" | "embedding">, "resolveSearchConfig" | "makeProvider">,
 ): EmbeddingProvider | null {
   try {
     const config = resolveSearchConfig({
@@ -177,6 +182,11 @@ export async function detectSemanticDedup(
   opts: SemanticDedupOptions,
   configPath: string,
 ): Promise<SemanticDedupResult> {
+  const { resolveSearchConfig, makeProvider } = await (
+    await import("../../../search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "embedding");
   const provider =
     opts.provider === undefined
       ? resolveConfiguredProvider(
@@ -185,6 +195,7 @@ export async function detectSemanticDedup(
           opts.platformDirsEnv,
           opts.searchOperations,
           configPath,
+          { resolveSearchConfig, makeProvider },
         )
       : opts.provider;
   const lexical = (): SemanticDedupResult =>

@@ -58,17 +58,16 @@ import {
   type HygieneScanReport,
 } from "../../core/upkeep/hygiene/types.ts";
 import { executeRecompile, planRecompile } from "../../core/brain/recompile.ts";
-import { resolveSearchConfig } from "../../core/search/search-config.ts";
+import type {
+  LinkRatchetMeasurement,
+  LinkRatchetUnmeasurableReason,
+} from "../../core/search/index.ts";
 import {
   ARCHIVE_VERIFICATION,
   isArchiveHash,
   readSourceArchiveEntry,
   sourceArchiveCitingPages,
 } from "../../core/sources/provenance/source-archive.ts";
-import type {
-  LinkRatchetMeasurement,
-  LinkRatchetUnmeasurableReason,
-} from "../../core/search/link-ratchet.ts";
 import { coerceBool, coerceStr } from "../coerce.ts";
 import { redactErrorForCaller } from "../error-redaction.ts";
 import { MCPError } from "../protocol.ts";
@@ -202,8 +201,11 @@ async function linkIntegrityView(ctx: ServerContext): Promise<Record<string, unk
   // included, so its counts would move when a page the caller may not
   // read appears or goes. Below local reach the number is not taken at
   // all, which is the same answer whether such a page exists or not.
-  const { DANGLING_LINK_DEFINITION, measureFromIndex } =
-    await import("../../core/search/link-ratchet.ts");
+  const { DANGLING_LINK_DEFINITION, measureFromIndex } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .ratchet();
   if (contextReach(ctx) !== TRANSPORT_REACH.local) {
     return {
       definition: DANGLING_LINK_DEFINITION,
@@ -213,6 +215,11 @@ async function linkIntegrityView(ctx: ServerContext): Promise<Record<string, unk
     };
   }
   let measurement: LinkRatchetMeasurement;
+  const { resolveSearchConfig } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
   try {
     measurement = await measureFromIndex(
       resolveSearchConfig({

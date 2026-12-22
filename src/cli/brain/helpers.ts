@@ -81,8 +81,7 @@ import {
   resolveOptionalVault,
   vaultRequiredMessage,
 } from "../helpers.ts";
-import type { RecordReads } from "../../core/search/query.ts";
-import type { PackStampReads } from "../../core/search/pack-stamp.ts";
+import type { PackStampReads, RecordReads } from "../../core/search/index.ts";
 
 // ── Vault resolution ────────────────────────────────────────────────────────
 

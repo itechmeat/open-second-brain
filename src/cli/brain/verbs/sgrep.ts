@@ -7,9 +7,7 @@
  */
 
 import { defaultConfigPath } from "../../../core/config.ts";
-import { resolveSearchConfig } from "../../../core/search/search-config.ts";
-import { search } from "../../../core/search/search.ts";
-import { SearchError } from "../../../core/search/search-error.ts";
+import { SearchError } from "../../../core/search/index.ts";
 import { fail, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 import { reindexStartInput, searchConfigOperations } from "../../helpers.ts";
@@ -41,6 +39,11 @@ export async function cmdBrainSgrep(argv: string[]): Promise<number> {
     return fail("--limit must be an integer in 1..100");
   }
 
+  const { resolveSearchConfig, search } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "search");
   try {
     const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
     const searchConfig = resolveSearchConfig({

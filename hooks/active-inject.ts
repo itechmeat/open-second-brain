@@ -226,6 +226,11 @@ async function main(): Promise<void> {
     ceilingMs: resolveHookCeilingMs(),
     onExpire: () => auditHook(auditVault, "hook_ceiling_exceeded", { hook: "active-inject" }),
   });
+  const { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails } = await (
+    await import("../src/core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "progress");
   try {
     let payload;
     try {
@@ -530,13 +535,19 @@ async function main(): Promise<void> {
       vault,
       key: "active",
       assemble: () => {
-        const context = assembleActiveContext(vault, memoryBudget, meter, {
-          listDeadEnds,
-          searchOperations,
-          startsSession: hookEventName === "SessionStart",
-          ...(memoryRoom !== undefined ? { roomChars: memoryRoom, measure } : {}),
-          ...(target.missing !== undefined ? { missing: target.missing } : {}),
-        });
+        const context = assembleActiveContext(
+          vault,
+          memoryBudget,
+          meter,
+          {
+            listDeadEnds,
+            searchOperations,
+            startsSession: hookEventName === "SessionStart",
+            ...(memoryRoom !== undefined ? { roomChars: memoryRoom, measure } : {}),
+            ...(target.missing !== undefined ? { missing: target.missing } : {}),
+          },
+          { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails },
+        );
         const cuts = meter.cuts.filter((cut) => cut.source !== "pinned-context");
         return context.length === 0 && cuts.length === 0
           ? ""

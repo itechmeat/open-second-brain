@@ -40,6 +40,7 @@ import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/bra
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 /**
  * Parses as YAML and fails validation. The exact shape the reviewer
@@ -112,8 +113,9 @@ describe("buildPreCompressPack: an unreadable config degrades, it does not refus
       vault,
       { topK: 5, agentScope: "agent-a" },
       defaultConfigPath(),
+      searchMembers,
     );
-    const unscoped = buildPreCompressPack(vault, { topK: 5 }, defaultConfigPath());
+    const unscoped = buildPreCompressPack(vault, { topK: 5 }, defaultConfigPath(), searchMembers);
     expect(scoped.text).toContain("Keep the highest-confidence rule.");
     expect(unscoped.text).toContain("shared head");
     expect(scoped.warnings).toBeUndefined();
@@ -127,13 +129,14 @@ describe("buildPreCompressPack: an unreadable config degrades, it does not refus
       vault,
       { agentScope: "agent-a", topK: 5 },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(pack.text).toContain("Keep the highest-confidence rule.");
   });
 
   test("an unscoped call keeps returning a pack", () => {
     breakConfig();
-    const pack = buildPreCompressPack(vault, { topK: 5 }, defaultConfigPath());
+    const pack = buildPreCompressPack(vault, { topK: 5 }, defaultConfigPath(), searchMembers);
     expect(pack.text).toContain("shared head");
   });
 
@@ -148,6 +151,7 @@ describe("buildPreCompressPack: an unreadable config degrades, it does not refus
       vault,
       { agentScope: "agent-a", topK: 5 },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(pack.activeHeadIncluded).toBe(false);
     expect(pack.text).not.toContain("shared head");
@@ -159,6 +163,7 @@ describe("buildPreCompressPack: an unreadable config degrades, it does not refus
       vault,
       { agentScope: "agent-a", topK: 5 },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(pack.warnings).toEqual([brainConfigUnreadableReport(vault, defaultConfigPath())!]);
   });
@@ -169,6 +174,7 @@ describe("buildPreCompressPack: an unreadable config degrades, it does not refus
       vault,
       { agentScope: "agent-a", topK: 5 },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(pack.warnings).toBeUndefined();
     expect(pack.activeHeadIncluded).toBe(true);
@@ -186,6 +192,7 @@ describe("packContext: the raise is the contract, and every caller must name it"
           maxTokens: 500,
         },
         defaultConfigPath(),
+        searchMembers,
       ),
     ).not.toThrow();
   });
@@ -202,6 +209,7 @@ describe("packContext: the raise is the contract, and every caller must name it"
           maxTokens: 500,
         },
         defaultConfigPath(),
+        searchMembers,
       );
     } catch (err) {
       caught = err;
@@ -216,9 +224,9 @@ describe("packContext: the raise is the contract, and every caller must name it"
    * contract is now the raise; this pins that the two agree, so the
    * docblock cannot drift back into a promise the code does not keep.
    */
-  test("readAnticipatoryContext propagates the raise rather than swallowing it", () => {
+  test("readAnticipatoryContext propagates the raise rather than swallowing it", async () => {
     breakConfig();
-    expect(() =>
+    await expect(
       readAnticipatoryContext(
         vault,
         {
@@ -231,6 +239,6 @@ describe("packContext: the raise is the contract, and every caller must name it"
         },
         defaultConfigPath(),
       ),
-    ).toThrow(BrainConfigError);
+    ).rejects.toThrow(BrainConfigError);
   });
 });

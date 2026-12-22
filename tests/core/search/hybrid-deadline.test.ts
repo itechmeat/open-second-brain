@@ -16,15 +16,13 @@ import { join } from "node:path";
 
 import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { search } from "../../../src/core/search/search.ts";
+import { resolveSearchRequest } from "../../../src/core/search/pipeline/request.ts";
 import {
   DEFAULT_HYBRID_DEADLINE_MS,
-  resolveSearchRequest,
-} from "../../../src/core/search/pipeline/request.ts";
-import {
   RETRIEVAL_DEGRADATION,
-  describeRetrievalDegradation,
   isRetrievalDegradationCode,
-} from "../../../src/core/search/retrieval-trail.ts";
+} from "../../../src/core/search/vocabulary.ts";
+import { describeRetrievalDegradation } from "../../../src/core/search/retrieval-trail.ts";
 import { DEFAULT_RERANK_TIMEOUT_MS } from "../../../src/core/search/rerank/cross-encoder.ts";
 import { SearchError } from "../../../src/core/search/types.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";

@@ -10,7 +10,6 @@ import { brainVerbContext, fail, parse, openRulePolicy, doctorReadOperations } f
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { attestationIndexStampReader } from "../../../core/search/attestation-index-stamp.ts";
 
 /**
  * `o2b brain status` - unified operator status snapshot (O3). Composes
@@ -28,6 +27,11 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags, { vault: "optional" });
 
   let snapshot;
+  const { attestationIndexStampReader } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .stamp();
   try {
     const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
     const searchOperations = await searchConfigOperations(config);

@@ -101,7 +101,8 @@ import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
 import { MAINTENANCE_LANE_REACH, TRANSPORT_REACH } from "../../graph/transport-reach.ts";
 import type { TransportReach } from "../../graph/transport-reach.ts";
-import { isPathReadableAtReach, type FrontmatterCache } from "../../search/result-filters.ts";
+import { isPathReadableAtReach } from "../../sources/provenance/reach-read.ts";
+import type { FrontmatterCache } from "../../sources/provenance/reach-read.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import { buildEntityIndex } from "../../claims/entities/index-builder.ts";
 import {

@@ -17,12 +17,7 @@ import {
   resolveSearchFocusContextPack,
   resolveTailTrimContextPack,
 } from "../../core/config.ts";
-import { resolveSearchConfig } from "../../core/search/search-config.ts";
-import {
-  loadBeliefSemanticRelevance,
-  spentQueryDisclosure,
-} from "../../core/search/belief-semantic-load.ts";
-import { readActiveSessionFocus } from "../../core/search/session-focus.ts";
+import type { SearchFocusGroup } from "../../core/search/index.ts";
 import {
   CONTEXT_PACK_QUERY_MODES,
   ContextPackPackingLaneEmptyError,
@@ -34,8 +29,6 @@ import {
   PACKING_POLICIES,
   type PackingPolicy,
 } from "../../core/audit/receipts/char-budget.ts";
-import { assessRecallAdequacy } from "../../core/search/recall-adequacy.ts";
-import { recordRecallAdequacyDemand } from "../../core/search/query-demand.ts";
 import { emitGatedTelemetry } from "../../core/audit/continuity/emit.ts";
 import {
   presetForResolvedWindow,
@@ -213,6 +206,19 @@ export async function toolBrainContextPack(
   );
   const receipt = receiptOptionsFromArgs("brain_context_pack", args, "context_pack", "mcp");
   const telemetry = telemetryOptionsFromArgs("brain_context_pack", args, "mcp");
+  const {
+    assessRecallAdequacy,
+    recordRecallAdequacyDemand,
+    resolveSearchConfig,
+    readActiveSessionFocus,
+    loadBeliefSemanticRelevance,
+    discloseSpentQuery,
+    spentQueryDisclosure,
+  } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "focus", "telemetry", "stamp");
   // The pairing coercions themselves ran above the budget derivation, so
   // an incomplete pair is refused by name; only the ASSESSMENT waits for
   // this point, beside the receipt and telemetry options it rides with.
@@ -254,7 +260,7 @@ export async function toolBrainContextPack(
   // search_focus_context_pack config key (default off) so the default
   // pack stays byte-identical. Fail-soft - a broken search config
   // never breaks the pack.
-  let sessionFocus: ReturnType<typeof readActiveSessionFocus> = null;
+  let sessionFocus: ReturnType<SearchFocusGroup["readActiveSessionFocus"]> = null;
   if (resolveSearchFocusContextPack(ctx.configPath ?? undefined)) {
     // Argument validation stays OUTSIDE the fail-soft block: an invalid
     // focus_session is a caller error (INVALID_PARAMS), not a config
@@ -334,6 +340,17 @@ export async function toolBrainContextPack(
         })
       : null;
   let report: Awaited<ReturnType<typeof packContext>>;
+  const {
+    sessionFocusIsActive,
+    scoreSessionFocusTarget,
+    buildPackStamp,
+    emitRecallTelemetry,
+    recallTelemetryEnvelope,
+  } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("recallTelemetry", "focus", "packStamp");
   try {
     report = await withSearchErrorsOnWire(
       async () =>
@@ -379,8 +396,15 @@ export async function toolBrainContextPack(
             ...(semantic !== null ? { semanticRelevance: semantic.relevanceByPath } : {}),
           },
           ctx.configPath ?? defaultConfigPath(),
+          {
+            sessionFocusIsActive,
+            scoreSessionFocusTarget,
+            buildPackStamp,
+            emitRecallTelemetry,
+            recallTelemetryEnvelope,
+          },
         ),
-      discloseSpentPackQuery(semantic),
+      discloseSpentPackQuery(semantic, { discloseSpentQuery }),
     );
   } catch (e) {
     // A policy against a one-lane vault is a caller error the core

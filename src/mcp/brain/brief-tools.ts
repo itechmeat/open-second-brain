@@ -29,7 +29,6 @@ import {
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
-import { attestationIndexStampReader } from "../../core/search/attestation-index-stamp.ts";
 
 /** What a reader outside the operator's queue is told about it: nothing. */
 const BRIEF_VIEW_HANDLERS: Readonly<
@@ -53,6 +52,11 @@ const BRIEF_VIEW_HANDLERS: Readonly<
       ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),
     };
     const searchOperations = await searchConfigOperations(defaultConfigPath());
+    const { attestationIndexStampReader } = await (
+      await import("../../core/search/index.ts")
+    )
+      .openSearch()
+      .stamp();
     return toolBrainOperatorSummary(
       (target, options) =>
         runDoctor(

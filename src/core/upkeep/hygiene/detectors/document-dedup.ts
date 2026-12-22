@@ -56,13 +56,14 @@
  */
 
 import { join } from "node:path";
-import type { SearchConfigOperations } from "../../../search/types.ts";
+import type {
+  EmbeddingProvider,
+  SearchConfigOperations,
+  SearchGroupsOf,
+} from "../../../search/index.ts";
+import { providerProducesVectors } from "../../../egress/provider-vectors.ts";
 
 import { listLaneFiles, parseLanePage } from "../../../store/lane-pages.ts";
-import { resolveSearchConfig } from "../../../search/search-config.ts";
-import { makeProvider } from "../../../search/embeddings/provider.ts";
-import { providerProducesVectors } from "../../../search/embeddings/contract.ts";
-import type { EmbeddingProvider } from "../../../search/embeddings/contract.ts";
 import { compositeScopeKey, scopeFromFrontmatter } from "../../../scope-key.ts";
 import { BRAIN_SOURCES_REL } from "../../../brain/paths.ts";
 import { BRAIN_SOURCE_KIND } from "../../../sources/ingest/ingest.ts";
@@ -499,6 +500,10 @@ function resolveConfiguredProvider(
   platformDirsEnv: PlatformDirsEnv,
   searchOperations: SearchConfigOperations,
   configPath: string,
+  {
+    resolveSearchConfig,
+    makeProvider,
+  }: Pick<SearchGroupsOf<"config" | "embedding">, "resolveSearchConfig" | "makeProvider">,
 ): EmbeddingProvider | null {
   try {
     const config = resolveSearchConfig({
@@ -551,6 +556,11 @@ export async function detectSemanticDocumentDedup(
   opts: SemanticDocumentDedupOptions,
   configPath: string,
 ): Promise<SemanticDocumentDedupResult> {
+  const { resolveSearchConfig, makeProvider } = await (
+    await import("../../../search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "embedding");
   const provider =
     opts.provider === undefined
       ? resolveConfiguredProvider(
@@ -559,6 +569,7 @@ export async function detectSemanticDocumentDedup(
           opts.platformDirsEnv,
           opts.searchOperations,
           configPath,
+          { resolveSearchConfig, makeProvider },
         )
       : opts.provider;
   const lexical = (): SemanticDocumentDedupResult =>

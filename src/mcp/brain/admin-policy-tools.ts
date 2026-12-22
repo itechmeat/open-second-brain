@@ -15,8 +15,6 @@ import { relative } from "node:path";
 import { toPosix } from "../../core/path-safety.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { resolveAgentName } from "../../core/config.ts";
-import { resolveSearchConfig } from "../../core/search/search-config.ts";
-import { Store } from "../../core/search/store.ts";
 import { StandingRulesWriteRefusedError } from "../../core/rules/standing-rules.ts";
 import { GovernedPathWriteRefusedError } from "../../core/brain/policy/write-binding/index.ts";
 import { assertVaultIdentityForWrite } from "../../core/brain/vault-identity.ts";
@@ -207,6 +205,11 @@ export async function toolBrainTiers(
   if (op !== "check" && op !== "restore" && op !== "accept") {
     throw unknownOperationError("brain_tiers: operation must be check|restore|accept");
   }
+  const { resolveSearchConfig, Store } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "store");
   const searchConfig = resolveSearchConfig({
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),

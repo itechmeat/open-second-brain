@@ -4,7 +4,6 @@
  * without reading them.
  */
 
-import { planRead } from "../../../core/search/graph-prepass.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 import {
   CliError,
@@ -43,6 +42,11 @@ export async function cmdSearchPlan(argv: ReadonlyArray<string>): Promise<number
   if (!isIntegerWithin(shortlistLimit, { min: 1 })) {
     throw new CliError(`--limit must be a positive integer, got '${flags["limit"]}'`);
   }
+  const { planRead } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .readPlan();
   const plan = await planRead(cfg, query, {
     indexOnly: flagBoolean(flags, "index-only"),
     maxHops,

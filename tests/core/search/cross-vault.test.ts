@@ -13,10 +13,8 @@ import { join } from "node:path";
 import { createProfile } from "../../../src/core/brain/portability/profiles.ts";
 import { addRecallSource } from "../../../src/core/brain/portability/recall-sources.ts";
 import { listSearchOrigins } from "../../../src/core/brain/portability/origins.ts";
-import {
-  RETRIEVAL_DEGRADATION,
-  RETRIEVAL_DETAIL_IDENTIFIER,
-} from "../../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DETAIL_IDENTIFIER } from "../../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/vocabulary.ts";
 import { searchAcrossVaults } from "../../../src/core/search/cross-vault.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";

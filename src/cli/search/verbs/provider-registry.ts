@@ -7,23 +7,7 @@
  * verb supplies its registry's operations and its nouns.
  */
 
-import {
-  addProviderProfile,
-  getProviderProfile,
-  loadProviderRegistry,
-  removeProviderProfile,
-} from "../../../core/search/embeddings/registry.ts";
-import {
-  addRerankProviderProfile,
-  getRerankProviderProfile,
-  loadRerankRegistry,
-  removeRerankProviderProfile,
-} from "../../../core/search/rerank/registry.ts";
-import {
-  EMBEDDING_MODEL_PRESETS,
-  RECOMMENDED_EMBEDDING_MODEL,
-  type EmbeddingModelPreset,
-} from "../../../core/search/embeddings/presets.ts";
+import type { EmbeddingModelPreset } from "../../../core/search/index.ts";
 import {
   CliError,
   flagBoolean,
@@ -208,6 +192,14 @@ async function runProviderRegistryCommand<T extends CliRegistryProfile>(
 }
 
 export async function cmdSearchProvider(argv: ReadonlyArray<string>): Promise<number> {
+  const {
+    loadProviderRegistry,
+    getProviderProfile,
+    addProviderProfile,
+    removeProviderProfile,
+    EMBEDDING_MODEL_PRESETS,
+    RECOMMENDED_EMBEDDING_MODEL,
+  } = await (await import("../../../core/search/index.ts")).openSearch().registries();
   return runProviderRegistryCommand(argv, {
     verb: "provider",
     kind: "provider",
@@ -222,6 +214,12 @@ export async function cmdSearchProvider(argv: ReadonlyArray<string>): Promise<nu
 }
 
 export async function cmdSearchRerankProvider(argv: ReadonlyArray<string>): Promise<number> {
+  const {
+    loadRerankRegistry,
+    getRerankProviderProfile,
+    addRerankProviderProfile,
+    removeRerankProviderProfile,
+  } = await (await import("../../../core/search/index.ts")).openSearch().registries();
   return runProviderRegistryCommand(argv, {
     verb: "rerank-provider",
     kind: "rerank provider",

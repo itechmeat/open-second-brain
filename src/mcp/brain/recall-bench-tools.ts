@@ -8,10 +8,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * the public RECALL_TOOLS surface.
  */
 
-import { resolveSearchConfig } from "../../core/search/search-config.ts";
 import { appendMetric } from "../../core/audit/metrics.ts";
-import { parseRecallBenchmarkDataset, runRecallBenchmark } from "../../core/search/benchmark.ts";
-import { loadTunedParameters, resetTuning } from "../../core/search/tuning-store.ts";
 import {
   listGateTelemetry,
   summarizeGateTelemetryRecords,
@@ -121,6 +118,11 @@ export async function toolBrainBenchmark(
     throw new MCPError(INVALID_PARAMS, "brain_benchmark run: k must be a positive integer");
   }
   let dataset;
+  const { parseRecallBenchmarkDataset, resolveSearchConfig, runRecallBenchmark } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "bench");
   try {
     dataset = parseRecallBenchmarkDataset(args["dataset"]);
   } catch (exc) {
@@ -182,6 +184,8 @@ export async function toolBrainTune(
   if (op !== "run" && op !== "status" && op !== "reset") {
     throw unknownOperationError("brain_tune: operation must be run|status|reset");
   }
+  const { resolveSearchConfig, loadTunedParameters, resetTuning, parseRecallBenchmarkDataset } =
+    await (await import("../../core/search/index.ts")).openSearch().groups("config", "bench");
   const searchConfig = resolveSearchConfig({
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
@@ -211,7 +215,7 @@ export async function toolBrainTune(
     throw new MCPError(INVALID_PARAMS, `brain_tune run: ${(exc as Error).message}`);
   }
   const now = new Date();
-  const { tuneRecall } = await import("../../core/search/tuning.ts");
+  const { tuneRecall } = await (await import("../../core/search/index.ts")).openSearch().bench();
   const report = await tuneRecall(searchConfig, dataset, {
     ...(k !== undefined ? { k: k as number } : {}),
     now,

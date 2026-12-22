@@ -19,11 +19,7 @@ import { dirname, join } from "node:path";
 import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
 import { loadNormalizedContinuityRecords } from "../../audit/continuity/read-model.ts";
 import type { ContinuityRecord } from "../../audit/continuity/types.ts";
-import {
-  RECALL_INJECT_MAX_NOTES,
-  type RecallInjectDecision,
-  type RecallResultSet,
-} from "../recall-types.ts";
+import type { RecallInjectDecision, RecallResultSet } from "../recall-types.ts";
 import { resolveSearchConfig } from "../search-config.ts";
 import { search } from "../search.ts";
 import type { ReindexStartInput, SearchLaneTiming, SearchConfigOperations } from "../types.ts";
@@ -56,7 +52,8 @@ import {
 } from "./failure-modes.ts";
 import { fixtureHash, materializeBenchVault } from "./fixture.ts";
 import { runJudge } from "./judge.ts";
-import { LONGMEMEVAL_SUITE_NAME, scoreLongMemEvalRecall } from "./longmemeval.ts";
+import { LONGMEMEVAL_SUITE_NAME, RECALL_INJECT_MAX_NOTES } from "../vocabulary.ts";
+import { scoreLongMemEvalRecall } from "./longmemeval.ts";
 import {
   BENCH_REPORT_SCHEMA,
   DEFAULT_BENCH_KNOB_PIN,

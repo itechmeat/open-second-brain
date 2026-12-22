@@ -182,7 +182,7 @@ describe("runMemoryBench", () => {
   test("full pipeline produces a diffable report with separate metric families", async () => {
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -241,7 +241,7 @@ describe("runMemoryBench", () => {
     });
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -257,7 +257,7 @@ describe("runMemoryBench", () => {
   test("resume by run id skips completed phases and reuses stored results", async () => {
     const first = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -269,7 +269,7 @@ describe("runMemoryBench", () => {
     rmSync(join(runsDir, first.run_id, "vault"), { recursive: true, force: true });
     const resumed = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -285,7 +285,7 @@ describe("runMemoryBench", () => {
   test("resume with a changed fixture is refused as a named fixture mismatch", async () => {
     const first = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -303,7 +303,7 @@ describe("runMemoryBench", () => {
     await expect(
       runMemoryBench({
         searchOperations,
-        host: benchHost(),
+        host: await benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -342,7 +342,7 @@ describe("runMemoryBench", () => {
     );
     const first = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -352,7 +352,7 @@ describe("runMemoryBench", () => {
     await expect(
       runMemoryBench({
         searchOperations,
-        host: benchHost(),
+        host: await benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -387,7 +387,7 @@ describe("runMemoryBench", () => {
   test("two runs with different knob pins get different run ids", async () => {
     const first = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -397,7 +397,7 @@ describe("runMemoryBench", () => {
     });
     const second = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -411,7 +411,7 @@ describe("runMemoryBench", () => {
   test("resume with a changed knob pin fails fast on the identity guard", async () => {
     const first = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -421,7 +421,7 @@ describe("runMemoryBench", () => {
     await expect(
       runMemoryBench({
         searchOperations,
-        host: benchHost(),
+        host: await benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -437,7 +437,7 @@ describe("runMemoryBench", () => {
     const pin: BenchPinnedKnobs = { semantic: { enabled: false }, keywordWeight: 0.6 };
     const first = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -447,7 +447,7 @@ describe("runMemoryBench", () => {
     });
     const resumed = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -470,7 +470,7 @@ describe("runMemoryBench", () => {
       await expect(
         runMemoryBench({
           searchOperations,
-          host: benchHost(),
+          host: await benchHost(),
           backgroundBuild: hostReindexStartInput(),
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -487,7 +487,7 @@ describe("runMemoryBench", () => {
     await expect(
       runMemoryBench({
         searchOperations,
-        host: benchHost(),
+        host: await benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -512,7 +512,7 @@ describe("runMemoryBench", () => {
       await expect(
         runMemoryBench({
           searchOperations,
-          host: benchHost(),
+          host: await benchHost(),
           backgroundBuild: hostReindexStartInput(),
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -531,7 +531,7 @@ describe("runMemoryBench", () => {
     // must split the run ids.
     const first = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -541,7 +541,7 @@ describe("runMemoryBench", () => {
     });
     const second = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -553,7 +553,7 @@ describe("runMemoryBench", () => {
     // Resuming with the same sampling options reuses the run.
     const resumed = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -569,7 +569,7 @@ describe("runMemoryBench", () => {
   test("resume with changed sampling options fails fast on the identity guard", async () => {
     const first = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -580,7 +580,7 @@ describe("runMemoryBench", () => {
     await expect(
       runMemoryBench({
         searchOperations,
-        host: benchHost(),
+        host: await benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -594,7 +594,7 @@ describe("runMemoryBench", () => {
     await expect(
       runMemoryBench({
         searchOperations,
-        host: benchHost(),
+        host: await benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -608,7 +608,7 @@ describe("runMemoryBench", () => {
   test("a passing run publishes exactly the report shape it always had", async () => {
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -652,7 +652,7 @@ describe("runMemoryBench", () => {
     try {
       await runMemoryBench({
         searchOperations,
-        host: benchHost(),
+        host: await benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -682,7 +682,7 @@ describe("the integrity guards wired in", () => {
     await expect(
       runMemoryBench({
         searchOperations,
-        host: benchHost(),
+        host: await benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -701,7 +701,7 @@ describe("the integrity guards wired in", () => {
       await expect(
         runMemoryBench({
           searchOperations,
-          host: benchHost(),
+          host: await benchHost(),
           backgroundBuild: hostReindexStartInput(),
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -719,7 +719,7 @@ describe("the integrity guards wired in", () => {
     await expect(
       runMemoryBench({
         searchOperations,
-        host: benchHost(),
+        host: await benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -741,7 +741,7 @@ describe("the integrity guards wired in", () => {
     const now = new Date("2026-06-03T12:00:00Z");
     const first = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -753,7 +753,7 @@ describe("the integrity guards wired in", () => {
     await expect(
       runMemoryBench({
         searchOperations,
-        host: benchHost(),
+        host: await benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -770,7 +770,7 @@ describe("the integrity guards wired in", () => {
     // And resuming the very same run keeps working.
     const resumed = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -792,7 +792,7 @@ describe("the integrity guards wired in", () => {
     await expect(
       runMemoryBench({
         searchOperations,
-        host: benchHost(),
+        host: await benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -809,7 +809,7 @@ describe("the integrity guards wired in", () => {
   test("retrieve-done with a result file deleted is refused naming the file", async () => {
     const first = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -820,7 +820,7 @@ describe("the integrity guards wired in", () => {
     await expect(
       runMemoryBench({
         searchOperations,
-        host: benchHost(),
+        host: await benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -949,7 +949,7 @@ describe("the embeddings capability path", () => {
     await expect(
       runMemoryBench({
         searchOperations,
-        host: benchHost(),
+        host: await benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -976,7 +976,7 @@ describe("the embeddings capability path", () => {
     await expect(
       runMemoryBench({
         searchOperations,
-        host: benchHost(),
+        host: await benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -991,7 +991,7 @@ describe("the embeddings capability path", () => {
   test("the capability builds the index through the apply gate and surfaces the spend plan", async () => {
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1047,7 +1047,7 @@ describe("the embeddings capability path", () => {
     const t0 = new Date("2026-06-01T00:00:00.000Z");
     const first = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1060,7 +1060,7 @@ describe("the embeddings capability path", () => {
     const cacheAfterFirst = readFileSync(join(runsDir, "embedding-cache.json"), "utf8");
     const second = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1084,11 +1084,11 @@ describe("the embeddings capability path", () => {
     // two fresh same-identity runs in one second are a collision refusal
     // now (P2) - the days of silently resetting an existing run dir.
     let attempt = 0;
-    const run = () => {
+    const run = async () => {
       const now = new Date(Date.UTC(2026, 5, 1, 0, attempt++, 0));
       return runMemoryBench({
         searchOperations,
-        host: benchHost(),
+        host: await benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1116,7 +1116,7 @@ describe("the embeddings capability path", () => {
   test("the latency family reports overlapped_ms when questions attempted the semantic lane", async () => {
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1138,7 +1138,7 @@ describe("the embeddings capability path", () => {
   test("a keyword-only run adds no overlapped_ms keys to the report", async () => {
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,

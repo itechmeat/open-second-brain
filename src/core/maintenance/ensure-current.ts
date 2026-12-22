@@ -17,7 +17,7 @@
  * migrations and downgrades correctly.
  */
 import { maintainDreamOwner } from "../dream/owner/gate.ts";
-import type { SearchConfigOperations } from "../search/types.ts";
+import type { FreshenDecision, SearchConfigOperations, SearchGroupsOf } from "../search/index.ts";
 import { repairsAtStart } from "../repairs/start.ts";
 import { isPathInsideResolved } from "../store/store-paths.ts";
 import { existsSync, mkdirSync } from "node:fs";
@@ -38,11 +38,6 @@ import {
   spawnSelfDetachedChild,
 } from "./o2b-command.ts";
 import { brainConfigPath } from "../brain/paths.ts";
-import { resolveSearchConfig, SEARCH_CONFIG_MEMBERS } from "../search/search-config.ts";
-import { healIndex, owesRepairBeyondUpgrade, planIndexRepair } from "../search/self-heal.ts";
-import { LAST_INDEXED_AT_STATE_KEY } from "../search/store/state.ts";
-import { maybeFreshenIndex, type FreshenDecision } from "../search/freshen.ts";
-import { isWriterLockHeld } from "../search/store/writer-lock.ts";
 import {
   mintSelfHealRunId,
   recordSelfHealSpawn,
@@ -254,7 +249,10 @@ function message(e: unknown): string {
 }
 
 /** The index's `last_indexed_at`, or null when it cannot be read. */
-function readLastIndexedAt(dbPath: string): string | null {
+function readLastIndexedAt(
+  dbPath: string,
+  { LAST_INDEXED_AT_STATE_KEY }: Pick<SearchGroupsOf<"storeRecords">, "LAST_INDEXED_AT_STATE_KEY">,
+): string | null {
   let db: Database;
   try {
     db = new Database(dbPath, { readonly: true });
@@ -671,6 +669,7 @@ export function startSelfHealReindex(
   configPath: string,
   dbPath: string,
   errors: string[],
+  { isWriterLockHeld }: Pick<SearchGroupsOf<"maintenance">, "isWriterLockHeld">,
 ): SelfHealSpawnDecision {
   let lockHeld = false;
   try {
@@ -728,6 +727,20 @@ async function ensureVaultCurrentJudged(
   opts: EnsureCurrentOptions,
 ): Promise<EnsureCurrentResult> {
   const background = opts.background ?? true;
+  const {
+    SEARCH_CONFIG_MEMBERS,
+    resolveSearchConfig,
+    maybeFreshenIndex,
+    planIndexRepair,
+    owesRepairBeyondUpgrade,
+    healIndex,
+    LAST_INDEXED_AT_STATE_KEY,
+    isWriterLockHeld,
+  } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "maintenance", "storeRecords");
   requirePolicyOperations(
     opts.searchOperations,
     SEARCH_CONFIG_MEMBERS.always,
@@ -884,7 +897,7 @@ async function ensureVaultCurrentJudged(
     //    background so the session's first read is not the one that pays.
     const freshenIfStale = async (): Promise<void> => {
       freshen = await maybeFreshenIndex(config, {
-        lastIndexedAt: readLastIndexedAt(config.dbPath),
+        lastIndexedAt: readLastIndexedAt(config.dbPath, { LAST_INDEXED_AT_STATE_KEY }),
         spawn: opts.freshenSpawn ?? spawnFreshenChild,
       });
     };
@@ -918,7 +931,9 @@ async function ensureVaultCurrentJudged(
         // not repair it; the background heal does, and it re-plans after
         // the upgrade, so it ends current on both counts.
         if (plan.kind !== "upgrade-in-place" || owesRepairBeyondUpgrade(config)) {
-          reindexSpawn = startSelfHealReindex(vault, configPath, config.dbPath, errors);
+          reindexSpawn = startSelfHealReindex(vault, configPath, config.dbPath, errors, {
+            isWriterLockHeld,
+          });
           // A run that declined to spawn started nothing, and saying it did
           // would report a rebuild that is not this run's.
           reindexTriggered = reindexSpawn === SELF_HEAL_SPAWN.spawned;

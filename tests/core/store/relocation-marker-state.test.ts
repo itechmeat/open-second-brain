@@ -38,6 +38,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -109,6 +110,7 @@ describe("a moved root whose relocation marker cannot be read", () => {
         oneTime: true,
       },
       defaultConfigPath(),
+      searchMembers,
     ).find((n) => n.code === "store_relocation_unreadable");
     expect(line?.message).toContain(marker);
     expect(
@@ -117,6 +119,7 @@ describe("a moved root whose relocation marker cannot be read", () => {
           { vault: a.vault, configPath: null },
           { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
           defaultConfigPath(),
+          searchMembers,
         ),
       ),
     ).toContain(STORE_RELOCATED_FILE);

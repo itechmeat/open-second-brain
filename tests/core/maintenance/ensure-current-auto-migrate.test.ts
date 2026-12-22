@@ -64,6 +64,7 @@ import {
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { doctorHost, host } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 /** A claim token no worker holds. */
 const FOREIGN_CLAIM = "not-the-claim";
@@ -546,7 +547,7 @@ describe("a worker that exited before it started", () => {
     expect(report.message).toContain("exited before it started");
     expect(report.manualCommand).toBe("o2b brain migrate-store");
     const notices = renderRuntimeNotices(
-      collectRuntimeNotices(vault, { searchOperations, ...host() }, configPath),
+      collectRuntimeNotices(vault, { searchOperations, ...host() }, configPath, searchMembers),
     );
     expect(notices).toContain("exited before it started");
     expect(notices).toContain("o2b brain migrate-store");

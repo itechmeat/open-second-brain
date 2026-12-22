@@ -16,6 +16,7 @@ import { packContext } from "../../../src/core/delivery/context-pack.ts";
 import { archiveEntity, upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 const NOW = new Date("2026-06-01T00:00:00Z");
 const AGENT = "test-agent";
@@ -72,6 +73,7 @@ describe("packContext entityFacts", () => {
         maxTokens: 10_000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const off = packContext(
       vault,
@@ -82,6 +84,7 @@ describe("packContext entityFacts", () => {
         entityFacts: false,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(off.entityFacts).toBeUndefined();
     expect(JSON.stringify(off)).toBe(JSON.stringify(absent));
@@ -102,6 +105,7 @@ describe("packContext entityFacts", () => {
         entityFacts: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.entityFacts).toBeDefined();
     expect([...r.entityFacts!.entities]).toEqual([
@@ -127,6 +131,7 @@ describe("packContext entityFacts", () => {
         entityFacts: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.entityFacts!.entities.map((e) => e.entityId)).toEqual(["ent-people-ada-lovelace"]);
   });
@@ -148,6 +153,7 @@ describe("packContext entityFacts", () => {
         entityFacts: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.entityFacts!.entities[0]!.itemIds).toEqual(["pref-notes"]);
   });
@@ -181,6 +187,7 @@ describe("packContext entityFacts", () => {
         entityFacts: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.items.map((i) => i.id)).toEqual(["pref-grace"]);
     expect(r.entityFacts!.entities.map((e) => e.entityId)).toEqual(["ent-people-grace-hopper"]);
@@ -208,6 +215,7 @@ describe("packContext entityFacts", () => {
         entityFacts: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect([...r.entityFacts!.entities]).toEqual([]);
   });
@@ -227,6 +235,7 @@ describe("packContext entityFacts", () => {
         entityFacts: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.entityFacts!.entities.map((e) => e.entityId)).not.toContain(id);
     expect([...r.entityFacts!.entities]).toEqual([]);
@@ -248,6 +257,7 @@ describe("packContext entityFacts", () => {
         visible: (abs) => abs !== entityPath,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.entityFacts!.entities.map((e) => e.entityId)).not.toContain(id);
     expect([...r.entityFacts!.entities]).toEqual([]);
@@ -273,6 +283,7 @@ describe("packContext entityFacts", () => {
         entityFacts: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const keptIds = r.items.map((i) => i.id);
     expect(keptIds).toContain("pref-small");
@@ -296,6 +307,7 @@ describe("packContext entityFacts", () => {
         visible: (abs) => abs !== withheld,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.items.map((i) => i.id)).toEqual([]);
     expect([...r.entityFacts!.entities]).toEqual([
@@ -317,6 +329,7 @@ describe("packContext entityFacts", () => {
         entityFacts: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect([...r.entityFacts!.entities]).toEqual([
       { entityId: "ent-people-solo-person", name: "Solo Person", itemIds: [] },
@@ -340,6 +353,7 @@ describe("packContext entityFacts", () => {
         entityFacts: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.entityFacts!.entities.map((e) => e.entityId)).toEqual([
       "ent-people-aaa-person",
@@ -360,6 +374,7 @@ describe("packContext entityFacts", () => {
         entityFacts: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect([...r.entityFacts!.entities]).toEqual([]);
   });
@@ -382,6 +397,7 @@ describe("packContext entityFacts", () => {
         entityFacts: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     // The rollup is an OPTIONAL section, so a broken entity store must not
     // fail the pack: the pack still answers, and the section is present

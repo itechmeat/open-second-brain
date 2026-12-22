@@ -99,7 +99,7 @@ describe("the committed failure-mode fixture", () => {
   test("runs green and reports all four metrics", async () => {
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -123,7 +123,7 @@ describe("the committed failure-mode fixture", () => {
     const otherRunsDir = mkdtempSync(join(tmpdir(), "o2b-bench-failure-modes-b-"));
     const first = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -132,7 +132,7 @@ describe("the committed failure-mode fixture", () => {
     });
     const second = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -289,7 +289,7 @@ describe("metric 2: write-back fidelity on the shipped path", () => {
     });
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -303,7 +303,7 @@ describe("metric 2: write-back fidelity on the shipped path", () => {
   test("a fixture that is not English scores on structure, not on a word list", async () => {
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -336,7 +336,7 @@ describe("metric 3: cross-source isolation gates at zero, non-vacuously", () => 
     });
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -379,7 +379,7 @@ describe("metric 3: cross-source isolation gates at zero, non-vacuously", () => 
     });
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,

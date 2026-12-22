@@ -29,7 +29,8 @@ import { isStoreRecordPath } from "./brain-store/constants.ts";
 import { storeIndexPath } from "./brain-store/location.ts";
 import { resolveSearchConfig } from "./search-config.ts";
 import { resolveIndexPath } from "./paths.ts";
-import { RETRIEVAL_DEGRADATION, buildRetrievalTrail, noteDegradation } from "./retrieval-trail.ts";
+import { buildRetrievalTrail, noteDegradation } from "./retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "./vocabulary.ts";
 import { search } from "./search.ts";
 import { readActiveSessionFocus } from "./session-focus.ts";
 import type {

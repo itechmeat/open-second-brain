@@ -173,7 +173,7 @@ export async function toolBrainTruth(
   // CLI subcommand answers byte-identically at the same query.
   if (op === "events") {
     const { claimEventLimit, claimEventsReport } = await claimsHandle.truth();
-    const bounds = resolveTimeBounds(optionalStr("since"), optionalStr("until"));
+    const bounds = await resolveTimeBounds(optionalStr("since"), optionalStr("until"));
     let limit: number;
     try {
       limit = claimEventLimit(args["limit"]);

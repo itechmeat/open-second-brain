@@ -48,7 +48,7 @@ export async function cmdBrainAnticipate(argv: string[]): Promise<number> {
   const searchOperations = await searchConfigOperations(defaultConfigPath());
   if (flags["refresh"]) {
     const signal = flags["signal"] as string | undefined;
-    refreshAnticipatoryCache(
+    await refreshAnticipatoryCache(
       vault,
       {
         stampReads,
@@ -71,7 +71,7 @@ export async function cmdBrainAnticipate(argv: string[]): Promise<number> {
   // on the same path already reports `<verb> failed: <cause>`.
   let result;
   try {
-    result = readAnticipatoryContext(
+    result = await readAnticipatoryContext(
       vault,
       {
         stampReads,

@@ -163,6 +163,11 @@ export async function toolBrainPreCompressPack(
   const telemetry = telemetryOptionsFromArgs("brain_pre_compress_pack", args, "mcp");
   const agentScope = coerceAgentScope(ctx, args, true);
   const readable = readableAtContextReachOrUndefined(ctx);
+  const { emitRecallTelemetry, recallTelemetryEnvelope } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .recallTelemetry();
   const pack = buildPreCompressPack(
     ctx.vault,
     {
@@ -182,6 +187,7 @@ export async function toolBrainPreCompressPack(
       ...(telemetry !== undefined ? { telemetry } : {}),
     },
     defaultConfigPath(),
+    { emitRecallTelemetry, recallTelemetryEnvelope },
   );
   return {
     vault_path: vaultPathField(ctx),
@@ -270,7 +276,7 @@ export async function toolBrainAnticipatoryContext(
     // A refresh takes the caller's signal exactly as the cached path does;
     // a plain read has no cached signal to reuse here.
     const signal = coerceBool(args, "refresh") === true ? coerceStr(args, "signal_text") : null;
-    const result = buildReaderAnticipatoryContext(
+    const result = await buildReaderAnticipatoryContext(
       ctx.vault,
       {
         stampReads,
@@ -290,7 +296,7 @@ export async function toolBrainAnticipatoryContext(
   }
   if (coerceBool(args, "refresh") === true) {
     const signal = coerceStr(args, "signal_text");
-    refreshAnticipatoryCache(
+    await refreshAnticipatoryCache(
       ctx.vault,
       {
         stampReads,
@@ -307,7 +313,7 @@ export async function toolBrainAnticipatoryContext(
       defaultConfigPath(),
     );
   }
-  const result = readAnticipatoryContext(
+  const result = await readAnticipatoryContext(
     ctx.vault,
     {
       stampReads,

@@ -11,7 +11,7 @@ import {
   parseInteger as parseIntegerShared,
   normalizeReservedName,
 } from "../validate.ts";
-import { DEFAULT_HYBRID_DEADLINE_MS } from "./pipeline/request.ts";
+import { DEFAULT_HYBRID_DEADLINE_MS } from "./vocabulary.ts";
 import { resolveIndexPathForProbe, SEARCH_DB_CONFIG_KEY, SEARCH_DB_ENV } from "./paths.ts";
 import { resolveIndexedStoreProbe } from "./brain-store/location.ts";
 import { buildFtsTokenize } from "./schema.ts";

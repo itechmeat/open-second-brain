@@ -48,6 +48,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -98,6 +99,7 @@ describe("a machine whose store 2.0.0 left outside the vault", () => {
         oneTime: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const line = first.find((n) => n.code === "store_outside_vault");
     expect(line?.severity).toBe("warning");
@@ -115,6 +117,7 @@ describe("a machine whose store 2.0.0 left outside the vault", () => {
         oneTime: true,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(again.some((n) => n.code === "store_outside_vault")).toBe(false);
     // Every time in the status block and the doctor.
@@ -122,6 +125,7 @@ describe("a machine whose store 2.0.0 left outside the vault", () => {
       { vault: a.vault, configPath: null },
       { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
+      searchMembers,
     );
     const relocation = (block["migration"] as Record<string, Record<string, unknown>>)[
       "relocation"
@@ -248,6 +252,7 @@ describe("what an older process writes to the old root after the move", () => {
         oneTime: true,
       },
       defaultConfigPath(),
+      searchMembers,
     ).find((n) => n.code === "store_late_writes");
     expect(line?.message).toContain("o2b store move-into-vault again");
     // A session start carries nothing.

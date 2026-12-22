@@ -46,19 +46,19 @@ const COMMANDS: ReadonlyArray<{
   readonly pin: number;
   readonly base: number;
 }> = [
-  { args: ["claims", "--json"], pin: 330, base: 420 },
-  { args: ["entity", "set", "tool", "Route pin", "--json"], pin: 411, base: 476 },
-  { args: ["entity", "list", "--status", "active", "--json"], pin: 412, base: 476 },
-  { args: ["entity", "list", "--json"], pin: 411, base: 476 },
-  { args: ["entity", "lexicon", "rebuild", "--json"], pin: 398, base: 476 },
-  { args: ["schema", "report", "--json"], pin: 453, base: 695 },
-  { args: ["label", "alpha.md", "--show", "--json"], opens: false, pin: 325, base: 426 },
-  { args: ["label", "alpha.md", "priority=high", "--json"], exitCode: 2, pin: 408, base: 475 },
-  { args: ["attr", "alpha.md", "status=open", "--json"], exitCode: 1, pin: 369, base: 463 },
-  { args: ["attr", "alpha.md", "--show", "--json"], pin: 316, base: 414 },
-  { args: ["dead-end", "list", "--json"], pin: 390, base: 474 },
-  { args: ["design-note", "Route pin", "--json"], pin: 461, base: 525 },
-  { args: ["tension", "list", "--json"], pin: 351, base: 436 },
+  { args: ["claims", "--json"], pin: 325, base: 420 },
+  { args: ["entity", "set", "tool", "Route pin", "--json"], pin: 409, base: 476 },
+  { args: ["entity", "list", "--status", "active", "--json"], pin: 410, base: 476 },
+  { args: ["entity", "list", "--json"], pin: 409, base: 476 },
+  { args: ["entity", "lexicon", "rebuild", "--json"], pin: 396, base: 476 },
+  { args: ["schema", "report", "--json"], pin: 437, base: 695 },
+  { args: ["label", "alpha.md", "--show", "--json"], opens: false, pin: 320, base: 426 },
+  { args: ["label", "alpha.md", "priority=high", "--json"], exitCode: 2, pin: 403, base: 475 },
+  { args: ["attr", "alpha.md", "status=open", "--json"], exitCode: 1, pin: 364, base: 463 },
+  { args: ["attr", "alpha.md", "--show", "--json"], pin: 311, base: 414 },
+  { args: ["dead-end", "list", "--json"], pin: 388, base: 474 },
+  { args: ["design-note", "Route pin", "--json"], pin: 458, base: 525 },
+  { args: ["tension", "list", "--json"], pin: 346, base: 436 },
   { args: ["truth", "slots", "--json"], pin: 413, base: 469 },
   { args: ["truth", "slots", "--entity", "Route pin", "--json"], pin: 413, base: 469 },
   {
@@ -114,10 +114,10 @@ const COMMANDS: ReadonlyArray<{
       "Sky",
       "--json",
     ],
-    pin: 344,
+    pin: 339,
     base: 414,
   },
-  { args: ["facts", "decompose", "--text", "The sky is blue.", "--json"], pin: 342, base: 414 },
+  { args: ["facts", "decompose", "--text", "The sky is blue.", "--json"], pin: 337, base: 414 },
 ];
 
 let template: Fixture;

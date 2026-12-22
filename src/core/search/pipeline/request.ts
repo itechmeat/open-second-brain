@@ -141,19 +141,6 @@ export const SEARCH_LIMIT_MAX = 100;
 
 const DEFAULT_LIMIT = 10;
 
-/**
- * The default composite hybrid deadline (t_bdc24171): the sum of the two
- * named lane budgets - the 10s embedding timeout (`DEFAULTS.timeoutMs` in
- * `../index.ts`, resolved into `embedding_timeout_ms`) and the 5s rerank
- * timeout (`DEFAULT_RERANK_TIMEOUT_MS`, `../rerank/cross-encoder.ts`).
- * Written as a number rather than derived by import because the embedding
- * half is private to the config resolver this module cannot import back
- * from; the composition is pinned numerically by
- * `tests/core/search/hybrid-deadline.test.ts`, which fails when either
- * lane budget moves without this constant moving with it.
- */
-export const DEFAULT_HYBRID_DEADLINE_MS = 15_000;
-
 export interface ResolvedSearchRequest {
   /** The config with the resolved profile / tuning knobs already applied. */
   readonly config: ResolvedSearchConfig;

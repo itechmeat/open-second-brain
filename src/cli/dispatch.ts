@@ -147,11 +147,24 @@ async function cmdStatus(argv: string[]): Promise<number> {
   // v0.10.10 — semantic-search hint. Same truthy / key-present logic as
   // `writeSearchInitBlock`; lifted into `resolveSemanticConfigState`
   // so both call sites share a single source of truth.
-  const semantic = resolveSemanticConfigState(result.data, process.env);
+  const { EMBEDDING_KEY_CONFIG, EMBEDDING_KEY_ENV } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .providers();
+  const semantic = resolveSemanticConfigState(result.data, process.env, {
+    EMBEDDING_KEY_CONFIG,
+    EMBEDDING_KEY_ENV,
+  });
   // The brain store block `second_brain_status` carries too (design D12).
   // It is extra information: a fault reading it (a locked index or store
   // file) degrades to its error, never a crash of the config report.
   let store: Record<string, unknown>;
+  const { resolveSearchConfig, readStoreIndexSummary } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "storeFiles");
   try {
     store = buildStoreStatusBlock(
       {
@@ -169,6 +182,7 @@ async function cmdStatus(argv: string[]): Promise<number> {
         ),
       },
       (flags["config"] as string | undefined) ?? defaultConfigPath(),
+      { resolveSearchConfig, readStoreIndexSummary },
     );
   } catch (exc) {
     if (exc instanceof MissingOperationError) throw exc;
@@ -516,7 +530,15 @@ async function writeSearchInitBlock(
   // through `resolveSemanticConfigState`. We only emit the detailed
   // template when the operator explicitly turned semantic search on
   // but did not configure the key.
-  const semantic = resolveSemanticConfigState(data, process.env);
+  const { EMBEDDING_KEY_CONFIG, EMBEDDING_KEY_ENV } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .providers();
+  const semantic = resolveSemanticConfigState(data, process.env, {
+    EMBEDDING_KEY_CONFIG,
+    EMBEDDING_KEY_ENV,
+  });
   // Skip the embedding-key prompt when search is explicitly disabled
   // (no point onboarding semantic when the whole layer is off), the
   // semantic flag is off, or the key is already present.

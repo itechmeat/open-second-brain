@@ -249,7 +249,7 @@ describe("bench standing_instruction category", () => {
   test("reports without the new category serialize byte-identically", async () => {
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -281,7 +281,7 @@ describe("bench standing_instruction category", () => {
   test("the standing_instruction question asserts the preference id plus origin turn", async () => {
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -300,7 +300,7 @@ describe("bench standing_instruction category", () => {
   test("an unresolved preference fails its question by name", async () => {
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -348,7 +348,7 @@ describe("bench standing_instruction category", () => {
     });
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -367,7 +367,7 @@ describe("bench standing_instruction category", () => {
   test("standing_instruction questions never shift the headline pass rate", async () => {
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -395,7 +395,7 @@ describe("bench standing_instruction category", () => {
     };
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -425,7 +425,7 @@ describe("bench standing_instruction category", () => {
     };
     const first = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -445,7 +445,7 @@ describe("bench standing_instruction category", () => {
     await expect(
       runMemoryBench({
         searchOperations,
-        host: benchHost(),
+        host: await benchHost(),
         backgroundBuild: hostReindexStartInput(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -457,7 +457,7 @@ describe("bench standing_instruction category", () => {
     // ... and resuming under the same marker reuses the run.
     const resumed = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,

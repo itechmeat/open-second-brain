@@ -45,7 +45,6 @@ import {
 } from "../../../core/audit/attestation/signing.ts";
 import { verifyAttestation } from "../../../core/audit/attestation/verify.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { attestationIndexStampReader } from "../../../core/search/attestation-index-stamp.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import {
   ATTESTATION_STORE_DAMAGED_CODE,
@@ -230,6 +229,11 @@ async function cmdBrainAttestSign(argv: string[]): Promise<number> {
   const { vault } = brainVerbContext(flags);
   const ingested = await ingestPassphrase("sign", flags);
   if (ingested !== null && "exitCode" in ingested) return ingested.exitCode;
+  const { attestationIndexStampReader } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .stamp();
   return await withPassphraseBridge(ingested, async () => {
     let record: AttestationRecord;
     try {
@@ -381,6 +385,11 @@ async function cmdBrainAttestVerify(argv: string[]): Promise<number> {
     return failAttestation("verify", exc);
   }
 
+  const { attestationIndexStampReader } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .stamp();
   const result =
     publicKeyPath !== undefined
       ? verifyAttestation(vault, record, {

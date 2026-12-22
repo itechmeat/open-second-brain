@@ -552,7 +552,7 @@ describe("the longmemeval suite", () => {
     dirs.push(runsDir);
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -577,7 +577,7 @@ describe("the longmemeval suite", () => {
     dirs.push(runsDir);
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -600,7 +600,7 @@ describe("the longmemeval suite", () => {
     dirs.push(runsDir);
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -622,7 +622,7 @@ describe("the longmemeval suite", () => {
     dirs.push(runsDir);
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -672,7 +672,7 @@ describe("the longmemeval suite", () => {
     dirs.push(runsDir);
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -692,7 +692,7 @@ describe("the longmemeval suite", () => {
     dirs.push(runsDir);
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -712,7 +712,7 @@ describe("the longmemeval suite", () => {
     dirs.push(runsDir);
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -757,7 +757,7 @@ describe("the longmemeval suite", () => {
     const judgeCmd = `bun ${shellSafe(writeFakeJudgeScript(runsDir))} ${shellSafe(stdinCapture)}`;
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -809,7 +809,7 @@ describe("the longmemeval suite", () => {
     const judgeCmd = `bun ${shellSafe(writeFakeJudgeScript(runsDir))} ${shellSafe(stdinCapture)}`;
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -902,7 +902,7 @@ describe("seeded sampling", () => {
     dirs.push(runsDir);
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -956,7 +956,7 @@ describe("seeded sampling", () => {
     dirs.push(runsDir);
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,

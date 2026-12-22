@@ -187,7 +187,7 @@ export function resourceReadsRecords(uri: string): boolean {
   return kind === "preference" || kind === "ruleTopic" || kind === "topic";
 }
 
-export function readResource(ctx: ResourceContext, uri: string): ResourceContent {
+export async function readResource(ctx: ResourceContext, uri: string): Promise<ResourceContent> {
   const parsed = parseUri(uri);
   switch (parsed.kind) {
     case "active":
@@ -206,7 +206,8 @@ export function readResource(ctx: ResourceContext, uri: string): ResourceContent
       // A ULID-shaped value that names no topic the caller sees is still a
       // rule-topic slug through the old name.
       return (
-        readTopicById(ctx, uri, parsed.id) ?? readRuleTopic(ctx, uri, parsed.id, requestView(ctx))
+        readTopicById(ctx, uri, parsed.id) ??
+        (await readRuleTopic(ctx, uri, parsed.id, requestView(ctx)))
       );
     case "log":
       return readLog(ctx, uri, parsed.date, requestView(ctx));

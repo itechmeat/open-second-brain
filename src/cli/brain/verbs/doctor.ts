@@ -1,11 +1,10 @@
 import { decisionThresholdsPathFor } from "../../../core/decision-model/config.ts";
 import { searchConfigOperations } from "../../helpers.ts";
-import type { SearchConfigOperations } from "../../../core/search/types.ts";
+import type { SearchConfigOperations, SearchGroupsOf } from "../../../core/search/index.ts";
 import { defaultConfigPath, resolveConfiguredSecret } from "../../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { join } from "node:path";
 
-import { resolveSearchConfig } from "../../../core/search/search-config.ts";
 import { VaultUnexaminableError } from "../../../core/vault-unexaminable.ts";
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { reportSweptFailure, SWEEP_ORIGIN, type SweptPath } from "../../../core/integrity/index.ts";
@@ -51,7 +50,6 @@ import {
 import { readSingleLine } from "../rollback-prompt.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { attestationIndexStampReader } from "../../../core/search/attestation-index-stamp.ts";
 
 /**
  * One reported issue, machine-readable: the record the doctor produced
@@ -156,6 +154,7 @@ function doctorDbPath(
   vault: string | null,
   config: string | null,
   searchOperations: SearchConfigOperations,
+  { resolveSearchConfig }: Pick<SearchGroupsOf<"config">, "resolveSearchConfig">,
 ): string | undefined {
   try {
     return resolveSearchConfig({
@@ -207,6 +206,11 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
   // One value for the whole run: the repair, its preview and the plain pass.
   const searchOperations = await searchConfigOperations(config ?? defaultConfigPath());
 
+  const { attestationIndexStampReader, resolveSearchConfig } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "stamp");
   // Guarded repair mode (O2). Opt-in and dry-run by default; `--apply`
   // performs the fixes. `--strict` stays read-only, so it can never be
   // combined with an applying repair. Plain / `--strict` doctor below is
@@ -335,7 +339,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStampReader(processDirsEnv()),
-        dbPath: doctorDbPath(vault, config, searchOperations),
+        dbPath: doctorDbPath(vault, config, searchOperations, { resolveSearchConfig }),
         searchOperations,
         // Checks that read a config gate (the recall-channel coverage check reads
         // whether prompt-side recall injection is enabled) must read the SAME

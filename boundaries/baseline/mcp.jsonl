@@ -44,6 +44,7 @@
 {"rule":"D1","file":"src/mcp/brain/query-tools.ts","target":"src/core/rules/signal.ts"}
 {"rule":"D1","file":"src/mcp/brain/reach-events.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/mcp/brain/reach-readable.ts","target":"src/core/rules/preferences-collect.ts"}
+{"rule":"D1","file":"src/mcp/brain/reach-readable.ts","target":"src/core/search/result-filters.ts"}
 {"rule":"D1","file":"src/mcp/brain/receipt-tools.ts","target":"src/core/rules/write-disposition.ts"}
 {"rule":"D1","file":"src/mcp/brain/retrieval-plan-pack.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/mcp/brain/review-tools.ts","target":"src/core/brain/policy/config-exports.ts"}
@@ -63,6 +64,7 @@
 {"rule":"D1","file":"src/mcp/schema-tools.ts","target":"src/core/rules/signal.ts"}
 {"rule":"D1","file":"src/mcp/schema-tools.ts","target":"src/core/rules/write-disposition.ts"}
 {"rule":"D1","file":"src/mcp/search-tools.ts","target":"src/core/decision-model/answerable.ts"}
+{"rule":"D1","file":"src/mcp/search-tools.ts","target":"src/core/search/search-options-descriptor.ts"}
 {"rule":"D1","file":"src/mcp/server.ts","target":"src/core/brain/secrets/secret-resolver.ts"}
 {"rule":"D1","file":"src/mcp/server.ts","target":"src/core/rules/scoped-rules.ts"}
 {"rule":"D1","file":"src/mcp/skill-tools.ts","target":"src/core/decision-model/config.ts"}

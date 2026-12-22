@@ -59,7 +59,6 @@ import {
   makeMemoryTwins,
   type MemoryTwins,
   normalized,
-  onBoth,
   useEnv,
 } from "../fixtures/memory-twins.ts";
 import { storePagesIn } from "../../../../src/core/rules/memory-pages.ts";
@@ -68,6 +67,7 @@ import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { VAULT_PROVIDER_DEPS } from "../../../helpers/report-reads.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 import { recordReads, searchOperations } from "../../../helpers/search-ports.ts";
+import { searchMembers } from "../../../helpers/search-members.ts";
 
 let twins: MemoryTwins;
 beforeAll(() => {
@@ -183,7 +183,12 @@ const READERS: ReadonlyArray<Reader> = [
   {
     name: "pre-compress pack",
     read: (env) => {
-      const pack = buildPreCompressPack(env.vault, { topK: 10 }, defaultConfigPath());
+      const pack = buildPreCompressPack(
+        env.vault,
+        { topK: 10 },
+        defaultConfigPath(),
+        searchMembers,
+      );
       return { ...pack, elapsed_ms: undefined, elapsedMs: undefined };
     },
     holdsData: mentions(FIXTURE.confirmed),
@@ -199,6 +204,7 @@ const READERS: ReadonlyArray<Reader> = [
           maxTokens: 4000,
         },
         defaultConfigPath(),
+        searchMembers,
       );
       // Token estimates count characters: the switched twin's signal ids
       // carry its mint tag, so they are compared without the estimates.
@@ -274,44 +280,59 @@ const READERS: ReadonlyArray<Reader> = [
   },
   {
     name: "active resource",
-    read: (env) =>
+    read: async (env) =>
       body(
-        readResource({ policy: testRulePolicy, vault: env.vault }, "o2b://preferences/active").text,
+        (
+          await readResource(
+            { policy: testRulePolicy, vault: env.vault },
+            "o2b://preferences/active",
+          )
+        ).text,
       ),
     holdsData: mentions(FIXTURE.confirmed),
   },
   {
     name: "lessons resource",
-    read: (env) =>
-      body(readResource({ policy: testRulePolicy, vault: env.vault }, "o2b://lessons").text),
+    read: async (env) =>
+      body(
+        (await readResource({ policy: testRulePolicy, vault: env.vault }, "o2b://lessons")).text,
+      ),
     holdsData: nonEmptyText,
   },
   {
     name: "preference resource",
     // The rebuilt page carries the page's frontmatter and body; its key
     // order is the fold's, so the page is compared parsed.
-    read: (env) =>
-      readResource(
-        { policy: testRulePolicy, vault: env.vault },
-        `o2b://preference/${FIXTURE.confirmed}`,
-      )
-        .text.split("\n")
+    read: async (env) =>
+      (
+        await readResource(
+          { policy: testRulePolicy, vault: env.vault },
+          `o2b://preference/${FIXTURE.confirmed}`,
+        )
+      ).text
+        .split("\n")
         .toSorted(),
     holdsData: mentions("Principle of tabs"),
   },
   {
     name: "topic resource",
-    read: (env) =>
-      readResource({ policy: testRulePolicy, vault: env.vault }, "o2b://topic/tabs").text,
+    read: async (env) =>
+      (await readResource({ policy: testRulePolicy, vault: env.vault }, "o2b://topic/tabs")).text,
     holdsData: mentions("Principle of tabs"),
   },
   {
     name: "hook injected context",
     read: (env) =>
-      assembleActiveContext(env.vault, 20_000, createInjectionMeter(20_000), {
-        searchOperations,
-        listDeadEnds: testRulePolicy.listDeadEnds,
-      }),
+      assembleActiveContext(
+        env.vault,
+        20_000,
+        createInjectionMeter(20_000),
+        {
+          searchOperations,
+          listDeadEnds: testRulePolicy.listDeadEnds,
+        },
+        searchMembers,
+      ),
     holdsData: mentions(FIXTURE.confirmed),
   },
 ];
@@ -330,8 +351,12 @@ function regenerateLessonsBody(env: StoreEnv): string {
 
 describe("memory readers answer the same once switched", () => {
   for (const reader of READERS) {
-    test(reader.name, () => {
-      const { legacy, switched } = onBoth(twins, (env) => normalized(reader.read(env), env));
+    test(reader.name, async () => {
+      // One after the other: a read that answers later still sees its own environment.
+      useEnv(twins.legacy);
+      const legacy = normalized(await reader.read(twins.legacy), twins.legacy);
+      useEnv(twins.switched);
+      const switched = normalized(await reader.read(twins.switched), twins.switched);
       expect(switched).toEqual(legacy);
     });
   }
@@ -369,9 +394,15 @@ describe("compiled digests on a switched machine", () => {
     const assemble = (env: StoreEnv): unknown => {
       useEnv(env);
       try {
-        assembleActiveContext(env.vault, 20_000, createInjectionMeter(20_000), {
-          searchOperations,
-        });
+        assembleActiveContext(
+          env.vault,
+          20_000,
+          createInjectionMeter(20_000),
+          {
+            searchOperations,
+          },
+          searchMembers,
+        );
         return null;
       } catch (err) {
         return err;
@@ -446,19 +477,19 @@ describe("compiled digests on a switched machine", () => {
 
 describe("guard: no reader reads an empty directory on a switched machine", () => {
   for (const reader of READERS) {
-    test(reader.name, () => {
+    test(reader.name, async () => {
       useEnv(twins.switched);
-      expect(reader.holdsData(reader.read(twins.switched))).toBe(true);
+      expect(reader.holdsData(await reader.read(twins.switched))).toBe(true);
     });
   }
 });
 
 describe("readers write nothing under Brain/ on a switched machine", () => {
-  test("every reader, the hook and the resources leave the tree as it was", () => {
+  test("every reader, the hook and the resources leave the tree as it was", async () => {
     useEnv(twins.switched);
     const vault = twins.switched.vault;
     const before = treeEntries(join(vault, "Brain"));
-    for (const reader of READERS) reader.read(twins.switched);
+    for (const reader of READERS) await reader.read(twins.switched);
     expect(treeEntries(join(vault, "Brain"))).toEqual(before);
     expect(existsSync(join(vault, "Brain", "active.md"))).toBe(false);
     expect(existsSync(join(vault, "Brain", "lessons.md"))).toBe(false);

@@ -28,6 +28,7 @@ import {
   SessionCoverageEntityUnknownError,
   SessionCoverageInfeasibleError,
 } from "../../../src/core/brain/session-recall.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 let vault: string;
 
@@ -86,10 +87,14 @@ describe("coverage-first selection core", () => {
   test("returns turns touching every detected facet, chronologically, with recomputable diagnostics", () => {
     importLineageThread();
 
-    const coverage = coverageSessionRecall(vault, {
-      sessionId: "child-seg",
-      charBudget: 100_000,
-    });
+    const coverage = coverageSessionRecall(
+      vault,
+      {
+        sessionId: "child-seg",
+        charBudget: 100_000,
+      },
+      searchMembers,
+    );
 
     // Every depth-1 cluster's turns are covered: the four clusters
     // partition the eight turns, so all eight turns come back.
@@ -127,7 +132,11 @@ describe("coverage-first selection core", () => {
 
   test("coverage across the lineage boundary reaches the root segment from the child id", () => {
     importLineageThread();
-    const coverage = coverageSessionRecall(vault, { sessionId: "root-seg", charBudget: 100_000 });
+    const coverage = coverageSessionRecall(
+      vault,
+      { sessionId: "root-seg", charBudget: 100_000 },
+      searchMembers,
+    );
     expect(coverage.turns.map((t) => t.turn_id)).toEqual([
       "t1",
       "t2",
@@ -142,10 +151,14 @@ describe("coverage-first selection core", () => {
 
   test("a scope with no coverage-bearing records returns an honest empty result", () => {
     importLineageThread();
-    const coverage = coverageSessionRecall(vault, {
-      sessionId: "no-such-session",
-      charBudget: 100_000,
-    });
+    const coverage = coverageSessionRecall(
+      vault,
+      {
+        sessionId: "no-such-session",
+        charBudget: 100_000,
+      },
+      searchMembers,
+    );
     expect(coverage.turns).toEqual([]);
     expect(coverage.diagnostics.facets_detected).toBe(0);
     expect(coverage.diagnostics.topics_realized).toBe(0);
@@ -154,9 +167,9 @@ describe("coverage-first selection core", () => {
 
   test("a non-positive character budget is refused by name", () => {
     importLineageThread();
-    expect(() => coverageSessionRecall(vault, { sessionId: "root-seg", charBudget: 0 })).toThrow(
-      /must be a positive finite number/,
-    );
+    expect(() =>
+      coverageSessionRecall(vault, { sessionId: "root-seg", charBudget: 0 }, searchMembers),
+    ).toThrow(/must be a positive finite number/);
   });
 });
 
@@ -174,10 +187,14 @@ describe("adaptive topic budget over coverage", () => {
 
   test("a 40-facet thread caps the budget at 16", () => {
     importFacetThread(40);
-    const coverage = coverageSessionRecall(vault, {
-      sessionId: "facet-seg",
-      charBudget: 1_000_000,
-    });
+    const coverage = coverageSessionRecall(
+      vault,
+      {
+        sessionId: "facet-seg",
+        charBudget: 1_000_000,
+      },
+      searchMembers,
+    );
     expect(coverage.diagnostics.facets_detected).toBe(40);
     expect(coverage.diagnostics.topics_requested).toBe(16);
     expect(coverage.diagnostics.topics_realized).toBe(16);
@@ -188,7 +205,11 @@ describe("adaptive topic budget over coverage", () => {
 
   test("a 3-facet thread floors at 12 and reports 3 realized topics honestly", () => {
     importFacetThread(3);
-    const coverage = coverageSessionRecall(vault, { sessionId: "facet-seg", charBudget: 100_000 });
+    const coverage = coverageSessionRecall(
+      vault,
+      { sessionId: "facet-seg", charBudget: 100_000 },
+      searchMembers,
+    );
     expect(coverage.diagnostics.topics_requested).toBe(12);
     expect(coverage.diagnostics.topics_realized).toBe(3);
     expect(coverage.diagnostics.topics).toHaveLength(3);
@@ -197,8 +218,16 @@ describe("adaptive topic budget over coverage", () => {
 
   test("coverage is deterministic across repeated calls", () => {
     importLineageThread();
-    const first = coverageSessionRecall(vault, { sessionId: "child-seg", charBudget: 100_000 });
-    const second = coverageSessionRecall(vault, { sessionId: "child-seg", charBudget: 100_000 });
+    const first = coverageSessionRecall(
+      vault,
+      { sessionId: "child-seg", charBudget: 100_000 },
+      searchMembers,
+    );
+    const second = coverageSessionRecall(
+      vault,
+      { sessionId: "child-seg", charBudget: 100_000 },
+      searchMembers,
+    );
     expect(JSON.parse(JSON.stringify(first))).toEqual(JSON.parse(JSON.stringify(second)));
   });
 });
@@ -227,7 +256,11 @@ describe("mined-key facets", () => {
 
   test("mined keys join the fan-out and match every turn that carries them", () => {
     importMinedThread();
-    const coverage = coverageSessionRecall(vault, { sessionId: "mined-seg", charBudget: 100_000 });
+    const coverage = coverageSessionRecall(
+      vault,
+      { sessionId: "mined-seg", charBudget: 100_000 },
+      searchMembers,
+    );
     const mined = coverage.diagnostics.topics.find((topic) => topic.origin === "mined");
     expect(mined).toMatchObject({ key: "mined:symbol:SessionStore", turn_count: 1 });
     // The wide pass matches every in-scope turn carrying the key, not
@@ -237,10 +270,14 @@ describe("mined-key facets", () => {
 
   test("a mention scoped outside the requested session contributes no facet", () => {
     importMinedThread();
-    const coverage = coverageSessionRecall(vault, {
-      sessionId: "other-seg",
-      charBudget: 100_000,
-    });
+    const coverage = coverageSessionRecall(
+      vault,
+      {
+        sessionId: "other-seg",
+        charBudget: 100_000,
+      },
+      searchMembers,
+    );
     expect(coverage.diagnostics.topics.filter((topic) => topic.origin === "mined")).toEqual([]);
   });
 });
@@ -283,10 +320,14 @@ describe("entity-thread wiring", () => {
     mention("seg-a", "a1");
     mention("seg-b", "b1");
 
-    const coverage = coverageSessionRecall(vault, {
-      entityKey: "SessionStore",
-      charBudget: 1_000_000,
-    });
+    const coverage = coverageSessionRecall(
+      vault,
+      {
+        entityKey: "SessionStore",
+        charBudget: 1_000_000,
+      },
+      searchMembers,
+    );
 
     const ids = coverage.turns.map((t) => t.turn_id);
     // The establishing turns of BOTH mentioned sessions are in the
@@ -312,7 +353,7 @@ describe("entity-thread wiring", () => {
     importTwoSessions();
     let probe: SessionCoverageEntityUnknownError | null = null;
     try {
-      coverageSessionRecall(vault, { entityKey: "NoSuchKey", charBudget: 100_000 });
+      coverageSessionRecall(vault, { entityKey: "NoSuchKey", charBudget: 100_000 }, searchMembers);
     } catch (err) {
       probe = err as SessionCoverageEntityUnknownError;
     }
@@ -329,7 +370,11 @@ describe("entity-thread wiring", () => {
     mention("seg-never-imported", "x1");
     let probe: SessionCoverageEntityUnknownError | null = null;
     try {
-      coverageSessionRecall(vault, { entityKey: "SessionStore", charBudget: 100_000 });
+      coverageSessionRecall(
+        vault,
+        { entityKey: "SessionStore", charBudget: 100_000 },
+        searchMembers,
+      );
     } catch (err) {
       probe = err as SessionCoverageEntityUnknownError;
     }
@@ -343,11 +388,15 @@ describe("entity-thread wiring", () => {
     importTwoSessions();
     mention("seg-a", "a1");
     expect(() =>
-      coverageSessionRecall(vault, {
-        entityKey: "SessionStore",
-        sessionId: "seg-b",
-        charBudget: 100_000,
-      }),
+      coverageSessionRecall(
+        vault,
+        {
+          entityKey: "SessionStore",
+          sessionId: "seg-b",
+          charBudget: 100_000,
+        },
+        searchMembers,
+      ),
     ).toThrow(SessionCoverageEntityUnknownError);
   });
 
@@ -379,7 +428,11 @@ describe("entity-thread wiring", () => {
 
     const refusalOf = (entityKey: string): string => {
       try {
-        coverageSessionRecall(vault, { entityKey, charBudget: 100_000, withholdPrivate: true });
+        coverageSessionRecall(
+          vault,
+          { entityKey, charBudget: 100_000, withholdPrivate: true },
+          searchMembers,
+        );
       } catch (err) {
         return (err as SessionCoverageEntityUnknownError).message;
       }
@@ -393,10 +446,14 @@ describe("entity-thread wiring", () => {
     expect(refusalOf("SecretKey")).not.toContain("mention row(s)");
     // The local caller keeps the distinguishing diagnostics.
     expect(() =>
-      coverageSessionRecall(vault, { entityKey: "NoSuchKey", charBudget: 100_000 }),
+      coverageSessionRecall(vault, { entityKey: "NoSuchKey", charBudget: 100_000 }, searchMembers),
     ).toThrow(/no session_entity_mention row names/);
     // And locally the private turn still establishes its key.
-    const local = coverageSessionRecall(vault, { entityKey: "SecretKey", charBudget: 100_000 });
+    const local = coverageSessionRecall(
+      vault,
+      { entityKey: "SecretKey", charBudget: 100_000 },
+      searchMembers,
+    );
     expect(local.turns.map((t) => t.turn_id)).toContain("p1");
   });
 
@@ -408,10 +465,14 @@ describe("entity-thread wiring", () => {
     mention("seg-b", "b1");
     mention("seg-a", "a1");
 
-    const coverage = coverageSessionRecall(vault, {
-      entityKey: "SessionStore",
-      charBudget: 1_000_000,
-    });
+    const coverage = coverageSessionRecall(
+      vault,
+      {
+        entityKey: "SessionStore",
+        charBudget: 1_000_000,
+      },
+      searchMembers,
+    );
     // The mined seed still leads the fan-out; the CLUSTER facets follow in
     // scope order: the chronologically earlier session's first cluster
     // first, whatever order the mention rows hold.
@@ -473,10 +534,14 @@ describe("session-qualified turn identity in the coverage path", () => {
     mention("dup-a", "t1");
     mention("dup-b", "t1");
 
-    const coverage = coverageSessionRecall(vault, {
-      entityKey: "SessionStore",
-      charBudget: 1_000_000,
-    });
+    const coverage = coverageSessionRecall(
+      vault,
+      {
+        entityKey: "SessionStore",
+        charBudget: 1_000_000,
+      },
+      searchMembers,
+    );
 
     // The mined facet counts one establishing turn PER SESSION: the two
     // (session, turn) pairs are two turns, not one bare id counted once.
@@ -498,11 +563,15 @@ describe("session-qualified turn identity in the coverage path", () => {
     mention("dup-a", "t1");
     let probe: SessionCoverageEntityUnknownError | null = null;
     try {
-      coverageSessionRecall(vault, {
-        entityKey: "SessionStore",
-        sessionId: "dup-b",
-        charBudget: 100_000,
-      });
+      coverageSessionRecall(
+        vault,
+        {
+          entityKey: "SessionStore",
+          sessionId: "dup-b",
+          charBudget: 100_000,
+        },
+        searchMembers,
+      );
     } catch (err) {
       probe = err as SessionCoverageEntityUnknownError;
     }
@@ -520,7 +589,7 @@ describe("typed floor-violation infeasibility", () => {
     importLineageThread();
     let probe: SessionCoverageInfeasibleError | null = null;
     try {
-      coverageSessionRecall(vault, { sessionId: "child-seg", charBudget: 1 });
+      coverageSessionRecall(vault, { sessionId: "child-seg", charBudget: 1 }, searchMembers);
     } catch (err) {
       probe = err as SessionCoverageInfeasibleError;
     }
@@ -574,10 +643,14 @@ describe("typed floor-violation infeasibility", () => {
       [...serialized[1]!].length + [...serialized[2]!].length + [...serialized[3]!].length;
     expect([...serialized[0]!].length).toBeGreaterThan(budget);
 
-    const coverage = coverageSessionRecall(vault, {
-      sessionId: "mined-crowd-seg",
-      charBudget: budget,
-    });
+    const coverage = coverageSessionRecall(
+      vault,
+      {
+        sessionId: "mined-crowd-seg",
+        charBudget: budget,
+      },
+      searchMembers,
+    );
     // Every floor topic keeps evidence; the skipped log is named in the
     // diagnostics, never a refusal.
     expect(coverage.turns.map((t) => t.turn_id)).toEqual(["t2", "t3", "t4"]);
@@ -611,7 +684,7 @@ describe("typed floor-violation infeasibility", () => {
 
     let probe: SessionCoverageInfeasibleError | null = null;
     try {
-      coverageSessionRecall(vault, { sessionId: "crowd-seg", charBudget: budget });
+      coverageSessionRecall(vault, { sessionId: "crowd-seg", charBudget: budget }, searchMembers);
     } catch (err) {
       probe = err as SessionCoverageInfeasibleError;
     }
@@ -623,10 +696,14 @@ describe("typed floor-violation infeasibility", () => {
     expect(probe!.charBudget).toBe(budget);
     // The bound is honest: at it the greedy pass keeps one turn per topic
     // and the turns ranked behind them are still dropped, visibly.
-    const at = coverageSessionRecall(vault, {
-      sessionId: "crowd-seg",
-      charBudget: probe!.requiredChars,
-    });
+    const at = coverageSessionRecall(
+      vault,
+      {
+        sessionId: "crowd-seg",
+        charBudget: probe!.requiredChars,
+      },
+      searchMembers,
+    );
     expect(at.turns.map((t) => t.turn_id)).toEqual(["t1", "t3"]);
     expect(at.diagnostics.dropped_turn_ids).toEqual(["t2", "t4"]);
   });
@@ -657,10 +734,14 @@ describe("typed floor-violation infeasibility", () => {
     // The UTF-16 arithmetic exceeds the budget the real selection needs.
     expect(utf16Requirement).toBeGreaterThan(codePointRequirement);
 
-    const coverage = coverageSessionRecall(vault, {
-      sessionId: "astral-seg",
-      charBudget: codePointRequirement,
-    });
+    const coverage = coverageSessionRecall(
+      vault,
+      {
+        sessionId: "astral-seg",
+        charBudget: codePointRequirement,
+      },
+      searchMembers,
+    );
     // Every floor topic keeps its top turn; only the turn ranked behind
     // the floor is dropped, visibly.
     expect(coverage.turns.map((t) => t.turn_id)).toEqual(["t1", "t2", "t3"]);
@@ -694,7 +775,7 @@ describe("typed floor-violation infeasibility", () => {
 
     let probe: SessionCoverageInfeasibleError | null = null;
     try {
-      coverageSessionRecall(vault, { sessionId: "astral-floor-seg", charBudget: 1 });
+      coverageSessionRecall(vault, { sessionId: "astral-floor-seg", charBudget: 1 }, searchMembers);
     } catch (err) {
       probe = err as SessionCoverageInfeasibleError;
     }
@@ -703,16 +784,24 @@ describe("typed floor-violation infeasibility", () => {
     // turn for the first cluster, the short t3 for the second.
     expect(probe!.requiredChars).toBe([...serialized[0]!].length + [...serialized[2]!].length);
     // The bound stays exact: at it the floor holds, one below it fails.
-    const at = coverageSessionRecall(vault, {
-      sessionId: "astral-floor-seg",
-      charBudget: probe!.requiredChars,
-    });
+    const at = coverageSessionRecall(
+      vault,
+      {
+        sessionId: "astral-floor-seg",
+        charBudget: probe!.requiredChars,
+      },
+      searchMembers,
+    );
     expect(at.turns.map((t) => t.turn_id)).toEqual(["t1", "t3"]);
     expect(() =>
-      coverageSessionRecall(vault, {
-        sessionId: "astral-floor-seg",
-        charBudget: probe!.requiredChars - 1,
-      }),
+      coverageSessionRecall(
+        vault,
+        {
+          sessionId: "astral-floor-seg",
+          charBudget: probe!.requiredChars - 1,
+        },
+        searchMembers,
+      ),
     ).toThrow(SessionCoverageInfeasibleError);
   });
 
@@ -734,20 +823,28 @@ describe("typed floor-violation infeasibility", () => {
     });
     let requiredChars: number;
     try {
-      coverageSessionRecall(vault, { sessionId: "bound-seg", charBudget: 1 });
+      coverageSessionRecall(vault, { sessionId: "bound-seg", charBudget: 1 }, searchMembers);
       throw new Error("expected the typed infeasibility error");
     } catch (err) {
       requiredChars = (err as SessionCoverageInfeasibleError).requiredChars;
     }
-    const at = coverageSessionRecall(vault, {
-      sessionId: "bound-seg",
-      charBudget: requiredChars,
-    });
+    const at = coverageSessionRecall(
+      vault,
+      {
+        sessionId: "bound-seg",
+        charBudget: requiredChars,
+      },
+      searchMembers,
+    );
     // At the requirement every floor topic is represented.
     expect(at.diagnostics.topics_realized).toBe(4);
     expect(at.diagnostics.chars_used).toBeLessThanOrEqual(requiredChars);
     expect(() =>
-      coverageSessionRecall(vault, { sessionId: "bound-seg", charBudget: requiredChars - 1 }),
+      coverageSessionRecall(
+        vault,
+        { sessionId: "bound-seg", charBudget: requiredChars - 1 },
+        searchMembers,
+      ),
     ).toThrow(SessionCoverageInfeasibleError);
   });
 
@@ -770,15 +867,19 @@ describe("typed floor-violation infeasibility", () => {
     });
     let requiredChars: number;
     try {
-      coverageSessionRecall(vault, { sessionId: "drops-seg", charBudget: 1 });
+      coverageSessionRecall(vault, { sessionId: "drops-seg", charBudget: 1 }, searchMembers);
       throw new Error("expected the typed infeasibility error");
     } catch (err) {
       requiredChars = (err as SessionCoverageInfeasibleError).requiredChars;
     }
-    const coverage = coverageSessionRecall(vault, {
-      sessionId: "drops-seg",
-      charBudget: requiredChars + 10,
-    });
+    const coverage = coverageSessionRecall(
+      vault,
+      {
+        sessionId: "drops-seg",
+        charBudget: requiredChars + 10,
+      },
+      searchMembers,
+    );
     expect(coverage.turns.length).toBeGreaterThan(0);
     expect(coverage.diagnostics.dropped_turn_ids.length).toBeGreaterThan(0);
     expect(coverage.turns.length + coverage.diagnostics.dropped_turn_ids.length).toBe(4);
@@ -802,11 +903,15 @@ describe("omitted-operation byte-identity (grep unchanged)", () => {
 
   test("grep output equals the frozen pre-coverage fixture", () => {
     seedFrozen();
-    const result = searchSessionRecall(vault, {
-      query: "receipt",
-      sessionId: "session-frozen",
-      limit: 4,
-    });
+    const result = searchSessionRecall(
+      vault,
+      {
+        query: "receipt",
+        sessionId: "session-frozen",
+        limit: 4,
+      },
+      searchMembers,
+    );
     // Frozen fixture: the full serialized outcome of the pre-coverage
     // search path, pinned so the coverage lane's arrival cannot perturb
     // the operation it rides beside.

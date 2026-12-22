@@ -15,8 +15,6 @@ import {
   WIKI_LINK_FORMATS,
   type WikiLinkFormat,
 } from "../../../core/text/index.ts";
-import { resolveSearchConfig } from "../../../core/search/search-config.ts";
-import { walkVault } from "../../../core/search/walker.ts";
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
 import {
   fail,
@@ -53,6 +51,11 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
   const json = flags["json"] === true;
   const write = flags["write"] === true;
 
+  const { resolveSearchConfig, walkVault } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "walk");
   try {
     const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
     // `--write` rewrites notes across the tree, which makes this verb a

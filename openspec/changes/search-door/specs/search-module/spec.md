@@ -158,7 +158,7 @@ Exactly when the configured rerank kind is `decision-model`, the resolver SHALL 
 
 ### Requirement: The search door holds the opener, the types and the load-time values
 
-`src/core/search/index.ts` SHALL export the value `openSearch`, type names, and exactly the 10 load-time values the design lists. Its static value closure SHALL hold only the door, `open.ts` and the five dependency-free files that declare those values. Every other value other code takes SHALL be a member of a group, except a value only a recorded importer reads.
+`src/core/search/index.ts` SHALL export the value `openSearch`, type names, and exactly the 12 load-time values the design lists. Its static value closure SHALL hold only the door, `open.ts` and the two dependency-free files that declare those values. Every other value other code takes SHALL be a member of a group, except a value only a recorded importer reads.
 
 #### Scenario: The inventory is checked
 
@@ -172,7 +172,7 @@ Exactly when the configured rerank kind is `decision-model`, the resolver SHALL 
 
 ### Requirement: Every search operation is a member of one group
 
-`openSearch()` SHALL return a handle with the method `groups` and one method for each of the 26 groups of the design. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. A member SHALL be in one group. Opening the handle SHALL load no file and hold no state.
+`openSearch()` SHALL return a handle with the method `groups` and one method for each of the 45 groups of the design. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. A member SHALL be in one group. Opening the handle SHALL load no file and hold no state.
 
 #### Scenario: A group is loaded
 
@@ -210,7 +210,7 @@ Loads SHALL be measured in a fresh process under the resolve tracer against one 
 #### Scenario: A swap of equal size
 
 - **WHEN** an entry loses one file and loads another that the design does not name
-- **THEN** the load test fails and names the file, although the count is unchanged
+- **THEN** the comparison of the traced sets of that change names the file, although the count and the pin are unchanged, and the change is not accepted before the file is removed or the design names it
 
 #### Scenario: The decision rerank is configured
 

@@ -13,8 +13,6 @@ import { defaultConfigPath } from "../../core/config.ts";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { resolveTriggerCooldownDays } from "../../core/config.ts";
-import { resolveSearchConfig } from "../../core/search/search-config.ts";
-import { Store } from "../../core/search/store.ts";
 import { appendMetric } from "../../core/audit/metrics.ts";
 import { OPERATION } from "../../core/brain/policy/index.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
@@ -311,6 +309,11 @@ export async function toolBrainBridges(
   ) {
     throw new MCPError(INVALID_PARAMS, "brain_bridges discover: min_similarity must be in (0, 1]");
   }
+  const { resolveSearchConfig, Store } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "store");
   const searchConfig = resolveSearchConfig({
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
@@ -437,6 +440,11 @@ export async function toolBrainClusters(
   if (batchSize !== undefined && (!Number.isInteger(batchSize) || (batchSize as number) < 1)) {
     throw new MCPError(INVALID_PARAMS, "brain_clusters run: batch_size must be an integer >= 1");
   }
+  const { resolveSearchConfig, Store } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "store");
   const searchConfig = resolveSearchConfig({
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
@@ -640,6 +648,11 @@ export async function toolBrainDeepSynthesis(
   }
   const enqueue = coerceBool(args, "triggers");
   const now = new Date();
+  const { resolveSearchConfig } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
   const searchConfig = resolveSearchConfig({
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),

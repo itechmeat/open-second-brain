@@ -52,6 +52,7 @@ import {
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 setDefaultTimeout(60_000);
 
@@ -256,6 +257,7 @@ function failureNotice(): string {
         oneTime: false,
       },
       bench.env["OPEN_SECOND_BRAIN_CONFIG"]!,
+      searchMembers,
     ).find((n) => n.code === "store_migration_failed")?.message ?? ""
   );
 }

@@ -93,7 +93,7 @@ describe("failure-mode baseline", () => {
   test("the committed report still describes what the code does", async () => {
     const report = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -130,7 +130,7 @@ describe("failure-mode baseline", () => {
     const fixture = loadReplayBenchFixture(join(FIXTURE_DIR, "surfacing-replay-sample.json"));
     const calibrated = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -141,7 +141,7 @@ describe("failure-mode baseline", () => {
     expect(calibrated.failure_modes.false_fire_rate).toBe(0);
     const permissive = await runMemoryBench({
       searchOperations,
-      host: benchHost(),
+      host: await benchHost(),
       backgroundBuild: hostReindexStartInput(),
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,

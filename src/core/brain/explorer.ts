@@ -30,7 +30,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import type { SearchConfigOperations } from "../search/types.ts";
+import type { SearchConfigOperations } from "../search/index.ts";
 import { basename, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -554,9 +554,18 @@ export function buildLiveServer(
           headers: { "content-type": "application/json; charset=utf-8" },
         });
       }
+      const { summarizeRecallTelemetry } = await (
+        await import("../search/index.ts")
+      )
+        .openSearch()
+        .recallTelemetry();
       if (url.pathname === "/counts.json") {
         try {
-          const counts = collectExplorerConsole(vault, snapshotOptions);
+          const counts = collectExplorerConsole(
+            vault,
+            { summarizeRecallTelemetry },
+            snapshotOptions,
+          );
           return jsonResponse(JSON.stringify(counts));
         } catch (err) {
           return errorResponse("/counts.json", err);

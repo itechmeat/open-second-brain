@@ -12,7 +12,6 @@ import { resolveConfiguredSecret } from "../../core/config.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
-import { resolveSearchConfig } from "../../core/search/search-config.ts";
 import {
   closedCollectError,
   collectMaintenanceActions,
@@ -44,7 +43,6 @@ import { computeTrustVerdict } from "../../core/rules/trust/compute-trust-verdic
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
-import { attestationIndexStampReader } from "../../core/search/attestation-index-stamp.ts";
 import { storePagesIn } from "../../core/rules/memory-pages.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 
@@ -112,6 +110,11 @@ async function toolBrainDoctor(
   // gaps - are taken over the pages this caller may read, in the repair
   // preview as in the report.
   const readable = readableAtContextReachOrUndefined(ctx);
+  const { attestationIndexStampReader, resolveSearchConfig } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "stamp");
   if (repair) {
     if (strict && apply) {
       throw new Error("brain_doctor: cannot combine strict (read-only) with repair + apply");
@@ -383,6 +386,11 @@ async function toolBrainHealth(
   // otherwise name its own words. `undefined` at local reach with the
   // owner gate off, so the operator's report is unchanged.
   const readable = readableAtContextReachOrUndefined(ctx);
+  const { attestationIndexStampReader } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .stamp();
   const result = runDoctor(
     ctx.vault,
     {
@@ -489,6 +497,11 @@ async function toolBrainStatus(
     reachView(ctx.vault, contextReach(ctx)),
   );
   const doctorOperations = await searchConfigOperations(defaultConfigPath());
+  const { attestationIndexStampReader } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .stamp();
   const snapshot = await buildOperatorSnapshot(ctx.vault, {
     policy,
     platformDirsEnv: processDirsEnv(),

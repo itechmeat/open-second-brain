@@ -36,11 +36,13 @@ import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { runSemanticLane } from "../../../src/core/search/pipeline/semantic-lane.ts";
 import {
-  RETRIEVAL_DEGRADATION,
   describeRetrievalDegradation,
-  RETRIEVAL_DEGRADATION_CODES,
   semanticLaneMissing,
 } from "../../../src/core/search/retrieval-trail.ts";
+import {
+  RETRIEVAL_DEGRADATION,
+  RETRIEVAL_DEGRADATION_CODES,
+} from "../../../src/core/search/vocabulary.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { runSemanticPhase } from "../../../src/core/search/semantic-phase.ts";
 import type { Store } from "../../../src/core/search/store.ts";

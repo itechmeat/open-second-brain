@@ -10,7 +10,7 @@
  */
 
 import type { TransportReach } from "../../graph/transport-reach.ts";
-import type { SearchConfigOperations } from "../../search/types.ts";
+import type { SearchConfigOperations } from "../../search/index.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
 import type { MarkdownNeutralizeMode, MarkerGrammarPort } from "../text/neutralize-markdown.ts";
 import type { BrainConfig, DoctorIssue } from "../types.ts";

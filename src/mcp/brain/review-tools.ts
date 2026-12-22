@@ -12,7 +12,7 @@ import { defaultConfigPath } from "../../core/config.ts";
 
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { resolveNearDuplicateRetireSiblingsEnabled } from "../../core/config.ts";
-import { resolveSearchConfig } from "../../core/search/search-config.ts";
+import type { ResolvedSearchConfig } from "../../core/search/index.ts";
 import { buildTimelineIndex } from "../../core/brain/temporal/build-index.ts";
 import { findStaleEntries } from "../../core/brain/temporal/stale-watch.ts";
 import { loadTemporalConfigSafe } from "../../core/brain/policy/config-exports.ts";
@@ -114,7 +114,12 @@ async function toolBrainReviewCandidates(
   // Surprisal annotation (t_fddfe64a) is best-effort: a resolvable
   // search config adds novelty ranking, anything else degrades to the
   // plain report.
-  let searchConfig: ReturnType<typeof resolveSearchConfig> | undefined;
+  let searchConfig: ResolvedSearchConfig | undefined;
+  const { resolveSearchConfig } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
   try {
     searchConfig = resolveSearchConfig({
       protectToOwner: restrictToOwner,

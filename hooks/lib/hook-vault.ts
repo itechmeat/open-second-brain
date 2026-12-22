@@ -22,8 +22,11 @@ import { configuredStore } from "../../src/core/store/read/store-entities.ts";
 import type { UnreachableVault } from "../../src/core/store/store-only.ts";
 import type { ConfigDiscovery } from "../../src/core/types.ts";
 import { lookAtDirectory } from "../../src/core/vault-unexaminable.ts";
-import type { ReindexStartInput, SearchConfigOperations } from "../../src/core/search/types.ts";
-import type { PackStampReads } from "../../src/core/search/pack-stamp.ts";
+import type {
+  PackStampReads,
+  ReindexStartInput,
+  SearchConfigOperations,
+} from "../../src/core/search/index.ts";
 
 type StoreOnlyModule = typeof import("../../src/core/store/store-only.ts");
 
@@ -181,14 +184,23 @@ export function reindexStartInput(): ReindexStartInput {
   return {
     startReindex: async (vault, configPath, dbPath, errors) => {
       const { startSelfHealReindex } = await import("../../src/core/maintenance/ensure-current.ts");
-      startSelfHealReindex(vault, configPath, dbPath, errors);
+      const { isWriterLockHeld } = await (
+        await import("../../src/core/search/index.ts")
+      )
+        .openSearch()
+        .maintenance();
+      startSelfHealReindex(vault, configPath, dbPath, errors, { isWriterLockHeld });
     },
     defaultConfigPath: async () => {
       const { defaultConfigPath } = await import("../../src/core/config.ts");
       return defaultConfigPath();
     },
     resolveChildConfig: async (request) => {
-      const { resolveSearchConfig } = await import("../../src/core/search/search-config.ts");
+      const { resolveSearchConfig } = await (
+        await import("../../src/core/search/index.ts")
+      )
+        .openSearch()
+        .config();
       return resolveSearchConfig({
         vault: request.vault,
         configPath: request.configPath,
@@ -223,7 +235,11 @@ export async function packStampOperations(): Promise<PackStampReads> {
  * configuration carries its members.
  */
 export async function searchConfigOperations(configPath: string): Promise<SearchConfigOperations> {
-  const { searchConfigNeeds } = await import("../../src/core/search/search-config.ts");
+  const { searchConfigNeeds } = await (
+    await import("../../src/core/search/index.ts")
+  )
+    .openSearch()
+    .config();
   const { readDeviceId } = await import("../../src/core/config.ts");
   const { openPolicy } = await import("../../src/core/brain/policy/index.ts");
   const policy = await openPolicy({ vault: null, configPath: "unused" }).groups("scope");

@@ -26,7 +26,7 @@
  */
 
 import { pathPresent } from "../vault-unexaminable.ts";
-import type { SearchConfigOperations } from "../search/types.ts";
+import type { SearchConfigOperations, SearchGroupsOf } from "../search/index.ts";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
@@ -37,8 +37,6 @@ import { join } from "node:path";
 
 import lockfile from "proper-lockfile";
 
-import { resolveSearchConfig, SEARCH_CONFIG_MEMBERS } from "../search/search-config.ts";
-import { indexBuildDetails, readIndexBuild } from "../search/build-progress.ts";
 import { checkVaultWriteable } from "../doctor.ts";
 import { NEXT_COMMAND_KEY, nextCommandField, type NextCommandField } from "./next-step.ts";
 import { BRAIN_ROOT_REL } from "./paths.ts";
@@ -122,15 +120,40 @@ export function collectRuntimeNotices(
   vault: string,
   opts: RuntimeNoticeOptions,
   configPath: string,
+  {
+    SEARCH_CONFIG_MEMBERS,
+    resolveSearchConfig,
+    readIndexBuild,
+    indexBuildDetails,
+  }: Pick<
+    SearchGroupsOf<"config" | "progress">,
+    "SEARCH_CONFIG_MEMBERS" | "resolveSearchConfig" | "readIndexBuild" | "indexBuildDetails"
+  >,
 ): RuntimeNotice[] {
   // The notices never query a process identity (see `withGateJudge`).
-  return withGateJudge("cheap", () => collectRuntimeNoticesJudged(vault, opts, configPath));
+  return withGateJudge("cheap", () =>
+    collectRuntimeNoticesJudged(vault, opts, configPath, {
+      SEARCH_CONFIG_MEMBERS,
+      resolveSearchConfig,
+      readIndexBuild,
+      indexBuildDetails,
+    }),
+  );
 }
 
 function collectRuntimeNoticesJudged(
   vault: string,
   opts: RuntimeNoticeOptions,
   configPath: string,
+  {
+    SEARCH_CONFIG_MEMBERS,
+    resolveSearchConfig,
+    readIndexBuild,
+    indexBuildDetails,
+  }: Pick<
+    SearchGroupsOf<"config" | "progress">,
+    "SEARCH_CONFIG_MEMBERS" | "resolveSearchConfig" | "readIndexBuild" | "indexBuildDetails"
+  >,
 ): RuntimeNotice[] {
   const env = opts.env ?? process.env;
   const optOut = env["OPEN_SECOND_BRAIN_RUNTIME_NOTICES"]?.trim().toLowerCase();

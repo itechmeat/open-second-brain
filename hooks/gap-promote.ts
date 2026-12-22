@@ -28,11 +28,6 @@ import {
 } from "../src/core/config.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
-import {
-  GAP_RECALL_MAX_ROWS,
-  gapScopedRecallRetriever,
-} from "../src/core/search/gaps/gap-recall.ts";
-import { autoCloseRecalledGaps, promoteGapsToTasks } from "../src/core/search/gaps/gap-loop.ts";
 import { defaultConfigSnapshotGate } from "../src/core/snapshots/snapshot-gate.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
@@ -110,6 +105,12 @@ async function main(): Promise<void> {
   if (!resolveGapLoopEnabled()) return;
 
   const disarm = armProcessCeiling({ ceilingMs: resolveHookCeilingMs() });
+  const {
+    promoteGapsToTasks,
+    autoCloseRecalledGaps,
+    gapScopedRecallRetriever,
+    GAP_RECALL_MAX_ROWS,
+  } = await (await import("../src/core/search/index.ts")).openSearch().gaps();
   try {
     try {
       asHookPayload(await readHookInput());

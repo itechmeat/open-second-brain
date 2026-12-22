@@ -13,9 +13,7 @@
 
 import { MissingOperationError } from "../../core/paths/index.ts";
 import { defaultConfigPath, resolveVault } from "../../core/config.ts";
-import { resolveSearchConfig } from "../../core/search/search-config.ts";
-import { type ResolvedSearchConfig } from "../../core/search/types.ts";
-import type { ParkedIndexTarget } from "../../core/search/parked-index.ts";
+import type { ParkedIndexTarget, ResolvedSearchConfig } from "../../core/search/index.ts";
 import { CliError, type FlagsSchema } from "../argparse.ts";
 import {
   NoVaultConfiguredError,
@@ -114,6 +112,11 @@ export async function resolveConfig(flags: SearchVerbFlags): Promise<ResolvedSea
       ? { semantic: { concurrency: Number(concurrencyFlag) } }
       : {}),
   };
+  const { resolveSearchConfig } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
   return resolveSearchConfig({
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
@@ -150,6 +153,11 @@ export async function resolveParkedTarget(cfg: ResolvedSearchConfig): Promise<Pa
   let defaultDbPath = "";
   let defaultVaultPath: string | null = null;
   const searchOperations = await searchConfigOperations(configPath);
+  const { resolveSearchConfig } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
   try {
     const plain = resolveSearchConfig({
       protectToOwner: restrictToOwner,

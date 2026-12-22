@@ -36,14 +36,10 @@ import {
 import type {
   RecallBenchmarkQueryResult,
   RecallBenchmarkReport,
-} from "../../../core/search/benchmark.ts";
-import { parseRecallBenchmarkDataset } from "../../../core/search/benchmark.ts";
-import {
-  runRerankEvalGate,
-  type RerankDelta,
-  type RerankEvalGateResult,
-} from "../../../core/search/rerank-eval-gate.ts";
-import type { ResolvedRerankConfig } from "../../../core/search/types.ts";
+  RerankDelta,
+  RerankEvalGateResult,
+  ResolvedRerankConfig,
+} from "../../../core/search/index.ts";
 import {
   CliError,
   flagBoolean,
@@ -230,6 +226,11 @@ export async function cmdSearchRerankEval(argv: ReadonlyArray<string>): Promise<
   } catch (e) {
     throw new CliError(`--dataset could not be read as JSON: ${(e as Error).message}`);
   }
+  const { parseRecallBenchmarkDataset, runRerankEvalGate } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .bench();
   const dataset = parseRecallBenchmarkDataset(raw);
   const cfg = await resolveConfig(flags);
   // The decision-model arm reports from the vault's call records: refused

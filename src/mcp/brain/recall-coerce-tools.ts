@@ -152,20 +152,41 @@ export async function toolBrainRetrievalPlan(
     args["token_budget"],
   );
   const agentScope = coerceAgentScope(ctx, args, true);
-  const { buildRetrievalPlan, serializeRetrievalPlan } =
-    await import("../../core/search/retrieval-plan.ts");
+  const { buildRetrievalPlan, serializeRetrievalPlan } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .telemetry();
   const claims = await (
     await import("../../core/claims/index.ts")
   )
     .openClaims()
     .groups("schemaPack");
+  const {
+    sessionFocusIsActive,
+    scoreSessionFocusTarget,
+    buildPackStamp,
+    emitRecallTelemetry,
+    recallTelemetryEnvelope,
+  } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("recallTelemetry", "focus", "packStamp");
   const plan = buildRetrievalPlan(ctx.vault, question, {
     loadSchemaPack: claims.loadSchemaPack,
     protectToOwner: ctx.protectToOwner,
     platformDirsEnv: processDirsEnv(),
     ...(tokenBudget !== undefined ? { tokenBudget } : {}),
     ...(agentScope !== undefined ? { agentScope } : {}),
-    pack: defaultRetrievalPlanPack,
+    pack: (vault, budget, scope, protectToOwner, platformDirsEnv) =>
+      defaultRetrievalPlanPack(vault, budget, scope, protectToOwner, platformDirsEnv, {
+        sessionFocusIsActive,
+        scoreSessionFocusTarget,
+        buildPackStamp,
+        emitRecallTelemetry,
+        recallTelemetryEnvelope,
+      }),
   });
   return { vault_path: vaultPathField(ctx), ...serializeRetrievalPlan(plan) };
 }

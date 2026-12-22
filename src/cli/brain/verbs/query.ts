@@ -17,13 +17,7 @@
  * ignored.
  */
 
-import {
-  queryByLogSince,
-  queryByPreference,
-  queryByRuleTopic,
-  BrainNotFoundError,
-  type QueryByTopicOptions,
-} from "../../../core/search/query.ts";
+import type { QueryByTopicOptions } from "../../../core/search/index.ts";
 import { parseIsoUtc } from "../../../core/text/index.ts";
 import {
   brainVerbContext,
@@ -98,6 +92,11 @@ export async function cmdBrainQuery(argv: string[]): Promise<number> {
     asOf = new Date(atMs);
   }
 
+  const { queryByPreference, queryByRuleTopic, queryByLogSince, BrainNotFoundError } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .records();
   try {
     if (flags["preference"]) {
       const out = queryByPreference(

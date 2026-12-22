@@ -9,11 +9,11 @@ import { defaultConfigPath } from "../../core/config.ts";
 
 import { isAbsolute, relative } from "node:path";
 import { resolveModelContextWindowEnvTokens } from "../../core/config.ts";
-import { SearchError } from "../../core/search/search-error.ts";
 import {
-  discloseSpentQuery,
+  SearchError,
   type BeliefSemanticRelevance,
-} from "../../core/search/belief-semantic-load.ts";
+  type SearchStampGroup,
+} from "../../core/search/index.ts";
 import { packContext } from "../../core/delivery/context-pack.ts";
 import { loadBrainConfig } from "../../core/brain/policy/config-exports.ts";
 import { type ContextReceiptOptions } from "../../core/audit/context-receipts.ts";
@@ -128,6 +128,7 @@ export function optionalModelArg(tool: string, args: Record<string, unknown>): s
  */
 export function discloseSpentPackQuery(
   semantic: BeliefSemanticRelevance | null,
+  { discloseSpentQuery }: Pick<SearchStampGroup, "discloseSpentQuery">,
 ): (e: SearchError) => SearchError {
   return (e) => {
     if (semantic === null || e.code !== "BELIEF_VECTORS_MISSING") return e;

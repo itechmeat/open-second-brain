@@ -12,8 +12,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * same rule search applies to them (`isPathReadableAtReach`).
  */
 
-import { CHANGES_DEFAULT_LIMIT, CHANGES_MAX_LIMIT } from "../../core/search/brain-store/changes.ts";
-import { SearchError } from "../../core/search/types.ts";
+import { CHANGES_DEFAULT_LIMIT, CHANGES_MAX_LIMIT, SearchError } from "../../core/search/index.ts";
 import { coerceInt, coerceStr } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -34,7 +33,11 @@ async function toolBrainChanges(
   const since = coerceStr(args, "since", false) ?? undefined;
   const limit = coerceInt(args, "limit", CHANGES_DEFAULT_LIMIT, 1, CHANGES_MAX_LIMIT);
   try {
-    const { buildBrainChanges } = await import("../../core/search/brain-store/changes-probe.ts");
+    const { buildBrainChanges } = await (
+      await import("../../core/search/index.ts")
+    )
+      .openSearch()
+      .storeFiles();
     const view = await buildBrainChanges({
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,

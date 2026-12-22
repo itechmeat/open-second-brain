@@ -31,7 +31,6 @@ import { defaultRegistry } from "../core/install/registry.ts";
 import "../core/install/adapters/all.ts";
 import type { DataOwnership } from "../core/install/ownership.ts";
 import { measureDataOwnership } from "../core/install/ownership-measure.ts";
-import { resolveSearchConfig } from "../core/search/search-config.ts";
 import { readEntitiesOf } from "../core/store/read/store-entities.ts";
 import { inspectStore, type StoreInspection } from "../core/store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
@@ -108,6 +107,11 @@ function countMarkdown(dir: string): number {
  * One predicate, one answer.
  */
 export async function searchIndexExists(vault: string, configPath?: string): Promise<boolean> {
+  const { SEARCH_CONFIG_MEMBERS, resolveSearchConfig } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
   return existsSync(
     resolveSearchConfig({
       protectToOwner: restrictToOwner,
@@ -130,6 +134,11 @@ export async function buildOnboardingChecklist(
   if (vault === null) return buildStoreOnlyChecklist(opts);
   const config = discoverConfig(opts.configPath).data;
   const searchOperations = await searchConfigOperations(opts.configPath ?? defaultConfigPath());
+  const { SEARCH_CONFIG_MEMBERS, resolveSearchConfig } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
   const search = resolveSearchConfig({
     searchOperations,
     protectToOwner: restrictToOwner,
@@ -237,6 +246,11 @@ export async function buildOnboardingChecklist(
   ];
 
   const complete = steps.every((s) => s.optional || s.done);
+  const { readIndexBuild, indexBuildDetails } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .progress();
   const notices = collectRuntimeNotices(
     vault,
     {
@@ -246,20 +260,24 @@ export async function buildOnboardingChecklist(
       ...(opts.env !== undefined ? { env: opts.env } : {}),
     },
     opts.configPath ?? defaultConfigPath(),
+    { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails },
   );
 
   // Measured by the same function the install verb's close calls, so the
   // two surfaces cannot answer differently about where the search index
   // landed or which outbound integrations are configured. This checklist
   // supplies only the vault and the live adapter registry.
-  const data_ownership = measureDataOwnership({
-    searchOperations,
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    vault,
-    configPath: opts.configPath ?? defaultConfigPath(),
-    adapterTargets: defaultRegistry.targets(),
-  });
+  const data_ownership = measureDataOwnership(
+    {
+      searchOperations,
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      vault,
+      configPath: opts.configPath ?? defaultConfigPath(),
+      adapterTargets: defaultRegistry.targets(),
+    },
+    { resolveSearchConfig },
+  );
 
   return { vault, steps, notices, complete, data_ownership };
 }

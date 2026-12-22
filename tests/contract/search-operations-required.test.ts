@@ -80,6 +80,7 @@ import {
   walkScope,
   searchOperations,
 } from "../helpers/search-ports.ts";
+import { searchMembers } from "../helpers/search-members.ts";
 
 let env: ReturnType<typeof createTempVault>;
 beforeEach(() => {
@@ -170,12 +171,15 @@ describe("reads of a pack stamp", () => {
   });
 
   test("the anticipatory cache refuses it too instead of reporting no refresh", async () => {
-    await expectEachRequired<PackStampReads>(stampReads, PACK_STAMP_READ_MEMBERS, (reads) =>
-      refreshAnticipatoryCache(
-        env.vault,
-        { searchOperations, ...source(), stampReads: reads, sessionId: "s", now: new Date() },
-        source().configPath,
-      ),
+    await expectEachRequired<PackStampReads>(
+      stampReads,
+      PACK_STAMP_READ_MEMBERS,
+      async (reads) =>
+        await refreshAnticipatoryCache(
+          env.vault,
+          { searchOperations, ...source(), stampReads: reads, sessionId: "s", now: new Date() },
+          source().configPath,
+        ),
     );
   });
 
@@ -390,13 +394,19 @@ describe("operations of a search configuration", () => {
     const each = (call: (port: SearchConfigOperations) => unknown) =>
       expectEachRequired(searchOperations, SEARCH_CONFIG_MEMBERS.always, call);
     await each((port) =>
-      collectRuntimeNotices(env.vault, { ...host, searchOperations: port }, configPath),
+      collectRuntimeNotices(
+        env.vault,
+        { ...host, searchOperations: port },
+        configPath,
+        searchMembers,
+      ),
     );
     await each((port) =>
       buildStoreStatusBlock(
         { vault: env.vault, configPath },
         { ...host, searchOperations: port },
         configPath,
+        searchMembers,
       ),
     );
     await each((port) =>
@@ -413,13 +423,16 @@ describe("operations of a search configuration", () => {
       detectSemanticDocumentDedup(env.vault, { ...host, searchOperations: port }, configPath),
     );
     await each((port) =>
-      measureDataOwnership({
-        ...host,
-        vault: env.vault,
-        configPath,
-        adapterTargets: [],
-        searchOperations: port,
-      }),
+      measureDataOwnership(
+        {
+          ...host,
+          vault: env.vault,
+          configPath,
+          adapterTargets: [],
+          searchOperations: port,
+        },
+        searchMembers,
+      ),
     );
     await each((port) => noteRefreshOperations(port));
     await each((port) =>
@@ -440,6 +453,7 @@ describe("operations of a search configuration", () => {
         host.platformDirsEnv,
         port,
         reindexStartInput(),
+        searchMembers,
       ),
     );
   });
@@ -454,7 +468,9 @@ describe("operations of a search configuration", () => {
       searchOperations,
     };
     expect(resolveConfiguredEmbeddingProvider(env.vault, { ...host, configPath })).toBeNull();
-    expect(Array.isArray(collectRuntimeNotices(env.vault, host, configPath))).toBe(true);
+    expect(Array.isArray(collectRuntimeNotices(env.vault, host, configPath, searchMembers))).toBe(
+      true,
+    );
     const evidence = await readIndexEvidence(
       env.vault,
       true,

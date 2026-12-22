@@ -76,37 +76,15 @@ import {
 } from "../../../core/brain/policy/signals/codes.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { formatStampMismatch } from "../../../core/integrity/index.ts";
-import { indexCheck } from "../../../core/search/indexer.ts";
-import { resolveCredentialContext } from "../../../core/search/search-config.ts";
-import {
-  serializeEmbedderRecordCensus,
-  serializePendingVectorCensus,
-  serializeStampMismatches,
-  serializeVisibilityHonestyFinding,
-} from "../../../core/search/serialize.ts";
 import type {
   CredentialSourceReport,
   EmbedderRecordCensus,
   IndexCheckReport,
   PendingVectorCensus,
   ResolvedSearchConfig,
+  SearchGroupsOf,
   VisibilityHonestyFinding,
-} from "../../../core/search/types.ts";
-import { PROVIDER_PROBE } from "../../../core/search/provider-probe.ts";
-import { acquireWriterLock } from "../../../core/search/store.ts";
-import {
-  keepWriterLeasesFresh,
-  WRITER_LEASE_BLOCKING_BUDGET_MS,
-} from "../../../core/search/store/writer-lock.ts";
-import { runIntegrityCheck } from "../../../core/search/store/lifecycle.ts";
-import { nowIso } from "../../../core/search/store/sql.ts";
-import {
-  deleteState,
-  getState,
-  INTEGRITY_CHECKED_AT_STATE_KEY,
-  INTEGRITY_FAULT_STATE_KEY,
-  setState,
-} from "../../../core/search/store/state.ts";
+} from "../../../core/search/index.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
 import {
   flagBoolean,
@@ -150,6 +128,7 @@ export type SearchCheckExit = (typeof SEARCH_CHECK_EXIT)[keyof typeof SEARCH_CHE
 export function exitCodeForCheck(
   report: IndexCheckReport,
   integrityExitCode: string | null,
+  { PROVIDER_PROBE }: Pick<SearchGroupsOf<"providers">, "PROVIDER_PROBE">,
 ): SearchCheckExit {
   const probeFatal = report.providerProbe === PROVIDER_PROBE.unreachable ? 1 : 0;
   if (report.fatal.length > probeFatal || integrityExitCode !== null) {
@@ -291,7 +270,21 @@ function announceScan(dbPath: string, bytes: number): void {
  * rather than swallowed, because a fault nobody could record is a fault
  * the read path will not act on.
  */
-function recordVerdict(db: Database, dbPath: string, stamp: string, fault: string | null): boolean {
+function recordVerdict(
+  db: Database,
+  dbPath: string,
+  stamp: string,
+  fault: string | null,
+  {
+    setState,
+    INTEGRITY_CHECKED_AT_STATE_KEY,
+    deleteState,
+    INTEGRITY_FAULT_STATE_KEY,
+  }: Pick<
+    SearchGroupsOf<"storeRecords">,
+    "setState" | "INTEGRITY_CHECKED_AT_STATE_KEY" | "deleteState" | "INTEGRITY_FAULT_STATE_KEY"
+  >,
+): boolean {
   try {
     setState(db, INTEGRITY_CHECKED_AT_STATE_KEY, stamp);
     if (fault === null) deleteState(db, INTEGRITY_FAULT_STATE_KEY);
@@ -305,7 +298,13 @@ function recordVerdict(db: Database, dbPath: string, stamp: string, fault: strin
 }
 
 /** What this file records about its own last completed full check. */
-function readPriorCheck(db: Database): PriorCheck {
+function readPriorCheck(
+  db: Database,
+  {
+    getState,
+    INTEGRITY_CHECKED_AT_STATE_KEY,
+  }: Pick<SearchGroupsOf<"storeRecords">, "getState" | "INTEGRITY_CHECKED_AT_STATE_KEY">,
+): PriorCheck {
   try {
     return { kind: "read", at: getState(db, INTEGRITY_CHECKED_AT_STATE_KEY) };
   } catch (e) {
@@ -331,6 +330,24 @@ async function scanIntegrity(config: ResolvedSearchConfig): Promise<IntegrityRep
   const indexBytes = statSync(dbPath).size;
   announceScan(dbPath, indexBytes);
 
+  const { acquireWriterLock, keepWriterLeasesFresh, WRITER_LEASE_BLOCKING_BUDGET_MS } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .maintenance();
+  const {
+    setState,
+    INTEGRITY_CHECKED_AT_STATE_KEY,
+    deleteState,
+    INTEGRITY_FAULT_STATE_KEY,
+    getState,
+    runIntegrityCheck,
+    nowIso,
+  } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("storeRecords", "storeFiles");
   const release = await acquireWriterLock(dbPath);
   try {
     let db: Database;
@@ -344,7 +361,7 @@ async function scanIntegrity(config: ResolvedSearchConfig): Promise<IntegrityRep
       // Read the previous stamp through the SAME key the write-open gate
       // writes, so this verb consults the store's own record of its
       // health rather than a second one.
-      const priorCheck = readPriorCheck(db);
+      const priorCheck = readPriorCheck(db, { getState, INTEGRITY_CHECKED_AT_STATE_KEY });
 
       const startedAt = performance.now();
       // Held under the writer lock, which is kept fresh off this blocked
@@ -378,7 +395,12 @@ async function scanIntegrity(config: ResolvedSearchConfig): Promise<IntegrityRep
 
       const stamp = nowIso();
       const fault = verdict.ok ? null : verdict.fault;
-      const recorded = recordVerdict(db, dbPath, stamp, fault);
+      const recorded = recordVerdict(db, dbPath, stamp, fault, {
+        setState,
+        INTEGRITY_CHECKED_AT_STATE_KEY,
+        deleteState,
+        INTEGRITY_FAULT_STATE_KEY,
+      });
 
       return {
         scanned: true,
@@ -413,7 +435,21 @@ function serializeCredentialSources(report: CredentialSourceReport): Record<stri
   return { consulted: report.consulted, present_elsewhere: report.presentElsewhere };
 }
 
-function jsonForCheck(r: IndexCheckReport): Record<string, unknown> {
+function jsonForCheck(
+  r: IndexCheckReport,
+  {
+    serializePendingVectorCensus,
+    serializeEmbedderRecordCensus,
+    serializeVisibilityHonestyFinding,
+    serializeStampMismatches,
+  }: Pick<
+    SearchGroupsOf<"render">,
+    | "serializePendingVectorCensus"
+    | "serializeEmbedderRecordCensus"
+    | "serializeVisibilityHonestyFinding"
+    | "serializeStampMismatches"
+  >,
+): Record<string, unknown> {
   return {
     vault_readable: r.vaultReadable,
     index_dir_writable: r.indexDirWritable,
@@ -625,6 +661,19 @@ export async function cmdSearchCheck(argv: ReadonlyArray<string>): Promise<numbe
   });
   const cfg = await resolveConfig(flags);
   const jsonRequested = flagBoolean(flags, "json");
+  const {
+    indexCheck,
+    resolveCredentialContext,
+    PROVIDER_PROBE,
+    serializePendingVectorCensus,
+    serializeEmbedderRecordCensus,
+    serializeVisibilityHonestyFinding,
+    serializeStampMismatches,
+  } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "render", "index", "providers");
   // The one outbound call this verb makes. It is opt-OUT rather than
   // opt-in: every release so far has made it whenever a key resolved, and
   // a pre-flight that silently stopped testing the provider would be a
@@ -647,7 +696,12 @@ export async function cmdSearchCheck(argv: ReadonlyArray<string>): Promise<numbe
   if (jsonRequested) {
     process.stdout.write(
       JSON.stringify({
-        ...jsonForCheck(report),
+        ...jsonForCheck(report, {
+          serializePendingVectorCensus,
+          serializeEmbedderRecordCensus,
+          serializeVisibilityHonestyFinding,
+          serializeStampMismatches,
+        }),
         ...(integrity === null ? {} : { integrity: jsonForIntegrity(integrity) }),
       }) + "\n",
     );
@@ -661,5 +715,5 @@ export async function cmdSearchCheck(argv: ReadonlyArray<string>): Promise<numbe
   // A requested check that found a fault, could not run at all, or proved
   // the configured provider unreachable is not a clean pre-flight - none
   // of them may exit 0.
-  return exitCodeForCheck(report, integrity?.exitCode ?? null);
+  return exitCodeForCheck(report, integrity?.exitCode ?? null, { PROVIDER_PROBE });
 }

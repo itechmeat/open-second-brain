@@ -5,8 +5,7 @@
  * index.
  */
 
-import { expandHit } from "../../../core/search/cards.ts";
-import { SearchError } from "../../../core/search/search-error.ts";
+import { SearchError } from "../../../core/search/index.ts";
 import {
   CliError,
   flagBoolean,
@@ -51,6 +50,11 @@ export async function cmdSearchExpand(argv: ReadonlyArray<string>): Promise<numb
   const sessionScope = flagString(flags, "session-scope");
   const projectScope = flagString(flags, "project-scope");
   let result;
+  const { expandHit } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .expansion();
   try {
     result = await expandHit(cfg, {
       chunkId,

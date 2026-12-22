@@ -54,11 +54,8 @@ import {
 } from "../result-filters.ts";
 import { applyStructuredExclusions } from "../structured-lanes.ts";
 import type { HydratedChunk } from "../store/chunks.ts";
-import {
-  RETRIEVAL_DEGRADATION,
-  noteDegradation,
-  type RetrievalDegradationSink,
-} from "../retrieval-trail.ts";
+import { noteDegradation, type RetrievalDegradationSink } from "../retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../vocabulary.ts";
 import type { Store } from "../store.ts";
 import type {
   BrainSearchResult,

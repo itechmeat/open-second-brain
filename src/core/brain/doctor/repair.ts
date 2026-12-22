@@ -45,7 +45,7 @@
  */
 
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import type { SearchConfigOperations } from "../../search/types.ts";
+import type { SearchConfigOperations } from "../../search/index.ts";
 import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 import { basename, join } from "node:path";
 

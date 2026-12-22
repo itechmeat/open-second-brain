@@ -13,7 +13,7 @@
  */
 
 import { SafeguardTimeoutError } from "../core/brain/policy/index.ts";
-import { SearchError } from "../core/search/search-error.ts";
+import { SearchError } from "../core/search/index.ts";
 import { CliError } from "./argparse.ts";
 
 const KNOWN_VERBS = new Set([

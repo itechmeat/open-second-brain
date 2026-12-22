@@ -8,7 +8,7 @@ import { recordOriginOf, type RecordOrigin } from "../../core/brain/record-origi
 import { isAbsolute, relative, resolve } from "node:path";
 import { toPosix } from "../../core/path-safety.ts";
 import { resolveTimezone, defaultConfigPath } from "../../core/config.ts";
-import { type RecallTelemetryOptions } from "../../core/search/recall-telemetry.ts";
+import type { RecallTelemetryOptions } from "../../core/search/index.ts";
 import { RECALL_CHANNEL } from "../../core/audit/gate-telemetry.ts";
 import { isoSecond } from "../../core/brain/time.ts";
 import { formatLocalTimestamp } from "../../core/brain/present-time.ts";

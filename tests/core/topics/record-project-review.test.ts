@@ -32,6 +32,7 @@ import { capitalised, ideographs, wordsOutsideLatin } from "../../helpers/unicod
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -194,6 +195,7 @@ test("below local reach the topic counts of status leave the private records out
       { vault: a.vault, configPath: null },
       { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
+      searchMembers,
     ) as { topics: Topics }
   ).topics;
   const remote = withPrivateWithheld(
@@ -203,6 +205,7 @@ test("below local reach the topic counts of status leave the private records out
         { vault: a.vault, configPath: null },
         { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
+        searchMembers,
       ) as { topics: Topics },
   ).topics;
   expect(local.unassigned - remote.unassigned).toBe(3);

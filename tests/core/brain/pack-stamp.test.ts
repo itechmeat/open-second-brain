@@ -28,6 +28,7 @@ import { makeConfig } from "../../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 let vault: string;
 
@@ -306,6 +307,7 @@ describe("packContext stamp option", () => {
         maxTokens: 1_000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect("stamp" in report).toBe(false);
   });
@@ -327,6 +329,7 @@ describe("packContext stamp option", () => {
         },
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(report.stamp).toBeDefined();
     expect(report.stamp!.generatedAt).toBe(T0.toISOString());
@@ -356,6 +359,7 @@ describe("packContext stamp option", () => {
         },
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(report.stamp).toBeDefined();
   });

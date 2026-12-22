@@ -42,16 +42,11 @@
  */
 
 import {
-  COST_GATE_KEY,
-  EMBEDDING_GATE_REASON,
-  FORCE_COST_FLAG,
-  formatEstimatedUsd,
+  SEMANTIC_VECTOR_CODE,
   type EmbeddingGateReason,
-} from "../../../core/search/embedding-spend.ts";
-import {
-  EMBEDDING_PRICE_MODEL_KEY,
-  EMBEDDING_PRICE_RATE_KEY,
-} from "../../../core/search/embeddings/pricing.ts";
+  type SearchGroupsOf,
+  type VectorBackfillResult,
+} from "../../../core/search/index.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
 import { NEXT_COMMAND_KEY, resolveNextStep } from "../../../core/brain/next-step.ts";
 import {
@@ -63,15 +58,6 @@ import {
 import { isoSecond } from "../../../core/brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";
 import { resolveAgentName, defaultConfigPath } from "../../../core/config.ts";
-import {
-  semanticCapabilityIsBlocked,
-  semanticCapabilityLabel,
-  SEMANTIC_VECTOR_CODE,
-} from "../../../core/search/capability-tier.ts";
-import {
-  planVectorBackfill,
-  type VectorBackfillResult,
-} from "../../../core/search/vector-backfill.ts";
 import { advisoryIsLegal, emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 import { shellQuote } from "../../cron-recipe.ts";
 import { onInterrupt, reportInterrupted } from "../../interrupt.ts";
@@ -154,6 +140,9 @@ export interface BackfillNextStep {
  */
 export function backfillNextStep(
   result: Pick<VectorBackfillResult, "capability" | "pathPrefixes">,
+  {
+    semanticCapabilityIsBlocked,
+  }: Pick<SearchGroupsOf<"capability">, "semanticCapabilityIsBlocked">,
   platform: NodeJS.Platform = process.platform,
 ): BackfillNextStep {
   // WHICH exit depends on what is in the operator's way. Naming
@@ -223,7 +212,21 @@ function jsonForResult(result: VectorBackfillResult): Record<string, unknown> {
 }
 
 /** What lifts a gate refusal besides `--force-cost`, per reason. */
-function gateRemedy(reason: EmbeddingGateReason | null): string {
+function gateRemedy(
+  reason: EmbeddingGateReason | null,
+  {
+    EMBEDDING_GATE_REASON,
+    EMBEDDING_PRICE_MODEL_KEY,
+    EMBEDDING_PRICE_RATE_KEY,
+    COST_GATE_KEY,
+  }: Pick<
+    SearchGroupsOf<"providers">,
+    | "EMBEDDING_GATE_REASON"
+    | "EMBEDDING_PRICE_MODEL_KEY"
+    | "EMBEDDING_PRICE_RATE_KEY"
+    | "COST_GATE_KEY"
+  >,
+): string {
   return reason === EMBEDDING_GATE_REASON.unpriced
     ? `set ${EMBEDDING_PRICE_MODEL_KEY} and ${EMBEDDING_PRICE_RATE_KEY}`
     : `raise ${COST_GATE_KEY}`;
@@ -238,10 +241,24 @@ async function renderHuman(result: VectorBackfillResult): Promise<void> {
     );
   }
   if (result.pathPrefixes.length > 0) info(`  scope: ${result.pathPrefixes.join(", ")}`);
+  const {
+    formatEstimatedUsd,
+    FORCE_COST_FLAG,
+    semanticCapabilityIsBlocked,
+    semanticCapabilityLabel,
+    EMBEDDING_GATE_REASON,
+    EMBEDDING_PRICE_MODEL_KEY,
+    EMBEDDING_PRICE_RATE_KEY,
+    COST_GATE_KEY,
+  } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("providers", "capability");
   if (result.pending > 0) info(`  estimated cost: ${formatEstimatedUsd(result.estimatedCostUsd)}`);
   if (!result.applied && result.blocked) {
     info(
-      `  cost gate: would refuse (${result.reason}); add ${FORCE_COST_FLAG} or ${gateRemedy(result.reason)}`,
+      `  cost gate: would refuse (${result.reason}); add ${FORCE_COST_FLAG} or ${gateRemedy(result.reason, { EMBEDDING_GATE_REASON, EMBEDDING_PRICE_MODEL_KEY, EMBEDDING_PRICE_RATE_KEY, COST_GATE_KEY })}`,
     );
   }
   if (result.retries > 0) info(`  provider retries: ${result.retries}`);
@@ -278,6 +295,11 @@ export async function cmdSearchVectorBackfill(argv: ReadonlyArray<string>): Prom
   // on, and a throw between `onInterrupt()` and the `try` would skip it.
   const interrupt = onInterrupt(OPERATION.reindex);
   let result: VectorBackfillResult;
+  const { planVectorBackfill, semanticCapabilityIsBlocked } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("capability", "vectorBackfill");
   try {
     result = await planVectorBackfill(cfg, {
       apply,
@@ -324,7 +346,7 @@ export async function cmdSearchVectorBackfill(argv: ReadonlyArray<string>): Prom
     }
   }
 
-  const advice = backfillNextStep(result);
+  const advice = backfillNextStep(result, { semanticCapabilityIsBlocked });
   const pendingAfter = result.pending - result.embedded;
 
   // A typo'd scope has nothing pending and would otherwise read like a

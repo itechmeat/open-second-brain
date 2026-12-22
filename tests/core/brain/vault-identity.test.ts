@@ -1066,8 +1066,8 @@ describe("the guard fires on Brain write paths", () => {
           event: "SessionStart",
           lineage: { rootId: "guard-root", parentId: "guard-root", depth: 1, source: "payload" },
         }),
-      write: (v) =>
-        void refreshAnticipatoryCache(
+      write: async (v) =>
+        void (await refreshAnticipatoryCache(
           v,
           {
             searchOperations,
@@ -1079,7 +1079,7 @@ describe("the guard fires on Brain write paths", () => {
             now: NOW,
           },
           defaultConfigPath(),
-        ),
+        )),
     },
   ];
 

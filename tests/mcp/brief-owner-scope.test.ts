@@ -432,10 +432,12 @@ describe("brain_brief view=digest answers the same caller as the digest resource
     );
   }
 
-  function digestResource(agentName: string): string {
-    return readResource(
-      { policy: testRulePolicy, vault, agentName, reach: TRANSPORT_REACH.local },
-      "o2b://digest/latest",
+  async function digestResource(agentName: string): Promise<string> {
+    return (
+      await readResource(
+        { policy: testRulePolicy, vault, agentName, reach: TRANSPORT_REACH.local },
+        "o2b://digest/latest",
+      )
     ).text;
   }
 
@@ -445,7 +447,7 @@ describe("brain_brief view=digest answers the same caller as the digest resource
     const toolMarkdown = String(
       (await call({ view: "digest", format: "markdown" }, OWNER_B))["content"],
     );
-    const resourceMarkdown = digestResource(OWNER_B);
+    const resourceMarkdown = await digestResource(OWNER_B);
 
     // The sections whose rows and counts the unfiltered render filled from
     // the other owner's events and records must match, character for

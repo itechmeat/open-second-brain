@@ -34,6 +34,7 @@ import { OUTBOUND_SERVICE, OUTBOUND_STATE } from "../../../src/core/install/owne
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 /** The env keys this test touches, saved and restored around each test. */
 const TOUCHED_ENV_KEYS = ["TAVILY_API_KEY", "BRAVE_API_KEY", "research-key"];
@@ -69,14 +70,17 @@ afterEach(() => {
 });
 
 function measured() {
-  return measureDataOwnership({
-    searchOperations,
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    vault: tempVault,
-    configPath,
-    adapterTargets: ["cursor"],
-  });
+  return measureDataOwnership(
+    {
+      searchOperations,
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      vault: tempVault,
+      configPath,
+      adapterTargets: ["cursor"],
+    },
+    searchMembers,
+  );
 }
 
 function researchRow() {

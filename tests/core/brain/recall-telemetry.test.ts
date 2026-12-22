@@ -25,6 +25,7 @@ import {
 import { CLIP_PROTECTED_PAYLOAD_KEYS } from "../../../src/core/audit/continuity/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 let vault: string;
 
@@ -152,6 +153,7 @@ describe("recall telemetry", () => {
         maxTokens: 1000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(plain.telemetryId).toBeUndefined();
 
@@ -168,6 +170,7 @@ describe("recall telemetry", () => {
         },
       },
       defaultConfigPath(),
+      searchMembers,
     );
 
     expect(instrumented.telemetryId).toStartWith("ctn_");
@@ -224,6 +227,7 @@ describe("recall telemetry", () => {
         },
       },
       defaultConfigPath(),
+      searchMembers,
     );
 
     expect(pack.telemetryId).toStartWith("ctn_");

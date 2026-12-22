@@ -31,6 +31,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 const AUTO_ENV = "OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION";
 const ENV_KEYS = [
@@ -149,6 +150,7 @@ describe("the store status block", () => {
       { vault, configPath: null },
       { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
+      searchMembers,
     );
     const migration = block["migration"] as { automatic: { state: string; next_start: string } };
     expect(migration.automatic.state).toBe("pending");
@@ -161,6 +163,7 @@ describe("the store status block", () => {
       { vault, configPath: null },
       { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
+      searchMembers,
     );
     const migration = block["migration"] as {
       automatic: { state: string; automatic: boolean; setting_problem?: string };

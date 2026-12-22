@@ -1,6 +1,4 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { resolveSearchConfig } from "../../../core/search/search-config.ts";
-import { fileContextRecall } from "../../../core/search/file-recall.ts";
 import { brainVerbContext, parse, usageError } from "../helpers.ts";
 import { reindexStartInput, searchConfigOperations } from "../../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
@@ -37,6 +35,11 @@ export async function cmdBrainFileContext(argv: string[]): Promise<number> {
     return usageError("brain file-context: --min-bytes must be a non-negative integer");
   }
 
+  const { resolveSearchConfig, fileContextRecall } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "fileRecall");
   const searchConfig = resolveSearchConfig({
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),

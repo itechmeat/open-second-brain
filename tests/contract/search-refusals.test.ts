@@ -54,6 +54,7 @@ import { detectSemanticDedup } from "../../src/core/upkeep/hygiene/detectors/ded
 import { detectSemanticDocumentDedup } from "../../src/core/upkeep/hygiene/detectors/document-dedup.ts";
 import { createTempVault, makeConfig, writeMd } from "../helpers/search-fixtures.ts";
 import { searchOperations, stampReads, walkScope } from "../helpers/search-ports.ts";
+import { searchMembers } from "../helpers/search-members.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 const host = { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() };
@@ -201,6 +202,7 @@ const PLACES: ReadonlyArray<Place> = [
         env.vault,
         { ...host, searchOperations: failingPort(error) },
         configPath,
+        searchMembers,
       ),
     absorbed: (answer: unknown[]) => expect(Array.isArray(answer)).toBe(true),
   },
@@ -225,13 +227,16 @@ const PLACES: ReadonlyArray<Place> = [
   {
     name: "the data ownership measure",
     call: (error) =>
-      measureDataOwnership({
-        ...host,
-        vault: env.vault,
-        configPath,
-        adapterTargets: [],
-        searchOperations: failingPort(error),
-      }),
+      measureDataOwnership(
+        {
+          ...host,
+          vault: env.vault,
+          configPath,
+          adapterTargets: [],
+          searchOperations: failingPort(error),
+        },
+        searchMembers,
+      ),
     absorbed: (answer: unknown) => expect(answer).toBeDefined(),
   },
   {
@@ -447,8 +452,8 @@ const PLACES: ReadonlyArray<Place> = [
   {
     name: "a refresh of the anticipatory cache",
     prepare: async () => bootstrapBrain(env.vault),
-    call: (error) =>
-      refreshAnticipatoryCache(
+    call: async (error) =>
+      await refreshAnticipatoryCache(
         env.vault,
         {
           ...host,

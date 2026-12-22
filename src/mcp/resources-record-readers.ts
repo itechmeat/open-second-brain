@@ -19,14 +19,7 @@ import {
   validateSlug,
   BRAIN_PREFERENCES_REL,
 } from "../core/brain/paths.ts";
-import {
-  BrainNotFoundError,
-  queryByPreference,
-  queryByRuleTopic,
-  RECORD_READ_MEMBERS,
-  type RecordReads,
-} from "../core/search/query.ts";
-import { requirePolicyOperations } from "../core/paths/index.ts";
+import type { RecordReads, SearchRecordsGroup } from "../core/search/index.ts";
 import { type ArtifactRefView } from "../core/brain/artifact-ref-view.ts";
 import { logEntriesAtReach, recordRefs } from "../core/brain/log-events-at-reach.ts";
 import {
@@ -40,23 +33,44 @@ import { deliveryRelForBrainArtifact, signalDeliveryRel } from "./brain/reach-ev
 import { MCPError } from "./protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../core/serving/index.ts";
 import type { RequestView, ResourceContent, ResourceContext } from "./resources-shared.ts";
-import { MIME_MARKDOWN, deliveryFor, notFound, readMarkdown } from "./resources-shared.ts";
+import { MIME_MARKDOWN, deliveryFor, readMarkdown } from "./resources-shared.ts";
 
 /**
- * The record reads of the context, refused by name when the caller of the
- * read did not add them.
+ * The record reads of the context. The query that takes them refuses a
+ * missing one by name before it reads anything.
  */
-function requireRecordReads(ctx: ResourceContext, consumer: string): RecordReads {
-  requirePolicyOperations(ctx.policy, RECORD_READ_MEMBERS, consumer);
+function recordReadsOf(ctx: ResourceContext): RecordReads {
   return ctx.policy as ResourceContext["policy"] & RecordReads;
 }
 
-export function readPreference(
+/**
+ * The error a resource raises for something the caller may not see.
+ *
+ * Byte-identical to the one a genuinely ABSENT artifact produces
+ * (`BrainNotFoundError`, rendered as `INTERNAL_ERROR` below), because a
+ * distinguishable refusal is an existence oracle over exactly the
+ * population the gate exists to hide - the same convention
+ * `preferences-collect.ts` states for counts and `brain_search_expand`
+ * already follows for a chunk id.
+ */
+function notFound(
+  id: string,
+  { BrainNotFoundError }: Pick<SearchRecordsGroup, "BrainNotFoundError">,
+): MCPError {
+  return new MCPError(INTERNAL_ERROR, new BrainNotFoundError(id).message);
+}
+
+export async function readPreference(
   ctx: ResourceContext,
   uri: string,
   rawId: string,
   view: RequestView,
-): ResourceContent {
+): Promise<ResourceContent> {
+  const { BrainNotFoundError, queryByPreference } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .records();
   if (!rawId.trim()) {
     throw new MCPError(INVALID_PARAMS, `resource id must not be empty: ${uri}`);
   }
@@ -81,10 +95,10 @@ export function readPreference(
   // Asked before the page is parsed: a withheld page that fails to parse
   // would otherwise answer with the parser's error, which names the page
   // an absent id never could.
-  if (!view.refs.row(...recordRefs(normalized))) throw notFound(normalized);
+  if (!view.refs.row(...recordRefs(normalized))) throw notFound(normalized, { BrainNotFoundError });
   let result;
   try {
-    result = queryByPreference(ctx.vault, normalized, requireRecordReads(ctx, "readPreference"));
+    result = queryByPreference(ctx.vault, normalized, recordReadsOf(ctx));
   } catch (err) {
     if (err instanceof BrainNotFoundError) {
       throw new MCPError(INTERNAL_ERROR, err.message);
@@ -113,7 +127,7 @@ export function readPreference(
   // existed and was withheld, against "...for id 'pref-acme'" when it did
   // not - the presence of the prefix a one-bit existence oracle over the
   // whole reserved population.
-  if (!view.refs.visible(resolvedId)) throw notFound(normalized);
+  if (!view.refs.visible(resolvedId)) throw notFound(normalized, { BrainNotFoundError });
   // On a store-only machine the page is the one the fold rebuilds (task 2.10).
   const stored = storeMemoryPageAt(ctx.vault, vaultRelative(filePath, ctx.vault));
   const file =
@@ -134,12 +148,17 @@ export function readPreference(
   };
 }
 
-export function readRuleTopic(
+export async function readRuleTopic(
   ctx: ResourceContext,
   uri: string,
   rawSlug: string,
   view: RequestView,
-): ResourceContent {
+): Promise<ResourceContent> {
+  const { BrainNotFoundError, queryByRuleTopic } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .records();
   if (!rawSlug.trim()) {
     throw new MCPError(INVALID_PARAMS, `topic slug must not be empty: ${uri}`);
   }
@@ -150,7 +169,7 @@ export function readRuleTopic(
     // to one preference and several may carry it, so filtering afterwards
     // would report the topic as having no rule whenever another owner's
     // preference happened to sort first.
-    result = queryByRuleTopic(ctx.vault, rawSlug, requireRecordReads(ctx, "readRuleTopic"), {
+    result = queryByRuleTopic(ctx.vault, rawSlug, recordReadsOf(ctx), {
       ownerScope: view.ownerScope,
       transportReach: view.reach,
     });
@@ -276,7 +295,7 @@ export function shardAtReach(
 
 export function renderRuleTopicMarkdown(
   slug: string,
-  result: ReturnType<typeof queryByRuleTopic>,
+  result: ReturnType<SearchRecordsGroup["queryByRuleTopic"]>,
 ): string {
   const lines: string[] = [];
   lines.push(`# Brain topic: ${slug}`);
@@ -333,7 +352,7 @@ export function renderRuleTopicMarkdown(
  */
 export function ruleTopicObjectionSection(
   vault: string,
-  result: ReturnType<typeof queryByRuleTopic>,
+  result: ReturnType<SearchRecordsGroup["queryByRuleTopic"]>,
 ): { readonly text: string; readonly rel: string | null } {
   const sentence = buildRuleTopicObjection(vault, result);
   const text = `## Strongest objection\n\n- ${sentence.sentence}`;
@@ -350,7 +369,7 @@ export function ruleTopicObjectionSection(
  */
 export function buildRuleTopicObjection(
   vault: string,
-  result: ReturnType<typeof queryByRuleTopic>,
+  result: ReturnType<SearchRecordsGroup["queryByRuleTopic"]>,
 ): { readonly sentence: string; readonly rel: string | null } {
   const pref = result.preference;
   if (pref && pref.id.startsWith("ret-")) {

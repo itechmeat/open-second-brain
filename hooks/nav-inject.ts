@@ -20,7 +20,6 @@
  *     or malformed cadence stamp is treated as "due" (absent), never a throw.
  */
 
-import { SEARCH_CONFIG_MEMBERS } from "../src/core/search/search-config.ts";
 import { MissingOperationError, requirePolicyOperations } from "../src/core/paths/index.ts";
 import {
   defaultConfigPath,
@@ -78,6 +77,11 @@ async function main(): Promise<void> {
   if (!resolveNavTierEnabled()) return;
 
   const disarm = armProcessCeiling({ ceilingMs: resolveHookCeilingMs() });
+  const { SEARCH_CONFIG_MEMBERS } = await (
+    await import("../src/core/search/index.ts")
+  )
+    .openSearch()
+    .config();
   try {
     let payload;
     try {

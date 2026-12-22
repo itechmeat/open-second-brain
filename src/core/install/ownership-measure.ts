@@ -35,8 +35,11 @@ import {
   parseSecretReference,
   storeSecretName,
 } from "../brain/secrets/secret-ref.ts";
-import { resolveSearchConfig } from "../search/search-config.ts";
-import type { ResolvedSearchConfig, SearchConfigOperations } from "../search/types.ts";
+import type {
+  ResolvedSearchConfig,
+  SearchConfigOperations,
+  SearchGroupsOf,
+} from "../search/index.ts";
 import {
   buildDataOwnership,
   OUTBOUND_SERVICE,
@@ -223,7 +226,10 @@ function searchOutbound(search: ResolvedSearchConfig): {
  * path, so one failure to resolve it leaves three facts unestablished -
  * all three are reported as such rather than defaulted.
  */
-export function measureDataOwnership(opts: MeasureDataOwnershipOptions): DataOwnership {
+export function measureDataOwnership(
+  opts: MeasureDataOwnershipOptions,
+  { resolveSearchConfig }: Pick<SearchGroupsOf<"config">, "resolveSearchConfig">,
+): DataOwnership {
   let search: ResolvedSearchConfig | null = null;
   let searchFailure = "";
   try {

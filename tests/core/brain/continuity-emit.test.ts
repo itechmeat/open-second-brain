@@ -24,6 +24,7 @@ import { RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 let vault: string;
 
@@ -93,6 +94,7 @@ describe("no-consumer regression: gated surfaces stay silent with gates off", ()
         maxTokens: 500,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(report.items.length).toBe(1);
     expect(existsSync(continuityDir())).toBe(false);
@@ -100,7 +102,7 @@ describe("no-consumer regression: gated surfaces stay silent with gates off", ()
 
   test("buildPreCompressPack without receipt/telemetry options writes nothing to continuity", () => {
     writePref("beta", "Always beta");
-    const pack = buildPreCompressPack(vault, { topK: 3 }, defaultConfigPath());
+    const pack = buildPreCompressPack(vault, { topK: 3 }, defaultConfigPath(), searchMembers);
     expect(pack.items.length).toBeGreaterThanOrEqual(0);
     expect(existsSync(continuityDir())).toBe(false);
   });
@@ -139,6 +141,7 @@ describe("fail-open: a broken continuity store never fails the primary operation
         receipt: { host: "test", trigger: "context_pack" },
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(report.items.length).toBe(1);
     expect(report.telemetryId).toBeUndefined();
@@ -155,6 +158,7 @@ describe("fail-open: a broken continuity store never fails the primary operation
         telemetry: { host: "test", channel: RECALL_CHANNEL.cli },
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(pack.text.length).toBeGreaterThanOrEqual(0);
     expect(pack.telemetryId).toBeUndefined();

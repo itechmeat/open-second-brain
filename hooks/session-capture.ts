@@ -164,8 +164,8 @@ function handOff(payload: unknown): boolean {
 async function queuedRefresh(): Promise<AnticipatoryRefresh> {
   const stampReads = await packStampOperations();
   const searchOperations = await searchConfigOperations(defaultConfigPath());
-  return (vault, request) => {
-    refreshAnticipatoryCache(
+  return async (vault, request) => {
+    await refreshAnticipatoryCache(
       vault,
       {
         stampReads,
@@ -371,7 +371,7 @@ async function runHook(): Promise<void> {
       // The worker could not start: drain the queue here, under this
       // hook's own deadline, so the request is not left for a worker
       // that never comes and the hook still ends before the ceiling.
-      drainAnticipatoryQueue(workerVault, await queuedRefresh(), {
+      await drainAnticipatoryQueue(workerVault, await queuedRefresh(), {
         deadline: ceilingAt - FALLBACK_DRAIN_MARGIN_MS,
       });
     }
@@ -437,7 +437,7 @@ async function runRefreshWorker(): Promise<void> {
     onExpire: () => audit(vault, "hook_ceiling_exceeded", { mode: "anticipate" }),
   });
   try {
-    drainAnticipatoryQueue(vault, await queuedRefresh());
+    await drainAnticipatoryQueue(vault, await queuedRefresh());
   } finally {
     // What this run verified is kept now, not at exit: a worker killed
     // at its ceiling keeps it.

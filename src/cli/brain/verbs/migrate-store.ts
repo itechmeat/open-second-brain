@@ -24,7 +24,7 @@
  */
 
 import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
-import { describeIndexEstimate } from "../../../core/search/index-estimate.ts";
+import type { SearchGroupsOf } from "../../../core/search/index.ts";
 import { PERMISSIONS_DOCUMENT_REL } from "../../../core/brain/policy/permissions/document.ts";
 import {
   planMigrationDryRun,
@@ -177,8 +177,13 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
     return failWith("plan the brain store migration", exc);
   }
 
+  const { describeIndexEstimate } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .render();
   if (json) writeJson(plan);
-  else process.stdout.write(renderDryRun(plan));
+  else process.stdout.write(renderDryRun(plan, { describeIndexEstimate }));
   return plan.ok ? 0 : 1;
 }
 
@@ -415,7 +420,10 @@ function itemsLine(s: SurfaceReport): string {
 }
 
 /** The dry run as text. */
-export function renderDryRun(plan: MigrationDryRun): string {
+export function renderDryRun(
+  plan: MigrationDryRun,
+  { describeIndexEstimate }: Pick<SearchGroupsOf<"render">, "describeIndexEstimate">,
+): string {
   const out: string[] = [
     "Brain store migration, dry run: nothing was written.",
     `vault: ${plan.vault}`,

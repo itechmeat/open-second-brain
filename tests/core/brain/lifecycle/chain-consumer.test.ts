@@ -9,6 +9,7 @@ import { packContext } from "../../../../src/core/delivery/context-pack.ts";
 import { deriveTrust } from "../../../../src/core/search/enrich.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { searchMembers } from "../../../helpers/search-members.ts";
 
 let vault: string;
 
@@ -52,6 +53,7 @@ test("a chain of three superseding memories injects only the tip by default", ()
       maxTokens: 5000,
     },
     defaultConfigPath(),
+    searchMembers,
   );
   const ids = report.items.map((i) => i.id);
   expect(ids).toContain("pref-c");
@@ -73,6 +75,7 @@ test("the explicit historical flag keeps the whole chain", () => {
       includeHistorical: true,
     },
     defaultConfigPath(),
+    searchMembers,
   );
   const ids = report.items.map((i) => i.id).toSorted();
   expect(ids).toEqual(["pref-a", "pref-b", "pref-c"]);
@@ -90,6 +93,7 @@ test("non-chain memories inject byte-identically with and without tip preference
       maxTokens: 5000,
     },
     defaultConfigPath(),
+    searchMembers,
   )
     .items.map((i) => i.id)
     .toSorted();
@@ -102,6 +106,7 @@ test("non-chain memories inject byte-identically with and without tip preference
       includeHistorical: true,
     },
     defaultConfigPath(),
+    searchMembers,
   )
     .items.map((i) => i.id)
     .toSorted();

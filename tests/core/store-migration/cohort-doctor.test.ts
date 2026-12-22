@@ -32,6 +32,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 // Tests here run full migrations and the doctor, seconds each on a loaded
 // machine; see tests/helpers/cli-timeout.ts.
@@ -177,6 +178,7 @@ describe("the store status block on the migration cohort", () => {
       { vault: a.vault, configPath: null },
       { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
+      searchMembers,
     );
     const migration = block["migration"] as Record<string, unknown>;
     expect(migration["cohort"]).toMatchObject({
@@ -199,6 +201,7 @@ describe("the store status block on the migration cohort", () => {
       { vault: a.vault, configPath: null },
       { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
+      searchMembers,
     );
     expect((block["migration"] as Record<string, unknown>)["cohort"]).toBeNull();
   });

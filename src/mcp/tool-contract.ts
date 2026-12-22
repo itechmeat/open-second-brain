@@ -20,7 +20,7 @@ import type { ProgressSink } from "../core/brain/progress.ts";
 import type { ToolCeilingKind } from "../core/runtime/host-facts.ts";
 import type { HarnessId } from "../core/rules/scoped-rules.ts";
 import type { OwnerProtection } from "../core/brain/secrets/owner-protection.ts";
-import type { ReindexStartInput } from "../core/search/types.ts";
+import type { ReindexStartInput } from "../core/search/index.ts";
 import type { RuleCallerPort } from "../core/rules/index.ts";
 
 export interface ToolCapabilityEntry {
@@ -371,14 +371,23 @@ export function reindexStartInput(): ReindexStartInput {
   return {
     startReindex: async (vault, configPath, dbPath, errors) => {
       const { startSelfHealReindex } = await import("../core/maintenance/ensure-current.ts");
-      startSelfHealReindex(vault, configPath, dbPath, errors);
+      const { isWriterLockHeld } = await (
+        await import("../core/search/index.ts")
+      )
+        .openSearch()
+        .maintenance();
+      startSelfHealReindex(vault, configPath, dbPath, errors, { isWriterLockHeld });
     },
     defaultConfigPath: async () => {
       const { defaultConfigPath } = await import("../core/config.ts");
       return defaultConfigPath();
     },
     resolveChildConfig: async (request) => {
-      const { resolveSearchConfig } = await import("../core/search/search-config.ts");
+      const { resolveSearchConfig } = await (
+        await import("../core/search/index.ts")
+      )
+        .openSearch()
+        .config();
       return resolveSearchConfig({
         vault: request.vault,
         configPath: request.configPath,

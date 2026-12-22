@@ -16,6 +16,7 @@ import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 let vault: string;
 let configPath: string;
@@ -58,6 +59,7 @@ test("a healthy, indexed, lexical-only vault yields no notices", () => {
         env: {},
       },
       configPath,
+      searchMembers,
     ),
   ).toEqual([]);
 });
@@ -82,6 +84,7 @@ test("semantic enabled without a resolvable key yields a degraded notice", () =>
       env: {},
     },
     configPath,
+    searchMembers,
   );
   const codes = notices.map((n) => n.code);
   expect(codes).toContain("semantic_degraded");
@@ -101,6 +104,7 @@ test("a missing search index yields an index notice", () => {
       env: {},
     },
     configPath,
+    searchMembers,
   );
   expect(notices.map((n) => n.code)).toContain("search_index_missing");
 });
@@ -119,6 +123,7 @@ test.skipIf(CHMOD_CANNOT_DENY)("a read-only vault yields a read-only notice", ()
       env: {},
     },
     configPath,
+    searchMembers,
   );
   expect(notices.map((n) => n.code)).toContain("vault_read_only");
 });
@@ -135,6 +140,7 @@ test("the opt-out env suppresses all notices", () => {
       env: { OPEN_SECOND_BRAIN_RUNTIME_NOTICES: "false" },
     },
     configPath,
+    searchMembers,
   );
   expect(notices).toEqual([]);
 });
@@ -163,6 +169,7 @@ test("an initialized vault with no identity marker yields a marker notice", () =
       env: {},
     },
     configPath,
+    searchMembers,
   ).map((n) => n.code);
   expect(codes).toContain("vault_marker_absent");
 });
@@ -181,6 +188,7 @@ test("a vault with no Brain tree yields no marker notice", () => {
       env: {},
     },
     configPath,
+    searchMembers,
   ).map((n) => n.code);
   expect(codes).not.toContain("vault_marker_absent");
 });
@@ -199,6 +207,7 @@ test("a marked vault yields no marker notice", () => {
       env: {},
     },
     configPath,
+    searchMembers,
   ).map((n) => n.code);
   expect(codes).not.toContain("vault_marker_absent");
 });
@@ -218,6 +227,7 @@ test("an unreadable _brain.yaml is named rather than silently defaulted", () => 
       env: {},
     },
     configPath,
+    searchMembers,
   ).map((n) => n.code);
   expect(codes).toContain("brain_config_unreadable");
 });
@@ -256,6 +266,7 @@ test("a registered notice code carries its command as a structured field", () =>
       env: {},
     },
     configPath,
+    searchMembers,
   );
   const missing = notices.find((n) => n.code === "search_index_missing");
   expect(missing).toBeDefined();
@@ -279,6 +290,7 @@ test("a notice code with no registered exit carries no command and invents none"
       env: {},
     },
     configPath,
+    searchMembers,
   );
   // Both conditions are ambiguous by construction (see the comments at
   // each notice site), so neither may acquire a command to look uniform.
@@ -301,6 +313,7 @@ test("no notice embeds its command in prose", () => {
       env: {},
     },
     configPath,
+    searchMembers,
   );
   // Both prose-carrying conditions hold at once: no index, and semantic
   // enabled with no key.
@@ -325,6 +338,7 @@ test("the rendered block still names the command, byte-identically", () => {
       env: {},
     },
     configPath,
+    searchMembers,
   );
   expect(notices.map((n) => n.code)).toEqual(["semantic_degraded"]);
   expect(renderRuntimeNotices(notices)).toBe(HISTORICAL_SEMANTIC_BLOCK);
@@ -349,6 +363,7 @@ test("the index notice describes the self-healing read path, not a dead end", ()
       env: {},
     },
     configPath,
+    searchMembers,
   );
   const missing = notices.find((n) => n.code === "search_index_missing")!;
   // `openReadOrSelfHeal` builds the index and retries, so the old claim
@@ -376,6 +391,7 @@ test("a readable _brain.yaml yields no config notice", () => {
       env: {},
     },
     configPath,
+    searchMembers,
   ).map((n) => n.code);
   expect(codes).not.toContain("brain_config_unreadable");
 });
@@ -399,6 +415,7 @@ test("an index the first build is still building names the build and how far it 
         env: {},
       },
       configPath,
+      searchMembers,
     );
     expect(notices.map((n) => n.code)).toEqual(["search_index_building"]);
     const [building] = notices;
@@ -424,6 +441,7 @@ test("an index the first build is still building names the build and how far it 
         env: {},
       },
       configPath,
+      searchMembers,
     ).map((n) => n.code),
   ).toEqual(["search_index_missing"]);
 });

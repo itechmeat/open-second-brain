@@ -51,6 +51,7 @@ import { createTempVault, writeMd } from "../helpers/search-fixtures.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { FAKE_PROVIDER_KEY, fakeCredential } from "../helpers/fake-credentials.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { searchMembers } from "../helpers/search-members.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -271,18 +272,28 @@ test("every probe state maps to exactly one exit, and a machine fault outranks a
     providerReason: "connection refused",
     fatal: Object.freeze(["embedding provider unreachable: connection refused"]),
   });
-  expect(exitCodeForCheck(unreachable, null)).toBe(SEARCH_CHECK_EXIT.providerUnreachable);
+  expect(exitCodeForCheck(unreachable, null, searchMembers)).toBe(
+    SEARCH_CHECK_EXIT.providerUnreachable,
+  );
 
-  expect(exitCodeForCheck(healthyReport({ providerProbe: PROVIDER_PROBE.timedOut }), null)).toBe(
-    SEARCH_CHECK_EXIT.probeIncomplete,
-  );
-  expect(exitCodeForCheck(healthyReport({ providerProbe: PROVIDER_PROBE.skipped }), null)).toBe(
-    SEARCH_CHECK_EXIT.ok,
-  );
   expect(
-    exitCodeForCheck(healthyReport({ providerProbe: PROVIDER_PROBE.notConfigured }), null),
+    exitCodeForCheck(
+      healthyReport({ providerProbe: PROVIDER_PROBE.timedOut }),
+      null,
+      searchMembers,
+    ),
+  ).toBe(SEARCH_CHECK_EXIT.probeIncomplete);
+  expect(
+    exitCodeForCheck(healthyReport({ providerProbe: PROVIDER_PROBE.skipped }), null, searchMembers),
   ).toBe(SEARCH_CHECK_EXIT.ok);
-  expect(exitCodeForCheck(healthyReport(), null)).toBe(SEARCH_CHECK_EXIT.ok);
+  expect(
+    exitCodeForCheck(
+      healthyReport({ providerProbe: PROVIDER_PROBE.notConfigured }),
+      null,
+      searchMembers,
+    ),
+  ).toBe(SEARCH_CHECK_EXIT.ok);
+  expect(exitCodeForCheck(healthyReport(), null, searchMembers)).toBe(SEARCH_CHECK_EXIT.ok);
 
   // A vault this machine cannot read is the more basic fault and keeps the
   // generic code, so the specific one never masks it.
@@ -295,11 +306,13 @@ test("every probe state maps to exactly one exit, and a machine fault outranks a
       "embedding provider unreachable: connection refused",
     ]),
   });
-  expect(exitCodeForCheck(alsoBroken, null)).toBe(SEARCH_CHECK_EXIT.fatal);
+  expect(exitCodeForCheck(alsoBroken, null, searchMembers)).toBe(SEARCH_CHECK_EXIT.fatal);
 
   // A requested integrity scan that condemned the file keeps the generic
   // code too, whatever the probe concluded.
-  expect(exitCodeForCheck(healthyReport(), "search-index-corrupt")).toBe(SEARCH_CHECK_EXIT.fatal);
+  expect(exitCodeForCheck(healthyReport(), "search-index-corrupt", searchMembers)).toBe(
+    SEARCH_CHECK_EXIT.fatal,
+  );
 
   // The table is a table: no two states share an exit by accident.
   const codes = Object.values(SEARCH_CHECK_EXIT);

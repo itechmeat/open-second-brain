@@ -28,9 +28,7 @@ import type { BacklinkIndexPort, OrphanSessionPort } from "../core/brain/link-gr
 import type { IntakeReviewPort } from "../core/sources/intake/intake-reach.ts";
 import type { PageLintPolicy } from "../core/upkeep/page-lint.ts";
 import type { RuleClaimsPort } from "../core/rules/index.ts";
-import type { RecordReads } from "../core/search/query.ts";
-import type { PackStampReads } from "../core/search/pack-stamp.ts";
-import type { SearchConfigOperations } from "../core/search/types.ts";
+import type { PackStampReads, RecordReads, SearchConfigOperations } from "../core/search/index.ts";
 
 /** The claims door's operations, as the rule writers read them from their caller. */
 export async function ruleClaimsOperations(): Promise<RuleClaimsPort> {
@@ -329,7 +327,11 @@ export async function packStampOperations(): Promise<PackStampReads> {
  * configuration carries its members.
  */
 export async function searchConfigOperations(configPath: string): Promise<SearchConfigOperations> {
-  const { searchConfigNeeds } = await import("../core/search/search-config.ts");
+  const { searchConfigNeeds } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
   const { readDeviceId } = await import("../core/config.ts");
   const policy = await policyGroups("scope");
   const needs = searchConfigNeeds(configPath);

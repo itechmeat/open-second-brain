@@ -82,13 +82,13 @@ function persistedDecision(runId: string, questionId: string): RecallInjectDecis
   return raw.recall_decision;
 }
 
-test("the suite is registered with the bench verb and loads the committed sample", () => {
+test("the suite is registered with the bench verb and loads the committed sample", async () => {
   const registration = benchSuite("surfacing-replay");
   expect(registration).toBeDefined();
   expect(registration?.capabilities.embeddings).toBe(false);
   // The registry loader returns the BenchSuiteLoad wrapper; the fixture
   // rides its `fixture` field.
-  const fixture = registration?.loader(SAMPLE).fixture;
+  const fixture = (await registration?.loader(SAMPLE))?.fixture;
   expect(fixture?.name).toBe("surfacing-replay-sample");
   expect(fixture?.questions).toHaveLength(4);
   expect(fixture?.questions.every((q) => q.category === "proactive_recall")).toBe(true);
@@ -196,7 +196,7 @@ test("a notes-less fixture runs end to end: an empty vault can only miss or abst
   });
   const report = await runMemoryBench({
     searchOperations,
-    host: benchHost(),
+    host: await benchHost(),
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -241,7 +241,7 @@ test("a replayed duplicate of the previous prompt structurally abstains", async 
   });
   const report = await runMemoryBench({
     searchOperations,
-    host: benchHost(),
+    host: await benchHost(),
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -286,7 +286,7 @@ test("a replayed slash command with a recorded previous prompt structurally abst
   });
   const report = await runMemoryBench({
     searchOperations,
-    host: benchHost(),
+    host: await benchHost(),
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -310,7 +310,7 @@ test("the calibrated gate posts zero false fires; a permissive zero floor false-
   // The shipped calibration (the hook floor, via the calculator).
   const calibrated = await runMemoryBench({
     searchOperations,
-    host: benchHost(),
+    host: await benchHost(),
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -324,7 +324,7 @@ test("the calibrated gate posts zero false fires; a permissive zero floor false-
   // run, not a resume of the calibrated one.
   const permissive = await runMemoryBench({
     searchOperations,
-    host: benchHost(),
+    host: await benchHost(),
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -341,7 +341,7 @@ test("per-turn injected_tokens: an abstain injects nothing and costs zero", asyn
   const fixture = loadReplayBenchFixture(SAMPLE);
   const calibrated = await runMemoryBench({
     searchOperations,
-    host: benchHost(),
+    host: await benchHost(),
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -364,7 +364,7 @@ test("checkpoint and resume: a resumed run reports the same persisted decisions"
   const fixture = loadReplayBenchFixture(SAMPLE);
   const first = await runMemoryBench({
     searchOperations,
-    host: benchHost(),
+    host: await benchHost(),
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
@@ -373,7 +373,7 @@ test("checkpoint and resume: a resumed run reports the same persisted decisions"
   });
   const resumed = await runMemoryBench({
     searchOperations,
-    host: benchHost(),
+    host: await benchHost(),
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,

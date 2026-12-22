@@ -36,8 +36,8 @@ import {
   SEMANTIC_CAPABILITY_TIER,
   semanticCapabilityIsBlocked,
   semanticCapabilityLabel,
-  SEMANTIC_VECTOR_CODE,
 } from "../../../src/core/search/capability-tier.ts";
+import { SEMANTIC_VECTOR_CODE } from "../../../src/core/search/vocabulary.ts";
 import {
   providerProducesVectors,
   type EmbeddingProvider,

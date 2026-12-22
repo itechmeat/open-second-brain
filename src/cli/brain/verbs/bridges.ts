@@ -23,9 +23,7 @@ import {
   SafeguardTimeoutError,
 } from "../../../core/brain/policy/index.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
-import { resolveSearchConfig } from "../../../core/search/search-config.ts";
-import { Store } from "../../../core/search/store.ts";
-import { SearchError } from "../../../core/search/types.ts";
+import { SearchError, type Store } from "../../../core/search/index.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
@@ -64,6 +62,11 @@ export async function cmdBrainBridges(argv: string[]): Promise<number> {
 
   const { config, vault } = brainVerbContext(flags);
 
+  const { resolveSearchConfig, Store } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "store");
   try {
     if (action === "accept") {
       const { acceptBridge } = await (

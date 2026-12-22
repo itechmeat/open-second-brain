@@ -26,6 +26,7 @@ import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/bra
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 let vault: string;
 
@@ -58,6 +59,7 @@ describe("context receipts", () => {
         },
       },
       defaultConfigPath(),
+      searchMembers,
     );
 
     expect(pack.items.map((item) => item.id)).toEqual(["pref-alpha"]);
@@ -100,6 +102,7 @@ describe("context receipts", () => {
         },
       },
       defaultConfigPath(),
+      searchMembers,
     );
 
     expect(pack.receiptId).toStartWith("ctn_");

@@ -50,7 +50,7 @@ test("running the LoCoMo suite produces an o2b.bench.v1 report deterministically
   dirs.push(runsDir);
   const report = await runMemoryBench({
     searchOperations,
-    host: benchHost(),
+    host: await benchHost(),
     backgroundBuild: hostReindexStartInput(),
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,

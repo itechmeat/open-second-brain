@@ -45,7 +45,7 @@ import {
 } from "../../search/embeddings/sunset.ts";
 import { loadRerankRegistry } from "../../search/rerank/registry.ts";
 import { classifyRerankSunset, RERANK_SUNSET_SURVEY } from "../../search/rerank/sunset.ts";
-import type { ResolvedRerankConfig } from "../../search/types.ts";
+import type { ResolvedRerankConfig } from "../../search/index.ts";
 import { envOrConfig } from "../../validate.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";

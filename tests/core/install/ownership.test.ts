@@ -65,6 +65,7 @@ import { lexSource } from "../../helpers/source-lexer.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 const REPO_ROOT = resolve(import.meta.dir, "..", "..", "..");
 const VAULT = "/tmp/some-vault";
@@ -442,14 +443,17 @@ describe("the measurements the statement is composed from", () => {
   });
 
   function measured() {
-    return measureDataOwnership({
-      searchOperations,
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      vault: tempVault,
-      configPath,
-      adapterTargets: ["cursor"],
-    });
+    return measureDataOwnership(
+      {
+        searchOperations,
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        vault: tempVault,
+        configPath,
+        adapterTargets: ["cursor"],
+      },
+      searchMembers,
+    );
   }
 
   test("the default index is measured as inside the vault", () => {

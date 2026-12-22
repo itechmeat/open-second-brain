@@ -13,13 +13,10 @@
 import {
   CHANGES_DEFAULT_LIMIT,
   CHANGES_MAX_LIMIT,
-} from "../../../core/search/brain-store/changes.ts";
+  type BrainChangesView,
+} from "../../../core/search/index.ts";
 import { searchConfigOperations } from "../../helpers.ts";
 import { TRANSPORT_REACH } from "../../../core/graph/transport-reach.ts";
-import {
-  buildBrainChanges,
-  type BrainChangesView,
-} from "../../../core/search/brain-store/changes-probe.ts";
 import { CliError } from "../../argparse.ts";
 import { brainVerbContext, failWith, parse, writeJson } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
@@ -42,6 +39,11 @@ export async function cmdBrainChanges(argv: string[]): Promise<number> {
   const since = flags["since"] as string | undefined;
 
   let view: BrainChangesView;
+  const { buildBrainChanges } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .storeFiles();
   try {
     view = await buildBrainChanges({
       platformDirsEnv: processDirsEnv(),

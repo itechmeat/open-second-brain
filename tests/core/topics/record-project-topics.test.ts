@@ -29,6 +29,7 @@ import { callTool, serverIn, stampedProjects, switchedMachine } from "./fixtures
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -165,6 +166,7 @@ test("records that name no project, from two sessions, form a topic with no proj
     { vault: a.vault, configPath: null },
     { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
     defaultConfigPath(),
+    searchMembers,
   ) as {
     topics: { created: number; unassigned: number; without_project: number };
   };

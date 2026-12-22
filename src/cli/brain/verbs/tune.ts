@@ -13,13 +13,9 @@ import { defaultConfigPath } from "../../../core/config.ts";
 
 import { readFileSync } from "node:fs";
 
-import { parseRecallBenchmarkDataset } from "../../../core/search/benchmark.ts";
-import { tuneRecall } from "../../../core/search/tuning.ts";
-import { loadTunedParameters, resetTuning } from "../../../core/search/tuning-store.ts";
+import { SearchError } from "../../../core/search/index.ts";
 import { appendMetric } from "../../../core/audit/metrics.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
-import { resolveSearchConfig } from "../../../core/search/search-config.ts";
-import { SearchError } from "../../../core/search/types.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
@@ -51,6 +47,13 @@ export async function cmdBrainTune(argv: string[]): Promise<number> {
 
   const { config, vault } = brainVerbContext(flags);
 
+  const {
+    loadTunedParameters,
+    resolveSearchConfig,
+    resetTuning,
+    parseRecallBenchmarkDataset,
+    tuneRecall,
+  } = await (await import("../../../core/search/index.ts")).openSearch().groups("config", "bench");
   try {
     if (action === "status") {
       const tuned = loadTunedParameters(vault);

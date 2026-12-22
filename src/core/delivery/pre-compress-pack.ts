@@ -40,11 +40,7 @@ import {
 import { applyCharBudget, type CharBudgetDegradationMode } from "../audit/receipts/char-budget.ts";
 import { emitContextReceipt, type ContextReceiptOptions } from "../audit/context-receipts.ts";
 import { emitGatedTelemetry } from "../audit/continuity/emit.ts";
-import {
-  emitRecallTelemetry,
-  recallTelemetryEnvelope,
-  type RecallTelemetryOptions,
-} from "../search/recall-telemetry.ts";
+import type { RecallTelemetryOptions, SearchGroupsOf } from "../search/index.ts";
 import {
   contextSafetyReport,
   guardBrainContextSnippet,
@@ -266,6 +262,10 @@ export function buildPreCompressPack(
   vault: string,
   opts: PreCompressOptions,
   configPath: string,
+  {
+    emitRecallTelemetry,
+    recallTelemetryEnvelope,
+  }: Pick<SearchGroupsOf<"recallTelemetry">, "emitRecallTelemetry" | "recallTelemetryEnvelope">,
 ): PreCompressPack {
   const startedAtMs = Date.now();
   // One gate verdict for the whole build. The preference walk and the

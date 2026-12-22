@@ -57,7 +57,7 @@ import {
 import { resolveAgentName } from "../../core/config.ts";
 import { normalizeAgentScope } from "../../core/graph/agent-scope.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../core/graph/transport-reach.ts";
-import { isPathOwnerVisible, type FrontmatterCache } from "../../core/search/result-filters.ts";
+import type { FrontmatterCache } from "../../core/sources/provenance/reach-read.ts";
 import { coerceAgentScope, coerceBoolOptional, coerceStr } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -582,6 +582,11 @@ export async function toolBrainSearchBySource(
   // their number. An absent scope filters nothing.
   const scope = normalizeAgentScope(coerceAgentScope(ctx, args, false));
   const cache: FrontmatterCache = new Map();
+  const { isPathOwnerVisible } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .visibility();
   const visible =
     scope === null
       ? hits

@@ -41,16 +41,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  DANGLING_LINK_DEFINITION,
-  LINK_RATCHET_FIX_COMMAND,
-  judgeSubject,
-  measureVault,
-  parseCeiling,
-  serializeCeiling,
-  type LinkRatchetCeiling,
-  type LinkRatchetVerdict,
-} from "../src/core/search/link-ratchet.ts";
+import type {
+  LinkRatchetCeiling,
+  LinkRatchetVerdict,
+  SearchGroupsOf,
+} from "../src/core/search/index.ts";
 import { openPolicy } from "../src/core/brain/policy/index.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
@@ -97,7 +92,12 @@ function describe(verdict: LinkRatchetVerdict): string {
  * guard in this file: with `write` false the comparison above it has
  * already run, unchanged.
  */
-function updateCeilingFile(path: string, next: LinkRatchetCeiling, write: boolean): boolean {
+function updateCeilingFile(
+  path: string,
+  next: LinkRatchetCeiling,
+  write: boolean,
+  { serializeCeiling }: Pick<SearchGroupsOf<"ratchet">, "serializeCeiling">,
+): boolean {
   const text = readFileSync(path, "utf8");
   const updated = serializeCeiling(next);
   if (updated === text) return false;
@@ -108,6 +108,14 @@ function updateCeilingFile(path: string, next: LinkRatchetCeiling, write: boolea
 export async function runLinkRatchet(opts: LinkRatchetRunOptions): Promise<LinkRatchetRun> {
   const path = join(opts.root, CEILING_FILE);
   let ceiling: LinkRatchetCeiling;
+  const {
+    parseCeiling,
+    DANGLING_LINK_DEFINITION,
+    judgeSubject,
+    measureVault,
+    LINK_RATCHET_FIX_COMMAND,
+    serializeCeiling,
+  } = await (await import("../src/core/search/index.ts")).openSearch().ratchet();
   try {
     // Only the write form may read a ceiling recorded under an older
     // counting definition - it is the command the refusal names as the
@@ -167,7 +175,7 @@ export async function runLinkRatchet(opts: LinkRatchetRunOptions): Promise<LinkR
         dangling: v.measurement.measurable ? v.measurement.dangling : v.ceiling,
       })),
     };
-    if (updateCeilingFile(path, next, !opts.check) && !opts.check) {
+    if (updateCeilingFile(path, next, !opts.check, { serializeCeiling }) && !opts.check) {
       opts.stdout(`${label("wrote")}${CEILING_FILE}\n`);
     }
   }

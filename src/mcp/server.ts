@@ -843,7 +843,7 @@ export class MCPServer {
         ? await (await import("./rule-claims-operations.ts")).recordReadOperations()
         : {}),
     };
-    const content = readResource(
+    const content = await readResource(
       {
         policy,
         vault: this.vault,

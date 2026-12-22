@@ -34,7 +34,7 @@ import { listContinuityRecords } from "../audit/continuity/store.ts";
 import { deriveUsageSignals, type SourceUsage } from "../audit/continuity/usage-signal.ts";
 import { listLaneDirs } from "../store/lane-pages.ts";
 import { brainDirs } from "./paths.ts";
-import { summarizeRecallTelemetry } from "../search/recall-telemetry.ts";
+import type { SearchGroupsOf } from "../search/index.ts";
 import {
   listRecallTelemetry,
   type RecallTelemetrySummary,
@@ -109,6 +109,7 @@ export interface CollectExplorerConsoleOptions {
 
 export function collectExplorerConsole(
   vault: string,
+  { summarizeRecallTelemetry }: Pick<SearchGroupsOf<"recallTelemetry">, "summarizeRecallTelemetry">,
   opts: CollectExplorerConsoleOptions = {},
 ): ExplorerConsolePayload {
   const now = opts.now ?? new Date();

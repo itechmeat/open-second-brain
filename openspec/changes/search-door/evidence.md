@@ -81,3 +81,68 @@ The capture of the ordered results is byte-identical to the base. The two contro
 ## Boundaries
 
 `bun run boundaries:measure -- --module core/search` prints no `inner`, `shim`, `host` or `later` line. The baseline only loses entries; the C2 count of `search-config.ts` falls from 2 to 1, because the resolver and `searchConfigNeeds` read the environment through one function.
+
+# Evidence: search-door, part 2
+
+## Recorded shipped edges
+
+The 40 edges of 22 files, equal to `RECORDED` of `tests/contract/search-door.test.ts`.
+
+| File | Function that reads the inside | Inner files | Why it stays |
+| --- | --- | --- | --- |
+| `src/mcp/search-tools.ts` | the tool table, when it is built | `search-options-descriptor.ts` | The schema of the tool is a value of the table; the file loads 129 files, too many for the door |
+| `hooks/gap-agenda.ts` | the entry, through `renderGapAgenda` | `gaps/gap-loop.ts` | The entry has no slack for the door and the opener |
+| `src/core/snapshots/snapshot.ts` | the synchronous snapshot, restore and prune functions | `paths.ts`, `store-family.ts`, `store/lifecycle.ts`, `store/writer-lock.ts` | On the start path of hook entries that part 1 does not relieve |
+| `src/core/store-migration/dry-run.ts` | `planMigrationDryRun` | `brain-store/constants.ts`, `index-estimate.ts` | Synchronous, on the same start path |
+| `src/core/store-migration/legacy-claims.ts`, `legacy-scan.ts` | the synchronous scan of the legacy files | `store-family.ts` | As above |
+| `src/core/store-migration/migration-records.ts` | `migratedMark` | `brain-store/record-text.ts` | As above |
+| `src/core/store-migration/state-migrate.ts` | the plans and applications of a migration and a rollback | `store/writer-lock.ts` | As above |
+| `src/core/store-migration/surface-map.ts` | the surface table | `freshen.ts` | As above |
+| `src/core/brain/temporal/render/activity-line.ts`, `src/core/dream/freshness-trend.ts` | a forwarding statement each | `activity-line.ts`, `freshness-trend.ts` | They end with the declaration of their unit |
+| `src/core/brain/doctor/chunk-holds-check.ts` | `makeChunkHoldsCheck` | `embedding-spend.ts`, `search-config.ts`, `store/chunks.ts`, `store/state.ts` | A check of the doctor returns synchronously; the doctor is not declared |
+| `src/core/brain/doctor/embeddings-health-check.ts` | `makeEmbeddingsHealthCheck` | `embedding-spend.ts`, `indexer.ts`, `search-config.ts`, `store/counts.ts`, `store/state.ts`, `store/vectors.ts` | As above |
+| `src/core/brain/doctor/embedding-sunset-check.ts` | `makeEmbeddingSunsetCheck` | `embeddings/signature.ts`, `embeddings/sunset.ts`, `search-config.ts` | As above |
+| `src/core/brain/doctor/rerank-health-check.ts` | `makeRerankHealthCheck` | `embeddings/http-util.ts`, `embeddings/sunset.ts`, `rerank/registry.ts`, `rerank/sunset.ts`, `search-config.ts` | As above |
+| `src/core/brain/doctor/recall-channel-coverage.ts`, `store-integrity.ts` | their checks | `recall-telemetry.ts`, `freshen.ts` | As above |
+| `src/core/brain/doctor/health/concept-gap.ts` | the detection of concept gaps | `entities.ts` | As above |
+| `src/core/brain/owner-scope-view.ts` | `ownerScopeView` and `gatedOwnerScopeView` | `result-filters.ts` | Synchronous predicates; search reaches this file, so an import of the door would close a cycle through it |
+| `src/mcp/brain/reach-readable.ts` | `readableAtContextReach` | `result-filters.ts` | A synchronous predicate that many tool files build inline |
+| `src/core/upkeep/watchdog.ts`, `src/core/upkeep/storage/usage.ts` | `runBrainWatchdog`, `measureStorageUsage` | `paths.ts` | Synchronous reports of a unit that is not declared |
+
+## Loads of part 2
+
+The figures stand in Decision 7 of the design and in the pins of the route tests. The file sets of the traced points were compared with those of part 1; no point loads more files. The files that arrive are the door, the opener and `vocabulary.ts`; `belief-semantic-load.ts` at seven commands (the summary, the doctor in its three forms, the health report, the status and the trigger scan); and `self-heal.ts`, `index-repair.ts` and `entity-refresh.ts` at `brain status`, whose total falls from 1043 to 1038. Among the hook entries only the first three arrive. Every pin of the route tests of rules, claims, notes, link graph and portability and of the hook entries equals its measured figure; none is raised and no base column changed.
+
+One search command loads more files than in part 1 and fewer than on the base: `search vector-backfill`, with 669, 478 and 481. `search watch` runs until it is stopped and has no traced figure.
+
+## Results of part 2
+
+The complete outcome of every dataset query of both committed recall corpora, each asked with the default options, with the keyword lane alone and with evidence and explanation, was captured on the base, in part 1 and in part 2, each in a fresh process with one fixed instant for the searches. The three captures are byte-identical. A score multiplied by 1.0002 fails `tests/core/search/score-stability.test.ts`; one multiplied by one plus a trillionth passes that test and changes the capture.
+
+## Disabled behaviour
+
+Each run disabled one behaviour in a disposable copy of the tree and ran `bun test` on the named file, which passes on the untouched copy. Every failure below is a failed assertion or an error raised by the removed behaviour, none a missing import.
+
+| Behaviour removed | Test that fails |
+| --- | --- |
+| Noise of a billionth is added to each score; the final window is shuffled | promise 1 |
+| The link pass runs on every run; a changed note counts as unchanged | promise 2 |
+| Both visibility filters admit every page | promise 3 |
+| The degradation warning is never given; the choice of the keyword lane is ignored | promise 4 |
+| Every writer takes a lock name of its own; all indexes share one lock name | promises 5 and 6 |
+| One count of the notes behind the index, one key of the build starts, or one weights file for every vault | promise 6 |
+| A value of `negative-recall.ts` is exported by the door | the inventory of the door test and the closure of the load test |
+| `search-config.ts` forwards `search` | the case of the resolver file in the door test |
+| The group `config` imports `search.ts` too | the group case of the load test |
+| `open.ts` imports `search.ts` statically | the closure case and the opener case of the load test |
+| A test imports `brain-store/constants.ts` without an entry | the boundaries gate, rule D1 |
+
+Promise 6 fills the state list of the contract page: the build starts of two vaults are in flight together, both stores are caught up, a writer of one index is open while the other is indexed, feedback is folded for one vault, and an old index is counted for each. Two values are not filled there. `servedBuilds` is keyed by the open index itself, and `busySwitchWarned` only limits a repeated warning, so neither can carry a result from one vault to another.
+
+## State that holds no vault
+
+`ceilings` of `embeddings/provider-semaphore.ts` is keyed by the endpoint of a provider. `expectedObjects` of `schema.ts` holds the objects of the reference schema. `queryGate` of `benchmark.ts` limits the queries of a measurement that run at once. `jiebaCut` and `tinySegment` of `dense-script-tokenizer.ts` hold a loaded tokenizer. `savepoints` of `store/atomic.ts` is a counter for names. `exitHookInstalled` of `store-exit.ts` and of `store/writer-lock.ts`, `shortWindowWarned` and `roundingFilesystemWarned` are flags of the process.
+
+## Boundaries of part 2
+
+`bun run boundaries:check` against the branch of part 1 passes. `module.json` lists 13 modules and 87 exceptions, equal to the lines the measurement prints. The opener recogniser knows `openSearch`, and the two censuses that use it keep their populations.

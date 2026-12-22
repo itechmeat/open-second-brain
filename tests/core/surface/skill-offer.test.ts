@@ -18,6 +18,7 @@ import {
   SKILL_OFFER_ID_LENGTH,
 } from "../../../src/core/surface/skill-offer.ts";
 import type { SkillEntry } from "../../../src/core/surface/skills.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 const OFFERED = [
   { name: "embeddings-setup", path: "/skills/embeddings-setup" },
@@ -106,10 +107,13 @@ const SKILLS = [
 ];
 
 test("an attachment carries the offer id of exactly what it offered", () => {
-  const attachment = buildSkillAttachment({
-    query: "configure embedding providers for semantic search",
-    skills: SKILLS,
-  });
+  const attachment = buildSkillAttachment(
+    {
+      query: "configure embedding providers for semantic search",
+      skills: SKILLS,
+    },
+    searchMembers,
+  );
   expect(attachment.items.length).toBeGreaterThan(0);
   expect(attachment.offerId).toBe(
     computeSkillOfferId(
@@ -120,31 +124,43 @@ test("an attachment carries the offer id of exactly what it offered", () => {
 });
 
 test("the rendered block cites the offer id so an agent can quote it back", () => {
-  const attachment = buildSkillAttachment({
-    query: "configure embedding providers for semantic search",
-    skills: SKILLS,
-  });
+  const attachment = buildSkillAttachment(
+    {
+      query: "configure embedding providers for semantic search",
+      skills: SKILLS,
+    },
+    searchMembers,
+  );
   expect(attachment.block).toContain(attachment.offerId!);
   expect(attachment.block).toContain(SKILL_OFFER_ID_KEY);
 });
 
 test("an empty attachment has no offer id, because nothing was offered", () => {
-  const attachment = buildSkillAttachment({ query: "qqq zzz xxyyzz", skills: SKILLS });
+  const attachment = buildSkillAttachment(
+    { query: "qqq zzz xxyyzz", skills: SKILLS },
+    searchMembers,
+  );
   expect(attachment.items).toHaveLength(0);
   expect(attachment.offerId).toBeNull();
   expect(attachment.block).toBe("");
 });
 
 test("the offer id covers only the skills that survived the char budget", () => {
-  const wide = buildSkillAttachment({
-    query: "brain schema memory embedding search signals",
-    skills: SKILLS,
-  });
-  const narrow = buildSkillAttachment({
-    query: "brain schema memory embedding search signals",
-    skills: SKILLS,
-    maxSkills: 1,
-  });
+  const wide = buildSkillAttachment(
+    {
+      query: "brain schema memory embedding search signals",
+      skills: SKILLS,
+    },
+    searchMembers,
+  );
+  const narrow = buildSkillAttachment(
+    {
+      query: "brain schema memory embedding search signals",
+      skills: SKILLS,
+      maxSkills: 1,
+    },
+    searchMembers,
+  );
   expect(narrow.items).toHaveLength(1);
   expect(narrow.offerId).not.toBe(wide.offerId);
   expect(narrow.offerId).toBe(

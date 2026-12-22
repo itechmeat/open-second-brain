@@ -12,11 +12,9 @@ import { defaultConfigPath } from "../../../core/config.ts";
 
 import { readFileSync } from "node:fs";
 
-import { parseRecallBenchmarkDataset, runRecallBenchmark } from "../../../core/search/benchmark.ts";
+import { SearchError } from "../../../core/search/index.ts";
 import { appendMetric } from "../../../core/audit/metrics.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
-import { resolveSearchConfig } from "../../../core/search/search-config.ts";
-import { SearchError } from "../../../core/search/types.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
 import { reindexStartInput, searchConfigOperations } from "../../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
@@ -48,6 +46,11 @@ export async function cmdBrainBenchmark(argv: string[]): Promise<number> {
 
   const { config, vault } = brainVerbContext(flags);
 
+  const { parseRecallBenchmarkDataset, resolveSearchConfig, runRecallBenchmark } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "bench");
   try {
     let raw: unknown;
     try {

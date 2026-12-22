@@ -23,7 +23,6 @@ import {
 } from "../../core/audit/attestation/record.ts";
 import { attestationKeyPaths } from "../../core/audit/attestation/signing.ts";
 import { verifyAttestation } from "../../core/audit/attestation/verify.ts";
-import { attestationIndexStampReader } from "../../core/search/attestation-index-stamp.ts";
 import { unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR } from "../../core/serving/index.ts";
@@ -47,6 +46,11 @@ async function toolBrainAttestations(
     );
   }
 
+  const { attestationIndexStampReader } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .stamp();
   try {
     if (operation === "list") {
       // Name order is time order (the id is the compact UTC instant);

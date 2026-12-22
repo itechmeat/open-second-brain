@@ -1,4 +1,4 @@
-import { summarizeRecallTelemetry } from "../../../core/search/recall-telemetry.ts";
+import type { SearchGroupsOf } from "../../../core/search/index.ts";
 import {
   isRecallTelemetryMode,
   isRecallTelemetryStatus,
@@ -21,7 +21,12 @@ export async function cmdBrainRecallTelemetry(argv: string[]): Promise<number> {
   const subcommand = argv[0];
   const rest = argv.slice(1);
   if (subcommand === "list") return listTelemetry(rest);
-  if (subcommand === "summary") return summarizeTelemetry(rest);
+  const { summarizeRecallTelemetry } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .recallTelemetry();
+  if (subcommand === "summary") return summarizeTelemetry(rest, { summarizeRecallTelemetry });
   // Gate-decision telemetry (Workspace Insight Suite, t_65036e02).
   if (subcommand === "gate-list") return listGate(rest);
   if (subcommand === "gate-summary") return summarizeGate(rest);
@@ -56,7 +61,10 @@ function listTelemetry(argv: string[]): number {
   return 0;
 }
 
-function summarizeTelemetry(argv: string[]): number {
+function summarizeTelemetry(
+  argv: string[],
+  { summarizeRecallTelemetry }: Pick<SearchGroupsOf<"recallTelemetry">, "summarizeRecallTelemetry">,
+): number {
   const { flags } = parseTelemetryFlags(argv);
   const { vault, config } = brainVerbContext(flags);
   const summary = summarizeRecallTelemetry(

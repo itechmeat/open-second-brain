@@ -23,8 +23,11 @@
 import { describe, expect, test } from "bun:test";
 
 import { CliError, parseFlags } from "../../src/cli/argparse.ts";
-import { SEARCH_QUERY_FLAGS } from "../../src/cli/search/verbs/query.ts";
+import { searchQueryFlags } from "../../src/cli/search/verbs/query.ts";
+import { searchMembers } from "../helpers/search-members.ts";
 import { SEARCH_OPTION_ROWS } from "../../src/core/search/search-options-descriptor.ts";
+
+const SEARCH_QUERY_FLAGS = searchQueryFlags(searchMembers);
 
 /**
  * The pre-derivation literal, frozen. The derived portion of

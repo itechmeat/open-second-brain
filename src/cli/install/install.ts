@@ -272,14 +272,22 @@ function loadPayload(args: ParsedInstallArgs, env: InstallEnv) {
  * and the live adapter registry.
  */
 async function ownershipFor(env: InstallEnv, configPath: string): Promise<DataOwnership> {
-  return measureDataOwnership({
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    vault: env.vault,
-    configPath,
-    adapterTargets: defaultRegistry.targets(),
-    searchOperations: await searchConfigOperations(configPath),
-  });
+  const { resolveSearchConfig } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
+  return measureDataOwnership(
+    {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      vault: env.vault,
+      configPath,
+      adapterTargets: defaultRegistry.targets(),
+      searchOperations: await searchConfigOperations(configPath),
+    },
+    { resolveSearchConfig },
+  );
 }
 
 export async function cmdInstall(argv: string[]): Promise<number> {

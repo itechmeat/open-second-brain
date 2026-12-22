@@ -6,7 +6,7 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 
 1. The base is the tree with the declared notes, link graph and portability modules, before part 1. It is the base of both parts. Stop if a declaration is missing.
 2. Keep evidence of a run under one temporary directory outside the checkout and remove it at the end. Never read or write real user state.
-3. Write the failing test first. Keep every new file below 700 lines. Move no file and leave no shim.
+3. Write the failing test first. Keep every new file below 700 lines, the opener excepted, which holds one type and one method per group. Move no file and leave no shim.
 4. Compare loads as sets. The evidence of each slice lists for each traced point the files that left and the files that arrived. A file that Decision 7 does not name for the point, or a total above the base at a hook or a foreign route, stops the slice until it is compensated. No pin is raised.
 5. When a figure differs from the design, the measurement holds and the design is corrected in the same pull request.
 6. No new `require`, `createRequire` or other alternate loading form under `src`.
@@ -78,28 +78,29 @@ These slices wait for the follow-up, because they edit files it edits: 4.1 (the 
 - [x] 6.2 Repeat the traces of 0.2, 0.3 and 0.6 and state base, head, files left, files arrived and time per entry. Lower the pins that gained slack.
 - [x] 6.3 The capture is byte-identical and both controls behave as specified. The tests of 0.5 pass with the recorded counts and the added cases.
 - [x] 6.4 Run type check, lint, `fmt:check`, `check:paths:strict`, contract and architecture tests, the route tests, the census tests, the surface snapshots, `catalog:check`, the plugin mirror check, the pack manifest and the bundle check.
-- [x] 6.5 Correct figures and counts in this folder and run `openspec validate search-door --strict`. It passes while the changes that add the modified capabilities are open; only the archive of task 10.3 needs them archived.
+- [x] 6.5 Correct figures and counts in this folder and run `openspec validate search-door --strict`. It passes while the changes that add the modified capabilities are open; only the archive of task 10.4 needs them archived.
 
 ## 7. The door and its consumers (design Decisions 6, 7 and 8)
 
-- [ ] 7.1 Repeat 0.1 to 0.4 on the merged part 1. They show the room part 1 left; the base stays that of task 0.6.
-- [ ] 7.2 Write the door test first, then `vocabulary.ts`, `open.ts` and `index.ts`. The closure has 7 files.
-- [ ] 7.3 Convert the consumers group by group, the tool files of the server first, then commands, hooks and other modules. After each group trace every entry that reaches it. Compensate, split the group, or keep the edge and record its reason; correct the group table and the list of Decision 8.
-- [ ] 7.4 Teach the opener recogniser `openSearch`; both censuses keep their populations.
+- [x] 7.1 Repeat 0.1 to 0.4 on the merged part 1. They show the room part 1 left; the base stays that of task 0.6.
+- [x] 7.2 Write the door test first, then `vocabulary.ts`, `open.ts` and `index.ts`. The closure has 4 files.
+- [x] 7.3 Convert the consumers group by group, the tool files of the server first, then commands, hooks and other modules. After each group trace every entry that reaches it. Compensate, split the group, or keep the edge and record its reason; correct the group table and the list of Decision 8.
+- [x] 7.4 Teach the opener recogniser `openSearch`; both censuses keep their populations.
 
 ## 8. Declaration (design Decision 9)
 
-- [ ] 8.1 Write `module.json` from the printed lines, both catalogue rows and the changed exceptions of other declared modules.
-- [ ] 8.2 Run `bun run boundaries:update -- --base origin/main` and compare the recorded shipped edges with the list of the door test.
+- [x] 8.1 Write `module.json` from the printed lines, both catalogue rows and the changed exceptions of other declared modules.
+- [x] 8.2 Run `bun run boundaries:update -- --base <branch of part 1>` and compare the recorded shipped edges with the list of the door test.
 
 ## 9. Contract and tests (design Decision 10)
 
-- [ ] 9.1 Add both route tests with a pinned figure for each owned route. No route may exceed its base.
-- [ ] 9.2 Read every module-level binding again and write `docs/modules/core/search.md` with its state, promises and exceptions.
-- [ ] 9.3 Write the six promise tests and record one disabled-behaviour run for each promise and guard.
+- [x] 9.1 Add both route tests with a pinned figure for each owned route. No route may exceed its base.
+- [x] 9.2 Read every module-level binding again and write `docs/modules/core/search.md` with its state, promises and exceptions.
+- [x] 9.3 Write the six promise tests and record one disabled-behaviour run for each promise and guard.
 
 ## 10. Acceptance of part 2
 
-- [ ] 10.1 The gate reports no finding and the level is declared. Repeat 6.2, 6.3 and 6.4.
-- [ ] 10.2 Regenerate the module catalogue page, pack manifest, feature catalog and plugin mirrors by their commands.
-- [ ] 10.3 Correct this folder, validate it, and archive the change once the changes that add the modified capabilities are archived.
+- [x] 10.1 The gate reports no finding and the level is declared. Repeat 6.2, 6.3 and 6.4.
+- [x] 10.2 Regenerate the module catalogue page, pack manifest, feature catalog and plugin mirrors by their commands.
+- [x] 10.3 Correct this folder and validate it.
+- [ ] 10.4 Archive the change once the changes that add the modified capabilities are archived.

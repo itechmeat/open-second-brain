@@ -28,10 +28,7 @@ import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { validateOutputContract, type OutputSchema } from "../../src/mcp/output-contract.ts";
 import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
-import {
-  RETRIEVAL_DEGRADATION,
-  RETRIEVAL_TRAIL_KEY,
-} from "../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION, RETRIEVAL_TRAIL_KEY } from "../../src/core/search/vocabulary.ts";
 import { writeMd } from "../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";

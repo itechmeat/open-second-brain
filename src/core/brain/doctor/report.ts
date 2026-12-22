@@ -7,7 +7,7 @@
  */
 
 import type { TransportReach } from "../../graph/transport-reach.ts";
-import type { SearchConfigOperations } from "../../search/types.ts";
+import type { SearchConfigOperations } from "../../search/index.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
 import type { SemanticHealthReport } from "./health/reconcile.ts";
 import type { MarkdownNeutralizeMode } from "../text/neutralize-markdown.ts";

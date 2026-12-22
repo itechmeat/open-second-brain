@@ -109,6 +109,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 const KILL_CHILD = join(import.meta.dir, "fixtures", "kill-child.ts");
 
@@ -711,6 +712,7 @@ describe("a machine the operator rolled back", () => {
       { vault: bench.vault, configPath: null },
       { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
+      searchMembers,
     );
     const automatic = (block["migration"] as { automatic: Record<string, unknown> }).automatic;
     expect(automatic["state"]).toBe("rolled_back");
@@ -1003,6 +1005,7 @@ describe("a rollback that failed before it cleared the switch", () => {
           bench.vault,
           { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
           defaultConfigPath(),
+          searchMembers,
         ),
       ),
     ).not.toContain("rollback");
@@ -1046,6 +1049,7 @@ describe("a rollback that failed before it cleared the switch", () => {
           bench.vault,
           { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
           defaultConfigPath(),
+          searchMembers,
         ),
       ),
     ).not.toContain("rollback");

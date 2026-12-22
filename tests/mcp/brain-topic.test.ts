@@ -118,9 +118,11 @@ describe("brain_topic", () => {
     expect(shown["page"]).toContain("Status: Waiting");
     expect(shown["page"]).toContain(", blocker: Sync conflicts on pinned.md");
     expect(
-      readResource(
-        { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.local },
-        `o2b://topic/${topic}`,
+      (
+        await readResource(
+          { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.local },
+          `o2b://topic/${topic}`,
+        )
       ).text,
     ).toBe(shown["page"] as string);
   });
@@ -160,23 +162,29 @@ describe("brain_topic", () => {
     expect(topicRecords("private").map((r) => r.kind)).toEqual(["topic-create"]);
 
     // Both answer as a rule-topic slug with nothing recorded under it.
-    const resource = (uri: string) => {
+    const resource = async (uri: string) => {
       let text: string;
       try {
-        text = readResource(
-          { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.remote },
-          uri,
+        text = (
+          await readResource(
+            { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.remote },
+            uri,
+          )
         ).text;
       } catch (err) {
         text = (err as Error).message;
       }
       return text.replaceAll(personal, "<id>").replaceAll(missing, "<id>");
     };
-    expect(resource(`o2b://topic/${personal}`)).toBe(resource(`o2b://topic/${missing}`));
+    expect(await resource(`o2b://topic/${personal}`)).toBe(
+      await resource(`o2b://topic/${missing}`),
+    );
     expect(
-      readResource(
-        { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.local },
-        `o2b://topic/${personal}`,
+      (
+        await readResource(
+          { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.local },
+          `o2b://topic/${personal}`,
+        )
       ).text,
     ).toContain("# Health");
   });

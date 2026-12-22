@@ -25,12 +25,11 @@ import { buildEvidencePack, downrankTerminalEvidenceResults } from "../evidence-
 import {
   buildRetrievalTrail,
   corpusStatementFor,
-  INDEX_STALE_SECONDS,
-  RETRIEVAL_DEGRADATION,
   RETRIEVAL_RELATIONAL_PATH_CODE,
   type RelationalPathTrailEntry,
   type RetrievalDegradationDetail,
 } from "../retrieval-trail.ts";
+import { INDEX_STALE_SECONDS, RETRIEVAL_DEGRADATION } from "../vocabulary.ts";
 import {
   buildEvidenceVerification,
   coverageOverResults,

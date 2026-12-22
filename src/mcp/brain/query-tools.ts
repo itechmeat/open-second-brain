@@ -7,12 +7,6 @@ import { defaultConfigPath } from "../../core/config.ts";
  * BRAIN_TOOLS surface.
  */
 
-import {
-  BrainNotFoundError,
-  queryByLogSince,
-  queryByPreference,
-  queryByRuleTopic,
-} from "../../core/search/query.ts";
 import { parseIsoUtc } from "../../core/text/index.ts";
 import { queryAgentSources } from "../../core/audit/agent-source/query.ts";
 import { AGENT_SOURCE_CONTRIBUTION_KINDS } from "../../core/audit/agent-source/types.ts";
@@ -33,10 +27,6 @@ import {
   coerceStringOptional,
 } from "../coerce.ts";
 import { emitGatedTelemetry } from "../../core/audit/continuity/emit.ts";
-import {
-  emitRecallTelemetry,
-  recallTelemetryEnvelope,
-} from "../../core/search/recall-telemetry.ts";
 import { RECALL_CHANNEL } from "../../core/audit/gate-telemetry.ts";
 import { loadGuardrailsConfigSafe } from "../../core/brain/policy/config-exports.ts";
 import { normalizeAgentScope } from "../../core/graph/agent-scope.ts";
@@ -65,7 +55,6 @@ import {
   toolBrainWrites,
 } from "./query-writes-tools.ts";
 import { toolBrainUnlinkedMentions } from "./query-unlinked-tools.ts";
-import { readAllLogEntries } from "../../core/search/query.ts";
 import { memoryFolderPages } from "../../core/rules/memory-pages.ts";
 import { parseSignalPage } from "../../core/rules/signal.ts";
 import { parsePreferenceMeta, parseRetiredMeta } from "../../core/rules/preference.ts";
@@ -158,6 +147,18 @@ async function toolBrainQuery(
   const telemetry = coerceBoolOptional(args, "telemetry") ?? false;
   const telemetrySessionId = coerceStringOptional(args, "session_id", 512);
   const telemetryTurnId = coerceStringOptional(args, "turn_id", 512);
+  const {
+    recallTelemetryEnvelope,
+    emitRecallTelemetry,
+    BrainNotFoundError,
+    queryByPreference,
+    queryByRuleTopic,
+    queryByLogSince,
+  } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("recallTelemetry", "records");
   const telemetryEnvelope = recallTelemetryEnvelope({
     host: coerceStringOptional(args, "telemetry_host", 200) ?? RECALL_CHANNEL.mcp,
     channel: RECALL_CHANNEL.mcp,
@@ -329,6 +330,11 @@ async function toolBrainAgentQuery(
   const ownerScope = coerceAgentScope(ctx, args, false);
   const limit = coerceInt(args, "limit", 50, 1, 500);
   const offset = cursorOffsetArg("brain_agent_query", args);
+  const { readAllLogEntries } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .records();
   // Cursor paging is cut at this layer: the core query slices from the
   // first match, so the full matched set is fetched (the collection pass
   // already reads every page) and one offset window is taken here.

@@ -18,7 +18,7 @@ import { Database } from "bun:sqlite";
 import { createNote } from "../../../src/core/brain/notes/create-note.ts";
 import { claimNoteWriteRefresh } from "../../../src/core/search/post-write-refresh.ts";
 import { indexBehindCount, indexVault } from "../../../src/core/search/indexer.ts";
-import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/vocabulary.ts";
 import {
   INDEX_BEHIND_MEMO_TTL_MS,
   measureIndexBehind,

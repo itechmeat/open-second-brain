@@ -23,9 +23,7 @@
  * it exists so that no agent needs a path by heart.
  */
 
-import { readStoreIndexSummary } from "../search/brain-store/index-summary.ts";
-import type { SearchConfigOperations } from "../search/types.ts";
-import { resolveSearchConfig } from "../search/search-config.ts";
+import type { SearchConfigOperations, SearchGroupsOf } from "../search/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { isDualWriteEnabled } from "../store/dual-write.ts";
 import { migrationAvailability } from "../store/migration-availability.ts";
@@ -48,6 +46,10 @@ function indexBlock(
   source: StoreStatusSource,
   opts: StoreStatusOptions,
   configPath: string,
+  {
+    resolveSearchConfig,
+    readStoreIndexSummary,
+  }: Pick<SearchGroupsOf<"config" | "storeFiles">, "resolveSearchConfig" | "readStoreIndexSummary">,
 ): Record<string, unknown> | null {
   if (source.vault === null) return null;
   try {
@@ -162,6 +164,10 @@ export function buildStoreStatusBlock(
   source: StoreStatusSource,
   opts: StoreStatusOptions,
   configPath: string,
+  {
+    resolveSearchConfig,
+    readStoreIndexSummary,
+  }: Pick<SearchGroupsOf<"config" | "storeFiles">, "resolveSearchConfig" | "readStoreIndexSummary">,
 ): Record<string, unknown> {
   const facts = readStoreStatusFacts(source);
   if (!("location" in facts)) return { error: facts.error };
@@ -176,7 +182,7 @@ export function buildStoreStatusBlock(
     view_target: describeViewTarget(facts.source, location.root.path),
     device_id: facts.deviceId,
     dual_write_enabled: isDualWriteEnabled(source.configPath ?? undefined),
-    index: indexBlock(source, opts, configPath),
+    index: indexBlock(source, opts, configPath, { resolveSearchConfig, readStoreIndexSummary }),
     migration: migrationBlock(source, configPath),
     topics: topicsBlock(source),
     error: location.error,
