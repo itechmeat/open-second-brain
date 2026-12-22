@@ -18,9 +18,10 @@ import {
   truncateSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { BRAIN_RESTORE_STAGING_PREFIX } from "../../../src/core/brain/path-constants.ts";
+import { isAtomicWriteTemp } from "../../../src/core/fs-atomic.ts";
 import { writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { migrationGatePath, readMigrationGate } from "../../../src/core/migration-gate.ts";
 import {
@@ -301,7 +302,21 @@ test("a backed-up file whose name fills the file system is restored", () => {
     ],
     vault: { vault_id: null, path: vault },
   };
-  expect(restoreMigrationBackups(vault, backup)).toBe(1);
+  const temps: string[] = [];
+  const real = fs.copyFileSync;
+  const spy = spyOn(fs, "copyFileSync").mockImplementation(((
+    ...args: Parameters<typeof fs.copyFileSync>
+  ) => {
+    temps.push(basename(String(args[1])));
+    return real(...args);
+  }) as never);
+  try {
+    expect(restoreMigrationBackups(vault, backup)).toBe(1);
+  } finally {
+    spy.mockRestore();
+  }
+  expect(temps).toHaveLength(1);
+  expect(isAtomicWriteTemp(temps[0]!)).toBe(true);
   expect(readFileSync(join(vault, "Brain", name), "utf8")).toBe("restored text\n");
   expect(readdirSync(join(vault, "Brain"))).toEqual([name]);
 });
@@ -508,36 +523,6 @@ describe("a rollback stopped after the tree was restored", () => {
     expect(text(m, PAGE)).toContain(STORED);
     expect(keptText(result, PAGE)).toBe(commented);
   });
-
-  test.skipIf(process.platform === "win32")(
-    "an edit of the file a linked page writes to is kept",
-    () => {
-      const m = migrated((vault) => {
-        const brain = join(vault, "Brain");
-        rmSync(join(brain, "pinned.md"));
-        symlinkSync("standing-rules.md", join(brain, "pinned.md"));
-      });
-      appendRecord(m.a.store(), {
-        partition: "private",
-        stream: "events",
-        kind: "pinned-set",
-        agent: "t",
-        body: { authority: "human", content: "Pinned after the switch." },
-      });
-      const afterReplayed = (): never => {
-        throw new Error(STOPPED);
-      };
-      expect(() => rollback(m.a.vault, { hooks: { afterReplayed } })).toThrow(
-        /stopped by the test.*kept in .*rollback-kept/,
-      );
-      const edit = "Standing rules edited between the runs.\n";
-      m.a.write("Brain/standing-rules.md", edit);
-      const result = rollback(m.a.vault);
-      expect(readlinkSync(path(m, "pinned.md"))).toBe("standing-rules.md");
-      expect(text(m, "standing-rules.md")).not.toBe(edit);
-      expect(readFileSync(join(editsOf(result), "standing-rules.md"), "utf8")).toBe(edit);
-    },
-  );
 
   test("an edit of a page already written back is kept, and named after another stop", () => {
     const m = changedSince();

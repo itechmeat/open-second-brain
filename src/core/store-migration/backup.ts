@@ -89,7 +89,7 @@ export interface MigrationBackup {
 }
 
 const SNAPSHOT_DIR = "snapshot";
-const RESTORE_TEMP_PREFIX = ".restore-";
+const RESTORE_TEMP_PREFIX = ".restore.";
 const VERIFY_DIR = ".verify";
 const MANIFEST_FILE = "manifest.json";
 const UNPARSEABLE_FILE = "unparseable.jsonl";
@@ -458,7 +458,7 @@ export function restoreMigrationBackups(vault: string, backup: MigrationBackup):
   for (const row of backup.files) {
     const parts = row.path.split("/");
     const target = join(vault, ...parts);
-    const temp = join(dirname(target), `${RESTORE_TEMP_PREFIX}${process.pid}-${Date.now()}.tmp`);
+    const temp = join(dirname(target), `${RESTORE_TEMP_PREFIX}${process.pid}.${Date.now()}.0.tmp`);
     try {
       copyInto(join(backup.dir, FILES_DIR, ...parts), temp);
       if (sha256File(temp) !== row.sha256) {
