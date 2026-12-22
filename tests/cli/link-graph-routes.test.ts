@@ -2,11 +2,8 @@
  * The traced load of every link graph command, whose handler opens the
  * link graph door at its demand point beside the policy, rules, claims or
  * notes door whose operations it passes on. Each figure is measured and
- * pinned, at or below the figure before the link graph door, but for one:
- * `brain orphan-repair` loads four files more, because it takes the rules
- * and the notes operations through their doors and no removal at that
- * point makes up for the openers. `brain inbox-drain`, owned by another
- * module, is pinned at its measured figure.
+ * pinned, at or below the figure before the link graph door. `brain
+ * inbox-drain`, owned by another module, is pinned the same way.
  */
 import {
   afterAll,
@@ -51,14 +48,14 @@ const OWNED: ReadonlyArray<{
     name: "moc-audit",
     args: ["brain", "moc-audit", "hub", "--json"],
     exitCode: 1,
-    pin: 443,
+    pin: 437,
     base: 445,
   },
   {
     name: "bridges accept",
     args: ["brain", "bridges", "accept", "alpha.md", "beta.md", "--json"],
     exitCode: 0,
-    pin: 631,
+    pin: 625,
     base: 634,
   },
   {
@@ -67,14 +64,14 @@ const OWNED: ReadonlyArray<{
     args: ["brain", "bridges", "list", "--json"],
     exitCode: 0,
     opensDoor: false,
-    pin: 625,
+    pin: 619,
     base: 631,
   },
   {
     name: "backlinks",
     args: ["brain", "backlinks", "pref-hub", "--json"],
     exitCode: 0,
-    pin: 463,
+    pin: 457,
     base: 465,
   },
   {
@@ -82,64 +79,63 @@ const OWNED: ReadonlyArray<{
     args: ["brain", "clusters", "list", "--json"],
     exitCode: 0,
     opensDoor: false,
-    pin: 633,
+    pin: 627,
     base: 639,
   },
   {
     name: "co-occurrence",
     args: ["brain", "co-occurrence", "--json"],
     exitCode: 0,
-    pin: 334,
+    pin: 328,
     base: 335,
   },
   {
     name: "hallways",
     args: ["brain", "hallways", "mine", "--json"],
     exitCode: 0,
-    pin: 367,
+    pin: 361,
     base: 367,
   },
   {
     name: "links",
     args: ["brain", "links", "normalize", "--json"],
     exitCode: 0,
-    pin: 617,
+    pin: 611,
     base: 620,
   },
   {
-    // Four files above its figure before the door: the openers of link graph, rules and notes.
     name: "orphan-repair",
     args: ["brain", "orphan-repair", "--json"],
     exitCode: 0,
-    pin: 358,
+    pin: 352,
     base: 354,
   },
   {
     name: "repair-lane",
     args: ["brain", "repair-lane", "--json"],
     exitCode: 0,
-    pin: 489,
+    pin: 483,
     base: 505,
   },
   {
     name: "synthesise",
     args: ["brain", "synthesise", "pref-hub", "--json"],
     exitCode: 0,
-    pin: 396,
+    pin: 390,
     base: 398,
   },
   {
     name: "unlinked",
     args: ["brain", "unlinked", "pref-hub", "--json"],
     exitCode: 0,
-    pin: 387,
+    pin: 381,
     base: 387,
   },
 ];
 
 /** The unowned command at the same demand point, pinned at its measured figure. */
 const INBOX_DRAIN_ARGS = ["brain", "inbox-drain", "--json"] as const;
-const INBOX_DRAIN_PIN = 551;
+const INBOX_DRAIN_PIN = 547;
 /** Its figure before the link graph door. */
 const INBOX_DRAIN_BASE = 564;
 
@@ -173,7 +169,7 @@ function newFixture(): Fixture {
 
 describe("the link graph commands with a door at their demand point", () => {
   for (const command of OWNED) {
-    test(`${command.name} loads within its accepted figure`, () => {
+    test(`${command.name} loads within its pinned figure`, () => {
       const f = newFixture();
       const trace = traceCliRoute(
         [...command.args, "--vault", f.vault],
@@ -188,10 +184,7 @@ describe("the link graph commands with a door at their demand point", () => {
       ]);
       console.log(`${command.name} loads ${trace.files.length} src files (before ${command.base})`);
       expect(trace.files.length).toBeLessThanOrEqual(command.pin);
-      expect([command.name, command.pin <= command.base]).toEqual([
-        command.name,
-        command.name !== "orphan-repair",
-      ]);
+      expect([command.name, command.pin <= command.base]).toEqual([command.name, true]);
     });
   }
 

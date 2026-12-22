@@ -19,6 +19,7 @@
  * unreadable directory is uncertainty rather than a clean bill.
  */
 
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -76,7 +77,9 @@ function runCheck(): {
   const uncertain: DoctorUncertainEntry[] = [];
   mergeChainDanglingCheck.run(
     // Only `vault` is read; the rest of the context belongs to other checks.
-    { vault } as unknown as Parameters<typeof mergeChainDanglingCheck.run>[0],
+    { vault, policy: testRulePolicy } as unknown as Parameters<
+      typeof mergeChainDanglingCheck.run
+    >[0],
     { issues, uncertain },
   );
   return { issues, uncertain };

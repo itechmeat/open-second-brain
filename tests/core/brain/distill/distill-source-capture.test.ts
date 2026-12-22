@@ -38,6 +38,7 @@ import {
 import { hasUntrustedSourceMarker } from "../../../../src/core/rules/trust/untrusted-provenance.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { testMarkerGrammar } from "../../../helpers/rule-policy.ts";
 
 let vault: string;
 const NOW = new Date("2026-07-10T08:00:00Z");
@@ -69,6 +70,7 @@ function distill(
       ...(extra.excerpt !== undefined ? { excerpt: extra.excerpt } : {}),
     },
     {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: extra.now ?? NOW,

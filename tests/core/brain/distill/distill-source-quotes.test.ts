@@ -36,6 +36,7 @@ import { hashFile } from "../../../../src/core/sources/ingest/content-manifest.t
 import { BRAIN_DISTILLATIONS_REL } from "../../../../src/core/brain/paths.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { testMarkerGrammar } from "../../../helpers/rule-policy.ts";
 
 let vault: string;
 const NOW = new Date("2026-07-10T08:00:00Z");
@@ -65,6 +66,7 @@ function distill(
     vault,
     { sourcePath: SOURCE, claims },
     {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: opts.now ?? NOW,
@@ -190,6 +192,7 @@ const hidden = (claims: ReadonlyArray<DistillClaim>, strictQuotes = false): Dist
     vault,
     { sourcePath: SOURCE, claims },
     {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -234,6 +237,7 @@ describe("distillSource - a source the caller may not read", () => {
       vault,
       { sourcePath: SOURCE, claims: [VERBATIM] },
       {
+        ...testMarkerGrammar,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,

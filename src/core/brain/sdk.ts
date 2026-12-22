@@ -16,8 +16,8 @@
  *
  * The published call is `createBrain(vault)`. The facade is a composition
  * point: it takes the operations the core functions read from their caller
- * through the light doors of policy, claims and rules when this file is
- * loaded, so every method stays synchronous. Host code that has its own
+ * through the light doors of policy, claims, rules and notes when this file
+ * is loaded, so every method stays synchronous. Host code that has its own
  * configuration, snapshot gate or operations passes them.
  */
 
@@ -31,8 +31,7 @@ import { defaultConfigSnapshotGate } from "../snapshots/snapshot-gate.ts";
 import { openPolicy } from "./policy/index.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { DestructiveSnapshotGate } from "./types.ts";
-import type { CreateNoteInput, CreateNoteResult } from "./notes/index.ts";
-import { createNote } from "./notes/create-note.ts";
+import { openNotes, type CreateNoteInput, type CreateNoteResult } from "./notes/index.ts";
 import type { ExportedPreferencesJson, LlmsTxtExport } from "./portability/export.ts";
 import {
   exportPreferencesJson,
@@ -149,6 +148,7 @@ async function productOperations(): Promise<BrainSdkOperations> {
   const policy = openPolicy({ vault: null, configPath: "unused" });
   const claims = await openClaims().groups("guards", "schemaPack");
   const rules = await openRules().groups("gates", "pages", "preferences", "signals", "vaultMap");
+  const notes = await openNotes().groups("markers", "pending");
   return {
     ...(await policy.rulePolicy()),
     ...(await policy.groups("scope", "binding", "settings")),
@@ -168,10 +168,17 @@ async function productOperations(): Promise<BrainSdkOperations> {
     parseSignalPage: rules.parseSignalPage,
     loadVaultMap: rules.loadVaultMap,
     resolveTokens: rules.resolveTokens,
+    assertStagedTargetsAtReach: notes.assertStagedTargetsAtReach,
+    listPendingPages: notes.listPendingPages,
+    stageForReview: notes.stageForReview,
+    markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
   };
 }
 
 const PRODUCT_OPERATIONS: BrainSdkOperations = Object.freeze(await productOperations());
+
+/** The note writer, loaded with this file so that the method stays synchronous. */
+const { createNote } = await openNotes().create();
 
 /**
  * Build an in-process Brain facade bound to one vault. Each method

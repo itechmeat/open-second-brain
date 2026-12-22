@@ -6,9 +6,10 @@ import { renderDigest, type RenderDigestOptions } from "../../../core/delivery/d
 import {
   brainVerbContext,
   fail,
+  backlinkIndexOperation,
+  mergedLinkOperations,
   parse,
   parseOptionalIsoDate,
-  backlinkIndexOperation,
   openRulePolicy,
 } from "../helpers.ts";
 import { storePagesIn } from "../../../core/rules/memory-pages.ts";
@@ -52,7 +53,11 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
     sinceDate = new Date(until.getTime() - windowDays * 24 * 60 * 60 * 1000);
   }
   const opts: RenderDigestOptions = {
-    policy: { ...(await openRulePolicy()), ...(await backlinkIndexOperation()) },
+    policy: {
+      ...(await openRulePolicy()),
+      ...(await backlinkIndexOperation()),
+      ...(await mergedLinkOperations()),
+    },
     storePagesIn,
     ...(sinceDate ? { since: sinceDate } : {}),
     ...(untilDate ? { until: untilDate } : {}),

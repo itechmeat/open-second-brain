@@ -86,13 +86,14 @@ import {
   type Provenance,
 } from "../provenance/provenance.ts";
 import { isoSecond } from "../../brain/time.ts";
-import { MARKDOWN_MARKER_GRAMMAR } from "../../brain/notes/inline.ts";
 import {
   MARKDOWN_NEUTRALIZE_MODE,
   neutralizeMarkdown,
   neutralizedMarkersFrontmatter,
+  requireMarkerGrammar,
   type MarkdownNeutralizeMode,
   type MarkdownStructureKind,
+  type MarkerGrammarPort,
 } from "../../brain/text/neutralize-markdown.ts";
 import {
   CAPTURE_SCOPE,
@@ -176,7 +177,7 @@ export interface DistillSourceInput {
   readonly excerpt?: string;
 }
 
-export interface DistillSourceOptions {
+export interface DistillSourceOptions extends MarkerGrammarPort {
   readonly agent: string;
   readonly now: Date;
   /**
@@ -334,6 +335,7 @@ export function distillSource(
   input: DistillSourceInput,
   opts: DistillSourceOptions,
 ): DistillSourceResult {
+  requireMarkerGrammar(opts, "distillSource");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
   // The write-time markdown neutralization gate (t_c2ac4fc8, review M4),
@@ -436,7 +438,7 @@ export function distillSource(
   if (origin.trust === INTAKE_TRUST.untrusted && gate === MARKDOWN_NEUTRALIZE_MODE.enforce) {
     const kinds = new Set<MarkdownStructureKind>();
     pageClaims = checked.claims.map((claim) => {
-      const neutral = neutralizeMarkdown(claim.text, MARKDOWN_MARKER_GRAMMAR);
+      const neutral = neutralizeMarkdown(claim.text, opts.markerGrammar);
       if (!neutral.changed) return claim;
       for (const kind of neutral.kinds) kinds.add(kind);
       return { ...claim, text: neutral.text };

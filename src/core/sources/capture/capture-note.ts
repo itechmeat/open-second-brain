@@ -72,12 +72,13 @@ import {
 } from "../../brain/paths.ts";
 import { captureWatermarkPath } from "../../state/machine-state-paths.ts";
 import { declaredPageTypes } from "../../claims/schema-pack.ts";
-import { MARKDOWN_MARKER_GRAMMAR } from "../../brain/notes/inline.ts";
 import {
   MARKDOWN_NEUTRALIZE_MODE,
   neutralizeMarkdown,
   neutralizedMarkersFrontmatter,
+  requireMarkerGrammar,
   type MarkdownNeutralizeMode,
+  type MarkerGrammarPort,
 } from "../../brain/text/neutralize-markdown.ts";
 import {
   assertLaneWrite,
@@ -129,7 +130,7 @@ export interface CaptureNote {
   readonly staged: boolean;
 }
 
-export interface WriteCaptureInput {
+export interface WriteCaptureInput extends MarkerGrammarPort {
   readonly body: string;
   readonly provenance: CaptureProvenance;
   /**
@@ -290,6 +291,7 @@ function splitGuidance(body: string, id: string): { body: string; guidance: stri
 
 /** Write one capture note into the staging area through the contract. */
 export function writeCaptureNote(vault: string, input: WriteCaptureInput): CaptureNote {
+  requireMarkerGrammar(input, "writeCaptureNote");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
   const body = requireNonEmpty(input.body, "body");
@@ -330,11 +332,11 @@ export function writeCaptureNote(vault: string, input: WriteCaptureInput): Captu
   let storedGuidance = guidance;
   let neutralized: FrontmatterMap = {};
   if (gate === MARKDOWN_NEUTRALIZE_MODE.enforce) {
-    const neutralBody = neutralizeMarkdown(body, MARKDOWN_MARKER_GRAMMAR);
+    const neutralBody = neutralizeMarkdown(body, input.markerGrammar);
     const neutralGuidance =
       guidance === null
         ? null
-        : neutralizeMarkdown(guidance, MARKDOWN_MARKER_GRAMMAR, {
+        : neutralizeMarkdown(guidance, input.markerGrammar, {
             precedingContext: renderedGuidanceContext(neutralBody.text),
           });
     if (neutralBody.changed || (neutralGuidance !== null && neutralGuidance.changed)) {

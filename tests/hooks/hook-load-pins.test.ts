@@ -53,6 +53,8 @@ interface HookPin {
   readonly route?: string;
   /** Payload fields beyond the minimal payload of the event. */
   readonly extra?: Readonly<Record<string, unknown>>;
+  /** Environment beyond the one every traced hook runs under. */
+  readonly env?: Readonly<Record<string, string>>;
   /** A file the route must load: proof that the run got past the entry's early gates. */
   readonly reaches?: string;
   /** The route must deliver the rendered memory context, not fail open to nothing. */
@@ -67,6 +69,12 @@ interface HookPin {
 /** The claims door the memory entries load at their memory path. */
 const CLAIMS_DOOR = "src/core/claims/index.ts";
 
+/** The notes door the session capture takes its marker operations from. */
+const NOTES_DOOR = "src/core/brain/notes/index.ts";
+
+/** A recorded session transcript the handoff note is written from. */
+const TRANSCRIPT = join(import.meta.dir, "..", "fixtures", "sessions", "claude-minimal.jsonl");
+
 /** The fixture preference the rendered active body carries. */
 const RENDERED_MEMORY_MARKER = CONCISE_PREFERENCE_ID;
 
@@ -78,8 +86,36 @@ interface HookOutput {
 const HOOKS: ReadonlyArray<HookPin> = [
   // Measured on the inline capture route: the fixture hook disables deferred
   // capture so no worker outlives the traced process, and the inline route
-  // loads the same figure (658) as the default deferred route at its exit.
-  { name: "session-capture", event: "UserPromptSubmit", pin: 647 },
+  // loads the same figure as the default deferred route at its exit.
+  { name: "session-capture", event: "UserPromptSubmit", pin: 645, reaches: NOTES_DOOR },
+  {
+    name: "session-capture",
+    event: "UserPromptSubmit",
+    pin: 645,
+    route: "marked prompt",
+    extra: { prompt: '@o2b feedback positive topic=pins principle="Pin every route"' },
+    reaches: NOTES_DOOR,
+  },
+  {
+    name: "session-capture",
+    event: "PostToolUse",
+    pin: 661,
+    route: "replayed feedback call",
+    extra: {
+      tool_name: "brain_feedback",
+      tool_input: { topic: "pins", signal: "positive", principle: "Pin every route" },
+    },
+    reaches: "src/core/brain/sessions/validate-feedback.ts",
+  },
+  {
+    name: "session-capture",
+    event: "SessionEnd",
+    pin: 647,
+    route: "handoff note",
+    extra: { transcript_path: TRANSCRIPT },
+    env: { OPEN_SECOND_BRAIN_SESSION_HANDOFF: "true" },
+    reaches: "src/core/delivery/handoff.ts",
+  },
   { name: "recall-inject", event: "UserPromptSubmit", pin: 543 },
   { name: "nav-inject", event: "UserPromptSubmit", pin: 525 },
   { name: "neighbour-updates", event: "UserPromptSubmit", pin: 558 },
@@ -223,7 +259,7 @@ describe("the load pins of the hook entries", () => {
         const trace = traceHookEntry(
           hook.name,
           payloadFor(hook, f),
-          hookEnv(f),
+          { ...hookEnv(f), ...hook.env },
           f.root,
           ROUTE_NOW_ISO,
         );

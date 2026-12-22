@@ -58,8 +58,8 @@ import type { FrontmatterMap } from "../../types.ts";
 
 import { UnclassifiedRepairCodeError, requireMechanicalRepair } from "../applier-capability.ts";
 
-import { collectAllBasenames, requireBasenameReads } from "../notes/record-reads.ts";
-import type { BasenameReadPolicy } from "../notes/index.ts";
+import type { KnownBasenamesPort } from "./check.ts";
+import { requireKnownBasenames } from "./records.ts";
 import { runDoctor } from "./run.ts";
 import { MARKDOWN_NEUTRALIZE_MODE } from "../text/neutralize-markdown.ts";
 import { scanDanglingWorkruns, WORKRUN_PHASE } from "../../dream/dream-workrun.ts";
@@ -176,7 +176,7 @@ interface Fixer {
     vault: string,
     item: RepairItem,
     platformDirsEnv: PlatformDirsEnv,
-    policy: BasenameReadPolicy,
+    policy: KnownBasenamesPort,
   ): AppliedFix | null;
   /**
    * The consent preview (t_b6bcd984): what `apply` would write to the
@@ -189,7 +189,7 @@ interface Fixer {
   preview?(
     vault: string,
     item: RepairItem,
-    policy: BasenameReadPolicy,
+    policy: KnownBasenamesPort,
   ): { before: string; after: string } | null;
 }
 
@@ -290,7 +290,7 @@ function evidencePruneDerived(
   vault: string,
   path: string,
   dead: string,
-  policy: BasenameReadPolicy,
+  policy: KnownBasenamesPort,
 ): { meta: FrontmatterMap; body: string; next: FrontmatterMap; nextBody: string } | null {
   const [meta, body] = parseFrontmatter(path);
   return evidencePruneOf(vault, meta, body, dead, policy);
@@ -302,11 +302,11 @@ function evidencePruneOf(
   meta: FrontmatterMap,
   body: string,
   dead: string,
-  policy: BasenameReadPolicy,
+  policy: KnownBasenamesPort,
 ): { meta: FrontmatterMap; body: string; next: FrontmatterMap; nextBody: string } | null {
   const arr = meta[EVIDENCED_BY_KEY];
   if (!Array.isArray(arr)) return null;
-  const known = collectAllBasenames(vault, policy);
+  const known = policy.collectAllBasenames(vault, policy);
   const next = arr.filter((raw) => {
     if (typeof raw !== "string") return true;
     const broken = isBrokenBrainRef(raw, known);
@@ -346,7 +346,7 @@ const orphanedReferenceFixer: Fixer = {
   preview(
     vault: string,
     item: RepairItem,
-    policy: BasenameReadPolicy,
+    policy: KnownBasenamesPort,
   ): { before: string; after: string } | null {
     const [rel, field, dead] = item.target.split(TARGET_SEP);
     if (rel === undefined || field !== EVIDENCED_BY_KEY || dead === undefined) return null;
@@ -381,7 +381,7 @@ const orphanedReferenceFixer: Fixer = {
     vault: string,
     item: RepairItem,
     platformDirsEnv: PlatformDirsEnv,
-    policy: BasenameReadPolicy,
+    policy: KnownBasenamesPort,
   ): AppliedFix | null {
     const [rel, field, dead] = item.target.split(TARGET_SEP);
     if (rel === undefined || field !== EVIDENCED_BY_KEY || dead === undefined) return null;
@@ -428,7 +428,7 @@ function applyStoreEvidencePrune(
   rel: string,
   dead: string,
   platformDirsEnv: PlatformDirsEnv,
-  policy: BasenameReadPolicy,
+  policy: KnownBasenamesPort,
 ): AppliedFix | null {
   const name = basename(rel, ".md");
   const slug = name.replace(/^(?:pref|ret)-/, "");
@@ -819,7 +819,7 @@ function repairRefs(item: RepairItem): ReadonlyArray<string> {
  * changed disk. Idempotent: a second non-dry-run call finds nothing to do.
  */
 export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutcome {
-  requireBasenameReads(opts?.policy, "applyRepair");
+  requireKnownBasenames(opts?.policy, "applyRepair");
   // Vault-identity write guard (context-integrity-gates, Unit J), placed
   // per the one rule the three appliers now share: at the entry point,
   // before any other work, and only when the call will write. A dry run

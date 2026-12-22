@@ -162,6 +162,14 @@ export function listResourceTemplates(): ReadonlyArray<ResourceTemplateDescripto
 }
 
 /**
+ * Whether the reader behind `uri` renders the maintenance actions, so its
+ * caller adds the merge chain operations to the policy of the context.
+ */
+export function resourceReadsMergedLinks(uri: string): boolean {
+  return parseUri(uri).kind === "digestLatest";
+}
+
+/**
  * Whether the reader behind `uri` renders from the backlink index, so its
  * caller adds the index build to the policy operations of the context.
  */

@@ -207,3 +207,60 @@ Each was made in a disposable copy and gave its diagnostic: an inner import in `
 ## Records of this part
 
 `bun run boundaries:update -- --base HEAD` ends the eight R4 entries of the module and records what the declaration records (B1): the edges into the module from tests and from the 23 files of design Decision 13 item 9, and the line of the module. `bun run scripts/pack-manifest.ts --write` drops the deleted files and adds the door, the opener and the declaration. The OpenClaw bundle holds two of the kernel files that gained facts; it is built with Bun 1.4.4 in a clean copy with its own install, twice with the same bytes. The error text of a missing manual template is unchanged and still names the file that held the code before.
+
+## First group of the synchronous importers (design Decision 14)
+
+Measured against the tree of the declaration. The load comparison of `core/brain/notes` prints `findings 0`; its three added load points are the files that now load where a command or tool asks for them: the renderers of the upgrade plan, the dashboard of today and the monthly review. The importers under `src/` that keep a recorded edge fall from 23 to 16 and their edges from 29 to 20.
+
+| Route | Base files | Head files |
+| --- | --- | --- |
+| CLI `capture`, `distill` | 340, 353 | 340, 353 |
+| CLI `today`, `scan-citations`, `lint --consolidate` | 462, 415, 351 | 462, 415, 351 |
+| CLI `actions`, `page-dedup`, `page-dedup --apply` | 365, 329, 399 | 364, 325, 399 |
+| CLI `digest`, `summary` | 584, 1088 | 583, 1087 |
+| CLI `hygiene scan`, `hygiene apply`, `lifecycle correct` | 743, 762, 472 | 738, 760, 469 |
+| MCP `brain_distill_source` | 1618 | 1614 |
+| MCP `brain_brief` today, digest, operator | 1629, 1626, 1628 | 1629, 1622, 1624 |
+| MCP `brain_doctor`, `brain_status` | 1628, 1628 | 1624, 1622 |
+| MCP `brain_hygiene` scan and apply, `brain_lifecycle` correct | 1618, 1628, 1634 | 1612, 1625, 1631 |
+| MCP resource `o2b://digest/latest` | 1626 | 1622 |
+| MCP resources, each of the other eight | 1626 | 1620 |
+
+Every other command under `brain` loads two files fewer and every other tool six. `brain note` loads 421 files, and its time is unchanged: in four interleaved batches of 60 runs against two copies of the base, the median processor time of the head (124.0 to 125.5 milliseconds) lies inside the spread of the two copies (124.5 to 126.4). `capture`, `lint --consolidate` and `today` pay up to about one millisecond of processor time for the door and the opener. Exit code and answer of each route are those of the base. `tests/cli/notes-caller-routes.test.ts` and `tests/mcp/notes-caller-routes.test.ts` pin them; the poll of `telegram-capture` needs the network and is not traced, and it composes its grammar with the same helper as `capture`.
+
+With the change `link-graph-module` on the same tree each of these routes loads no more than either change alone: `brain digest` 580, `brain summary` 1083, `brain_brief` digest 1611 and today 1614, `brain_doctor` 1614, the resource `o2b://digest/latest` 1613 and the other resources 1605, `o2b://backlinks/{id}` 1611. The pins of both sets of route tests are lowered to the figures of this tree, and the importers under `src/` that keep a recorded edge into the module fall to 14 with 18 edges.
+
+## Second group of the synchronous importers (design Decision 15)
+
+Measured against the tree that holds the first group and the change `link-graph-module`. The load comparison of `core/brain/notes` prints `findings 0` with no load point added or removed. The importers under `src/` that keep a recorded edge fall from 14 to 3 and their edges from 18 to 3.
+
+| Route | Base files | Head files |
+| --- | --- | --- |
+| CLI `doctor`, `doctor --repair`, `doctor --repair --apply` | 1068 each | 1067 each |
+| CLI `health`, `status`, `trigger scan`, `explorer` | 1038, 1114, 1046, 1119 | 1036, 1111, 1044, 1116 |
+| CLI `summary`, `vitals`, `dead-letters` | 1083, 1015, 440 | 1079, 1008, 439 |
+| CLI `validate --paths`, `inbox-drain`, `inbox-drain --apply` | 382, 549, 549 | 382, 549, 549 |
+| CLI `note`, `pending list`, `digest`, `hygiene scan` | 419, 418, 580, 733 | 417, 416, 578, 728 |
+| MCP `brain_doctor`, `brain_health`, `brain_status` | 1614, 1612, 1612 | 1611 each |
+| MCP `brain_ingest_source`, `brain_intake_entities` | 1605, 1597 | 1604, 1597 |
+| MCP `brain_create_note`, `brain_update_note`, `brain_append_note` | 1613, 1617, 1617 | 1612, 1616, 1616 |
+| MCP `brain_note`, `brain_search`, `brain_feedback` | 1599, 1614, 1612 | 1593, 1608, 1606 |
+| MCP resources `o2b://digest/latest`, `o2b://status`, `o2b://backlinks/{id}` | 1613, 1605, 1611 | 1608, 1599, 1605 |
+
+The 23 hook entries load the same number of files as on the base. Exit code, answer and written files of each route are those of the base, apart from times, run ids and index paths. `tests/cli/notes-caller-routes.test.ts` and `tests/mcp/notes-caller-routes.test.ts` pin the routes that take the operations.
+
+## Third group of the synchronous importers (design Decision 16)
+
+Measured against the tree that holds the first two groups and the changes `link-graph-module` and `portability-module`. The load comparison of `core/brain/notes` prints `findings 0`; its five added load points are the files that now load where an event or a tool asks for them: the handoff writer, the feedback check, the response reader, the idea lineage and the note history. No importer under `src/` or `hooks/` keeps a recorded edge into the module.
+
+| Route | Base files | Head files |
+| --- | --- | --- |
+| Hook `session-capture`: prompt, marked prompt, tool use, session start and end, compaction | 647 each | 645 each |
+| Hook `session-capture`: marked prompt handed to the worker | 637 | 635 |
+| Hook `session-capture`: replayed feedback call, handoff note | 661, 647 | 661, 647 |
+| CLI `session-hook` | 743 | 741 |
+| MCP `brain_session_checkpoint`, with and without a diary line | 1593 | 1593 |
+| MCP `brain_idea_lineage`, `brain_note_history` | 1585 each | 1583 each |
+| MCP `brain_trigger` list, `o2b://status` | 1585, 1593 | 1582, 1590 |
+
+The other hook entries load the same number of files as on the base. In 120 interleaved runs each, the median processor time of the whole hook is 309.1 milliseconds for an ordinary prompt against 308.6 on the base (95 percent intervals 308.8 to 309.7 and 308.0 to 309.5) and 333.9 for a marked prompt against 334.3. Every event leaves the same number of store records as on the base. The route tests pin the hook, command and tool routes above, and the pins of the notes, link graph and portability route tests are lowered to the figures of this tree.
