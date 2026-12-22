@@ -130,7 +130,11 @@ interface TokenCopyNote {
   readonly sha256: string;
   /** The device file was there already, with the same bytes: a rollback leaves it. */
   readonly found?: boolean;
-  /** The copy was made: a device file that differs from it is that copy, changed since. */
+  /**
+   * Whether the copy was made: a device file that differs from it is that copy,
+   * changed since. False in the note written before the copy; absent in one of
+   * 2.6.4 or earlier, which wrote its note only after the copy.
+   */
   readonly placed?: boolean;
 }
 
@@ -212,7 +216,7 @@ export function placeDeviceTokens(
   }
   const claimed = !existsSync(target);
   const wanted = sha256(source);
-  if (claimed) writeTokenNote(migrationDir, { path: target, sha256: wanted });
+  if (claimed) writeTokenNote(migrationDir, { path: target, sha256: wanted, placed: false });
   // Owner-only from its first byte, and exclusive: a device copy already
   // there, or one a concurrent mint writes meanwhile, is never replaced.
   if (!createOwnerOnly(source, target, restrictToOwner)) {
@@ -220,7 +224,12 @@ export function placeDeviceTokens(
     // rollback hands that map back or sets it aside. A map someone else made
     // with the same bytes is noted as found, as above. Any other map there is
     // not the migration's to hand back or to remove.
-    const changedCopy = !claimed && noted?.placed === true && noted.path === target;
+    const changedCopy =
+      !claimed &&
+      noted !== null &&
+      noted.found !== true &&
+      noted.placed !== false &&
+      noted.path === target;
     const same = sha256(target) === wanted;
     if (!changedCopy && same) {
       writeTokenNote(migrationDir, { path: target, sha256: wanted, found: true });

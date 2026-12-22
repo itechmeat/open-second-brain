@@ -6,7 +6,7 @@
  * regular file. The descriptor is opened without waiting
  * (`O_NONBLOCK` where the platform has it) and checked again on the
  * descriptor itself, so a path swapped for a FIFO after the check is not
- * read either. Nothing here throws, and nothing here writes.
+ * read either. Nothing here writes, and nothing but {@link compareFiles} throws.
  *
  * {@link readOwnRegularFile} follows no link at the file's own name
  * (review of WP18, finding 3): it reads the vault board's files and the vault's plugin
@@ -14,6 +14,10 @@
  * means the file is not there. {@link readOwnRegularBytes} reads the same
  * way as bytes: the pulse page's packaged shell and icons at the start of
  * its listener.
+ *
+ * {@link compareFiles} compares two files in steps, whatever they are, so
+ * that the memory it takes does not grow with them; it throws what a read
+ * throws.
  */
 
 import {

@@ -954,9 +954,10 @@ function removeUnderGate(
     resumed?.archive ?? join(store.deviceStateDir, LEGACY_ARCHIVE_DIR, archiveName(at));
   progress.archive = archive;
   mkdirSync(archive, { recursive: true });
-  if (resumed === null) {
+  let entry = resumed;
+  if (entry === null) {
     mkdirSync(migrationDir(store), { recursive: true });
-    const entry: RemovalInProgress = {
+    entry = {
       vault: resolve(vault),
       at,
       archive,
@@ -966,6 +967,11 @@ function removeUnderGate(
     atomicWriteFileSync(journal, `${JSON.stringify(entry)}\n`);
   }
   for (const top of roots) {
+    // One that took a file since the journal was written is no longer an empty one.
+    if (entry.roots?.includes(top) === false && !isEmptyRoot(join(vault, top))) {
+      entry = { ...entry, roots: [...entry.roots, top] };
+      atomicWriteFileSync(journal, `${JSON.stringify(entry)}\n`);
+    }
     moveTree(join(vault, top), join(archive, top), archive, archiveStaging(archive), options);
   }
   // Every root in the archive, a resumed run's earlier moves included.

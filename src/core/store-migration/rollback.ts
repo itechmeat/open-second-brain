@@ -442,7 +442,8 @@ function extractSnapshot(
     if (sha256 === undefined || found === sha256) return;
     throw new RollbackRefusedError(
       `the migration snapshot ${path} is not the one the backup's manifest names, and no whole ` +
-        "copy of it is left",
+        `copy of it is left. Put a whole copy of it at ${archive} from a backup or another ` +
+        "device, then roll back again",
     );
   };
   const damaged = `${archive}.damaged`;
@@ -470,6 +471,8 @@ function extractSnapshot(
   mkdirSync(join(archive, ".."), { recursive: true });
   for (const copy of copies) {
     try {
+      // Before it stands under the snapshot's name, where a sync client may take it.
+      if (sha256 !== undefined) verified(sha256HexOfFile(copy), copy);
       verified(atomicCopyFileSync(copy, archive, { mode: 0o600 }), copy);
       return extractSnapshotToTemp(vault, runId);
     } catch (error) {

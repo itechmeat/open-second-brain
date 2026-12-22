@@ -270,6 +270,23 @@ describe("a revoked token stays revoked", () => {
     expect(accepted(a, materials)).toEqual([false, true]);
   });
 
+  test("when 2.6.4 made and noted the copy, which was changed before the run again", () => {
+    const { a, device, materials } = minted();
+    const atStep = (step: string): void => {
+      if (step === MIGRATION_STEP.migrationDone) throw new Error("stopped");
+    };
+    expect(() => runMigration(a.vault, { ...FAST, hooks: { atStep } })).toThrow("stopped");
+    a.use();
+    const note = join(migrationDir(a.store()), "device-tokens.json");
+    const { path, sha256 } = JSON.parse(readFileSync(note, "utf8")) as Record<string, unknown>;
+    writeFileSync(note, `${JSON.stringify({ path, sha256 })}\n`);
+    writeFileSync(device, JSON.stringify(JSON.parse(readFileSync(device, "utf8"))));
+    expect(runMigration(a.vault, { ...FAST, resume: true }).device_tokens?.status).toBe("kept");
+    revoke(a, NAMES[0]);
+    rollback(a.vault);
+    expect(accepted(a, materials)).toEqual([false, true]);
+  });
+
   test("when both maps changed after a stop and before the run again", () => {
     const { a, device, materials } = minted();
     const atStep = (step: string): void => {

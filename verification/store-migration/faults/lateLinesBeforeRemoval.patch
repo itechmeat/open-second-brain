@@ -9,7 +9,7 @@
      if (resumed !== null) putBack(vault, resumed.archive, journal, catalogue, options);
      return heldBackRefusal(
        store,
-@@ -979,7 +979,7 @@
+@@ -985,7 +985,7 @@
      identityOf: vault,
      ...(options.archiveImportHooks !== undefined ? { hooks: options.archiveImportHooks } : {}),
    });
