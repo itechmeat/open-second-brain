@@ -509,7 +509,6 @@
         "core/brain/link-graph",
         "core/brain/notes",
         "core/brain/policy",
-        "core/brain/secrets",
         "core/claims",
         "core/commitments",
         "core/decision-model",

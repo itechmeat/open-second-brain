@@ -99,7 +99,8 @@ function readConfirmedPreferences(
     let pref: BrainPreference;
     try {
       pref = parsePreference(join(dir, name));
-    } catch {
+    } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
       continue; // schema errors are already surfaced by `o2b brain doctor`
     }
     if (pref.status === BRAIN_PREFERENCE_STATUS.confirmed) out.push(pref);

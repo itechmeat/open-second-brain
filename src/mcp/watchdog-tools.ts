@@ -1,5 +1,4 @@
 import { defaultConfigPath } from "../core/config.ts";
-import { runBrainWatchdog } from "../core/upkeep/watchdog.ts";
 import { coerceBool, coerceInt, coerceStr } from "./coerce.ts";
 import type { ToolDefinition } from "./tool-contract.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
@@ -41,7 +40,9 @@ export const WATCHDOG_TOOLS: ReadonlyArray<ToolDefinition> = [
       const settings = await openPolicy({ vault: null, configPath: "unused" }).groups(
         "upkeepSettings",
       );
-      return runBrainWatchdog(ctx.vault, ctx.configPath ?? defaultConfigPath(), {
+      return (
+        await (await import("../core/upkeep/index.ts")).openUpkeep().watchdog()
+      ).runBrainWatchdog(ctx.vault, ctx.configPath ?? defaultConfigPath(), {
         policy: settings,
         platformDirsEnv: processDirsEnv(),
         remediate: coerceBool(args, "remediate"),

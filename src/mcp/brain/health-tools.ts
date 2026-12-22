@@ -12,11 +12,7 @@ import { resolveConfiguredSecret } from "../../core/config.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
-import {
-  closedCollectError,
-  collectMaintenanceActions,
-  type MaintenanceCollectError,
-} from "../../core/upkeep/maintenance/collect.ts";
+import type { MaintenanceCollectError } from "../../core/rules/index.ts";
 import { runDoctor } from "../../core/brain/doctor/run.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { annotateEntityAliasIssues } from "../../core/brain/doctor/entity-alias-verdicts.ts";
@@ -273,6 +269,11 @@ async function toolBrainDoctor(
   // healthy rather than indistinguishable from a scan that refused.
   const collectErrors: MaintenanceCollectError[] = [];
 
+  const { collectMaintenanceActions, closedCollectError } = await (
+    await import("../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .actions();
   return {
     format,
     ok,

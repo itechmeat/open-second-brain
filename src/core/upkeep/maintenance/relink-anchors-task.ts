@@ -115,7 +115,11 @@ import {
   type EntityLinkAccessor,
 } from "../../sources/intake/page-entity-links.ts";
 import type { AnchorableEntity } from "../../claims/index.ts";
-import { requireOperationFacts, requirePolicyOperations } from "../../paths/index.ts";
+import {
+  MissingOperationError,
+  requireOperationFacts,
+  requirePolicyOperations,
+} from "../../paths/index.ts";
 import type { RelinkAnchorsPort } from "../ports.ts";
 
 /** One source page's rollup in the relink report. */
@@ -515,7 +519,8 @@ export function runRelinkAnchors(vault: string, opts: RelinkAnchorsOptions): Rel
   let index: ReturnType<RelinkAnchorsPort["buildEntityIndex"]>;
   try {
     index = buildEntityIndex(vault);
-  } catch {
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
     index = { entities: [], byKey: new Map(), byAlias: new Map(), conflicts: [] };
   }
   // The apply arm builds through the capture path's own build and stamps
@@ -591,7 +596,8 @@ export function runRelinkAnchors(vault: string, opts: RelinkAnchorsOptions): Rel
       let signal;
       try {
         signal = parseSignal(path);
-      } catch {
+      } catch (error) {
+        if (error instanceof MissingOperationError) throw error;
         unreadable++;
         continue;
       }

@@ -22,17 +22,18 @@ import type {
   NotesWalkGroup,
 } from "../core/brain/notes/index.ts";
 import type { MarkerGrammarPort } from "../core/brain/text/neutralize-markdown.ts";
-import type { MaintenanceCollectPolicy } from "../core/upkeep/maintenance/collect.ts";
 import type {
+  MaintenanceCollectPolicy,
   CustomTaskSettingsPort,
   DedupVerdictPort,
   HygieneApplyPort,
   HygieneScanPort,
   PayloadReferencesPort,
   StoreMemoryPort,
-} from "../core/upkeep/ports.ts";
+  LaneTaskBuildOptions,
+  PageLintPolicy,
+} from "../core/upkeep/index.ts";
 import type { SnapshotHygieneScan } from "../core/brain/temporal/operator-snapshot.ts";
-import type { LaneTaskBuildOptions } from "../core/upkeep/maintenance/lane-tasks.ts";
 import {
   MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY,
   MAINTENANCE_CUSTOM_TASKS_ENV,
@@ -43,7 +44,6 @@ import {
 import type { SourceReadPort } from "../core/brain/portability/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../core/brain/link-graph/index.ts";
 import type { IntakeReviewPort } from "../core/sources/intake/intake-reach.ts";
-import type { PageLintPolicy } from "../core/upkeep/page-lint.ts";
 import type { RuleClaimsPort } from "../core/rules/index.ts";
 import type { PackStampReads, RecordReads, SearchConfigOperations } from "../core/search/index.ts";
 
@@ -434,7 +434,11 @@ export async function hygieneScanOperations(): Promise<HygieneScanPort> {
 /** The hygiene scan of an operator snapshot, bound to its operations. */
 export async function snapshotHygieneScan(): Promise<SnapshotHygieneScan> {
   const operations = await hygieneScanOperations();
-  const { runHygieneScan } = await import("../core/upkeep/hygiene/scan.ts");
+  const { runHygieneScan } = await (
+    await import("../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .hygieneScan();
   return (vault, options) => runHygieneScan(vault, { ...options, operations });
 }
 

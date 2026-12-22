@@ -63,11 +63,12 @@ C comes before D in `src/mcp/tool-error-codes.ts`, B before E in `src/core/searc
 
 ## 0. Base
 
-- [ ] 0.1 Confirm by name that `search-door` and `upkeep-data-guards` are merged. Run `bun run boundaries:check -- --base origin/main`.
-- [ ] 0.2 Repeat every figure of the design's Context and Decision 6 with its commands and `bun run boundaries:measure -- --save "$T/base"`. Trace also the routes Decision 6 lists as not traced. Ask again whether a declared module names a file of the two units in its `exceptions`. Correct the design where a figure differs.
-- [ ] 0.3 Read every `catch` of both units and of their callers, and list which can hide a missing member. Compare with the table of Decision 5.
-- [ ] 0.4 Record the compatibility evidence of Decision 9 on the base, over the three temporary brains.
-- [ ] 0.5 Run the tests that reach the two units: `tests/core/brain/maintenance`, `tests/core/brain/doctor`, `tests/hooks/hygiene-digest*.test.ts`, the files named in Decision 2 and the contract tests of search, rules and notes. All pass before the first edit.
+- [x] 0.1 Confirm by name that `search-door` and `upkeep-data-guards` are merged. Run `bun run boundaries:check -- --base origin/main`.
+- [x] 0.2 Repeat every figure of the design's Context and Decision 6 with its commands and `bun run boundaries:measure -- --save "$T/base"`. Trace also the routes Decision 6 lists as not traced. Ask again whether a declared module names a file of the two units in its `exceptions`. Correct the design where a figure differs.
+- [x] 0.3.1 Read every `catch` of upkeep and of its callers, and list which can hide a missing member (`evidence.md`). Compare with the table of Decision 5.
+- [ ] 0.3.2 The same for the doctor, before section 7.
+- [x] 0.4 Record the compatibility evidence of Decision 9 on the base, over the three temporary brains.
+- [x] 0.5 Run the tests that reach the two units: `tests/core/brain/maintenance`, `tests/core/brain/doctor`, `tests/hooks/hygiene-digest*.test.ts`, the files named in Decision 2 and the contract tests of search, rules and notes. All pass before the first edit.
 
 ## 1. Tests first (design Decision 2)
 
@@ -79,9 +80,11 @@ The tests extend files that exist where one fits, so that one isolated test edit
 - [x] 1.4.1 G7 and G8 in `core/brain/health/remediation.test.ts`: a link in place of a planned entry; a rule that is not confirmed and carries a stamp.
 - [ ] 1.4.2 G7 for an entry below a folder that a link replaced, with the target of the link inside the vault. This is red on the base (Decision 2), so the test comes with the repair.
 - [x] 1.5.1 The part of G9 and G11 that holds: a pass of the doctor over the vault its caller names leaves the brain of the environment byte-identical and answers the same (`core/brain/doctor-store-migration.test.ts`); two lanes with a custom command each run in one process, and the end of one does not end the command of the other (`core/brain/maintenance/custom-tasks.test.ts`); the lease of one vault is not the lease of another (`lease-gate.test.ts`).
-- [ ] 1.5.2 The rest of G9 and G11 in `contract/upkeep-two-vaults.test.ts` and `contract/doctor-two-vaults.test.ts`, with section 3 and the doors: the watchdog, the application of a hygiene plan, the clusters task, and every other entry over two vaults in turn.
+- [x] 1.5.2 G9 and G11 of upkeep in `contract/upkeep-two-vaults.test.ts`: the watchdog, the application of a hygiene plan, the clusters task, the collection of payloads and the admission of an import, over two vaults in turn. An entry over two vaults leaves the bytes of the other unchanged.
+- [ ] 1.5.3 The same for the doctor in `contract/doctor-two-vaults.test.ts`, with sections 6 to 8.
 - [x] 1.6.1 G12 as a table of writing entries on a frozen vault in `core/brain/freeze-write-lane.test.ts`, each first shown to write on a free one. G13 over a vault, a vault with a store and a switched machine in `core/brain/doctor-store-migration.test.ts`.
-- [ ] 1.6.2 G10 as tables of every entry and member. It fails now, turns green with sections 3 to 7, and is merged only green. The recovery of a dead letter and the lane itself join the table of G12.
+- [x] 1.6.2 G10 of upkeep as a table of every entry and member (`core/brain/upkeep-missing-operation.test.ts`). The recovery of a dead letter is tested on a frozen vault in `core/brain/dead-letter-recovery.test.ts`, and the lane itself in `core/brain/freeze-write-lane.test.ts`.
+- [ ] 1.6.3 G10 of the doctor. It fails now, turns green with sections 6 and 7, and is merged only green.
 - [x] 1.7 Remove the guards of the rows Decision 2 marks as read only, and the second guard behind each row that survived. Record which test fails (`evidence.md`). Report a row that is red for another reason and add it to the correction.
 
 ## 2. Names, storage fact and read groups (Decisions 3 and 4)
@@ -99,24 +102,26 @@ The tests extend files that exist where one fits, so that one isolated test edit
 - [x] 3.2 Create `custom-task-host.ts` and `CustomTaskRunner` with a test in which two runners each hold a running command: the first ends, the second runs to its end, one exit listener is installed, and it ends what still runs when the process exits.
 - [x] 3.3 Pass `resolveConflict` and `snapshotGate` from the callers.
 - [x] 3.4 Convert the three shared files and `custom-tasks.ts`, and pass the runner and `maintenanceEmbeddings` from the maintenance command and tool. The tests of the custom commands keep their assertions on names, limits, environment and redaction, and run through the host file.
-- [ ] 3.5 Extend the composers for commands and tools. The module listing shows no `inner` and no `host` line, and no carried line of C2 or C3 for upkeep.
+- [x] 3.5.1 Extend the composers for commands and tools. The module listing shows no carried line of C2 or C3 for upkeep, and one `inner` and one `host` line.
+- [ ] 3.5.2 Neither line is left: the `inner` line (`src/core/search/paths.ts`) ends with 2.1.2, the `host` line (`src/core/config.ts`, imported by `init-store.ts`) with 3.6.
 - [ ] 3.6 Move `init-store.ts` to `src/core/install/` with `bun scripts/relocate.ts direct` and a plan, preview first, then `verify`. Run its regeneration commands in the order it prints. `boundaries:measure -- --compare` with `--exact` shows equal load sets.
 
 ## 4. Refusals of upkeep (Decision 5)
 
-- [ ] 4.1 Check members first at each entry, before its early returns.
-- [ ] 4.2 Rethrow `MissingOperationError` in every catch listed in 0.3. In the last catch of the hygiene hook name the member on standard error and exit 0.
-- [ ] 4.3 The table of 1.6 is green for upkeep. `buildLaneTasks` without a runner refuses before it reads the configuration: no lease, no journal row, no started command. `runMaintenance` without a setting reader refuses before a journal row; its rows for a gate stay as they are.
-- [ ] 4.4 Compose the two `upkeepScan` groups in the hygiene hook, and in the callers of the operator snapshot. First add to `tests/hooks/hygiene-digest.test.ts` that the run with a finding leaves standard error empty; with the composition removed that test fails. Trace the hook past its gates: at most its base, and the line is printed. If it is above, use the recorded edge Decision 6 names.
+- [x] 4.1 Check members first at each entry, before its early returns.
+- [x] 4.2 Rethrow `MissingOperationError` in every catch listed in 0.3. In the last catch of the hygiene hook name the member on standard error and exit 0.
+- [x] 4.3 The table of 1.6 is green for upkeep. `buildLaneTasks` without a runner refuses before it reads the configuration: no lease, no journal row, no started command. `runMaintenance` without a setting reader refuses before a journal row; its rows for a gate stay as they are.
+- [x] 4.4 Compose the two `upkeepScan` groups in the hygiene hook, and in the callers of the operator snapshot. First add to `tests/hooks/hygiene-digest.test.ts` that the run with a finding leaves standard error empty; with the composition removed that test fails. Trace the hook past its gates: at most its base, and the line is printed. If it is above, use the recorded edge Decision 6 names.
 
 ## 5. Door and declaration of upkeep (Decisions 7 and 8)
 
-- [ ] 5.1 Write the door test and see it fail. Write `open.ts` and `index.ts`. Measure the closure of each group.
-- [ ] 5.2 Put the contents of `probe.ts` into the watchdog, remove the file and its row. Write `module.json` from the measured lines and update the catalogue row.
-- [ ] 5.3 Run `bun run boundaries:update -- --base origin/main`, `boundaries:check`, `boundaries:catalogue` and `boundaries:cycles`.
-- [ ] 5.4 Move the commands and the hook of design Decision 7, one group for each action, and trace each. An importer that raises a total goes back to its recorded edge, and the design says so.
-- [ ] 5.5 Move the tools and the library importers. Trace one tool that uses the module and one that does not.
-- [ ] 5.6 Write `docs/modules/core/upkeep.md` and the promise test. Pin the remaining edges with their dispositions.
+- [x] 5.1 Write the door test and see it fail. Write `open.ts` and `index.ts`. Measure the closure of each group.
+- [x] 5.2.1 Put the contents of `probe.ts` into the watchdog, remove the file and its row.
+- [ ] 5.2.2 Write `module.json` from the measured lines and update the catalogue row. The gate accepts it only without the two lines of 3.5.2, so it comes after 2.1.2 and 3.6.
+- [ ] 5.3 With the declaration, run `bun run boundaries:update -- --base origin/main`, `boundaries:check`, `boundaries:catalogue` and `boundaries:cycles`.
+- [x] 5.4 Move the commands and the hook of design Decision 7, one group for each action, and trace each. An importer that raises a total goes back to its recorded edge, and the design says so.
+- [x] 5.5 Move the tools and the library importers. Trace one tool that uses the module and one that does not.
+- [x] 5.6 Write `docs/modules/core/upkeep.md` and the promise test. Pin the remaining edges with their dispositions.
 
 ## 6. Ports of the doctor (Decision 4)
 

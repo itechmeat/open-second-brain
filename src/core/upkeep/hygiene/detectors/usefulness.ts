@@ -12,6 +12,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { MissingOperationError } from "../../../paths/index.ts";
 import { brainDirs } from "../../../brain/paths.ts";
 import type { BrainPreference } from "../../../brain/types.ts";
 import { listRecallTelemetry } from "../../../audit/continuity/telemetry-facts.ts";
@@ -60,7 +61,8 @@ export function detectUsefulness(
     let pref;
     try {
       pref = read();
-    } catch {
+    } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
       continue; // malformed preferences belong to doctor, not hygiene
     }
     if (recalled.has(pref.id)) continue;

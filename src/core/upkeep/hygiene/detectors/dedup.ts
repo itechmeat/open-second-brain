@@ -127,7 +127,8 @@ function listPreferenceCandidates(vault: string, operations: DedupPort): PrefCan
         principle: pref.principle,
         mergedInto: pref.merged_into ?? null,
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
       continue;
     }
     if (out.length >= DEDUP_CANDIDATE_CAP) break;

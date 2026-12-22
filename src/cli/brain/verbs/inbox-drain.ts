@@ -32,7 +32,6 @@ import {
   policyGroups,
 } from "../helpers.ts";
 import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../core/commitments/obligations.ts";
-import { evaluateIngestAdmission } from "../../../core/upkeep/storage/gate.ts";
 
 function itemJson(item: DrainItem): Record<string, unknown> {
   return {
@@ -86,6 +85,11 @@ export async function cmdBrainInboxDrain(argv: string[]): Promise<number> {
   try {
     const { loadBrainConfig, resolveLinkGraph, BRAIN_LINK_GRAPH_DEFAULTS, DEFAULT_BRAIN_CONFIG } =
       await linkGraphPolicy.settings();
+    const { evaluateIngestAdmission } = await (
+      await import("../../../core/upkeep/index.ts")
+    )
+      .openUpkeep()
+      .admission();
     report = drainInbox(vault, defaultConfigSnapshotGate(), {
       policy: { ...(await openRulePolicy()), ...(await intakeReviewOperations()) },
       platformDirsEnv: processDirsEnv(),

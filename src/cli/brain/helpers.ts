@@ -60,10 +60,10 @@ import type {
 } from "../../core/brain/notes/index.ts";
 import type { MarkerGrammarPort } from "../../core/brain/text/neutralize-markdown.ts";
 import type { IntakeReviewPort } from "../../core/sources/intake/intake-reach.ts";
-import type { PageLintPolicy } from "../../core/upkeep/page-lint.ts";
-import type { StagedSignalsPort } from "../../core/upkeep/dead-letter-recovery.ts";
-import type { MaintenanceCollectPolicy } from "../../core/upkeep/maintenance/collect.ts";
 import type {
+  PageLintPolicy,
+  StagedSignalsPort,
+  MaintenanceCollectPolicy,
   CustomTaskSettingsPort,
   DeadLetterPort,
   DedupVerdictPort,
@@ -71,10 +71,10 @@ import type {
   HygieneScanPort,
   PayloadReferencesPort,
   StoreMemoryPort,
-} from "../../core/upkeep/ports.ts";
+  LaneTaskBuildOptions,
+  PageMergePolicy,
+} from "../../core/upkeep/index.ts";
 import type { SnapshotHygieneScan } from "../../core/brain/temporal/operator-snapshot.ts";
-import type { LaneTaskBuildOptions } from "../../core/upkeep/maintenance/lane-tasks.ts";
-import type { PageMergePolicy } from "../../core/upkeep/page-dedup.ts";
 import type {
   BankExportPolicy,
   BankImportPolicy,
@@ -797,7 +797,11 @@ export async function hygieneScanOperations(): Promise<HygieneScanPort> {
 /** The hygiene scan of an operator snapshot, bound to its operations. */
 export async function snapshotHygieneScan(): Promise<SnapshotHygieneScan> {
   const operations = await hygieneScanOperations();
-  const { runHygieneScan } = await import("../../core/upkeep/hygiene/scan.ts");
+  const { runHygieneScan } = await (
+    await import("../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .hygieneScan();
   return (vault, options) => runHygieneScan(vault, { ...options, operations });
 }
 

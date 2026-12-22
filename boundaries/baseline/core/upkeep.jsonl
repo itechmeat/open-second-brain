@@ -1,3 +1,2 @@
-{"rule":"D1","file":"src/core/upkeep/maintenance/lane-tasks.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/upkeep/storage/usage.ts","target":"src/core/search/paths.ts"}
 {"rule":"D1","file":"src/core/upkeep/watchdog.ts","target":"src/core/search/paths.ts"}

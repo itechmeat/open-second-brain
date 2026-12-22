@@ -55,6 +55,7 @@ import type { LintPreferencesPort } from "./ports.ts";
 import { WIKILINK_TARGET_RE, isBrainArtifactId, isLiveWikilinkSpan } from "../brain/wikilink.ts";
 import { BRAIN_ROOT_REL, brainDirs } from "../brain/paths.ts";
 import {
+  MissingOperationError,
   PAGE_LIFECYCLE,
   PAGE_STALE_DAYS_DEFAULT,
   ageDaysFromIso,
@@ -191,6 +192,7 @@ function resolveOnce(
     const canonical = policy.resolveCanonicalId(vault, target);
     return canonical === target ? NOT_MERGED : Object.freeze({ canonical, unresolvable: null });
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     if (err instanceof policy.MergeChainError) {
       // MALFORMED on the id we STARTED from means the link is outside the
       // merge namespace (a `sig-` artifact, say), which is not a defect: it
@@ -291,7 +293,8 @@ function detectStaleStable(
     let meta: Record<string, unknown>;
     try {
       meta = read();
-    } catch {
+    } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
       continue;
     }
     const lifecycle = readLifecycle(meta);

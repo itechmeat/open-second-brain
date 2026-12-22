@@ -174,3 +174,41 @@ export interface CustomTaskSettingsPort {
     data: Readonly<Record<string, string>>,
   ) => { readonly enabled: boolean; readonly source: "env" | "config" | "unset" };
 }
+
+/** One command of a resolution, as the lane resolved it. */
+export interface CustomCommand {
+  readonly name: string;
+  readonly id: string;
+  readonly command: string;
+  /** Absent = the running user's home directory. */
+  readonly cwd?: string;
+  readonly timeoutSeconds: number;
+}
+
+/** How a command ended. */
+export type CustomTaskOutcome =
+  | {
+      readonly status: "exited";
+      readonly code: number | null;
+      readonly signal: NodeJS.Signals | null;
+      /** The end of the error output as the runner held it, NOT redacted. */
+      readonly stderr: string;
+    }
+  | { readonly status: "timed-out"; readonly timeoutMs: number }
+  | { readonly status: "aborted" }
+  /** The home directory, the default working directory, cannot be resolved. */
+  | { readonly status: "no-home" }
+  | { readonly status: "not-started"; readonly error: string };
+
+export interface CustomTaskRunOptions {
+  /** The whole environment of the command; nothing is added to it. */
+  readonly env: Readonly<Record<string, string>>;
+  readonly signal?: AbortSignal;
+}
+
+export interface CustomTaskRunner {
+  /** A copy of this process's variables, for the caller to filter. */
+  environment(): Record<string, string>;
+  /** Run the command of `id`; rejects, starting nothing, for an id the resolution does not hold. */
+  run(id: string, options: CustomTaskRunOptions): Promise<CustomTaskOutcome>;
+}

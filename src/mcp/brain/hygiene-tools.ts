@@ -50,16 +50,14 @@ import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { contextReach } from "../tool-contract.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
-import { applyHygienePlan } from "../../core/upkeep/hygiene/apply.ts";
-import { assertRecompileEntryAtReach } from "../../core/upkeep/hygiene/members-at-reach.ts";
-import { annotateDedupFindings } from "../../core/upkeep/hygiene/dedup-verdicts.ts";
+import type {
+  HygieneFinding,
+  HygieneScanReport,
+  HygieneScanPort,
+  UpkeepHygieneScanGroup,
+} from "../../core/upkeep/index.ts";
 import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
-import { buildHygienePlan } from "../../core/upkeep/hygiene/plan.ts";
-import { resolveConflictFindings } from "../../core/upkeep/hygiene/resolve-conflicts.ts";
 import type { HygieneDetectorId } from "../../core/paths/index.ts";
-import { runHygieneScan } from "../../core/upkeep/hygiene/scan.ts";
-import { type HygieneFinding, type HygieneScanReport } from "../../core/upkeep/hygiene/types.ts";
-import type { HygieneScanPort } from "../../core/upkeep/ports.ts";
 import { runJsonCommandBridge } from "../../core/reliability/command-bridge.ts";
 import { executeRecompile, planRecompile } from "../../core/brain/recompile.ts";
 import type {
@@ -129,6 +127,7 @@ function scanWithResolver(
   detectors: HygieneDetectorId[] | undefined,
   now: Date,
   operations: HygieneScanPort,
+  { runHygieneScan, resolveConflictFindings }: UpkeepHygieneScanGroup,
 ): HygieneScanReport {
   const vault = ctx.vault;
   const report = runHygieneScan(vault, {
@@ -340,7 +339,9 @@ async function toolBrainHygiene(
   const now = new Date();
   const dryRun = coerceBool(args, "dry_run") === true;
 
+  const upkeep = (await import("../../core/upkeep/index.ts")).openUpkeep();
   if (mode === "refresh") {
+    const { assertRecompileEntryAtReach } = await upkeep.hygieneApply();
     const { storePreferenceEntry } = await hygieneApplyOperations();
     const policy = { ...(await openRulePolicy()), storePreferenceEntry };
     // A derived page the caller cannot read at its reach is treated as
@@ -421,7 +422,11 @@ async function toolBrainHygiene(
     );
   }
   const operations = await hygieneScanOperations();
-  const scanned = scanWithResolver(ctx, detectors, now, operations);
+  const { runHygieneScan, resolveConflictFindings } = await upkeep.hygieneScan();
+  const scanned = scanWithResolver(ctx, detectors, now, operations, {
+    runHygieneScan,
+    resolveConflictFindings,
+  });
 
   // The owner boundary is applied to the REPORT, once, before EITHER mode
   // reads it. `findings[].targets` are artifact ids (or absolute paths
@@ -462,6 +467,7 @@ async function toolBrainHygiene(
     // Optional decision-model verdicts on the visible dedup findings
     // (use `dedup`). Off: null and the listing below is unchanged. The
     // verdicts are advisory output only; `apply` never sees them.
+    const { annotateDedupFindings } = await upkeep.hygieneVerdicts();
     const annotated = await annotateDedupFindings(
       ctx.vault,
       findings,
@@ -496,6 +502,7 @@ async function toolBrainHygiene(
   if (ids === undefined || ids.length === 0) {
     throw new MCPError(INVALID_PARAMS, "apply requires explicit finding 'ids' from a prior scan");
   }
+  const { applyHygienePlan, buildHygienePlan } = await upkeep.hygieneApply();
   const plan = buildHygienePlan(report, { ids });
   const { expect, strict } = readCountGuardArgs(args);
   // Guard on the selected findings BEFORE applying so an unexpected blast

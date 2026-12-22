@@ -31,7 +31,6 @@ import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.t
 import "../../core/board/dream-operations.ts";
 import { discoverConfig, resolveVault, defaultConfigPath } from "../../core/config.ts";
 import { dream } from "../../core/dream/dream.ts";
-import { dreamPassHost } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import { assertDreamOwner, DreamNotOwnerError } from "../../core/dream/owner/gate.ts";
@@ -470,6 +469,11 @@ async function runOnePass(
     // store locks wait up to two minutes for a busy holder (a live
     // session's hook or tool), not the five seconds a person waits on.
     // Scoped to this synchronous call, so no other lock inherits it.
+    const { dreamPassHost } = await (
+      await import("../../core/upkeep/index.ts")
+    )
+      .openUpkeep()
+      .dreamSteps();
     summary = withBackgroundLockWait(() =>
       dream(
         vault,

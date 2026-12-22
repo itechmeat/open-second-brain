@@ -19,6 +19,7 @@ import { compositeScopeKey, scopeFromFrontmatter } from "../scope-key.ts";
 import type { MemoryPage, StoreMemoryPage } from "../rules/index.ts";
 import type { PageDuplicatesPort } from "./ports.ts";
 import {
+  MissingOperationError,
   isMergeResolved,
   mergePointerLookup,
   readMergedInto,
@@ -88,7 +89,8 @@ function readPageRecords(vault: string, { memoryFolderPages }: PageDuplicatesPor
       let meta: Record<string, unknown>;
       try {
         [meta] = page.read();
-      } catch {
+      } catch (error) {
+        if (error instanceof MissingOperationError) throw error;
         continue;
       }
       const id = typeof meta["id"] === "string" ? meta["id"] : name.replace(/\.md$/, "");

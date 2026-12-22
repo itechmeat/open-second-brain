@@ -14,17 +14,15 @@ import { defaultConfigPath } from "../../../core/config.ts";
  */
 
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
-import { applyHygienePlan } from "../../../core/upkeep/hygiene/apply.ts";
-import { annotateDedupFindings } from "../../../core/upkeep/hygiene/dedup-verdicts.ts";
+import type {
+  HygieneScanReport,
+  HygieneScanPort,
+  UpkeepHygieneScanGroup,
+} from "../../../core/upkeep/index.ts";
 import { verdictFields, verdictLine } from "../../../core/decision-model/pair-verdict.ts";
-import { buildHygienePlan } from "../../../core/upkeep/hygiene/plan.ts";
 import { assertExpectedCount } from "../../../core/brain/count-guard.ts";
-import { resolveConflictFindings } from "../../../core/upkeep/hygiene/resolve-conflicts.ts";
-import { runHygieneScan } from "../../../core/upkeep/hygiene/scan.ts";
 import { HYGIENE_DETECTOR_IDS, isHygieneDetectorId } from "../../../core/paths/index.ts";
 import type { HygieneDetectorId } from "../../../core/paths/index.ts";
-import { type HygieneScanReport } from "../../../core/upkeep/hygiene/types.ts";
-import type { HygieneScanPort } from "../../../core/upkeep/ports.ts";
 import { runJsonCommandBridge } from "../../../core/reliability/command-bridge.ts";
 import { oneRecoveryPointGate } from "../../../core/snapshots/snapshot-gate.ts";
 import { loadBrainConfig } from "../../../core/brain/policy/config-exports.ts";
@@ -58,6 +56,7 @@ function scanReport(
   detectors: HygieneDetectorId[] | undefined,
   configPath: string,
   operations: HygieneScanPort,
+  { runHygieneScan, resolveConflictFindings }: UpkeepHygieneScanGroup,
 ): HygieneScanReport {
   const report = runHygieneScan(vault, {
     ...(detectors !== undefined && detectors.length > 0 ? { detectors } : {}),
@@ -115,14 +114,17 @@ export async function cmdBrainHygiene(argv: string[]): Promise<number> {
   }
 
   const operations = await hygieneScanOperations();
+  const upkeep = (await import("../../../core/upkeep/index.ts")).openUpkeep();
+  const scan = await upkeep.hygieneScan();
   let report: HygieneScanReport;
   try {
-    report = scanReport(vault, detectors, config, operations);
+    report = scanReport(vault, detectors, config, operations, scan);
   } catch (exc) {
     return fail(`hygiene scan failed: ${(exc as Error).message ?? exc}`);
   }
 
   if (sub === "scan") {
+    const { annotateDedupFindings } = await upkeep.hygieneVerdicts();
     const verdictLines = new Map<string, string>();
     // Optional decision-model verdicts on dedup findings (use `dedup`);
     // null while the use is off, and the output below is unchanged.
@@ -199,6 +201,7 @@ export async function cmdBrainHygiene(argv: string[]): Promise<number> {
   if (ids === undefined || ids.length === 0) {
     return fail("apply requires --ids <finding-id,...> from a prior scan");
   }
+  const { applyHygienePlan, buildHygienePlan } = await upkeep.hygieneApply();
   const plan = buildHygienePlan(report, { ids });
   try {
     assertExpectedCount({

@@ -150,7 +150,7 @@ An importer outside the module SHALL use the door, or keep only the inner edge r
 
 ### Requirement: A hygiene plan applies exactly what it names
 
-A scan SHALL change nothing and give the same findings for the same content. A plan SHALL route no finding that only a person may decide. An apply SHALL run exactly the selected actions, and a dry run SHALL write nothing. A removal SHALL wait for its recovery point, taken by the configuration of the caller.
+A scan SHALL change nothing and give the same findings for the same content. A plan SHALL route no finding that only a person may decide. An apply SHALL run exactly the selected actions, and a dry run SHALL write nothing. A page an action takes away SHALL be kept whole in the archive, and any other removal SHALL wait for its recovery point, taken by the configuration of the caller.
 
 #### Scenario: A finding for a person
 

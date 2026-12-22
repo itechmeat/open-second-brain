@@ -16,17 +16,7 @@ import type { ProgressSink } from "../../core/brain/progress.ts";
 import { toolSafeguard } from "./shared.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
-import { currentLease } from "../../core/upkeep/maintenance/lease.ts";
-import {
-  journalEntryWithoutCapacityReading,
-  listJournal,
-} from "../../core/upkeep/maintenance/journal.ts";
-import {
-  customTasksOffNotice,
-  resolveCustomTasks,
-} from "../../core/upkeep/maintenance/custom-tasks.ts";
-import { buildLaneTasks } from "../../core/upkeep/maintenance/lane-tasks.ts";
-import { dreamPassHostAtStart } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
+import type { DailyWindow, LaneTaskId } from "../../core/upkeep/index.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import {
@@ -39,11 +29,6 @@ import {
   CUSTOM_TASK_MAX,
 } from "../../core/paths/index.ts";
 import type { LaneTask } from "../../core/paths/index.ts";
-import {
-  runMaintenance,
-  type DailyWindow,
-  type LaneTaskId,
-} from "../../core/upkeep/maintenance/lane.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
 import { coerceInt, coerceStrList, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
@@ -114,7 +99,15 @@ async function toolBrainMaintenance(
     throw unknownOperationError("brain_maintenance: operation must be run|status");
   }
   const now = new Date();
+  const upkeep = (await import("../../core/upkeep/index.ts")).openUpkeep();
   if (op === "status") {
+    const {
+      customTasksOffNotice,
+      resolveCustomTasks,
+      listJournal,
+      currentLease,
+      journalEntryWithoutCapacityReading,
+    } = await upkeep.laneState();
     // The journal depth is the caller's, as it is on the CLI. It was
     // hardcoded at ten here, so an agent reading a lane that had refused
     // a task days ago could not see far enough back to find the failures
@@ -155,6 +148,8 @@ async function toolBrainMaintenance(
   if (contextReach(ctx) !== TRANSPORT_REACH.local) {
     throw new MCPError(INVALID_PARAMS, MAINTENANCE_RUN_LOCAL_ONLY);
   }
+  const { customTasksOffNotice, buildLaneTasks, dreamPassHostAtStart, runMaintenance } =
+    await upkeep.groups("dreamSteps", "lane", "laneState");
   let window: DailyWindow | undefined;
   const startHour = args["window_start_hour"];
   const endHour = args["window_end_hour"];

@@ -27,7 +27,7 @@ import {
   readSelfHealUpgradeFailure,
   type SelfHealUpgradeFailure,
 } from "../../store-migration/upgrade-state.ts";
-import type { HygieneFinding, HygieneScanReport } from "../../upkeep/hygiene/types.ts";
+import type { HygieneFinding, HygieneScanReport } from "../../upkeep/index.ts";
 import { memoryFromStore, storePagesIn } from "../../rules/memory-pages.ts";
 import { brainDirsOf, brainManualPath, vaultRelative } from "../paths.ts";
 import { loadTemporalConfigSafe } from "../policy/config-exports.ts";
@@ -365,7 +365,8 @@ async function buildOperatorSnapshotBody(
     if (verdict !== undefined && verdict !== "clean") {
       problem("semantic-health", `semantic-health verdict: ${verdict}`);
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
     // A failed probe must degrade the snapshot, never read as all-clear.
     problem("doctor-errors", "doctor probe failed to run");
   }
@@ -429,7 +430,8 @@ async function buildOperatorSnapshotBody(
     if (reviewQueue > 0) {
       problem("review-queue", `${reviewQueue} review candidate(s) pending`);
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
     problem("review-queue", "review-candidate scan failed to run");
   }
 

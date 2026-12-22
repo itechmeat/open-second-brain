@@ -54,14 +54,10 @@ import {
   listDeadLetters,
   readDeadLetter,
 } from "../../../core/rules/dead-letter.ts";
-import {
-  DEAD_LETTER_ITEM_VERDICT,
-  type DeadLetterRecoveryItemVerdict,
-  DeadLetterRecoveryError,
-  applyRecovery,
-  classifyDeadLetter,
-  planRecovery,
-} from "../../../core/upkeep/dead-letter-recovery.ts";
+import type {
+  DeadLetterRecoveryItemVerdict,
+  UpkeepDeadLettersGroup,
+} from "../../../core/upkeep/index.ts";
 import { VaultFrozenError } from "../../../core/brain/freeze-marker.ts";
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
 import {
@@ -119,7 +115,8 @@ interface RowView {
 function rowView(
   vault: string,
   record: DeadLetterRecord,
-  policy: Parameters<typeof classifyDeadLetter>[2]["policy"],
+  policy: Parameters<UpkeepDeadLettersGroup["classifyDeadLetter"]>[2]["policy"],
+  { classifyDeadLetter }: Pick<UpkeepDeadLettersGroup, "classifyDeadLetter">,
 ): RowView {
   const c = classifyDeadLetter(
     vault,
@@ -190,7 +187,12 @@ async function deadLettersList(argv: string[]): Promise<number> {
   let views: ReturnType<typeof rowView>[];
   try {
     const policy = { ...(await openRulePolicy()), ...(await stagedSignalOperations()) };
-    views = listDeadLetters(vault).map((record) => rowView(vault, record, policy));
+    const letters = await (
+      await import("../../../core/upkeep/index.ts")
+    )
+      .openUpkeep()
+      .deadLetters();
+    views = listDeadLetters(vault).map((record) => rowView(vault, record, policy, letters));
   } catch (err) {
     if (err instanceof DeadLetterError) return refused(err.message, asJson);
     throw err;
@@ -251,7 +253,8 @@ async function deadLettersShow(argv: string[]): Promise<number> {
     return unknownId(id);
   }
   const policy = { ...(await openRulePolicy()), ...(await stagedSignalOperations()) };
-  const view = rowView(vault, record, policy);
+  const letters = await (await import("../../../core/upkeep/index.ts")).openUpkeep().deadLetters();
+  const view = rowView(vault, record, policy, letters);
 
   if (asJson) {
     okJson({ ok: true, letter: rowJson(view, { includePayload: true }) });
@@ -338,6 +341,11 @@ async function deadLettersRecover(argv: string[]): Promise<number> {
     return unknownId(id);
   }
 
+  const { planRecovery, applyRecovery, DeadLetterRecoveryError } = await (
+    await import("../../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .deadLetters();
   try {
     if (!apply) {
       const policy = { ...(await openRulePolicy()), ...(await stagedSignalOperations()) };
@@ -475,10 +483,10 @@ async function deadLettersRecover(argv: string[]): Promise<number> {
  * the wrong thing.
  */
 const VERDICT_TEXT: Readonly<Record<DeadLetterRecoveryItemVerdict, string>> = Object.freeze({
-  [DEAD_LETTER_ITEM_VERDICT.write]: "will write",
-  [DEAD_LETTER_ITEM_VERDICT.staged]: "will stage for approval",
-  [DEAD_LETTER_ITEM_VERDICT.dedup]: "already on disk (dedup)",
-  [DEAD_LETTER_ITEM_VERDICT.refused]: "refused",
+  write: "will write",
+  staged: "will stage for approval",
+  dedup: "already on disk (dedup)",
+  refused: "refused",
 });
 
 /**

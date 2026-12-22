@@ -165,6 +165,8 @@ async function computeDigest(payload: HookPayloadBase): Promise<HygieneDigest | 
 
   // Heavy imports, only past every gate: the detector sweep and the
   // search index are the whole cost of this hook.
+  // The scan comes from its own file: this hook has no room for the door
+  // and the opener of upkeep.
   const { runHygieneScan } = await import("../src/core/upkeep/hygiene/scan.ts");
   const operations = {
     ...(await (await import("../src/core/rules/index.ts")).openRules().groups("upkeepScan")),

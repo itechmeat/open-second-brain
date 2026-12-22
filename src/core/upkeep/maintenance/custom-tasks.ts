@@ -36,8 +36,7 @@ import {
   requirePolicyOperations,
 } from "../../paths/index.ts";
 import { isSecretKeyName, redactRawOutput } from "../../redactor.ts";
-import type { CustomTaskOutcome, CustomTaskRunner } from "../../runtime/custom-task-host.ts";
-import type { CustomTaskSettingsPort } from "../ports.ts";
+import type { CustomTaskOutcome, CustomTaskRunner, CustomTaskSettingsPort } from "../ports.ts";
 import { SafeguardAbortError, SafeguardTimeoutError } from "../../brain/policy/index.ts";
 import { LANE_ERROR_MAX_BYTES, MAINTENANCE_LEASE_TTL_MS, type MaintenanceTask } from "./lane.ts";
 import {

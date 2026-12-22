@@ -45,11 +45,14 @@ import {
   runRelinkAnchors,
   type RelinkAnchorsReport,
 } from "./relink-anchors-task.ts";
-import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
-import type { BoardHost, PlatformDirsEnv, LaneTask } from "../../paths/index.ts";
+import type { BoardHost, OwnerProtection, PlatformDirsEnv, LaneTask } from "../../paths/index.ts";
 import type { DreamHost } from "../../dream/dream-types.ts";
-import type { CustomCommand, CustomTaskRunner } from "../../runtime/custom-task-host.ts";
-import type { CustomTaskSettingsPort, RelinkAnchorsPort } from "../ports.ts";
+import type {
+  CustomCommand,
+  CustomTaskRunner,
+  CustomTaskSettingsPort,
+  RelinkAnchorsPort,
+} from "../ports.ts";
 import type { SearchGroupsOf } from "../../search/index.ts";
 
 export interface LaneTaskBuildOptions {

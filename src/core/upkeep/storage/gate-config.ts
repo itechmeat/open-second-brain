@@ -9,7 +9,11 @@ import { existsSync, readFileSync } from "node:fs";
 
 import { brainConfigPath } from "../../brain/paths.ts";
 import { BRAIN_CONFIG_SUPPORTED_VERSIONS, BrainConfigError } from "../../paths/index.ts";
-import { requireOperationFacts, requirePolicyOperations } from "../../paths/index.ts";
+import {
+  MissingOperationError,
+  requireOperationFacts,
+  requirePolicyOperations,
+} from "../../paths/index.ts";
 import type { StorageGatePort } from "../ports.ts";
 import type { BrainConfig, ResolvedBrainStorageConfig } from "../../brain/types.ts";
 import { parseBrainYaml, type ParsedBlock } from "../../brain/yaml-parse.ts";
@@ -81,6 +85,7 @@ export function loadGateStorageConfig(
     try {
       merged = policy.readRawBrainSettingsFromStore({ configPath });
     } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       // Only the errno code of a machine config that cannot be read, as
       // for `_brain.yaml` below: the read error's text names its path.
       if (err instanceof MachineConfigUnreadableError) {
@@ -141,6 +146,7 @@ function storageOnly(
     // reads nothing else off the config.
     return resolveStorage({ storage: parseStorageBlock(ctx) } as BrainConfig);
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     if (err instanceof BrainConfigError) throw new StorageGateConfigError(err.message);
     throw err;
   }

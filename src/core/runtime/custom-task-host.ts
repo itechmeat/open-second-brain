@@ -18,6 +18,12 @@ import { homedir } from "node:os";
 
 import { shellArgv } from "../reliability/command-bridge.ts";
 
+/*
+ * The shapes of the runner. The port of `core/upkeep` states the same ones: an
+ * import from there would close a cycle of modules, and the compiler compares
+ * the two where a caller passes the runner to the lane.
+ */
+
 /** One command of a resolution, as the lane resolved it. */
 export interface CustomCommand {
   readonly name: string;

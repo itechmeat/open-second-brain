@@ -9,10 +9,7 @@ import { VaultUnexaminableError } from "../../../core/vault-unexaminable.ts";
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { reportSweptFailure, SWEEP_ORIGIN, type SweptPath } from "../../../core/integrity/index.ts";
 import { BRAIN_ARCHIVES_REL } from "../../../core/brain/path-constants.ts";
-import {
-  auditArchiveStamps,
-  type ArchiveStampAudit,
-} from "../../../core/upkeep/hygiene/detectors/capture-scope.ts";
+import type { ArchiveStampAudit, UpkeepCaptureScopeGroup } from "../../../core/upkeep/index.ts";
 import {
   sourceArchiveStats,
   type ArchiveStats,
@@ -121,7 +118,11 @@ type ArchiveSection = (ArchiveStats & ArchiveStampAudit) | { readonly unavailabl
  * the pass's `uncertain` stream exactly as the doctor's own sweeps name
  * one, and the JSON answers `archives: { unavailable: true }`.
  */
-function archiveSection(vault: string, swept: SweptPath): ArchiveSection {
+function archiveSection(
+  vault: string,
+  swept: SweptPath,
+  { auditArchiveStamps }: UpkeepCaptureScopeGroup,
+): ArchiveSection {
   try {
     return { ...sourceArchiveStats(vault), ...auditArchiveStamps(vault) };
   } catch (err) {
@@ -408,7 +409,14 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
   // stream above, so the failure feeds the exit census and is visible in
   // the same pass instead of one key (or one line) late.
   // The source archive is a vault's; with no vault it holds nothing.
-  const section = vault === null ? EMPTY_ARCHIVE_SECTION : archiveSection(vault, swept);
+  const section =
+    vault === null
+      ? EMPTY_ARCHIVE_SECTION
+      : archiveSection(
+          vault,
+          swept,
+          await (await import("../../../core/upkeep/index.ts")).openUpkeep().captureScope(),
+        );
 
   // Every code the three streams reported, in the order an operator reads
   // them. Feeds both the rail and the explanation of what the rail could

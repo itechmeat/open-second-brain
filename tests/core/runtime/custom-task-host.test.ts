@@ -18,11 +18,8 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  createCustomTaskRunner,
-  type CustomCommand,
-  type CustomTaskRunner,
-} from "../../../src/core/runtime/custom-task-host.ts";
+import { createCustomTaskRunner } from "../../../src/core/runtime/custom-task-host.ts";
+import type { CustomCommand, CustomTaskRunner } from "../../../src/core/upkeep/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 

@@ -37,7 +37,6 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/reliability/audit.ts | domain | * | core/audit | unit-declared:core/audit | Weekly audit rows; reads the configured device |
 | src/core/reliability/command-bridge.ts | host | * | core/runtime | unit-declared:core/runtime | Runs external commands and reads the environment; its move is a separate relocation |
 | src/core/reliability/lock.ts | portable | * | core/store-engine | file-gone | Generic directory file lock that storage retains with locking |
-| src/core/reliability/probe.ts | domain | * | core/brain/doctor | unit-declared:core/brain/doctor | Probe report shape the doctor owns |
 | src/core/state/layout-names.ts | portable | * | core/store-engine | file-gone | Directory and journal names of the state layout that storage owns |
 | src/core/state/layout.ts | portable | * | core/store-engine | file-gone | State layout decided without settling; reads configuration and the state base and keeps a layout cache |
 | src/core/state/machine-state-paths.ts | portable | * | core/store-engine | file-gone | Path builders of machine-local Brain state that storage resolves through machine-state.ts |

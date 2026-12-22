@@ -27,7 +27,11 @@ import type {
   PageEgressFacts,
   VerdictPairInput,
 } from "../../decision-model/index.ts";
-import { requireOperationFacts, requirePolicyOperations } from "../../paths/index.ts";
+import {
+  MissingOperationError,
+  requireOperationFacts,
+  requirePolicyOperations,
+} from "../../paths/index.ts";
 import { remoteDenyVisibilityTokens } from "../../graph/privacy-markers.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../graph/visibility.ts";
 import { privateRegionTexts } from "../../redactor.ts";
@@ -71,7 +75,8 @@ function storePreferenceSide(
   const facts = storeEgressFacts(page);
   try {
     return { text: parsePreferenceMeta(page.meta, path).principle, ...facts };
-  } catch {
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
     return { text: "", visibility: null, privateRegions: null };
   }
 }
@@ -89,7 +94,8 @@ function preferenceSide(
   if (path !== null && facts.visibility !== null) {
     try {
       principle = operations.parsePreference(path).principle;
-    } catch {
+    } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
       return { text: "", visibility: null, privateRegions: null };
     }
   }

@@ -24,7 +24,7 @@
 
 import { HYGIENE_DETECTOR_IDS } from "../../src/core/paths/index.ts";
 import type { HygieneDetectorId } from "../../src/core/paths/index.ts";
-import { type HygieneFinding, type HygieneSeverity } from "../../src/core/upkeep/hygiene/types.ts";
+import type { HygieneFinding, HygieneSeverity } from "../../src/core/upkeep/index.ts";
 
 /**
  * The line's opening words, naming the subsystem in full. The display

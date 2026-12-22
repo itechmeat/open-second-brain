@@ -63,6 +63,7 @@ import {
   receiptsDir,
 } from "../commitments/decisions/receipts.ts";
 import {
+  MissingOperationError,
   requirePolicyOperations,
   MS_PER_DAY,
   VALID_UNTIL_KEY,
@@ -491,6 +492,7 @@ function collectStates(
   try {
     retired = policy.readAllRetiredRecords(vault, policy);
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     throw new StaleDependencyReadError("retired record read failed", brainDirs(vault).retired, err);
   }
   for (const record of retired) {
@@ -542,6 +544,7 @@ function collectArtifactCitations(
   try {
     index = policy.buildBacklinkIndex(vault, undefined, { policy });
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     throw new StaleDependencyReadError("backlink index build failed", brainDirs(vault).brain, err);
   }
 

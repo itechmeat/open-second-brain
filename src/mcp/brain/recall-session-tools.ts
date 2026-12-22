@@ -18,7 +18,6 @@ import {
 } from "../../core/brain/session-recall.ts";
 import { MINED_KEY_MAX_LENGTH } from "../../core/paths/index.ts";
 import { resolveTimeBounds } from "./time-bounds.ts";
-import { isPayloadRemotelyReadable } from "../../core/upkeep/payload-reach.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import {
   DEFAULT_PAYLOAD_PAGE_CHARS,
@@ -288,11 +287,11 @@ export async function toolBrainSessionExpand(
  * orphan nobody references, answer the same refusal, so a remote caller
  * cannot use the difference to probe what exists.
  */
-export function expandPayload(
+export async function expandPayload(
   ctx: ServerContext,
   args: Record<string, unknown>,
   ref: string,
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
   if (args["id"] !== undefined || args["raw_limit"] !== undefined) {
     throw new MCPError(
       INVALID_PARAMS,
@@ -308,7 +307,9 @@ export function expandPayload(
   }
   if (
     contextReach(ctx) !== TRANSPORT_REACH.local &&
-    !isPayloadRemotelyReadable(ctx.vault, sha256)
+    !(
+      await (await import("../../core/upkeep/index.ts")).openUpkeep().payloadReach()
+    ).isPayloadRemotelyReadable(ctx.vault, sha256)
   ) {
     throw new MCPError(
       INVALID_PARAMS,

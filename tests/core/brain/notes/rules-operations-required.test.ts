@@ -69,6 +69,7 @@ import {
   operatorSummaryMaintenance,
 } from "../../../../src/core/upkeep/maintenance/collect.ts";
 import { mergePage, patchWikilinks } from "../../../../src/core/upkeep/page-dedup.ts";
+import * as pageDedup from "../../../../src/core/upkeep/page-dedup.ts";
 import {
   classifyDeadLetter,
   planRecovery,
@@ -287,6 +288,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
         [{ key: "t", canonical: { id: "pref-a" }, secondaries: [{ id: "pref-b" }] }] as never,
         defaultConfigPath(),
         policy,
+        pageDedup,
       ),
   },
   {

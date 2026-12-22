@@ -28,12 +28,7 @@ import {
   loadBrainConfig,
   resolveHealth,
 } from "../../../core/brain/policy/config-exports.ts";
-import {
-  evaluateStaleness,
-  MATERIALIZE_FRESHNESS,
-  stalenessReason,
-  type StalenessResult,
-} from "../../../core/upkeep/staleness.ts";
+import type { StalenessResult, UpkeepStalenessGroup } from "../../../core/upkeep/index.ts";
 import { isoSecond, MS_PER_DAY } from "../../../core/brain/time.ts";
 import { SearchError, type Store } from "../../../core/search/index.ts";
 import { listVaultPages } from "../../../core/vault.ts";
@@ -63,7 +58,11 @@ const CLUSTERS_DIR_REL = join("Brain", "clusters");
  * inputs) for the `--if-stale` fast-path. Cluster notes are excluded from the
  * input set so an output never counts as its own input.
  */
-function clustersStaleness(vault: string, nowMs: number): StalenessResult {
+function clustersStaleness(
+  vault: string,
+  nowMs: number,
+  { evaluateStaleness }: Pick<UpkeepStalenessGroup, "evaluateStaleness">,
+): StalenessResult {
   const clustersDir = join(vault, CLUSTERS_DIR_REL);
   const inputs = listVaultPages(vault, { reach: CLI_TRANSPORT_REACH })
     .map((p) => p.path)
@@ -111,7 +110,12 @@ function materializeMaxAgeMs(vault: string): number {
  * actually want to see in a dashboard: how often the fast-path does the
  * work anyway, and how often it could not tell.
  */
-function recordFreshness(vault: string, staleness: StalenessResult, runAt: string): void {
+function recordFreshness(
+  vault: string,
+  staleness: StalenessResult,
+  runAt: string,
+  { stalenessReason }: Pick<UpkeepStalenessGroup, "stalenessReason">,
+): void {
   try {
     appendMetric(vault, {
       surface: "communities",
@@ -224,9 +228,15 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
     // entitled to know it could not be evaluated.
     let freshnessNotice: Record<string, unknown> = {};
     if (flags["if-stale"] === true) {
+      const freshness = await (
+        await import("../../../core/upkeep/index.ts")
+      )
+        .openUpkeep()
+        .staleness();
+      const { MATERIALIZE_FRESHNESS } = freshness;
       const evaluatedAt = new Date();
-      const staleness = clustersStaleness(vault, evaluatedAt.getTime());
-      recordFreshness(vault, staleness, isoSecond(evaluatedAt));
+      const staleness = clustersStaleness(vault, evaluatedAt.getTime(), freshness);
+      recordFreshness(vault, staleness, isoSecond(evaluatedAt), freshness);
       if (staleness.state === MATERIALIZE_FRESHNESS.fresh) {
         if (asJson) okJson({ communities: 0, skipped: "fresh" });
         else ok("clusters run: outputs already fresh - skipped (--if-stale)");

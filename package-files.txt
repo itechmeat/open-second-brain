@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9078736 bytes
-# Maximum unpacked size: 31093834 bytes
+# Maximum packed size: 9085372 bytes
+# Maximum unpacked size: 31119948 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1452,7 +1452,6 @@ src/core/redactor.ts
 src/core/reliability/audit.ts
 src/core/reliability/command-bridge.ts
 src/core/reliability/lock.ts
-src/core/reliability/probe.ts
 src/core/removed-surfaces.ts
 src/core/repairs/batches.ts
 src/core/repairs/fingerprint.ts
@@ -2192,6 +2191,7 @@ src/core/upkeep/hygiene/scan.ts
 src/core/upkeep/hygiene/session-recall-search.ts
 src/core/upkeep/hygiene/stale-dependency-join.ts
 src/core/upkeep/hygiene/types.ts
+src/core/upkeep/index.ts
 src/core/upkeep/init-store.ts
 src/core/upkeep/lint-consolidate.ts
 src/core/upkeep/maintenance/action-scorer.ts
@@ -2206,6 +2206,7 @@ src/core/upkeep/maintenance/lane.ts
 src/core/upkeep/maintenance/lease.ts
 src/core/upkeep/maintenance/reindex-task.ts
 src/core/upkeep/maintenance/relink-anchors-task.ts
+src/core/upkeep/open.ts
 src/core/upkeep/page-dedup.ts
 src/core/upkeep/page-lint-widening.ts
 src/core/upkeep/page-lint.ts

@@ -23,6 +23,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { findDuplicateCandidates } from "../../../../src/core/upkeep/page-dedup.ts";
+import * as pageDedup from "../../../../src/core/upkeep/page-dedup.ts";
 import {
   applyDedupCandidates,
   cmdBrainPageDedup,
@@ -105,6 +106,7 @@ describe("applyDedupCandidates", () => {
       report.candidates,
       defaultConfigPath(),
       testRulePolicy,
+      pageDedup,
     );
 
     // The failure is named by cluster key, SECONDARY (review L8 - a cluster
@@ -133,6 +135,7 @@ describe("applyDedupCandidates", () => {
       findDuplicateCandidates(vault, testRulePolicy).candidates,
       defaultConfigPath(),
       testRulePolicy,
+      pageDedup,
     );
     expect(applied.failures).toEqual([]);
     expect(applied.merged).toBe(1);
@@ -157,6 +160,7 @@ describe("applyDedupCandidates", () => {
         report.candidates,
         defaultConfigPath(),
         testRulePolicy,
+        pageDedup,
       );
 
       expect(applied.failures).toHaveLength(1);

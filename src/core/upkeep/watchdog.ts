@@ -2,7 +2,6 @@ import { mkdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { appendAuditRecord, type AuditRecord } from "../reliability/audit.ts";
-import { buildProbeReport, type ProbeCheck, type ProbeReport } from "../reliability/probe.ts";
 import { WATCHDOG_AUDIT_DIR } from "../brain/audit-dirs.ts";
 import { watchdogFallbackAuditDir } from "../audit/attestation/store-facts.ts";
 import type { PolicyUpkeepSettingsGroup } from "../brain/policy/index.ts";
@@ -19,6 +18,40 @@ import {
   brainDirsForWrite,
 } from "../brain/paths.ts";
 import { requirePolicyOperations, type PlatformDirsEnv } from "../paths/index.ts";
+
+/** How a check of the watchdog ended. */
+const PROBE_STATUSES = Object.freeze(["ok", "warning", "critical"] as const);
+
+type ProbeStatus = (typeof PROBE_STATUSES)[number];
+
+interface ProbeCheck {
+  readonly name: string;
+  readonly status: ProbeStatus;
+  readonly message: string;
+  readonly remediation?: string;
+}
+
+export interface ProbeReport {
+  readonly ok: boolean;
+  readonly counts: Record<ProbeStatus, number>;
+  readonly checks: ReadonlyArray<ProbeCheck>;
+}
+
+export function buildProbeReport(checks: ReadonlyArray<ProbeCheck>): ProbeReport {
+  const counts: Record<ProbeStatus, number> = {
+    ok: 0,
+    warning: 0,
+    critical: 0,
+  };
+  for (const check of checks) {
+    counts[check.status]++;
+  }
+  return Object.freeze({
+    ok: counts.critical === 0 && counts.warning === 0,
+    counts: Object.freeze(counts),
+    checks: Object.freeze([...checks]),
+  });
+}
 
 /** Whether the settings of a vault are records of the store. */
 type WatchdogPolicy = Pick<PolicyUpkeepSettingsGroup, "readSettingsInStore">;
@@ -273,8 +306,6 @@ function pathKind(path: string): "file" | "directory" | "other" | "missing" {
     throw error;
   }
 }
-
-export { watchdogFallbackAuditDir } from "../audit/attestation/store-facts.ts";
 
 function appendWatchdogAudit(vault: string, logDir: string, record: AuditRecord): string {
   try {

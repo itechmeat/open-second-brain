@@ -27,6 +27,37 @@ Each guard was removed alone in a disposable copy of the tree, the named file wa
 | Recovery point first | `payload-registry.test.ts`, removal behind a snapshot | the recovery point | the snapshot is missing |
 | Switch of the custom commands | `custom-tasks.test.ts`, with the switch off nothing resolves to run | the return for a switch that is off | the list of commands is not empty |
 
+## The door and the promises of upkeep
+
+Done the same way, each behaviour alone.
+
+| Promise or guard | Test | Behaviour disabled | Failed assertion |
+| --- | --- | --- | --- |
+| 1, a finding only a person may decide is not routed | `upkeep-promises.test.ts` | the exclusion in the plan | the review finding is among the planned actions |
+| 2, exactly the planned actions | the same | the return of a dry run | the dry run wrote |
+| 3, one lane for each vault | the same | the lease, for a forced run | the second lane ran |
+| 4, a fresh measurement before a capacity decision | the same | the skip of the capacity gate | the lane ran its tasks |
+| 5, an unread place keeps every payload | the same | the hold of the collection for an unread place | the payload was removed |
+| 6, a command gets no credential | the same | the filter of the names of secrets | the command saw the key |
+| 7, a missing operation is refused first | the same, `upkeep-missing-operation.test.ts` | the check at the entry of the scan | one refusal in the promise test and eleven in the table |
+| A catch does not hide the refusal | `search-refusals.test.ts` | the rethrow in one catch of the scan | the census of the catches |
+| A lane without a runner starts nothing | `upkeep-missing-operation.test.ts` | the runner in the list of required members | the table row and the test of the order |
+| Its own configuration for each vault | `upkeep-two-vaults.test.ts` | the configuration given to the watchdog, replaced by the one of the process | the state of the index is the one of the other vault |
+| The hygiene hook composes its operations | `tests/hooks/hygiene-digest.test.ts` | the composition | eight tests, the run with a finding first |
+| The hook names a missing operation | the same | the line on standard error | standard error is empty |
+| A group holds the bindings of their files | `upkeep-door.test.ts` | one member replaced by a wrapper | the identity of the member |
+| Nothing is written on a frozen vault | `freeze-write-lane.test.ts`, `upkeep-promises.test.ts` | the refusal of the freeze gate | no refusal |
+
 ## A case that does not hold
 
 G7 with a planned folder `Brain/shared-folder` that holds `page.md` (mode 644), replaced after the plan by a link to the folder `notes` of the same vault, which holds a `page.md` of mode 644 too. The step for `Brain/shared-folder` is skipped. The step for `Brain/shared-folder/page.md` is applied, and `notes/page.md` has mode 600 afterwards. With the same link to a folder outside the vault nothing changes.
+
+The correction of this case is a change of its own, and the test comes with it.
+
+## Catches
+
+`src/core/upkeep` has 96 catch blocks. 25 of them stand around a call that uses a member a caller supplies; each throws `MissingOperationError` again before anything else. The other 71 were read one by one: they stand around file, lock, parse, store or provider calls that use no such member, or throw every error again. The census in `search-refusals.test.ts` names every file with such a catch and fails for a new one.
+
+## Same answers
+
+Three temporary brains were written once by the code of the base: a vault without a store, a vault with a store, and a machine that switched to a store another machine wrote. Over a copy of each, the base and the head ran `brain doctor`, `brain health`, `brain hygiene scan` and `brain maintenance status` with `--json`, and the tools `brain_doctor`, `brain_health` and `brain_hygiene` at local and at remote reach. Times, durations and artifact identifiers were replaced by fixed words before the comparison, because each run makes new ones. None of the 15 comparisons differed.

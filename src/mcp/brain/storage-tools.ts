@@ -5,7 +5,6 @@ import { defaultConfigPath } from "../../core/config.ts";
  * `../../core/brain/storage/report.ts`; this surface only renders it.
  */
 
-import { buildStorageReport } from "../../core/upkeep/storage/report.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { coerceFormat } from "../coerce.ts";
@@ -19,6 +18,11 @@ async function toolBrainStorage(
   const format = coerceFormat(args);
   const { openPolicy } = await import("../../core/brain/policy/index.ts");
   const settings = await openPolicy({ vault: null, configPath: "unused" }).groups("upkeepSettings");
+  const { buildStorageReport } = await (
+    await import("../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .storage();
   const report = buildStorageReport(
     {
       vault: ctx.vault,

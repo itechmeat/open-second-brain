@@ -36,7 +36,7 @@ import { planRecompile, type RecompileEntry } from "../../brain/recompile.ts";
 import { detectDocumentDedup } from "./detectors/document-dedup.ts";
 import type { HygieneFinding } from "./types.ts";
 import type { HygieneMembersPort } from "../ports.ts";
-import { requirePolicyOperations } from "../../paths/index.ts";
+import { MissingOperationError, requirePolicyOperations } from "../../paths/index.ts";
 
 /** What the counting pass of a retirement reads from its caller. */
 type RetargetCountPolicy = WikilinkRetargetPolicy & Pick<NotesRetargetGroup, "retargetWikilinks">;
@@ -76,7 +76,8 @@ function supersedeMembers(
   let entities: ReturnType<HygieneMembersPort["buildEntityIndex"]>["entities"] = [];
   try {
     entities = buildEntityIndex(vault).entities;
-  } catch {
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
     // No readable registry: no entity record is touched.
   }
   const named = entities.filter((e) =>

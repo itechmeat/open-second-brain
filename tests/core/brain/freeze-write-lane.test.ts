@@ -60,6 +60,7 @@ import { applyHygienePlan } from "../../../src/core/upkeep/hygiene/apply.ts";
 import { buildHygienePlan } from "../../../src/core/upkeep/hygiene/plan.ts";
 import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
 import { lintConsolidate } from "../../../src/core/upkeep/lint-consolidate.ts";
+import { runMaintenance } from "../../../src/core/upkeep/maintenance/lane.ts";
 import { runRelinkAnchors } from "../../../src/core/upkeep/maintenance/relink-anchors-task.ts";
 import { mergePage } from "../../../src/core/upkeep/page-dedup.ts";
 import { collectPayloadGarbage } from "../../../src/core/upkeep/payload-inventory.ts";
@@ -72,6 +73,7 @@ import {
   hygieneScanPort,
   hygieneGate,
   healthBaselinePort,
+  laneRunPlaces,
   machinePlaces,
   settingsPort,
   relinkPort,
@@ -510,5 +512,37 @@ describe("the content writers of upkeep and the doctor", () => {
     freeze();
     expect(narrow).toThrow(VaultFrozenError);
     expect(mode()).toBe(0o644);
+  });
+});
+
+/** Every entry of the vault but the state folder of this machine, where the lane keeps its lease and journal. */
+const shared = () => [...content()].filter(([rel]) => !rel.startsWith(".open-second-brain"));
+
+describe("the lane while frozen", () => {
+  test("a forced lane is refused, and nothing outside the state of the machine changes", async () => {
+    bootstrapBrain(vault);
+    page("notes/untitled.md", ["# A heading", "", "Text."]);
+    freeze();
+    const frozen = shared();
+    const lane = runMaintenance(
+      vault,
+      {
+        ...laneRunPlaces(),
+        now: UPKEEP_NOW,
+        holder: "lane",
+        force: true,
+        tasks: [
+          {
+            name: "clusters",
+            run: async () => {
+              runHealEnrichment(vault);
+            },
+          },
+        ],
+      },
+      defaultConfigPath(),
+    );
+    await expect(lane).rejects.toThrow(VaultFrozenError);
+    expect(shared()).toEqual(frozen);
   });
 });

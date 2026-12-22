@@ -6,10 +6,8 @@
  * by impact descending.
  */
 
-import { findDuplicateCandidates } from "../../../core/upkeep/page-dedup.ts";
-import { lintConsolidate } from "../../../core/upkeep/lint-consolidate.ts";
+import type { ActionInputs } from "../../../core/upkeep/index.ts";
 import { computeTokenFootprint } from "../../../core/audit/token-footprint.ts";
-import { scoreActions, type ActionInputs } from "../../../core/upkeep/maintenance/action-scorer.ts";
 import { brainVerbContext, fail, mergedLinkOperations, okJson, parse } from "../helpers.ts";
 import { storePagesIn } from "../../../core/rules/memory-pages.ts";
 
@@ -31,6 +29,11 @@ export async function cmdBrainActions(argv: string[]): Promise<number> {
   }
 
   const policy = await mergedLinkOperations();
+  const { findDuplicateCandidates, lintConsolidate, scoreActions } = await (
+    await import("../../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .groups("actions", "consolidate", "pageDuplicates");
   const dedup = findDuplicateCandidates(vault, policy);
   const lint = lintConsolidate(vault, { apply: false, policy });
   const footprint = computeTokenFootprint(vault, { storePagesIn });
