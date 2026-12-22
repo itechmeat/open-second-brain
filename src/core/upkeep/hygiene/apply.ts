@@ -29,39 +29,38 @@
  * that action's error the fixed answer, and the other actions proceed.
  */
 
-import { requireRetargetOperations } from "../page-dedup.ts";
-import type { WikilinkRetargetPolicy } from "../../brain/notes/index.ts";
 import { join } from "node:path";
 import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 
 import { appendAuditRecord } from "../../reliability/audit.ts";
 import { HYGIENE_AUDIT_DIR } from "../../brain/audit-dirs.ts";
-import { retireDocumentCopies } from "../../brain/document-retire.ts";
+import {
+  DOCUMENT_RETIRE_POLICY_MEMBERS,
+  retireDocumentCopies,
+  type DocumentRetirePolicy,
+} from "../../brain/document-retire.ts";
 import { MERGE_POLICY_MEMBERS, mergePreferences } from "../../rules/merge.ts";
 import { brainDirsForWrite } from "../../brain/paths.ts";
 import { archivePage, executeRecompile, planRecompile } from "../../brain/recompile.ts";
 import { LaneEntryWithheldError } from "../../store/lane-reach-guard.ts";
 import { appendClaimEvent, type ResolveClaimDeviceId } from "../../claims/truth/store.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
-import {
-  WRITE_DISPOSITION_POLICY_MEMBERS,
-  type WriteSubject,
-} from "../../rules/write-disposition.ts";
+import type { WriteSubject } from "../../rules/write-disposition.ts";
 import { assertHygieneActionAtReach } from "./members-at-reach.ts";
 import { defaultConfigSnapshotGate } from "../../snapshots/snapshot-gate.ts";
 import type { HygienePlan } from "./plan.ts";
 import type { HygieneFinding } from "./types.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 
-/** What the executors below read through the rule writers: a merge, a retirement, a digest. */
+/** What the executors below read from the caller: a merge, a retirement, a digest. */
 const HYGIENE_WRITER_MEMBERS = Object.freeze([
   ...MERGE_POLICY_MEMBERS,
-  ...WRITE_DISPOSITION_POLICY_MEMBERS,
+  ...DOCUMENT_RETIRE_POLICY_MEMBERS,
 ] satisfies ReadonlyArray<keyof HygieneApplyOptions["policy"]>);
 
 export interface HygieneApplyOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../../rules/index.ts").RuleCallerPort & WikilinkRetargetPolicy;
+  readonly policy: import("../../rules/index.ts").RuleCallerPort & DocumentRetirePolicy;
   /** Platform directories of the host, for preference writes and retirements. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
@@ -269,7 +268,6 @@ export async function applyHygienePlan(
     throw new TypeError("applyHygienePlan: the read of this device's id is required");
   }
   // The loop below is fail-soft: a missing operation refuses the whole call instead.
-  requireRetargetOperations(opts.policy, "applyHygienePlan");
   requirePolicyOperations(opts.policy, HYGIENE_WRITER_MEMBERS, "applyHygienePlan");
   const dryRun = opts.dryRun === true;
   // Vault-identity write guard (context-integrity-gates, Unit J), placed

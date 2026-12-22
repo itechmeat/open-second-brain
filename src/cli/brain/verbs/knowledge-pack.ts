@@ -20,23 +20,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
 
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import {
-  installKnowledgePack,
-  KnowledgePackError,
-  listInstalledKnowledgePacks,
-  previewKnowledgePack,
-  readKnowledgePack,
-  sealKnowledgePack,
-  selectKnowledgePack,
-  uninstallKnowledgePack,
-  type KnowledgePackPreview,
-} from "../../../core/brain/portability/knowledge-pack.ts";
-import { OKF_PAGE_DIRS, writeOkfBundle } from "../../../core/brain/portability/okf.ts";
-import {
-  EGRESS_OUTCOME,
-  EGRESS_REDACTION_NOTICE,
-  redactForEgress,
-} from "../../../core/egress/guard.ts";
+import type { KnowledgePackPreview } from "../../../core/brain/portability/index.ts";
 import {
   assertDestinationOutsideView,
   brainVerbContext,
@@ -46,11 +30,11 @@ import {
   okJson,
   parse,
   resolveBrainAgent,
-  openRulePolicy,
+  installedPackOperations,
+  packInstallOperations,
+  packReadOperations,
   viewGuardOperations,
 } from "../helpers.ts";
-import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
-import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 
 const USAGE =
   "usage: o2b brain knowledge-pack export --name <name> --select <sel>[,<sel>…] --out <dir> [--version <v>] [--force] [--json]\n" +
@@ -67,17 +51,22 @@ export async function cmdBrainKnowledgePack(argv: string[]): Promise<number> {
       case "export":
         return await exportPack(rest);
       case "preview":
-        return previewPack(rest);
+        return await previewPack(rest);
       case "install":
         return await installPack(rest);
       case "uninstall":
         return await uninstallPack(rest);
       case "list":
-        return listPacks(rest);
+        return await listPacks(rest);
       default:
         return fail(USAGE);
     }
   } catch (exc) {
+    const { KnowledgePackError } = await (
+      await import("../../../core/brain/portability/index.ts")
+    )
+      .openPortability()
+      .groups("knowledgePack");
     if (exc instanceof KnowledgePackError) return fail(`knowledge-pack ${sub}: ${exc.message}`);
     return fail(`knowledge-pack ${sub ?? ""} failed: ${(exc as Error).message ?? exc}`);
   }
@@ -99,12 +88,23 @@ async function exportPack(argv: string[]): Promise<number> {
   if (name === undefined || out === undefined) {
     return fail("knowledge-pack export requires --name <name> and --out <dir>");
   }
+  // The export alone writes outside the vault, so it alone loads the two guards.
+  const [{ assertDestinationOutsideGatedVault }, egress] = await Promise.all([
+    import("../../../core/migration-gate.ts"),
+    import("../../../core/egress/guard.ts"),
+  ]);
+  const { EGRESS_OUTCOME, EGRESS_REDACTION_NOTICE, redactForEgress } = egress;
   // A destination the caller names is no way past a migration gate.
   assertDestinationOutsideGatedVault(out);
-  await assertDestinationOutsideView(out, "folder", OKF_PAGE_DIRS);
   const select = (flags["select"] as string[] | undefined) ?? [];
 
-  const selected = selectKnowledgePack(vault, select);
+  const { OKF_PAGE_DIRS, sealKnowledgePack, selectKnowledgePack, writeOkfBundle } = await (
+    await import("../../../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("knowledgePack", "okf");
+  await assertDestinationOutsideView(out, "folder", OKF_PAGE_DIRS);
+  const selected = selectKnowledgePack(vault, select, { policy: await packReadOperations() });
   const verdict = redactForEgress("brain-knowledge-pack-export", {
     okfManifest: selected.okfManifest,
     pageFiles: selected.pageFiles,
@@ -179,7 +179,7 @@ function renderPreview(preview: KnowledgePackPreview): void {
   info("  preferences install unconfirmed (fresh trial window); pages stage under OKF Review/");
 }
 
-function previewPack(argv: string[]): number {
+async function previewPack(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     json: { type: "boolean" },
@@ -187,7 +187,12 @@ function previewPack(argv: string[]): number {
   const dir = positional[0];
   if (dir === undefined) return fail("usage: o2b brain knowledge-pack preview <pack-dir> [--json]");
   const { vault } = brainVerbContext(flags);
-  const preview = previewKnowledgePack(vault, readKnowledgePack(dir));
+  const { previewKnowledgePack, readKnowledgePack } = await (
+    await import("../../../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("knowledgePack");
+  const preview = previewKnowledgePack(vault, readKnowledgePack(dir), await packReadOperations());
   if (flags["json"]) okJson({ ...preview });
   else renderPreview(preview);
   // A pack that fails its own integrity check is not something to install;
@@ -204,11 +209,16 @@ async function installPack(argv: string[]): Promise<number> {
   const dir = positional[0];
   if (dir === undefined) return fail("usage: o2b brain knowledge-pack install <pack-dir>");
   const { vault, config } = brainVerbContext(flags);
+  const { installKnowledgePack, readKnowledgePack } = await (
+    await import("../../../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("knowledgePack");
   const result = installKnowledgePack(
     vault,
     readKnowledgePack(dir),
     {
-      policy: { ...(await openRulePolicy()), ...(await viewGuardOperations()) },
+      policy: await packInstallOperations(),
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(vault, config),
       agent: resolveBrainAgent(flags, config),
@@ -255,13 +265,19 @@ async function uninstallPack(argv: string[]): Promise<number> {
   if (name === undefined)
     return fail("usage: o2b brain knowledge-pack uninstall <name> [--confirm]");
   const { vault, config } = brainVerbContext(flags);
+  const { uninstallKnowledgePack } = await (
+    await import("../../../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("knowledgePack");
+  const { defaultConfigSnapshotGate } = await import("../../../core/snapshots/snapshot-gate.ts");
   const plan = uninstallKnowledgePack(
     vault,
     name,
     // One recovery point for the uninstall and every removal inside it.
     defaultConfigSnapshotGate(),
     {
-      policy: await viewGuardOperations(),
+      policy: { ...(await installedPackOperations()), ...(await viewGuardOperations()) },
       platformDirsEnv: processDirsEnv(),
       configPath: config,
       confirm: flags["confirm"] === true,
@@ -303,13 +319,18 @@ async function uninstallPack(argv: string[]): Promise<number> {
   return 0;
 }
 
-function listPacks(argv: string[]): number {
+async function listPacks(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
     vault: { type: "string" },
     json: { type: "boolean" },
   });
   const { vault } = brainVerbContext(flags);
-  const packs = listInstalledKnowledgePacks(vault);
+  const { listInstalledKnowledgePacks } = await (
+    await import("../../../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("knowledgePack");
+  const packs = listInstalledKnowledgePacks(vault, await installedPackOperations());
   if (flags["json"]) {
     okJson({ packs });
     return 0;

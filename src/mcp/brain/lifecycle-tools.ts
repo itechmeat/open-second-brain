@@ -38,7 +38,6 @@ import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { coerceNonNegativeInteger, wrapToolErrors } from "./shared.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { appendDecisionChangeReceipt } from "../../core/commitments/decisions/receipts.ts";
-import { retargetWikilinks } from "../../core/upkeep/page-dedup.ts";
 
 // The host operations of the lifecycle writes (`TombstoneHost`): the
 // configuration's agent resolver and the decision-change receipt append.
@@ -167,7 +166,7 @@ async function toolBrainLifecycle(
           // false, so a caller that omits the flag gets the blast radius
           // and nothing else.
           const dryRun = args["dry_run"] !== false;
-          // The scope and the page writers the mention retarget reads.
+          // The mention retarget, with the scope and the page writers it reads.
           const retarget = await (
             await import("../rule-claims-operations.ts")
           ).retargetOperations();
@@ -179,7 +178,10 @@ async function toolBrainLifecycle(
               claimGraphStorePages,
               resolveDeviceId,
               retargetWikilinks: (root, configPath, retargets, options) =>
-                retargetWikilinks(root, configPath, retargets, { ...options, policy: retarget }),
+                retarget.retargetWikilinks(root, configPath, retargets, {
+                  ...options,
+                  policy: retarget,
+                }),
             },
             target,
             ...(value !== undefined ? { value } : {}),

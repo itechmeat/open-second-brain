@@ -51,6 +51,7 @@ async function toolBrainIntakeEntities(
       parsed.intake,
       defaultConfigSnapshotGate(),
       {
+        policy: await (await import("../rule-claims-operations.ts")).intakeReviewOperations(),
         platformDirsEnv: processDirsEnv(),
         agent,
         now: new Date(),

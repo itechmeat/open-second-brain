@@ -10,7 +10,11 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * live process is unambiguous and refuses.
  */
 
-import { testRulePolicy, refuseDocumentDenyWithTestPolicy } from "../../helpers/rule-policy.ts";
+import {
+  refuseDocumentDenyWithTestPolicy,
+  testMarkerGrammar,
+  testRulePolicy,
+} from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
@@ -67,7 +71,7 @@ import {
   listPending,
   rejectPending,
   stagePendingSignal,
-} from "../../../src/core/brain/pending.ts";
+} from "../../helpers/pending-signals.ts";
 import { setPinned } from "../../../src/core/delivery/pin.ts";
 import {
   appendPinnedContext,
@@ -124,6 +128,7 @@ import { resolveDeviceId } from "../../../src/core/config.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { governWritePath, writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts";
+import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
@@ -704,6 +709,7 @@ describe("the guard fires on Brain write paths", () => {
             claims: [{ text: "the guard fires" }],
           },
           {
+            ...testMarkerGrammar,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             agent: "test-agent",
             now: NOW,
@@ -714,6 +720,7 @@ describe("the guard fires on Brain write paths", () => {
       name: "writeCaptureNote",
       write: (v) =>
         void writeCaptureNote(v, {
+          ...testMarkerGrammar,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           body: "guarded capture",
           provenance: {
@@ -1165,7 +1172,7 @@ describe("the guard stays off read paths", () => {
         ),
     },
     { name: "computeBrainStatus", read: (v) => void computeBrainStatus(v, defaultConfigPath()) },
-    { name: "collectExportRows", read: (v) => void collectExportRows(v) },
+    { name: "collectExportRows", read: (v) => void collectExportRows(v, testPortabilityPolicy) },
   ];
 
   for (const testCase of READS) {

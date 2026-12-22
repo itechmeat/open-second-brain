@@ -11,7 +11,6 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * frontmatter) survives a re-export.
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -38,10 +37,11 @@ import {
   readKnowledgePack,
   sealKnowledgePack,
 } from "../../../../src/core/brain/portability/knowledge-pack.ts";
+import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 
 /** What a writer of pages reads from its caller to ask the view folder guard. */
 const guard = {
-  policy: testRulePolicy,
+  policy: testPortabilityPolicy,
   platformDirsEnv: processDirsEnv(),
   configPath: defaultConfigPath(),
 };
@@ -1439,7 +1439,7 @@ describe("v0.2 import acceptance", () => {
       const result = installKnowledgePack(
         dest,
         pack,
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       );
       expect(result.pages.written).toEqual([`${OKF_REVIEW_REL}/Notes/runbook.md`]);

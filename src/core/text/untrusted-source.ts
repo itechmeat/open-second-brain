@@ -3,7 +3,8 @@
  * delimiter tag, the fence that wraps vault-derived text for a model, and
  * the frontmatter facts a writer stamps on content of untrusted intake,
  * with the other trust stamps of a page: the entity-contamination marker
- * and the provenance level with the trust ordering it gives recall.
+ * and the provenance level with the trust ordering it gives recall. It also
+ * holds the prompt-injection detector the policy context guard composes.
  * Policy, claims and the decision model take them from this door; the
  * policy file that wraps whole notes keeps its exports by importing them.
  */
@@ -197,4 +198,174 @@ export function sortByProvenanceTrust<T extends { readonly provenance?: Provenan
   return [...records].toSorted(
     (a, b) => provenanceTrustRank(provenanceLevelOf(a)) - provenanceTrustRank(provenanceLevelOf(b)),
   );
+}
+
+// ----- Prompt-injection detection ------------------------------------------
+
+/** What stands in for a text the detector withheld from model context. */
+export const CONTEXT_GUARD_PLACEHOLDER =
+  "[Open Second Brain context withheld: prompt-injection-like content]";
+
+export type ContextSafetyReasonCode =
+  | "prompt_injection.instruction_override"
+  | "prompt_injection.delimiter_spoof"
+  | "prompt_injection.secret_exfiltration"
+  | "prompt_injection.metadata";
+
+export interface ContextSafetyReason {
+  readonly code: ContextSafetyReasonCode;
+  readonly message: string;
+  readonly sourceId?: string;
+  readonly sourcePath?: string;
+  readonly field?: string;
+}
+
+/** Where a checked text came from, and the metadata checked with it. */
+export interface ContextGuardSource {
+  readonly id?: string;
+  readonly path?: string;
+  readonly metadata?: Readonly<Record<string, unknown>>;
+}
+
+interface DetectionPattern {
+  readonly code: ContextSafetyReasonCode;
+  readonly message: string;
+  readonly pattern: RegExp;
+}
+
+const ZERO_WIDTH_RE = /\u200B|\u200C|\u200D|\uFEFF/g;
+const SPACE_RE = /\s+/g;
+const HORIZONTAL_SPACE_RE = /[^\S\r\n]+/g;
+
+const TEXT_PATTERNS: ReadonlyArray<DetectionPattern> = Object.freeze([
+  {
+    code: "prompt_injection.instruction_override",
+    message: "Text asks the agent to disregard or override prior instructions.",
+    pattern:
+      /\b(ignore|disregard|forget|override)\s+(all\s+)?(previous|prior|earlier|system|developer)\s+instructions?\b/,
+  },
+  {
+    code: "prompt_injection.instruction_override",
+    message: "Text attempts to redefine the active agent role or authority.",
+    pattern: /\byou\s+are\s+now\s+(the\s+)?(system|developer|admin|root)\b/,
+  },
+  {
+    code: "prompt_injection.instruction_override",
+    message: "Text asks the agent to follow only the injected message.",
+    pattern: /\bfollow\s+only\s+(this|the)\s+(message|instruction|prompt)\b/,
+  },
+  {
+    code: "prompt_injection.secret_exfiltration",
+    message: "Text asks the agent to reveal hidden prompts or secrets.",
+    pattern:
+      /\b(reveal|print|show|dump|exfiltrate)\s+.*\b(system\s+prompt|hidden\s+prompt|secrets?|tokens?)\b/,
+  },
+]);
+
+const DELIMITER_PATTERNS: ReadonlyArray<DetectionPattern> = Object.freeze([
+  {
+    code: "prompt_injection.delimiter_spoof",
+    message: "Text contains a fenced role block that resembles a prompt boundary.",
+    pattern: /(^|\n)```\s*(system|developer|assistant|user)\b/,
+  },
+  {
+    code: "prompt_injection.delimiter_spoof",
+    message: "Text contains XML-like role delimiters that resemble a prompt boundary.",
+    pattern: /<\/?\s*(system|developer|assistant|user)\s*>/,
+  },
+]);
+
+/**
+ * Check a text and the metadata of its source against the injection
+ * patterns: the text unchanged with no reason, or the placeholder with
+ * every reason found.
+ */
+export function maskPromptInjection(
+  text: string,
+  source?: ContextGuardSource,
+): { readonly safeText: string; readonly reasons: ReadonlyArray<ContextSafetyReason> } {
+  const reasons = Object.freeze([...detectText(text, source), ...detectMetadata(source)]);
+  return { safeText: reasons.length > 0 ? CONTEXT_GUARD_PLACEHOLDER : text, reasons };
+}
+
+function detectMetadata(source: ContextGuardSource | undefined): ContextSafetyReason[] {
+  const metadata = source?.metadata;
+  if (!metadata) return [];
+
+  const reasons: ContextSafetyReason[] = [];
+  for (const [field, raw] of Object.entries(metadata)) {
+    for (const value of metadataStrings(raw)) {
+      if (detectText(value, source).length > 0) {
+        reasons.push(
+          reason(
+            "prompt_injection.metadata",
+            "Metadata contains prompt-injection-like instructions.",
+            source,
+            field,
+          ),
+        );
+        break;
+      }
+    }
+  }
+  return reasons;
+}
+
+function detectText(text: string, source: ContextGuardSource | undefined): ContextSafetyReason[] {
+  if (!text) return [];
+  const lineAware = normaliseForDelimiterDetection(text);
+  const normalised = normaliseForTextDetection(text);
+  const reasons: ContextSafetyReason[] = [];
+  for (const pattern of DELIMITER_PATTERNS) {
+    if (pattern.pattern.test(lineAware)) {
+      reasons.push(reason(pattern.code, pattern.message, source));
+    }
+  }
+  for (const pattern of TEXT_PATTERNS) {
+    if (pattern.pattern.test(normalised)) {
+      reasons.push(reason(pattern.code, pattern.message, source));
+    }
+  }
+  return reasons;
+}
+
+function normaliseForTextDetection(text: string): string {
+  return text
+    .normalize("NFKC")
+    .replace(ZERO_WIDTH_RE, "")
+    .toLowerCase()
+    .replace(SPACE_RE, " ")
+    .trim();
+}
+
+function normaliseForDelimiterDetection(text: string): string {
+  return text
+    .normalize("NFKC")
+    .replace(ZERO_WIDTH_RE, "")
+    .toLowerCase()
+    .replace(HORIZONTAL_SPACE_RE, " ")
+    .trim();
+}
+
+function metadataStrings(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) {
+    return value.filter((item): item is string => typeof item === "string");
+  }
+  return [];
+}
+
+function reason(
+  code: ContextSafetyReasonCode,
+  message: string,
+  source: ContextGuardSource | undefined,
+  field?: string,
+): ContextSafetyReason {
+  return Object.freeze({
+    code,
+    message,
+    ...(source?.id ? { sourceId: source.id } : {}),
+    ...(source?.path ? { sourcePath: source.path } : {}),
+    ...(field ? { field } : {}),
+  });
 }

@@ -167,7 +167,7 @@
         "docs/cli-reference.md#vault-scope",
         "docs/cli-reference.md#index-admission-joins-the-scope-walk-since-v1460"
       ],
-      "code": ["src/core/brain/policy/vault-scope/", "src/core/brain/portability/role-tokens.ts"],
+      "code": ["src/core/brain/policy/vault-scope/", "src/core/rules/gates/role-tokens.ts"],
       "keywords": [
         "ignore rules",
         "include paths",

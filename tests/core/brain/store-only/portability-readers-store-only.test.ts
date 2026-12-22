@@ -41,10 +41,11 @@ import { readStoreEntities } from "../../../../src/core/store/read/store-entitie
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
+import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 
 /** What a writer of pages reads from its caller to ask the view folder guard. */
 const guard = {
-  policy: testRulePolicy,
+  policy: testPortabilityPolicy,
   platformDirsEnv: processDirsEnv(),
   configPath: defaultConfigPath(),
 };
@@ -149,7 +150,7 @@ test("the sources dashboard counts the store's signals", () => {
     );
   }
 
-  const report = aggregateSources(env.vault);
+  const report = aggregateSources(env.vault, testPortabilityPolicy);
   expect(report.sources).toEqual([
     {
       agent: "claude",
@@ -175,7 +176,7 @@ function installTeamPack(e: StoreEnv, vault: string): ReturnType<typeof readKnow
     configPath: defaultConfigPath(),
   });
   expect(existsSync(preferencePath(src, "team-rule"))).toBe(true);
-  const selected = selectKnowledgePack(src, ["topic:team"]);
+  const selected = selectKnowledgePack(src, ["topic:team"], { policy: testPortabilityPolicy });
   const packDir = join(e.parent, "pack");
   const sealed = sealKnowledgePack({
     name: "team-rules",
@@ -194,7 +195,7 @@ function installTeamPack(e: StoreEnv, vault: string): ReturnType<typeof readKnow
     vault,
     pack,
     {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date("2026-11-02T00:00:00Z"),
     },
@@ -221,18 +222,18 @@ test("knowledge packs: owner block, list, conflicts and uninstall read the store
     platformDirsEnv: processDirsEnv(),
     configPath: defaultConfigPath(),
   });
-  const owned = selectKnowledgePack(vault, ["topic:secret"], {});
+  const owned = selectKnowledgePack(vault, ["topic:secret"], { policy: testPortabilityPolicy });
   expect(owned.blocked).toEqual([{ kind: "preference", id: "pref-owned", reason: "owner" }]);
   expect(owned.preferences.map((p) => p.id)).toEqual(["pref-plain"]);
 
   const pack = installTeamPack(env, vault);
 
-  const listed = listInstalledKnowledgePacks(vault);
+  const listed = listInstalledKnowledgePacks(vault, testPortabilityPolicy);
   expect(listed.map((p) => [p.name, p.entries.map((e) => [e.kind, e.id])])).toEqual([
     ["team-rules", [["preference", "pref-team-rule"]]],
   ]);
 
-  expect(previewKnowledgePack(vault, pack).conflicts).toContainEqual({
+  expect(previewKnowledgePack(vault, pack, testPortabilityPolicy).conflicts).toContainEqual({
     kind: "preference",
     id: "pref-team-rule",
     reason: "id_exists",
@@ -240,12 +241,13 @@ test("knowledge packs: owner block, list, conflicts and uninstall read the store
   });
 
   const done = uninstallKnowledgePack(vault, "team-rules", SNAPSHOT_GATE, {
+    policy: testPortabilityPolicy,
     confirm: true,
     now: new Date("2026-11-03T00:00:00Z"),
   });
   expect(done.deleted).toEqual(["Brain/preferences/pref-team-rule.md"]);
   expect(loadPreference(vault, "team-rule")).toBeNull();
-  expect(listInstalledKnowledgePacks(vault)).toEqual([]);
+  expect(listInstalledKnowledgePacks(vault, testPortabilityPolicy)).toEqual([]);
   expect(existsSync(join(vault, "Brain"))).toBe(false);
 });
 
@@ -267,6 +269,7 @@ test("a knowledge pack uninstall removes no rule while the fold it judged may mi
   rmSync(peerShard);
 
   const done = uninstallKnowledgePack(vault, "team-rules", SNAPSHOT_GATE, {
+    policy: testPortabilityPolicy,
     confirm: true,
     now: new Date("2026-11-03T00:00:00Z"),
   });

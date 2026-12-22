@@ -13,12 +13,13 @@
  * # Layout
  *
  *   - `./help-text.ts`        — `BRAIN_HELP` + per-verb `VERB_HELP`.
- *   - `./upgrade-render.ts`   — `renderUpgradePlanJson` (the row-level
- *                               projection; this barrel wraps it to add
- *                               the plan digest), `printUpgradePlanText`,
- *                               `renderUnifiedDiff`.
- *   - `./query-render.ts`     — text renderers for `brain query`.
- *   - `./rollback-prompt.ts`  — `diffSummary`, `readSingleLine`.
+ *   - `./upgrade-render.ts`   - `renderUpgradePlanJson` and
+ *                               `printUpgradePlanText`, loaded through
+ *                               `upgradeRenderers()` where a plan prints.
+ *   - `./query-render.ts`     - text renderers for `brain query`, imported
+ *                               by that verb.
+ *   - `./rollback-prompt.ts`  - `diffSummary`, `readSingleLine`, imported
+ *                               by the verbs that prompt.
  *
  * Vault resolution and the `parse` flag-parsing wrapper stay in this
  * file because they are tiny and called by every verb.
@@ -32,7 +33,6 @@ import {
 } from "../../core/config.ts";
 import { formatLocalTimestamp } from "../../core/brain/present-time.ts";
 import { isoSecond } from "../../core/brain/time.ts";
-import type { UpgradePlan } from "../../core/maintenance/upgrade.ts";
 import { noVaultRoot } from "../../core/runtime/platform-dirs.ts";
 import { servedVault, configuredVaultMissing } from "../../core/store/store-only.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../../core/brain/policy/index.ts";
@@ -49,7 +49,28 @@ import type {
   PendingSignalReads,
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
+  NotesMarkersGroup,
+  NotesPageIdsGroup,
+  NotesRecordReadsGroup,
+  NotesRetargetGroup,
+  NotesWalkGroup,
 } from "../../core/brain/notes/index.ts";
+import type { MarkerGrammarPort } from "../../core/brain/text/neutralize-markdown.ts";
+import type { IntakeReviewPort } from "../../core/sources/intake/intake-reach.ts";
+import type { PageLintPolicy } from "../../core/upkeep/page-lint.ts";
+import type { StagedSignalsPort } from "../../core/upkeep/dead-letter-recovery.ts";
+import type { MergedLinkPolicy } from "../../core/upkeep/lint-consolidate.ts";
+import type { PageMergePolicy } from "../../core/upkeep/page-dedup.ts";
+import type {
+  BankExportPolicy,
+  BankImportPolicy,
+  GraphImportPolicy,
+  InstalledPackPort,
+  PackInstallPolicy,
+  PackReadPort,
+  PreferenceRowPort,
+  SourceReadPort,
+} from "../../core/brain/portability/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../../core/brain/link-graph/index.ts";
 import type { RuleCallerPort } from "../../core/rules/index.ts";
 
@@ -61,7 +82,6 @@ import {
   resolveOptionalVault,
   vaultRequiredMessage,
 } from "../helpers.ts";
-import { renderUpgradePlanJson as renderUpgradePlanJsonRows } from "./upgrade-render.ts";
 
 // ── Vault resolution ────────────────────────────────────────────────────────
 
@@ -248,30 +268,14 @@ export {
 } from "../helpers.ts";
 
 export { BRAIN_HELP, MAINTENANCE_USAGE, VERB_HELP } from "./help-text.ts";
-export { printUpgradePlanText, renderUnifiedDiff } from "./upgrade-render.ts";
 
 /**
- * The plan JSON an operator reads, with its seal (t_18fda844): the
- * digest carried from `--dry-run` to `--apply` via `--approval-digest`
- * (`brain upgrade --apply` requires it in non-interactive mode and
- * verifies it against the freshly computed plan, exactly as
- * import-claude-memory's does), so what lands is what was reviewed.
- * Emitted unconditionally - a `planUpgrade` result is always sealed -
- * and the row projection stays in `./upgrade-render.ts` (imported above
- * under an alias); the barrel is where the seal becomes visible, because
- * this is the module every verb imports its renderers through.
+ * The renderers of the upgrade plan, loaded by the one command that
+ * prints a plan: no other command pays for them or the diff they read.
  */
-export function renderUpgradePlanJson(
-  plan: UpgradePlan,
-): ReturnType<typeof renderUpgradePlanJsonRows> & { digest: string } {
-  return { ...renderUpgradePlanJsonRows(plan), digest: plan.digest };
+export function upgradeRenderers(): Promise<typeof import("./upgrade-render.ts")> {
+  return import("./upgrade-render.ts");
 }
-export {
-  renderQueryPreferenceText,
-  renderQueryRuleTopicText,
-  renderQueryLogText,
-} from "./query-render.ts";
-export { diffSummary, readSingleLine, type DiffSummary } from "./rollback-prompt.ts";
 
 /**
  * Timezone presentation (t_2ccadc6a): additive `timezone` +
@@ -337,15 +341,85 @@ export async function vaultMapOperations(): Promise<
   return { loadVaultMap: rules.loadVaultMap, resolveTokens: rules.resolveTokens };
 }
 
-/** The vault scope and the preference page writers a wikilink retarget reads. */
-export async function retargetOperations(): Promise<WikilinkRetargetPolicy> {
+/** The marker grammar a writer of caller text neutralizes with. */
+export async function markerGrammarOperation(): Promise<MarkerGrammarPort> {
+  const notes = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("markers");
+  return { markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR };
+}
+
+/** The walk over the note roots a citation scan runs. */
+export async function noteWalkOperations(): Promise<
+  Pick<NotesWalkGroup, "buildNoteWalkRules" | "resolveNoteRoots" | "walkMarkdownFiles">
+> {
+  const notes = await (await import("../../core/brain/notes/index.ts")).openNotes().groups("walk");
+  return {
+    buildNoteWalkRules: notes.buildNoteWalkRules,
+    resolveNoteRoots: notes.resolveNoteRoots,
+    walkMarkdownFiles: notes.walkMarkdownFiles,
+  };
+}
+
+/** The walk over the note roots and the marker reader a scan of the open loops runs. */
+export async function openLoopOperations(): Promise<
+  Pick<NotesWalkGroup, "buildNoteWalkRules" | "resolveNoteRoots" | "walkMarkdownFiles"> &
+    Pick<NotesMarkersGroup, "discoverMarkers">
+> {
+  const notes = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("walk", "markers");
+  return {
+    buildNoteWalkRules: notes.buildNoteWalkRules,
+    resolveNoteRoots: notes.resolveNoteRoots,
+    walkMarkdownFiles: notes.walkMarkdownFiles,
+    discoverMarkers: notes.discoverMarkers,
+  };
+}
+
+/** The merge chain walk and its failure class the merged link pass reads. */
+export async function mergedLinkOperations(): Promise<MergedLinkPolicy> {
+  const notes = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("pageIds");
+  return {
+    MergeChainError: notes.MergeChainError,
+    resolveCanonicalId: notes.resolveCanonicalId,
+  };
+}
+
+/** What a page merge reads: the merge pointer write and the link rewrite. */
+export async function pageMergeOperations(): Promise<PageMergePolicy> {
+  const { setMergedInto } = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("pageIds");
+  return { ...(await retargetOperations()), setMergedInto };
+}
+
+/** The wikilink retarget, with the vault scope and the preference page writers it reads. */
+export async function retargetOperations(): Promise<WikilinkRetargetPolicy & NotesRetargetGroup> {
   const scope = await policyGroups("scope");
   const rules = await (
     await import("../../core/rules/index.ts")
   )
     .openRules()
     .groups("preferencePages");
+  const notes = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("retarget");
   return {
+    basenameCollides: notes.basenameCollides,
+    retargetWikilinks: notes.retargetWikilinks,
     resolveVaultScopeAt: scope.resolveVaultScopeAt,
     matchScope: scope.matchScope,
     mayDescend: scope.mayDescend,
@@ -378,9 +452,15 @@ export async function noteLifecycleOperations(): Promise<
   };
 }
 
-/** The record views and the link graph operations the doctor pass reads. */
+/** The record views, the notes operations and the link graph operations the doctor pass reads. */
 export async function doctorReadOperations(): Promise<
-  BasenameReadPolicy & RetiredReadPolicy & BacklinkIndexPort & OrphanSessionPort
+  BasenameReadPolicy &
+    RetiredReadPolicy &
+    NotesRecordReadsGroup &
+    Pick<NotesPageIdsGroup, "pageIdToPath" | "reportMergeChain"> &
+    MarkerGrammarPort &
+    BacklinkIndexPort &
+    OrphanSessionPort
 > {
   const rules = await (
     await import("../../core/rules/index.ts")
@@ -392,6 +472,11 @@ export async function doctorReadOperations(): Promise<
   )
     .openLinkGraph()
     .groups("backlinks", "sessionRefs");
+  const notes = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("markers", "pageIds", "recordReads");
   return {
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
@@ -404,6 +489,12 @@ export async function doctorReadOperations(): Promise<
     ORPHAN_SESSION_SITE: links.ORPHAN_SESSION_SITE,
     collectKnownSessionIds: links.collectKnownSessionIds,
     scanOrphanedSessionRefs: links.scanOrphanedSessionRefs,
+    collectAllBasenames: notes.collectAllBasenames,
+    readAllRetiredRecords: notes.readAllRetiredRecords,
+    readLogSnapshot: notes.readLogSnapshot,
+    pageIdToPath: notes.pageIdToPath,
+    reportMergeChain: notes.reportMergeChain,
+    markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
   };
 }
 
@@ -419,16 +510,55 @@ export async function backlinkIndexOperation(): Promise<
   return { buildBacklinkIndex: links.buildBacklinkIndex };
 }
 
-/** The page view of the store records a basename index reads. */
-export async function basenameReadOperations(): Promise<BasenameReadPolicy> {
+/** The notes operations the lint of written pages calls, and the page view its basename index reads. */
+export async function pageLintOperations(): Promise<PageLintPolicy> {
   const rules = await (await import("../../core/rules/index.ts")).openRules().groups("pages");
-  return { storeRecordPages: rules.storeRecordPages, UNSTAGED_STATES: rules.UNSTAGED_STATES };
+  const notes = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("artifacts", "pageIds", "recordReads");
+  return {
+    storeRecordPages: rules.storeRecordPages,
+    UNSTAGED_STATES: rules.UNSTAGED_STATES,
+    collectAllBasenames: notes.collectAllBasenames,
+    MergeChainError: notes.MergeChainError,
+    pageIdToPath: notes.pageIdToPath,
+    reportMergeChain: notes.reportMergeChain,
+    resolveCanonicalId: notes.resolveCanonicalId,
+    validateArtifact: notes.validateArtifact,
+  };
+}
+
+/** The review queue operations and the marker grammar an intake of extracted entities reads. */
+export async function intakeReviewOperations(): Promise<IntakeReviewPort> {
+  const notes = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("markers", "pending");
+  return {
+    assertStagedTargetsAtReach: notes.assertStagedTargetsAtReach,
+    listPendingPages: notes.listPendingPages,
+    stageForReview: notes.stageForReview,
+    markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
+  };
 }
 
 /** The signal readers a listing of the staged signals reads. */
 export async function pendingSignalReads(): Promise<PendingSignalReads> {
   const rules = await (await import("../../core/rules/index.ts")).openRules().groups("signals");
   return { parseSignal: rules.parseSignal, parseStoreSignal: rules.parseStoreSignal };
+}
+
+/** The listing of the staged signals and the signal readers it takes, for the dead letters. */
+export async function stagedSignalOperations(): Promise<StagedSignalsPort> {
+  const { listPendingLane } = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .pending();
+  return { ...(await pendingSignalReads()), listPendingLane };
 }
 
 /** The ledger append an applied or rejected page of the queue reads. */
@@ -518,4 +648,89 @@ export async function openRulePolicy(): Promise<RuleCallerPort> {
     correctionEndState: claims.correctionEndState,
     isValidityPoint: claims.isValidityPoint,
   };
+}
+
+/** The preference page readers an export of the preferences reads. */
+export async function preferenceRowOperations(): Promise<PreferenceRowPort> {
+  const rules = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("pages", "preferences");
+  return {
+    legacyMemoryPage: rules.legacyMemoryPage,
+    storeMemoryPages: rules.storeMemoryPages,
+    parsePreferenceMeta: rules.parsePreferenceMeta,
+  };
+}
+
+/** The signal page readers the sources dashboard reads. */
+export async function sourceReadOperations(): Promise<SourceReadPort> {
+  const rules = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("pages", "signals");
+  return { memoryFolderPages: rules.memoryFolderPages, parseSignalPage: rules.parseSignalPage };
+}
+
+/** The page readers a bank bundle export reads: its preferences and its sources. */
+export async function bankExportOperations(): Promise<BankExportPolicy> {
+  return { ...(await preferenceRowOperations()), ...(await sourceReadOperations()) };
+}
+
+/** The page readers a selection or a preview of a knowledge pack reads. */
+export async function packReadOperations(): Promise<PackReadPort> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("pages");
+  return { ...(await preferenceRowOperations()), memoryPageNamed: rules.memoryPageNamed };
+}
+
+/** The folder reader the list and the uninstall of knowledge packs read. */
+export async function installedPackOperations(): Promise<InstalledPackPort> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("pages");
+  return { memoryFolderPages: rules.memoryFolderPages };
+}
+
+/** The vault map readers and the settings operations a graph import reads. */
+export async function graphImportOperations(): Promise<GraphImportPolicy> {
+  const settings = await policyGroups("settings");
+  return {
+    ...(await vaultMapOperations()),
+    getBrainSettingAt: settings.getBrainSettingAt,
+    carryOverBrainSetting: settings.carryOverBrainSetting,
+    ...(await viewGuardOperations()),
+  };
+}
+
+/** The rule writer and the readers a knowledge pack install reads. */
+export async function packInstallOperations(): Promise<PackInstallPolicy> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("preferences");
+  return {
+    ...(await openRulePolicy()),
+    ...(await packReadOperations()),
+    ...(await viewGuardOperations()),
+    BrainCollisionError: rules.BrainCollisionError,
+    noRevisionRewind: rules.noRevisionRewind,
+    writePreferenceTxn: rules.writePreferenceTxn,
+  };
+}
+
+/** The marker operations the capture of a session event reads. */
+export async function captureMarkerOperations(): Promise<
+  Pick<NotesMarkersGroup, "discoverMarkersDetailed" | "isFeedbackMarker">
+> {
+  const notes = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("markers");
+  return {
+    discoverMarkersDetailed: notes.discoverMarkersDetailed,
+    isFeedbackMarker: notes.isFeedbackMarker,
+  };
+}
+
+/** What a bank bundle import reads: the vault map and the restore of its preferences. */
+export async function bankImportOperations(): Promise<BankImportPolicy> {
+  return { ...(await packInstallOperations()), ...(await graphImportOperations()) };
 }

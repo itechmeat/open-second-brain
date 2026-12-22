@@ -1,6 +1,6 @@
 /**
  * The resolve tracer of the route load pins: spawn one real CLI command,
- * one MCP tool call or one hook entry under a preload that records every
+ * one MCP tool call or resource read, or one hook entry under a preload that records every
  * module the process resolves at the captured instant, and return the
  * repo-relative `src/` files with the
  * way the child ended, so a caller holds the measured route to the
@@ -44,6 +44,7 @@ export interface RouteTrace {
   readonly files: ReadonlyArray<string>;
   readonly exitCode: number;
   readonly stdout: string;
+  readonly stderr: string;
 }
 
 /** The longest one traced child may run: inside the test's own budget. */
@@ -95,6 +96,7 @@ function traceSpawn(
       files: [...new Set(files)].toSorted(),
       exitCode: result.exitCode,
       stdout: result.stdout.toString(),
+      stderr: result.stderr.toString(),
     };
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
@@ -141,6 +143,23 @@ export function traceMcpRoute(
     CHILD,
     [],
     JSON.stringify({ vault, configPath, name, args }),
+    { ...env, TMPDIR: tmpdir() },
+    ROOT,
+    now,
+  );
+}
+
+export function traceMcpResource(
+  vault: string,
+  configPath: string,
+  uri: string,
+  env: Record<string, string>,
+  now: string,
+): RouteTrace {
+  return traceSpawn(
+    CHILD,
+    [],
+    JSON.stringify({ vault, configPath, resource: uri }),
     { ...env, TMPDIR: tmpdir() },
     ROOT,
     now,

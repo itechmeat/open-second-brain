@@ -88,7 +88,6 @@ import { isKnownRelation, normalizeRelation } from "../../graph/relation-vocab.t
 import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
 import { isPathReadableAtReach, type FrontmatterCache } from "../provenance/reach-read.ts";
 import { entityPath } from "../../brain/paths.ts";
-import { listPendingPages, stageForReview } from "../../brain/notes/pending/pending-lanes.ts";
 import { REVIEW_LANE } from "../../brain/policy/write-gate.ts";
 import {
   validateEntityCategory,
@@ -97,11 +96,11 @@ import {
 } from "../../claims/entities/canonical.ts";
 import { relateEntities, upsertEntity } from "../../claims/entities/registry.ts";
 import { renderProvenanceSection, type Provenance } from "../provenance/provenance.ts";
-import { MARKDOWN_MARKER_GRAMMAR } from "../../brain/notes/inline.ts";
 import {
   MARKDOWN_NEUTRALIZE_MODE,
   neutralizeMarkdown,
   type MarkdownNeutralizeMode,
+  type MarkdownMarkerGrammar,
 } from "../../brain/text/neutralize-markdown.ts";
 import { INTAKE_TRUST, type IntakeTrust } from "../../rules/trust/untrusted-provenance.ts";
 import {
@@ -114,7 +113,12 @@ import {
 import { readLaneFile, removeLanePage } from "../../store/lane-pages.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import { privateWithheld } from "../../store/caller-reach.ts";
-import { assertIntakePlanAtReach, type IntakeReachPlan } from "./intake-reach.ts";
+import {
+  assertIntakePlanAtReach,
+  requireIntakeReview,
+  type IntakeReachPlan,
+  type IntakeReviewPort,
+} from "./intake-reach.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /** One entity the agent extracted from a source. */
@@ -142,6 +146,8 @@ export interface ExtractionIntake {
 }
 
 export interface IntakeOptions {
+  /** The review queue operations and the marker grammar the intake reads from its caller. */
+  readonly policy: IntakeReviewPort;
   /** Agent identity stamped as the entity `source_agent`. */
   readonly agent: string;
   /** Injected clock for deterministic stamps. */
@@ -390,10 +396,14 @@ function remotelyReadable(vault: string): (rel: string) => boolean {
  * ALONE first: the writer's `# ` template is the writer's, and a clean
  * name must not lose its heading to it.
  */
-function entityH1Name(displayName: string, active: boolean): string {
+function entityH1Name(
+  displayName: string,
+  active: boolean,
+  grammar: MarkdownMarkerGrammar,
+): string {
   if (!active) return displayName;
-  if (!neutralizeMarkdown(displayName, MARKDOWN_MARKER_GRAMMAR).changed) return displayName;
-  return neutralizeMarkdown(`# ${displayName}`, MARKDOWN_MARKER_GRAMMAR).text;
+  if (!neutralizeMarkdown(displayName, grammar).changed) return displayName;
+  return neutralizeMarkdown(`# ${displayName}`, grammar).text;
 }
 
 /** What `intake` would write, for its reach pre-check (`intake-reach.ts`). */
@@ -412,7 +422,7 @@ function intakeReachPlan(
         ? {
             aliases: neutralizeActive
               ? entity.aliases.map(
-                  (alias) => neutralizeMarkdown(alias, MARKDOWN_MARKER_GRAMMAR).text,
+                  (alias) => neutralizeMarkdown(alias, opts.policy.markerGrammar).text,
                 )
               : entity.aliases,
           }
@@ -426,7 +436,7 @@ function intakeReachPlan(
     stage: opts.disposition === "stage",
     bodyOnCreate: (name) =>
       provenanceSection
-        ? `# ${entityH1Name(name, neutralizeActive)}\n\n${provenanceSection}`
+        ? `# ${entityH1Name(name, neutralizeActive, opts.policy.markerGrammar)}\n\n${provenanceSection}`
         : `# ${name}`,
   };
 }
@@ -443,6 +453,7 @@ export function assertIntakeAtReach(
   intake: ExtractionIntake,
   opts: IntakeOptions,
 ): void {
+  requireIntakeReview(opts?.policy, "assertIntakeAtReach");
   if (!privateWithheld()) return;
   const gate = opts.readMarkdownNeutralizeMode();
   const origin = resolveIntakeOrigin(vault, opts.provenance, opts.readable);
@@ -455,6 +466,7 @@ export function assertIntakeAtReach(
       untrustedOrigin,
       untrustedOrigin && gate === MARKDOWN_NEUTRALIZE_MODE.enforce,
     ),
+    opts.policy,
   );
 }
 
@@ -469,6 +481,7 @@ export function intakeExtraction(
   snapshotGate: DestructiveSnapshotGate,
   opts: IntakeOptions,
 ): IntakeResult {
+  requireIntakeReview(opts?.policy, "intakeExtraction");
   validateIntake(intake);
   // The write-time markdown neutralization gate (t_c2ac4fc8, review M4),
   // resolved BEFORE ANY WRITE like every seam, through the reader the
@@ -511,14 +524,18 @@ export function intakeExtraction(
   // their structure sigils escaped.
   const laneAliasesOf = (aliases: ReadonlyArray<string> | undefined) =>
     aliases !== undefined && neutralizeActive
-      ? aliases.map((alias) => neutralizeMarkdown(alias, MARKDOWN_MARKER_GRAMMAR).text)
+      ? aliases.map((alias) => neutralizeMarkdown(alias, opts.policy.markerGrammar).text)
       : aliases;
   // Below local reach every write of the batch (each entity's identity
   // decision, the open review entry a staged create would meet, the pages it
   // writes and its relations' endpoints) is judged on the fold of every
   // partition first (the write rule): one that meets an entry held in
   // `private` refuses the whole intake before any write.
-  assertIntakePlanAtReach(vault, intakeReachPlan(intake, opts, untrustedOrigin, neutralizeActive));
+  assertIntakePlanAtReach(
+    vault,
+    intakeReachPlan(intake, opts, untrustedOrigin, neutralizeActive),
+    opts.policy,
+  );
 
   for (const entity of intake.entities) {
     const category = validateEntityCategory(entity.category);
@@ -529,7 +546,7 @@ export function intakeExtraction(
     // text is the lane-neutralized rendering (review M4); the record's name
     // below stays raw.
     const bodyOnCreate = provenanceSection
-      ? `# ${entityH1Name(entity.name.trim(), neutralizeActive)}\n\n${provenanceSection}`
+      ? `# ${entityH1Name(entity.name.trim(), neutralizeActive, opts.policy.markerGrammar)}\n\n${provenanceSection}`
       : undefined;
     // Aliases are third-party strings stored beside the name; on the
     // neutralizing lane they are stored with their structure sigils
@@ -629,7 +646,7 @@ export function intakeExtraction(
   // duplicate is dropped and the entry the operator already has is reported.
   const openStagedTargets = new Map<string, string>();
   if (opts.disposition === "stage" && createdPages.length > 0) {
-    for (const entry of listPendingPages(vault, REVIEW_LANE.notes).entries) {
+    for (const entry of opts.policy.listPendingPages(vault, REVIEW_LANE.notes).entries) {
       if (entry.publishTarget !== undefined) openStagedTargets.set(entry.publishTarget, entry.id);
     }
   }
@@ -657,7 +674,7 @@ export function intakeExtraction(
           // page published and nothing staged for it.
           let pendingId: string | undefined;
           removeLanePage(vault, entityPath(vault, page.category, page.id), snapshotGate, () => {
-            pendingId = stageForReview(
+            pendingId = opts.policy.stageForReview(
               vault,
               REVIEW_LANE.notes,
               publishTarget,

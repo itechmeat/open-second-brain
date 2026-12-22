@@ -37,7 +37,6 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  *     records which kept their identity still land.
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -52,8 +51,9 @@ import {
   restorePreferences,
 } from "../../../../src/core/brain/portability/preference-restore.ts";
 import { importVaultGraph } from "../../../../src/core/brain/portability/graph.ts";
-import { importBankBundle } from "../../../../src/core/brain/portability/bundle-import.ts";
+import { importBankBundle } from "../../../../src/core/brain/portability/bundle.ts";
 import { REDACTION_PLACEHOLDER } from "../../../../src/core/redactor.ts";
+import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 
 let dest: string;
 
@@ -94,7 +94,7 @@ function row(overrides: Record<string, unknown> = {}): Record<string, unknown> {
 describe("a preference row that lost an identity is refused, not written", () => {
   test("a redacted id is refused with the reason that names the cause", () => {
     const result = restorePreferences(dest, [row({ id: `pref-${REDACTION_PLACEHOLDER}` })], {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -109,7 +109,7 @@ describe("a preference row that lost an identity is refused, not written", () =>
 
   test("a redacted topic is refused - the topic is the dream pass's key", () => {
     const result = restorePreferences(dest, [row({ topic: REDACTION_PLACEHOLDER })], {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -126,7 +126,7 @@ describe("a preference row that lost an identity is refused, not written", () =>
       dest,
       [row({ aliases: ["keep-me", REDACTION_PLACEHOLDER] })],
       {
-        policy: testRulePolicy,
+        policy: testPortabilityPolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       },
@@ -141,7 +141,7 @@ describe("a preference row that lost an identity is refused, not written", () =>
     // Half an identity is still a lost identity, and two rows redacted at
     // the same position collide exactly as two bare placeholders do.
     const result = restorePreferences(dest, [row({ topic: `api-${REDACTION_PLACEHOLDER}-key` })], {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -154,7 +154,7 @@ describe("a placeholder in payload text is an honest redaction and still restore
   test("a redacted principle restores verbatim", () => {
     const principle = `paste ${REDACTION_PLACEHOLDER} into the deploy step`;
     const result = restorePreferences(dest, [row({ principle })], {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -166,7 +166,7 @@ describe("a placeholder in payload text is an honest redaction and still restore
 
   test("a redacted body carries no refusal - the body is not restored at all", () => {
     const result = restorePreferences(dest, [row({ body: REDACTION_PLACEHOLDER })], {
-      policy: testRulePolicy,
+      policy: testPortabilityPolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
@@ -188,7 +188,7 @@ describe("the refusal is per record, and the rest of the bundle lands", () => {
         row({ id: "pref-intact-rule" }),
       ],
       {
-        policy: testRulePolicy,
+        policy: testPortabilityPolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       },
@@ -213,7 +213,7 @@ describe("the refusal is per record, and the rest of the bundle lands", () => {
         graph: { nodes: [] },
         preferences: [row({ topic: REDACTION_PLACEHOLDER }), row({ id: "pref-intact-rule" })],
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
 
@@ -246,7 +246,7 @@ describe("the page-graph half answers the same question", () => {
         nodes: [{ id: "X", path: `${REDACTION_PLACEHOLDER}.md`, title: "X", links: [] }],
       },
       {
-        policy: testRulePolicy,
+        policy: testPortabilityPolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       },
@@ -264,7 +264,7 @@ describe("the page-graph half answers the same question", () => {
         nodes: [{ id: "X", path: "Notes/Alpha.md", title: REDACTION_PLACEHOLDER, links: [] }],
       },
       {
-        policy: testRulePolicy,
+        policy: testPortabilityPolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       },
@@ -286,7 +286,7 @@ describe("the page-graph half answers the same question", () => {
         ],
       },
       {
-        policy: testRulePolicy,
+        policy: testPortabilityPolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       },
@@ -304,7 +304,7 @@ describe("the page-graph half answers the same question", () => {
         nodes: [{ id: "A", path: "Notes/Alpha.md", title: "Alpha", links: ["Beta"] }],
       },
       {
-        policy: testRulePolicy,
+        policy: testPortabilityPolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
       },

@@ -294,6 +294,7 @@ async function toolBrainDoctor(
         vault === null
           ? []
           : collectMaintenanceActions(vault, {
+              policy: await (await import("../rule-claims-operations.ts")).mergedLinkOperations(),
               storePagesIn,
               onError: (e) => collectErrors.push(e),
               visible: view.visible,

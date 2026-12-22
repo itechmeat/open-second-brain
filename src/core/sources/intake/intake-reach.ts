@@ -39,9 +39,34 @@ import {
 } from "../../claims/entities/canonical.ts";
 import { buildEntityIndex } from "../../claims/entities/index-builder.ts";
 import { assertUpsertsAtReach, resolveWriteTarget } from "../../claims/entities/registry.ts";
-import { assertStagedTargetsAtReach } from "../../brain/notes/pending/pending-lanes.ts";
+import type { NotesPendingGroup } from "../../brain/notes/index.ts";
+import {
+  requireMarkerGrammar,
+  type MarkerGrammarPort,
+} from "../../brain/text/neutralize-markdown.ts";
 import { REVIEW_LANE } from "../../brain/policy/write-gate.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
+
+/** The review queue operations and the marker grammar an intake takes from its caller. */
+export type IntakeReviewPort = Pick<
+  NotesPendingGroup,
+  "assertStagedTargetsAtReach" | "listPendingPages" | "stageForReview"
+> &
+  MarkerGrammarPort;
+
+/**
+ * Refuse by name, before any read or write, a policy value without the
+ * review queue operations or the marker grammar: found out later, a
+ * missing one would leave half an intake behind.
+ */
+export function requireIntakeReview(policy: unknown, consumer: string): void {
+  requirePolicyOperations(
+    policy,
+    ["assertStagedTargetsAtReach", "listPendingPages", "stageForReview"],
+    consumer,
+  );
+  requireMarkerGrammar(policy, consumer);
+}
 
 /** One entity of the plan, with the aliases its upsert stores (lane-neutralized). */
 export interface IntakeReachEntity {
@@ -77,7 +102,12 @@ export interface IntakeReachPlan {
  * when any write it would make meets an entry held in `private` (see the
  * module docblock), before any write.
  */
-export function assertIntakePlanAtReach(vault: string, plan: IntakeReachPlan): void {
+export function assertIntakePlanAtReach(
+  vault: string,
+  plan: IntakeReachPlan,
+  policy: Pick<IntakeReviewPort, "assertStagedTargetsAtReach">,
+): void {
+  requirePolicyOperations(policy, ["assertStagedTargetsAtReach"], "assertIntakePlanAtReach");
   if (!privateWithheld()) return;
   const createPaths = assertUpsertsAtReach(
     vault,
@@ -92,7 +122,7 @@ export function assertIntakePlanAtReach(vault: string, plan: IntakeReachPlan): v
     })),
   );
   if (plan.stage) {
-    assertStagedTargetsAtReach(
+    policy.assertStagedTargetsAtReach(
       vault,
       REVIEW_LANE.notes,
       createPaths.map((path) => canonicalNotePath(relative(vault, path))),

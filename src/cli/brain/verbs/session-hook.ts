@@ -2,7 +2,15 @@ import { defaultConfigPath, resolveAgentName } from "../../../core/config.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { captureSessionLifecycleEvent } from "../../../core/brain/session-lifecycle.ts";
 import { readHookInput } from "../../../../hooks/lib/stdin.ts";
-import { fail, ok, okJson, parse, resolveBrainVault, openRulePolicy } from "../helpers.ts";
+import {
+  fail,
+  ok,
+  okJson,
+  parse,
+  resolveBrainVault,
+  openRulePolicy,
+  captureMarkerOperations,
+} from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
@@ -25,7 +33,7 @@ export async function cmdBrainSessionHook(argv: string[]): Promise<number> {
     const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
     const agent = typeof flags["agent"] === "string" ? flags["agent"] : resolveAgentName(config);
     const result = await captureSessionLifecycleEvent(vault, payload, {
-      policy: await openRulePolicy(),
+      policy: { ...(await openRulePolicy()), ...(await captureMarkerOperations()) },
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(vault, config),
       protectToOwner: restrictToOwner,

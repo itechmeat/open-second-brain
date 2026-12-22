@@ -1,12 +1,5 @@
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
-import {
-  exportBankBundleDetailed,
-  type BankBundleExportOptions,
-} from "../../../core/brain/portability/bundle.ts";
-import {
-  preferenceDenialNotice,
-  type PreferenceDenial,
-} from "../../../core/brain/portability/export.ts";
+import type { PreferenceDenial } from "../../../core/brain/portability/index.ts";
 import {
   isPromptDerivedPage,
   omittedPageReferenceMatcher,
@@ -19,7 +12,13 @@ import {
   egressContentClassSplit,
   redactForEgress,
 } from "../../../core/egress/guard.ts";
-import { assertDestinationOutsideView, brainVerbContext, fail, parse } from "../helpers.ts";
+import {
+  assertDestinationOutsideView,
+  bankExportOperations,
+  brainVerbContext,
+  fail,
+  parse,
+} from "../helpers.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 
 /**
@@ -103,7 +102,11 @@ export async function cmdBrainBankExport(argv: string[]): Promise<number> {
   const { vault } = brainVerbContext(flags);
   const classPolicy = { contentClass: { include: flags["include-prompt-derived"] === true } };
   const includeReserved = flags["include-reserved"] === true;
-  const bundleOpts: BankBundleExportOptions = { includeReserved };
+  const { exportBankBundleDetailed, preferenceDenialNotice } = await (
+    await import("../../../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("bank", "preferences");
 
   let json: string;
   let redacted: boolean;
@@ -112,7 +115,10 @@ export async function cmdBrainBankExport(argv: string[]): Promise<number> {
   let reservedCarried: ReadonlyArray<PreferenceDenial> = [];
   let droppedReferences = 0;
   try {
-    const { bundle, reserved } = exportBankBundleDetailed(vault, bundleOpts);
+    const { bundle, reserved } = exportBankBundleDetailed(vault, {
+      policy: await bankExportOperations(),
+      includeReserved,
+    });
     reservedCarried = includeReserved ? reserved : [];
     const nodeSplit = egressContentClassSplit(bundle.graph.nodes, classPolicy, {
       name: (node) => node.path,

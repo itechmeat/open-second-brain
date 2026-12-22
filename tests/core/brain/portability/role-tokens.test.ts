@@ -16,12 +16,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  DEFAULT_ROLE_TOKENS,
-  loadVaultMap,
-  resolveRoleToken,
-  resolveTokens,
-} from "../../../../src/core/brain/portability/role-tokens.ts";
+import { openRules } from "../../../../src/core/rules/index.ts";
+
+const { DEFAULT_ROLE_TOKENS, loadVaultMap, resolveRoleToken, resolveTokens } =
+  await openRules().groups("vaultMap");
 
 let vault: string;
 beforeEach(() => {

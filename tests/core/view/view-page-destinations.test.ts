@@ -17,18 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { assertDestinationOutsideView } from "../../../src/cli/helpers.ts";
-import {
-  installKnowledgePack,
-  readKnowledgePack,
-  sealKnowledgePack,
-  selectKnowledgePack,
-  uninstallKnowledgePack,
-} from "../../../src/core/brain/portability/knowledge-pack.ts";
-import {
-  OKF_PAGE_DIRS,
-  OKF_REVIEW_REL,
-  writeOkfBundle,
-} from "../../../src/core/brain/portability/okf.ts";
+import { openPortability } from "../../../src/core/brain/portability/index.ts";
 import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { planPrivacyMarkerRestamp } from "../../../src/core/brain/privacy-marker-restamp.ts";
 import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../src/core/commitments/obligations.ts";
@@ -44,9 +33,20 @@ import { evaluateIngestAdmission } from "../../../src/core/upkeep/storage/gate.t
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { linkGraphSettings } from "../../helpers/policy-capabilities.ts";
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
+import { testMarkerGrammar, testRulePolicy } from "../../helpers/rule-policy.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 
+const {
+  installKnowledgePack,
+  OKF_PAGE_DIRS,
+  readKnowledgePack,
+  sealKnowledgePack,
+  selectKnowledgePack,
+  uninstallKnowledgePack,
+  writeOkfBundle,
+} = await openPortability().groups("knowledgePack", "okf");
+const OKF_REVIEW_REL = "OKF Review";
 const { createIdeaHubStager } = await openLinkGraph().hubs();
 
 const PAGE = "<!-- open-second-brain-view store=S page=rules.md -->\n\n# Rules\n\n- A rule.\n";
@@ -134,6 +134,7 @@ test("the config export leaves a page as it is", async () => {
 test("an idea whose note would be a page stays staged", () => {
   process.env[VIEW_TARGET_ENV] = join(vault, "captured");
   writeCaptureNote(vault, {
+    ...testMarkerGrammar,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     body: "rules",
     provenance: { source: "telegram", sender: "1", capturedAt: "2026-07-19T12:00:00Z" },
@@ -168,7 +169,7 @@ test("the privacy restamp names a page it passes over and stamps the rest", () =
 
 /** What a writer reads from its caller to ask the guard. */
 const guard = () => ({
-  policy: testRulePolicy,
+  policy: testPortabilityPolicy,
   platformDirsEnv: processDirsEnv(),
   configPath: defaultConfigPath(),
 });
@@ -178,7 +179,7 @@ function packOfRulesNote() {
   const from = join(vault, "pack-source");
   mkdirSync(join(from, "Brain"), { recursive: true });
   writeFileSync(join(from, "rules.md"), "---\ntitle: Rules\n---\nA note.\n");
-  const selected = selectKnowledgePack(from, ["rules.md"]);
+  const selected = selectKnowledgePack(from, ["rules.md"], { policy: testPortabilityPolicy });
   const sealed = sealKnowledgePack({
     name: "team",
     version: "1",

@@ -24,7 +24,7 @@ import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { PermissionsDocumentError } from "../../../src/core/brain/policy/permissions/document.ts";
 import { queryDecisionLedger } from "../../../src/core/brain/policy/permissions/ledger.ts";
-import { stagePendingSignal } from "../../../src/core/brain/pending.ts";
+import { stagePendingSignal } from "../../helpers/pending-signals.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { WriteRefusedError } from "../../../src/core/rules/write-disposition.ts";
 

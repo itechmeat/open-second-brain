@@ -35,16 +35,15 @@ import { REDACTION_PLACEHOLDER } from "../../redactor.ts";
 import { BRAIN_ROOT_REL, ensureInsideVault, isUnderBrainRoot } from "../paths.ts";
 import { isViewPageFile } from "../../fs-atomic.ts";
 import { realVaultRelative, toPosix } from "../../path-safety.ts";
-import { loadVaultMap, resolveTokens } from "./role-tokens.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 import { renderStub } from "../wikilink.ts";
-import type { NoteViewGuardPolicy } from "../notes/index.ts";
 import {
   requirePlatformDirsEnv,
   requirePolicyOperations,
   type PlatformDirsEnv,
 } from "../../paths/index.ts";
+import type { RuleCallerPort, RulesGatesGroup, RulesVaultMapGroup } from "../../rules/index.ts";
 
 export const GRAPH_VERSION = "1";
 
@@ -208,6 +207,20 @@ function readExisting(path: string): { links: string[]; relations: Record<string
   return { links, relations };
 }
 
+/** The vault map readers and the settings operations the import reads from its caller. */
+export type GraphImportPolicy = Pick<RulesVaultMapGroup, "loadVaultMap" | "resolveTokens"> &
+  Pick<RuleCallerPort, "getBrainSettingAt" | "carryOverBrainSetting"> &
+  Pick<RulesGatesGroup, "viewFolderRefusalWith">;
+
+/** Every member of {@link GraphImportPolicy}, checked before the first read or write. */
+export const GRAPH_IMPORT_MEMBERS: ReadonlyArray<keyof GraphImportPolicy> = Object.freeze([
+  "loadVaultMap",
+  "resolveTokens",
+  "getBrainSettingAt",
+  "carryOverBrainSetting",
+  "viewFolderRefusalWith",
+]);
+
 /**
  * Reconstruct vault page stubs from a graph under one conflict mode.
  * `skip` (default) never overwrites and is idempotent; `overwrite`
@@ -224,11 +237,11 @@ export function importVaultGraph(
     platformDirsEnv: PlatformDirsEnv;
     configPath: string;
     mode?: GraphImportMode;
-    policy: import("../../rules/gates/role-tokens.ts").VaultMapPolicy & NoteViewGuardPolicy;
+    policy: GraphImportPolicy;
   },
 ): GraphImportResult {
   requirePlatformDirsEnv(opts?.platformDirsEnv, "importVaultGraph");
-  requirePolicyOperations(opts.policy, ["viewFolderRefusalWith"], "importVaultGraph");
+  requirePolicyOperations(opts.policy, GRAPH_IMPORT_MEMBERS, "importVaultGraph");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   const mode: GraphImportMode = opts.mode ?? "skip";
@@ -244,7 +257,12 @@ export function importVaultGraph(
     opts.policy.viewFolderRefusalWith(vault, rel, "a graph import", opts.platformDirsEnv, {
       configPath: opts.configPath,
     }) !== null;
-  const vaultMap = loadVaultMap(vault, opts.platformDirsEnv, opts.configPath, opts.policy);
+  const vaultMap = opts.policy.loadVaultMap(
+    vault,
+    opts.platformDirsEnv,
+    opts.configPath,
+    opts.policy,
+  );
   // Guard the container shape: a non-array `nodes` (string, object, scalar)
   // from untrusted JSON would otherwise throw or mis-iterate. Per-entry
   // validation below still rejects each malformed element.
@@ -267,7 +285,7 @@ export function importVaultGraph(
     }
     // Resolve `{{role}}` tokens in the target path via the vault-map so a
     // portable graph can address user folders abstractly (v0.22.0).
-    const relPath = resolveTokens(vaultMap, node.path);
+    const relPath = opts.policy.resolveTokens(vaultMap, node.path);
     // The `Brain/` machinery root is not addressable from an untrusted
     // graph bundle, in any mode. `skip` would still CREATE a missing
     // target and `overwrite` rewrites existing files, so without this

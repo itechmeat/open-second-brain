@@ -76,6 +76,7 @@ import {
 } from "../../../../src/core/rules/trust/untrusted-provenance.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { testMarkerGrammar } from "../../../helpers/rule-policy.ts";
 
 let vault: string;
 let configHome: string;
@@ -105,6 +106,7 @@ function distill(sourcePath: string): DistillSourceResult {
     vault,
     { sourcePath, claims: CLAIMS },
     {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -356,6 +358,7 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
         vault,
         { sourcePath: URL_SOURCE, claims: [{ text: PLANTED_CLAIM, block: "abc" }] },
         {
+          ...testMarkerGrammar,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -371,7 +374,9 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
       expect(pageMeta(res)["neutralized_markers"]).toEqual(["wikilink"]);
       // The page is silent for the planted-rows audit: the Claims, Excerpt
       // and Sources sections and the source-tied citation are the writer's.
-      expect(planPlantedRows(vault).planted.map((p) => p.path)).not.toContain(res.distillationPath);
+      expect(planPlantedRows(vault, testMarkerGrammar).planted.map((p) => p.path)).not.toContain(
+        res.distillationPath,
+      );
     });
   });
 
@@ -387,6 +392,7 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
           excerpt: "The sky is blue today",
         },
         {
+          ...testMarkerGrammar,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -407,6 +413,7 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
       vault,
       { sourcePath: URL_SOURCE, claims: [{ text: PLANTED_CLAIM, block: "abc" }] },
       {
+        ...testMarkerGrammar,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
@@ -415,7 +422,9 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
     const body = pageBody(res);
     expect(body).toContain("- The [[planted]] claim ([[https://example.test/claims#^abc]])");
     expect(pageMeta(res)["neutralized_markers"]).toBeUndefined();
-    const planted = planPlantedRows(vault).planted.find((p) => p.path === res.distillationPath);
+    const planted = planPlantedRows(vault, testMarkerGrammar).planted.find(
+      (p) => p.path === res.distillationPath,
+    );
     expect(planted).toBeDefined();
     expect(planted!.kinds).toEqual(["wikilink"]);
     expect(planted!.count).toBe(1);
@@ -427,6 +436,7 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
         vault,
         { sourcePath: URL_SOURCE, claims: [{ text: PLANTED_CLAIM }] },
         {
+          ...testMarkerGrammar,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -444,6 +454,7 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
         vault,
         { sourcePath: SOURCE, claims: [{ text: PLANTED_CLAIM }] },
         {
+          ...testMarkerGrammar,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -464,6 +475,7 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
           vault,
           { sourcePath: URL_SOURCE, claims: [{ text: "A claim" }] },
           {
+            ...testMarkerGrammar,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             agent: "claude",
             now: NOW,

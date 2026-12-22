@@ -16,6 +16,7 @@ import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { slugify } from "../../../../src/core/vault.ts";
 import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { testMarkerGrammar } from "../../../helpers/rule-policy.ts";
 
 // Source paths with no ASCII form, built from Unicode properties: a folder
 // and a file name of cased letters outside the Latin script, and a folder
@@ -53,7 +54,12 @@ function distill(sourcePath: string, now: Date, withFile = true) {
   return distillSource(
     vault,
     { sourcePath, claims: [{ text: "Body text." }] },
-    { readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess, agent: "claude", now },
+    {
+      ...testMarkerGrammar,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      agent: "claude",
+      now,
+    },
   );
 }
 
@@ -107,6 +113,7 @@ test("an old-slug distillation the caller may not read answers as an absent one"
     vault,
     { sourcePath, claims: [{ text: "Body text." }] },
     {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: LATER,

@@ -21,8 +21,7 @@ import { join, relative } from "node:path";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { openNotes } from "../../../src/core/brain/notes/index.ts";
-import { importVaultGraph } from "../../../src/core/brain/portability/graph.ts";
-import { importOkfBundle, type ParsedOkfBundle } from "../../../src/core/brain/portability/okf.ts";
+import { openPortability } from "../../../src/core/brain/portability/index.ts";
 import {
   atomicWriteFileSync,
   atomicWriteText,
@@ -54,6 +53,8 @@ const {
   noteLifecycle,
   stageForReview,
 } = await openNotes().groups("create", "lifecycle", "pending");
+const { importOkfBundle, importVaultGraph } = await openPortability().groups("graph", "okf");
+type ParsedOkfBundle = Parameters<typeof importOkfBundle>[1];
 const { REPAIR_CONFIRM_PHRASE, runRepairLane } = await openLinkGraph().repairLane();
 
 const START = Date.UTC(2026, 10, 2, 9, 0, 0);

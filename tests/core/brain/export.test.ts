@@ -41,6 +41,7 @@ import {
   BRAIN_PREFERENCE_STATUS,
   BRAIN_RETIRED_REASON,
 } from "../../../src/core/brain/types.ts";
+import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 
 let vault: string;
 
@@ -78,7 +79,7 @@ function basePref(
 
 describe("exportPreferencesJson", () => {
   test("empty preferences/ → empty array, valid envelope", () => {
-    const out = exportPreferencesJson(vault);
+    const out = exportPreferencesJson(vault, testPortabilityPolicy);
     expect(out.schema).toBe(BRAIN_EXPORT_SCHEMA_VERSION);
     expect(out.vault_basename.length).toBeGreaterThan(0);
     expect(out.generated_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
@@ -133,7 +134,7 @@ describe("exportPreferencesJson", () => {
       "---\nkind: brain-signal\n---\nbody\n",
     );
 
-    const out = exportPreferencesJson(vault);
+    const out = exportPreferencesJson(vault, testPortabilityPolicy);
     expect(out.preferences.map((p) => p.id)).toEqual(["pref-alpha", "pref-beta", "pref-gamma"]);
   });
 
@@ -143,7 +144,7 @@ describe("exportPreferencesJson", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const out = exportPreferencesJson(vault);
+    const out = exportPreferencesJson(vault, testPortabilityPolicy);
     const r = out.preferences[0]!;
     expect(r.id).toBe("pref-alpha");
     expect(r.topic).toBe("alpha");
@@ -170,7 +171,7 @@ describe("exportPreferencesJson", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const out = exportPreferencesJson(vault);
+    const out = exportPreferencesJson(vault, testPortabilityPolicy);
     expect(out.preferences[0]!.scope).toBeNull();
   });
 
@@ -180,7 +181,7 @@ describe("exportPreferencesJson", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const out = exportPreferencesJson(vault);
+    const out = exportPreferencesJson(vault, testPortabilityPolicy);
     const r = out.preferences[0]!;
     expect(typeof r.body).toBe("string");
     // `writePreference` emits the `## Origin` section listing the
@@ -207,14 +208,14 @@ describe("exportPreferencesJson", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const out = exportPreferencesJson(vault);
+    const out = exportPreferencesJson(vault, testPortabilityPolicy);
     expect(out.preferences.map((p) => p.id)).toEqual(["pref-alpha", "pref-mu", "pref-zeta"]);
   });
 });
 
 describe("exportPreferencesLlmsTxt", () => {
   test("empty preferences → H1 + summary only, no H2 sections", () => {
-    const txt = exportPreferencesLlmsTxt(vault);
+    const txt = exportPreferencesLlmsTxt(vault, testPortabilityPolicy);
     expect(txt).toContain("# ");
     expect(txt).toContain("Brain preferences");
     expect(txt).toContain("Auto-generated");
@@ -246,7 +247,7 @@ describe("exportPreferencesLlmsTxt", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const txt = exportPreferencesLlmsTxt(vault);
+    const txt = exportPreferencesLlmsTxt(vault, testPortabilityPolicy);
     const idxConfirmed = txt.indexOf("## Confirmed");
     const idxUnconfirmed = txt.indexOf("## Unconfirmed");
     const idxQuarantine = txt.indexOf("## Quarantine");
@@ -261,7 +262,7 @@ describe("exportPreferencesLlmsTxt", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const txt = exportPreferencesLlmsTxt(vault);
+    const txt = exportPreferencesLlmsTxt(vault, testPortabilityPolicy);
     expect(txt).toContain("## Confirmed");
     expect(txt).not.toContain("## Unconfirmed");
     expect(txt).not.toContain("## Quarantine");
@@ -278,7 +279,7 @@ describe("exportPreferencesLlmsTxt", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const txt = exportPreferencesLlmsTxt(vault);
+    const txt = exportPreferencesLlmsTxt(vault, testPortabilityPolicy);
     expect(txt).toContain("- pref-scoped (topic: scoped, scope: writing): Principle for scoped");
     expect(txt).toContain("- pref-unscoped (topic: unscoped): Principle for unscoped");
   });
@@ -320,7 +321,7 @@ describe("collector privacy denial reporting", () => {
       }
     }
 
-    const out = collectPreferenceRows(vault);
+    const out = collectPreferenceRows(vault, testPortabilityPolicy);
     expect(out.rows).toHaveLength(1 + marked.length);
     expect(out.rows.map((r) => r.id)).toContain("pref-open");
     // Sorted by id, like the rows: the denial list rides byte-deterministic
@@ -351,7 +352,7 @@ describe("collector privacy denial reporting", () => {
       configPath: defaultConfigPath(),
     });
 
-    const out = collectPreferenceRows(vault);
+    const out = collectPreferenceRows(vault, testPortabilityPolicy);
     expect(out.denied).toEqual([
       { id: "pref-reserved", reason: "visibility", denied_by: "visibility" },
     ]);
@@ -366,7 +367,7 @@ describe("collector privacy denial reporting", () => {
       configPath: defaultConfigPath(),
     });
 
-    const out = collectPreferenceRows(vault);
+    const out = collectPreferenceRows(vault, testPortabilityPolicy);
     expect(out.denied).toEqual([]);
     expect(out.rows).toHaveLength(1);
   });
@@ -379,10 +380,10 @@ describe("collector privacy denial reporting", () => {
     });
     writeFileSync(join(vault, "Brain", "preferences", "pref-broken.md"), "no frontmatter here\n");
 
-    const scan = collectPreferenceRows(vault);
+    const scan = collectPreferenceRows(vault, testPortabilityPolicy);
     expect(scan.failures.map((f) => f.path)).toEqual(["Brain/preferences/pref-broken.md"]);
     expect(scan.denied).toEqual([]);
-    expect(() => collectExportRows(vault)).toThrow(PreferenceParseError);
+    expect(() => collectExportRows(vault, testPortabilityPolicy)).toThrow(PreferenceParseError);
   });
 });
 
@@ -405,7 +406,7 @@ describe("shared-lane omission reporting", () => {
     });
     stampMarker("reserved", "access: private");
 
-    const out = exportPreferencesJson(vault);
+    const out = exportPreferencesJson(vault, testPortabilityPolicy);
     expect(out.preferences.map((p) => p.id)).toEqual(["pref-open"]);
     expect(out.omitted).toEqual([
       { id: "pref-reserved", reason: "visibility", denied_by: "access" },
@@ -422,7 +423,7 @@ describe("shared-lane omission reporting", () => {
       configPath: defaultConfigPath(),
     });
 
-    const out = exportPreferencesJson(vault);
+    const out = exportPreferencesJson(vault, testPortabilityPolicy);
     expect("omitted" in out).toBe(false);
   });
 
@@ -439,7 +440,7 @@ describe("shared-lane omission reporting", () => {
     });
     stampMarker("reserved", "confidentiality: secret");
 
-    const detail = exportPreferencesLlmsTxtDetailed(vault);
+    const detail = exportPreferencesLlmsTxtDetailed(vault, testPortabilityPolicy);
     expect(detail.text).toContain("- pref-open (topic: open, scope: writing): Principle for open");
     expect(detail.text).not.toContain("pref-reserved");
     expect(detail.text).not.toContain("Principle for reserved");
@@ -448,6 +449,6 @@ describe("shared-lane omission reporting", () => {
     ]);
     // The stable string signature delegates to the detailed one, so the
     // two never disagree about what the document contains.
-    expect(exportPreferencesLlmsTxt(vault)).toBe(detail.text);
+    expect(exportPreferencesLlmsTxt(vault, testPortabilityPolicy)).toBe(detail.text);
   });
 });
