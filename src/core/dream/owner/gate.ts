@@ -188,11 +188,18 @@ export type DreamOwnerGate =
  */
 export function lookAtDreamOwner(
   store: StoreHandle,
-  options: { readonly configPath?: string; readonly now?: () => number },
+  options: {
+    /** The vault whose freeze and migration stop the look, or null for the store alone. */
+    readonly vault: string | null;
+    readonly configPath?: string;
+    readonly now?: () => number;
+  },
 ): { readonly state: DreamOwnerState; readonly released: string | null; settled: boolean } {
   const writer = { writer: resolveAgentName(options.configPath), ...nowOf(options) };
   const state = readDreamOwner(store, options.now);
-  if (dreamStopped(null)) return { state, released: null, settled: claimSeen(store, state) };
+  if (dreamStopped(options.vault)) {
+    return { state, released: null, settled: claimSeen(store, state) };
+  }
   const released = releaseIfRequested(store, state, writer);
   // Read again only when a request was pending: without one nothing was
   // written and no lock was waited for.
@@ -224,7 +231,8 @@ export function maintainDreamOwner(
   // of, and has nothing to hand over: the live gate refuses there instead.
   if (!store.partitions.has("shared")) return null;
   if (readDreamOwner(store).owner?.device !== store.device) return null;
-  return lookAtDreamOwner(store, configPath !== undefined ? { configPath } : {}).released;
+  return lookAtDreamOwner(store, { vault, ...(configPath !== undefined ? { configPath } : {}) })
+    .released;
 }
 
 /** The refusal a live pass gets when the owner could not be read here, or `err` as it is. */
@@ -269,11 +277,28 @@ export function isDreamStop(err: unknown): boolean {
 
 /** Whether {@link assertDreamMayWrite} would refuse now. */
 export function dreamStopped(vault: string | null): boolean {
+  return dreamStopReason(vault) !== null;
+}
+
+/**
+ * Why {@link assertDreamMayWrite} would refuse now, or `null`. In words of
+ * its own: the owner status is served at every reach and names no host path,
+ * which both refusals do.
+ */
+export function dreamStopReason(vault: string | null): string | null {
   try {
     assertDreamMayWrite(vault);
-    return false;
+    return null;
   } catch (err) {
-    if (isDreamStop(err)) return true;
+    if (err instanceof VaultFrozenError) {
+      return `the brain is frozen here, and \`${err.next_command}\` lifts that`;
+    }
+    if (err instanceof MigrationInProgressError) {
+      return (
+        "a store migration, its rollback or the removal of its legacy tree holds this machine; " +
+        "the first look after it ends releases the role"
+      );
+    }
     throw err;
   }
 }
@@ -331,7 +356,7 @@ export function assertDreamOwner(
   assertDreamMayWrite(vault);
   const opened = openDreamOwnerStore(vault, options.configPath);
   if (opened.store === null) return { status: "unbound", store: null };
-  return assertDreamOwnerOn(opened.store, options);
+  return assertDreamOwnerOn(opened.store, { ...options, vault });
 }
 
 /**
@@ -340,7 +365,7 @@ export function assertDreamOwner(
  */
 export function assertDreamOwnerOn(
   store: StoreHandle,
-  options: { readonly configPath?: string; readonly now?: () => number },
+  options: Parameters<typeof lookAtDreamOwner>[1],
 ): Exclude<DreamOwnerGate, { status: "preview" }> {
   let look: ReturnType<typeof lookAtDreamOwner>;
   try {

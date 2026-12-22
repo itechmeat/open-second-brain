@@ -16,6 +16,7 @@ import { stageDream, validateDreamBundle } from "../../../helpers/dream-stage.ts
 import { assertDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
 import { claimDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
+import { readLanePage } from "../../../../src/core/store/lane-pages.ts";
 import { LANE_ENTRY_KIND } from "../../../../src/core/store/lane-records.ts";
 import {
   DREAM_WORK_CLOSED_KIND,
@@ -24,6 +25,8 @@ import {
 } from "../../../../src/core/dream/queue/constants.ts";
 import * as queueModule from "../../../../src/core/dream/queue/queue.ts";
 import {
+  answerWork,
+  applyAccepted,
   dreamQueueOn,
   readDreamWork,
   releaseWork,
@@ -475,6 +478,85 @@ describe("produceRollupWork", () => {
         now: NOW.getTime(),
       }),
     ).toMatchObject({ evidence: [replaced], partition: "private" });
+  });
+
+  /** Take the next item and answer it with a rollup note. */
+  function acceptNext(): string {
+    const { id, generation, lease_token } = takeWork(queue(), { run: "r1" }).item!;
+    const text = "---\nkind: rollup\n---\nThe facts.\n";
+    const answered = answerWork(queue(), {
+      item: id,
+      generation,
+      lease_token,
+      text,
+      agent: "tester",
+      model: "none",
+    });
+    expect(answered.status).toBe("accepted");
+    return id;
+  }
+
+  test("a fact made private after its answer was accepted makes the note private", () => {
+    seed("a");
+    produceRollupWork(queue(), {
+      plan: plan(["fact"], 1),
+      admittedIds: ["pref-a"],
+      day: "2026-11-20",
+    });
+    const id = acceptNext();
+    seed("a", ["private"]);
+    expect(applyAccepted(queue())).toEqual({ applied: [id], failed: [] });
+    const target = join(vault, String(items()[0]!.body.payload["target_path"]));
+    expect(readLanePage(vault, target, configPath)?.frontmatter["visibility"]).toContain("private");
+  });
+
+  test("a fact made private below a finished item makes the item above it private", () => {
+    seed("a");
+    produceRollupWork(queue(), {
+      plan: plan(["fact", "rollup"], 1),
+      admittedIds: ["pref-a"],
+      day: "2026-11-20",
+    });
+    acceptNext();
+    applyAccepted(queue());
+    seed("a", ["private"]);
+    const taken = takeWork(queue(), {
+      run: "hosted",
+      filter: (item) => item.partition !== "private",
+    });
+    expect(taken.item).toBeNull();
+    expect(items().map((item) => [item.partition, item.state])).toEqual([
+      ["shared", "finished"],
+      ["shared", "closed"],
+      ["private", "waiting"],
+    ]);
+  });
+
+  test("an answer refused because its input became private says so", () => {
+    seed("a");
+    seed("b");
+    produceRollupWork(queue(), {
+      plan: plan(["fact"], 1),
+      admittedIds: ["pref-a", "pref-b"],
+      day: "2026-11-20",
+    });
+    const { id, generation, lease_token } = takeWork(queue(), { run: "r1" }).item!;
+    seed("a", ["private"]);
+    const whole = queue();
+    const sharedOnly = {
+      ...whole,
+      store: { ...whole.store, partitions: new Set(["shared"] as const) },
+    };
+    expect(
+      answerWork(sharedOnly, {
+        item: id,
+        generation,
+        lease_token,
+        text: "---\nkind: rollup\n---\nThe facts.\n",
+        agent: "tester",
+        model: "none",
+      }),
+    ).toEqual({ status: "cancelled", reason: "the input is private now" });
   });
 
   test("the identity rung names the fact rung's items as evidence and the unfinished in after", () => {

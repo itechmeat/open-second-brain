@@ -14,6 +14,7 @@ import { maintainDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
 import {
   claimDreamOwner,
   readDreamOwner,
+  releaseBlocked,
   releaseDreamOwner,
   releaseIfRequested,
   takeDreamOwner,
@@ -138,6 +139,21 @@ describe("a release whose coverage cannot be read whole", () => {
     writeFileSync(shard, whole);
     expect(maintainDreamOwner(f.vault, f.configPath)).toBe("dev-b");
     expect(releases()).toMatchObject([{ to: "dev-b", covered: { day: dateOf(2) } }]);
+  });
+
+  test("leaves the request pending as well when the stream's folder cannot be listed", () => {
+    request();
+    const stream = join(f.storeRoot, "shared", "dream-replay");
+    const aside = join(f.parent, "aside");
+    renameSync(stream, aside);
+    writeFileSync(stream, "no folder");
+    expect(maintainDreamOwner(f.vault, f.configPath)).toBeNull();
+    expect(releaseBlocked(store(), readDreamOwner(store()))).toContain("shared/dream-replay");
+    expect(() => releaseDreamOwner(store(), human)).toThrow(WAY_OUT);
+    expect(releases()).toEqual([]);
+    rmSync(stream);
+    renameSync(aside, stream);
+    expect(maintainDreamOwner(f.vault, f.configPath)).toBe("dev-b");
   });
 
   test("does not stop a forced take", () => {

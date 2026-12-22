@@ -34,10 +34,11 @@ anything.
    once; on another device it records a request that the owner's device
    hands over the next time it looks (a pass, `o2b dream owner`, a session
    start). `--here --force` takes the role at once when the old owner is
-   lost; `--release` gives it up. A release names the last day this
+   lost; `--release` gives it up. A frozen brain, or one a store migration
+   holds, hands nothing over until that ends. A release names the last day this
    device covered, so it is refused while a line that may hold a later day
    cannot be read: the refusal names the file, a pending request stays
-   pending, and `o2b dream owner` and doctor say why. Restore or sync the
+   pending. In either case `o2b dream owner` and doctor say why. Restore or sync the
    file, let the next pass cover a day, or take the role on the other device
    with `--here --force`. The next owner, whether the release named it or
    nobody, waits until the day the release names has synced. If the old

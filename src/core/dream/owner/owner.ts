@@ -189,6 +189,11 @@ export function claimDreamOwner(
   );
 }
 
+/** What a forced claim says where it ends the wait for a previous owner's windows. */
+const GOES_ON_WARNING =
+  "dream goes on from the windows this device holds; days a previous owner covered that " +
+  "have not arrived here may be evaluated again";
+
 export type DreamOwnerTakeResult =
   | { readonly status: "already-owner"; readonly state: DreamOwnerState }
   | {
@@ -208,8 +213,9 @@ export type DreamOwnerTakeResult =
  *  - `requested`: the owner's device releases the role at its next look;
  *  - `forced`: the role is this device's now, and the old owner keeps
  *    passing its own gate until the forced claim reaches it. On the owner's
- *    own device it ends the wait for the coverage a release or a private
- *    part names, for a previous owner that is gone for good.
+ *    own device, and where a release left no owner, it ends the wait for
+ *    the coverage a release or a private part names, for a previous owner
+ *    that is gone for good.
  */
 export function takeDreamOwner(
   store: StoreHandle,
@@ -219,11 +225,15 @@ export function takeDreamOwner(
   const state = readDreamOwner(store, options.now);
   const owner = state.owner;
   if (owner === null) {
+    // Force has something to end only after a release: the wait for the
+    // window it names. A claim on a brain that never had an owner waits its
+    // one catch-up all the same.
+    const force = options.force && state.released !== null;
     return {
-      status: "taken",
+      status: force ? "forced" : "taken",
       previous: null,
-      record: writeClaim(store, agent, false, options),
-      warning: null,
+      record: writeClaim(store, agent, force, options),
+      warning: force ? GOES_ON_WARNING : null,
     };
   }
   const previous = { device: owner.device, agent: owner.agent };
@@ -233,9 +243,7 @@ export function takeDreamOwner(
         status: "forced",
         previous,
         record: writeClaim(store, agent, true, options),
-        warning:
-          "dream goes on from the windows this device holds; days a previous owner covered that " +
-          "have not arrived here may be evaluated again",
+        warning: GOES_ON_WARNING,
       };
     }
     if (owner.agent === agent) return { status: "already-owner", state };
@@ -321,9 +329,9 @@ export class DreamOwnerCoverageUnreadableError extends Error {
   constructor(cause: DreamReplayUnreadableError) {
     super(
       "this device cannot release the dream owner role: it cannot read which windows it covered " +
-        `(${cause.shards.join(", ")}). Restore or sync that file and release again, or take the ` +
-        `role on the other device with \`${DREAM_OWNER_HERE_COMMAND} --force\`, which ` +
-        "continues from the windows it holds there",
+        `(${cause.shards.join(", ")}). Restore or sync that file, or let a dream pass ` +
+        "here cover one more day, and release again; or take the role on the other device with " +
+        `\`${DREAM_OWNER_HERE_COMMAND} --force\`, which continues from the windows it holds there`,
       { cause },
     );
     this.name = "DreamOwnerCoverageUnreadableError";

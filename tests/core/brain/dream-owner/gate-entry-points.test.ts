@@ -26,6 +26,7 @@ import {
   releaseDreamOwner,
   takeDreamOwner,
 } from "../../../../src/core/dream/owner/owner.ts";
+import { holdMigrationGate, releaseMigrationGate } from "../../../../src/core/migration-gate.ts";
 import * as ownerModule from "../../../../src/core/dream/owner/owner.ts";
 import { assertDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
 import { DREAM_STEP, buildLaneTasks, runDreamStep } from "../../../helpers/dream-assembly.ts";
@@ -459,6 +460,38 @@ describe("the staged dream lifecycle lock", () => {
       spy.mockRestore();
     }
   });
+});
+
+test("a bundle whose archiving alone is stopped is reported as applied", () => {
+  const RUN_ID = "rollback-20261201T120000000Z";
+  process.env["O2B_DEVICE_ID"] = "dev-a";
+  const options = {
+    policy: testRulePolicy,
+    platformDirsEnv: processDirsEnv(),
+    now: new Date(),
+    configPath,
+  };
+  const staged = stageDream(vault, options);
+  const original = ownerModule.withDreamPassLock;
+  let locks = 0;
+  const spy = spyOn(ownerModule, "withDreamPassLock").mockImplementation((...args) => {
+    locks += 1;
+    // The pass took the first lock; the archive takes the second.
+    if (locks === 2) holdMigrationGate(vault, RUN_ID);
+    return original(...args);
+  });
+  let message = "";
+  try {
+    applyDreamBundle(vault, staged.runId, options);
+  } catch (err) {
+    message = (err as Error).message;
+  } finally {
+    spy.mockRestore();
+    releaseMigrationGate(vault, RUN_ID);
+  }
+  expect(message).toContain("was applied");
+  expect(message).toContain(`o2b brain dream discard ${staged.runId}`);
+  expect(message).not.toContain("nothing was written");
 });
 
 describe("previews on a device that is not the owner", () => {

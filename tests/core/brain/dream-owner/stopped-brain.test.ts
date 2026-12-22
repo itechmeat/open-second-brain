@@ -6,9 +6,10 @@
  * no role over, starts no worker and records no failed day.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
+import { frozenMarkerPath } from "../../../../src/core/brain/freeze-marker.ts";
 import {
   assertDreamOwner,
   maintainDreamOwner,
@@ -66,6 +67,31 @@ afterEach(() => {
   f.cleanup();
 });
 
+test("a frozen brain hands no role over, and the status says so", () => {
+  takeDreamOwner(f.store("dev-b"), "codex", { ...human, force: false });
+  // A vault with no pages: its marker lives in this machine's state for it.
+  const marker = frozenMarkerPath(vault);
+  mkdirSync(dirname(marker), { recursive: true });
+  writeFileSync(marker, JSON.stringify({ schema: 1, frozen_at: "2026-12-01T00:00:00Z" }));
+  expect(maintainDreamOwner(f.vault, f.configPath)).toBeNull();
+  const status = dreamOwnerStatus(f.vault, { look: true }, f.configPath);
+  expect(status.releasedTo).toBeNull();
+  expect(status.releaseBlocked).toContain("o2b brain unfreeze");
+  expect(status.releaseBlocked).not.toContain(f.tmp);
+});
+
+test("a migration of another vault stops neither the release nor a pass here", () => {
+  takeDreamOwner(f.store("dev-b"), "codex", { ...human, force: false });
+  const other = join(f.tmp, "unrelated-vault");
+  mkdirSync(other);
+  holdMigrationGate(other, RUN);
+  try {
+    expect(maintainDreamOwner(f.vault, f.configPath)).toBe("dev-b");
+  } finally {
+    releaseMigrationGate(other, RUN);
+  }
+});
+
 describe("a migration holds this machine", () => {
   test("a pass with no vault is refused before its first write", async () => {
     f.cleanup();
@@ -84,7 +110,11 @@ describe("a migration holds this machine", () => {
     const before = digest();
     const res = await run("run");
     expect(res.stderr).toContain(HELD);
-    expect(dreamOwnerStatus(f.vault, { look: true }, f.configPath).releasedTo).toBeNull();
+    const status = dreamOwnerStatus(f.vault, { look: true }, f.configPath);
+    expect(status.releasedTo).toBeNull();
+    // Served at every reach, so it says why without a path of this host.
+    expect(status.releaseBlocked).toContain("a store migration");
+    expect(status.releaseBlocked).not.toContain(f.tmp);
     expect(maintainDreamOwner(f.vault, f.configPath)).toBeNull();
     expect(digest()).toEqual(before);
     releaseMigrationGate(vault, RUN);
