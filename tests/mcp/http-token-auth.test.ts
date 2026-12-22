@@ -456,6 +456,55 @@ describe("HTTP token authentication", () => {
     expect(anonymous.status).toBe(401);
     expect(await anonymous.text()).toBe("Unauthorized\n");
   });
+
+  test("a token of one vault is no credential for the server of another", async () => {
+    const mine = mintAgentToken(
+      vault,
+      "mcp_token_edge",
+      "edge-agent",
+      defaultConfigPath(),
+      restrictToOwner,
+    ).tokenMaterial;
+    const other = mkdtempSync(join(tmpdir(), "o2b-http-token-other-"));
+    mkdirSync(join(other, "Brain"), { recursive: true });
+    let second: HttpServerHandle | null = null;
+    try {
+      const theirs = mintAgentToken(
+        other,
+        "mcp_token_edge",
+        "edge-agent",
+        defaultConfigPath(),
+        restrictToOwner,
+      ).tokenMaterial;
+      await start({ tokensRequired: true });
+      const first = handle!;
+      second = await startHttp(
+        MCP_ASSEMBLY,
+        { vault: other },
+        { host: "127.0.0.1", port: 0, tokensRequired: true },
+      );
+      const statuses = async (server: HttpServerHandle): Promise<number[]> => {
+        handle = server;
+        try {
+          return [
+            (await post(rpc("ping", 1), { key: mine })).status,
+            (await post(rpc("ping", 2), { key: theirs })).status,
+          ];
+        } finally {
+          handle = first;
+        }
+      };
+      expect(await statuses(first)).toEqual([200, 401]);
+      expect(await statuses(second)).toEqual([401, 200]);
+      // A server that closes leaves the other one answering.
+      await second.close();
+      second = null;
+      expect(await statuses(first)).toEqual([200, 401]);
+    } finally {
+      await second?.close();
+      rmSync(other, { recursive: true, force: true });
+    }
+  });
 });
 
 /** A minimal request double: authenticateRequest reads only `headers`. */

@@ -1,10 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9068275 bytes
-# Maximum unpacked size: 31035819 bytes
-# Maximum packed size: 8993236 bytes
-# Maximum unpacked size: 30713740 bytes
-# Maximum packed size: 9022330 bytes
-# Maximum unpacked size: 30811108 bytes
+# Maximum packed size: 9072904 bytes
+# Maximum unpacked size: 31066149 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1269,6 +1265,7 @@ src/core/install/host-kinds.ts
 src/core/install/host-probe.ts
 src/core/install/hygiene/hardcoded-paths.ts
 src/core/install/hygiene/scan-repo.ts
+src/core/install/index.ts
 src/core/install/init-store.ts
 src/core/install/init.ts
 src/core/install/installed-version.ts
@@ -1281,6 +1278,8 @@ src/core/install/launcher-entry-state.ts
 src/core/install/launcher-layout.ts
 src/core/install/managed-block.ts
 src/core/install/manifest.ts
+src/core/install/module.json
+src/core/install/open.ts
 src/core/install/opencode-plugin-asset.ts
 src/core/install/origin.ts
 src/core/install/ownership-measure.ts
@@ -1815,6 +1814,7 @@ src/core/serving/http.ts
 src/core/serving/index.ts
 src/core/serving/json-rpc.ts
 src/core/serving/load-transports.ts
+src/core/serving/module.json
 src/core/serving/scopes.ts
 src/core/serving/serving-types.ts
 src/core/serving/shared-socket.ts

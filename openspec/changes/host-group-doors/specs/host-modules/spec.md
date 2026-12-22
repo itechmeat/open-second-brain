@@ -184,12 +184,12 @@ Reading a repository SHALL change nothing in it. A commit id that is not a full 
 
 ### Requirement: Install changes only what is its own
 
-A second apply SHALL change nothing. Entries and text of the user SHALL be kept, and a malformed configuration SHALL be refused untouched. A check SHALL write nothing. A frozen vault SHALL stop an install before its first host write. A plan SHALL show no secret of another server.
+A second apply SHALL leave every file of the host as it was; the record of installs in the vault MAY take the time of that apply. Entries and text of the user SHALL be kept, and a malformed configuration SHALL be refused untouched. A check SHALL write nothing. A frozen vault SHALL stop an install before its first host write. A plan SHALL show no secret of another server.
 
 #### Scenario: Install twice
 
 - **WHEN** each adapter is applied twice
-- **THEN** the second apply leaves every byte as it was
+- **THEN** the second apply leaves every file of the host as it was, and in the vault nothing changes but the time in the record of installs
 
 #### Scenario: A malformed configuration
 

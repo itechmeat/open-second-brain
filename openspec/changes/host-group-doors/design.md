@@ -200,14 +200,18 @@ Whichever change merges second drops the edits the other made. Validated shims s
 
 | Place | What a missing operation looks like without the rule |
 | --- | --- |
-| `install/doctor-readiness.ts`: the plan and the check of an adapter, the payload | a failed probe that blames the adapter |
+| `install/doctor-readiness.ts`: the plan and the check of an adapter, the run of the probes | a failed probe that blames the adapter |
+| `install/doctor-selftest.ts`: the run of a stage | a failed stage |
+| `install/update.ts`: the hash of the payload of a target | a target that cannot be updated |
+| `src/cli/setup.ts`: the step for a host | a host that failed |
+| `src/cli/brain/verbs/init.ts` and `src/cli/dispatch.ts`: the creation of a store | a store that could not be created, for a reason of the machine |
 | `maintenance/upgrade.ts`: the plan of one file | an error of the user's configuration |
 | `maintenance/ensure-current.ts`: the steps for the upgrade, the migration and the owner of the dream | one more line in the list of errors; the step for the index rethrows already |
 | `maintenance/self-heal-upgrade.ts`: the failure record | a cooldown for a fault that no wait repairs |
 | `maintenance/pulse-operations.ts`: the loader of the board page | a page step that fails later |
 | `src/cli/dispatch.ts`, `src/cli/mcp-shared.ts`: the silent catch around the refresh of the vault | nothing at all |
 
-`ensureVaultCurrent` never throws for a step that fails. It checks its operations before its first step, as it checks those of the search today (M), and a missing one stays its only rejection. The remaining catch blocks guard file, lock, network and parse errors (R). Tasks 0.3 and 8.2 read all 305 again on their merged bases.
+`ensureVaultCurrent` never throws for a step that fails. It checks its operations before its first step, as it checks those of the search today (M), and a missing one stays its only rejection. The remaining catch blocks guard file, lock, network and parse errors (R). Four more were read and stay: the build of the payload in the readiness check calls no operation; the apply of an update follows the hash that needs the settings; the readiness and self-test commands of the dispatcher name the error on standard error and exit as an incomplete probe. In serving no catch changes the refusal into another answer: a refused launch and a watch module that cannot start both pass on its message, and the reads of the token map take no operation from a caller. Tasks 0.3 and 8.2 read all 305 again on their merged bases.
 
 ## Decision 6. Loads
 
@@ -276,11 +280,13 @@ If a trace exceeds its base, an importer outside the declared modules keeps its 
 
 | Door | Groups |
 | --- | --- |
-| `openInstall` | `environment`, `adapters`, `instructions`, `rulesBlock`, `versions`, `launchers`, `update`, `brain`, `ownership`, `readiness`, `selftest`, `friction` |
+| `openInstall` | `environment`, `adapters`, `aider`, `instructions`, `rulesBlock`, `orient`, `versions`, `launchers`, `update`, `brain`, `store`, `boardHost`, `ownership`, `readiness`, `resolverParity`, `selftest`, `friction` |
 | `openMaintenance` | `pulse`, `current`, `programs`, `upgrade`, `upgradeState`, `reindex`, `dependencies` |
 | `openProjectHistory` | `repository`, `history`, `architecture`, `noteHistory`, `codegraph` |
 
 The door tests pin the members of each group. A name that only tests import gets no place.
+
+A group loads all its files at once, so files that one route needs and another does not lie in groups of their own: the wrapper of aider, the order of the hooks before a tool call, the creation of the store, the host that opens the board, and the comparison of the resolvers. The door of install is taken by `src/cli/dispatch.ts`, whose routes found the room for its two files; the other commands and hooks keep their recorded edges.
 
 **Serving** keeps its door, its names and its laziness. In the first pull request it lists its four page files and the page operations as exceptions. In the second `shared/watch-module.ts` loads the pages door where it loads page files today and opens the maintenance door for the page operations.
 
@@ -331,7 +337,7 @@ The edges of the doctor to install, maintenance and project history end with `up
 | Runtime | a program gets its arguments unchanged and no shell; its deadline ends all it started; a program that cannot start is reported as not started; inside a connection the folder and environment are that connection's; an unpublished limit of a host is unknown, not unlimited |
 | Maintenance | bringing a vault current neither fails nor waits for a step; a repeated failure doubles the cooldown and an explicit upgrade clears it; at most one upgrade worker per vault; an upgrade keeps values, order and comments; it writes nothing over a malformed file, into a frozen vault or under a held gate; vaults do not affect each other |
 | Project history | a read changes nothing in the repository; an unsafe commit id is refused before git starts; no history and an empty one differ; a record is stored once; text of the operator in an architecture note survives; a frozen vault gets nothing; vaults do not affect each other |
-| Install | a second apply changes nothing; what the user wrote is kept; a malformed configuration is refused untouched; text outside the managed block is kept; a check writes nothing; a frozen vault stops an install before its first host write; a plan shows no secret |
+| Install | a second apply leaves every file of the host as it was, and the record of installs in the vault may take its time; what the user wrote is kept; a malformed configuration is refused untouched; text outside the managed block is kept; a check writes nothing; a frozen vault stops an install before its first host write; a plan shows no secret |
 | Pages | the promises of `board-html-page`, `board-show` and `pulse-page` that its files hold: private to the owner, private partition required, one publisher at a time, no request answered without the token |
 | Serving | a transport without its operations refuses; the door loads no transport; an unknown profile is refused; a foreign host and an open bind without a credential are refused; an unreadable token map is never read as an empty one |
 

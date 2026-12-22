@@ -38,7 +38,12 @@ import {
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import type { EnsureBrainStoreResult } from "../core/install/init-store.ts";
+import type {
+  EnsureBrainStoreResult,
+  ReadinessReport,
+  ReadinessStatus,
+  SelftestReport,
+} from "../core/install/index.ts";
 import type { HarnessId } from "../core/rules/scoped-rules.ts";
 
 import {
@@ -70,8 +75,6 @@ import {
 } from "../core/brain/secrets/secret-resolver.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { listSecretReferences } from "../core/brain/secrets/secret-ref.ts";
-import type { ReadinessReport, ReadinessStatus } from "../core/install/doctor-readiness.ts";
-import type { SelftestReport } from "../core/install/doctor-selftest.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { describeErrorChain } from "./output.ts";
 import type { McpSignalDrainHandle } from "./mcp-drain.ts";
@@ -242,7 +245,8 @@ async function ensureStoreAndReport(
   configPath: string,
   vault: string | null,
 ): Promise<EnsureBrainStoreResult | null> {
-  const { ensureBrainStore } = await import("../core/install/init-store.ts");
+  const { openInstall } = await import("../core/install/index.ts");
+  const { ensureBrainStore } = await openInstall().store();
   const { claimViewWriter } = await import("../core/view/writer.ts");
   let store: EnsureBrainStoreResult;
   try {
@@ -633,7 +637,7 @@ async function cmdDoctor(argv: string[]): Promise<number> {
   // the store): loaded here, so no other command pays for them.
   const [{ doctor }, { checkHermesResolverParity }, { checkSelfHealUpgrade }] = await Promise.all([
     import("../core/doctor.ts"),
-    import("../core/install/doctor-hermes-parity.ts"),
+    import("../core/install/index.ts").then(({ openInstall }) => openInstall().resolverParity()),
     import("../core/maintenance/self-heal-upgrade-state.ts"),
   ]);
   let results;
@@ -678,8 +682,11 @@ async function cmdDoctor(argv: string[]): Promise<number> {
   if (flags["readiness"]) {
     // The probes (and their status vocabulary) are opt-in: loaded only when
     // asked for.
-    const { runReadinessProbes, READINESS_STATUS } =
-      await import("../core/install/doctor-readiness.ts");
+    const { runReadinessProbes, READINESS_STATUS } = await (
+      await import("../core/install/index.ts")
+    )
+      .openInstall()
+      .readiness();
     readinessTag = {
       [READINESS_STATUS.pass]: "PASS",
       [READINESS_STATUS.fail]: "FAIL",
@@ -832,8 +839,11 @@ const DOCTOR_SELFTEST_VERB = "selftest";
 async function cmdDoctorSelftest(json: boolean): Promise<number> {
   // The harness opens a real store; only this verb needs it, so only this
   // verb loads it.
-  const { runDoctorSelftest, selftestJsonPayload, SELFTEST_STAGE_NAMES } =
-    await import("../core/install/doctor-selftest.ts");
+  const { runDoctorSelftest, selftestJsonPayload, SELFTEST_STAGE_NAMES } = await (
+    await import("../core/install/index.ts")
+  )
+    .openInstall()
+    .selftest();
   let report: SelftestReport;
   try {
     report = await runDoctorSelftest({
