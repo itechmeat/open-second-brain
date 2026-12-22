@@ -13,7 +13,7 @@ import type { PolicyGroupsOf } from "../../src/core/brain/policy/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import type { RuleCallerPort } from "../../src/core/rules/index.ts";
 import type {
-  FactMarkerPolicy,
+  MarkerScanPolicy,
   NoteAdvisoryPolicy,
   NoteAttributePolicy,
   NoteBatchPolicy,
@@ -24,7 +24,6 @@ import type {
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
 } from "../../src/core/brain/notes/note-walk.ts";
-import type { RulesSignalsGroup } from "../../src/core/rules/index.ts";
 import { refuseDocumentDeny } from "../../src/core/rules/write-disposition.ts";
 
 /** The disposition resolver and its sources, for the tests that pin their verdicts. */
@@ -51,13 +50,12 @@ type NotesCallerOperations = NoteBatchPolicy &
   NoteAdvisoryPolicy &
   NoteAttributePolicy &
   NoteWalkPolicy &
-  FactMarkerPolicy &
+  MarkerScanPolicy &
   BasenameReadPolicy &
   PendingResolutionPolicy &
   PendingSignalReads &
   RetiredReadPolicy &
-  WikilinkRetargetPolicy &
-  Pick<RulesSignalsGroup, "writeSignal">;
+  WikilinkRetargetPolicy;
 
 /** The policy and claims operations, as a caller passes them. */
 export const testRulePolicy: RuleCallerPort &

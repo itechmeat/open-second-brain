@@ -151,6 +151,9 @@ export type FactMarkerPolicy = Pick<
   Pick<RulesPreferencesGroup, "resolvePreferenceSlug" | "writePreference"> &
   Pick<RulesPagesGroup, "memoryPageExists">;
 
+/** The operations an inline scan writes through: the routes of a fact marker and the signal writer. */
+export type MarkerScanPolicy = FactMarkerPolicy & Pick<RulesSignalsGroup, "writeSignal">;
+
 /** The page view of the store's records a basename universe reads from its caller. */
 export type BasenameReadPolicy = Pick<RulesPagesGroup, "storeRecordPages" | "UNSTAGED_STATES">;
 
