@@ -45,8 +45,12 @@ export interface ViewHeldRecord {
 const HISTORY_VERDICT_KIND = "history-verdict";
 const NOTE_EVENT = "note";
 
-function frontmatterOf(record: StoreRecord): Readonly<Record<string, unknown>> {
-  const value = record.body["frontmatter"];
+/** What a signal record says of its signal: a capture's `frontmatter`, or the `fields` a state record changes. */
+function statedBy(
+  record: StoreRecord,
+  key: "frontmatter" | "fields",
+): Readonly<Record<string, unknown>> {
+  const value = record.body[key];
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
@@ -117,7 +121,9 @@ export function viewHeldRecords(
         (r) =>
           partitionOf.get(r.id) !== "shared" ||
           valueCarriesPrivateRegion(r.body) ||
-          isPrivateFrontmatter(frontmatterOf(r)),
+          isPrivateFrontmatter(statedBy(r, "frontmatter")) ||
+          // A later record may open the signal again.
+          isPrivateFrontmatter(statedBy(r, "fields")),
       ) || isPrivateFrontmatter(entity.frontmatter as Record<string, unknown>);
     if (!isPrivate) hiddenOrInputs.push(...captures);
   }

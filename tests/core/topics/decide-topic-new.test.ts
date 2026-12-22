@@ -161,6 +161,8 @@ describe("topic_new on the queue", () => {
     expect(fake.requests).toEqual([]);
     expect(f.items("topic-new")).toEqual([]);
     expect(creates()).toEqual([]);
+    // Neither count of what is left without a topic holds them.
+    expect(plan(f)).toMatchObject({ status: "planned", unheld: 2, shared: { unheld: 2 } });
   });
 
   test("a timeout leaves the item waiting with a retry time and creates nothing", async () => {

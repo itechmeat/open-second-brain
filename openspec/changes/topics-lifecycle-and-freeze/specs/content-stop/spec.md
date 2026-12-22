@@ -33,7 +33,7 @@ While the vault is frozen, or a store migration, its rollback or the removal of 
 
 ### Requirement: A freeze marker that cannot be looked at stops writes and names the way out
 
-Only a look that proves nothing is at the place of the freeze marker SHALL count as no freeze. When the look fails for another reason, every content write SHALL be refused, and the refusal and the doctor SHALL say that the place cannot be examined and what to make readable. `o2b brain freeze` and `o2b brain unfreeze` SHALL NOT report a result then. Once the place can be read again, a brain that was never frozen SHALL write without a further step.
+Only a look that proves nothing is at the place of the freeze marker SHALL count as no freeze. When the look fails for another reason, every content write SHALL be refused, and the refusal and the doctor SHALL say that the place cannot be examined and what to make readable. `o2b brain freeze` SHALL NOT report a result then, and neither SHALL `o2b brain unfreeze` unless it removed what stands at the marker's place. A link at that place that cannot be followed SHALL stop writes in the same way, also when its target is gone, and the refusal and the doctor SHALL name `o2b brain unfreeze` as the way out. Once the place can be read again, a brain that was never frozen SHALL write without a further step.
 
 #### Scenario: The state folder cannot be entered
 
@@ -42,7 +42,7 @@ Only a look that proves nothing is at the place of the freeze marker SHALL count
 
 #### Scenario: The marker is a link that leads nowhere it can be followed
 
-- **WHEN** a link loop stands at the marker's place and `o2b brain unfreeze` runs
+- **WHEN** a link loop, or a link whose target is gone, stands at the marker's place and `o2b brain unfreeze` runs
 - **THEN** the link is removed, nothing it names is touched, and writes go on
 
 ### Requirement: A stop reaches a running pass
