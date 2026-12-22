@@ -31,8 +31,8 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 ## 0. Base
 
 - [x] 0.1 Measure files, names, edges, carried entries, catches, hooks and routes. The results stand in the design.
-- [ ] 0.2 Repeat all of it on the merged base with the commands of the design's context and `--save`. Add the staged forms that succeed, `settings set dream.auto`, `store init`, `brain_brief` with its dry pass and a day that is due. Find the owner of the two link candidate names. Correct the design.
-- [ ] 0.3 Record the reports of Decision 9, item 6, and the set and order of the work operations at every surface. Run the dream suites, `tests/verification/dream-owner` and `bun run verify:models --only dream-owner --json`. Record counts and the checksums of the evidence folder.
+- [ ] 0.2 Repeat all of it on the merged base with the commands of the design's context and `--save`. Add the staged forms that succeed, `settings set dream.auto`, `store init`, `brain_brief` with its dry pass and a day that is due. Find the owner of the two link candidate names. Correct the design. Done: the saved base, the staged forms and the setting. Open: `store init` with an owner and `brain_brief` as traces against the base.
+- [ ] 0.3 Record the reports of Decision 9, item 6, and the set and order of the work operations at every surface. Run the dream suites, `tests/verification/dream-owner` and `bun run verify:models --only dream-owner --json`. Record counts and the checksums of the evidence folder. Done: the reports, the suites and the checks. Open: the order of the work operations at every surface as one record, and the checksums, because the folder is not kept.
 
 ## 1. Safety properties (design Decision 2)
 
@@ -100,5 +100,5 @@ Each of 3.4 to 3.6 begins with the failing rows of G6 for its port and brings th
 ## 9. Acceptance
 
 - [x] 9.1 Run the violations of Decision 1 in a disposable copy.
-- [ ] 9.2 Run `bun run boundaries:check`, `bun run boundaries:measure -- --module core/dream --compare` against the saved base, `bun run fmt:check`, `bun run check:paths:strict`, `bun run catalog:check`, `openspec validate dream-door --strict`, the full suite, the Python plugin tests if a tool description changed, and `bun run verify:models --only dream-owner --json`.
-- [ ] 9.3 Compare the recorded reports. Remove the evidence folder and every temporary worktree.
+- [x] 9.2 Run `bun run boundaries:check`, `bun run boundaries:measure -- --module core/dream --compare` against the saved base, `bun run fmt:check`, `bun run check:paths:strict`, `bun run catalog:check`, `openspec validate dream-door --strict`, the full suite, the Python plugin tests if a tool description changed, and `bun run verify:models --only dream-owner --json`.
+- [x] 9.3 Compare the recorded reports. Remove the evidence folder and every temporary worktree.

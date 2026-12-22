@@ -200,3 +200,12 @@ The first run leaves 928 and 935 files on both sides. In the second every folder
 - Nine seeded faults, each a patch in `verification/dream-owner/faults/`, are each caught by a trace that is named; the copy without a patch agrees with the checkout.
 - The arrival row first ran out of its time. The checker copies the argument of a definition to every place that uses it, so the nested folds of five records grew with each record and the time went into that step, not into the search. The folds have names now. The row also follows two receivers instead of three, and each carries the lengths of the prefixes it holds.
 - `bun run verify:models --only dream-owner`: all 24 checks have their expected word. They took 803 seconds in sum and 128 at most, on a machine under a load of about 20 on 16 processors. The limits are 900 and 360.
+
+## Acceptance (tasks 9.2 and 9.3)
+
+- The whole suite ran once in a separate copy, in four shards one after another: 3235 files, 44275 tests pass, 71 are skipped, 8 fail.
+- Three of the 8 came from this change and are corrected: two cases that pin the list of the protocol checks, and the ownership table, which did not name `src/core/dream/trigger/record.ts`. The files of both pass since; the whole suite did not run again.
+- Two are the `HEAD` cases of the board's web page and one the descriptor case of an idle connection; they fail on this machine without the change too. One depends on the name of the folder of the copy and passes in the checkout.
+- One is the share of the suite that a change of `tests/core/math.test.ts` selects: 395 of 3235 files, 12.21 percent against a limit of 12. The base is over it already with 389 of 3221, 12.08 percent. The limit is unchanged.
+- `boundaries:measure` against the saved base: 668 load points, 36 added, none removed, no finding beyond the accepted loads.
+- `boundaries:check`, `fmt:check`, `check:paths:strict`, `catalog:check`, the type check and the strict validation pass. No tool description changed, so the Python plugin tests did not run.
