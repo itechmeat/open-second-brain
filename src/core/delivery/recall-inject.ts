@@ -28,8 +28,8 @@ import {
 } from "../search/surfacing-key.ts";
 import { RECALL_CHANNEL } from "../search/recall-telemetry.ts";
 import { RETRIEVAL_DEGRADATION, type RetrievalDegradationCode } from "../search/retrieval-trail.ts";
-import type { RecallSource } from "../brain/portability/recall-sources.ts";
-import { LOCAL_ORIGIN } from "../brain/portability/origins.ts";
+import type { RecallSource } from "../brain/portability/index.ts";
+import { LOCAL_ORIGIN } from "../paths/index.ts";
 import { fenceUntrustedContent, neutralizeSingleLine } from "../brain/policy/untrusted-source.ts";
 import { budgetCutLine } from "./agent-context/budget-line.ts";
 import { RECALL_INJECT_ANY_MIN, RECALL_INJECT_NOTE_MIN } from "../decision-model/questions.ts";

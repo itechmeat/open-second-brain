@@ -12,10 +12,7 @@ import {
   type ExplorerParseFailure,
   type LiveServerHandle,
 } from "../../../core/brain/explorer.ts";
-import {
-  preferenceDenialNotice,
-  type PreferenceDenial,
-} from "../../../core/brain/portability/export.ts";
+import type { PreferenceDenial } from "../../../core/brain/portability/index.ts";
 import {
   EGRESS_OUTCOME,
   EGRESS_REDACTION_NOTICE,
@@ -27,9 +24,11 @@ import {
   info,
   ok,
   parse,
+  backlinkIndexOperation,
   openRulePolicy,
   doctorReadOperations,
 } from "../helpers.ts";
+import type { BacklinkIndexPort } from "../../../core/brain/link-graph/index.ts";
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
@@ -65,8 +64,9 @@ function parseFailureDetail(failures: ReadonlyArray<ExplorerParseFailure>): stri
  * the exit code the caller should return, so both modes answer a corrupt
  * vault the same way.
  */
-function collectOrRefuse(vault: string): ExplorerGraph | number {
+function collectOrRefuse(vault: string, policy: BacklinkIndexPort): ExplorerGraph | number {
   const graph = collectExplorerData(vault, {
+    policy,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
   });
@@ -88,7 +88,15 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
   if (exportPath !== undefined) {
     if (existsSync(exportPath) && !force)
       return fail(`${exportPath} exists; pass --force to overwrite`);
-    const collected = collectOrRefuse(vault);
+    const { storePagesIn } = await (
+      await import("../../../core/rules/index.ts")
+    )
+      .openRules()
+      .pages();
+    const collected = collectOrRefuse(vault, {
+      ...(await backlinkIndexOperation()),
+      storePagesIn,
+    });
     if (typeof collected === "number") return collected;
     // The shared lanes' denial judgment, applied to the explorer's own
     // node kinds: a preference or retired file the privacy deny markers
@@ -124,7 +132,14 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
     // in the file, so they are not in the number either - what stayed out
     // is named on stderr beside the notice.
     ok(`exported ${verdict.payload.nodes.length} nodes to ${exportPath}`);
-    if (noticeDenials.length > 0) process.stderr.write(preferenceDenialNotice(noticeDenials));
+    if (noticeDenials.length > 0) {
+      const { preferenceDenialNotice } = await (
+        await import("../../../core/brain/portability/index.ts")
+      )
+        .openPortability()
+        .groups("preferences");
+      process.stderr.write(preferenceDenialNotice(noticeDenials));
+    }
     if (verdict.redacted) process.stderr.write(EGRESS_REDACTION_NOTICE);
     return 0;
   }
@@ -132,7 +147,8 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
   // The live server re-reads the vault on every request, so the same
   // refusal is applied once at boot rather than per request: a browser
   // showing a silently smaller graph is the same lie as a written file.
-  const preflight = collectOrRefuse(vault);
+  const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
+  const preflight = collectOrRefuse(vault, policy);
   if (typeof preflight === "number") return preflight;
 
   const portRaw = (flags["port"] as string | undefined) ?? "7777";
@@ -140,7 +156,6 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
   if (!/^\d+$/.test(portRaw) || !Number.isFinite(port) || port < 1 || port > 65535)
     return fail(`invalid --port value: ${portRaw}`);
 
-  const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
   let server: LiveServerHandle;
   try {
     server = buildLiveServer(vault, port, {

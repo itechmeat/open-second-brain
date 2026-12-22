@@ -63,7 +63,12 @@ import type { BasenameReadPolicy } from "../notes/index.ts";
 import { runDoctor } from "./run.ts";
 import { MARKDOWN_NEUTRALIZE_MODE } from "../text/neutralize-markdown.ts";
 import { scanDanglingWorkruns, WORKRUN_PHASE } from "../../dream/dream-workrun.ts";
-import { extractWikilinkRichBodies, parseWikilinkRich } from "../link-graph/parse-wikilink.ts";
+import {
+  extractWikilinkRichBodies,
+  parseWikilinkRich,
+  isBrainArtifactId,
+  normaliseWikilinkTarget,
+} from "../wikilink.ts";
 import { appendLogEvent } from "../log.ts";
 import { everyArtifactRefView } from "../artifact-ref-view.ts";
 import { ownerScopeView } from "../owner-scope-view.ts";
@@ -82,7 +87,6 @@ import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { routeWrite } from "../../store/store-write.ts";
 import { isoSecond } from "../time.ts";
 import { BRAIN_LOG_EVENT_KIND, type DoctorIssue } from "../types.ts";
-import { isBrainArtifactId, normaliseWikilinkTarget } from "../wikilink.ts";
 import { fencedLineMask } from "../../sources/source-links.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { doctorIssueRefs } from "../temporal/render/finding-refs.ts";

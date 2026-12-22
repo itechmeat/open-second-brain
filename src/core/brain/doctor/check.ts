@@ -23,9 +23,14 @@ import type { RuleCallerPort } from "../../rules/index.ts";
 import type { PreferenceRecord } from "./records.ts";
 import type { OwnerProtection } from "../secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
+import type { BacklinkIndexPort, OrphanSessionPort } from "../link-graph/index.ts";
 
 /** What the pass reads from its caller: the policy and claims operations, and the record views. */
-export type DoctorPolicy = RuleCallerPort & BasenameReadPolicy & RetiredReadPolicy;
+export type DoctorPolicy = RuleCallerPort &
+  BasenameReadPolicy &
+  RetiredReadPolicy &
+  BacklinkIndexPort &
+  OrphanSessionPort;
 
 /**
  * Everything the checks read, resolved once per pass.

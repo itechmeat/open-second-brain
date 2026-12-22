@@ -17,6 +17,7 @@ import {
   IDENTITY_STRENGTH,
   collectRepairCandidatesWithRefusals,
 } from "../../../../src/core/brain/link-graph/repair-lane.ts";
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 
 let vault: string;
 
@@ -66,7 +67,7 @@ describe("collectRepairCandidatesWithRefusals explicit references", () => {
     writeNote("Notes/alpha.md", "Alpha", "This note discusses Beta in depth.");
     writeNote("Notes/beta.md", "Beta", "standalone");
 
-    const { candidates } = collectRepairCandidatesWithRefusals(vault);
+    const { candidates } = collectRepairCandidatesWithRefusals(vault, { policy: testRulePolicy });
     const explicit = candidates.find(
       (c) => c.strength === IDENTITY_STRENGTH.explicitReference && c.target.includes("beta"),
     );
@@ -80,7 +81,7 @@ describe("collectRepairCandidatesWithRefusals explicit references", () => {
     writeNote("Notes/essay.md", "Essay", "This whole essay is about AI and its many uses.");
     writeNote("Notes/ai.md", "AI", "standalone");
 
-    const { candidates } = collectRepairCandidatesWithRefusals(vault);
+    const { candidates } = collectRepairCandidatesWithRefusals(vault, { policy: testRulePolicy });
     expect(
       candidates.some(
         (c) => c.strength === IDENTITY_STRENGTH.explicitReference && c.target.includes("ai"),
@@ -92,7 +93,7 @@ describe("collectRepairCandidatesWithRefusals explicit references", () => {
     writeNote("Notes/alpha.md", "Alpha", "See [[Notes/beta.md]] and Beta again.");
     writeNote("Notes/beta.md", "Beta", "standalone");
 
-    const { candidates } = collectRepairCandidatesWithRefusals(vault);
+    const { candidates } = collectRepairCandidatesWithRefusals(vault, { policy: testRulePolicy });
     expect(candidates.some((c) => c.source.includes("alpha") && c.target.includes("beta"))).toBe(
       false,
     );
@@ -113,7 +114,7 @@ describe("collectRepairCandidatesWithRefusals session continuity", () => {
       payload: { host: "test" },
     });
 
-    const { candidates } = collectRepairCandidatesWithRefusals(vault);
+    const { candidates } = collectRepairCandidatesWithRefusals(vault, { policy: testRulePolicy });
     const continuity = candidates.find((c) => c.strength === IDENTITY_STRENGTH.sessionContinuity);
     expect(continuity).toBeDefined();
     expect(
@@ -130,7 +131,9 @@ describe("collectRepairCandidatesWithRefusals - corpus-wide unique-match binding
     writeNote("Notes/two.md", "Alpha", "More platform notes");
     writeNote("Notes/three.md", "Reader", "Reads Alpha every day.");
 
-    const { candidates, refusals } = collectRepairCandidatesWithRefusals(vault);
+    const { candidates, refusals } = collectRepairCandidatesWithRefusals(vault, {
+      policy: testRulePolicy,
+    });
     const bound = candidates.filter(
       (c) => c.strength === IDENTITY_STRENGTH.explicitReference && c.source.includes("three"),
     );
@@ -149,7 +152,9 @@ describe("collectRepairCandidatesWithRefusals - corpus-wide unique-match binding
     writeNote("Notes/one.md", "Alpha", "Alpha is also documented elsewhere.");
     writeNote("Notes/two.md", "Alpha", "standalone");
 
-    const { candidates, refusals } = collectRepairCandidatesWithRefusals(vault);
+    const { candidates, refusals } = collectRepairCandidatesWithRefusals(vault, {
+      policy: testRulePolicy,
+    });
     expect(candidates).toEqual([]);
     expect(refusals).toEqual([]);
   });
@@ -161,7 +166,7 @@ describe("collectRepairCandidatesWithRefusals - corpus-wide unique-match binding
     writeNote("Notes/two.md", "Alpha", "More platform notes");
     writeNote("Notes/three.md", "Reader", "Reads Alpha, see [[Notes/one.md]].");
 
-    const { refusals } = collectRepairCandidatesWithRefusals(vault);
+    const { refusals } = collectRepairCandidatesWithRefusals(vault, { policy: testRulePolicy });
     expect(refusals.filter((r) => r.source.includes("three"))).toEqual([]);
   });
 
@@ -169,7 +174,9 @@ describe("collectRepairCandidatesWithRefusals - corpus-wide unique-match binding
     writeNote("Notes/one.md", "Alpha", "standalone");
     writeNote("Notes/two.md", "Beta", "Mentions Alpha once.");
 
-    const { candidates, refusals } = collectRepairCandidatesWithRefusals(vault);
+    const { candidates, refusals } = collectRepairCandidatesWithRefusals(vault, {
+      policy: testRulePolicy,
+    });
     const bound = candidates.find(
       (c) => c.strength === IDENTITY_STRENGTH.explicitReference && c.source.includes("two"),
     );
@@ -183,7 +190,9 @@ describe("collectRepairCandidatesWithRefusals - corpus-wide unique-match binding
     writePref("pref-second-order.md", aliasedPref("second-order"));
     writeNote("Notes/report.md", "Quarterly", "We follow the downstream effect.");
 
-    const { candidates, refusals } = collectRepairCandidatesWithRefusals(vault);
+    const { candidates, refusals } = collectRepairCandidatesWithRefusals(vault, {
+      policy: testRulePolicy,
+    });
     const bound = candidates.find(
       (c) => c.strength === IDENTITY_STRENGTH.explicitReference && c.source.includes("report"),
     );
@@ -199,7 +208,9 @@ describe("collectRepairCandidatesWithRefusals - corpus-wide unique-match binding
     writePref("pref-right.md", aliasedPref("right"));
     writeNote("Notes/report.md", "Quarterly", "We follow the downstream effect.");
 
-    const { candidates, refusals } = collectRepairCandidatesWithRefusals(vault);
+    const { candidates, refusals } = collectRepairCandidatesWithRefusals(vault, {
+      policy: testRulePolicy,
+    });
     const bound = candidates.filter(
       (c) => c.strength === IDENTITY_STRENGTH.explicitReference && c.source.includes("report"),
     );
@@ -216,7 +227,9 @@ describe("collectRepairCandidatesWithRefusals - corpus-wide unique-match binding
     writeNote("Notes/glossary.md", "Downstream", "The downstream page collects the effects.");
     writeNote("Notes/report.md", "Quarterly", "We follow the downstream effect.");
 
-    const { candidates, refusals } = collectRepairCandidatesWithRefusals(vault);
+    const { candidates, refusals } = collectRepairCandidatesWithRefusals(vault, {
+      policy: testRulePolicy,
+    });
     const bound = candidates.filter(
       (c) => c.strength === IDENTITY_STRENGTH.explicitReference && c.source.includes("report"),
     );

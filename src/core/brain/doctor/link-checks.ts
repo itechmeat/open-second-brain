@@ -6,7 +6,7 @@
  * references buried in body prose and in the log.
  */
 
-import { buildBacklinkIndex } from "../link-graph/backlinks.ts";
+import type { BacklinkIndex, BacklinkIndexPort } from "../link-graph/index.ts";
 import { brainDirs } from "../paths.ts";
 import { isBrainArtifactId } from "../wikilink.ts";
 import type { DoctorCheck } from "./check.ts";
@@ -23,12 +23,12 @@ import { reportSweptFailure, sweptFailurePath, SWEEP_ORIGIN } from "../../integr
  */
 export const brokenBacklinkCheck: DoctorCheck = {
   failSoft: false,
-  run({ vault, knownBasenames, withholdsPrivate }, { issues, uncertain }) {
+  run({ vault, knownBasenames, withholdsPrivate, policy }, { issues, uncertain }) {
     // Only attempt the check when there's something to scan — an empty
     // Brain layer naturally has no backlinks, and `buildBacklinkIndex`
     // would already return an empty map, but we save the parse pass.
     if (knownBasenames.size === 0) return;
-    const index = buildIndex(vault, uncertain, withholdsPrivate === true);
+    const index = buildIndex(vault, uncertain, withholdsPrivate === true, policy);
     if (index === null) return;
     for (const [target, refs] of index) {
       // We only flag references whose target *should* live in this
@@ -73,9 +73,10 @@ function buildIndex(
   vault: string,
   uncertain: DoctorUncertainEntry[],
   withholdsPrivate: boolean,
-): ReturnType<typeof buildBacklinkIndex> | null {
+  policy: BacklinkIndexPort,
+): BacklinkIndex | null {
   try {
-    return buildBacklinkIndex(vault, undefined, { withholdsPrivate });
+    return policy.buildBacklinkIndex(vault, undefined, { policy, withholdsPrivate });
   } catch (err) {
     reportSweptFailure(
       sweptFailurePath(err, brainDirs(vault).brain),

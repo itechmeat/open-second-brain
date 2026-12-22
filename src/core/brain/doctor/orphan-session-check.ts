@@ -56,11 +56,6 @@
  */
 
 import { pushUncertain, type SweptPath } from "../../integrity/index.ts";
-import {
-  collectKnownSessionIds,
-  ORPHAN_SESSION_SITE,
-  scanOrphanedSessionRefs,
-} from "../link-graph/session-refs.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 
@@ -90,11 +85,11 @@ export const orphanSessionCheck: DoctorCheck = {
   failSoft: true,
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
     const swept: SweptPath = {
-      site: ORPHAN_SESSION_SITE,
+      site: ctx.policy.ORPHAN_SESSION_SITE,
       consequence: SIGNALS_CONSEQUENCE,
       uncertain: out.uncertain,
     };
-    const universe = collectKnownSessionIds(
+    const universe = ctx.policy.collectKnownSessionIds(
       ctx.vault,
       {
         entries: ctx.logs.flatMap((r) => r.entries),
@@ -111,7 +106,12 @@ export const orphanSessionCheck: DoctorCheck = {
       }
       return;
     }
-    for (const finding of scanOrphanedSessionRefs(ctx.vault, universe, swept)) {
+    for (const finding of ctx.policy.scanOrphanedSessionRefs(
+      ctx.vault,
+      universe,
+      swept,
+      ctx.policy,
+    )) {
       out.issues.push({
         severity: "warning",
         code: ORPHAN_SESSION_REF_CODE,

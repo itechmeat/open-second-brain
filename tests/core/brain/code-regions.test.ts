@@ -11,9 +11,11 @@
 import { describe, expect, test } from "bun:test";
 
 import { codeRegions, maskCodeRegions } from "../../../src/core/brain/wikilink.ts";
-import { normalizeWikilinks } from "../../../src/core/brain/link-graph/format-wikilink.ts";
+import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { extractWikilinks } from "../../../src/core/vault.ts";
 import { LINEAR_CEILING_MS } from "../../helpers/linear-time.ts";
+
+const { normalizeWikilinks } = await openLinkGraph().links();
 
 /**
  * The reference the scanner is held to: the former definition, with an

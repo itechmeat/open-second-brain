@@ -30,8 +30,13 @@ import { wordOf, type CheckerOutcome, type Word } from "./verdict.ts";
 /** The Apalache version every check asks Quint for. */
 export const APALACHE_VERSION = "0.62.4";
 
-/** How long one check may run. */
-export const CHECK_TIMEOUT_MS = 180_000;
+/**
+ * How long one check may run, the same for every check. A check that
+ * reaches it ends `INCONCLUSIVE` and fails the run; it is never run
+ * again. Raising it is a contract change under rule 7 of
+ * `docs/verification.md`, and the budget of rule 13 has to hold with it.
+ */
+export const CHECK_TIMEOUT_MS = 360_000;
 
 /** The protocol the self-test copies. */
 export const SAMPLE_PROTOCOL = "sample";

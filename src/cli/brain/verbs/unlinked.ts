@@ -1,4 +1,3 @@
-import { findUnlinkedMentions } from "../../../core/brain/link-graph/unlinked-mentions.ts";
 import { normaliseWikilinkTarget } from "../../../core/brain/wikilink.ts";
 import { brainVerbContext, fail, parse } from "../helpers.ts";
 
@@ -37,7 +36,20 @@ export async function cmdBrainUnlinked(argv: string[]): Promise<number> {
     limit = parsed;
   }
 
-  const mentions = findUnlinkedMentions(vault, target, limit !== undefined ? { limit } : {});
+  const { findUnlinkedMentions } = await (
+    await import("../../../core/brain/link-graph/index.ts")
+  )
+    .openLinkGraph()
+    .unlinked();
+  const { storePageInPreferenceFolders, storePagesIn } = await (
+    await import("../../../core/rules/index.ts")
+  )
+    .openRules()
+    .pages();
+  const mentions = findUnlinkedMentions(vault, target, {
+    policy: { storePageInPreferenceFolders, storePagesIn },
+    ...(limit !== undefined ? { limit } : {}),
+  });
 
   if (flags["json"]) {
     process.stdout.write(

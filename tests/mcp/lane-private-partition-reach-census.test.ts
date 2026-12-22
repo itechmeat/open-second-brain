@@ -240,9 +240,19 @@ const FIXTURE_OPENERS = {
   rules: "openRules",
   claims: "openClaims",
   "brain/notes": "openNotes",
+  "brain/portability": "openPortability",
+  "brain/link-graph": "openLinkGraph",
 } as const;
 /** The doors a rules handle fixture is run for: itself, and the same tree as each other light door. */
-const FIXTURE_DOORS = ["rules", "claims", "brain/notes"] as const;
+const FIXTURE_DOORS = [
+  "rules",
+  "claims",
+  "brain/notes",
+  "brain/portability",
+  "brain/link-graph",
+] as const;
+/** The doors whose groups the census follows once a reachable module loads them. */
+const BY_GROUP_DOORS = ["brain/notes", "brain/portability", "brain/link-graph"] as const;
 type FixtureDoor = (typeof FIXTURE_DOORS)[number];
 /** The text of a rules handle fixture written for `door`: its folder and its opener renamed. */
 const asDoor = (text: string, door: FixtureDoor): string =>
@@ -586,8 +596,8 @@ if (rules.writeSignal !== null) {
           door,
           form,
           ["handle"],
-          // A group of the notes handle that no module loads adds no row at all.
-          mirror ? ["handle"] : door === "brain/notes" ? undefined : [],
+          // A group of a handle followed by group that no module loads adds no row at all.
+          mirror ? ["handle"] : BY_GROUP_DOORS.some((name) => name === door) ? undefined : [],
         ]);
       }
     }
@@ -615,35 +625,37 @@ if (rules.writeSignal !== null) {
     expect(throughNamespace).toEqual(["handle"]);
   });
 
-  test("a group of the notes handle no reachable module loads adds no write row", () => {
-    const [notes] = [FIXTURE_DOORS[2]];
-    const keysOf = (body: string): ReadonlyArray<boolean> => {
-      const keys = scanCensus(tree(treeFor(rulesTree(handleBody(body)), notes))).map((s) => s.key);
-      return [SIGNAL_KEY, MIRROR_KEY].map((key) => keys.includes(asDoor(key, notes)));
-    };
-    const load = `const rules = await (await import(${DOOR})).openRules()`;
-    const read = "rules.writeSignal(vault);";
-    // Only the group the handler names is followed, by its own method or through `groups`.
-    expect(keysOf(`${load}.signals();\n${read}`)).toEqual([true, false]);
-    expect(keysOf(`${load}.groups("signals");\n${read}`)).toEqual([true, false]);
-    expect(keysOf(`${load}.groups("signals", "mirror");\n${read}`)).toEqual([true, true]);
-    // Names the census cannot read stand for every group.
-    expect(keysOf(`${load}.groups(...names);\n${read}`)).toEqual([true, true]);
-    // The import of a group is followed on its own: a loaded group may load another one.
-    const chained = scanCensus(
-      tree({
-        ...treeFor(rulesTree(handleBody(`${load}.signals();\n${read}`)), notes),
-        "src/core/brain/notes/signal-state.ts": [
-          "export async function storeSignal(vault: string): Promise<void> {",
-          '  const { mirrorSignal } = await (await import("./index.ts")).openNotes().mirror();',
-          "  mirrorSignal(vault);",
-          "}",
-          "",
-        ].join("\n"),
-      }),
-    ).map((s) => s.key);
-    expect(chained).toContain(asDoor(MIRROR_KEY, notes));
-  });
+  test.each([...BY_GROUP_DOORS])(
+    "a group of the %s handle no reachable module loads adds no write row",
+    (door) => {
+      const keysOf = (body: string): ReadonlyArray<boolean> => {
+        const keys = scanCensus(tree(treeFor(rulesTree(handleBody(body)), door))).map((s) => s.key);
+        return [SIGNAL_KEY, MIRROR_KEY].map((key) => keys.includes(asDoor(key, door)));
+      };
+      const load = `const rules = await (await import(${DOOR})).openRules()`;
+      const read = "rules.writeSignal(vault);";
+      // Only the group the handler names is followed, by its own method or through `groups`.
+      expect(keysOf(`${load}.signals();\n${read}`)).toEqual([true, false]);
+      expect(keysOf(`${load}.groups("signals");\n${read}`)).toEqual([true, false]);
+      expect(keysOf(`${load}.groups("signals", "mirror");\n${read}`)).toEqual([true, true]);
+      // Names the census cannot read stand for every group.
+      expect(keysOf(`${load}.groups(...names);\n${read}`)).toEqual([true, true]);
+      // The import of a group is followed on its own: a loaded group may load another one.
+      const chained = scanCensus(
+        tree({
+          ...treeFor(rulesTree(handleBody(`${load}.signals();\n${read}`)), door),
+          [`src/core/${door}/signal-state.ts`]: [
+            "export async function storeSignal(vault: string): Promise<void> {",
+            `  const { mirrorSignal } = await (await import("./index.ts")).${FIXTURE_OPENERS[door]}().mirror();`,
+            "  mirrorSignal(vault);",
+            "}",
+            "",
+          ].join("\n"),
+        }),
+      ).map((s) => s.key);
+      expect(chained).toContain(asDoor(MIRROR_KEY, door));
+    },
+  );
 
   test("an opener forwards its members and calls none, so it is no reader above their writes", () => {
     const files = {
@@ -1234,87 +1246,174 @@ await helper(vault, rules);`),
     ]);
   });
 
-  test("a rules or claims operation named by the notes ports is the function its door forwards", () => {
-    const files = rulesTree(
-      [
-        'import { saveByNotesPort, passByValue, saveByClaims } from "../core/brain/notes/save.ts";',
-        "export function handle(vault: string, policy: never): void {",
-        "  saveByNotesPort(vault, { policy });",
-        "  passByValue(vault, { policy });",
-        "  saveByClaims(vault, { policy });",
-        "}",
-        "",
-      ].join("\n"),
-    );
-    const scan = (ports: string): ReadonlyArray<CensusSite> =>
+  test.each([
+    ["notes", "note-walk.ts"],
+    ["portability", "sources.ts"],
+  ])(
+    "a rules or claims operation named by the %s ports is the function its door forwards",
+    (module, portFile) => {
+      const files = rulesTree(
+        [
+          `import { saveByPort, passByValue, saveByClaims } from "../core/brain/${module}/save.ts";`,
+          "export function handle(vault: string, policy: never): void {",
+          "  saveByPort(vault, { policy });",
+          "  passByValue(vault, { policy });",
+          "  saveByClaims(vault, { policy });",
+          "}",
+          "",
+        ].join("\n"),
+      );
+      const scan = (ports: string): ReadonlyArray<CensusSite> =>
+        scanCensus(
+          tree({
+            ...files,
+            [`src/core/brain/${module}/${portFile}`]: ports,
+            [`src/core/brain/${module}/save.ts`]: [
+              `import type { SavePolicy } from "./${portFile}";`,
+              'import type { RulesSignalsGroup } from "../../rules/index.ts";',
+              "export function saveByPort(vault: string, opts: { policy: any }): void {",
+              "  opts.policy",
+              "    .writeSignal(vault);",
+              "}",
+              "export function passByValue(vault: string, opts: { policy: any }): void {",
+              "  run(vault, { mirror: opts.policy.mirrorSignal });",
+              "}",
+              "export function saveByClaims(vault: string, opts: { policy: any }): void {",
+              "  opts.policy.assignIt(vault);",
+              "}",
+              'export const later = () => import("../../claims/attributes.ts");',
+              "",
+            ].join("\n"),
+            ...claimsDoor("attributes", "assignIt"),
+            "src/core/claims/attributes.ts": [
+              'import { writeLaneText } from "../../store/lane-pages.ts";',
+              "export function assignIt(vault: string): void {",
+              '  writeLaneText(vault, "attr.md", "x");',
+              "}",
+              "",
+            ].join("\n"),
+          }),
+        );
+      const CLAIMS_KEY = "src/core/claims/attributes.ts::assignIt::writeLaneText";
+      const named = scan(
+        [
+          'export type SavePolicy = Pick<RulesSignalsGroup, "writeSignal"> &',
+          "  Pick<",
+          "    RulesMirrorGroup,",
+          '    "mirrorSignal"',
+          "  > &",
+          '  Pick<ClaimsAttributesGroup, "assignIt">;',
+          "",
+        ].join("\n"),
+      );
+      expect(handlersIn(named, SIGNAL_KEY)).toEqual(["handle"]);
+      expect(handlersIn(named, MIRROR_KEY)).toEqual(["handle"]);
+      expect(handlersIn(named, CLAIMS_KEY)).toEqual(["handle"]);
+      // Without the ports the members name nothing, so no handler reaches the writes.
+      const unnamed = scan("export type SavePolicy = object;\n");
+      expect(handlersIn(unnamed, SIGNAL_KEY)).toEqual([]);
+      expect(handlersIn(unnamed, MIRROR_KEY)).toEqual([]);
+      expect(handlersIn(unnamed, CLAIMS_KEY)).toEqual([]);
+      // A member no door forwards, and a group read in another form, are refused.
+      for (const port of [
+        'Pick<RulesSignalsGroup, "absent">',
+        'Pick<ClaimsAttributesGroup, "absent">',
+      ]) {
+        expect(() => scan(`export type SavePolicy = ${port};\n`)).toThrow(
+          `the ${module} port member "absent" names nothing its door forwards`,
+        );
+      }
+      for (const port of [
+        '{ readonly writeSignal: RulesSignalsGroup["writeSignal"] }',
+        "Pick<RulesSignalsGroup, SignalMember>",
+        "Pick<ClaimsAttributesGroup, ClaimsMember>",
+        '{ readonly assignIt: ClaimsAttributesGroup["assignIt"] }',
+        'Pick<typeof import("../../claims/index.ts"), "assignIt">',
+      ]) {
+        expect(() => scan(`export type SavePolicy = ${port};\n`)).toThrow(
+          "in a form the census does not follow",
+        );
+      }
+    },
+  );
+
+  test("an operation named by the link graph ports is the function its door forwards", () => {
+    const LINKS_KEY = "src/core/brain/link-graph/links.ts::foldLinks::writeLaneText";
+    const scan = (port: string): CensusSite[] =>
       scanCensus(
         tree({
-          ...files,
-          "src/core/brain/notes/note-walk.ts": ports,
-          "src/core/brain/notes/save.ts": [
-            'import type { SavePolicy } from "./note-walk.ts";',
-            'import type { RulesSignalsGroup } from "../../rules/index.ts";',
-            "export function saveByNotesPort(vault: string, opts: { policy: any }): void {",
-            "  opts.policy",
-            "    .writeSignal(vault);",
+          ...rulesTree(
+            [
+              'import { save } from "../core/save.ts";',
+              handleBody(
+                [
+                  'const rules = await (await import("../core/rules/index.ts")).openRules().signals();',
+                  "rules.storeSignal();",
+                  'const links = await (await import("../core/brain/link-graph/index.ts")).openLinkGraph().links();',
+                  "links.countLinks();",
+                  "save(vault, {});",
+                ].join("\n"),
+              ),
+            ].join("\n"),
+          ),
+          "src/core/save.ts": [
+            "export function save(vault: string, policy: Record<string, Function>): void {",
+            "  policy.writeSignal(vault);",
+            "  policy.mirrorSignal(vault);",
+            "  policy.foldLinks(vault);",
             "}",
-            "export function passByValue(vault: string, opts: { policy: any }): void {",
-            "  run(vault, { mirror: opts.policy.mirrorSignal });",
-            "}",
-            "export function saveByClaims(vault: string, opts: { policy: any }): void {",
-            "  opts.policy.assignIt(vault);",
-            "}",
-            'export const later = () => import("../../claims/attributes.ts");',
             "",
           ].join("\n"),
-          ...claimsDoor("attributes", "assignIt"),
-          "src/core/claims/attributes.ts": [
+          "src/core/brain/link-graph/index.ts": 'export { openLinkGraph } from "./open.ts";\n',
+          "src/core/brain/link-graph/open.ts": [
+            "export function openLinkGraph() {",
+            "  return {",
+            "    async links() {",
+            '      const loaded = await import("./links.ts");',
+            "      return {",
+            "        countLinks: loaded.countLinks,",
+            "        foldLinks: loaded.foldLinks,",
+            "      };",
+            "    },",
+            "  };",
+            "}",
+            "",
+          ].join("\n"),
+          "src/core/brain/link-graph/links.ts": [
             'import { writeLaneText } from "../../store/lane-pages.ts";',
-            "export function assignIt(vault: string): void {",
-            '  writeLaneText(vault, "attr.md", "x");',
+            port,
+            "export function countLinks(): void {}",
+            "export function foldLinks(vault: string): void {",
+            '  writeLaneText(vault, "links.md", "x");',
             "}",
             "",
           ].join("\n"),
         }),
       );
-    const CLAIMS_KEY = "src/core/claims/attributes.ts::assignIt::writeLaneText";
     const named = scan(
       [
-        'export type SavePolicy = Pick<RulesSignalsGroup, "writeSignal"> &',
-        "  Pick<",
-        "    RulesMirrorGroup,",
-        '    "mirrorSignal"',
-        "  > &",
-        '  Pick<ClaimsAttributesGroup, "assignIt">;',
-        "",
+        'export interface LinksPort extends Pick<RulesSignalsGroup, "writeSignal"> {',
+        '  readonly mirrorSignal: RulesMirrorGroup["mirrorSignal"];',
+        "  readonly foldLinks: typeof foldLinks;",
+        "}",
       ].join("\n"),
     );
-    expect(handlersIn(named, SIGNAL_KEY)).toEqual(["handle"]);
-    expect(handlersIn(named, MIRROR_KEY)).toEqual(["handle"]);
-    expect(handlersIn(named, CLAIMS_KEY)).toEqual(["handle"]);
-    // Without the ports the members name nothing, so no handler reaches the writes.
-    const unnamed = scan("export type SavePolicy = object;\n");
-    expect(handlersIn(unnamed, SIGNAL_KEY)).toEqual([]);
-    expect(handlersIn(unnamed, MIRROR_KEY)).toEqual([]);
-    expect(handlersIn(unnamed, CLAIMS_KEY)).toEqual([]);
-    // A member no door forwards, and a group read in another form, are refused.
-    for (const port of [
-      'Pick<RulesSignalsGroup, "absent">',
-      'Pick<ClaimsAttributesGroup, "absent">',
-    ]) {
-      expect(() => scan(`export type SavePolicy = ${port};\n`)).toThrow(
-        'the notes port member "absent" names nothing its door forwards',
-      );
+    for (const key of [SIGNAL_KEY, MIRROR_KEY, LINKS_KEY]) {
+      expect([key, handlersIn(named, key)]).toEqual([key, ["handle"]]);
     }
+    const unnamed = scan("export type LinksPort = object;");
+    for (const key of [SIGNAL_KEY, MIRROR_KEY, LINKS_KEY]) {
+      expect([key, handlersIn(unnamed, key)]).toEqual([key, []]);
+    }
+    expect(() => scan('export type LinksPort = Pick<RulesSignalsGroup, "absent">;')).toThrow(
+      'the link graph port member "absent" names nothing its door forwards',
+    );
     for (const port of [
-      '{ readonly writeSignal: RulesSignalsGroup["writeSignal"] }',
       "Pick<RulesSignalsGroup, SignalMember>",
-      "Pick<ClaimsAttributesGroup, ClaimsMember>",
-      '{ readonly assignIt: ClaimsAttributesGroup["assignIt"] }',
-      'Pick<typeof import("../../claims/index.ts"), "assignIt">',
+      '{ readonly other: RulesSignalsGroup["writeSignal"] }',
     ]) {
-      expect(() => scan(`export type SavePolicy = ${port};\n`)).toThrow(
-        "in a form the census does not follow",
+      expect(() => scan(`export type LinksPort = ${port};`)).toThrow(
+        "the link graph ports name RulesSignalsGroup in a form the census does not follow",
       );
     }
   });

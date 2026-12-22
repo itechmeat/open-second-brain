@@ -23,7 +23,7 @@
 
 import { hasUriScheme } from "../path-safety.ts";
 import { WIKILINK_ALIAS_RE } from "../brain/wikilink.ts";
-import { extractTagValues, stripCode } from "../tags.ts";
+import { extractTagValues, stripCode } from "../text/index.ts";
 
 export type LinkType = "wikilink" | "markdown_link" | "tag";
 

@@ -14,7 +14,7 @@
  */
 
 import { fenceUntrustedContent, neutralizeSingleLine } from "../brain/policy/untrusted-source.ts";
-import { graphStats, type GraphStats } from "../brain/link-graph/graph-index.ts";
+import type { GraphStats } from "../brain/link-graph/index.ts";
 import { resolveSearchConfig } from "../search/search-config.ts";
 import { Store } from "../search/store.ts";
 import { SearchError } from "../search/types.ts";
@@ -109,6 +109,11 @@ export async function buildNavmap(
     throw exc;
   }
   try {
+    const { graphStats } = await (
+      await import("../brain/link-graph/index.ts")
+    )
+      .openLinkGraph()
+      .graphStats();
     const stats = graphStats(store, { top: opts.topHubs ?? NAVMAP_DEFAULT_TOP_HUBS });
     const navmap = deriveNavmap(stats);
     return navmap.hubs.length > 0 ? navmap : null;

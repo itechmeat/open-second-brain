@@ -20,6 +20,7 @@ import { writePreferencePageText } from "../../../../src/core/rules/preference-p
 import { withOperationPrivacy } from "../../../../src/core/store/operation-scope.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "./fixtures.ts";
+import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -84,7 +85,7 @@ describe("a private-partition preference once switched", () => {
 
   test("is denied by the preference export and the explorer", () => {
     switchedWithPreferences();
-    const rows = collectPreferenceRows(env!.vault);
+    const rows = collectPreferenceRows(env!.vault, testPortabilityPolicy);
     expect(rows.failures).toEqual([]);
     expect(rows.denied.map((d) => d.id)).toEqual(["pref-hidden"]);
     expect(collectExplorerDenials(env!.vault).map((d) => d.id)).toEqual(["pref-hidden"]);

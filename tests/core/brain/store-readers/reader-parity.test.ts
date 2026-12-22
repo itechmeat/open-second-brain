@@ -66,6 +66,7 @@ import { storePagesIn } from "../../../../src/core/rules/memory-pages.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { VAULT_PROVIDER_DEPS } from "../../../helpers/report-reads.ts";
+import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 
 let twins: MemoryTwins;
 beforeAll(() => {
@@ -254,6 +255,7 @@ const READERS: ReadonlyArray<Reader> = [
     name: "explorer graph",
     read: (env) =>
       collectExplorerData(env.vault, {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
       }).nodes.map((n) => n.id),
@@ -261,7 +263,7 @@ const READERS: ReadonlyArray<Reader> = [
   },
   {
     name: "export rows",
-    read: (env) => collectPreferenceRows(env.vault).rows,
+    read: (env) => collectPreferenceRows(env.vault, testPortabilityPolicy).rows,
     holdsData: (a) => Array.isArray(a) && a.length === FIXTURE_ACTIVE_PREFERENCES,
   },
   {

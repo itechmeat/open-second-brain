@@ -43,7 +43,7 @@ import {
   resolveChainTip,
   type ChainLookup,
 } from "../rules/lifecycle/tombstone-read.ts";
-import { chainVerdict } from "./correction-coupling.ts";
+import { chainVerdict } from "../paths/index.ts";
 import { vaultRelative } from "../path-safety.ts";
 import { normaliseWikilinkTarget } from "../brain/wikilink.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";

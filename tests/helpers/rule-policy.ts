@@ -4,13 +4,23 @@
  * rulePolicy method of one policy handle, which stays open for the test
  * process, with the members of its scope and binding groups the notes
  * operations read, joined with the operations of the claims door and the
- * rules operations a notes caller takes from the groups of the rules door.
+ * rules operations a notes or link graph caller takes from the groups of
+ * the rules door, with the link graph operations a doctor pass carries.
  */
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { openClaims } from "../../src/core/claims/index.ts";
 import type { PolicyGroupsOf } from "../../src/core/brain/policy/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
+import { openLinkGraph } from "../../src/core/brain/link-graph/index.ts";
+import { openNotes } from "../../src/core/brain/notes/index.ts";
+import type {
+  BacklinkIndexPort,
+  OrphanRepairPolicy,
+  OrphanSessionPort,
+  PreferencePagePolicy,
+  RepairLinkPolicy,
+} from "../../src/core/brain/link-graph/index.ts";
 import type { RuleCallerPort } from "../../src/core/rules/index.ts";
 import type {
   FactMarkerPolicy,
@@ -41,6 +51,7 @@ const claims = await openClaims().groups(
   "deadEnds",
   "derivedFacts",
   "entityIndex",
+  "entityScope",
   "guards",
   "ledger",
   "schemaPack",
@@ -55,6 +66,16 @@ const rules = await openRules().groups(
   "signals",
   "vaultMap",
 );
+
+const linkGraph = await openLinkGraph().groups("backlinks", "sessionRefs");
+const { readLogSnapshot } = await openNotes().recordReads();
+
+/** Every operation the link graph files read from their caller, and the ones a doctor pass carries. */
+type LinkGraphCallerOperations = BacklinkIndexPort &
+  OrphanSessionPort &
+  OrphanRepairPolicy &
+  PreferencePagePolicy &
+  RepairLinkPolicy;
 
 /** Every operation the notes files read from their caller. */
 type NotesCallerOperations = NoteBatchPolicy &
@@ -72,7 +93,8 @@ type NotesCallerOperations = NoteBatchPolicy &
 /** The policy and claims operations, as a caller passes them. */
 export const testRulePolicy: RuleCallerPort &
   PolicyGroupsOf<"scope" | "binding"> &
-  NotesCallerOperations = {
+  NotesCallerOperations &
+  LinkGraphCallerOperations = {
   ...(await policy.rulePolicy()),
   ...(await policy.groups("scope", "binding")),
   loadSchemaPack: claims.loadSchemaPack,
@@ -107,6 +129,15 @@ export const testRulePolicy: RuleCallerPort &
   storeRecordPages: rules.storeRecordPages,
   UNSTAGED_STATES: rules.UNSTAGED_STATES,
   storePagesIn: rules.storePagesIn,
+  storePageInPreferenceFolders: rules.storePageInPreferenceFolders,
+  storeMemoryRead: rules.storeMemoryRead,
+  ENTITY_STATUS_SCOPE: claims.ENTITY_STATUS_SCOPE,
+  vaultPageInStatusScope: claims.vaultPageInStatusScope,
+  buildBacklinkIndex: linkGraph.buildBacklinkIndex,
+  ORPHAN_SESSION_SITE: linkGraph.ORPHAN_SESSION_SITE,
+  collectKnownSessionIds: linkGraph.collectKnownSessionIds,
+  scanOrphanedSessionRefs: linkGraph.scanOrphanedSessionRefs,
+  readLogSnapshot,
   signalPageRaw: rules.signalPageRaw,
   memoryPageExists: rules.memoryPageExists,
   rewriteStorePreference: rules.rewriteStorePreference,

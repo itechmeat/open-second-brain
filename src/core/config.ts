@@ -27,7 +27,9 @@ import {
   expandTilde,
   isUsableLocalDeviceId as usableLocalDeviceIdFromInputs,
   LESSONS_PROMOTION_SCOPES_ENV_KEY,
+  resolveActiveProfileVault,
   resolveDefaultConfigPath,
+  resolvePointerVault,
   resolveSkillRewriteMode,
   resolveViewTargetFrom,
   SKILL_REWRITE_MODE_ENV_KEY,
@@ -45,8 +47,6 @@ export {
 export { ConfigReadError } from "./paths/index.ts";
 import { ConfigReadError } from "./paths/index.ts";
 export type { ConfigPathEnv };
-import { resolveActiveProfileVault } from "./brain/portability/profiles.ts";
-import { resolvePointerVault } from "./brain/portability/pointer.ts";
 import { parseBrainYaml } from "./brain/yaml-parse.ts";
 import { BrainConfigError } from "./brain/policy/errors.ts";
 import { BRAIN_CONFIG_FILE, BRAIN_ROOT_REL } from "./brain/path-constants.ts";

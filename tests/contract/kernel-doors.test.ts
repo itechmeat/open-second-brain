@@ -70,6 +70,10 @@ interface Inventory {
  * modules read: the page tier and lifecycle readers, the managed block read,
  * the agent instruction file tables, and the vocabulary and the refusals of a
  * note write to `core/paths`, and the hardcoded home path scan to `core/text`.
+ * The change `portability-module` lowers the read of a vault pointer against
+ * the profile registry, the local search origin and the default trial window
+ * to `core/paths`, and the prompt injection detector of the context guard to
+ * `core/text`.
  */
 const INVENTORY: Readonly<Record<string, Inventory>> = {
   "core/fs": {
@@ -189,6 +193,8 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "brainSettingKey",
       "escapeAttribute",
       "fenceUntrustedContent",
+      "CONTEXT_GUARD_PLACEHOLDER",
+      "maskPromptInjection",
       "findSimilarPairs",
       "jaccard",
       "neutralizeSingleLine",
@@ -216,6 +222,9 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "sortByProvenanceTrust",
     ],
     types: [
+      "ContextGuardSource",
+      "ContextSafetyReason",
+      "ContextSafetyReasonCode",
       "CitationMarker",
       "CitationParseResult",
       "FrontmatterMap",
@@ -402,6 +411,12 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "VAULT_POINTER_MAX_BYTES",
       "findVaultPointer",
       "readVaultPointer",
+      "resolvePointerVault",
+      "LOCAL_ORIGIN",
+      "UNCONFIRMED_WINDOW_DAYS_DEFAULT",
+      "resolveActiveProfileVault",
+      "profilesPath",
+      "readProfilesRegistry",
       "DEVICE_HOOK_AUDIT_DIR",
       "configuredViewTarget",
       "configuredViewTargetDirWith",
@@ -565,6 +580,8 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "LIFECYCLE_STATUS_KEY",
       "LIFECYCLE_STATUS_KEY_NORMALIZED",
       "MAX_CHAIN_DEPTH",
+      "MINED_KEY_MAX_LENGTH",
+      "VAULT_ADAPTER_REQUIRED_CODE",
       "SUPERSEDED_BY_KEY",
       "TOMBSTONED_AT_KEY",
       "TOMBSTONE_REASON_KEY",
@@ -681,6 +698,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "LifecycleState",
       "ResolveChainTipResult",
       "PreferenceOwnerField",
+      "ProfilesRegistry",
       "ChainResolution",
       "CouplingInput",
       "CouplingVerdict",

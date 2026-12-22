@@ -19,6 +19,7 @@ import { join } from "node:path";
 
 import { createBrain } from "../../../src/core/brain/sdk.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
+import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 
 let vault: string;
 
@@ -67,7 +68,12 @@ describe("createBrain llms-txt export", () => {
     seed("reserved", "Reserved principle");
     stampMarker("reserved", "access: private");
 
-    const brain = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE, testRulePolicy);
+    const brain = createBrain(
+      vault,
+      defaultConfigPath(),
+      () => SNAPSHOT_GATE,
+      testPortabilityPolicy,
+    );
     const detail = brain.exportPreferencesLlmsTxtDetailed();
     expect(detail.text).toContain("pref-open");
     expect(detail.text).toContain("Open principle");
@@ -82,7 +88,12 @@ describe("createBrain llms-txt export", () => {
     seed("reserved", "Reserved principle");
     stampMarker("reserved", "access: private");
 
-    const brain = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE, testRulePolicy);
+    const brain = createBrain(
+      vault,
+      defaultConfigPath(),
+      () => SNAPSHOT_GATE,
+      testPortabilityPolicy,
+    );
     expect(brain.exportPreferencesLlmsTxt()).toBe(brain.exportPreferencesLlmsTxtDetailed().text);
     expect(brain.exportPreferencesLlmsTxt()).not.toContain("pref-reserved");
   });
@@ -93,7 +104,7 @@ describe("createBrain llms-txt export", () => {
       vault,
       defaultConfigPath(),
       () => SNAPSHOT_GATE,
-      testRulePolicy,
+      testPortabilityPolicy,
     ).exportPreferencesLlmsTxtDetailed();
     expect(detail.omitted).toEqual([]);
     expect(detail.text).toContain("pref-plain");

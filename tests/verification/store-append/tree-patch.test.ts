@@ -23,8 +23,8 @@ import {
 } from "./tree-patch.ts";
 
 const mkTemp = tempDirs();
-/** The legacy entry that reaches the drift constant, wherever it is defined. */
-const ENTRY = "src/core/store/hlc.ts";
+/** The door entry that reaches the drift constant, wherever it is defined. */
+const ENTRY = "src/core/store-engine/index.ts";
 const FORMAT = "src/core/store/FORMAT.md";
 const DECLARATION = /^export const HLC_MAX_DRIFT_MS = .*;$/;
 
@@ -124,7 +124,7 @@ describe("the closure", () => {
 
   test("refuses an entry that leaves the tree", () => {
     expect(() => sourceClosure(REPO_ROOT, ["../outside.ts"])).toThrow(PatchError);
-    expect(() => sourceClosure(REPO_ROOT, ["src\\core\\store\\hlc.ts"])).toThrow(PatchError);
+    expect(() => sourceClosure(REPO_ROOT, ["src\\core\\store\\fold.ts"])).toThrow(PatchError);
   });
 });
 
@@ -139,14 +139,14 @@ describe("a patch is refused before anything runs, and the copy is gone", () => 
     ["a path with a drive", () => headerOnly("C:/x.ts"), /not a relative repository path/],
     [
       "a path with backslashes",
-      () => headerOnly("src\\core\\store\\hlc.ts"),
+      () => headerOnly("src\\core\\store\\fold.ts"),
       /not a relative repository path/,
     ],
     [
       "headers that name two files",
       () =>
         [
-          "--- a/src/core/store/hlc.ts",
+          "--- a/src/core/store/fold.ts",
           "+++ b/src/core/store/torn-line.ts",
           "@@ -1 +1 @@",
           "-a",
@@ -159,8 +159,8 @@ describe("a patch is refused before anything runs, and the copy is gone", () => 
       "a hunk whose counts do not match its lines",
       () =>
         [
-          "--- a/src/core/store/hlc.ts",
-          "+++ b/src/core/store/hlc.ts",
+          "--- a/src/core/store/fold.ts",
+          "+++ b/src/core/store/fold.ts",
           "@@ -1,2 +1,2 @@",
           "-a",
           "+b",

@@ -5,7 +5,7 @@
  * a monorepo package, a sibling worktree - to its owning vault, so every
  * command launched from that directory resolves the right Brain without
  * copying vault files or pasting prompt snippets. `resolveVault` consults
- * {@link resolvePointerVault} after the `VAULT_DIR` env override and
+ * `resolvePointerVault` of the paths door after the `VAULT_DIR` env override and
  * before the profile/config chain: a pointer only exists when the
  * operator created one, so resolution stays artifact-gated.
  *
@@ -14,11 +14,8 @@
  * writes, tolerant reads) lets `o2b brain project list|status` inspect
  * and repair every link without scanning the filesystem.
  *
- * Standalone module (no import of config.ts) so config.ts can depend on
- * it without a cycle - same constraint as `profiles.ts`.
- *
  * A pointer is read only as a regular file of at most
- * {@link VAULT_POINTER_MAX_BYTES} that is itself no link, opened without
+ * `VAULT_POINTER_MAX_BYTES` that is itself no link, opened without
  * waiting (`readOwnRegularFile`): a FIFO, a socket, a device, a folder or
  * a link at its name is no pointer there, and the walk goes on to the
  * parent, so a working folder can never hold a read (the end-of-turn
@@ -32,11 +29,11 @@ import { dirname, join, resolve, sep } from "node:path";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { isDir as isDirectory } from "../../fs-utils.ts";
 
-// The pointer read side (the file name, the probe, the walk) is a fact
-// of the kernel paths module (`core/paths/vault-pointer.ts`); readers
-// take it from the paths door. The writer below and the registry stay
-// here.
-import { findVaultPointer, readVaultPointer, VAULT_POINTER_FILE } from "../../paths/index.ts";
+// The pointer read side (the file name, the probe, the walk, the
+// resolution of the vault it names) lives in the kernel paths module
+// (`core/paths/vault-pointer.ts`); readers take it from the paths door.
+// The writer below and the registry stay here.
+import { readVaultPointer, VAULT_POINTER_FILE } from "../../paths/index.ts";
 
 function assertNotInsideVault(projectDir: string, vault: string): void {
   const project = resolve(projectDir);
@@ -83,19 +80,6 @@ export function removeVaultPointer(projectDir: string): boolean {
   if (!existsSync(path)) return false;
   rmSync(path);
   return true;
-}
-
-/**
- * Fail-soft pointer resolution for `resolveVault`: the nearest pointer's
- * vault when it parses cleanly AND the vault directory exists; null
- * otherwise. A malformed pointer or a dangling target never throws here -
- * `project status` is the surface that reports those.
- */
-export function resolvePointerVault(startDir: string): string | null {
-  const probe = findVaultPointer(startDir);
-  if (probe === null || probe.pointer === null) return null;
-  if (!isDirectory(probe.pointer.vault)) return null;
-  return probe.pointer.vault;
 }
 
 // ── Linked-projects registry ────────────────────────────────────────────────

@@ -9,7 +9,6 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
-import { findUnlinkedMentions } from "../../core/brain/link-graph/unlinked-mentions.ts";
 import { normaliseWikilinkTarget } from "../../core/brain/wikilink.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -94,7 +93,18 @@ export async function toolBrainUnlinkedMentions(
   // reintroducing silent truncation.) `total` is exact once the walk
   // exhausts; before that it reports the bound the page reached.
   const pageSize = limit ?? UNLINKED_MENTIONS_DEFAULT_LIMIT;
+  const { findUnlinkedMentions } = await (
+    await import("../../core/brain/link-graph/index.ts")
+  )
+    .openLinkGraph()
+    .unlinked();
+  const { storePageInPreferenceFolders, storePagesIn } = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .pages();
   const mentions = findUnlinkedMentions(ctx.vault, targetId, {
+    policy: { storePageInPreferenceFolders, storePagesIn },
     limit: offset + pageSize + 1,
     ownerScope: gatedOwnerScopeView(
       ctx.vault,
