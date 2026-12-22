@@ -22,7 +22,7 @@ import {
   launcherCommand,
 } from "../../../../src/core/install/payload.ts";
 import { readManifest } from "../../../../src/core/install/manifest.ts";
-import { deepJsonEquals } from "../../../../src/core/install/payload-equals.ts";
+import { deepJsonEquals } from "../../../../src/core/install/payload-host.ts";
 import type { InstallEnv, McpServerEntry } from "../../../../src/core/install/types.ts";
 
 let vault: string;

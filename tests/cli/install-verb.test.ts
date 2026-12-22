@@ -422,6 +422,8 @@ describe("a host route loads at most the files it loaded before the doors", () =
     { args: ["install", "--target", "cursor"], exitCode: 0, limit: 500 },
     { args: ["install", "--target", "cursor", "--apply", "--yes"], exitCode: 0, limit: 532 },
     { args: ["uninstall", "--target", "cursor"], exitCode: 2, limit: 501 },
+    { args: ["setup", "--target", "grok", "--timezone", "UTC"], exitCode: 0, limit: 508 },
+    { args: ["update"], exitCode: 0, limit: 725 },
     { args: ["onboarding"], exitCode: 0, limit: 575 },
     { args: ["status"], exitCode: 0, limit: 576 },
     { args: ["aider", "--help"], exitCode: 0, limit: 293 },
@@ -429,6 +431,15 @@ describe("a host route loads at most the files it loaded before the doors", () =
     { args: ["brain", "pulse", "--json"], exitCode: 0, limit: 471 },
     { args: ["brain", "note-history", "absent.md"], exitCode: 0, limit: 310 },
   ];
+  /** The pulse page server and what only a running page needs. */
+  const PAGE_SERVER_FILES = [
+    "web-app.ts",
+    "web-page.ts",
+    "web-port.ts",
+    "web-seen-body.ts",
+    "web-server.ts",
+    "web-write-gate.ts",
+  ].map((name) => `src/core/pages/pulse/${name}`);
   let fixture: Fixture;
   beforeAll(() => {
     fixture = makeFixture("o2b-host-loads-");
@@ -444,6 +455,10 @@ describe("a host route loads at most the files it loaded before the doors", () =
         // The limit bounds a route that ran, not one that loaded nothing.
         expect(trace.files).toContain("src/cli/main.ts");
         expect(trace.files.length).toBeLessThanOrEqual(limit);
+        // The port of the page is a number to write into a unit, not a server to load.
+        if (["install", "uninstall", "setup", "update"].includes(args[0]!)) {
+          expect(trace.files.filter((file) => PAGE_SERVER_FILES.includes(file))).toEqual([]);
+        }
       } finally {
         copy.cleanup();
       }

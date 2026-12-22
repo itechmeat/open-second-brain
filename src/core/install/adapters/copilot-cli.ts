@@ -40,8 +40,7 @@ import {
   probeRefutes,
 } from "../host-probe.ts";
 import { mergeMcpServers, removeMcpServers, O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
-import { payloadForHost } from "../payload-host.ts";
-import { expectedPayloadFromEnv, payloadKeyEquals } from "../payload-equals.ts";
+import { expectedPayloadFromEnv, payloadForHost, payloadKeyEquals } from "../payload-host.ts";
 import { assertManifestWritable, recordEntry, readManifest, removeEntry } from "../manifest.ts";
 import { defaultRegistry } from "../registry.ts";
 import {

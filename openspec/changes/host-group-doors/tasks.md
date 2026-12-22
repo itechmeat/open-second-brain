@@ -87,10 +87,10 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 
 ## 2. Names
 
-- [ ] 2.1 Fold `install/identity.ts` and `install/payload-equals.ts` into `install/payload-host.ts`. Remove `install/semver.ts`; its two tests take the `core/text` door.
-- [ ] 2.2 `launch.ts` takes its type from the rules door.
+- [x] 2.1 Fold `install/identity.ts` and `install/payload-equals.ts` into `install/payload-host.ts`. Remove `install/semver.ts`; its two tests take the `core/text` door.
+- [x] 2.2 `launch.ts` takes its type from the rules door.
 - [x] 2.3 Move the layout of host backups. The hook keeps its own copy, as today, and the test that compares both keeps every assertion.
-- [ ] 2.4 Move `PULSE_WEB_PORT`. The install, uninstall, setup and update routes load none of the six page files.
+- [x] 2.4 Move `PULSE_WEB_PORT`. The install, uninstall, setup and update routes load none of the six page files.
 - [ ] 2.5 Move the install vocabulary and the line of the primary agent into `paths/policy-vocabulary.ts`, and add `BRAIN_CONFIG_SCHEMA_VERSION`, from which the default configuration of policy is built.
 - [ ] 2.6 Move the checks of a secret reference and the two errors into `paths/secret-reference.ts`. A test proves that both doors export the same class.
 - [ ] 2.7 The importers in install and `runtime/vault-path-field.ts` take the names from the `core/paths` door. Widen the pinned names of the door and its contract page.

@@ -17,6 +17,9 @@ import {
   resolvePulseWebToken,
 } from "../../config.ts";
 
+/** The page's default port: outside the ranges systems hand out for outgoing connections. */
+export const PULSE_WEB_PORT = 7857;
+
 /** The pulse web page's settings of this machine. */
 export interface PulseWebSettings {
   /** `pulse_web`: whether this machine serves the page. */

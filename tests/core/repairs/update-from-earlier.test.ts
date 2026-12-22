@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { compareVersions } from "../../../src/core/install/semver.ts";
+import { compareVersions } from "../../../src/core/text/index.ts";
 import { readJournal } from "../../../src/core/repairs/local-state.ts";
 import { DEVICE_RELEASE_KIND, repairOf } from "../../../src/core/repairs/records.ts";
 import { REPAIR_RULES } from "../../../src/core/repairs/registry.ts";
