@@ -17,6 +17,7 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { endRunning, runBounded } from "./verification/bounded-process.ts";
 import { InputError } from "./verification/checks.ts";
 import {
   APALACHE_VERSION,
@@ -44,27 +45,9 @@ export function quintVersion(): string {
   }
 }
 
-/** The real checker: `quint verify` under the running Bun, without a shell. */
-export const quintChecker: Checker = async (call) => {
-  let proc;
-  try {
-    proc = Bun.spawn([process.execPath, QUINT_CLI, ...verifyArguments(call)], {
-      cwd: call.cwd,
-      env: call.env,
-      stdout: "pipe",
-      stderr: "pipe",
-      timeout: call.timeoutMs,
-    });
-  } catch (error) {
-    return { exitCode: null, stdout: "", stderr: (error as Error).message };
-  }
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { exitCode: proc.signalCode === null ? code : null, stdout, stderr };
-};
+/** The real checker: `quint verify` under the running Bun, without a shell, ended with its checker server. */
+export const quintChecker: Checker = (call) =>
+  runBounded(process.execPath, [QUINT_CLI, ...verifyArguments(call)], call);
 
 /** What the command line asked for. */
 interface Arguments {
@@ -183,6 +166,17 @@ export async function verifyModels(
 }
 
 if (import.meta.main) {
+  // A check runs in a process group of its own, which no signal to this process reaches.
+  for (const [signal, code] of [
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+    ["SIGHUP", 129],
+  ] as const) {
+    process.on(signal, () => {
+      endRunning();
+      process.exit(code);
+    });
+  }
   const { exitCode, report, output } = await verifyModels(process.argv.slice(2));
   process.stdout.write(output);
   if (report.error !== null) process.stderr.write(`verify-models: ${report.error}\n`);
