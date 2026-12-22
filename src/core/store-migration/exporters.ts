@@ -33,20 +33,18 @@
 
 import {
   appendFileSync,
-  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
   readFileSync,
   realpathSync,
   rmSync,
-  statSync,
-  writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { renameWithRetry } from "../fs-atomic.ts";
+import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { canonicalJson } from "../integrity/index.ts";
+import { realpathInsideVault } from "../path-safety.ts";
 import { containedRecordPath } from "../record-path.ts";
 
 import { LOG_CHAIN_FIELDS, logChainHash } from "../brain/log.ts";
@@ -160,31 +158,21 @@ function brainPath(vault: string, rel: unknown): string | null {
 export type BeforeReplace = (path: string, next: string | null) => void;
 
 /**
- * Write the page whole: a stop leaves it as it was or as `text`. It is
- * staged beside its place under a short name of an atomic write in flight,
- * so a page whose name fills the file system's limit is written too, and
- * takes the mode of the file it replaces. A link stays a link.
+ * Write the page whole: a stop leaves it as it was or as `text`, with the
+ * mode of the file it replaces. A link to a file of the vault stays a link;
+ * any other link (its file gone, or outside the vault) gives way to the page.
  */
-function write(path: string, text: string, before?: BeforeReplace): void {
+function write(vault: string, path: string, text: string, before?: BeforeReplace): void {
   before?.(path, text);
-  mkdirSync(dirname(path), { recursive: true });
-  const there = statSync(path, { throwIfNoEntry: false });
   const linked = lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
-  if (linked && there === undefined) {
-    // A link whose file is gone: written through it, no page is there to cut short.
-    writeFileSync(path, text);
-    return;
-  }
-  const target = linked ? realpathSync(path) : path;
-  const staged = join(dirname(target), `.page.${process.pid}.${Date.now()}.0.tmp`);
-  try {
-    writeFileSync(staged, text);
-    if (there !== undefined) chmodSync(staged, there.mode & 0o777);
-    renameWithRetry(staged, target);
-  } catch (error) {
-    rmSync(staged, { force: true });
-    throw error;
-  }
+  const followed = linked && existsSync(path) && realpathInsideVault(path, vault);
+  const target = followed ? realpathSync(path) : path;
+  const there = lstatSync(target, { throwIfNoEntry: false });
+  atomicWriteFileSync(
+    target,
+    text,
+    there?.isFile() === true ? { mode: there.mode & 0o777, exactMode: true } : {},
+  );
 }
 
 function remove(path: string, before: BeforeReplace | undefined): void {
@@ -288,7 +276,7 @@ function exportSignals(
     }
     const capture = brainPath(vault, entry.signal.body["path"]);
     if (capture !== null && capture !== target.path) remove(capture, before);
-    write(target.path, formatFrontmatter(asFrontmatter(entry.frontmatter), raw), before);
+    write(vault, target.path, formatFrontmatter(asFrontmatter(entry.frontmatter), raw), before);
   }
 }
 
@@ -432,7 +420,7 @@ function exportPreferences(
     const frontmatter = { ...fields, ...state.counters } as FrontmatterMap;
     const keepBody = [target, other].find((p) => existsSync(p));
     const body = preferenceBody(frontmatter, text, isRetired, keepBody);
-    write(target, formatFrontmatter(frontmatter, body), before);
+    write(vault, target, formatFrontmatter(frontmatter, body), before);
     if (existsSync(other)) remove(other, before);
   }
 }
@@ -445,6 +433,7 @@ function exportPinned(
 ): void {
   const fold = foldPinned(records);
   write(
+    vault,
     join(vault, BRAIN_ROOT_REL, BRAIN_PINNED_FILE),
     fold.content === null ? "" : `${fold.content}\n`,
     before,
@@ -500,6 +489,7 @@ function laneEntryText(
 
 /** Every touched lane entry, written back from the lane fold at its path. */
 function exportLaneEntries(
+  vault: string,
   targets: ReadonlyMap<string, string>,
   fold: LaneFold,
   before: BeforeReplace | undefined,
@@ -511,7 +501,7 @@ function exportLaneEntries(
       remove(path, before);
       continue;
     }
-    write(path, laneEntryText(path, state.value), before);
+    write(vault, path, laneEntryText(path, state.value), before);
   }
 }
 
@@ -629,7 +619,7 @@ export function exportRecords(
       beforeReplace,
     );
   }
-  if (laneTargets.size > 0) exportLaneEntries(laneTargets, lanes, beforeReplace);
+  if (laneTargets.size > 0) exportLaneEntries(vault, laneTargets, lanes, beforeReplace);
   return refused;
 }
 

@@ -13,6 +13,7 @@
 
 import { isUtf8 } from "node:buffer";
 import {
+  chmodSync,
   closeSync,
   existsSync,
   fsyncSync,
@@ -29,6 +30,11 @@ import { basename, dirname, join, resolve } from "node:path";
 export interface AtomicWriteOptions {
   /** File mode for the new inode; omitted callers keep the existing 0644 default. */
   readonly mode?: number;
+  /**
+   * Give the new inode exactly `mode`, past the umask, before it takes the
+   * target's place. It is created no wider than `mode` either way.
+   */
+  readonly exactMode?: boolean;
   /**
    * Skip the write when the target already holds byte-identical content. Off
    * by default (a write always happens). When on, an unchanged target is left
@@ -203,6 +209,7 @@ export function atomicWriteFileSync(
       // Re-read right before the rename: the temp write and fsync are the
       // slow part, and an edit that landed during them must not be lost.
       if (expected !== undefined) assertExpectedBefore(target, expected);
+      if (opts.exactMode === true && opts.mode !== undefined) chmodSync(tmpPath, opts.mode);
       // POSIX `rename(2)` is atomic and clobbers an existing target — that's
       // exactly the "overwrite" semantic we want. No exclusivity guarantee.
       // Windows `MoveFileEx(REPLACE_EXISTING)` is too, once no reader holds
@@ -592,6 +599,9 @@ export interface AtomicCreateExclusiveOptions {
  * is best-effort after a successful commit, and skipped when `flushDir`
  * answers `false` (a caller whose deadline passed during the commit).
  */
+/** The longest file name common file systems take, in bytes. */
+const NAME_MAX_BYTES = 255;
+
 function withTempFile(
   target: string,
   contents: string,
@@ -606,9 +616,10 @@ function withTempFile(
   // hit within the same millisecond (concurrent writers bypassing the
   // lockfile path). The random suffix makes openSync(..., "wx") safely
   // unique even in that race.
-  const tmpName = `.${basename(target)}.${process.pid}.${Date.now()}.${Math.random()
-    .toString(16)
-    .slice(2)}.tmp`;
+  const suffix = `.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
+  const named = `.${basename(target)}${suffix}`;
+  // A target whose name leaves no room for the suffix is staged under a fixed one.
+  const tmpName = Buffer.byteLength(named) <= NAME_MAX_BYTES ? named : `.long-name${suffix}`;
   const tmpPath = join(dir, tmpName);
 
   let fd: number | null = null;

@@ -92,6 +92,7 @@ var init_connection_context = __esm(() => {
 // src/core/fs-atomic.ts
 import { isUtf8 } from "node:buffer";
 import {
+  chmodSync,
   closeSync,
   existsSync,
   fsyncSync,
@@ -146,6 +147,8 @@ function atomicWriteFileSync(target, contents, opts = {}) {
   withTempFile(target, contents, (tmpPath) => {
     if (expected !== undefined)
       assertExpectedBefore(target, expected);
+    if (opts.exactMode === true && opts.mode !== undefined)
+      chmodSync(tmpPath, opts.mode);
     renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
   }, opts.mode);
   return true;
@@ -200,7 +203,9 @@ function atomicWriteText(targetPath, candidate, opts = {}) {
 function withTempFile(target, contents, commit, mode = 420, flushDir) {
   const dir = dirname(target);
   mkdirSync(dir, { recursive: true });
-  const tmpName = `.${basename(target)}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
+  const suffix = `.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
+  const named = `.${basename(target)}${suffix}`;
+  const tmpName = Buffer.byteLength(named) <= NAME_MAX_BYTES ? named : `.long-name${suffix}`;
   const tmpPath = join(dir, tmpName);
   let fd = null;
   let committed = false;
@@ -240,7 +245,7 @@ function withTempFile(target, contents, commit, mode = 420, flushDir) {
     throw err;
   }
 }
-var WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError;
+var WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, NAME_MAX_BYTES = 255;
 var init_fs_atomic = __esm(() => {
   WINDOWS_TRANSIENT_RENAME_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
   FileDriftError = class FileDriftError extends Error {
@@ -4065,7 +4070,7 @@ var init_constants = __esm(() => {
 });
 
 // src/core/config.ts
-import { chmodSync, existsSync as existsSync3, mkdirSync as mkdirSync5, readFileSync as readFileSync4, statSync as statSync6 } from "node:fs";
+import { chmodSync as chmodSync2, existsSync as existsSync3, mkdirSync as mkdirSync5, readFileSync as readFileSync4, statSync as statSync6 } from "node:fs";
 import { createHmac, randomBytes as randomBytes2 } from "node:crypto";
 import { homedir as homedir2 } from "node:os";
 import { dirname as dirname5, isAbsolute, join as join7, resolve as resolve4 } from "node:path";
@@ -4160,7 +4165,7 @@ function ensureConfigDirectory(path) {
   const existed = existsSync3(dir);
   mkdirSync5(dir, { recursive: true, mode: 448 });
   if (!existed)
-    chmodSync(dir, 448);
+    chmodSync2(dir, 448);
 }
 function resolveVault(configPath, opts = {}) {
   const env = process.env["VAULT_DIR"];
@@ -10715,7 +10720,7 @@ var init_layout2 = __esm(() => {
 // src/core/state/state-moves.ts
 import { randomBytes as randomBytes5 } from "node:crypto";
 import {
-  chmodSync as chmodSync2,
+  chmodSync as chmodSync3,
   closeSync as closeSync15,
   constants as constants6,
   copyFileSync,
@@ -10788,7 +10793,7 @@ function copyNoClobber(file, target) {
   try {
     copyFileSync(file, temp, constants6.COPYFILE_EXCL);
     if (process.platform !== "win32")
-      chmodSync2(temp, 384);
+      chmodSync3(temp, 384);
     utimesSync(temp, atime, mtime);
     try {
       linkSync3(temp, target);
@@ -15622,7 +15627,7 @@ var init_value_cipher = () => {};
 // src/core/brain/secrets/envelope.ts
 import { randomBytes as randomBytes7, scryptSync, timingSafeEqual } from "node:crypto";
 import {
-  chmodSync as chmodSync3,
+  chmodSync as chmodSync4,
   closeSync as closeSync18,
   fsyncSync as fsyncSync8,
   openSync as openSync14,
@@ -15823,7 +15828,7 @@ function wrapKeyfile(keyPath, passphrase, dek, protectToOwner, seams = {}) {
   protectToOwner(keyPath, "file", process.platform, true);
   if (process.platform !== "win32") {
     try {
-      chmodSync3(keyPath, 384);
+      chmodSync4(keyPath, 384);
     } catch (err) {
       protectToOwner.warn(`warning: could not re-apply owner-only mode to the wrapped keyfile: ` + `${keyPath}: ${err instanceof Error ? err.message : String(err)}
 `);
@@ -15934,7 +15939,7 @@ var init_envelope3 = __esm(() => {
 // src/core/brain/secrets/crypto.ts
 import { randomBytes as randomBytes8 } from "node:crypto";
 import {
-  chmodSync as chmodSync4,
+  chmodSync as chmodSync5,
   closeSync as closeSync19,
   existsSync as existsSync12,
   mkdirSync as mkdirSync24,
@@ -15965,8 +15970,8 @@ function loadOrCreateKey(keyPath, protectToOwner) {
     protectToOwner(keyPath, "file");
     if (process.platform !== "win32") {
       try {
-        chmodSync4(keyDir, 448);
-        chmodSync4(keyPath, 384);
+        chmodSync5(keyDir, 448);
+        chmodSync5(keyPath, 384);
       } catch (err) {
         protectToOwner.warn(`warning: could not re-apply owner-only modes to the secrets keyfile: ` + `${keyPath}: ${err instanceof Error ? err.message : String(err)}
 `);
@@ -16012,7 +16017,7 @@ var init_crypto = __esm(() => {
 });
 
 // src/core/brain/secrets/owner-copy.ts
-import { chmodSync as chmodSync5, copyFileSync as copyFileSync2, mkdirSync as mkdirSync25 } from "node:fs";
+import { chmodSync as chmodSync6, copyFileSync as copyFileSync2, mkdirSync as mkdirSync25 } from "node:fs";
 import { dirname as dirname34, relative as relative12, resolve as resolve26, sep as sep9 } from "node:path";
 function ensureOwnerOnlyRoot(root, protectToOwner) {
   requireOwnerProtection(protectToOwner);
@@ -16020,7 +16025,7 @@ function ensureOwnerOnlyRoot(root, protectToOwner) {
   if (process.platform === "win32")
     protectToOwner(root, "directory");
   else
-    chmodSync5(root, DIR_MODE);
+    chmodSync6(root, DIR_MODE);
 }
 function foldersFrom(root, dir) {
   const rel = relative12(resolve26(root), resolve26(dir));
@@ -16036,11 +16041,11 @@ function copyOwnerOnly(source, target, root, protectToOwner) {
   mkdirSync25(dirname34(target), { recursive: true, mode: DIR_MODE });
   if (process.platform !== "win32") {
     for (const folder of foldersFrom(root, dirname34(target)))
-      chmodSync5(folder, DIR_MODE);
+      chmodSync6(folder, DIR_MODE);
   }
   copyFileSync2(source, target);
   if (process.platform !== "win32")
-    chmodSync5(target, FILE_MODE);
+    chmodSync6(target, FILE_MODE);
 }
 var DIR_MODE = 448, FILE_MODE = 384;
 var init_owner_copy = __esm(() => {
@@ -16072,7 +16077,7 @@ __export(exports_store, {
   writeStore: () => writeStore
 });
 import {
-  chmodSync as chmodSync6,
+  chmodSync as chmodSync7,
   existsSync as existsSync13,
   readdirSync as readdirSync7,
   readFileSync as readFileSync35,
@@ -16340,7 +16345,7 @@ function readStore(vault, protectToOwner) {
   if (process.platform !== "win32") {
     try {
       if ((statSync26(path).mode & 511) !== 384)
-        chmodSync6(path, 384);
+        chmodSync7(path, 384);
     } catch (err) {
       protectToOwner.warn(`warning: could not re-apply owner-only mode to the secrets store: ` + `${path}: ${err instanceof Error ? err.message : String(err)}
 `);
@@ -17495,7 +17500,7 @@ init_fs_utils();
 init_path_constants();
 init_vault_unexaminable();
 import {
-  chmodSync as chmodSync7,
+  chmodSync as chmodSync8,
   existsSync as existsSync18,
   fchmodSync,
   lstatSync as lstatSync16,
@@ -17926,7 +17931,7 @@ function checkConfigWriteable(config) {
     const dirExisted = existsSync18(dir);
     mkdirSync26(dir, { recursive: true, mode: process.platform === "win32" ? undefined : 448 });
     if (!dirExisted && process.platform !== "win32")
-      chmodSync7(dir, 448);
+      chmodSync8(dir, 448);
     if (!existsSync18(config))
       createdForCheck = true;
     const fd = openSync17(config, "a", 384);

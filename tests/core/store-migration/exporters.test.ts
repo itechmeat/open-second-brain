@@ -219,18 +219,54 @@ describe("exportRecords, how a page is written", () => {
     },
   );
 
-  for (const gone of [false, true]) {
-    test.skipIf(process.platform === "win32")(
-      `a linked page stays a link, its file ${gone ? "gone" : "there"}`,
-      () => {
-        mkdirSync(inbox(), { recursive: true });
-        const file = join(vault, "Brain", "linked.md");
-        if (!gone) writeFileSync(file, "old\n");
-        symlinkSync("../linked.md", join(inbox(), "x.md"));
-        write("x.md");
-        expect(lstatSync(join(inbox(), "x.md")).isSymbolicLink()).toBe(true);
-        expect(readFileSync(file, "utf8")).toContain("sig-mine");
-      },
-    );
-  }
+  describe.skipIf(process.platform === "win32")("where a link stands", () => {
+    const page = (): string => join(inbox(), "x.md");
+    /** Write the page of a signal over a link to `file`; what then stands there. */
+    const overLink = (file: string): boolean => {
+      mkdirSync(inbox(), { recursive: true });
+      symlinkSync(file, page());
+      write("x.md");
+      expect(readFileSync(page(), "utf8")).toContain("sig-mine");
+      return lstatSync(page()).isSymbolicLink();
+    };
+
+    test("a link to a file of the vault stays a link", () => {
+      const file = join(vault, "Brain", "linked.md");
+      writeFileSync(file, "old\n");
+      expect(overLink("../linked.md")).toBe(true);
+      expect(readFileSync(file, "utf8")).toContain("sig-mine");
+    });
+
+    test("a link whose file is gone gives way to the page", () => {
+      const file = join(vault, "Brain", "linked.md");
+      expect(overLink("../linked.md")).toBe(false);
+      expect(existsSync(file)).toBe(false);
+    });
+
+    test("nothing is written outside the vault", () => {
+      const file = join(temp("o2b-exporters-outside-"), "x.md");
+      expect(overLink(file)).toBe(false);
+      expect(existsSync(file)).toBe(false);
+    });
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "pinned context linked from outside the vault is written into the vault",
+    () => {
+      const file = join(temp("o2b-exporters-outside-"), "pinned.md");
+      writeFileSync(file, "theirs\n");
+      const pinned = join(vault, "Brain", "pinned.md");
+      symlinkSync(file, pinned);
+      const record = appendRecord(openStore({ root: store.root, device: "dev-a" }), {
+        partition: "shared",
+        stream: "events",
+        kind: "pinned-set",
+        agent: "t",
+        body: { authority: "human", content: "Pinned." },
+      }).record;
+      exportRecords(vault, "dev-a", { records: [record], all: [record] }, journal());
+      expect(readFileSync(file, "utf8")).toBe("theirs\n");
+      expect(readFileSync(pinned, "utf8")).toBe("Pinned.\n");
+    },
+  );
 });

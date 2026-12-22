@@ -443,11 +443,20 @@ describe("a rollback stopped after the tree was restored", () => {
 
   test("a stop in the middle of writing a page back leaves the page whole", () => {
     const m = changedSince();
-    const real = fs.writeFileSync;
+    const real = fs.writeSync as (
+      fd: number,
+      data: string | Uint8Array,
+      ...rest: number[]
+    ) => number;
     // Half of the page reaches the disk, then the run stops.
-    const spy = spyOn(fs, "writeFileSync").mockImplementation(((file: string, data: string) => {
-      if (!String(data).includes(STORED)) return real(file, data);
-      real(file, data.slice(0, Math.floor(data.length / 2)));
+    const spy = spyOn(fs, "writeSync").mockImplementation(((
+      fd: number,
+      data: Uint8Array,
+      ...rest: number[]
+    ) => {
+      const page = Buffer.from(data).toString("utf8");
+      if (!page.startsWith("---") || !page.includes(STORED)) return real(fd, data, ...rest);
+      real(fd, page.slice(0, Math.floor(page.length / 2)));
       throw new Error(STOPPED);
     }) as never);
     try {
