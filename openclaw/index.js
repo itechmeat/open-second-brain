@@ -6566,6 +6566,12 @@ function parseHlc(text) {
     return null;
   return { physical, counter };
 }
+function unusableStamp(clock) {
+  if (clock.physical >= CALENDAR_END_MS) {
+    return `the clock stands past year 9999 (${clock.physical} ms), and no shard is named by such a month`;
+  }
+  return parseHlc(formatHlc(clock)) === null ? `${formatHlc(clock)} is no clock stamp` : null;
+}
 function compareHlc(a, b) {
   if (a.physical !== b.physical)
     return a.physical < b.physical ? -1 : 1;
@@ -6580,6 +6586,8 @@ function sendHlc(local, wallMs) {
   const wall = Math.max(0, Math.floor(wallMs));
   if (wall > local.physical)
     return { physical: wall, counter: 0 };
+  if (local.counter >= LARGEST_COUNTER)
+    return { physical: local.physical + 1, counter: 0 };
   return { physical: local.physical, counter: local.counter + 1 };
 }
 function receiveHlc(local, remote, wallMs) {
@@ -6593,11 +6601,12 @@ function receiveRaises(local, remote, wallMs) {
   const wall = Math.max(0, Math.floor(wallMs));
   return remote.physical - wall <= HLC_MAX_DRIFT_MS && compareHlc(remote, local) > 0;
 }
-var HLC_MAX_DRIFT_MS, HLC_ZERO, HLC_RE;
+var HLC_MAX_DRIFT_MS, HLC_ZERO, HLC_RE, LARGEST_COUNTER = 9999999999, CALENDAR_END_MS;
 var init_hlc = __esm(() => {
   HLC_MAX_DRIFT_MS = 24 * 60 * 60 * 1000;
   HLC_ZERO = Object.freeze({ physical: 0, counter: 0 });
   HLC_RE = /^(0|[1-9]\d{0,15})\.(0|[1-9]\d{0,9})$/;
+  CALENDAR_END_MS = Date.UTC(1e4, 0, 1);
 });
 
 // src/core/store-engine/clock.ts
@@ -6624,7 +6633,8 @@ function readSavedClock(deviceStateDir, device) {
 function parseClock(text) {
   try {
     const parsed = JSON.parse(text);
-    return typeof parsed?.hlc === "string" ? parseHlc(parsed.hlc) : null;
+    const clock = typeof parsed?.hlc === "string" ? parseHlc(parsed.hlc) : null;
+    return clock !== null && unusableStamp(clock) === null ? clock : null;
   } catch {
     return null;
   }
@@ -6678,6 +6688,9 @@ function reserveStamps(state, lock, deviceStateDir, device, count, wallNow, floo
       at = sendHlc(at, wall);
       out.push(at);
     }
+    const fault = unusableStamp(at);
+    if (fault !== null)
+      throw new RangeError(`no record can be stamped: ${fault}; nothing was written`);
     replaceClock(path, `${JSON.stringify({ hlc: formatHlc(at) })}
 `, lock.processId);
     entry = at;
