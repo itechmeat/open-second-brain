@@ -311,7 +311,8 @@ export function freeName(path: string): string {
  *
  * `staging` is a free path on the file system of `to`. An entry `to` holds
  * otherwise than `from` is an earlier version, or half a copy an earlier
- * release left: it goes to the same path below `replaced`, never away.
+ * release left: it goes to the same path below the folder beside `archive`
+ * ({@link replacedBeside}), never away.
  *
  * A folder of secrets is restricted to its owner before a file is copied
  * into it, and its files are staged inside it: on Windows a file takes its
@@ -320,11 +321,11 @@ export function freeName(path: string): string {
 function moveAcross(
   from: string,
   to: string,
+  archive: string,
   staging: string,
-  replaced: string,
   protectToOwner: OwnerProtection,
 ): void {
-  rmSync(staging, { recursive: true, force: true });
+  const replaced = join(replacedBeside(archive), basename(to));
   for (const rel of entriesOf(from)) {
     const [source, target] = [join(from, rel), join(to, rel)];
     const inVault = [basename(to), ...rel.split(sep)].join("/");
@@ -346,7 +347,9 @@ function moveAcross(
       continue;
     }
     const folder = secretFolderOf(inVault);
-    const staged = folder === null ? staging : secretStaging(dirname(to), folder);
+    const staged = folder === null ? staging : secretStaging(dirname(to), folder, archive);
+    // Never through a link that stands there; a folder of that name refuses.
+    rmSync(staged, { force: true });
     cpSync(source, staged, { preserveTimestamps: true, verbatimSymlinks: true });
     if (!sameEntry(source, staged)) {
       rmSync(staged, { force: true });
@@ -470,26 +473,31 @@ function moveTree(
   staging: string,
   protectToOwner: OwnerProtection,
 ): void {
-  const replaced = join(replacedBeside(archive), basename(to));
   if (lstatSync(to, { throwIfNoEntry: false }) !== undefined) {
-    moveAcross(from, to, staging, replaced, protectToOwner);
+    moveAcross(from, to, archive, staging, protectToOwner);
     return;
   }
   try {
     renameWithRetry(from, to);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
-    moveAcross(from, to, staging, replaced, protectToOwner);
+    moveAcross(from, to, archive, staging, protectToOwner);
   }
 }
 
-/** Where a file put back into the vault from another file system is copied first. */
-const putBackStaging = (vault: string): string => join(vault, ".open-second-brain-put-back.tmp");
+/** Where a file put back into the vault from `archive` on another file system is copied first. */
+const putBackStaging = (vault: string, archive: string): string =>
+  join(vault, `.open-second-brain-put-back.${basename(archive)}.tmp`);
 
-/** The same for a secret, inside its own folder: there it takes the folder's restriction. */
-export const SECRET_STAGING = ".being-moved.tmp";
-const secretStaging = (root: string, folder: string): string =>
-  join(root, ...folder.split("/"), SECRET_STAGING);
+/**
+ * The same for a secret, inside its own folder: there it takes the folder's
+ * restriction. Both names carry the archive's own, which the removal journal
+ * records: a resumed run deletes only the half copies of its own removal.
+ */
+export const secretStagingName = (archive: string): string =>
+  `.being-moved.${basename(archive)}.tmp`;
+const secretStaging = (root: string, folder: string, archive: string): string =>
+  join(root, ...folder.split("/"), secretStagingName(archive));
 
 /** Where a file moved into `archive` from another file system is copied first. */
 const archiveStaging = (archive: string): string => `${archive}.partial`;
@@ -528,6 +536,32 @@ function refuseCutShort(
 
 const REMOVAL_JOURNAL = "removal.json";
 
+/** The folder name of the archive of a removal begun at `at`. */
+const archiveName = (at: string): string => at.replace(/[:.]/g, "-");
+
+/**
+ * Refuse a resumed removal when a root it began to move is neither in the
+ * vault nor in the archive: the archive was deleted or moved, or its drive is
+ * not there. Going on would record a removal whose archive holds nothing.
+ */
+function refuseLostRoots(vault: string, store: StoreHandle, resumed: RemovalInProgress): void {
+  const began = resumed.roots ?? (resumed.tree_already_left === true ? [] : [BRAIN_ROOT_REL]);
+  const missing = began.filter(
+    (top) => !pathPresent(vault, join(vault, top)) && !existsSync(join(resumed.archive, top)),
+  );
+  if (missing.length === 0) return;
+  // Taken out by another machine's removal, which holds an archive of its own.
+  const vaultId = readVaultIdentity(vault)?.vault_id ?? backedUpVaultId(store, vault);
+  if (removedByAnotherMachine(store, vaultId)) return;
+  throw new Error(
+    `an interrupted removal moved ${missing.join(", ")} into ${resumed.archive}, and it is no ` +
+      "longer there; nothing was moved. Put the archive back in its place (connect its drive or " +
+      "restore the folder), then run the removal again. If it is gone for good, copy " +
+      `${missing.join(", ")} into the vault from another copy, or rename ` +
+      `${join(migrationDir(store), REMOVAL_JOURNAL)} to ${REMOVAL_JOURNAL}.lost to go on without it`,
+  );
+}
+
 /** The refusal for items held back for a partition this machine lacks. */
 function heldBackRefusal(
   store: StoreHandle,
@@ -559,7 +593,7 @@ function putBack(
   protectToOwner: OwnerProtection,
 ): void {
   const blocked: string[] = [];
-  const staging = putBackStaging(vault);
+  const staging = putBackStaging(vault, archive);
   for (const top of readdirSync(archive).toSorted()) {
     const [from, to] = [join(archive, top), join(vault, top)];
     // With the root there, an earlier put back across file systems stopped
@@ -595,6 +629,8 @@ export interface RemovalInProgress {
    * an older release, read as false).
    */
   readonly tree_already_left?: boolean;
+  /** The legacy roots it began to move (absent in a journal of an older release). */
+  readonly roots?: ReadonlyArray<string>;
 }
 
 /** A removal journal that is there and cannot be read: a removal began, and only it knew where. */
@@ -619,13 +655,17 @@ export function readRemovalInProgress(store: StoreHandle): RemovalInProgress | n
   if (
     typeof parsed?.vault === "string" &&
     typeof parsed.at === "string" &&
-    typeof parsed.archive === "string"
+    typeof parsed.archive === "string" &&
+    // Every release names the archive so; moves and deletions follow this path.
+    basename(parsed.archive) === archiveName(parsed.at) &&
+    basename(dirname(parsed.archive)) === LEGACY_ARCHIVE_DIR
   ) {
     return {
       vault: parsed.vault,
       at: parsed.at,
       archive: parsed.archive,
       tree_already_left: parsed.tree_already_left === true,
+      ...(Array.isArray(parsed.roots) ? { roots: parsed.roots } : {}),
     };
   }
   throw new RemovalJournalError(
@@ -820,12 +860,17 @@ function removeUnderGate(
 ): RemovalResult {
   const { catalogue, roots, resumed, progress } = plan;
   if (resumed !== null) {
+    refuseLostRoots(vault, store, resumed);
     refuseCutShort(vault, resumed.archive, roots, catalogue);
     // Half a copy of a file, when the stopped run was in the middle of one.
     const secrets = [vault, resumed.archive].flatMap((root) =>
-      SECRET_FOLDERS.map((folder) => secretStaging(root, folder)),
+      SECRET_FOLDERS.map((folder) => secretStaging(root, folder, resumed.archive)),
     );
-    for (const staging of [putBackStaging(vault), archiveStaging(resumed.archive), ...secrets]) {
+    for (const staging of [
+      putBackStaging(vault, resumed.archive),
+      archiveStaging(resumed.archive),
+      ...secrets,
+    ]) {
       rmSync(staging, { force: true });
     }
   }
@@ -902,7 +947,7 @@ function removeUnderGate(
 
   const at = resumed?.at ?? (options.now ?? new Date()).toISOString();
   const archive =
-    resumed?.archive ?? join(store.deviceStateDir, LEGACY_ARCHIVE_DIR, at.replace(/[:.]/g, "-"));
+    resumed?.archive ?? join(store.deviceStateDir, LEGACY_ARCHIVE_DIR, archiveName(at));
   progress.archive = archive;
   mkdirSync(archive, { recursive: true });
   if (resumed === null) {
@@ -912,6 +957,7 @@ function removeUnderGate(
       at,
       archive,
       tree_already_left: treeLeft,
+      roots,
     };
     atomicWriteFileSync(journal, `${JSON.stringify(entry)}\n`);
   }

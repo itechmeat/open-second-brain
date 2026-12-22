@@ -36,7 +36,7 @@ import {
   LEGACY_ARCHIVE_DIR,
   readRemovalInProgress,
   RemovalStoppedError,
-  SECRET_STAGING,
+  secretStagingName,
   type RemovalResult,
 } from "../../../src/core/store-migration/removal.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -339,12 +339,14 @@ describe("secrets a removal copies across volumes", () => {
   test("half a copy a stopped run left in the folder is not kept", () => {
     const r = heldBack();
     for (const root of [r.a.vault, r.archive]) {
-      const half = at(root, `${FOLDERS[0]}/${SECRET_STAGING}`);
+      const half = at(root, `${FOLDERS[0]}/${secretStagingName(r.archive)}`);
       mkdirSync(dirname(half), { recursive: true });
       writeFileSync(half, "half");
     }
     expect(remove(r).result).toMatchObject({ removed: false, reason: "held-back" });
-    expect(filesBelow(r.a.vault).filter((path) => basename(path) === SECRET_STAGING)).toEqual([]);
+    expect(
+      filesBelow(r.a.vault).filter((path) => basename(path) === secretStagingName(r.archive)),
+    ).toEqual([]);
   });
 });
 
@@ -668,5 +670,45 @@ describe("a tree put back into the vault across volumes", () => {
     expect(() => remove(r)).toThrow(/shorter in the vault/);
     expect(lost(r)).toEqual([]);
     expect(r.a.records().length).toBe(records);
+  });
+});
+
+describe("a removal run again without its archive", () => {
+  /** Everything was moved, then the run stopped; `tree_already_left` as given. */
+  const moved = (): Ready => {
+    const r = heldBack();
+    // What held the tree back is not the point here.
+    rmSync(at(r.archive, LATE), { force: true });
+    return r;
+  };
+
+  for (const left of ["gone", "an empty folder"] as const) {
+    test(`${left}: it refuses, records nothing, and finishes once it is back`, () => {
+      const r = moved();
+      const aside = `${r.archive}.elsewhere`;
+      renameSync(r.archive, aside);
+      if (left === "an empty folder") mkdirSync(r.archive);
+      expect(() => remove(r)).toThrow(/no longer there; nothing was moved/);
+      faults?.restore();
+      expect(recorded(r)).toBe(false);
+      expect(readRemovalInProgress(r.a.store())).not.toBeNull();
+      if (left === "an empty folder") rmSync(r.archive, { recursive: true });
+      renameSync(aside, r.archive);
+      expect(remove(r).result?.removed).toBe(true);
+    });
+  }
+
+  test("a tree still in the vault does not need it", () => {
+    const r = ready();
+    journal(r);
+    expectRemoved(r, remove(r).result);
+  });
+
+  test("files named like a half copy of another removal stay", () => {
+    const r = moved();
+    const own = [".open-second-brain-put-back.tmp", ".open-second-brain-put-back.x.tmp"];
+    for (const rel of own) r.a.write(rel, "the owner's\n");
+    expect(remove(r).result?.removed).toBe(true);
+    for (const rel of own) expect(readFileSync(at(r.a.vault, rel), "utf8")).toBe("the owner's\n");
   });
 });

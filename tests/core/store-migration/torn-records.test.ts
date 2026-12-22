@@ -252,6 +252,11 @@ describe("the records of a rollback", () => {
     const length = readFileSync(journal, "utf8").length;
     killedRollback(a, 2);
     const added = readFileSync(journal, "utf8").slice(length);
+    // The line the kill cut ends first, so every line added is whole on its own.
+    expect(added.startsWith("\n")).toBe(true);
+    for (const line of added.split("\n").filter(Boolean)) {
+      expect(line).toMatch(/^(start )?[0-7][0-9A-HJKMNP-TV-Z]{25}( (-|[0-9a-f]{64}))?$/);
+    }
     const written = added
       .split("\n")
       .filter((line) => !line.startsWith("start "))
@@ -357,7 +362,8 @@ describe("the snapshot archive", () => {
 });
 
 describe("a removal journal that cannot be read", () => {
-  for (const text of ["", '{"vault":"/x"}\n']) {
+  const elsewhere = '{"vault":"/x","at":"2026-11-08T10:00:00.000Z","archive":"/x/photos"}\n';
+  for (const text of ["", '{"vault":"/x"}\n', elsewhere]) {
     test(`${text.length} bytes: the removal and the rollback refuse and name it`, () => {
       const a = switched();
       const journal = inMigration(a, "removal.json");
