@@ -91,7 +91,8 @@ export function moveDeviceLocalState(
 }
 
 /**
- * Copy one state file to `rel` below `root`, whole or not at all. Secrets
+ * Copy one state file to `rel` below `root`, whole or not at all, and never
+ * over a file that appeared there meanwhile (`FileDriftError`). Secrets
  * and signing keys land readable by their owner alone whatever mode the
  * original had; `prepared` holds the secret folders already restricted.
  */
@@ -105,7 +106,11 @@ export function copyStateFile(
   const to = join(root, ...rel.split("/"));
   const secret = secretFolderOf(rel);
   if (secret === null) {
-    atomicCopyFileSync(from, to, { mode: statSync(from).mode & 0o777, exactMode: true });
+    atomicCopyFileSync(from, to, {
+      mode: statSync(from).mode & 0o777,
+      exactMode: true,
+      expectBefore: null,
+    });
     return;
   }
   const folder = join(root, ...secret.split("/"));

@@ -194,8 +194,15 @@ async function cmdStateMigrate(argv: ReadonlyArray<string>): Promise<number> {
           `manifest: ${result.manifest_path}\n` +
           `roll back with: o2b state rollback --from ${plan.destination} --apply --yes\n`,
       );
+      if (result.kept.length > 0) {
+        process.stdout.write(
+          `${result.kept.length} file(s) changed while the move ran and were NOT deleted from ` +
+            `${plan.source}; compare each with its copy and keep the one you want:\n` +
+            result.kept.map((file) => `  - ${file.relative_path}: ${file.reason}\n`).join(""),
+        );
+      }
     }
-    return STATE_EXIT.ok;
+    return result.kept.length > 0 ? STATE_EXIT.refused : STATE_EXIT.ok;
   } catch (exc) {
     if (exc instanceof StateMigrationError) {
       process.stderr.write(`error: ${exc.message}\n`);
@@ -245,6 +252,8 @@ async function cmdStateRollback(argv: ReadonlyArray<string>): Promise<number> {
   try {
     plan = planStateRollback({
       destination: from,
+      env: process.env,
+      config: discoverConfig(defaultConfigPath()).data,
       ...(to === undefined || to.trim() === "" ? {} : { vault: to }),
     });
   } catch (exc) {

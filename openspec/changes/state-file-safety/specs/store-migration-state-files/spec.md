@@ -64,6 +64,58 @@ A state rollback and a store rollback SHALL refuse a place reached through a lin
 - **WHEN** a store rollback puts its backup back
 - **THEN** the changed file is first copied, by its path in the vault, into the folder the report names
 
+### Requirement: A state move and its rollback delete no file that has no whole copy
+
+`o2b state migrate` and `o2b state rollback` SHALL delete a file only when the bytes the manifest binds are at the other end and the file still holds them when it is deleted. Every other file SHALL stay, be named, and make the command exit 1. A rollback whose two folders are one folder, or lie one inside the other, SHALL be refused before any file changes. Neither command SHALL copy or delete through a link that leads out of its folder, one put there after the plan included.
+
+#### Scenario: Both ends of a rollback are one folder
+
+- **WHEN** `--from` and `--to` name one folder, by the same path or through a link
+- **THEN** the rollback refuses, and every file and the manifest stay
+
+#### Scenario: A file is edited while others are copied
+
+- **WHEN** a file of the vault changes after its copy was made and before the removal reaches it
+- **THEN** the edited file stays in the vault and the command names it
+
+#### Scenario: A copy is edited while the rollback waits for its answer
+
+- **WHEN** a copy changes after the rollback was planned
+- **THEN** the copy stays, the vault does not take it for the bound file, and the manifest is kept
+
+#### Scenario: A folder above a state folder is a link
+
+- **WHEN** the folder that holds a state folder is a link out of the vault
+- **THEN** the migration refuses, names the place and says to replace the link
+
+### Requirement: A state rollback that stopped can be finished
+
+A file whose copy is gone and whose bound bytes are in the vault SHALL count as restored. When the vault holds other bytes and no copy is left, the refusal SHALL say that the file in the vault is kept and how to end the rollback.
+
+#### Scenario: The rollback stopped part way
+
+- **WHEN** a rollback put some files back, stopped, and is run again
+- **THEN** it restores the rest, refuses nothing, and removes the manifest
+
+### Requirement: A state move and its rollback agree on what state is
+
+Both SHALL take a path for state only at or below a declared state place, a file a ledger keeps per device included, or at the search index the settings name. A file of any type in a state folder SHALL come back. A path of the manifest that is no state place SHALL be refused by name, and the other files SHALL come back.
+
+#### Scenario: A state folder holds a Markdown file
+
+- **WHEN** a vault with a `README.md` in its secrets folder is moved and rolled back
+- **THEN** the file is back in the vault
+
+#### Scenario: The machine has a device id
+
+- **WHEN** the vault holds the maintenance ledger of a device and no file with the ledger's own name
+- **THEN** the migration moves the file of that device
+
+#### Scenario: A manifest names a place that is no state place
+
+- **WHEN** a manifest names a file under `.git/`
+- **THEN** the rollback creates no such file, names it, and restores the others
+
 ### Requirement: Vaults of one store keep their own records
 
 The removal marker, the import watermark and the import throttle SHALL be kept per vault. The single files of 2.6.4 and earlier SHALL still count: the marker for the vault it names, the others for a vault that has none of its own.

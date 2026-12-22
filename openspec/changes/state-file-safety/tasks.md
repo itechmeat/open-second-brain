@@ -12,4 +12,5 @@
 - [x] 10. A snapshot that survives a vanished lock and misses no renamed page
 - [x] 11. A running process that follows a store created, a switch or a rollback made beside it
 - [x] 12. A rollback that writes back or names what another process recorded while it ran
-- [ ] 13. Archive the change
+- [x] 13. A state move and rollback that delete no only copy, no late edit and nothing behind a link, that can be run again, and that share one rule of what state is
+- [ ] 14. Archive the change
