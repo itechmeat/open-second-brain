@@ -62,7 +62,7 @@
 import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { readOwnRegularFile } from "../board/regular-file.ts";
+import { readOwnRegularFile } from "../fs/index.ts";
 import { foldViewWriter } from "../topics/writer-state.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
 import { sha256Hex } from "../integrity/index.ts";

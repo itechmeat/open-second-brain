@@ -592,26 +592,6 @@ var init_scoped_rule_axis = __esm(() => {
   ]);
 });
 
-// src/core/paths/session-adapter.ts
-var SESSION_ADAPTER_ID, SESSION_ADAPTER_IDS, SESSION_DETECT_HEAD_BYTES;
-var init_session_adapter = __esm(() => {
-  SESSION_ADAPTER_ID = Object.freeze({
-    claude: "claude",
-    codex: "codex",
-    hermes: "hermes",
-    opencode: "opencode",
-    grok: "grok"
-  });
-  SESSION_ADAPTER_IDS = Object.freeze([
-    SESSION_ADAPTER_ID.claude,
-    SESSION_ADAPTER_ID.codex,
-    SESSION_ADAPTER_ID.hermes,
-    SESSION_ADAPTER_ID.opencode,
-    SESSION_ADAPTER_ID.grok
-  ]);
-  SESSION_DETECT_HEAD_BYTES = 1024 * 1024;
-});
-
 // src/core/fs/fs-identity.ts
 function identityOfStats(stat) {
   return stat.ino === 0n ? null : { dev: stat.dev, ino: stat.ino };
@@ -924,6 +904,27 @@ var init_fs = __esm(() => {
   init_path_inside();
   init_regular_file();
   init_repository_root();
+});
+
+// src/core/paths/session-adapter.ts
+var SESSION_ADAPTER_ID, SESSION_ADAPTER_IDS, SESSION_DETECT_HEAD_BYTES;
+var init_session_adapter = __esm(() => {
+  init_fs();
+  SESSION_ADAPTER_ID = Object.freeze({
+    claude: "claude",
+    codex: "codex",
+    hermes: "hermes",
+    opencode: "opencode",
+    grok: "grok"
+  });
+  SESSION_ADAPTER_IDS = Object.freeze([
+    SESSION_ADAPTER_ID.claude,
+    SESSION_ADAPTER_ID.codex,
+    SESSION_ADAPTER_ID.hermes,
+    SESSION_ADAPTER_ID.opencode,
+    SESSION_ADAPTER_ID.grok
+  ]);
+  SESSION_DETECT_HEAD_BYTES = 1024 * 1024;
 });
 
 // src/core/paths/skill-benchmark-path.ts
@@ -17230,15 +17231,9 @@ init_platform_dirs2();
 
 // src/core/install/launcher-layout.ts
 init_platform_dirs2();
+init_fs();
 import { existsSync as existsSync15, lstatSync as lstatSync13, realpathSync as realpathSync10 } from "node:fs";
 import { join as join49, relative as relative14, resolve as resolve29 } from "node:path";
-
-// src/core/board/regular-file.ts
-init_fs();
-init_paths();
-init_fs();
-
-// src/core/install/launcher-layout.ts
 var CLI_NAMES = ["o2b", "o2b-hook", "vault-log"];
 var LAUNCHER_FORMAT = 2;
 var LAUNCHER_DIR_NAME = "launcher";
@@ -17448,9 +17443,10 @@ function pointerWorks(root, platform) {
 }
 
 // src/core/install/launcher-entry-state.ts
+init_fs();
+init_platform_dirs2();
 import { existsSync as existsSync16, lstatSync as lstatSync14, readlinkSync as readlinkSync3, realpathSync as realpathSync11 } from "node:fs";
 import { dirname as dirname36, join as join50, resolve as resolve30, sep as sep10 } from "node:path";
-init_platform_dirs2();
 var LAUNCHER_MARKER = "rem open-second-brain launcher -> ";
 var LAUNCHER_CMD_MAX_BYTES = 64 * 1024;
 function launcherText(file) {

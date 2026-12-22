@@ -81,7 +81,11 @@ import { join } from "node:path";
 import { resolveLockWaitBudgetMs } from "../brain/sync-lockfile.ts";
 import { renameWithRetry } from "../fs-atomic.ts";
 import { abandonDirLockSync } from "../fs-lock.ts";
-import { requireViewTargetHost, type ViewTargetHost } from "../paths/index.ts";
+import {
+  destinationRefused as stateDestinationRefused,
+  requireViewTargetHost,
+  type ViewTargetHost,
+} from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StorePartition } from "../store/constants.ts";
 import {
@@ -115,7 +119,6 @@ import { boardHtmlPath } from "./html-paths.ts";
 import { openerProgram, openTarget } from "./opener.ts";
 import { boardHeld } from "../board/read.ts";
 import { renderBoardHtml } from "./render-html.ts";
-import { destinationRefused as stateDestinationRefused } from "../board/state-destination.ts";
 import {
   levelSelector,
   parseBoardLevel,
@@ -184,7 +187,7 @@ export function boardStateRefused(
 
 /**
  * Whether the board's state folder lies in the vault, the store or the view
- * folder, links followed: the rule of `state-destination.ts`, asked for a
+ * folder, links followed: the rule of `core/paths/destination-refusal.ts`, asked for a
  * store handle (the page and its stamp are refused there; closure review of
  * WP18, finding 5).
  */

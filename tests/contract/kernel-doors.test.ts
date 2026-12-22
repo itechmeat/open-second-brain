@@ -342,6 +342,8 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "SESSION_DETECT_HEAD_BYTES",
       "SESSION_DETECT_HEAD_LINES",
       "SESSION_FILE_EXTENSION",
+      "readSessionDetectHead",
+      "tryReadSessionDetectHead",
       "SKILL_BENCHMARKS_DIR",
       "SKILL_BENCHMARKS_ROOT_REL",
       "SKILL_BENCHMARK_SPEC_FILE",

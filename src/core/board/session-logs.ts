@@ -96,9 +96,11 @@ import { SESSION_LIFECYCLE_AUDIT_DIR } from "../brain/audit-dirs.ts";
 import { brainDirs } from "../brain/paths.ts";
 import { resolveProjectScope } from "../brain/scope-identity.ts";
 import {
+  type BoardHost,
+  destinationRefusal,
+  readSessionDetectHead,
   requireBoardHost,
   SESSION_ADAPTER_ID,
-  type BoardHost,
   type SessionHost,
 } from "../paths/index.ts";
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
@@ -117,9 +119,8 @@ import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { resolveBoardProject } from "./project-resolver.ts";
 import { readBoardFold } from "./read.ts";
-import { hashRegularFile, readRegularHead, readSessionDetectHead } from "./regular-file.ts";
+import { hashRegularFile, readRegularHead } from "../fs/index.ts";
 import { readSessionPaths } from "./session-paths.ts";
-import { destinationRefusal } from "./state-destination.ts";
 
 export {
   OFFER_PAYLOAD_MAX_CHARS,

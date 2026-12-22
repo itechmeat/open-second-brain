@@ -42,7 +42,7 @@
  * Where it lies (review round 1, finding 2): the index is neither read nor
  * written when its resolved folder lies inside the vault, the store or the
  * view folder - the rule the HTML page's publisher refuses its page by
- * (`state-destination.ts`), asked of this folder. The clear still removes
+ * (`core/paths/destination-refusal.ts`), asked of this folder. The clear still removes
  * such a file, and makes no lock there.
  *
  * One lock (review round 1, finding 3): the read-merge-rename of a write
@@ -85,9 +85,8 @@
 import { chmodSync, rmSync, statSync } from "node:fs";
 import { dirname, isAbsolute } from "node:path";
 
-import { isoSecond } from "../brain/time.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
-import { requireViewTargetHost } from "../paths/index.ts";
+import { isoSecondAt, requireViewTargetHost } from "../paths/index.ts";
 import {
   clearSessionPaths,
   sessionPathsAbsent,
@@ -99,7 +98,7 @@ import {
   type SessionPathsHome,
 } from "../store/session-paths-clear.ts";
 
-import { isOwnRegularFile, readOwnRegularFile } from "./regular-file.ts";
+import { isOwnRegularFile, readOwnRegularFile } from "../fs/index.ts";
 
 export {
   clearSessionPaths,
@@ -344,7 +343,7 @@ export function recordSessionTranscriptPath(
     if (sessionPathsFolderRefused(home, true)) return false;
     const storeId = home.storeId;
     const file = sessionPathsPath(storeId);
-    const stamp = isoSecond(now);
+    const stamp = isoSecondAt({ nowMs: now.getTime() });
     const written = underSessionPathsLock(
       storeId,
       { budgetMs: deadline - Date.now(), deadline },

@@ -70,7 +70,7 @@
 import { mkdirSync, opendirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { readOwnRegularFile } from "../board/regular-file.ts";
+import { readOwnRegularFile } from "../fs/index.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { holderLivenessOf, type HolderLiveness } from "../store/holder-liveness.ts";

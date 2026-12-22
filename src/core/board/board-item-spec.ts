@@ -61,7 +61,7 @@ import { COLUMN_DONE, STATE_DEFERRED } from "./constants.ts";
 import type { BoardCard } from "./fold-types.ts";
 import { isDelegatedTurn, type SourceTurn } from "./provenance.ts";
 import { boardHeld } from "./read.ts";
-import { hashRegularPrefix } from "./regular-file.ts";
+import { hashRegularPrefix } from "../fs/index.ts";
 import { offerReturned } from "./scan-ledger.ts";
 
 export const BOARD_CANDIDATES_OPERATION = "board-candidates";

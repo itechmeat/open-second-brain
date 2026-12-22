@@ -754,7 +754,6 @@
       "groups": ["core/doctor*.ts"],
       "hypothesis": false,
       "allow": [
-        "core/board",
         "core/brain/notes",
         "core/brain/policy",
         "core/brain/secrets",

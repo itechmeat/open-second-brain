@@ -56,7 +56,7 @@ Two lines run side by side: 2.1, 2.3, 3.1 and 2.2, 2.4. They meet in `src/core/p
 
 ## 2. Names (design Decision 3)
 
-- [ ] 2.1 Point the importers at the doors of files and paths, move the two readers of a transcript head, import the time form from the paths door, and delete the two forwarding files and the exception of `core/brain/sessions` for one of them.
+- [x] 2.1 Point the importers at the doors of files and paths, move the two readers of a transcript head, import the time form from the paths door, and delete the two forwarding files and the exception of `core/brain/sessions` for one of them.
 - [ ] 2.2 Import the fence and the scoped key from the text door.
 - [ ] 2.3 Move the three path helpers, with a test of equal answers for a missing path and for a link that leaves the vault.
 - [ ] 2.4 Move the settings table, delete `board-settings.ts` of policy, and collect the vocabulary in `constants.ts`.

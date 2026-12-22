@@ -48,7 +48,7 @@ import {
 import { readSessionTurns } from "../../../src/core/board/provenance.ts";
 import { readBoardDreamLogs } from "../../../src/core/board/dream-reads.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
-import * as regularFile from "../../../src/core/board/regular-file.ts";
+import * as regularFile from "../../../src/core/fs/index.ts";
 import * as dreamTranscript from "../../../src/core/brain/sessions/dream-transcript.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import {

@@ -35,7 +35,7 @@ import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { captureSessionLifecycleEvent } from "../../../../src/core/brain/session-lifecycle.ts";
 import { importSession } from "../../../../src/core/brain/sessions/import.ts";
 import { readSessionDetectHead } from "../../../../src/core/brain/sessions/head.ts";
-import { readRegularHeadBytes } from "../../../../src/core/board/regular-file.ts";
+import { readRegularHeadBytes } from "../../../../src/core/fs/index.ts";
 import { computeSessionHeadHash } from "../../../../src/core/brain/sessions/checkpoint.ts";
 import { readFirstLine } from "../../../../src/core/brain/sessions/read-lines.ts";
 import { codexAdapter } from "../../../../src/core/brain/sessions/codex.ts";

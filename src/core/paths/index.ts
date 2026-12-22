@@ -58,6 +58,8 @@ export {
   SESSION_DETECT_HEAD_BYTES,
   SESSION_DETECT_HEAD_LINES,
   SESSION_FILE_EXTENSION,
+  readSessionDetectHead,
+  tryReadSessionDetectHead,
 } from "./session-adapter.ts";
 export type { SessionAdapterId, SessionToolCall, SessionTurn } from "./session-adapter.ts";
 export {

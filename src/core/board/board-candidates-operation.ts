@@ -90,7 +90,7 @@ import {
 } from "./intake.ts";
 import { readSessionTurns, type SourceTurn } from "./provenance.ts";
 import { boardHeld } from "./read.ts";
-import { hashRegularPrefix } from "./regular-file.ts";
+import { hashRegularPrefix } from "../fs/index.ts";
 import {
   OFFER_UNREAD_PASSES,
   offerOpen,

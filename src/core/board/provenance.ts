@@ -48,6 +48,7 @@ import { join, posix, relative } from "node:path";
 
 import { normalizeForQuoteComparison, quoteHaystack } from "../sources/distill/quote-spans.ts";
 import {
+  readSessionDetectHead,
   requireSessionHost,
   requireViewTargetHost,
   SESSION_ADAPTER_ID,
@@ -58,7 +59,7 @@ import { isPathInside, isPathInsideResolved } from "../store/store-paths.ts";
 import { isBoardFamilyPath } from "./board-names.ts";
 import { inVault } from "../rules/gates/view-guard.ts";
 import { BOARD_STREAM } from "./constants.ts";
-import { readRegularHead, readSessionDetectHead } from "./regular-file.ts";
+import { readRegularHead } from "../fs/index.ts";
 
 /** One turn of a session transcript, as the session adapters give it. */
 export interface SourceTurn {

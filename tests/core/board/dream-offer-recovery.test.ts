@@ -22,7 +22,7 @@ import { chmodSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSy
 import { join } from "node:path";
 
 import { readLocal } from "../../../src/core/board/action-writes.ts";
-import * as regularFile from "../../../src/core/board/regular-file.ts";
+import * as regularFile from "../../../src/core/fs/index.ts";
 import { scanLedgerPath } from "../../../src/core/board/scan-ledger.ts";
 import type { DreamWorkItem } from "../../../src/core/dream/queue/fold.ts";
 import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";

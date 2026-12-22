@@ -31,7 +31,7 @@ import { appendFileSync } from "node:fs";
 import { readLocal } from "../../../src/core/board/action-writes.ts";
 import * as boardItemSpec from "../../../src/core/board/board-item-spec.ts";
 import * as provenance from "../../../src/core/board/provenance.ts";
-import * as regularFile from "../../../src/core/board/regular-file.ts";
+import * as regularFile from "../../../src/core/fs/index.ts";
 import { setBrainSetting } from "../../../src/core/brain/policy/settings-write.ts";
 import { readDreamOwner } from "../../../src/core/dream/owner/owner.ts";
 import {
