@@ -46,6 +46,7 @@ import {
   type AppendInput,
 } from "../store/appender.ts";
 import { writeBlob } from "../store/blobs.ts";
+import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import { STORE_TMP_DIR, type StorePartition } from "../store/constants.ts";
 import { canonicalBodyText, compareRecords, type StoreRecord } from "../store/envelope.ts";
 import { callerInput, opaqueFields, operationPrivacy } from "../store/operation-privacy.ts";
@@ -194,6 +195,20 @@ export interface RecordOptions {
   readonly now?: () => number;
   /** The vault whose page references the privacy verdict resolves (none: regions only). */
   readonly vault: string | null;
+  /** The machine config the caller was started with (none: the machine's own). */
+  readonly configPath?: string;
+}
+
+/**
+ * Refuse to take an edit while the brain is stopped, in the words any
+ * content write is refused with: on a machine that keeps its pages the
+ * store's door does not see the freeze marker of the vault.
+ */
+export function assertEditsAdmitted(options: RecordOptions): void {
+  assertStoreNativeWrite({
+    vault: options.vault,
+    ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
+  });
 }
 
 /** Whether an edited text must stay out of `shared`. */
@@ -229,6 +244,9 @@ export function ingestVersion(
   const isPrivate = editIsPrivate(text, options.vault);
   const partition: StorePartition = isPrivate ? "private" : "shared";
   if (!store.partitions.has(partition)) throw new PartitionUnavailableError(partition, store.root);
+  // A stopped brain takes no edit: the page keeps it for the first pass
+  // after the stop. A version kept for recovery is no content write.
+  if (edits.length > 0) assertEditsAdmitted(options);
   const now = options.now !== undefined ? { now: options.now } : {};
   return withOperationPrivacy(isPrivate, () => {
     const blob = writeBlob(

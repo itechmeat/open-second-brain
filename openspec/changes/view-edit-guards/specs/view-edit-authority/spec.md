@@ -52,3 +52,17 @@ An edit the owner makes to a page in an editor SHALL be read and recorded with t
 
 - **WHEN** the owner rewords a rule on `rules.md` in an editor and the view renders
 - **THEN** the rule carries the new wording with human authority
+
+### Requirement: A stopped brain takes no edit and loses none
+
+While the vault is frozen, or a store migration holds it, a render or an accepted large edit SHALL store no edit of the owner, on a machine that keeps its pages as on a switched one. The refusal SHALL carry the message any content write gets and SHALL end the command with exit code 1. The page SHALL keep the edit, also one saved while the render replaces the page, and the first render after the stop SHALL take it.
+
+#### Scenario: An edit during a freeze
+
+- **WHEN** the owner rewords a line of `about-me.md` on a frozen brain that keeps its pages and `o2b view render` runs
+- **THEN** it ends with exit code 1 and the message of the freeze, nothing is stored, and the page still holds the new wording
+
+#### Scenario: The freeze ends
+
+- **WHEN** the freeze is lifted and the view renders
+- **THEN** the wording is recorded with the owner's authority and stays on the page

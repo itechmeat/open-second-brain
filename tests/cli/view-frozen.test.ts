@@ -1,6 +1,6 @@
 /**
- * `o2b view render` and `o2b view accept --apply` on a frozen switched
- * machine: a human edit the verb would store is refused by the freeze, and
+ * `o2b view render` and `o2b view accept --apply` on a frozen machine, one
+ * that is switched and one that keeps its pages: a human edit the verb would store is refused by the freeze, and
  * the verb answers refused (exit 1, an error line, `ok: false` with
  * `--json`) instead of failing with an unhandled error. The page keeps the
  * edit and no version is recorded as read.
@@ -11,14 +11,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { handleViewSubcommand } from "../../src/cli/view.ts";
-import { freezeVault } from "../../src/core/brain/policy/freeze.ts";
+import { freezeVault, unfreezeVault } from "../../src/core/brain/policy/freeze.ts";
 import { resetFreezeMarkerCache } from "../../src/core/brain/freeze-marker.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
 import { isLargeEdit, keptLargeEdit } from "../../src/core/view/accept.ts";
 import { VIEW_REPLACED_KIND, VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
-import { runViewPass } from "../../src/core/view/render.ts";
+import { runViewPass, type ViewPassOptions } from "../../src/core/view/render.ts";
 import { claimViewWriter } from "../../src/core/view/writer.ts";
 import { partitionRecords, switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
@@ -43,17 +43,17 @@ interface Bed {
   readonly env: StoreEnv;
   readonly view: string;
   readonly store: () => StoreHandle;
-  readonly pass: () => void;
+  readonly pass: (hooks?: ViewPassOptions["hooks"]) => void;
 }
 
-/** A switched machine that writes the view, with `rules` confirmed rules rendered twice. */
-function bed(rules: number): Bed {
+/** A machine that writes the view, switched or keeping its pages, with `rules` confirmed rules rendered twice. */
+function bed(rules: number, keepsPages = false): Bed {
   savedTarget = process.env[VIEW_TARGET_ENV];
-  env = makeStoreEnv("o2b-view-frozen-", { dualWrite: false });
+  env = makeStoreEnv("o2b-view-frozen-", { dualWrite: false, legacyTree: keepsPages });
   const e = env;
   const view = join(e.parent, "view");
   process.env[VIEW_TARGET_ENV] = view;
-  switchDevice(e.storeRoot);
+  if (!keepsPages) switchDevice(e.storeRoot);
   forgetMachineStateCache();
   resetFreezeMarkerCache();
   const store = () => openStore({ root: e.storeRoot, device: "dev-a" });
@@ -64,12 +64,13 @@ function bed(rules: number): Bed {
     });
   }
   claimViewWriter(store(), { agent: "t" });
-  const pass = () =>
+  const pass = (hooks?: ViewPassOptions["hooks"]) =>
     void runViewPass(store(), {
       pulse: PULSE_VIEW_OPERATIONS,
       target: view,
       vault: e.vault,
       agent: "t",
+      ...(hooks !== undefined ? { hooks } : {}),
     });
   pass();
   pass();
@@ -110,9 +111,12 @@ function replacedCount(e: StoreEnv): number {
     .length;
 }
 
-describe("o2b view on a frozen switched machine", () => {
+describe.each([
+  ["switched machine", false],
+  ["machine that keeps its pages", true],
+] as const)("o2b view on a frozen %s", (_name, keepsPages) => {
   test("render refuses a page with a human edit, in text and with --json, and keeps the page", async () => {
-    const b = bed(1);
+    const b = bed(1, keepsPages);
     const page = join(b.view, "about-me.md");
     const edited = readFileSync(page, "utf8").replace(
       "- Invented rule 0 about how the owner works.",
@@ -136,10 +140,46 @@ describe("o2b view on a frozen switched machine", () => {
 
     expect(readFileSync(page, "utf8")).toBe(edited);
     expect(replacedCount(b.env)).toBe(0);
+
+    unfreezeVault(b.env.vault, { agent: "@operator" });
+    resetFreezeMarkerCache();
+    expect((await runView(["render"])).code).toBe(0);
+    expect(readFileSync(page, "utf8")).toContain("in my words");
+    expect(replacedCount(b.env)).toBe(1);
+  });
+
+  test("an edit saved while a frozen pass replaces the page stays on the page", () => {
+    const b = bed(1, keepsPages);
+    const page = join(b.view, "about-me.md");
+    seedPreference(b.store(), SEEDED + 9, "pref-r9", {
+      principle: "Invented rule 9 about how the owner works.",
+      status: "confirmed",
+    });
+    const edited = readFileSync(page, "utf8").replace("Invented rule 0 about", "My own rule about");
+    freeze(b.env);
+    expect(() =>
+      b.pass({
+        beforeCapture: (path) => {
+          if (path === page) writeFileSync(page, edited);
+        },
+      }),
+    ).toThrow(/frozen/);
+    expect(readFileSync(page, "utf8")).toBe(edited);
+
+    unfreezeVault(b.env.vault, { agent: "@operator" });
+    resetFreezeMarkerCache();
+    b.pass();
+    // The owner's line stands first; the rule beside it joins with the next render.
+    expect(readFileSync(page, "utf8")).toContain("My own rule about");
+    b.pass();
+    const after = readFileSync(page, "utf8");
+    expect(after).toContain("My own rule about");
+    expect(after).toContain("Invented rule 9 about");
+    expect(replacedCount(b.env)).toBe(1);
   });
 
   test("accept --apply of a kept large edit is refused with --json, and nothing is applied", async () => {
-    const b = bed(10);
+    const b = bed(10, keepsPages);
     const page = join(b.view, "about-me.md");
     const kept = readFileSync(page, "utf8")
       .split("\n")

@@ -10578,11 +10578,12 @@ function writeMarker(root, device, strict = false) {
     return true;
   }, strict);
 }
+function namedVault(context) {
+  return context.vault !== undefined ? context.vault : resolveVault(context.configPath);
+}
 function vaultOf(context) {
-  if (context.vault !== undefined)
-    return context.vault;
   try {
-    return resolveVault(context.configPath);
+    return namedVault(context);
   } catch {
     return null;
   }
@@ -13509,8 +13510,12 @@ function assertStoreTargetNotFrozen(storeStateDir, storeId) {
   throw new VaultFrozenError(vaultFrozenNotice(noVaultRoot(), marker), marker);
 }
 var init_content_write_gates = __esm(() => {
+  init_path_constants();
+  init_migration_gate();
   init_freeze_gate();
   init_platform_dirs2();
+  init_layout2();
+  init_store_only();
 });
 
 // src/core/store/relocation-marker.ts

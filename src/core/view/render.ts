@@ -35,6 +35,7 @@
 
 import { readPulseSnapshot, refreshPulse } from "../pulse/snapshot.ts";
 import { PartitionUnavailableError } from "../store/appender.ts";
+import { assertStoreContentWrite } from "../store/content-write-gates.ts";
 import { renderBoardFamily } from "./board-family.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { textCarriesPrivateRegion, valueCarriesPrivateRegion } from "../store/private-region.ts";
@@ -98,6 +99,7 @@ import {
   type PageModel,
 } from "./pages.ts";
 import {
+  assertEditsAdmitted,
   bytesSum,
   clearIntent,
   heartbeat,
@@ -555,15 +557,32 @@ function renderPageAttempts(
       clearIntent(ctx.store, page);
       continue;
     }
-    if (outcome.status === "placed") {
-      ctx.read = withOwnRecord(ctx.read, "shared", writeRender(ctx.store, intent, ctx.options));
-    }
-    clearIntent(ctx.store, page);
     const replaced = outcome.replaced;
     const raced =
       hasContent(replaced) &&
       (disk === null || !replaced.equals(disk)) &&
-      !ownSums(ctx.read, page).has(bytesSum(replaced));
+      !own.has(bytesSum(replaced)) &&
+      !(outcome.status === "placed" && replaced.equals(bytes));
+    if (raced && outcome.status === "placed") {
+      try {
+        assertEditsAdmitted(ctx.options);
+        assertStoreContentWrite(ctx.options.vault);
+      } catch (err) {
+        // A stopped brain takes no edit: the raced page goes back under its
+        // name, and no render is recorded over it.
+        const back = replacePage(path, replaced, bytes);
+        if (back.status === "placed") {
+          back.discard();
+          outcome.discard();
+        }
+        clearIntent(ctx.store, page);
+        throw err;
+      }
+    }
+    if (outcome.status === "placed") {
+      ctx.read = withOwnRecord(ctx.read, "shared", writeRender(ctx.store, intent, ctx.options));
+    }
+    clearIntent(ctx.store, page);
     if (raced) {
       const done = ingest(ctx, page, base, replaced.toString("utf8"), "race");
       ingested += done.records;
