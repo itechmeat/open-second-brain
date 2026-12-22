@@ -376,19 +376,19 @@ describe("inventory, gc and doctor", () => {
     const result = collectPayloadGarbage(vault, {
       operations: payloadPort,
       apply: true,
-      // The first read precedes the inventory and the second follows it,
-      // while the recovery point is still to come: another writer lands a
-      // page there.
+      // The first two reads, of the look at an empty store and of the
+      // inventory, precede the walk, and the third follows it, while the
+      // recovery point is still to come: another writer lands a page there.
       get configPath() {
         reads += 1;
-        if (reads === 2) {
+        if (reads === 3) {
           writeFileSync(join(vault, "late.md"), `# Late\n\n[payload: ${orphan} chars=5]\n`);
         }
         return defaultConfigPath();
       },
     });
     // The recovery point exists, so the payload was planned for removal.
-    expect([reads > 2, result.snapshot === null]).toEqual([true, false]);
+    expect([reads > 3, result.snapshot === null]).toEqual([true, false]);
     expect(result.removed).toEqual([]);
     expect(existsSync(orphanFile)).toBe(true);
   });

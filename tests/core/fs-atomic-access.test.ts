@@ -187,6 +187,27 @@ describe.skipIf(IS_WINDOWS)("a write that follows links", () => {
     expect(lstatSync(join(tmp, "link")).isSymbolicLink()).toBe(true);
   });
 
+  test("refuses a link whose target keeps a trailing directory requirement", () => {
+    writeFileSync(join(tmp, "real"), "before");
+    for (const to of ["real/", "real/."]) {
+      const link = join(tmp, "link");
+      symlinkSync(to, link);
+      expect(() => atomicWriteFileSync(link, "new", HOST_FILE_WRITE)).toThrow(
+        /not a regular file; nothing was written/,
+      );
+      expect(readFileSync(join(tmp, "real"), "utf8")).toBe("before");
+      expect(lstatSync(link).isSymbolicLink()).toBe(true);
+      rmSync(link);
+    }
+  });
+
+  test("keeps a backslash inside a POSIX link target as a filename character", () => {
+    writeFileSync(join(tmp, "name\\"), "before");
+    symlinkSync("name\\", join(tmp, "link"));
+    atomicWriteFileSync(join(tmp, "link"), "after", HOST_FILE_WRITE);
+    expect(readFileSync(join(tmp, "name\\"), "utf8")).toBe("after");
+  });
+
   test("creates the absent file a link names, private", () => {
     symlinkSync(join(tmp, "real"), join(tmp, "link"));
     atomicWriteFileSync(join(tmp, "link"), "new", HOST_FILE_WRITE);

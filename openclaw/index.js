@@ -119,6 +119,9 @@ function linkedFile(path) {
     if (depth >= LINK_CHAIN_LIMIT)
       throw new Error(`too many symbolic links at ${path}`);
     const to = readlinkSync(file);
+    if (namesDirectoryTarget(to)) {
+      throw new Error(`${path} is a symbolic link whose target "${to}" is written as a directory, ` + "not a regular file; nothing was written.");
+    }
     const named = isAbsolute(to) ? to : `${realpathSync.native(dirname(file))}/${to}`;
     const folder = dirname(named);
     if (!existsSync(folder)) {
@@ -136,6 +139,13 @@ function linkedFile(path) {
 }
 function isSymbolicLink(path) {
   return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+}
+function linkTargetParts(target) {
+  return target.split(LINK_SEPARATOR);
+}
+function namesDirectoryTarget(target) {
+  const last = linkTargetParts(target).at(-1);
+  return last === "" || last === "." || last === "..";
 }
 function accessOf(target) {
   if (process.platform === "win32")
@@ -315,12 +325,13 @@ function withTempFile(target, contents, commit, access, flushDir, exactMode = fa
     throw err;
   }
 }
-var HOST_FILE_WRITE, PRIVATE_MODE = 384, LINK_CHAIN_LIMIT = 40, WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, NAME_MAX_BYTES = 255;
+var HOST_FILE_WRITE, PRIVATE_MODE = 384, LINK_CHAIN_LIMIT = 40, LINK_SEPARATOR, WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, NAME_MAX_BYTES = 255;
 var init_fs_atomic = __esm(() => {
   HOST_FILE_WRITE = Object.freeze({
     followLink: true,
     newFileMode: 384
   });
+  LINK_SEPARATOR = process.platform === "win32" ? /[\\/]/ : "/";
   WINDOWS_TRANSIENT_RENAME_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
   FileDriftError = class FileDriftError extends Error {
     code = FILE_DRIFT_CODE;

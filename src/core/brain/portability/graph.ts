@@ -25,6 +25,7 @@ import {
   extractWikilinks,
   FrontmatterEditError,
   listVaultPages,
+  matchFrontmatterBlock,
   parseFrontmatter,
   parseFrontmatterText,
   readPageForEdit,
@@ -32,6 +33,7 @@ import {
   writeFrontmatterAtomic,
 } from "../../vault.ts";
 import type { FrontmatterMap } from "../../types.ts";
+import { endsInsideOpenFence } from "../../text/index.ts";
 import {
   extractFrontmatterRelations,
   normalizeRelationTarget,
@@ -42,7 +44,7 @@ import { BRAIN_ROOT_REL, ensureInsideVault, isUnderBrainRoot } from "../paths.ts
 import { realVaultRelative } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
-import { renderStub } from "../wikilink.ts";
+import { isLiveWikilinkSpan, maskCodeRegions, RICH_WIKILINK_RE, renderStub } from "../wikilink.ts";
 import {
   requirePlatformDirsEnv,
   requirePolicyOperations,
@@ -214,14 +216,20 @@ function mergeIntoPage(
   const raw = readPageForEdit(path);
   const [meta, body] = parseFrontmatterText(raw);
   const linked = new Set(normalizedTargets(extractWikilinks(body)));
+  const live = liveWikilinks(body);
   const held = extractFrontmatterRelations(meta);
   const changes: Record<string, string> = Object.hasOwn(meta, "title") ? {} : { title };
   const added = new Set<string>();
   const link = (target: string): void => {
     if (linked.has(target)) return;
-    // A media target is no link to `extractWikilinks`, so it is looked for as text.
+    // A media target is no link to `extractWikilinks`, so look for a live one.
     const isMedia = extractWikilinks(`[[${target}]]`).length === 0;
-    if (isMedia && ["]]", "|", "#"].some((end) => body.includes(`[[${target}${end}`))) return;
+    if (isMedia) {
+      const present = wikilinkRepresentable(target)
+        ? live.targets.has(target)
+        : LIVE_WIKILINK_ENDS.some((end) => live.masked.includes(`[[${target}${end}`));
+      if (present) return;
+    }
     added.add(target);
   };
   for (const target of normalizedTargets(links)) link(target);
@@ -241,9 +249,55 @@ function mergeIntoPage(
       for (const target of fresh) link(target);
     }
   }
+  if (added.size > 0 && endsInsideOpenFence(rawBody(raw))) {
+    throw new FrontmatterEditError("its text ends inside an open code fence");
+  }
   const lines = [...added].toSorted().map((target) => `- [[${target}]]`);
   const next = lines.length === 0 ? body : [body, lines.join("\n")].filter(Boolean).join("\n\n");
   writeEditedPage(path, raw, editFrontmatterText(raw, changes, next));
+}
+
+const LIVE_WIKILINK_ENDS = ["]]", "|", "#"] as const;
+const BYTE_ORDER_MARK = 0xfeff;
+
+/** The body text as written, keeping the indentation `parseFrontmatterText` trims. */
+function rawBody(raw: string): string {
+  const text = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(1) : raw;
+  const block = matchFrontmatterBlock(text);
+  if (block === null) return text;
+  // The matcher folds whitespace after the closing fence into its length;
+  // start at the line break before the first body line to keep its indent.
+  const start = text.slice(0, block.length).lastIndexOf("\n") + 1;
+  return text.slice(start);
+}
+
+/** Whether `target` can appear in a wikilink the parser reads back. */
+function wikilinkRepresentable(target: string): boolean {
+  const link = `[[${target}]]`;
+  for (const match of link.matchAll(RICH_WIKILINK_RE)) {
+    if (match[0] === link && isLiveWikilinkSpan(link, 0, link.length)) return true;
+  }
+  return false;
+}
+
+interface LiveWikilinks {
+  /** `body` with code regions blanked. */
+  readonly masked: string;
+  /** Normalized targets of its live wikilinks. */
+  readonly targets: ReadonlySet<string>;
+}
+
+/** Every live wikilink target in `body`, outside code and escapes, read once. */
+function liveWikilinks(body: string): LiveWikilinks {
+  const masked = maskCodeRegions(body, (region) => " ".repeat(region.length));
+  const targets = new Set<string>();
+  for (const match of masked.matchAll(RICH_WIKILINK_RE)) {
+    if (!isLiveWikilinkSpan(masked, match.index!, match.index! + match[0].length)) continue;
+    // In a table cell the alias pipe is written `\|`.
+    const target = normalizeRelationTarget(match[1]!.replaceAll("\\|", "|"));
+    if (target !== null) targets.add(target);
+  }
+  return { masked, targets };
 }
 
 function normalizedTargets(targets: ReadonlyArray<string>): string[] {

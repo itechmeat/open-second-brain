@@ -611,8 +611,16 @@ export function editFrontmatterText(
         value === undefined || value === null ? null : `${key}: ${formatYamlValue(value)}${cr}`;
       lines = editFrontmatterLines(lines, key, line);
     }
-    // An empty block reads back only with a blank line after it.
-    if (lines.length === 0 && rest !== "" && !/\n[^\S\n]*\n/.test(close)) close += eol;
+    // An empty block reads back only with a blank line after it. Insert the
+    // separator before any indentation the block matcher kept as body space,
+    // so indented text stays code instead of becoming a paragraph.
+    if (lines.length === 0 && rest !== "" && !/\n[^\S\n]*\n/.test(close)) {
+      const lineEnd = close.indexOf("\n");
+      close =
+        lineEnd < 0
+          ? `${close}${eol}`
+          : `${close.slice(0, lineEnd + 1)}${eol}${close.slice(lineEnd + 1)}`;
+    }
     head = open + lines.map((line) => `${line}\n`).join("") + close;
   }
   if (changesBody) {
@@ -747,9 +755,8 @@ export function editPageFrontmatter(
 
 /** Write `next` over a page that still holds `raw`; false when they are equal. */
 export function writeEditedPage(path: string, raw: string, next: string): boolean {
-  if (next === raw) return false;
   try {
-    return atomicWriteFileSync(path, next, { expectBefore: raw });
+    return atomicWriteFileSync(path, next, { expectBefore: raw, skipIfUnchanged: true });
   } catch (err) {
     if (!(err instanceof FileDriftError)) throw err;
     throw new FrontmatterEditError("the page changed while it was being edited", { cause: err });

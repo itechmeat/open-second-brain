@@ -211,6 +211,22 @@ describe("payload gc on a machine that keeps its memory in the store", () => {
     }
   });
 
+  test.skipIf(process.platform === "win32")(
+    "reports a missing payload named only by the store when no payload file is stored",
+    () => {
+      switchMachine();
+      const missing = "d".repeat(64);
+      append("shared", missing);
+      symlinkSync(join(env.parent, "gone"), join(env.vault, "Away"));
+
+      const inventory = buildPayloadInventory(env.vault, env.configPath, payloadPort);
+
+      expect(inventory.stored).toEqual([]);
+      expect(inventory.missing.map((entry) => entry.sha256)).toEqual([missing]);
+      expect(inventory.unread.map((gap) => gap.path)).toEqual(["Away"]);
+    },
+  );
+
   test("below local reach a missing payload only private records name is not reported", () => {
     switchMachine();
     const both = "b".repeat(64);

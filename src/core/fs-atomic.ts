@@ -129,6 +129,12 @@ function linkedFile(path: string): string {
     // system resolves the folder part: `..` after a linked folder leads out
     // of the folder that link names, not back to where the link lies.
     const to = readlinkSync(file);
+    if (namesDirectoryTarget(to)) {
+      throw new Error(
+        `${path} is a symbolic link whose target "${to}" is written as a directory, ` +
+          "not a regular file; nothing was written.",
+      );
+    }
     const named = isAbsolute(to) ? to : `${realpathSync.native(dirname(file))}/${to}`;
     const folder = dirname(named);
     if (!existsSync(folder)) {
@@ -175,6 +181,28 @@ export function hostFileExists(path: string): boolean {
 
 function isSymbolicLink(path: string): boolean {
   return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+}
+
+/**
+ * The pieces of a raw symbolic-link target, split at the separators of the
+ * running platform. On POSIX a backslash is an ordinary filename character.
+ */
+const LINK_SEPARATOR = process.platform === "win32" ? /[\\/]/ : "/";
+
+/** `target` split into its path segments, separator rules per platform. */
+export function linkTargetParts(target: string): string[] {
+  return target.split(LINK_SEPARATOR);
+}
+
+/**
+ * Whether a symbolic link's raw target names a directory: it ends in a
+ * separator or in `.` / `..`. Resolving such a target with `dirname` and
+ * `basename` would drop that requirement and let a link to `real/` or
+ * `real/.` (where `real` is a regular file) be written as `real`.
+ */
+function namesDirectoryTarget(target: string): boolean {
+  const last = linkTargetParts(target).at(-1);
+  return last === "" || last === "." || last === "..";
 }
 
 /**

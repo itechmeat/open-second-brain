@@ -66,6 +66,12 @@ describe("editFrontmatterText", () => {
     expect(parseFrontmatterText(edited)).toEqual([{}, "Text."]);
   });
 
+  test("removing the only field keeps body indentation as code", () => {
+    const edited = editFrontmatterText("---\nlabels: [topic/x]\n---\n    code\n", { labels: null });
+    expect(edited).toBe("---\n---\n\n    code\n");
+    expect(parseFrontmatterText(edited)).toEqual([{}, "code"]);
+  });
+
   test("refuses to replace a field that holds more than the parser reads", () => {
     for (const key of ["place", "steps", "note"]) {
       expect(() => editFrontmatterText(RICH, { [key]: "x" })).toThrow(FrontmatterEditError);
@@ -162,6 +168,15 @@ describe("editing a page on disk", () => {
     const raw = readPageForEdit(page);
     writeFileSync(page, "two\n");
     expect(() => writeEditedPage(page, raw, "three\n")).toThrow(FrontmatterEditError);
+    expect(readFileSync(page, "utf8")).toBe("two\n");
+  });
+
+  test("an unchanged edit still refuses a page changed since it was read", () => {
+    const page = join(dir, "Page.md");
+    writeFileSync(page, "one\n");
+    const raw = readPageForEdit(page);
+    writeFileSync(page, "two\n");
+    expect(() => writeEditedPage(page, raw, raw)).toThrow(FrontmatterEditError);
     expect(readFileSync(page, "utf8")).toBe("two\n");
   });
 });
