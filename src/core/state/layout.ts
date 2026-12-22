@@ -17,11 +17,14 @@ import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
 
 import { noVaultRoot, processDirsEnv } from "../runtime/platform-dirs.ts";
+import { STORE_IDENTITY_FILE, STORE_PARTITIONS } from "../store/constants.ts";
 import { withoutSeenRecording } from "../store/seen-shards.ts";
 import { storeOnlyMode, type StoreOnlyMode, type StoreOnlyOptions } from "../store/store-only.ts";
 import { heldPartitions } from "../store/store-inspect.ts";
 import {
   deviceStateDirFor,
+  fileStampNow,
+  partitionDir,
   resolveConfiguredStoreRoot,
   storesStateDir,
 } from "../store/store-paths.ts";
@@ -73,38 +76,76 @@ export type StateLayout =
       readonly kind: "fresh";
       readonly root: string;
       readonly storeId: string | null;
+      /** What {@link storeId} was read from; absent when no store was. */
+      readonly identity?: StoreIdentity;
       readonly vault: string;
     }
   | {
       readonly kind: "local";
       readonly root: string;
       readonly storeId: string | null;
+      /** What {@link storeId} was read from; absent when no store was. */
+      readonly identity?: StoreIdentity;
       readonly vault: string | null;
     };
 
-/** Store ids by store root; an id never changes for a root once read. */
-const STORE_IDS = new Map<string, string>();
+/** A store id with the identity file it was read from, as that file was then. */
+export interface StoreIdentity {
+  readonly id: string;
+  readonly file: string;
+  readonly stamp: string | null;
+}
 
-function storeIdAt(root: string): string | null {
-  const known = STORE_IDS.get(root);
-  if (known !== undefined) return known;
-  let id: string | null;
+/** The store last read at each store root. */
+const STORES = new Map<string, StoreIdentity>();
+
+/**
+ * Whether the store `identity` names is still the one at its root, by one
+ * `stat`. An identity file that is gone or cannot be examined (sync
+ * rewriting it, a disk not mounted) names no other store, so it stands.
+ */
+export function storeIdentityStands(identity: StoreIdentity): boolean {
+  const now = fileStampNow(identity.file);
+  return now === null || now === identity.stamp;
+}
+
+/**
+ * The store at `root`. Another store can take the place of one a process
+ * already read, so a known id is checked against its identity file; while
+ * that file changed and names no readable store, the known one stays.
+ */
+function storeAt(root: string): StoreIdentity | null {
+  const known = STORES.get(root) ?? null;
+  if (known !== null && storeIdentityStands(known)) return known;
+  // Stamped before the reading: a change during it makes the next call read again.
+  const files = STORE_PARTITIONS.map((partition) => {
+    const file = join(partitionDir(root, partition), STORE_IDENTITY_FILE);
+    return { partition, file, stamp: fileStampNow(file) };
+  });
   try {
-    id = heldPartitions(root).storeId;
+    const { held, storeId } = heldPartitions(root);
+    const from = files.find(({ partition }) => held.has(partition));
+    if (storeId === null || from === undefined) return known;
+    const read: StoreIdentity = { id: storeId, file: from.file, stamp: from.stamp };
+    STORES.set(root, read);
+    return read;
   } catch {
-    id = null;
+    return known;
   }
-  if (id !== null) STORE_IDS.set(root, id);
-  return id;
+}
+
+/** The configured store, or `null` while none exists. */
+function configuredStore(configPath?: string): StoreIdentity | null {
+  try {
+    return storeAt(resolveConfiguredStoreRoot(configPath).root);
+  } catch {
+    return null;
+  }
 }
 
 /** The id of the configured store, or `null` while none exists. */
 export function configuredStoreId(configPath?: string): string | null {
-  try {
-    return storeIdAt(resolveConfiguredStoreRoot(configPath).root);
-  } catch {
-    return null;
-  }
+  return configuredStore(configPath)?.id ?? null;
 }
 
 /** `<device state>`: the store's own state directory, or that of all stores. */
@@ -169,18 +210,28 @@ export function stateLayout(
     );
     if (!mode.storeOnly) return { kind: "vault", root: vault };
     if (mode.reason === "no-legacy-tree") {
-      const storeId = configuredStoreId(configPath);
+      const { storeId, ...store } = layoutStore(configPath);
       const root = join(deviceStateDir(storeId), freshVaultRel(vault));
-      return { kind: "fresh", root, storeId, vault };
+      return { kind: "fresh", root, storeId, ...store, vault };
     }
   }
-  const storeId = configuredStoreId(configPath);
+  const { storeId, ...store } = layoutStore(configPath);
   return {
     kind: "local",
     root: migrationLocalRoot(storeId),
     storeId,
+    ...store,
     vault: hasVault ? vault : null,
   };
+}
+
+/** The configured store in the fields a {@link StateLayout} carries. */
+function layoutStore(configPath: string | undefined): {
+  readonly storeId: string | null;
+  readonly identity?: StoreIdentity;
+} {
+  const identity = configuredStore(configPath);
+  return identity === null ? { storeId: null } : { storeId: identity.id, identity };
 }
 
 /** The location a {@link StateLayout} names. */
@@ -212,5 +263,5 @@ export function peekStateLayout(vault: string | null, configPath?: string): Stat
 
 /** Forget the store ids this process read. For tests that recreate stores. */
 export function forgetStateLayoutCache(): void {
-  STORE_IDS.clear();
+  STORES.clear();
 }

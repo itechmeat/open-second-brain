@@ -785,13 +785,13 @@ describe("every declared refusal code is reachable", () => {
     expectActionableRemedies([...many.refusals, ...unreadable.refusals]);
   });
 
-  test("the rollback codes, all five, with a remedy each", () => {
+  test("the rollback codes, all six, with a remedy each", () => {
     const vault = seedVault();
     const dest = join(tempDir(), "moved");
     applyStateMigration(plan(vault, dest), restrictToOwner);
 
     // One condition per bound entry, so no two of them compete for the
-    // same file and the plan has to report all five.
+    // same file and the plan has to report all six.
     writeFileSync(join(dest, ".open-second-brain/brain.sqlite"), "edited at the destination");
     rmSync(join(dest, ".open-second-brain/ingest-manifest.json"));
     write(join(vault, "Brain/log/2026-08-16.md"), "# written again since\n");
@@ -799,6 +799,11 @@ describe("every declared refusal code is reachable", () => {
     const metrics = surfacePath(vault, STATE_SURFACE_ID.metrics);
     mkdirSync(dirname(metrics), { recursive: true });
     symlinkSync(tempDir(), metrics, "junction");
+    const manifestPath = join(dest, MIGRATION_MANIFEST_FILE);
+    const { digest: _digest, ...body } = JSON.parse(readFileSync(manifestPath, "utf8"));
+    const undeclared = { relative_path: "data/other.sqlite", bytes: 0, digest: sha256Hex("") };
+    body.entries.push(undeclared);
+    writeFileSync(manifestPath, JSON.stringify(sealWithDigest(body)));
 
     const p = planStateRollback({ destination: dest });
     const seen = new Set(p.refusals.map((r) => r.code));

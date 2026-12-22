@@ -2735,7 +2735,7 @@ Seven refusal classes, each a distinct repair:
 
 | Code                   | Refused because                                                                                                                                                                                                                     |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `symlink`              | a bound path is a symbolic link. A migration copies bytes, so the link would arrive pointing at the OLD location and its target would silently stay behind                                                                          |
+| `symlink`              | a bound path is a symbolic link. A migration copies bytes, so the link would arrive pointing at the OLD location and its target would silently stay behind; or a folder above it is a link that leads outside the vault, where the move would delete files                                                                          |
 | `special_file`         | a FIFO, socket or device node, which has no bytes to copy; copying it would produce a plain file that only looks like the original                                                                                                  |
 | `destination_occupied` | the destination exists and is not an empty directory, or could not be examined or listed. Merging would make the manifest unable to say which files this migration put there                                                        |
 | `insufficient_space`   | the destination filesystem has less free space than the plan needs, or its free space could not be measured at all                                                                                                                  |
@@ -2766,7 +2766,9 @@ skeleton, so the identical retry is not blocked by the abort - and leaves
 the source exactly as it found it. Only once the whole tree has landed and
 verified does the removal pass run, and it prunes only directories that are
 now empty, so an operator's own file inside a state root keeps its parent
-alive.
+alive. Right before each removal both copies are read again: a file edited,
+or whose copy was lost, while the others were being copied stays in the
+vault, is named, and the command exits `1`.
 
 The destination gets `state-migration.json`: a schema version, the digest
 algorithm, the source type, the absolute source and destination roots, the
@@ -2791,6 +2793,15 @@ The ladder is the migration's: a bare invocation (or `--dry-run`) plans and
 prints, `--apply --yes` performs it, and `--apply` without `--yes` prompts
 on a TTY and is refused under `--json` or a non-TTY stdin.
 
+The two folders must lie apart. One folder under two names, or one inside
+the other, is refused before anything is read, because a file could be its
+own copy; move the folder with the manifest out of the vault and roll back
+from its new place.
+
+A rollback that stopped, or refused some files, is finished by running it
+again: a file whose copy is gone and whose bound bytes are back in the vault
+counts as restored.
+
 Only what the manifest binds AND whose digest still matches goes back.
 Everything else is refused by name and left exactly where it is: nothing
 this verb can do makes an operator's later edit recoverable, so the one
@@ -2799,9 +2810,11 @@ thing it must never do is delete it.
 | Code                     | Left alone because                                                                             |
 | ------------------------ | ---------------------------------------------------------------------------------------------- |
 | `digest_mismatch`        | the destination copy has changed since the migration                                           |
-| `missing_at_destination` | the manifest binds it and nothing is there now                                                 |
+| `missing_at_destination` | the manifest binds it, nothing is there now, and the vault does not hold the bound bytes       |
 | `source_diverged`        | something has written the source path since the migration                                      |
 | `unreadable`             | this run could not read one end of it, so it cannot be shown to be the file the manifest binds |
+| `leads_outside`          | a symbolic link stands on the way to one end of it                                             |
+| `not_a_state_path`       | no state of this tool lives there; a search index a setting had put there comes back when `OPEN_SECOND_BRAIN_SEARCH_DB` or `search_db_path` names it |
 
 Every entry is measured AGAIN at apply time, because a plan is a statement
 about the moment it was made. The manifest is removed only when there is

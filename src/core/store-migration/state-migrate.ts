@@ -25,7 +25,9 @@
  * leaves the source exactly as it found it; only once the whole tree has
  * landed and verified does the removal pass run. A move implemented as
  * per-file rename would be faster and would also be the shape that
- * strands a tree across two directories.
+ * strands a tree across two directories. The removal reads both copies of
+ * a file once more: one edited while the others were copied stays, and the
+ * result names it.
  *
  * ## Put back only what is still the same
  *
@@ -79,7 +81,7 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { atomicWriteFileSync, FileDriftError } from "../fs-atomic.ts";
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
 import { requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
 import { linkBelow, realpathInsideVault } from "../path-safety.ts";
@@ -93,8 +95,11 @@ import {
 import { isWriterLockHeld } from "../search/store/writer-lock.ts";
 import {
   inventoryStateSurfaces,
+  ledgerShards,
   STATE_REACHABILITY,
   STATE_SURFACE_ID,
+  STATE_SURFACES,
+  statePathCheck,
   type StateInventoryInput,
   type StateSurfaceId,
 } from "../state/surfaces.ts";
@@ -148,6 +153,7 @@ export const ROLLBACK_REFUSAL = Object.freeze({
   missingAtDestination: "missing_at_destination",
   sourceDiverged: "source_diverged",
   leadsOutside: "leads_outside",
+  notAStatePath: "not_a_state_path",
   unreadable: "unreadable",
 } as const);
 
@@ -299,13 +305,21 @@ export function planStateMigration(input: MigrationPlanInput): MigrationPlan {
       });
       continue;
     }
-    inVaultRoots.set(rel, surface.id);
+    if (STATE_SURFACES.find(({ id }) => id === surface.id)?.sharded_ledger === true) {
+      // One file per device: the name of the surface need not be among them.
+      for (const shard of ledgerShards(surface.path)) {
+        inVaultRoots.set(vaultRelative(source, shard)!, surface.id);
+      }
+    } else inVaultRoots.set(rel, surface.id);
   }
 
   const canonicalRoots = collapseNested([...inVaultRoots.keys()]);
 
   const entries: MigrationEntry[] = [];
-  for (const root of canonicalRoots) collect(source, root, entries, refusals);
+  for (const root of canonicalRoots) {
+    if (folderLeadsOut(source, root)) refusals.push(linkedAbove(source, root));
+    else collect(source, root, entries, refusals);
+  }
   entries.sort((a, b) => (a.relative_path < b.relative_path ? -1 : 1));
   const totalBytes = entries.reduce((sum, entry) => sum + entry.bytes, 0);
 
@@ -389,6 +403,79 @@ function linkedEnd(
 ): string | null {
   const root = [plan.destination, plan.source].find((r) => throughLink(r, rel, canonicalRoots));
   return root === undefined ? null : absolute(root, rel);
+}
+
+/** Whether the folder that holds the canonical root `rel` leads out of `source`. */
+function folderLeadsOut(source: string, rel: string): boolean {
+  try {
+    return !realpathInsideVault(dirname(absolute(source, rel)), source);
+  } catch {
+    return false; // it cannot be examined: `collect` refuses it as unreadable
+  }
+}
+
+/** The refusal of a canonical root whose folder is reached through a link out of the vault. */
+function linkedAbove(source: string, rel: string): MigrationRefusal {
+  const path = absolute(source, rel);
+  return {
+    code: MIGRATION_REFUSAL.symlink,
+    path,
+    found: `a place reached through a symbolic link that leads outside the vault (${realPath(dirname(path))})`,
+    remedy:
+      "moving it would delete files outside the vault; replace the link with the folder it " +
+      "names, then plan again",
+  };
+}
+
+/** Whether something is at `path`, a link whose target is gone included. */
+function isOccupied(path: string): boolean {
+  return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+}
+
+/**
+ * Delete `path` only while it holds the bytes `digest` binds; null once it
+ * is gone, else why it stays. A write during the reading shows in the stat.
+ */
+function removeBound(path: string, digest: string): string | null {
+  const stamp = (): string | null => {
+    const stat = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+    return stat === undefined
+      ? null
+      : `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
+  };
+  const before = stamp();
+  const probe = digestOf(path);
+  if (probe.state === DIGEST_PROBE.absent) return null;
+  if (probe.state === DIGEST_PROBE.unreadable) return probe.reason;
+  if (probe.digest !== digest || stamp() !== before) {
+    return `changed since it was measured (bound ${digest}, now ${probe.digest})`;
+  }
+  rmSync(path, { force: true });
+  return null;
+}
+
+/** The device and file number of what `path` leads to; null when there is none to compare. */
+function folderIdentity(path: string): string | null {
+  try {
+    const stat = statSync(path, { bigint: true });
+    return stat.ino === 0n ? null : `${stat.dev}:${stat.ino}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether `path` is `dir` or lies below it, by name or by the folder the
+ * filesystem finds: another spelling, a link and a mount count.
+ */
+function isWithin(path: string, dir: string): boolean {
+  if (path === dir || path.startsWith(dir.endsWith(sep) ? dir : `${dir}${sep}`)) return true;
+  const wanted = folderIdentity(dir);
+  if (wanted === null) return false;
+  for (let at = path; ; at = dirname(at)) {
+    if (folderIdentity(at) === wanted) return true;
+    if (dirname(at) === at) return false;
+  }
 }
 
 /** Drop every path that lies under another one in the same set, then sort. */
@@ -538,13 +625,13 @@ function reservedNamespaceRefusals(source: string, destination: string): Migrati
       remedy,
     });
   };
-  if (realDestination === realSource || realDestination.startsWith(`${realSource}${sep}`)) {
+  if (isWithin(realDestination, realSource)) {
     push(
       `a path inside the vault being migrated (${source})`,
       "name a destination outside the vault; copying the state tree into itself would " +
         "recurse into the copy it is making",
     );
-  } else if (realSource.startsWith(`${realDestination}${sep}`)) {
+  } else if (isWithin(realSource, realDestination)) {
     push(
       `an ancestor of the vault being migrated (${source})`,
       "name a destination that does not contain the vault; every source path is already " +
@@ -738,10 +825,19 @@ function writerLockRefusal(
 
 // ----- Applying a migration -------------------------------------------------
 
+/** One file whose copy landed and whose original was not deleted, and why. */
+export interface MigrationKept {
+  readonly relative_path: string;
+  readonly path: string;
+  readonly reason: string;
+}
+
 export interface MigrationResult {
   readonly manifest_path: string;
   /** Vault-relative paths that landed and verified, in manifest order. */
   readonly moved: ReadonlyArray<string>;
+  /** Files still in the vault because one of their copies changed while the move ran. */
+  readonly kept: ReadonlyArray<MigrationKept>;
   readonly bytes: number;
 }
 
@@ -771,11 +867,36 @@ export function applyStateMigration(
     );
   }
 
-  const landed: string[] = [];
+  // The whole destination may have changed since the operator read the plan.
+  if (lstatSync(plan.destination, { throwIfNoEntry: false })?.isDirectory() === false) {
+    throw new StateMigrationError(
+      `the destination ${plan.destination} is no longer a plain folder ` +
+        `(${MIGRATION_REFUSAL.destinationOccupied}); nothing has been moved - move aside what ` +
+        "is there, then plan and apply again",
+    );
+  }
+  const manifestPath = join(plan.destination, MIGRATION_MANIFEST_FILE);
+  if (isOccupied(manifestPath)) {
+    throw new StateMigrationError(
+      `${manifestPath} appeared after this plan was made ` +
+        `(${MIGRATION_REFUSAL.destinationOccupied}); nothing has been moved - name another ` +
+        "destination, or roll that migration back first",
+    );
+  }
+
+  const roots = plan.manifest.canonical_roots;
+  const landed: { readonly path: string; readonly digest: string }[] = [];
   const prepared = new Set<string>();
   try {
     for (const entry of plan.manifest.entries) {
       const target = absolute(plan.destination, entry.relative_path);
+      const linked = linkedEnd(plan, entry.relative_path, roots);
+      if (linked !== null) {
+        throw new StateMigrationError(
+          `${linked} is reached through a symbolic link that was not there when this plan was ` +
+            "made; replace the link with a plain folder, then plan and apply again",
+        );
+      }
       // `destination_occupied` again, one confirmation later. The plan
       // measured it before the operator read it, and anything that
       // arrived since would be overwritten here AND removed by the
@@ -783,20 +904,13 @@ export function applyStateMigration(
       // clobbered. `lstat` rather than `existsSync`: a dangling symlink
       // is something at the target too, and copying through it writes
       // wherever it points.
-      if (lstatSync(target, { throwIfNoEntry: false }) !== undefined) {
+      if (isOccupied(target)) {
         throw new StateMigrationError(
           `${target} appeared at the destination after this plan was made ` +
             `(${MIGRATION_REFUSAL.destinationOccupied}); it is left exactly as it is and ` +
             "nothing was copied onto it - move it aside, then plan and apply again",
         );
       }
-      // Recorded BEFORE the write rather than after the verify: the
-      // unwind has to remove what this run WROTE, and a copy that failed
-      // part way through, or landed with the wrong bytes, has still
-      // written something. The occupancy check above is what makes that
-      // safe - nothing was at this path a moment ago, so whatever is
-      // there now is ours to take back.
-      landed.push(target);
       copyStateFile(
         absolute(plan.source, entry.relative_path),
         plan.destination,
@@ -805,6 +919,10 @@ export function applyStateMigration(
         prepared,
       );
       const digest = sha256HexOfFile(target);
+      // Recorded before the verdict: a copy that landed with the wrong
+      // bytes is this run's to take back too. One that failed part way has
+      // left nothing under this name.
+      landed.push({ path: target, digest });
       if (digest !== entry.digest) {
         throw new StateMigrationError(
           `${entry.relative_path} did not land intact: the manifest binds ${entry.digest} ` +
@@ -813,7 +931,9 @@ export function applyStateMigration(
       }
     }
   } catch (error) {
-    for (const target of landed.toReversed()) rmSync(target, { force: true });
+    for (const { path, digest } of landed.toReversed()) {
+      if (!linkBelow(path, plan.destination)) removeBound(path, digest);
+    }
     // From the destination ITSELF rather than from the canonical roots.
     // The copy pass creates every intermediate directory on the way down
     // with `mkdirSync(..., { recursive: true })`, and a prune that starts
@@ -830,14 +950,16 @@ export function applyStateMigration(
     );
   }
 
-  const manifestPath = join(plan.destination, MIGRATION_MANIFEST_FILE);
   atomicWriteFileSync(manifestPath, `${JSON.stringify(plan.manifest, null, 2)}\n`);
 
+  const kept: MigrationKept[] = [];
   try {
     for (const entry of plan.manifest.entries) {
-      rmSync(absolute(plan.source, entry.relative_path), { force: true });
+      const path = absolute(plan.source, entry.relative_path);
+      const reason = removeMoved(plan, entry);
+      if (reason !== null) kept.push({ relative_path: entry.relative_path, path, reason });
     }
-    pruneEmptyDirectories(plan.source, plan.manifest.canonical_roots);
+    pruneEmptyDirectories(plan.source, roots);
   } catch (error) {
     // Past the commit point, and that is the news. Every bound file is
     // at the destination and was re-digested there, and the manifest is
@@ -856,9 +978,29 @@ export function applyStateMigration(
 
   return {
     manifest_path: manifestPath,
-    moved: plan.manifest.entries.map((entry) => entry.relative_path),
+    moved: plan.manifest.entries
+      .map((entry) => entry.relative_path)
+      .filter((rel) => !kept.some((file) => file.relative_path === rel)),
+    kept,
     bytes: plan.manifest.total_bytes,
   };
+}
+
+/**
+ * Delete the original of `entry`, whose copy landed; null once it is gone,
+ * else why it stays. Files are copied one after another, so an early one
+ * can be edited, and its copy lost, while a later one is still on its way.
+ */
+function removeMoved(plan: MigrationPlan, entry: MigrationEntry): string | null {
+  const rel = entry.relative_path;
+  const linked = linkedEnd(plan, rel, plan.manifest.canonical_roots);
+  if (linked !== null) return `${linked} is now reached through a symbolic link`;
+  const copy = absolute(plan.destination, rel);
+  const landed = digestOf(copy);
+  if (landed.state !== DIGEST_PROBE.digest || landed.digest !== entry.digest) {
+    return `its copy at ${copy} is no longer whole`;
+  }
+  return removeBound(absolute(plan.source, rel), entry.digest);
 }
 
 /**
@@ -870,7 +1012,9 @@ export function applyStateMigration(
  * `rm -r` of the root.
  */
 function pruneEmptyDirectories(base: string, roots: ReadonlyArray<string>): void {
-  for (const root of roots) pruneIfEmpty(absolute(base, root));
+  for (const root of roots) {
+    if (!throughLink(base, root, roots)) pruneIfEmpty(absolute(base, root));
+  }
 }
 
 /**
@@ -959,6 +1103,13 @@ export interface RollbackPlanInput {
    * Absent means the recorded root, which then has to still be there.
    */
   readonly vault?: string;
+  /**
+   * The environment and the machine config that name the search index: one
+   * a setting put elsewhere in the vault is a state path by that setting
+   * alone. Absent: only the default places count.
+   */
+  readonly env?: NodeJS.ProcessEnv;
+  readonly config?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -974,10 +1125,25 @@ export function planStateRollback(input: RollbackPlanInput): RollbackPlan {
   const manifest = readManifest(manifestPath);
   const source = rollbackSource(manifest, input.vault ?? null, manifestPath);
 
+  refuseSharedRoot(source, destination);
+  // The setting may still name the vault's old place after a rename.
+  const settings = { env: input.env ?? {}, config: input.config ?? {} };
+  const declared = [source, manifest.source_root].map((root) => {
+    const check = statePathCheck(root, settings);
+    return (rel: string): boolean => check(absolute(root, rel));
+  });
+
   const restore: RollbackEntry[] = [];
   const refusals: RollbackRefusal[] = [];
 
   for (const entry of manifest.entries) {
+    if (!declared.some((isState) => isState(entry.relative_path))) {
+      if (!mayBeMovedPath(entry.relative_path)) throw noMovedPath(manifestPath, entry);
+      refusals.push(
+        undeclaredRefusal(entry.relative_path, absolute(destination, entry.relative_path)),
+      );
+      continue;
+    }
     const from = absolute(destination, entry.relative_path);
     const to = absolute(source, entry.relative_path);
     const linked = linkedEnd(
@@ -994,33 +1160,34 @@ export function planStateRollback(input: RollbackPlanInput): RollbackPlan {
       refusals.push(unreadableRefusal(entry.relative_path, from, atDestination.reason));
       continue;
     }
-    if (atDestination.state === DIGEST_PROBE.absent) {
-      refusals.push({
-        code: ROLLBACK_REFUSAL.missingAtDestination,
-        relative_path: entry.relative_path,
-        path: from,
-        found: "the manifest binds it, but nothing is there now",
-        remedy:
-          "restore it from a backup into the destination and roll back again; this run will " +
-          "not invent a file it cannot read",
-      });
-      continue;
-    }
-    if (atDestination.digest !== entry.digest) {
-      refusals.push({
-        code: ROLLBACK_REFUSAL.digestMismatch,
-        relative_path: entry.relative_path,
-        path: from,
-        found: `changed since the migration (bound ${entry.digest}, now ${atDestination.digest})`,
-        remedy:
-          "it is left exactly where it is and is never deleted; copy it somewhere safe, or " +
-          "keep the destination as the live location for it",
-      });
+    if (atDestination.state === DIGEST_PROBE.digest && atDestination.digest !== entry.digest) {
+      refusals.push(
+        changedRefusal(
+          entry.relative_path,
+          from,
+          `changed since the migration (bound ${entry.digest}, now ${atDestination.digest})`,
+        ),
+      );
       continue;
     }
     const atSource = digestOf(to);
     if (atSource.state === DIGEST_PROBE.unreadable) {
       refusals.push(unreadableRefusal(entry.relative_path, to, atSource.reason));
+      continue;
+    }
+    // No copy left, and the vault holds the bound bytes: an earlier run put it back.
+    if (
+      atDestination.state === DIGEST_PROBE.absent &&
+      !(atSource.state === DIGEST_PROBE.digest && atSource.digest === entry.digest)
+    ) {
+      refusals.push(
+        missingRefusal(
+          entry.relative_path,
+          from,
+          atSource.state === DIGEST_PROBE.digest ? to : null,
+          manifestPath,
+        ),
+      );
       continue;
     }
     if (atSource.state === DIGEST_PROBE.digest && atSource.digest !== entry.digest) {
@@ -1036,6 +1203,28 @@ export function planStateRollback(input: RollbackPlanInput): RollbackPlan {
   }
 
   return { manifest_path: manifestPath, manifest, source, destination, restore, refusals };
+}
+
+/**
+ * Refuse a rollback whose two ends are one folder, or one inside the
+ * other: each file would be its own copy, and deleting the copy would
+ * delete the file.
+ */
+function refuseSharedRoot(source: string, destination: string): void {
+  const [vault, moved] = [realPath(source), realPath(destination)];
+  const [below, above] = [isWithin(moved, vault), isWithin(vault, moved)];
+  if (below && above) {
+    throw new StateMigrationError(
+      `the rollback would restore ${destination} into the same folder (${source}); nothing was ` +
+        "touched - name the vault the files go back to with `--to <dir>`",
+    );
+  }
+  if (!below && !above) return;
+  throw new StateMigrationError(
+    `${destination} and ${source} lie one inside the other, so the files a rollback deletes ` +
+      "could be the ones it restores; nothing was touched - move the folder that holds the " +
+      "manifest out of the vault, then roll back with `--from` naming its new place",
+  );
 }
 
 /**
@@ -1096,6 +1285,57 @@ function unreadableRefusal(relativePath: string, path: string, reason: string): 
       "an entry this run cannot read cannot be shown to be the one the manifest binds, so it " +
       "is left exactly as it is and the manifest is kept; make the path readable to this " +
       "user - or move aside whatever is standing in its place - and roll back again",
+  };
+}
+
+/** The one wording for a copy that no longer holds the bound bytes, plan or apply. */
+function changedRefusal(relativePath: string, path: string, found: string): RollbackRefusal {
+  return {
+    code: ROLLBACK_REFUSAL.digestMismatch,
+    relative_path: relativePath,
+    path,
+    found,
+    remedy:
+      "it is left exactly where it is and is never deleted; copy it somewhere safe, or " +
+      "keep the destination as the live location for it",
+  };
+}
+
+/** The one wording for a copy that is gone; `inVault` is the vault's file when it holds another one. */
+function missingRefusal(
+  relativePath: string,
+  path: string,
+  inVault: string | null,
+  manifestPath: string,
+): RollbackRefusal {
+  return {
+    code: ROLLBACK_REFUSAL.missingAtDestination,
+    relative_path: relativePath,
+    path,
+    found:
+      "the manifest binds it, but nothing is there now" +
+      (inVault === null ? "" : `, and ${inVault} holds other bytes than the ones bound`),
+    remedy:
+      inVault === null
+        ? "restore it from a backup into the destination and roll back again; this run will " +
+          "not invent a file it cannot read"
+        : "the file in the vault is kept as it is: if an earlier rollback put it back and it was " +
+          "edited since, nothing is left to do for it, and once no other file is refused you " +
+          `can move ${manifestPath} aside; else restore the copy from a backup`,
+  };
+}
+
+/** The one wording for a path no state surface declares. */
+function undeclaredRefusal(relativePath: string, path: string): RollbackRefusal {
+  return {
+    code: ROLLBACK_REFUSAL.notAStatePath,
+    relative_path: relativePath,
+    path,
+    found: "no state of this tool lives at that place in a vault",
+    remedy:
+      "the copy is left where it is; if it is a search index a setting had put there, roll back " +
+      "again with OPEN_SECOND_BRAIN_SEARCH_DB naming that index in the vault, else copy the " +
+      "file by hand if you know it",
   };
 }
 
@@ -1178,28 +1418,27 @@ function readManifest(manifestPath: string): MigrationManifest {
         "the manifest from a backup",
     );
   }
-  for (const { relative_path: path } of manifest.entries) {
-    if (isMovedPath(path)) continue;
-    throw new StateMigrationError(
-      `the migration manifest at ${manifestPath} names ${JSON.stringify(path)}, which no migration ` +
-        `moves: a migration takes no Markdown file outside ${BRAIN_ROOT_REL}/ and nothing outside ` +
-        "the vault. Restore the manifest from a backup",
-    );
-  }
   return manifest;
 }
 
+/** The refusal of a whole manifest that names a file no migration takes. */
+function noMovedPath(manifestPath: string, entry: MigrationEntry): StateMigrationError {
+  return new StateMigrationError(
+    `the migration manifest at ${manifestPath} names ${JSON.stringify(entry.relative_path)}, which no ` +
+      `migration moves: a migration takes no Markdown file outside ${BRAIN_ROOT_REL}/ but one in a ` +
+      "state folder. Restore the manifest from a backup",
+  );
+}
+
 /**
- * Whether a migration can have moved `path`. The digest of a manifest says
- * that it is whole, not who wrote it, and a rollback creates what it names:
- * a Markdown file outside `Brain/` is a note of the user or a page of the
- * human view, and no declared surface.
+ * Whether a path no state surface declares may still come from a real
+ * migration (a search index under a setting that has changed). The digest
+ * of a manifest says that it is whole, not who wrote it, and a rollback
+ * creates what it names: a Markdown file outside `Brain/` is a note of the
+ * user or a page of the human view, so such a manifest is refused whole.
  */
-function isMovedPath(path: string): boolean {
-  // A backslash parts folders on Windows only; elsewhere a name may hold one.
-  const parts = path.split(sep === "/" ? "/" : /[\\/]/u);
-  if (parts.some((part) => ["", ".", ".."].includes(part))) return false;
-  return parts[0] === BRAIN_ROOT_REL || !/\.md(?:[. ]*|:.*)$/iu.test(path);
+function mayBeMovedPath(path: string): boolean {
+  return path.startsWith(`${BRAIN_ROOT_REL}/`) || !/\.md(?:[. ]*|:.*)$/iu.test(path);
 }
 
 /** The three answers a path can give when asked for its digest. */
@@ -1266,6 +1505,7 @@ export function applyStateRollback(
 ): RollbackResult {
   requireOwnerProtection(protectToOwner);
   assertNoMigrationInProgress(plan.source);
+  refuseSharedRoot(plan.source, plan.destination);
   const restored: string[] = [];
   const refused: RollbackRefusal[] = [...plan.refusals];
   const prepared = new Set<string>();
@@ -1286,6 +1526,21 @@ export function applyStateRollback(
       refused.push(leadsOutsideRefusal(entry.relative_path, linked));
       continue;
     }
+    const copy = digestOf(entry.from);
+    if (copy.state === DIGEST_PROBE.unreadable) {
+      refused.push(unreadableRefusal(entry.relative_path, entry.from, copy.reason));
+      continue;
+    }
+    if (copy.state === DIGEST_PROBE.digest && copy.digest !== bound.digest) {
+      refused.push(
+        changedRefusal(
+          entry.relative_path,
+          entry.from,
+          `changed since the plan was made (bound ${bound.digest}, now ${copy.digest})`,
+        ),
+      );
+      continue;
+    }
     const atSource = digestOf(entry.to);
     if (atSource.state === DIGEST_PROBE.unreadable) {
       refused.push(unreadableRefusal(entry.relative_path, entry.to, atSource.reason));
@@ -1296,7 +1551,26 @@ export function applyStateRollback(
       continue;
     }
     if (atSource.state === DIGEST_PROBE.absent) {
-      copyStateFile(entry.from, plan.source, entry.relative_path, protectToOwner, prepared);
+      if (copy.state === DIGEST_PROBE.absent) {
+        refused.push(missingRefusal(entry.relative_path, entry.from, null, plan.manifest_path));
+        continue;
+      }
+      try {
+        copyStateFile(entry.from, plan.source, entry.relative_path, protectToOwner, prepared);
+      } catch (error) {
+        // The vault made its own file while the copy was written: that one stays.
+        if (!(error instanceof FileDriftError)) throw error;
+        const now = digestOf(entry.to);
+        refused.push(
+          divergedRefusal(
+            entry.relative_path,
+            entry.to,
+            bound.digest,
+            now.state === DIGEST_PROBE.digest ? now.digest : "unknown",
+          ),
+        );
+        continue;
+      }
       const digest = sha256HexOfFile(entry.to);
       if (digest !== bound.digest) {
         throw new StateMigrationError(
@@ -1306,8 +1580,9 @@ export function applyStateRollback(
         );
       }
     }
-    rmSync(entry.from, { force: true });
-    restored.push(entry.relative_path);
+    const stays = removeBound(entry.from, bound.digest);
+    if (stays === null) restored.push(entry.relative_path);
+    else refused.push(changedRefusal(entry.relative_path, entry.from, stays));
   }
   pruneEmptyDirectories(plan.destination, plan.manifest.canonical_roots);
 

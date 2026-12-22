@@ -13,4 +13,6 @@
 - [x] 11. A running process that follows a store created, a switch or a rollback made beside it
 - [x] 12. A rollback that writes back or names what another process recorded while it ran
 - [x] 13. Edits no import carries kept, a token map that keeps its revocations, and a removal that misses no archive
-- [ ] 14. Archive the change
+- [x] 14. A state move and rollback that delete no only copy, no late edit and nothing behind a link, that can be run again, and that share one rule of what state is
+- [x] 15. A restored state file that is whole or absent, a running process that follows a replaced store, and only the known store formats
+- [ ] 16. Archive the change

@@ -64,6 +64,11 @@ A skill, a token map, a state file or a restored file SHALL be published under i
 - **WHEN** a copy stops in the middle and the command is run again
 - **THEN** no part of the copy is taken for the user's file, and the second run places it
 
+#### Scenario: A state file of an earlier release was cut
+
+- **WHEN** a switched machine restores its backed-up state files for the first time and one of them holds only the beginning of its backup
+- **THEN** the cut file is kept under `adopt-conflicts/`, the whole one takes its place, and any other file that differs stays as it is
+
 #### Scenario: The snapshot archive is damaged
 
 - **WHEN** a rollback cannot extract the snapshot archive and a copy of it extracts
@@ -118,6 +123,58 @@ The migration SHALL note its copy of the MCP token map before it makes it, and a
 - **WHEN** the machine is rolled back
 - **THEN** the vault gets the machine's current map, and the machine keeps its own file
 
+### Requirement: A state move and its rollback delete no file that has no whole copy
+
+`o2b state migrate` and `o2b state rollback` SHALL delete a file only when the bytes the manifest binds are at the other end and the file still holds them when it is deleted. Every other file SHALL stay, be named, and make the command exit 1. A rollback whose two folders are one folder, or lie one inside the other, SHALL be refused before any file changes. Neither command SHALL copy or delete through a link that leads out of its folder, one put there after the plan included.
+
+#### Scenario: Both ends of a rollback are one folder
+
+- **WHEN** `--from` and `--to` name one folder, by the same path or through a link
+- **THEN** the rollback refuses, and every file and the manifest stay
+
+#### Scenario: A file is edited while others are copied
+
+- **WHEN** a file of the vault changes after its copy was made and before the removal reaches it
+- **THEN** the edited file stays in the vault and the command names it
+
+#### Scenario: A copy is edited while the rollback waits for its answer
+
+- **WHEN** a copy changes after the rollback was planned
+- **THEN** the copy stays, the vault does not take it for the bound file, and the manifest is kept
+
+#### Scenario: A folder above a state folder is a link
+
+- **WHEN** the folder that holds a state folder is a link out of the vault
+- **THEN** the migration refuses, names the place and says to replace the link
+
+### Requirement: A state rollback that stopped can be finished
+
+A file whose copy is gone and whose bound bytes are in the vault SHALL count as restored. When the vault holds other bytes and no copy is left, the refusal SHALL say that the file in the vault is kept and how to end the rollback.
+
+#### Scenario: The rollback stopped part way
+
+- **WHEN** a rollback put some files back, stopped, and is run again
+- **THEN** it restores the rest, refuses nothing, and removes the manifest
+
+### Requirement: A state move and its rollback agree on what state is
+
+Both SHALL take a path for state only at or below a declared state place, a file a ledger keeps per device included, or at the search index the settings name. A file of any type in a state folder SHALL come back. A path of the manifest that is no state place SHALL be refused by name, and the other files SHALL come back.
+
+#### Scenario: A state folder holds a Markdown file
+
+- **WHEN** a vault with a `README.md` in its secrets folder is moved and rolled back
+- **THEN** the file is back in the vault
+
+#### Scenario: The machine has a device id
+
+- **WHEN** the vault holds the maintenance ledger of a device and no file with the ledger's own name
+- **THEN** the migration moves the file of that device
+
+#### Scenario: A manifest names a place that is no state place
+
+- **WHEN** a manifest names a file under `.git/`
+- **THEN** the rollback creates no such file, names it, and restores the others
+
 ### Requirement: Vaults of one store keep their own records
 
 The removal marker, the import watermark and the import throttle SHALL be kept per vault. The single files of 2.6.4 and earlier SHALL still count: the marker for the vault it names, the others for a vault that has none of its own.
@@ -129,12 +186,17 @@ The removal marker, the import watermark and the import throttle SHALL be kept p
 
 ### Requirement: A running process follows this machine's state
 
-Where this machine's state lives, and that the machine is switched, SHALL be remembered by a process only while the switch marker, the machine configuration and the vault are as they were when it was found. A process started before a store was created, the machine was switched or a migration was rolled back SHALL follow the change at its next write, and SHALL honour a freeze set after it.
+A process SHALL remember where this machine's state lives, and that the machine is switched, only while the switch marker, the machine configuration, the store's identity file and the vault are as they were when it was found. Its next write SHALL follow a store created or replaced, a switch and a rollback, and SHALL honour a freeze set after them. An identity file that is gone or cannot be read names no other store, so what was known SHALL stay.
 
 #### Scenario: A server was running before the store existed
 
 - **WHEN** another process creates the store and freezes the vault
 - **THEN** the server refuses the next write and names the freeze
+
+#### Scenario: Another store takes the place of the one a server reads
+
+- **WHEN** a store with another id is put at the same root and frozen
+- **THEN** the server uses the state folder of the new store, refuses the next write, and the freeze of the former store no longer counts
 
 #### Scenario: A server was running before a rollback
 
@@ -157,7 +219,7 @@ A rollback SHALL write back into the legacy tree, once, each record another proc
 
 ### Requirement: An unknown store format is refused before any write
 
-A release that finds a store format it does not know SHALL refuse to open the store and SHALL ask for an update. A store with no format field or a known one SHALL open as before.
+A release that finds a store format it does not know SHALL refuse to open the store and SHALL ask for an update. A number below the first format, or between two, is unknown too. A store with no format field or a known one SHALL open as before.
 
 #### Scenario: Another machine moved the store to a newer format
 

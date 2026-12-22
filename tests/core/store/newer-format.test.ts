@@ -53,7 +53,7 @@ function setFormat(format: unknown): void {
 
 const tree = (): string[] => (readdirSync(a.storeRoot, { recursive: true }) as string[]).toSorted();
 
-for (const format of [2, 99, "next", null]) {
+for (const format of [2, 99, "next", null, -1, 0, 0.5]) {
   test(`format ${JSON.stringify(format)}: refused before any write, with what to do`, () => {
     const handle = a.store();
     setFormat(format);

@@ -1163,11 +1163,12 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
 
   "src/core/state/machine-state.ts": {
     categories: [C.archiveTransfer, C.machineArtifact],
-    calls: ["cpSync", "writeFileSync"],
+    calls: ["writeFileSync"],
     reason:
       "Resolves where this machine's state lives, and on a store-only machine writes only " +
       "device-local state outside the vault: the one-time restore of the migration backup " +
-      "(`cpSync` of each backed-up file that has no live copy) and the marker that records it. " +
+      "(each backed-up file that has no live copy, through `restoreFile` of `state-moves.ts`) " +
+      "and the marker that records it. " +
       "Its one join onto the vault reads the `.open-second-brain/` an older release kept in a " +
       "bare vault, copied once into the device-local root by `state-moves.ts`; the vault is " +
       "never written. Neither is a note, so the shared note writer has nothing to stamp.",
@@ -1180,7 +1181,8 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "`o2b state migrate` moves the whole declared state tree to another filesystem. Each file " +
       "goes byte for byte through the shared atomic writer (`copyStateFile`) and is re-digested " +
       "at the destination against the digest the plan bound. The `rmSync` removes each " +
-      "source only after every copy landed AND verified, and removes the destination copies again " +
+      "source only after every copy landed AND verified, and only while both copies still hold " +
+      "the bound bytes, and removes the destination copies again " +
       "on the unwind - the same file list, in reverse. `rmdirSync` prunes only directories " +
       "`pruneIfEmpty` proved empty, so nothing that arrived beside the migration is ever removed. " +
       "The manifest that binds all of it DOES go through `atomicWriteFileSync`, because that one " +

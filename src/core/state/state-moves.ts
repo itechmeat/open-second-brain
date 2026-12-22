@@ -45,7 +45,6 @@ import {
   unlinkSync,
   utimesSync,
   writeFileSync,
-  writeSync,
 } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 
@@ -100,7 +99,7 @@ function mkdirOwnerOnly(dir: string): void {
 function writeExclusive(path: string, bytes: Buffer): void {
   const fd = openSync(path, "wx", 0o600);
   try {
-    writeSync(fd, bytes);
+    writeFileSync(fd, bytes);
     fsyncSync(fd);
   } catch (err) {
     closeSync(fd);
@@ -108,6 +107,16 @@ function writeExclusive(path: string, bytes: Buffer): void {
     throw err;
   }
   closeSync(fd);
+}
+
+/** Have the bytes of `path` on disk before a name or a removal relies on them. */
+function flush(path: string): void {
+  const fd = openSync(path, "r");
+  try {
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
 }
 
 function tryUnlink(path: string): void {
@@ -134,7 +143,10 @@ function copyNoClobber(file: string, target: string): boolean {
   const { atime, mtime } = statSync(file);
   try {
     copyFileSync(file, temp, constants.COPYFILE_EXCL);
-    if (process.platform !== "win32") chmodSync(temp, 0o600);
+    if (process.platform !== "win32") {
+      chmodSync(temp, 0o600);
+      flush(temp);
+    }
     utimesSync(temp, atime, mtime);
     try {
       // A hard link refuses an existing name: the exclusive publish.
@@ -157,6 +169,30 @@ function copyNoClobber(file: string, target: string): boolean {
   } finally {
     if (existsSync(temp)) tryUnlink(temp);
   }
+}
+
+/**
+ * Copy `file` to `<to>/<rel>` when nothing is there. 2.6.4 and
+ * earlier wrote the copy under its final name, so a stop could leave the
+ * beginning of the file there: that one is kept aside like any conflict and replaced. Any
+ * other file there is live state and stays. True when this call put it there.
+ */
+export function restoreFile(file: string, to: string, rel: string): boolean {
+  const target = join(to, rel);
+  if (isCutCopy(target, file)) {
+    if (!keepAside(target, join(dirname(to), ADOPT_CONFLICTS_DIR, "cut-restore"), rel)) {
+      throw new Error(`the cut copy ${target} could not be kept aside`);
+    }
+    unlinkSync(target);
+  }
+  return copyNoClobber(file, target);
+}
+
+/** Whether the regular file `path` holds only the beginning of `whole`. */
+function isCutCopy(path: string, whole: string): boolean {
+  const at = lstatSync(path, { throwIfNoEntry: false });
+  if (at === undefined || !at.isFile() || at.size >= statSync(whole).size) return false;
+  return readFileSync(whole).subarray(0, at.size).equals(readFileSync(path));
 }
 
 /** Remove the empty folders at and below `dir`, deepest first. */

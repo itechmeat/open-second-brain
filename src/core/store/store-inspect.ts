@@ -18,6 +18,7 @@ import {
   type StoreInspection,
 } from "../store-engine/index.ts";
 import {
+  isKnownStoreFormat,
   STORE_FORMAT_VERSION,
   STORE_IDENTITY_FILE,
   STORE_PARTITIONS,
@@ -47,7 +48,7 @@ export function readStoreId(dir: string): string | null {
     throw new StoreIdentityError(`${join(dir, STORE_IDENTITY_FILE)} is not valid JSON`);
   }
   const { format } = parsed;
-  if (format !== undefined && !(typeof format === "number" && format <= STORE_FORMAT_VERSION)) {
+  if (!isKnownStoreFormat(format)) {
     throw new StoreOpenError(
       `${join(dir, STORE_IDENTITY_FILE)} names store format ${JSON.stringify(format)}, which this ` +
         `release does not know (it knows format ${STORE_FORMAT_VERSION}), so the store is not ` +
