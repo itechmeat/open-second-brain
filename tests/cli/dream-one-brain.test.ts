@@ -4,18 +4,21 @@
  * every byte and lends none, through the real command and the MCP tools.
  */
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { appendFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { dream } from "../helpers/dream.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { MCPServer } from "../../src/mcp/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { runCli, type RunCliOptions } from "../helpers/run-cli.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import {
+  anyFileHolding,
   brainEntries,
   filesHolding,
   makeTwoBrains,
@@ -36,16 +39,16 @@ async function onGivenBrain(b: TwoBrains, act: () => unknown): Promise<void> {
   const before = brainEntries(b.other);
   await act();
   expect(brainEntries(b.other)).toEqual(before);
-  for (const partition of ["shared", "private"]) {
-    expect(filesHolding(b.given, partition, b.other.text)).toEqual([]);
-  }
+  // The scan finds a text a brain does hold.
+  expect(anyFileHolding(b.other, b.other.text).length).toBeGreaterThan(0);
+  expect(anyFileHolding(b.given, b.other.text)).toEqual([]);
 }
 
 /** `o2b dream <args> --config <given>` while the environment names the other brain. */
 function dreamCli(b: TwoBrains, args: ReadonlyArray<string>, opts: RunCliOptions = {}) {
   return runCli(["dream", ...args, "--config", b.given.configPath], {
     ...opts,
-    env: { OPEN_SECOND_BRAIN_CONFIG: b.other.configPath },
+    env: { ...opts.env, OPEN_SECOND_BRAIN_CONFIG: b.other.configPath },
   });
 }
 
@@ -57,11 +60,8 @@ function learned(b: TwoBrains, partition: "shared" | "private"): void {
 }
 
 /** A server started with the given brain's config. */
-const serverOf = (b: TwoBrains) =>
-  new MCPServer(
-    { vault: b.given.vault, configPath: b.given.configPath },
-    { reach: TRANSPORT_REACH.local },
-  );
+const serverOf = (b: TwoBrains, reach: TransportReach = TRANSPORT_REACH.local) =>
+  new MCPServer({ vault: b.given.vault, configPath: b.given.configPath }, { reach });
 
 interface ToolAnswer {
   result?: { isError?: boolean; content: Array<{ text: string }> };
@@ -162,6 +162,25 @@ describe("a dream entry given a config", () => {
       expect(back.result?.isError ?? false).toBe(false);
       expect(back.result!.content[0]!.text).toContain("Budgeted page number 39");
     });
+  });
+
+  test("an error is worded with the config the server was given", async () => {
+    const b = (brains = makeTwoBrains());
+    const value = fakeCredential("kappa-lambda-", "omicron-sigma-tau-upsilon");
+    appendFileSync(b.given.configPath, 'quiet_ref: "$secret:TWO_BRAINS_REF"\n');
+    process.env["TWO_BRAINS_REF"] = value;
+    try {
+      await onGivenBrain(b, async () => {
+        const server = serverOf(b, TRANSPORT_REACH.remote);
+        const answer = await callTool(b, "brain_artifact_get", { artifact_id: value }, server);
+        expect(answer.result?.isError).toBe(true);
+        expect(answer.result!.content[0]!.text).toBe(
+          `unknown or expired artifact_id: ${REDACTION_PLACEHOLDER}`,
+        );
+      });
+    } finally {
+      delete process.env["TWO_BRAINS_REF"];
+    }
   });
 
   test("a pass started from code with a config", async () => {

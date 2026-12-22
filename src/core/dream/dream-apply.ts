@@ -657,49 +657,69 @@ interface HeldPreferences {
   readonly mark: EventsMark | null;
 }
 
-/** The page with its `id` line naming `id`; every other byte of the text stays. */
+/** An `id` line as the frontmatter parser accepts it: indented, or with a space before the colon. */
+const ID_LINE_RE = /^([ \t]*id[ \t]*:)[^\r\n]*/gm;
+
+/** The page with its frontmatter's `id` line naming `id`; the rest of the text stays as it is. */
 function withSignalId(text: string, id: string): string {
-  const renamed = text.replace(/^id:[^\r\n]*/m, () => `id: ${id}`);
-  if (parseFrontmatterText(renamed)[0]["id"] !== id) {
-    throw new Error("its frontmatter has no id line that can be changed");
+  // The parser decides which line counts: the last one of the frontmatter,
+  // never one of the body.
+  for (const line of text.matchAll(ID_LINE_RE)) {
+    const end = line.index + line[0].length;
+    const renamed = `${text.slice(0, line.index)}${line[1]} ${id}${text.slice(end)}`;
+    if (parseFrontmatterText(renamed)[0]["id"] === id) return renamed;
   }
-  return renamed;
+  throw new Error("its frontmatter has no id line that can be changed");
+}
+
+/** The page under its new id and name; the signal as planned when it needs none. */
+function settleSignalName<T extends { readonly id: string; readonly path: string }>(
+  vault: string,
+  sig: T,
+): T {
+  if (basename(sig.path) === `${sig.id}.md`) return sig;
+  try {
+    const text = readFileSync(sig.path, "utf8");
+    // A page renamed by hand carries the planned id already.
+    if (parseFrontmatterText(text)[0]["id"] === sig.id) return sig;
+    const path = join(brainDirs(vault).inbox, `${sig.id}.md`);
+    if (existsSync(path)) throw new Error("the name was taken since the scan");
+    atomicWriteFileSync(sig.path, withSignalId(text, sig.id), { expectBefore: text });
+    renameWithRetry(sig.path, path);
+    return { ...sig, path };
+  } catch (err) {
+    throw new Error(
+      `dream: signal ${basename(sig.path)} could not be renamed to ${sig.id}: ${(err as Error).message}`,
+      { cause: err },
+    );
+  }
 }
 
 /**
  * Give each planned signal the scan named afresh (`withFreeSignalIds`) its
  * new page in the inbox, id and file name alike, before a rule cites it.
  * The id changes first, then the name, each in one step: a pass stopped
- * between the two leaves one page, and the next one moves it by its id.
- * A page that cannot be renamed stops the pass here, before any rule is
- * written: a rule must not cite an id no signal has.
+ * between the two leaves one page. The next one moves a consumed signal by
+ * its id; an archived one keeps the file name it has, as every archive does.
+ *
+ * A consumed signal that cannot be renamed stops the pass here, before any
+ * rule is written: a rule must not cite an id no signal has. No rule cites
+ * a signal that is only archived, so that one is reported and stays in the
+ * inbox, as every failed archive move does.
  */
 function settleSignalNames(vault: string | null, plan: PlanState): void {
   if (vault === null || signalsStoreOnly(vault)) return;
-  const settle = <T extends { readonly id: string; readonly path: string }>(
-    moves: Map<string, T>,
-  ): void => {
-    for (const [key, sig] of moves) {
-      if (basename(sig.path) === `${sig.id}.md`) continue;
-      try {
-        const text = readFileSync(sig.path, "utf8");
-        // A page renamed by hand carries the planned id already.
-        if (parseFrontmatterText(text)[0]["id"] === sig.id) continue;
-        const path = join(brainDirs(vault).inbox, `${sig.id}.md`);
-        if (existsSync(path)) throw new Error("the name was taken since the scan");
-        atomicWriteFileSync(sig.path, withSignalId(text, sig.id), { expectBefore: text });
-        renameWithRetry(sig.path, path);
-        moves.set(key, { ...sig, path });
-      } catch (err) {
-        throw new Error(
-          `dream: signal ${basename(sig.path)} could not be renamed to ${sig.id}: ${(err as Error).message}`,
-          { cause: err },
-        );
-      }
+  for (const [key, sig] of plan.signalsToMove) {
+    plan.signalsToMove.set(key, settleSignalName(vault, sig));
+  }
+  for (const [key, sig] of plan.signalsToArchive) {
+    try {
+      plan.signalsToArchive.set(key, settleSignalName(vault, sig));
+    } catch (err) {
+      plan.signalsToArchive.delete(key);
+      process.stderr.write(`warning: ${(err as Error).message}; left in the inbox\n`);
     }
-  };
-  settle(plan.signalsToMove);
-  settle(plan.signalsToArchive);
+  }
 }
 
 /**
