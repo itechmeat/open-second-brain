@@ -14,19 +14,19 @@
 const FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
 /** Up to three spaces before a blockquote marker, and one optional space after it. */
-const QUOTE_PREFIX_RE = /^ {0,3}>[ \t]?/;
+const QUOTE_PREFIX_RE = /^ {0,3}> ?/;
 
-/** A list marker and the whitespace after it, preceded by up to three spaces. */
-const LIST_MARKER_RE = /^ {0,3}(?:[-+*]|\d{1,9}[.)])[ \t]+/;
+/**
+ * A list marker and the spaces up to its content, preceded by up to three
+ * spaces. Five or more spaces after the marker are one space and indented code.
+ */
+const LIST_MARKER_RE = /^ {0,3}(?:[-+*]|\d{1,9}[.)])(?: {1,4}(?! )| )/;
 
-/** Indentation before a fence outside a list marker. */
-const FENCE_OPEN_INDENT_RE = /^ {0,3}/;
+/** A fence opener after its container prefix. */
+const CONTAINED_FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
-/** A fence opener after its container prefix and optional leaf indent. */
-const FENCE_LINE_RE = /^(`{3,}|~{3,})(.*)$/;
-
-/** A closing fence after its container prefix and peeled indentation. */
-const FENCE_CLOSE_LINE_RE = /^(`{3,}|~{3,})[ \t]*$/;
+/** A closing fence after its container prefix. */
+const CONTAINED_CLOSE_RE = /^ {0,3}(`{3,}|~{3,}) *$/;
 
 /** Columns between tab stops. */
 const TAB_STOP = 4;
@@ -75,57 +75,60 @@ export function fencedLineMask(lines: ReadonlyArray<string>): boolean[] {
   return mask;
 }
 
-/** Visual columns of `text`, expanding tabs to the next four-column stop. */
-function visualColumns(text: string): number {
-  let columns = 0;
-  for (const ch of text) {
-    columns = ch === "\t" ? columns + TAB_STOP - (columns % TAB_STOP) : columns + 1;
+/** `line` with every tab replaced by the spaces up to its next tab stop. */
+function expandTabs(line: string): string {
+  let out = "";
+  for (const ch of line) {
+    out += ch === "\t" ? " ".repeat(TAB_STOP - (out.length % TAB_STOP)) : ch;
   }
-  return columns;
+  return out;
 }
+
+/** A container a fence sits in: a blockquote, or a list item by its content column. */
+type FenceContainer = "quote" | number;
 
 interface OpenFence {
   /** The opening run of backticks or tildes. */
   readonly marker: string;
-  /** Blockquote markers that hold the fence. */
-  readonly quoteDepth: number;
-  /** Columns after the quote prefix taken by list markers. */
-  readonly contentIndent: number;
+  /** The containers that hold the fence, outermost first. */
+  readonly containers: ReadonlyArray<FenceContainer>;
 }
 
-/** The fence a line opens, after quote and list container markers, else null. */
+/** The fence a line opens, after quote and list markers in any order, else null. */
 function openFence(line: string): OpenFence | null {
   let rest = line;
-  let quoteDepth = 0;
+  const containers: FenceContainer[] = [];
   for (;;) {
-    const m = QUOTE_PREFIX_RE.exec(rest);
-    if (m === null) break;
-    rest = rest.slice(m[0].length);
-    quoteDepth += 1;
+    const quote = QUOTE_PREFIX_RE.exec(rest);
+    const prefix = quote ?? LIST_MARKER_RE.exec(rest);
+    if (prefix === null) break;
+    containers.push(quote === null ? prefix[0].length : "quote");
+    rest = rest.slice(prefix[0].length);
   }
-  let contentIndent = 0;
-  for (;;) {
-    const m = LIST_MARKER_RE.exec(rest);
-    if (m === null) break;
-    contentIndent += visualColumns(m[0]);
-    rest = rest.slice(m[0].length);
-  }
-  const indent = FENCE_OPEN_INDENT_RE.exec(rest)![0];
-  rest = rest.slice(indent.length);
-  const opened = FENCE_LINE_RE.exec(rest);
+  const opened = CONTAINED_FENCE_RE.exec(rest);
   if (opened === null) return null;
   const marker = opened[1]!;
   if (marker[0] === "`" && opened[2]!.includes("`")) return null;
-  return { marker, quoteDepth, contentIndent };
+  return { marker, containers };
 }
 
-/** `line` after `depth` blockquote markers, or null when a marker is missing. */
-function stripQuotes(line: string, depth: number): string | null {
+/**
+ * What `line` holds inside `containers`, or null when it leaves one of
+ * them. A blank line stays inside a list item and ends a blockquote.
+ */
+function insideContainers(line: string, containers: ReadonlyArray<FenceContainer>): string | null {
   let rest = line;
-  for (let i = 0; i < depth; i += 1) {
-    const m = QUOTE_PREFIX_RE.exec(rest);
-    if (m === null) return null;
-    rest = rest.slice(m[0].length);
+  for (const container of containers) {
+    if (container === "quote") {
+      const quote = QUOTE_PREFIX_RE.exec(rest);
+      if (quote === null) return null;
+      rest = rest.slice(quote[0].length);
+    } else if (rest.trim() === "") {
+      rest = "";
+    } else {
+      if (rest.slice(0, container).trim() !== "") return null;
+      rest = rest.slice(container);
+    }
   }
   return rest;
 }
@@ -133,44 +136,25 @@ function stripQuotes(line: string, depth: number): string | null {
 /**
  * Whether `text` ends inside an unclosed fenced code block. Unlike
  * {@link fencedLineMask}, an unclosed fence runs to the end, a fence opens
- * behind blockquote or list markers and closes at its container's quote
- * depth and indentation, and a container ends when a non-blank line leaves
- * it. Indented code (four or more columns before a fence) is not an opener.
+ * behind blockquote or list markers and closes inside the same containers,
+ * and it ends with a line that leaves one of them. Indented code (four or
+ * more columns before a fence) is not an opener.
  */
 export function endsInsideOpenFence(text: string): boolean {
   let fence: OpenFence | null = null;
   for (const rawLine of text.split("\n")) {
-    const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
+    const line = expandTabs(rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine);
     if (fence !== null) {
-      if (line.trim() !== "") {
-        const unquoted = stripQuotes(line, fence.quoteDepth);
-        if (unquoted !== null) {
-          const indent = /^[ \t]*/.exec(unquoted)![0];
-          const indentColumns = visualColumns(indent);
-          if (fence.contentIndent === 0 || indentColumns >= fence.contentIndent) {
-            const leafIndent =
-              fence.contentIndent === 0 ? indentColumns : indentColumns - fence.contentIndent;
-            const closed = FENCE_CLOSE_LINE_RE.exec(unquoted.slice(indent.length));
-            if (
-              closed !== null &&
-              leafIndent <= 3 &&
-              closed[1]![0] === fence.marker[0] &&
-              closed[1]!.length >= fence.marker.length
-            ) {
-              fence = null;
-              continue;
-            }
-            continue;
-          }
+      const inside = insideContainers(line, fence.containers);
+      if (inside !== null) {
+        const run = CONTAINED_CLOSE_RE.exec(inside)?.[1];
+        if (run !== undefined && run[0] === fence.marker[0] && run.length >= fence.marker.length) {
+          fence = null;
         }
-        // The quote or list container ended before this line.
-        fence = null;
-      } else {
         continue;
       }
     }
-    const opened = openFence(line);
-    if (opened !== null) fence = opened;
+    fence = openFence(line);
   }
   return fence !== null;
 }
