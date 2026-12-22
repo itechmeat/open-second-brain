@@ -43,7 +43,7 @@ export type { SkillProposalQueue } from "./marker-routing.ts";
 export type { MarkerWritebackEntry } from "./marker-writeback.ts";
 export type {
   BasenameReadPolicy,
-  FactMarkerPolicy,
+  MarkerScanPolicy,
   NoteAttributePolicy,
   NoteBatchPolicy,
   NoteRootsPolicy,
