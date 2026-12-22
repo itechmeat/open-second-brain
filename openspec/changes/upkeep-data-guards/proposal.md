@@ -39,6 +39,6 @@ None.
 3. A graph import in `merge` mode adds to an existing page and no longer replaces its text.
 4. A write that would have dropped part of a page keeps it, or is refused with the field named where it cannot.
 5. A note delete, move, rename or archive is refused while a page that may link to the note cannot be read (`reference_scan_incomplete`); its plan gains `unread_files`. A page merge is refused then too, with an error that names the page.
-6. A batch write is refused as `target_changed` when a note changed since it was read, before any operation is written.
+6. A batch write is refused as `target_changed` when a note changed since it was read. All notes are compared before the first operation is written; when one changes after that, the operations before it stand and `operations_written` counts them.
 7. An entry of the vault binding file gains `earlier`, the vaults bound to the store before.
 8. The session reference repair reports a page it passes over as `skip-unsafe`.
