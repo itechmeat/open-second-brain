@@ -71,6 +71,11 @@ A record derived from private input SHALL be written to the private partition. N
 - **WHEN** a note with a private region joins a shared topic
 - **THEN** the assignment is written to the private partition, and no shared record names the note
 
+#### Scenario: A shared topic merged into a private one
+
+- **WHEN** a shared topic has been merged into a private one and an item it owns is edited on the private topic
+- **THEN** the new text is written to the private partition only
+
 #### Scenario: A cluster of private records
 
 - **WHEN** planning groups records that were captured as private
@@ -194,7 +199,7 @@ An entry SHALL check every operation it needs before it answers early, reads or 
 
 ### Requirement: Every queue surface knows the same operations
 
-The doctor, the commands and the server of the work queue, and every pass SHALL register the work operations of topics by an explicit call. The set and the order SHALL be those the surface had before the call replaced the effect at load, and a second call SHALL change nothing.
+The doctor, the commands, the owner tool and the server of the work queue, and every pass SHALL register the work operations of topics by an explicit call. The set and the order SHALL be those the surface had before the call replaced the effect at load, and a second call SHALL change nothing.
 
 #### Scenario: A surface runs
 
@@ -250,7 +255,7 @@ No command, tool, resource or hook SHALL load more files than on the base of the
 
 ### Requirement: Results do not change beyond the corrections
 
-Apart from the freeze, the state of a signal, the mark of an incomplete read and the unavailable question, every answer, exit code, record, prompt and undo command SHALL equal that of the base, and each record SHALL name the same writer.
+Apart from the freeze, the state of a signal, the mark of an incomplete read, the unavailable question and the partition of a change to a merged topic, every answer, exit code, record, prompt and undo command SHALL equal that of the base, and each record SHALL name the same writer.
 
 #### Scenario: The writer of a record
 

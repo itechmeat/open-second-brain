@@ -6,12 +6,13 @@ Topics of Open Second Brain hold what the owner and the agents work on over week
 
 The first version of this change was written before policy, rules, claims, notes, the link graph, portability, the decision model and search had light doors, and before the dream decided to keep its registry of work operations. Its door, its context object and its lists no longer fit the tree. This version measures them again and keeps the intent.
 
-Reading the code against its promises also found four that do not hold today:
+Reading the code against its promises also found five that do not hold today:
 
 1. Planning and its questions treat a signal the owner rejected, or made private after its capture, as an ordinary shared one.
 2. The list and the show of topics give a partial answer without saying so when a shard is unreadable.
 3. The wording question takes an unreadable state for a current one.
 4. A freeze does not stop a topic change on a machine that has not switched to the store.
+5. Text typed on a private topic is written to the shared partition when the item belongs to a shared topic that was merged into it.
 
 ## What Changes
 
@@ -20,7 +21,7 @@ Two pull requests.
 **Part 1, corrections and seams.** Most of it starts now.
 
 - A test for every promise that has none, written before any code moves.
-- The four corrections, each a commit of its own with its test. They may go ahead of the rest as a change of their own.
+- The five corrections, each a commit of its own with its test. The first four go ahead of the rest as a change of their own.
 - Facts a kernel module owns are imported from its door. The readers of standing verdicts leave the file of the closed questions, so a read of topics no longer loads them.
 - The agent, the device, the folders, the budget, the facts of the decision model and the operations of the dream arrive from the caller. One composer loads them before the first write. The registration of the topic operations becomes an explicit call with the same set and order.
 - A missing member is refused by name before the first read or write, and no catch hides it.
@@ -31,7 +32,7 @@ Two pull requests.
 - Commands, tools, the digest, the doctor and the maintenance lane take the groups. The board, the pulse board, the human view, repairs and the hooks keep recorded edges until their own modules are declared.
 - `core/topics` is declared as a domain module of tier 1, with its contract page, promises, route pins and records.
 
-Apart from the four corrections, answers, exit codes, records, prompts, schemas, the order of served work and stored bytes do not change. No route, hook or command loads more files than on its base.
+Apart from the five corrections, answers, exit codes, records, prompts, schemas, the order of served work and stored bytes do not change. No route, hook or command loads more files than on its base.
 
 ## Capabilities
 
