@@ -112,19 +112,26 @@ import {
   unlinkSync,
   writeSync
 } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 function linkedFile(path) {
   let file = path;
   for (let depth = 0;isSymbolicLink(file); depth += 1) {
     if (depth >= LINK_CHAIN_LIMIT)
       throw new Error(`too many symbolic links at ${path}`);
-    file = resolve(realpathSync(dirname(file)), readlinkSync(file));
-    if (!existsSync(dirname(file))) {
-      throw new Error(`${path} is a symbolic link to ${file}, whose folder does not exist; nothing was ` + "written. Restore the folder or remove the link, then retry.");
+    const to = readlinkSync(file);
+    const named = isAbsolute(to) ? to : `${realpathSync.native(dirname(file))}/${to}`;
+    const folder = dirname(named);
+    if (!existsSync(folder)) {
+      throw new Error(`${path} is a symbolic link to ${named}, whose folder does not exist; nothing was ` + "written. Restore the folder or remove the link, then retry.");
     }
+    file = join(realpathSync.native(folder), basename(named));
   }
-  if (existsSync(file))
+  const stat = statSync(file, { throwIfNoEntry: false });
+  if (stat !== undefined) {
+    if (!stat.isFile())
+      throw new Error(`${file} is not a regular file; nothing was written.`);
     accessSync(file, constants.R_OK);
+  }
   return file;
 }
 function isSymbolicLink(path) {
@@ -145,7 +152,7 @@ function keepAccess(fd, original) {
   const own = fstatSync(fd);
   const sameOwner = own.uid === original.uid && own.gid === original.gid;
   if (!sameOwner && !tryChown(fd, original.uid, original.gid) && !tryChown(fd, own.uid, original.gid)) {
-    mode &= ~56;
+    mode &= 448 | mode >> 3 & 7;
   }
   if ((own.mode & 511) === mode)
     return;
@@ -4256,7 +4263,7 @@ var init_constants = __esm(() => {
 import { chmodSync, existsSync as existsSync3, mkdirSync as mkdirSync5, readFileSync as readFileSync4, statSync as statSync7 } from "node:fs";
 import { createHmac, randomBytes as randomBytes2 } from "node:crypto";
 import { homedir as homedir2 } from "node:os";
-import { dirname as dirname5, isAbsolute, join as join7, resolve as resolve4 } from "node:path";
+import { dirname as dirname5, isAbsolute as isAbsolute2, join as join7, resolve as resolve4 } from "node:path";
 function installNamedSecretResolver(resolver) {
   namedSecretResolver = resolver;
 }
@@ -5839,7 +5846,7 @@ import {
   readlinkSync as readlinkSync2,
   realpathSync as realpathSync4
 } from "node:fs";
-import { basename as basename4, dirname as dirname8, isAbsolute as isAbsolute2, join as join11, parse, relative as relative2, resolve as resolve7, sep as sep2 } from "node:path";
+import { basename as basename4, dirname as dirname8, isAbsolute as isAbsolute3, join as join11, parse, relative as relative2, resolve as resolve7, sep as sep2 } from "node:path";
 function errnoCode(err) {
   return err?.code;
 }
@@ -5896,7 +5903,7 @@ function firstLinkedFolder(folders) {
 }
 function isRealDirBelowPartition(partitionRoot, dir) {
   const rel = relative2(partitionRoot, dir);
-  if (rel === ".." || rel.startsWith(`..${sep2}`) || isAbsolute2(rel))
+  if (rel === ".." || rel.startsWith(`..${sep2}`) || isAbsolute3(rel))
     return false;
   let current = partitionRoot;
   for (const part of rel === "" ? [] : rel.split(sep2)) {
@@ -6208,7 +6215,7 @@ import {
   mkdirSync as mkdirSync7,
   openSync as openSync6
 } from "node:fs";
-import { dirname as dirname9, isAbsolute as isAbsolute3, join as join13, relative as relative3, sep as sep3 } from "node:path";
+import { dirname as dirname9, isAbsolute as isAbsolute4, join as join13, relative as relative3, sep as sep3 } from "node:path";
 function errnoCode2(err) {
   return err?.code;
 }
@@ -6238,7 +6245,7 @@ function assertNoVaultStoreLink(folders) {
 }
 function ensureStoreDir(partitionRoot, dir) {
   const rel = relative3(partitionRoot, dir);
-  if (rel === ".." || rel.startsWith(`..${sep3}`) || isAbsolute3(rel)) {
+  if (rel === ".." || rel.startsWith(`..${sep3}`) || isAbsolute4(rel)) {
     throw new StoreUnsafePathError(dir, "is outside the partition folder");
   }
   const vaultFolders = vaultStoreFolders(dirname9(partitionRoot), [partitionRoot]);
@@ -8994,7 +9001,7 @@ import {
   realpathSync as realpathSync5,
   unlinkSync as unlinkSync6
 } from "node:fs";
-import { basename as basename9, dirname as dirname18, isAbsolute as isAbsolute4, join as join22, relative as relative6, resolve as resolve13, sep as sep4 } from "node:path";
+import { basename as basename9, dirname as dirname18, isAbsolute as isAbsolute5, join as join22, relative as relative6, resolve as resolve13, sep as sep4 } from "node:path";
 function errnoCode4(err) {
   return err?.code;
 }
@@ -9047,7 +9054,7 @@ function firstLinkedFolder2(folders) {
 }
 function isRealDirBelowPartition2(partitionRoot, dir) {
   const rel = relative6(partitionRoot, dir);
-  if (rel === ".." || rel.startsWith(`..${sep4}`) || isAbsolute4(rel))
+  if (rel === ".." || rel.startsWith(`..${sep4}`) || isAbsolute5(rel))
     return false;
   let current = partitionRoot;
   for (const part of rel === "" ? [] : rel.split(sep4)) {
@@ -9218,7 +9225,7 @@ var init_relocation_target = __esm(() => {
 // src/core/store/store-paths.ts
 import { existsSync as existsSync5, lstatSync as lstatSync8 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { isAbsolute as isAbsolute5, join as join24, normalize, posix as posix9, resolve as resolve14, win32 as win326 } from "node:path";
+import { isAbsolute as isAbsolute6, join as join24, normalize, posix as posix9, resolve as resolve14, win32 as win326 } from "node:path";
 function pathsFor3(platform) {
   return platform === "win32" ? win326 : posix9;
 }
@@ -9359,7 +9366,7 @@ function dualWriteStatusPath(source = processDirsEnv()) {
 function nativeStorePath(path) {
   const fullyQualified = process.platform !== "win32" || /^(?:[A-Za-z]:\\|\\\\[^\\]+\\[^\\]+)/.test(path);
   const plain = !path.split(/[\\/]/).some((part) => part === "." || part === "..");
-  return isAbsolute5(path) && normalize(path) === path && fullyQualified && plain ? path : resolve14(path);
+  return isAbsolute6(path) && normalize(path) === path && fullyQualified && plain ? path : resolve14(path);
 }
 function partitionDir2(root, partition) {
   return join24(root, partition);
@@ -11232,7 +11239,7 @@ var init_machine_state = __esm(() => {
 
 // src/core/store/freeze-gate.ts
 import { readFileSync as readFileSync21, statSync as statSync16 } from "node:fs";
-import { isAbsolute as isAbsolute6, join as join33, relative as relative9, resolve as resolve18 } from "node:path";
+import { isAbsolute as isAbsolute7, join as join33, relative as relative9, resolve as resolve18 } from "node:path";
 function isAuditLaneStoreWrite(stream, kind) {
   return AUDIT_LANE_STORE_WRITES.some((w) => w.stream === stream && w.kind === kind);
 }
@@ -11308,7 +11315,7 @@ function peekedMarker(pending) {
     return marker;
   for (const source of sources) {
     const rel = relative9(source.to, target);
-    if (rel === "" || rel.startsWith("..") || isAbsolute6(rel))
+    if (rel === "" || rel.startsWith("..") || isAbsolute7(rel))
       continue;
     const copy = join33(source.from, rel);
     let present;
@@ -11500,7 +11507,7 @@ var QUERY_TIMEOUT_MS2 = 15000;
 // src/core/migration-gate.ts
 import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
 import { mkdirSync as mkdirSync18, readFileSync as readFileSync23, realpathSync as realpathSync6, statSync as statSync17, unlinkSync as unlinkSync10 } from "node:fs";
-import { basename as basename13, dirname as dirname25, isAbsolute as isAbsolute7, join as join34, relative as relative10, resolve as resolve19, sep as sep7 } from "node:path";
+import { basename as basename13, dirname as dirname25, isAbsolute as isAbsolute8, join as join34, relative as relative10, resolve as resolve19, sep as sep7 } from "node:path";
 function gateRunKind(gate) {
   if (gate.run_id.startsWith("migrate-"))
     return GATE_RUN_KIND.migration;
@@ -14314,7 +14321,7 @@ var init_memory_ids = __esm(() => {
 });
 
 // src/core/brain/artifact-ref-resolve.ts
-import { isAbsolute as isAbsolute8, join as join41 } from "node:path";
+import { isAbsolute as isAbsolute9, join as join41 } from "node:path";
 import { existsSync as existsSync9, statSync as statSync24 } from "node:fs";
 function laneShaped(bare) {
   if (bare.trim() === "" || /[\r\n]/.test(bare))
@@ -14368,8 +14375,8 @@ function laneRefMatch(vault, ref, scope = artifactRefScope(vault)) {
     const spelled = posixRel(unbracket(ref));
     if (spelled.length === 0)
       return NO_LANE_REF;
-    const bare = isAbsolute8(spelled) ? vaultRelative(spelled, vault) : spelled;
-    if (bare.length === 0 || isAbsolute8(bare))
+    const bare = isAbsolute9(spelled) ? vaultRelative(spelled, vault) : spelled;
+    if (bare.length === 0 || isAbsolute9(bare))
       return NO_LANE_REF;
     const canonical = canonicalLaneSpelling(bare);
     if (!laneShaped(canonical))
@@ -14536,7 +14543,7 @@ function resolveArtifactRef(vault, ref, scope = artifactRefScope(vault), laneMat
   const spelled = posixRel(unbracket(ref));
   if (spelled.length === 0)
     return null;
-  const bare = canonicalLaneSpelling(isAbsolute8(spelled) ? vaultRelative(spelled, vault) : spelled);
+  const bare = canonicalLaneSpelling(isAbsolute9(spelled) ? vaultRelative(spelled, vault) : spelled);
   if (bare.length === 0)
     return null;
   if (bare.endsWith(MARKDOWN_EXT))
@@ -14737,8 +14744,17 @@ var init_reference_privacy = __esm(() => {
 });
 
 // src/core/vault-adapter/vault-binding.ts
-import { existsSync as existsSync11, mkdirSync as mkdirSync20, readFileSync as readFileSync29, realpathSync as realpathSync7, renameSync as renameSync3, statSync as statSync26 } from "node:fs";
-import { dirname as dirname29, join as join42, resolve as resolve24 } from "node:path";
+import {
+  copyFileSync as copyFileSync2,
+  existsSync as existsSync11,
+  mkdirSync as mkdirSync20,
+  readdirSync as readdirSync7,
+  readFileSync as readFileSync29,
+  realpathSync as realpathSync7,
+  renameSync as renameSync3,
+  statSync as statSync26
+} from "node:fs";
+import { basename as basename16, dirname as dirname29, join as join42, resolve as resolve24 } from "node:path";
 function vaultBindingPath() {
   return join42(storesStateDir(processDirsEnv()), VAULT_BINDING_FILE);
 }
@@ -15441,7 +15457,7 @@ var init_store_write = __esm(() => {
 
 // src/core/reliability/audit.ts
 import { closeSync as closeSync17, fsyncSync as fsyncSync7, mkdirSync as mkdirSync23, openSync as openSync13, writeFileSync as writeFileSync6 } from "node:fs";
-import { basename as basename16, join as join45 } from "node:path";
+import { basename as basename17, join as join45 } from "node:path";
 function appendAuditRecord(auditRoot, record, vault, options = {}) {
   const timestamp = new Date(record.timestamp);
   if (!Number.isFinite(timestamp.getTime())) {
@@ -15457,7 +15473,7 @@ function appendAuditRecord(auditRoot, record, vault, options = {}) {
     legacy: () => appendLegacyAuditLine(auditRoot, timestamp, line),
     store: () => {
       const written = JSON.parse(line);
-      const row = { audit_dir: basename16(auditRoot), record: written };
+      const row = { audit_dir: basename17(auditRoot), record: written };
       const agent = isRecordLabel2(written.actor) ? written.actor : undefined;
       if (options.attestsShared === true) {
         return ledgerRowRecord(DUAL_WRITE_LEDGERS.reliabilityAudit, row, "shared", agent);
@@ -15465,7 +15481,7 @@ function appendAuditRecord(auditRoot, record, vault, options = {}) {
       return auditRowRecord(DUAL_WRITE_LEDGERS.reliabilityAudit, row, agent, auditRowNamesPrivatePage(vault, written));
     },
     context,
-    ...options.failOpen === true || basename16(auditRoot) === HOOK_AUDIT_TRAIL ? { failOpen: true } : {}
+    ...options.failOpen === true || basename17(auditRoot) === HOOK_AUDIT_TRAIL ? { failOpen: true } : {}
   });
   if (routed.mode === "legacy")
     return routed.value;
@@ -16228,7 +16244,7 @@ var init_crypto = __esm(() => {
 });
 
 // src/core/brain/secrets/owner-copy.ts
-import { chmodSync as chmodSync5, copyFileSync as copyFileSync2, mkdirSync as mkdirSync25 } from "node:fs";
+import { chmodSync as chmodSync5, copyFileSync as copyFileSync3, mkdirSync as mkdirSync25 } from "node:fs";
 import { dirname as dirname34, relative as relative12, resolve as resolve26, sep as sep9 } from "node:path";
 function ensureOwnerOnlyRoot(root, protectToOwner) {
   requireOwnerProtection(protectToOwner);
@@ -16254,7 +16270,7 @@ function copyOwnerOnly(source, target, root, protectToOwner) {
     for (const folder of foldersFrom(root, dirname34(target)))
       chmodSync5(folder, DIR_MODE);
   }
-  copyFileSync2(source, target);
+  copyFileSync3(source, target);
   if (process.platform !== "win32")
     chmodSync5(target, FILE_MODE);
 }
@@ -16290,7 +16306,7 @@ __export(exports_store, {
 import {
   chmodSync as chmodSync6,
   existsSync as existsSync13,
-  readdirSync as readdirSync7,
+  readdirSync as readdirSync8,
   readFileSync as readFileSync35,
   renameSync as renameSync4,
   rmSync,
@@ -16308,7 +16324,7 @@ function secretsDir(vault, protectToOwner) {
 function adoptVaultSecrets(legacy, dir, protectToOwner) {
   if (legacy === dir || existsSync13(dir) || !existsSync13(legacy))
     return;
-  const names = readdirSync7(legacy).filter((name) => statSync27(join47(legacy, name)).isFile());
+  const names = readdirSync8(legacy).filter((name) => statSync27(join47(legacy, name)).isFile());
   if (names.length === 0)
     return;
   const staging = `${dir}.adopt-${randomBytes9(8).toString("hex")}`;
@@ -16924,7 +16940,7 @@ import {
   readSync as readSync8,
   realpathSync as realpathSync10
 } from "node:fs";
-import { basename as basename17, dirname as dirname36, isAbsolute as isAbsolute9, join as join49, relative as relative13, resolve as resolve28 } from "node:path";
+import { basename as basename18, dirname as dirname36, isAbsolute as isAbsolute10, join as join49, relative as relative13, resolve as resolve28 } from "node:path";
 
 // src/core/install/origin.ts
 import { readFileSync as readFileSync36, realpathSync as realpathSync9 } from "node:fs";
@@ -17094,7 +17110,7 @@ function trustedFolderVersion(folder, pluginFolder, identity) {
     return { reason: "missing" };
   if (dirname36(real) !== realPlugin)
     return { reason: "link" };
-  if (parseVersion(basename17(real)) === null)
+  if (parseVersion(basename18(real)) === null)
     return { reason: "not-a-version" };
   if (posix13) {
     try {
@@ -17111,7 +17127,7 @@ function checkVersionFolder(folder, pluginFolder, options) {
   const found = trustedFolderVersion(folder, pluginFolder, identityOf2(options));
   if ("reason" in found)
     return { folder, version: null, trusted: false, reason: found.reason };
-  const name = basename17(found.real);
+  const name = basename18(found.real);
   if (found.version !== name) {
     return { folder, version: null, trusted: false, reason: "manifest" };
   }
@@ -17162,7 +17178,7 @@ function unusableRecord(location, layout, reason) {
   };
 }
 function absoluteProjectPath(path) {
-  return posix13 ? isAbsolute9(path) : /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(path);
+  return posix13 ? isAbsolute10(path) : /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(path);
 }
 function entryScope(value) {
   return value === "user" || value === "project" || value === "local" ? value : null;
@@ -17728,7 +17744,7 @@ import { dirname as dirname39, join as join54 } from "node:path";
 // src/core/project-history/partner/codegraph.ts
 init_config();
 init_fs_utils();
-import { existsSync as existsSync17, readdirSync as readdirSync8, realpathSync as realpathSync13 } from "node:fs";
+import { existsSync as existsSync17, readdirSync as readdirSync9, realpathSync as realpathSync13 } from "node:fs";
 import { dirname as dirname38, join as join53, resolve as resolve31 } from "node:path";
 
 // src/core/project-history/project-manifests.ts
@@ -17864,7 +17880,7 @@ function findCodeProjects(opts) {
   if (isDir(vaultParent)) {
     let entries = [];
     try {
-      entries = readdirSync8(vaultParent);
+      entries = readdirSync9(vaultParent);
     } catch {
       entries = [];
     }
