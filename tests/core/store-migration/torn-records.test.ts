@@ -216,6 +216,22 @@ describe("the records of a rollback", () => {
     expect(existsSync(inMigration(a, "rollback.json"))).toBe(false);
   });
 
+  test("a state record that cannot be read refuses, and says the tree may be restored already", () => {
+    const a = switched();
+    logNote(a, "first note", 1);
+    killedRollback(a, 1);
+    const path = inMigration(a, "rollback.json");
+    const text = readFileSync(path, "utf8");
+    rmSync(path);
+    // A folder in its place fails the read on every system, for every user.
+    mkdirSync(path);
+    expect(() => rollback(a.vault)).toThrow(/may have restored the legacy tree already/);
+    rmSync(path, { recursive: true });
+    writeFileSync(path, text);
+    rollback(a.vault);
+    expect(timesIn(logText(a), "first note")).toBe(1);
+  });
+
   test("a journal that is there and cannot be read refuses, and writes nothing twice", () => {
     const a = switched();
     logNote(a, "first note", 1);
@@ -402,6 +418,18 @@ describe("the backup restore of a rollback", () => {
     const page = join(a.vault, "Brain", "preferences", "pref-open.md");
     const before = lstatSync(page).ino;
     expect(() => realRollback(a.vault, {} as never)).toThrow(/owner protection is required/);
+    expect(lstatSync(page).ino).toBe(before);
+  });
+
+  test("a manifest path that climbs out of Brain/ refuses before the tree is touched", () => {
+    const a = switched();
+    const manifest = inMigration(a, join("backup", "manifest.json"));
+    const parsed = JSON.parse(readFileSync(manifest, "utf8"));
+    const row = { path: "Brain/../../outside.md", sha256: "0", bytes: 0 };
+    writeFileSync(manifest, JSON.stringify({ ...parsed, files: [...parsed.files, row] }));
+    const page = join(a.vault, "Brain", "preferences", "pref-open.md");
+    const before = lstatSync(page).ino;
+    expect(() => rollback(a.vault)).toThrow(/leads out of the vault/);
     expect(lstatSync(page).ino).toBe(before);
   });
 

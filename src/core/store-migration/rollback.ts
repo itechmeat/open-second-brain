@@ -277,7 +277,8 @@ function readState(dir: string, switched: () => boolean): RollbackState | null {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw new RollbackRefusedError(
       `the record of the unfinished rollback cannot be read (${(error as Error).message}); ` +
-        "nothing was restored. Fix its permissions, then roll back again",
+        "an earlier run may have restored the legacy tree already, and this run changed nothing. " +
+        "Fix its permissions, never delete it, then roll back again",
     );
   }
   try {
@@ -310,7 +311,10 @@ interface RestoreRecord {
   readonly legacy_tree_kept: string | null;
 }
 
-function readRestoreRecord(dir: string, runId: string): RestoreRecord | null {
+function readRestoreRecord(
+  dir: string,
+  { run_id: runId, started_at }: MigrationState,
+): RestoreRecord | null {
   let text: string;
   try {
     text = readFileSync(join(dir, ROLLBACK_RESTORE_FILE), "utf8");
@@ -326,10 +330,13 @@ function readRestoreRecord(dir: string, runId: string): RestoreRecord | null {
   }
   if (typeof record?.run_id === "string") return record.run_id === runId ? record : null;
   // Read as the first note of a stopped rollback: what looks half copied is
-  // copied aside again before it is taken out, and earlier copies are named.
-  const [first] = existsSync(join(dir, ROLLBACK_KEPT_DIR))
-    ? readdirSync(join(dir, ROLLBACK_KEPT_DIR)).toSorted()
-    : [];
+  // copied aside again before it is taken out, and its first copy is named. A
+  // copy older than the migration is of a rollback of an earlier one.
+  const first = existsSync(join(dir, ROLLBACK_KEPT_DIR))
+    ? readdirSync(join(dir, ROLLBACK_KEPT_DIR))
+        .toSorted()
+        .find((name) => name >= keptName(started_at))
+    : undefined;
   return {
     run_id: runId,
     stopped: true,
@@ -344,16 +351,16 @@ function writeRestoreRecord(dir: string, record: RestoreRecord): RestoreRecord {
 }
 
 /**
- * What the error of a stopped rollback of `runId` adds: where the tree or
+ * What the error of a stopped rollback of `migration` adds: where the tree or
  * its edited pages were copied, since the run may never be resumed. A
  * record that cannot be read never hides why the run stopped.
  */
-function keptNote(dir: string, runId: string, switched: () => boolean): string {
+function keptNote(dir: string, migration: MigrationState, switched: () => boolean): string {
   let kept: string | null;
   try {
     kept =
       readState(dir, switched)?.legacy_tree_kept ??
-      readRestoreRecord(dir, runId)?.legacy_tree_kept ??
+      readRestoreRecord(dir, migration)?.legacy_tree_kept ??
       null;
   } catch (unread) {
     return `; where the legacy tree was copied cannot be read: ${(unread as Error).message}`;
@@ -844,8 +851,11 @@ function guardLateImport(
   return late.unparseable === 0 ? earlier : keepLegacyTree(vault, dir, earlier, protectToOwner);
 }
 
+/** The name of a copy made at the instant `at` (ISO): names sort by time. */
+const keptName = (at: string): string => at.replace(/[:.]/g, "-");
+
 const keptPath = (dir: string): string =>
-  join(dir, ROLLBACK_KEPT_DIR, new Date().toISOString().replace(/[:.]/g, "-"));
+  join(dir, ROLLBACK_KEPT_DIR, keptName(new Date().toISOString()));
 
 /**
  * Copy the legacy tree aside into the migration folder, beside the copy this
@@ -884,8 +894,9 @@ function changedOutsideImport(vault: string, snapshotBrain: string): string[] {
       const top = rel.split(sep)[0]!;
       if (BRAIN_SNAPSHOT_EXCLUDED_ENTRIES.includes(top)) return false;
       if (top.startsWith(BRAIN_RESTORE_STAGING_PREFIX)) return false;
-      const stat = lstatSync(path);
-      if (stat.isDirectory()) return false;
+      const stat = entryAt(path);
+      // Gone since the listing (a sync client): nothing is left to keep.
+      if (stat === undefined || stat.isDirectory()) return false;
       if (stat.isFile()) {
         if (carried.some((l) => claims(l, path, name))) return false;
         if (isTransientLegacyFile(locators, path, name)) return false;
@@ -1129,10 +1140,12 @@ export function rollbackMigration(
     let state = readState(dir, () => deviceSwitchedHere(store, store.device));
     const resumed = state?.restored === true;
     // Before the tree is touched, by the restore or by a resumed replay.
-    // What lies below Brain/ is replaced whole.
+    // What lies below Brain/ is replaced whole; a path that climbs out of it does not.
     refuseLinkedPlaces(vault, [
       BRAIN_ROOT_REL,
-      ...backup.files.map((f) => f.path).filter((p) => !p.startsWith(`${BRAIN_ROOT_REL}/`)),
+      ...backup.files
+        .map((f) => f.path)
+        .filter((p) => !p.startsWith(`${BRAIN_ROOT_REL}/`) || p.split(/[\\/]/).includes("..")),
     ]);
     const journal = replayJournal(dir);
     if (state === null || !state.restored) {
@@ -1143,7 +1156,7 @@ export function rollbackMigration(
       // back.
       let noted = writeRestoreRecord(
         dir,
-        readRestoreRecord(dir, migration.run_id) ?? {
+        readRestoreRecord(dir, migration) ?? {
           run_id: migration.run_id,
           stopped,
           cleared: false,
@@ -1188,7 +1201,7 @@ export function rollbackMigration(
         // The whole tree was copied just now when it held unparseable items.
         if (late.unparseable === 0) {
           for (const path of changedOutsideImport(vault, extracted.brainRoot)) {
-            keep(path, vaultParts(vault, path));
+            if (entryAt(path) !== undefined) keep(path, vaultParts(vault, path));
           }
         }
         // Again: the import above may have taken minutes.
@@ -1232,7 +1245,7 @@ export function rollbackMigration(
     const replayed: string[] = [];
     // A cut state lost where the tree was copied; the restore record still says it.
     const treeKept =
-      state.legacy_tree_kept ?? readRestoreRecord(dir, migration.run_id)?.legacy_tree_kept ?? null;
+      state.legacy_tree_kept ?? readRestoreRecord(dir, migration)?.legacy_tree_kept ?? null;
     const kept = keepEdited(
       vault,
       dir,
@@ -1359,7 +1372,7 @@ export function rollbackMigration(
   } catch (error) {
     failure = { error };
     if (error instanceof Error) {
-      error.message += keptNote(dir, checked.migration.run_id, () =>
+      error.message += keptNote(dir, checked.migration, () =>
         deviceSwitchedHere(store, store.device),
       );
     }

@@ -254,7 +254,11 @@ function normValue(v: unknown, root: string): unknown {
   if (Array.isArray(v)) return v.map((x) => normValue(x, root));
   if (v && typeof v === "object") {
     return Object.fromEntries(
-      Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, normValue(x, root)]),
+      Object.entries(v as Record<string, unknown>).map(([k, x]) => [
+        k,
+        // The archive holds the times of its files.
+        k === "snapshot_sha256" && /^[0-9a-f]{64}$/.test(String(x)) ? "<hash>" : normValue(x, root),
+      ]),
     );
   }
   return v;
@@ -1467,6 +1471,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
       backup: {
         dir: "<root>/state/open-second-brain/stores/<id>/migration/backup",
         snapshot: "store-migration-2026-12-18-120000",
+        snapshot_sha256: "<hash>",
         files: [
           {
             path: ".open-second-brain/secrets/keyfile",
@@ -1590,6 +1595,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
       backup: {
         dir: "<root>/state/open-second-brain/stores/<id>/migration/backup",
         snapshot: "store-migration-2026-12-18-120000-2",
+        snapshot_sha256: "<hash>",
         files: [
           {
             path: ".open-second-brain/secrets/keyfile",

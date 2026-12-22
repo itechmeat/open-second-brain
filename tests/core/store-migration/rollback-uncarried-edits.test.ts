@@ -4,7 +4,8 @@
  * the snapshot, so it is copied aside and named before the restore replaces
  * it. And a replay writes nowhere a link leads out of `Brain/`.
  */
-import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
   existsSync,
   lstatSync,
@@ -21,6 +22,7 @@ import { join } from "node:path";
 import { exportRecords } from "../../../src/core/store-migration/exporters.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
@@ -86,7 +88,26 @@ describe("a legacy file no import carries, changed after the switch", () => {
     expect(existsSync(join(a.vault, "Brain/preferences/pref-late.md"))).toBe(true);
   });
 
-  test("a page that became a link is kept as that link", () => {
+  test("a file gone before its turn to be copied aside does not stop the rollback", () => {
+    const a = switched();
+    a.write(SKILL, "# Mine, edited\n");
+    a.write(NEW_SKILL, "# New\n");
+    const gone = join(a.vault, ...NEW_SKILL.split("/"));
+    const real = fs.cpSync;
+    const spy = spyOn(fs, "cpSync").mockImplementation(((...args: Parameters<typeof fs.cpSync>) => {
+      real(...args);
+      if (String(args[1]).includes("rollback-kept")) rmSync(gone, { force: true });
+    }) as never);
+    let kept: string | null;
+    try {
+      kept = rollback(a.vault).legacy_tree_kept;
+    } finally {
+      spy.mockRestore();
+    }
+    expect(filesBelow(kept!)).toEqual([join(kept!, ...SKILL.split("/"))]);
+  });
+
+  test.skipIf(IS_WINDOWS)("a page that became a link is kept as that link", () => {
     const a = switched();
     const page = join(a.vault, ...SKILL.split("/"));
     unlinkSync(page);

@@ -202,6 +202,45 @@ describe("atomicCopyFileSync", () => {
     expect(fs.readFileSync(target, "utf8")).toBe("before");
   });
 
+  test("a file made right before the copy gets its name is not replaced", () => {
+    const [source, target] = [join(dir, "source"), join(dir, "target")];
+    fs.writeFileSync(source, "copy");
+    const publish = (["linkSync", "renameSync"] as const).map((name) => {
+      const real = fs[name] as (from: fs.PathLike, to: fs.PathLike) => void;
+      return spyOn(fs, name).mockImplementation(((from: string, to: string) => {
+        if (to === target) fs.writeFileSync(target, "made meanwhile");
+        real(from, to);
+      }) as never);
+    });
+    let error: unknown;
+    try {
+      atomicCopyFileSync(source, target, { expectBefore: null });
+    } catch (caught) {
+      error = caught;
+    } finally {
+      for (const spy of publish) spy.mockRestore();
+    }
+    expect(isFileDrift(error)).toBe(true);
+    expect(fs.readFileSync(target, "utf8")).toBe("made meanwhile");
+    expect(fs.readdirSync(dir).toSorted()).toEqual(["source", "target"]);
+  });
+
+  test("without hard links a copy still lands, and only where nothing is", () => {
+    const [source, target] = [join(dir, "source"), join(dir, "target")];
+    fs.writeFileSync(source, "copy");
+    const link = spyOn(fs, "linkSync").mockImplementation((() => {
+      throw Object.assign(new Error("ENOTSUP: operation not supported"), { code: "ENOTSUP" });
+    }) as never);
+    try {
+      atomicCopyFileSync(source, target, { expectBefore: null });
+      expect(fs.readFileSync(target, "utf8")).toBe("copy");
+      expect(() => atomicCopyFileSync(source, target, { expectBefore: null })).toThrow(/changed/);
+    } finally {
+      link.mockRestore();
+    }
+    expect(fs.readdirSync(dir).toSorted()).toEqual(["source", "target"]);
+  });
+
   test.skipIf(IS_WINDOWS)("the temp file has the final mode before its first byte", () => {
     const [source, target] = [join(dir, "source"), join(dir, "target")];
     fs.writeFileSync(source, "secret bytes", { mode: 0o644 });

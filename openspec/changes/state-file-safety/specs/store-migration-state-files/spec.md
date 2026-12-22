@@ -13,7 +13,7 @@ A command that finds the backup manifest, the removal marker, the removal journa
 
 #### Scenario: The backup is not the whole one of this vault
 
-- **WHEN** a stopped migration is run again and its manifest holds no file list, names another vault, or lists a copy that is gone or changed
+- **WHEN** a stopped migration is run again and its manifest holds no file list, names another vault, or lists a copy that is gone or changed, or the copy of its snapshot is gone or changed
 - **THEN** it takes the backup again before it switches, and a rollback works afterwards
 
 #### Scenario: The removal journal is cut
@@ -102,6 +102,7 @@ A state rollback and a store rollback SHALL refuse a place reached through a lin
 
 - **WHEN** the token map is written anew, beside the machine config or in the vault
 - **THEN** its new file is restricted while it is empty, every time, and only then gets its content and its name
+- **AND** when that file cannot be restricted, a mint and a rotation refuse and leave the map as it was, while a revocation goes through with a warning, so that a withdrawn token never stays live
 
 #### Scenario: A path is restricted again on Windows
 
@@ -183,7 +184,7 @@ A file whose copy is gone and whose bound bytes are in the vault SHALL count as 
 
 ### Requirement: A state move and its rollback agree on what state is
 
-Both SHALL take a path for state only at or below a declared state place, a file a ledger keeps per device included, or at the search index the settings name. A file of any type in a state folder SHALL come back. A path of the manifest that is no state place SHALL be refused by name, and the other files SHALL come back.
+Both SHALL take a path for state only at or below a declared state place, a file a ledger keeps per device included, or at the search index the settings name. A file of any type in a state folder SHALL come back. A path of the manifest that is no state place SHALL be refused by name, and the other files SHALL come back; but a manifest that names a Markdown file outside `Brain/` that is at no state place SHALL be refused whole, before any file changes.
 
 #### Scenario: A state folder holds a Markdown file
 
@@ -199,6 +200,11 @@ Both SHALL take a path for state only at or below a declared state place, a file
 
 - **WHEN** a manifest names a file under `.git/`
 - **THEN** the rollback creates no such file, names it, and restores the others
+
+#### Scenario: A manifest names a note
+
+- **WHEN** a manifest names a Markdown file outside `Brain/` that is at no state place
+- **THEN** the rollback refuses the manifest and restores nothing
 
 ### Requirement: Vaults of one store keep their own records
 

@@ -16,12 +16,13 @@ import {
   truncateSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { renderMigration } from "../../../src/cli/brain/verbs/migrate-store.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { placeDeviceTokens } from "../../../src/core/runtime/device-config.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
 import { migrationCatalogue } from "../../../src/core/store-migration/catalogue.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { copyStateFile, placeVaultFiles } from "../../../src/core/store-migration/local-state.ts";
@@ -68,6 +69,8 @@ function cutWrite(...args: string[]): string {
     encoding: "utf8",
   });
   expect(run.status, run.stderr).toBe(4);
+  // The refused write stopped the step, not some failure before it.
+  expect(run.stdout).toMatch(/EFBIG|file too large/i);
   return run.stdout;
 }
 
@@ -82,7 +85,15 @@ function placedAt(a: Machine, config: string, dir: string): string {
 }
 
 describe("a run resumed without a readable backup", () => {
-  for (const damage of ["cut", "missing", "{}", "no rows", "another vault", "no copies"] as const) {
+  for (const damage of [
+    "cut",
+    "missing",
+    "{}",
+    "no rows",
+    "another vault",
+    "no copies",
+    "cut snapshot",
+  ] as const) {
     test(`manifest or copies damaged (${damage}): the backup is taken again and a rollback works`, () => {
       const a = machine();
       const kill = join(import.meta.dir, "fixtures", "kill-child.ts");
@@ -93,7 +104,10 @@ describe("a run resumed without a readable backup", () => {
       if (damage === "cut") truncateSync(manifest, 40);
       else if (damage === "missing") rmSync(manifest);
       else if (damage === "{}") writeFileSync(manifest, "{}\n");
-      else if (damage === "no copies") {
+      else if (damage === "cut snapshot") {
+        const copies = join(dirname(manifest), "snapshot");
+        truncateSync(join(copies, readdirSync(copies)[0]!), 40);
+      } else if (damage === "no copies") {
         const root = dirname(manifest);
         rmSync(join(root, readdirSync(join(root, "files")).length > 0 ? "files" : "snapshot"), {
           recursive: true,
@@ -110,6 +124,10 @@ describe("a run resumed without a readable backup", () => {
       expect(resumed.backup?.snapshot).toBeString();
       a.use();
       expect(JSON.parse(readFileSync(manifest, "utf8")).snapshot).toBe(resumed.backup!.snapshot);
+      // The archives in the vault are pruned in time: the backup's own copy has to do.
+      const archive = snapshotPath(a.vault, resumed.backup!.snapshot!);
+      rmSync(archive, { force: true });
+      rmSync(join(a.vault, "Brain", ".snapshots", basename(archive)), { force: true });
       expect(rollback(a.vault).restored_files).toBeGreaterThan(0);
     });
   }
@@ -136,6 +154,27 @@ describe("a copy the disk cut part way", () => {
     const again = placeVaultFiles(a.vault, migrationCatalogue(a.vault));
     expect(again.kept).toEqual([]);
     expect(readFileSync(join(a.vault, "skills", "big", "SKILL.md"), "utf8")).toBe(body);
+  });
+
+  test("a skill that changes while it is copied is not kept as the user's own", () => {
+    const a = machine();
+    a.write("Brain/skills/one/SKILL.md", "first\n");
+    const target = join(a.vault, "skills", "one", "SKILL.md");
+    const real = fs.linkSync;
+    const spy = spyOn(fs, "linkSync").mockImplementation(((
+      ...args: Parameters<typeof fs.linkSync>
+    ) => {
+      real(...args);
+      if (args[1] === target) a.write("Brain/skills/one/SKILL.md", "second\n");
+    }) as never);
+    try {
+      expect(() => placeVaultFiles(a.vault, migrationCatalogue(a.vault))).toThrow(/does not match/);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(existsSync(target)).toBe(false);
+    expect(placeVaultFiles(a.vault, migrationCatalogue(a.vault)).kept).toEqual([]);
+    expect(readFileSync(target, "utf8")).toBe("second\n");
   });
 
   test("a skill that differs is kept and named in the text report", () => {

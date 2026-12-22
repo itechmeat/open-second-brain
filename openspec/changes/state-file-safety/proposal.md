@@ -11,6 +11,8 @@ The store migration keeps its progress and its copies in files on the device. Se
 5. A store of a format this release does not know was opened and written to.
 6. Copies and comparisons read whole files into memory, so a file of several gigabytes could not be moved.
 7. A Brain snapshot failed when a lock file vanished between its listing and its archive, and a page renamed in that moment was left out without a word.
+8. The state move and its rollback deleted a file that was edited after its copy was made, and followed links out of their folders.
+9. The marker of a stopped skill accept syncs with the vault, and the recovery on another machine could change the file it names outside the vault.
 
 ## What Changes
 
@@ -21,6 +23,8 @@ The store migration keeps its progress and its copies in files on the device. Se
 5. A store of a newer or unknown format is refused before any write.
 6. Files are copied, hashed and compared in steps of a fixed size.
 7. A snapshot lists the tree again when a lock or an entry vanished under it, and still fails when a content file is gone from its archive or cannot be read.
+8. `o2b state migrate` and `o2b state rollback` delete a file only when its bound bytes are at the other end. `o2b state migrate` exits 1 when it kept a file, and names it. `o2b state rollback` refuses two folders that are one or lie one inside the other, has two new refusal codes, `leads_outside` and `not_a_state_path`, and takes `--config`, the machine config that placed the search index.
+9. The recovery of a stopped skill accept changes a file outside the vault only where this machine recorded the same accept, in a new device-local folder `skill-accept/`. A marker under another proposal's name counts as unreadable.
 
 ## Capabilities
 
@@ -35,4 +39,4 @@ The store migration keeps its progress and its copies in files on the device. Se
 
 ## Impact
 
-`src/core/store-migration/`, `src/core/store-engine/identity.ts`, `src/core/store/`, `src/core/rules/gates/legacy-archive.ts`, `src/core/runtime/device-config.ts`, `src/core/snapshots/`, the text report of the migration command, and `docs/brain-store.md`. No setting or command changes. The per-vault files have new names in the device-local migration folder; an earlier release does not read them.
+`src/core/store-migration/`, `src/core/store-engine/`, `src/core/store/`, `src/core/state/`, `src/core/rules/gates/legacy-archive.ts`, `src/core/runtime/device-config.ts`, `src/core/runtime/owner-acl.ts`, `src/core/brain/secrets/`, `src/core/brain/manifest.ts`, `src/core/integrity/`, `src/core/fs-atomic.ts`, `src/core/snapshots/`, `src/core/surface/skill-accept-journal.ts`, `src/cli/state.ts`, the text report of the migration command, `docs/brain-store.md` and `docs/cli-reference.md`. No setting changes. `o2b state migrate` and `o2b state rollback` change as said above. The per-vault files have new names in the device-local migration folder; an earlier release does not read them.
