@@ -184,7 +184,8 @@ Five places of the board take a path today and do not hand it on: `configuredBoa
 | `laneQuarantine` | nothing in quarantine, so a held item is shown | rethrows |
 | `purgeLostHtml` | a lost page left in place | the entry checks before it |
 | `CaptureRun.guarded` | `item-failed` | rethrows |
-| `writeGrounds` | a completion without its grounds | the entry checks before the completion |
+| `writeGrounds` | a completion without its grounds | the entry checks before the completion, and a refusal raised deeper is rethrown |
+| `runBoardStep` of the checkpoint | `failed` in the answer of the checkpoint | rethrows |
 | `agentName` of `write.ts` | the author `agent` | the entry checks before it |
 | `buildBoard` and `recordNoticeDelivered` of the session hook, and its call of `sessionBoardSource`, which has no `try` around it | no block without a word, or no injection at all | each of the three catches the refusal, writes its message to standard error and goes on |
 | `detectedSessionAdapter`, `checkCaptureQuote` | an early answer before the check | the check comes first, and the session host is a required parameter. Turns with no file, the relayed quotes of a pass and the owner's words on the pulse board, are checked by `checkTurnsQuote`, which detects no adapter and takes no host |
