@@ -53,10 +53,29 @@ that names the request pass at once. A release names the last covered window
 and its admission; the next owner waits for that coverage, that admission and
 the shard offset the admission records.
 
-A release the owner's device refuses, because it cannot read its own coverage
-whole, appends no record and is no action of the model: the request stays
-pending as it does under a held pass lock. The reads behind it are held by
-`tests/core/brain/dream-owner/release-coverage.test.ts`.
+The models read coverage as a number that is always known: `gate` and `look`
+of the owner's device release a pending request whenever no pass lock is held,
+`relinquish` is always enabled for the owner, and `release` always writes
+`releaseCovered = coverage0`. The code differs in two places that are no action
+of the models:
+
+- While a line that may hold a coverage record cannot be read, the owner's
+  device appends no release and the request stays pending. Unlike a held pass
+  lock, this blocks no pass: the gate of the owner's device and the start of a
+  pass both let it through with the request pending, where `gate` would have
+  released and refused. The device is still the owner in every fold, so the
+  safety properties of the gate rows are not touched. Quiescence holds under the
+  condition that the coverage can be read, which the next window the device
+  covers restores.
+- While the vault is frozen or a store migration holds the machine, neither the
+  gate nor the look appends a release or notes a claim, and a pass is refused.
+  This is a look that did not take place.
+
+A release never names less than the release before it named, unless the role was
+taken by force in between; the handover rows have one release and do not state
+it. The reads and refusals are held by
+`tests/core/brain/dream-owner/release-coverage.test.ts` and
+`tests/core/brain/dream-owner/stopped-brain.test.ts`.
 
 ## Reproduction
 

@@ -4,7 +4,7 @@
 
 ### Requirement: A release names coverage it could read
 
-The dream owner's device SHALL write a release only when it read its own coverage whole. A file of that coverage it cannot read, or a record of it whose body has not arrived, SHALL refuse the release with nothing written, naming the file or stream and the way out.
+The dream owner's device SHALL write a release only when no line of its coverage that it cannot read may name a later window than the ones it read. Such a line is cut short, damaged, set aside by the operator, or a coverage record whose body has not arrived. The refusal SHALL write nothing and name the file or stream and the way out. A line that names another kind of record, and a line before a coverage record of the same device that can be read, SHALL refuse nothing.
 
 #### Scenario: The owner gives the role up
 
@@ -22,6 +22,22 @@ The dream owner's device SHALL write a release only when it read its own coverag
 - **WHEN** another device runs `o2b dream owner --here --force`
 - **THEN** it becomes the owner without a release, as before
 
+#### Scenario: The refusal ends
+
+- **WHEN** the owner covers one more window after the line that cannot be read
+- **THEN** the next release is written and names that window
+
+#### Scenario: A plan body is missing
+
+- **WHEN** the body of a window plan never arrives and every coverage record can be read
+- **THEN** the release is written
+
+#### Scenario: The role is handed on before the coverage arrived
+
+- **WHEN** a device received the role through a release that names a window, holds no later coverage, and releases the role
+- **THEN** its release names that same window
+- **AND** a role taken by force names only what its device holds
+
 #### Scenario: Nothing was covered yet
 
 - **WHEN** the owner has covered no window and gives the role up
@@ -29,7 +45,7 @@ The dream owner's device SHALL write a release only when it read its own coverag
 
 ### Requirement: A stopped brain is not written by a pass
 
-A live dream pass, a staged route that writes and a dream step that writes SHALL be refused before their first write while the vault is frozen, or while a store migration of it, the rollback or the removal of its legacy tree holds this machine. The vault and the store SHALL stay as they were, except that a freeze records the refusal in the log.
+A live dream pass, a staged route that writes, a dream step that writes and a change of the work queue SHALL be refused before their first write while the vault is frozen, or while a store migration of it, the rollback or the removal of its legacy tree holds this machine. With no vault, a migration of any vault of the machine SHALL refuse them. The vault and the store SHALL stay as they were, except that a freeze records the refusal in the log.
 
 #### Scenario: Each entry on a stopped brain
 
@@ -40,3 +56,23 @@ A live dream pass, a staged route that writes and a dream step that writes SHALL
 
 - **WHEN** the queue holds an accepted answer and a pass is refused
 - **THEN** the answer stays accepted, and the first pass after the stop is lifted applies it
+
+#### Scenario: The migration began while the pass waited
+
+- **WHEN** a migration takes the machine between the owner check and the pass lock
+- **THEN** the pass is refused under the lock, before its first write
+
+### Requirement: A refused pass leaves no trace
+
+A pass refused on a stopped brain SHALL NOT hand the owner role over, spend the one catch-up of a fresh claim, start a worker, or record a failed day. A refusal SHALL say that nothing was written only when that is true.
+
+#### Scenario: The session check on a stopped brain
+
+- **WHEN** a session starts while a migration holds the machine
+- **THEN** no dream worker is started and no retry time is set
+- **AND** the first check after the migration starts the worker
+
+#### Scenario: The migration began during the pass
+
+- **WHEN** a pass has written records and is then stopped by a migration
+- **THEN** the error says that what dream wrote before it stays

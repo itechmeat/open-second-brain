@@ -43,14 +43,7 @@ import { brainDirs } from "../brain/paths.ts";
 import { dream, type DreamOptions, type DreamRunSummary } from "./dream.ts";
 import { requireDreamHost, type DreamHost } from "./dream-types.ts";
 import { assertNoWindowsBehind } from "./replay/behind.ts";
-import {
-  assertDreamMayWrite,
-  assertDreamOwner,
-  recheckDreamOwner,
-  recheckUnboundDreamOwner,
-  type DreamOwnerGate,
-} from "./owner/gate.ts";
-import { withDreamPassLock } from "./owner/owner.ts";
+import { assertDreamOwner, type DreamOwnerGate, underDreamPassLock } from "./owner/gate.ts";
 import { scanBrain } from "./dream-scan.ts";
 import { loadBrainConfig } from "../brain/policy/config-exports.ts";
 import {
@@ -211,25 +204,14 @@ export interface DreamStageOptions {
  * like a live pass, before anything is read or written.
  */
 function assertStagedOwner(vault: string, configPath: string | undefined): DreamOwnerGate {
-  assertDreamMayWrite(vault);
   return assertDreamOwner(vault, {
     live: true,
     ...(configPath !== undefined ? { configPath } : {}),
   });
 }
 
-function withStagedOwnerLock<T>(gate: DreamOwnerGate, fn: () => T): T {
-  if (gate.status === "unbound" && gate.store !== null) {
-    return withDreamPassLock(gate.store, () => {
-      recheckUnboundDreamOwner(gate.store!);
-      return fn();
-    });
-  }
-  if (gate.status !== "owner") return fn();
-  return withDreamPassLock(gate.store, () => {
-    recheckDreamOwner(gate);
-    return fn();
-  });
+function withStagedOwnerLock<T>(vault: string, gate: DreamOwnerGate, fn: () => T): T {
+  return gate.status === "preview" ? fn() : underDreamPassLock(vault, gate, fn);
 }
 
 /** Sorted-copy helper keeping projections order-insensitive. */
@@ -458,7 +440,7 @@ function stageUnderConfig(vault: string, opts: DreamStageOptions): DreamStageBun
   const sourcesBody =
     sources.length === 0 ? "" : sources.map((s) => JSON.stringify(s)).join("\n") + "\n";
 
-  return withStagedOwnerLock(gate, () => {
+  return withStagedOwnerLock(vault, gate, () => {
     writeLaneText(vault, join(dir, "proposals.jsonl"), proposalsBody);
     writeLaneText(vault, join(dir, "sources.jsonl"), sourcesBody);
     writeLaneText(
@@ -678,7 +660,7 @@ function applyUnderConfig(
     host,
   );
 
-  return withStagedOwnerLock(gate, () => {
+  return withStagedOwnerLock(vault, gate, () => {
     const dir = join(stagedRoot(vault), runId);
     const manifest = readManifest(vault, dir);
     const appliedDir = join(appliedRoot(vault), runId);
@@ -850,7 +832,7 @@ function retriageUnderConfig(
 ): DreamRetriageOutcome {
   const gate = assertStagedOwner(vault, opts.configPath);
   assertNoWindowsBehind(vault, opts.now, opts.configPath);
-  return withStagedOwnerLock(gate, () => {
+  return withStagedOwnerLock(vault, gate, () => {
     if (!isValidRunId(runId)) {
       throw new DreamRetriageError(runId, "that is not an id this staging surface issues");
     }
@@ -946,7 +928,7 @@ export function discardDreamBundle(vault: string, configPath: string, runId: str
 
 function discardUnderConfig(vault: string, configPath: string, runId: string): boolean {
   const gate = assertStagedOwner(vault, configPath);
-  return withStagedOwnerLock(gate, () => {
+  return withStagedOwnerLock(vault, gate, () => {
     // Vault-identity write guard (context-integrity-gates, Unit J).
     assertLaneWrite(vault);
     if (!isValidRunId(runId)) return false;

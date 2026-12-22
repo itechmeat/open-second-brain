@@ -15,6 +15,7 @@ import {
   claimDreamOwner,
   readDreamOwner,
   releaseDreamOwner,
+  releaseIfRequested,
   takeDreamOwner,
 } from "../../../../src/core/dream/owner/owner.ts";
 import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
@@ -64,7 +65,7 @@ function request(): void {
 beforeEach(() => {
   f = makeDreamReplayFixture("o2b-release-coverage-");
   for (const day of [0, 1, 2]) f.cover(dateOf(day));
-  // A later record: a damaged last line is a torn append, not a gap.
+  // A later record that is no coverage.
   f.append("dream-window-plan", { day: dateOf(3), window: dateOf(3) });
   claimDreamOwner(store(), "claude", human);
   const folder = join(f.storeRoot, SHARD);
@@ -167,6 +168,120 @@ describe("a release whose coverage cannot be read whole", () => {
     expect([read.unreadable, read.skippedPending]).toEqual([[], true]);
     expect(() => releaseDreamOwner(store(), human)).toThrow(WAY_OUT);
     expect(releases()).toEqual([]);
+  });
+});
+
+describe("which unread line stops a release", () => {
+  const coverageOf = (day: number) => {
+    f.append("dream-coverage", { day: dateOf(day), window: dateOf(day), admission: "" });
+    whole = readFileSync(shard, "utf8");
+  };
+  const quarantine = (offset: number, kind: "corrupt-line" | "blob-pending") => {
+    const shared = join(f.storeRoot, "shared");
+    addQuarantine(f.storeRoot, {
+      partition: "shared",
+      shard: relative(shared, shard).split("\\").join("/"),
+      offset,
+      sha256: lineSha256At(shard, offset, shared)!,
+      kind,
+      reason: "test",
+    });
+  };
+
+  for (const [name, last] of [
+    ["cut short", (line: string) => line.slice(0, -40)],
+    [
+      "damaged and whole in length",
+      (line: string) => `${line.replace('"admission"', '"admissiom"')}\n`,
+    ],
+  ] as const) {
+    test(`a last line of coverage ${name}`, () => {
+      coverageOf(3);
+      const lines = whole.trimEnd().split("\n");
+      writeFileSync(shard, `${lines.slice(0, -1).join("\n")}\n${last(lines.at(-1)!)}`);
+      expect(() => releaseDreamOwner(store(), human)).toThrow(SHARD);
+      expect(releases()).toEqual([]);
+      // The next append closes the line; the day it held is still not known.
+      f.append("dream-window-plan", { day: dateOf(4), window: dateOf(4) });
+      expect(() => releaseDreamOwner(store(), human)).toThrow(SHARD);
+      expect(releases()).toEqual([]);
+    });
+  }
+
+  test("a damaged line set aside by the operator", () => {
+    damage(2);
+    quarantine(Buffer.byteLength(`${whole.split("\n").slice(0, 2).join("\n")}\n`), "corrupt-line");
+    expect(readStreamRecords(f.storeRoot, "shared", { stream: "dream-replay" }).unreadable).toEqual(
+      [],
+    );
+    expect(() => releaseDreamOwner(store(), human)).toThrow(SHARD);
+    expect(releases()).toEqual([]);
+    // The refusal ends with the next day this device covers.
+    f.cover(dateOf(4));
+    expect(releaseDreamOwner(store(), human).status).toBe("released");
+    expect(releases()).toMatchObject([{ covered: { day: dateOf(4) } }]);
+  });
+
+  test("not a plan whose body has not arrived, set aside or not", () => {
+    const offset = Buffer.byteLength(whole);
+    f.append("dream-window-plan", { day: dateOf(3), window: dateOf(3), plan: "x".repeat(40_000) });
+    rmSync(join(f.storeRoot, "shared", "blobs"), { recursive: true });
+    request();
+    expect(maintainDreamOwner(f.vault, f.configPath)).toBe("dev-b");
+    expect(releases()).toMatchObject([{ to: "dev-b", covered: { day: dateOf(2) } }]);
+    quarantine(offset, "blob-pending");
+    expect(
+      readStreamRecords(f.storeRoot, "shared", { stream: "dream-replay" }).skippedPending,
+    ).toBe(true);
+  });
+
+  test("the last window of a day evaluated more than ten times is the one named", () => {
+    for (let n = 1; n <= 10; n++) {
+      f.append("dream-coverage", { day: dateOf(2), window: `${dateOf(2)}#${n}`, admission: "" });
+    }
+    releaseDreamOwner(store(), human);
+    expect(releases()).toMatchObject([{ covered: { window: `${dateOf(2)}#10` } }]);
+  });
+});
+
+describe("a role handed on before the coverage of the first owner arrived", () => {
+  /** dev-a's coverage has not reached the store the other devices read. */
+  function handOnUnsynced(give: () => void): void {
+    give();
+    writeFileSync(shard, "");
+  }
+
+  test("the second release names the day the first one named", () => {
+    handOnUnsynced(() => {
+      request();
+      expect(maintainDreamOwner(f.vault, f.configPath)).toBe("dev-b");
+    });
+    switchDevice(f.storeRoot, "dev-c");
+    takeDreamOwner(store("dev-c"), "codex", { ...human, force: false });
+    expect(releaseIfRequested(store("dev-b"), readDreamOwner(store("dev-b")), human)).toBe("dev-c");
+    expect(releases()).toMatchObject([
+      { to: "dev-b", covered: { day: dateOf(2) } },
+      { to: "dev-c", covered: { day: dateOf(2) } },
+    ]);
+  });
+
+  test("also when the first owner gave the role up to nobody", () => {
+    handOnUnsynced(() => releaseDreamOwner(store(), human));
+    switchDevice(f.storeRoot, "dev-b");
+    takeDreamOwner(store("dev-b"), "codex", { ...human, force: false });
+    releaseDreamOwner(store("dev-b"), human);
+    expect(releases().map((r) => r.covered?.day)).toEqual([dateOf(2), dateOf(2)]);
+  });
+
+  test("a forced take starts from what it holds, and so does its release", () => {
+    handOnUnsynced(() => {
+      request();
+      maintainDreamOwner(f.vault, f.configPath);
+    });
+    switchDevice(f.storeRoot, "dev-c");
+    takeDreamOwner(store("dev-c"), "codex", { ...human, force: true });
+    releaseDreamOwner(store("dev-c"), human);
+    expect(releases().map((r) => r.covered?.day ?? null)).toEqual([dateOf(2), null]);
   });
 });
 

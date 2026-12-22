@@ -5,4 +5,7 @@
 - [x] 3. Tests of a whole pass on a frozen brain and during a store migration, from each command, the tool and the queue, for a brain served from its files and from the store
 - [x] 4. The check before the first write of a live pass, a staged route and the writing step
 - [x] 5. `docs/dream.md` and `docs/mcp.md`
-- [ ] 6. Archive the change
+- [x] 6. Tests, then the repair: cut, damaged and set aside coverage lines, a role handed on before its coverage arrived, a body that is no coverage
+- [x] 7. Tests, then one check at the owner gate, under the pass lock, in the work queue and at each replay record; no failed day, no spent claim, no hand-over
+- [x] 8. The difference between the models and the refusals in `verification/dream-owner/mapping.md`
+- [ ] 9. Archive the change

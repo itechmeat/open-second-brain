@@ -69,6 +69,11 @@ export interface DreamOwnerState {
   /** The record that gave the owner's device the role (an agent change keeps it). */
   readonly since: StoreRecord | null;
   readonly via: DreamOwnerVia | null;
+  /**
+   * The last release, whether it named a successor or none, or `null` after a
+   * forced take, which starts from what its device holds.
+   */
+  readonly released: StoreRecord | null;
   readonly pending: DreamOwnerPending | null;
   /** By device, the latest request that device made and what became of it. */
   readonly requests: ReadonlyMap<
@@ -116,6 +121,7 @@ export function foldDreamOwner(input: Iterable<StoreRecord>): DreamOwnerState {
   let owner: DreamOwner | null = null;
   let since: StoreRecord | null = null;
   let via: DreamOwnerVia | null = null;
+  let released: StoreRecord | null = null;
   let pending: DreamOwnerPending | null = null;
   let claims = 0;
   const requests = new Map<string, { id: string; outcome: DreamOwnerRequestOutcome }>();
@@ -128,6 +134,8 @@ export function foldDreamOwner(input: Iterable<StoreRecord>): DreamOwnerState {
     owner = { device, agent, revision: record.hlc };
     since = record;
     via = how;
+    if (how === "force") released = null;
+    if (how === "release") released = record;
   };
   for (const record of records) {
     if (!DREAM_OWNER_KINDS.has(record.kind)) continue;
@@ -168,6 +176,7 @@ export function foldDreamOwner(input: Iterable<StoreRecord>): DreamOwnerState {
         owner = null;
         since = record;
         via = "release";
+        released = record;
       } else if (open !== null && record.body["request"] === open.id) {
         take(record, "release", open.device, open.agent);
         requests.set(open.device, { id: open.id, outcome: "granted" });
@@ -175,5 +184,5 @@ export function foldDreamOwner(input: Iterable<StoreRecord>): DreamOwnerState {
       }
     }
   }
-  return { owner, since, via, pending, requests, claims, rejected };
+  return { owner, since, via, released, pending, requests, claims, rejected };
 }

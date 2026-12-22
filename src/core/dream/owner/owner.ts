@@ -319,9 +319,9 @@ export class DreamOwnerCoverageUnreadableError extends Error {
 }
 
 /** The last covered window a release names; throws when it cannot be known. */
-function releasedCoverage(store: StoreHandle): CoveredWindow | null {
+function releasedCoverage(store: StoreHandle, state: DreamOwnerState): CoveredWindow | null {
   try {
-    return lastCoveredWindow(store.root);
+    return lastCoveredWindow(store, state);
   } catch (err) {
     if (err instanceof DreamReplayUnreadableError) throw new DreamOwnerCoverageUnreadableError(err);
     throw err;
@@ -332,7 +332,7 @@ function releasedCoverage(store: StoreHandle): CoveredWindow | null {
 export function releaseBlocked(store: StoreHandle, state: DreamOwnerState): string | null {
   if (state.owner?.device !== store.device || state.pending === null) return null;
   try {
-    releasedCoverage(store);
+    releasedCoverage(store, state);
     return null;
   } catch (err) {
     if (err instanceof DreamOwnerCoverageUnreadableError) return err.message;
@@ -364,7 +364,7 @@ export function releaseDreamOwner(
         DREAM_OWNER_RELEASED_KIND,
         // The last window this device covered, for the next owner (dream
         // replay design D8).
-        { request: null, device: store.device, to: null, covered: releasedCoverage(store) },
+        { request: null, device: store.device, to: null, covered: releasedCoverage(store, state) },
         options,
       );
       return { status: "released" };
@@ -402,7 +402,7 @@ export function releaseIfRequested(
             request: pending.id,
             device: store.device,
             to: pending.device,
-            covered: releasedCoverage(store),
+            covered: releasedCoverage(store, current),
           },
           options,
         );

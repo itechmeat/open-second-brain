@@ -41,13 +41,7 @@
 
 import { scanBrain } from "./dream.ts";
 import { DREAM_PHASE, type DreamPhase } from "./dream-phases.ts";
-import {
-  assertDreamMayWrite,
-  assertDreamOwner,
-  recheckDreamOwner,
-  recheckUnboundDreamOwner,
-} from "./owner/gate.ts";
-import { withDreamPassLock } from "./owner/owner.ts";
+import { assertDreamOwner, underDreamPassLock } from "./owner/gate.ts";
 import { vaultRelative } from "../brain/paths.ts";
 import { requireHealEnrichment, type DreamHealEnrichment } from "./dream-types.ts";
 import type { ProgressSink } from "../brain/progress.ts";
@@ -210,7 +204,6 @@ export function runDreamStep(
     }
     case DREAM_STEP.healEnrich: {
       const healEnrichment = requireHealEnrichment(opts.healEnrichment);
-      assertDreamMayWrite(vault);
       // The writing step is a live pass for the dream owner gate (design D2).
       const gate = assertDreamOwner(vault, {
         live: true,
@@ -226,17 +219,7 @@ export function runDreamStep(
           pages: Object.freeze([...result.pages]),
         } satisfies DreamHealEnrichStepResult);
       };
-      if (gate.status === "unbound" && gate.store !== null) {
-        return withDreamPassLock(gate.store, () => {
-          recheckUnboundDreamOwner(gate.store!);
-          return run();
-        });
-      }
-      if (gate.status !== "owner") return run();
-      return withDreamPassLock(gate.store, () => {
-        recheckDreamOwner(gate);
-        return run();
-      });
+      return gate.status === "preview" ? run() : underDreamPassLock(vault, gate, run);
     }
     default:
       throw new DreamStepNotRunnableError(step, refusalReason(step));
