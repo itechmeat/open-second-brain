@@ -12,7 +12,7 @@ import { describe, expect, test } from "bun:test";
 import { codeRegions, maskCodeRegions } from "../../../src/core/brain/wikilink.ts";
 import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { extractWikilinks } from "../../../src/core/vault.ts";
-import { LINEAR_CEILING_MS } from "../../helpers/linear-time.ts";
+import { LINEAR_CEILING_MS, expectLinear } from "../../helpers/linear-time.ts";
 
 const { normalizeWikilinks } = await openLinkGraph().links();
 
@@ -63,16 +63,70 @@ describe("codeRegions", () => {
     ],
     [
       "a fence inside a blockquote keeps its block masked",
-      "> ```\n> [[in]]\n> ```\n[[out]]",
-      [["> ```".indexOf("```"), "> ```\n> [[in]]\n> ```".length]],
+      "> ~~~\n> [[in]]\n> ~~~\n[[out]]",
+      [["> ~~~".indexOf("~~~"), "> ~~~\n> [[in]]\n> ~~~".length]],
     ],
     [
       "a fence inside a list item keeps its block masked",
-      "- ```\n  [[in]]\n  ```\n[[out]]",
-      [["- ```".indexOf("```"), "- ```\n  [[in]]\n  ```".length]],
+      "- ~~~\n  [[in]]\n  ~~~\n[[out]]",
+      [["- ~~~".indexOf("~~~"), "- ~~~\n  [[in]]\n  ~~~".length]],
+    ],
+    [
+      "nested quote and list containers keep their fence masked",
+      "> - ~~~\n>   [[in]]\n>   ~~~\n[[out]]",
+      [["> - ~~~".indexOf("~~~"), "> - ~~~\n>   [[in]]\n>   ~~~".length]],
+    ],
+    [
+      "a CRLF fence keeps its offsets",
+      "~~~\r\n[[in]]\r\n~~~\r\n[[out]]",
+      [[0, "~~~\r\n[[in]]\r\n~~~".length]],
+    ],
+    [
+      "tab-indented container lines keep their fence masked",
+      "- ~~~\n\t[[in]]\n\t~~~\n[[out]]",
+      [[2, "- ~~~\n\t[[in]]\n\t~~~".length]],
+    ],
+    [
+      "a tab after a list marker opens a fence",
+      "-\t~~~\n\t[[in]]\n\t~~~\n[[out]]",
+      [[2, "-\t~~~\n\t[[in]]\n\t~~~".length]],
+    ],
+    [
+      "a trailing tab on a closing fence still closes it",
+      "~~~\n[[in]]\n~~~\t\n[[out]]",
+      [[0, "~~~\n[[in]]\n~~~".length]],
     ],
   ])("%s", (_name, text, expected) => {
     expect(codeRegions(text)).toEqual(expected);
+  });
+
+  test("a fence that leaves its blockquote is not a region", () => {
+    const text = "> ~~~\n> [[in]]\n\n> ~~~\n> [[out]]\n> ~~~";
+    const start = text.indexOf("~~~", text.indexOf("[[in]]"));
+    const end = text.lastIndexOf("~~~") + "~~~".length;
+    expect(codeRegions(text)).toEqual([[start, end]]);
+    expect(extractWikilinks(text)).toEqual(["in"]);
+  });
+
+  test("a fence continued inside a nested list item keeps its block masked", () => {
+    const text = "- a\n  - b\n\n    ~~~\n    [[in]]\n    ~~~\n[[out]]";
+    const start = text.indexOf("~~~");
+    const end = text.lastIndexOf("~~~") + "~~~".length;
+    expect(codeRegions(text)).toEqual([[start, end]]);
+    expect(extractWikilinks(text)).toEqual(["out"]);
+  });
+
+  test("inline spans between fences keep their order and offsets", () => {
+    const text = "a `x` b\n~~~\n[[in]]\n~~~\nc `y` d\n";
+    const x = text.indexOf("`x`");
+    const fenceStart = text.indexOf("~~~");
+    const fenceEnd = text.indexOf("~~~", fenceStart + 3) + 3;
+    const y = text.indexOf("`y`");
+    expect(codeRegions(text)).toEqual([
+      [x, x + 3],
+      [fenceStart, fenceEnd],
+      [y, y + 3],
+    ]);
   });
 
   test("an unclosed backtick run leaves the links after it unmasked", () => {
@@ -85,6 +139,17 @@ describe("codeRegions", () => {
   test("tildes on a line do not hide a media embed from link readers", () => {
     const text = "Use ~~~ as a separator.\n![[photo.png]]\nEnd ~~~ here.";
     expect(maskCodeRegions(text, (region) => " ".repeat(region.length))).toBe(text);
+  });
+
+  test("stays linear on a long list container run with blank lines", () => {
+    expectLinear(
+      (size) => `${"- ".repeat(size)}~~~\n${"\n".repeat(size)}`,
+      (text) => {
+        codeRegions(text);
+      },
+      500,
+      { ceilingMs: LINEAR_CEILING_MS },
+    );
   });
 
   test.each([

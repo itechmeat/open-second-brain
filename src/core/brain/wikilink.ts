@@ -198,14 +198,15 @@ function inlineCodeRegions(text: string, offset: number): Array<[number, number]
  */
 export function codeRegions(text: string): Array<[number, number]> {
   const fences = closedFencedSpans(text);
-  const regions: Array<[number, number]> = [...fences];
+  const regions: Array<[number, number]> = [];
   let last = 0;
   for (const [start, end] of fences) {
-    regions.push(...inlineCodeRegions(text.slice(last, start), last));
+    for (const region of inlineCodeRegions(text.slice(last, start), last)) regions.push(region);
+    regions.push([start, end]);
     last = end;
   }
-  regions.push(...inlineCodeRegions(text.slice(last), last));
-  return regions.toSorted((a, b) => a[0] - b[0]);
+  for (const region of inlineCodeRegions(text.slice(last), last)) regions.push(region);
+  return regions;
 }
 
 /** `text` with every {@link codeRegions} region replaced by `fill(region)`. */
