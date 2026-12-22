@@ -23,7 +23,12 @@ import { runViewPass, type ViewPassOptions } from "../../src/core/view/render.ts
 import { claimViewWriter } from "../../src/core/view/writer.ts";
 import { partitionRecords, switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
-import { seedLaneEntry, seedPreference, seedSetting } from "../core/view/fixtures/seed.ts";
+import {
+  seedLaneEntry,
+  seedLogEvent,
+  seedPreference,
+  seedSetting,
+} from "../core/view/fixtures/seed.ts";
 import { VIEW_RULES } from "../helpers/view-ports.ts";
 
 const { listReplacedVersions } = await openView().recover();
@@ -151,6 +156,24 @@ describe.each([
     expect((await runView(["render"])).code).toBe(0);
     expect(readFileSync(page, "utf8")).toContain("in my words");
     expect(replacedCount(b.env)).toBe(1);
+  });
+
+  test("an edited page fails the pass and holds back no page beside it", () => {
+    const b = bed(1, keepsPages);
+    const page = join(b.view, "about-me.md");
+    const edited = readFileSync(page, "utf8").replace("Invented rule 0 about", "My own rule about");
+    writeFileSync(page, edited);
+    seedLogEvent(b.store(), SEEDED + 30, "note", { text: "Watered the fig" });
+    freeze(b.env);
+    const history = () =>
+      readdirSync(b.view, { recursive: true, encoding: "utf8" })
+        .filter((rel) => rel.endsWith(".md"))
+        .some((rel) => readFileSync(join(b.view, rel), "utf8").includes("Watered the fig"));
+    expect(history()).toBe(false);
+    expect(() => b.pass()).toThrow(/frozen/);
+    expect(history()).toBe(true);
+    expect(readFileSync(page, "utf8")).toBe(edited);
+    expect(replacedCount(b.env)).toBe(0);
   });
 
   test("an edit saved while a frozen pass replaces the page stays on the page", () => {

@@ -35,6 +35,7 @@
 
 import { readPulseSnapshot, refreshPulse } from "../pulse/snapshot.ts";
 import { PartitionUnavailableError } from "../store/appender.ts";
+import { isContentWriteStop } from "../store/content-write-gates.ts";
 import { renderBoardFamily } from "./board-family.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { textCarriesPrivateRegion, valueCarriesPrivateRegion } from "../store/private-region.ts";
@@ -362,6 +363,8 @@ interface PageContext {
   models?: Map<string, PageModel>;
   /** Device-local stats of the pages as the writer last left them. */
   readonly stats: PageStats;
+  /** The first refusal of a stopped brain: the pass renders the other pages, then fails with it. */
+  stopped?: Error;
 }
 
 /** The pass's clock, in ms. */
@@ -654,7 +657,12 @@ function renderPages(ctx: PageContext, target: string): PageReport[] {
     stats: ctx.stats,
     ingest: (page, base, text, reason) => ingest(ctx, page, base, text, reason).records,
   };
-  reports.push(...retirePages(retire, target, pageFailure, ctx.options.shouldStop));
+  const failure = (page: string, err: unknown): PageReport => {
+    if (!isContentWriteStop(err)) return pageFailure(page, err);
+    ctx.stopped ??= err;
+    return { page, status: "refused", ingested: 0, detail: err.message };
+  };
+  reports.push(...retirePages(retire, target, failure, ctx.options.shouldStop));
   ctx.models ??= buildPages(ctx.store, ctx.read, ctx.options.rules, nowOf(ctx));
   // The page list of this pass: an ingest may rebuild the models, and a
   // page it renamed is retired by the next pass.
@@ -677,7 +685,7 @@ function renderPages(ctx: PageContext, target: string): PageReport[] {
     try {
       reports.push(renderOnePage(ctx, page, path));
     } catch (err) {
-      reports.push(pageFailure(page, err));
+      reports.push(failure(page, err));
     }
   }
   return reports;
@@ -824,6 +832,7 @@ export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewP
       notice = takeDefaultFolderNotice(store.deviceStateDir, oldFolder, defaultFolder) ?? undefined;
     }
     writePageStats(store, ctx.stats);
+    if (ctx.stopped !== undefined) throw ctx.stopped;
     // The daily "alive" record only for a genuinely idle pass: a view
     // folder to render to, and every page already as rendered. A writer
     // that renders nothing (no folder, pages refused or busy) stays
