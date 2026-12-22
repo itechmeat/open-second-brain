@@ -33,9 +33,8 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { brainDirs } from "../brain/paths.ts";
-import { memoryFromStore } from "../rules/memory-pages.ts";
-import { storePreferenceRecords } from "../rules/memory-page-records.ts";
-import { parsePreference } from "../rules/preference.ts";
+import { MissingOperationError, requirePolicyOperations } from "../paths/index.ts";
+import type { VitalsPort } from "./ports.ts";
 import { BRAIN_PREFERENCE_STATUS, type BrainPreference } from "../brain/types.ts";
 
 /**
@@ -49,6 +48,8 @@ export type VitalsSemanticHealth = (
 ) => { readonly conceptGaps: ReadonlyArray<unknown> } | undefined;
 
 export interface VaultVitalsOptions {
+  /** The readers of the preferences the scorecard counts. */
+  readonly operations: VitalsPort;
   /** `evidenced_by.length` strictly below this counts as an orphan. Default 2. */
   readonly orphanThreshold?: number;
   /** The semantic-only doctor pass, bound by entry composition. */
@@ -80,7 +81,10 @@ function round2(n: number): number {
 }
 
 /** Confirmed preferences only — mirrors `checkLowEvidenceConfirmed`'s scope. */
-function readConfirmedPreferences(vault: string): BrainPreference[] {
+function readConfirmedPreferences(
+  vault: string,
+  { memoryFromStore, parsePreference, storePreferenceRecords }: VitalsPort,
+): BrainPreference[] {
   if (memoryFromStore(vault)) {
     // Store-only (task 2.10): the preference fold, by the page's rules.
     return storePreferenceRecords(vault)
@@ -137,8 +141,14 @@ function scopeDiversity(prefs: ReadonlyArray<BrainPreference>): {
  * report: vitals is observability, not correctness.
  */
 export function computeVaultVitals(vault: string, opts: VaultVitalsOptions): VaultVitalsReport {
+  requirePolicyOperations(opts, ["semanticHealth"], "computeVaultVitals");
+  requirePolicyOperations(
+    opts.operations,
+    ["memoryFromStore", "parsePreference", "storePreferenceRecords"],
+    "computeVaultVitals",
+  );
   const orphanThreshold = opts.orphanThreshold ?? 2;
-  const prefs = readConfirmedPreferences(vault);
+  const prefs = readConfirmedPreferences(vault, opts.operations);
   const { diversity, distribution } = scopeDiversity(prefs);
 
   const connectivity =
@@ -158,7 +168,8 @@ export function computeVaultVitals(vault: string, opts: VaultVitalsOptions): Vau
   let gapCount = 0;
   try {
     gapCount = opts.semanticHealth(vault)?.conceptGaps.length ?? 0;
-  } catch {
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
     // Vitals is observability, not correctness — a probe failure
     // should not block the rest of the report.
   }

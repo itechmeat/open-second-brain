@@ -16,7 +16,8 @@
 import { statSync } from "node:fs";
 
 import { compositeScopeKey, scopeFromFrontmatter } from "../scope-key.ts";
-import { memoryFolderPages, type MemoryPage, type StoreMemoryPage } from "../rules/memory-pages.ts";
+import type { MemoryPage, StoreMemoryPage } from "../rules/index.ts";
+import type { PageDuplicatesPort } from "./ports.ts";
 import {
   isMergeResolved,
   mergePointerLookup,
@@ -73,7 +74,7 @@ export interface DedupReport {
  * one ({@link memoryFolderPages}), so the dedup scan sees the same pages
  * in both modes.
  */
-function readPageRecords(vault: string): PageRecord[] {
+function readPageRecords(vault: string, { memoryFolderPages }: PageDuplicatesPort): PageRecord[] {
   const out: PageRecord[] = [];
   const sources: Array<{ folder: "preferences" | "retired"; prefix: string }> = [
     { folder: "preferences", prefix: "pref-" },
@@ -140,8 +141,12 @@ function pageMtimeMs(page: MemoryPage): number {
  * (where the ordering falls back to an mtime the merge itself moved) the
  * second pass reversed the pair and wrote a cycle.
  */
-export function findDuplicateCandidates(vault: string): DedupReport {
-  const records = readPageRecords(vault);
+export function findDuplicateCandidates(
+  vault: string,
+  operations: PageDuplicatesPort,
+): DedupReport {
+  requirePolicyOperations(operations, ["memoryFolderPages"], "findDuplicateCandidates");
+  const records = readPageRecords(vault, operations);
   const pointerOf = mergePointerLookup(records.map((r) => [r.id, r.mergedInto] as const));
   const byKey = new Map<string, PageRecord[]>();
   for (const r of records) {

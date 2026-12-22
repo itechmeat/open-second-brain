@@ -51,6 +51,7 @@
  * the same measured-or-refused posture as the meter and `HOST_PRESSURE`.
  */
 
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { appendMetric, listMetrics, type MetricRecord } from "../../audit/metrics.ts";
 import {
   STORAGE_CRITICAL_DAYS_DEFAULT,
@@ -360,8 +361,10 @@ export interface SampleStorageUsageOptions {
    * absent, the sampler measures as it always did.
    */
   readonly usage?: StorageUsage;
-  /** The explicit machine-config file the census resolves the store from. */
-  readonly configPath?: string;
+  /** The machine-config file the census resolves the store from. */
+  readonly configPath: string;
+  /** The platform folders the census resolves the store with. */
+  readonly platformDirsEnv: PlatformDirsEnv;
 }
 
 export interface SampleStorageUsageResult {
@@ -393,14 +396,15 @@ function mintRunId(): string {
  */
 export function sampleStorageUsage(
   vault: string,
-  opts: SampleStorageUsageOptions = {},
+  opts: SampleStorageUsageOptions,
 ): SampleStorageUsageResult {
   const runId = opts.runId ?? mintRunId();
   const usage =
     opts.usage ??
     measureStorageUsage(vault, {
       ...(opts.now !== undefined ? { now: opts.now } : {}),
-      ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+      configPath: opts.configPath,
+      platformDirsEnv: opts.platformDirsEnv,
     });
   let alreadyRecorded = false;
   try {

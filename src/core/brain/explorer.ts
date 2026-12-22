@@ -49,7 +49,11 @@ import {
   type BrainRetired,
 } from "./types.ts";
 import { collectExplorerConsole } from "./explorer-console.ts";
-import { buildOperatorSnapshot, type SnapshotDoctorPass } from "./temporal/operator-snapshot.ts";
+import {
+  buildOperatorSnapshot,
+  type SnapshotDoctorPass,
+  type SnapshotHygieneScan,
+} from "./temporal/operator-snapshot.ts";
 import { redactRawOutput } from "../redactor.ts";
 import { sortedDistinctLiterals } from "./secrets/secret-ref.ts";
 import type { OwnerProtection } from "./secrets/owner-protection.ts";
@@ -461,6 +465,8 @@ export interface LiveServerOptions {
   readonly configPath: string;
   /** The doctor pass of the snapshot route, bound by entry composition. */
   readonly doctorPass: SnapshotDoctorPass;
+  /** The hygiene scan of the snapshot route, bound by entry composition. */
+  readonly hygieneScan: SnapshotHygieneScan;
 }
 
 /**
@@ -495,6 +501,7 @@ export function buildLiveServer(
   const snapshotOptions = {
     policy: options.policy,
     doctorPass: options.doctorPass,
+    hygieneScan: options.hygieneScan,
     protectToOwner: options.protectToOwner,
     platformDirsEnv: options.platformDirsEnv,
     searchOperations: options.searchOperations,

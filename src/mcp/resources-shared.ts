@@ -33,7 +33,7 @@ export interface ResourceContext {
   readonly policy: import("../core/rules/index.ts").RuleCallerPort &
     Partial<
       BacklinkIndexPort &
-        import("../core/upkeep/lint-consolidate.ts").MergedLinkPolicy &
+        import("../core/upkeep/maintenance/collect.ts").MaintenanceCollectPolicy &
         import("../core/search/index.ts").RecordReads
     >;
   readonly vault: string;

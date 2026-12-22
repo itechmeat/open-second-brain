@@ -47,7 +47,7 @@ import {
   type NearDuplicateWideningStatus,
 } from "./page-lint.ts";
 import { tokenise } from "../text/index.ts";
-import { ARTIFACT_MAX_BYTES } from "../paths/index.ts";
+import { ARTIFACT_MAX_BYTES, MissingOperationError } from "../paths/index.ts";
 
 export interface WideningResult {
   readonly status: NearDuplicateWideningStatus;
@@ -177,6 +177,7 @@ export async function collectWideningCandidates(
   try {
     return await widen(config, vault, pages, readable);
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return wideningUnavailable(err);
   }
 }

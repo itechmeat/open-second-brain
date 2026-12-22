@@ -63,6 +63,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { hygieneGate } from "../../helpers/upkeep-ports.ts";
 
 /** Codes whose surface is one of the appliers, per the table. */
 function codesForSurface(surface: string): string[] {
@@ -280,6 +281,7 @@ describe("write-guard placement is identical across the three appliers", () => {
     expect(
       (
         await applyHygienePlan(vault, emptyHygienePlan, {
+          snapshotGate: hygieneGate(defaultConfigPath()),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           resolveDeviceId,
@@ -315,6 +317,7 @@ describe("write-guard placement is identical across the three appliers", () => {
     ).toThrow(VaultIdentityMismatchError);
     await expect(
       applyHygienePlan(vault, emptyHygienePlan, {
+        snapshotGate: hygieneGate(defaultConfigPath()),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         resolveDeviceId,

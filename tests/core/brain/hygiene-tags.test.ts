@@ -28,6 +28,7 @@ import { detectTags } from "../../../src/core/upkeep/hygiene/detectors/tags.ts";
 import { TAG_RE, extractTagValues, stripCode } from "../../../src/core/text/index.ts";
 import { extractLinks } from "../../../src/core/search/links.ts";
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
+import { hygieneScanPort } from "../../helpers/upkeep-ports.ts";
 
 let vault: string;
 
@@ -251,7 +252,11 @@ describe("tags scan integration", () => {
 
   test("the default sweep excludes tags (opt-in only)", () => {
     writeNote("Brain/notes/a.md", "#2024notes malformed");
-    const report = runHygieneScan(vault, { now: NOW, configPath: defaultConfigPath() });
+    const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(report.detectors_run).not.toContain("tags");
     expect(report.counts.tags).toBeUndefined();
     expect(report.findings.find((f) => f.detector === "tags")).toBeUndefined();
@@ -259,7 +264,11 @@ describe("tags scan integration", () => {
 
   test("the default sweep excludes the frontmatter sibling too (t_11ee559f)", () => {
     writeNote("Brain/notes/fm.md", "body", "tags: [bad tag]");
-    const report = runHygieneScan(vault, { now: NOW, configPath: defaultConfigPath() });
+    const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(report.detectors_run).not.toContain("frontmatter-tags");
     expect(report.counts["frontmatter-tags"]).toBeUndefined();
     expect(report.findings.find((f) => f.detector === "frontmatter-tags")).toBeUndefined();
@@ -268,6 +277,7 @@ describe("tags scan integration", () => {
   test("an explicit subset runs tags alone", () => {
     writeNote("Brain/notes/a.md", "#solo token");
     const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["tags"],
       now: NOW,
       configPath: defaultConfigPath(),

@@ -7,7 +7,10 @@ import {
 } from "../../core/paths/index.ts";
 import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
-import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
+import {
+  defaultConfigSnapshotGate,
+  oneRecoveryPointGate,
+} from "../../core/snapshots/snapshot-gate.ts";
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
@@ -56,6 +59,8 @@ import { resolveConflictFindings } from "../../core/upkeep/hygiene/resolve-confl
 import type { HygieneDetectorId } from "../../core/paths/index.ts";
 import { runHygieneScan } from "../../core/upkeep/hygiene/scan.ts";
 import { type HygieneFinding, type HygieneScanReport } from "../../core/upkeep/hygiene/types.ts";
+import type { HygieneScanPort } from "../../core/upkeep/ports.ts";
+import { runJsonCommandBridge } from "../../core/reliability/command-bridge.ts";
 import { executeRecompile, planRecompile } from "../../core/brain/recompile.ts";
 import type {
   LinkRatchetMeasurement,
@@ -78,7 +83,13 @@ import { toolPath } from "./device-path.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
-import { searchConfigOperations } from "../rule-claims-operations.ts";
+import {
+  dedupVerdictOperations,
+  hygieneApplyOperations,
+  hygieneScanOperations,
+  retargetOperations,
+  searchConfigOperations,
+} from "../rule-claims-operations.ts";
 
 /**
  * The prose of one error row in a scan, refresh or apply payload, stated
@@ -117,11 +128,13 @@ function scanWithResolver(
   ctx: ServerContext,
   detectors: HygieneDetectorId[] | undefined,
   now: Date,
+  operations: HygieneScanPort,
 ): HygieneScanReport {
   const vault = ctx.vault;
   const report = runHygieneScan(vault, {
     ...(detectors !== undefined && detectors.length > 0 ? { detectors } : {}),
     now,
+    operations,
     // A cited page the caller may not read at its reach answers as an absent one.
     readable: readableAtContextReach(ctx),
     configPath: ctx.configPath ?? defaultConfigPath(),
@@ -130,7 +143,10 @@ function scanWithResolver(
   if (resolverCmd === undefined) return report;
   return Object.freeze({
     ...report,
-    findings: resolveConflictFindings(vault, report.findings, { resolverCmd }),
+    findings: resolveConflictFindings(vault, report.findings, {
+      resolverCmd,
+      resolveConflict: runJsonCommandBridge,
+    }),
   });
 }
 
@@ -325,7 +341,8 @@ async function toolBrainHygiene(
   const dryRun = coerceBool(args, "dry_run") === true;
 
   if (mode === "refresh") {
-    const policy = await openRulePolicy();
+    const { storePreferenceEntry } = await hygieneApplyOperations();
+    const policy = { ...(await openRulePolicy()), storePreferenceEntry };
     // A derived page the caller cannot read at its reach is treated as
     // absent: it is neither planned, named nor re-derived or archived, so
     // the plan and the result read as in a vault without it.
@@ -403,7 +420,8 @@ async function toolBrainHygiene(
       `'detectors' entries must be: ${HYGIENE_DETECTOR_IDS.join(", ")}`,
     );
   }
-  const scanned = scanWithResolver(ctx, detectors, now);
+  const operations = await hygieneScanOperations();
+  const scanned = scanWithResolver(ctx, detectors, now, operations);
 
   // The owner boundary is applied to the REPORT, once, before EITHER mode
   // reads it. `findings[].targets` are artifact ids (or absolute paths
@@ -456,6 +474,7 @@ async function toolBrainHygiene(
         resolveSecret: resolveConfiguredSecret,
       },
       defaultConfigPath(),
+      dedupVerdictOperations(operations),
     );
     // `counts` is recomputed from the visible findings: a count over the
     // unfiltered set would report how many findings were withheld.
@@ -491,13 +510,17 @@ async function toolBrainHygiene(
   // Only an apply writes pages and retargets links, so only it loads those operations.
   const policy = {
     ...(await openRulePolicy()),
-    ...(await (await import("../rule-claims-operations.ts")).retargetOperations()),
+    ...(await retargetOperations()),
+    ...(await hygieneApplyOperations()),
   };
   // Each action is judged on its own members below local reach
   // (`members-at-reach.ts`): a refused action is one entry of `errors`.
   const result = await applyHygienePlan(ctx.vault, plan, {
     configPath: ctx.configPath ?? defaultConfigPath(),
     policy,
+    snapshotGate: oneRecoveryPointGate(() => ({
+      configPath: ctx.configPath ?? defaultConfigPath(),
+    })),
     dryRun,
     platformDirsEnv: processDirsEnv(),
     warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),

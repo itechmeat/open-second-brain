@@ -34,6 +34,7 @@ import {
   loadGateStorageConfig,
   StorageGateConfigError,
 } from "../../core/upkeep/storage/gate-config.ts";
+import type { StorageGatePort } from "../../core/upkeep/ports.ts";
 import { ingestSource } from "../../core/sources/ingest/ingest.ts";
 import type { PartsOutcome, TableOutcome } from "../../core/sources/ingest/extract-source.ts";
 import type { CodeEdgeSeed, PreExtractResult } from "../../core/sources/ingest/pre-extract.ts";
@@ -125,12 +126,14 @@ export function refuseWhenVaultExhausted(
   reach: TransportReach,
   now: Date,
   configPath: string | null,
+  policy: StorageGatePort,
 ): void {
-  const storage = loadGateStorageConfig(vault, defaultConfigPath());
+  const storage = loadGateStorageConfig(vault, defaultConfigPath(), policy);
   if (storage.cap_bytes === null) return;
   const decision = evaluateCapacityGate(vault, {
     now,
-    ...(configPath ? { configPath } : {}),
+    configPath: configPath || defaultConfigPath(),
+    platformDirsEnv: processDirsEnv(),
     capBytes: storage.cap_bytes,
     warnPercent: storage.warn_percent,
     criticalPercent: storage.critical_percent,
@@ -235,7 +238,13 @@ export async function toolBrainIngestSource(
     // envelope here, before the generic wrapper could flatten it into an
     // internal error.
     try {
-      refuseWhenVaultExhausted(ctx.vault, contextReach(ctx), new Date(), ctx.configPath ?? null);
+      refuseWhenVaultExhausted(
+        ctx.vault,
+        contextReach(ctx),
+        new Date(),
+        ctx.configPath ?? null,
+        await (await import("../rule-claims-operations.ts")).policyGroups("upkeepSettings"),
+      );
     } catch (err) {
       if (err instanceof StorageCapacityError) throw capacityRefusalEnvelope(err);
       // A broken config the gate cannot see through refuses by name, with
@@ -603,6 +612,9 @@ export async function toolBrainDeleteBySource(
   const includeOriginals = coerceBoolOptional(args, "include_originals") ?? false;
   const agent = coerceStr(args, "agent", false) ?? undefined;
   const { expect, strict } = readCountGuardArgs(args);
+  const { openRules } = await import("../../core/rules/index.ts");
+  const { memoryFromStore } = await openRules().groups("pages");
+  const unreachable = (target: string): string[] => storeUnreachable(target, { memoryFromStore });
   const now = new Date();
   // An original the caller may not read at its reach is planned and
   // deleted exactly as an absent one: never confirmed, never removed.
@@ -630,7 +642,7 @@ export async function toolBrainDeleteBySource(
           ...opts,
           configPath: ctx.configPath ?? defaultConfigPath(),
         }),
-      storeUnreachable,
+      storeUnreachable: unreachable,
     },
     { confirm: false, ...baseOpts },
   );
@@ -657,7 +669,7 @@ export async function toolBrainDeleteBySource(
       const plan = deleteBySource(
         ctx.vault,
         sourceFile,
-        { snapshotGate, storeUnreachable },
+        { snapshotGate, storeUnreachable: unreachable },
         { confirm: true, ...baseOpts },
       );
       archiveEntries = orphanedArchiveEntries(ctx.vault, stamped, new Set(plan.deleted)).filter(

@@ -146,6 +146,7 @@ import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { machinePlaces, settingsPort } from "../../helpers/upkeep-ports.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -490,7 +491,10 @@ const DRIVEN_BINDINGS: ReadonlyArray<DrivenBinding> = Object.freeze([
       const log = brainDirs(vault).log;
       mkdirSync(log, { recursive: true });
       writeFileSync(join(log, "watchdog"), "not a directory", "utf8");
-      return runBrainWatchdog(vault, defaultConfigPath()).audit_path;
+      return runBrainWatchdog(vault, defaultConfigPath(), {
+        policy: settingsPort,
+        ...machinePlaces(),
+      }).audit_path;
     },
     artifact: (derived) => derived,
   },

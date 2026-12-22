@@ -57,6 +57,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { machinePlaces, laneRunPlaces, settingsPort } from "../../helpers/upkeep-ports.ts";
 
 let vault: string;
 
@@ -140,7 +141,7 @@ function surfaceBytes(usage: StorageUsage, name: string): number {
 describe("measureStorageUsage", () => {
   test("per-surface totals match a hand-computed fixture", () => {
     buildFixtureVault();
-    const usage = measureStorageUsage(vault, { now: NOW });
+    const usage = measureStorageUsage(vault, { ...machinePlaces(), now: NOW });
 
     expect(surfaceBytes(usage, STORAGE_SURFACE.brainTree)).toBe(
       FIXTURE_BYTES.page + FIXTURE_BYTES.config + FIXTURE_BYTES.ledger,
@@ -169,7 +170,7 @@ describe("measureStorageUsage", () => {
       put(state, "Brain/.artifacts/run-1/AA-artifact.json", ARTIFACT_TEXT);
       put(state, "Brain/.state/AA-lineage.jsonl", INTERNAL_TEXT);
       put(env.vault, "Brain/.archives/aa1b2c3d.txt", ARCHIVE_TEXT);
-      const usage = measureStorageUsage(env.vault, { now: NOW });
+      const usage = measureStorageUsage(env.vault, { ...machinePlaces(), now: NOW });
       expect(surfaceBytes(usage, STORAGE_SURFACE.snapshots)).toBe(FIXTURE_BYTES.snapshot);
       expect(surfaceBytes(usage, STORAGE_SURFACE.artifacts)).toBe(FIXTURE_BYTES.artifact);
       expect(surfaceBytes(usage, STORAGE_SURFACE.internalState)).toBe(FIXTURE_BYTES.internal);
@@ -181,7 +182,7 @@ describe("measureStorageUsage", () => {
 
   test("tier totals split on recoverability and fold into the total", () => {
     buildFixtureVault();
-    const usage = measureStorageUsage(vault, { now: NOW });
+    const usage = measureStorageUsage(vault, { ...machinePlaces(), now: NOW });
 
     const derived = FIXTURE_BYTES.artifact + FIXTURE_BYTES.store;
     const vaultContent =
@@ -206,7 +207,7 @@ describe("measureStorageUsage", () => {
       buildFixtureVault();
       chmodSync(join(vault, "Brain", ".artifacts"), 0o000);
       try {
-        const usage = measureStorageUsage(vault, { now: NOW });
+        const usage = measureStorageUsage(vault, { ...machinePlaces(), now: NOW });
         const refused = usage.unmeasured.find((u) => u.surface === STORAGE_SURFACE.artifacts);
         expect(refused).toEqual({
           surface: STORAGE_SURFACE.artifacts,
@@ -228,7 +229,7 @@ describe("measureStorageUsage", () => {
 
   test("an absent surface reads as measured-empty, not as a refusal", () => {
     // No Brain tree, no store: a vault that has never been initialized.
-    const usage = measureStorageUsage(vault, { now: NOW });
+    const usage = measureStorageUsage(vault, { ...machinePlaces(), now: NOW });
     expect(usage.totalBytes).toBe(0);
     expect(usage.unmeasured).toEqual([]);
     expect(usage.complete).toBe(true);
@@ -238,8 +239,8 @@ describe("measureStorageUsage", () => {
 
   test("the injected now alone decides the timestamp", () => {
     buildFixtureVault();
-    const a = measureStorageUsage(vault, { now: NOW });
-    const b = measureStorageUsage(vault, { now: NOW });
+    const a = measureStorageUsage(vault, { ...machinePlaces(), now: NOW });
+    const b = measureStorageUsage(vault, { ...machinePlaces(), now: NOW });
     expect(a.measuredAt).toBe("2026-10-15T12:00:00.000Z");
     expect(b).toEqual(a);
   });
@@ -250,7 +251,7 @@ describe("measureStorageUsage", () => {
     const outside = join(vault, "outside.md");
     writeFileSync(outside, "external bytes".repeat(100), "utf8");
     symlinkSync(outside, join(vault, "Brain", "AA-link.md"));
-    const usage = measureStorageUsage(vault, { now: NOW });
+    const usage = measureStorageUsage(vault, { ...machinePlaces(), now: NOW });
     expect(surfaceBytes(usage, STORAGE_SURFACE.brainTree)).toBe(
       FIXTURE_BYTES.page + FIXTURE_BYTES.config + FIXTURE_BYTES.ledger,
     );
@@ -291,7 +292,7 @@ describe("the configured store location", () => {
     writeFileSync(join(vault, DERIVED_STORE_DIR, DERIVED_STORE_FILE), "x".repeat(7000), "utf8");
     process.env[ENV_KEY] = overridePath;
     writeFileSync(overridePath, "x".repeat(3000), "utf8");
-    const usage = measureStorageUsage(vault, { now: NOW });
+    const usage = measureStorageUsage(vault, { ...machinePlaces(), now: NOW });
     expect(surfaceBytes(usage, STORAGE_SURFACE.derivedStore)).toBe(3000);
     expect(usage.complete).toBe(true);
   });
@@ -309,7 +310,7 @@ describe("the configured store location", () => {
       const configPath = join(configHome, "config.yaml");
       writeFileSync(configPath, `vault: ${vault}\nsearch_db_path: ${movedDb}\n`, "utf8");
 
-      const usage = measureStorageUsage(vault, { now: NOW, configPath });
+      const usage = measureStorageUsage(vault, { ...machinePlaces(), now: NOW, configPath });
       expect(surfaceBytes(usage, STORAGE_SURFACE.derivedStore)).toBe(2500);
       expect(usage.complete).toBe(true);
     } finally {
@@ -331,19 +332,20 @@ describe("the configured store location", () => {
       const configPath = join(configHome, "config.yaml");
       writeFileSync(configPath, `vault: ${vault}\nsearch_db_path: ${movedDb}\n`, "utf8");
 
-      const admission = evaluateIngestAdmission(vault, configPath, { now: NOW });
+      const admission = evaluateIngestAdmission(
+        vault,
+        configPath,
+        { ...settingsPort, ...machinePlaces() },
+        { now: NOW },
+      );
       expect(admission.decision?.decision).toBe("skip");
 
-      const sample = sampleStorageUsage(vault, { now: NOW, configPath });
+      const sample = sampleStorageUsage(vault, { ...machinePlaces(), now: NOW, configPath });
       expect(surfaceBytes(sample.usage, STORAGE_SURFACE.derivedStore)).toBe(3500);
 
       const lane = await runMaintenance(
         vault,
-        {
-          now: NOW,
-          holder: "tester",
-          tasks: [],
-        },
+        { ...laneRunPlaces(), now: NOW, holder: "tester", tasks: [] },
         configPath,
       );
       expect(lane.capacity?.tier).toBe("critical");
@@ -363,7 +365,11 @@ describe("the configured store location", () => {
     process.env[ENV_KEY] = overridePath;
     writeFileSync(overridePath, "x".repeat(3500), "utf8");
 
-    const decision = evaluateCapacityGate(vault, { capBytes: 10_000, now: NOW });
+    const decision = evaluateCapacityGate(vault, {
+      ...machinePlaces(),
+      capBytes: 10_000,
+      now: NOW,
+    });
     const out: DoctorFindings = { issues: [], uncertain: [] };
     storageCapacityCheck.run(
       {
@@ -432,7 +438,7 @@ describe("the census against the state catalogue", () => {
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, "x".repeat(PROBE_BYTES), "utf8");
     }
-    const usage = measureStorageUsage(vault, { now: NOW });
+    const usage = measureStorageUsage(vault, { ...machinePlaces(), now: NOW });
     expect(usage.complete).toBe(true);
     expect(usage.totalBytes).toBe(seeded.size * PROBE_BYTES);
   });
@@ -449,7 +455,7 @@ describe("the census against the state catalogue", () => {
     // The store itself stays on its own surface, never double-counted.
     writeFileSync(join(storeDir, DERIVED_STORE_FILE), "x".repeat(1000), "utf8");
     writeFileSync(join(storeDir, `${DERIVED_STORE_FILE}-wal`), "x".repeat(200), "utf8");
-    const usage = measureStorageUsage(vault, { now: NOW });
+    const usage = measureStorageUsage(vault, { ...machinePlaces(), now: NOW });
     expect(surfaceBytes(usage, STORAGE_SURFACE.derivedStoreDir)).toBe(1500);
     expect(surfaceBytes(usage, STORAGE_SURFACE.derivedStore)).toBe(1200);
     expect(usage.complete).toBe(true);

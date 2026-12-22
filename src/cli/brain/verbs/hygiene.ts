@@ -24,6 +24,9 @@ import { runHygieneScan } from "../../../core/upkeep/hygiene/scan.ts";
 import { HYGIENE_DETECTOR_IDS, isHygieneDetectorId } from "../../../core/paths/index.ts";
 import type { HygieneDetectorId } from "../../../core/paths/index.ts";
 import { type HygieneScanReport } from "../../../core/upkeep/hygiene/types.ts";
+import type { HygieneScanPort } from "../../../core/upkeep/ports.ts";
+import { runJsonCommandBridge } from "../../../core/reliability/command-bridge.ts";
+import { oneRecoveryPointGate } from "../../../core/snapshots/snapshot-gate.ts";
 import { loadBrainConfig } from "../../../core/brain/policy/config-exports.ts";
 import {
   brainVerbContext,
@@ -32,6 +35,9 @@ import {
   resolveBrainAgent,
   openRulePolicy,
   retargetOperations,
+  dedupVerdictOperations,
+  hygieneApplyOperations,
+  hygieneScanOperations,
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
@@ -51,11 +57,13 @@ function scanReport(
   vault: string,
   detectors: HygieneDetectorId[] | undefined,
   configPath: string,
+  operations: HygieneScanPort,
 ): HygieneScanReport {
   const report = runHygieneScan(vault, {
     ...(detectors !== undefined && detectors.length > 0 ? { detectors } : {}),
     now: new Date(),
     configPath,
+    operations,
   });
   let resolverCmd: string | undefined;
   try {
@@ -66,7 +74,10 @@ function scanReport(
   if (resolverCmd === undefined) return report;
   return Object.freeze({
     ...report,
-    findings: resolveConflictFindings(vault, report.findings, { resolverCmd }),
+    findings: resolveConflictFindings(vault, report.findings, {
+      resolverCmd,
+      resolveConflict: runJsonCommandBridge,
+    }),
   });
 }
 
@@ -103,9 +114,10 @@ export async function cmdBrainHygiene(argv: string[]): Promise<number> {
     return fail((exc as Error).message);
   }
 
+  const operations = await hygieneScanOperations();
   let report: HygieneScanReport;
   try {
-    report = scanReport(vault, detectors, config);
+    report = scanReport(vault, detectors, config, operations);
   } catch (exc) {
     return fail(`hygiene scan failed: ${(exc as Error).message ?? exc}`);
   }
@@ -126,6 +138,7 @@ export async function cmdBrainHygiene(argv: string[]): Promise<number> {
         configPath: config,
       },
       defaultConfigPath(),
+      dedupVerdictOperations(operations),
     );
     if (annotated !== null) {
       const findings = annotated.map((a) => ({ ...a.item, ...verdictFields(a) }));
@@ -201,7 +214,12 @@ export async function cmdBrainHygiene(argv: string[]): Promise<number> {
   let result;
   try {
     result = await applyHygienePlan(vault, plan, {
-      policy: { ...(await openRulePolicy()), ...(await retargetOperations()) },
+      policy: {
+        ...(await openRulePolicy()),
+        ...(await retargetOperations()),
+        ...(await hygieneApplyOperations()),
+      },
+      snapshotGate: oneRecoveryPointGate(() => ({ configPath: config })),
       configPath: config,
       dryRun: Boolean(flags["dry-run"]),
       platformDirsEnv: processDirsEnv(),

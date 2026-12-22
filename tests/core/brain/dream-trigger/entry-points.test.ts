@@ -35,6 +35,7 @@ import { runCli } from "../../../helpers/run-cli.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
+import { laneRunPlaces } from "../../../helpers/upkeep-ports.ts";
 
 let tmp: string;
 let vault: string;
@@ -128,6 +129,7 @@ async function viaLane(): Promise<unknown> {
   return runMaintenance(
     vault,
     {
+      ...laneRunPlaces(),
       holder: "test",
       now: new Date(),
       force: true,

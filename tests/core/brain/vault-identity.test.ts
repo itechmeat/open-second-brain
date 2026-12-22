@@ -130,6 +130,7 @@ import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts
 import { governWritePath, writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts";
 import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
+import { hygieneGate, machinePlaces, settingsPort } from "../../helpers/upkeep-ports.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
@@ -542,7 +543,12 @@ describe("the guard fires on Brain write paths", () => {
       // so the probe form is a write path too - not only the remediating
       // one, which also creates and replaces directories.
       name: "runBrainWatchdog",
-      write: (v) => void runBrainWatchdog(v, defaultConfigPath(), { remediate: true }),
+      write: (v) =>
+        void runBrainWatchdog(v, defaultConfigPath(), {
+          policy: settingsPort,
+          ...machinePlaces(),
+          remediate: true,
+        }),
     },
 
     // ----- Writers that reach the tree through a `paths.ts` builder -----
@@ -874,6 +880,7 @@ describe("the guard fires on Brain write paths", () => {
       seed: (v) => void writeGuardPage(v),
       write: async (v) => {
         await applyHygienePlan(v, archivePlan(guardPagePath(v)), {
+          snapshotGate: hygieneGate(defaultConfigPath()),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           resolveDeviceId,

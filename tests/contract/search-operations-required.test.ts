@@ -81,6 +81,7 @@ import {
   searchOperations,
 } from "../helpers/search-ports.ts";
 import { searchMembers } from "../helpers/search-members.ts";
+import { hygieneScanPort } from "../helpers/upkeep-ports.ts";
 
 let env: ReturnType<typeof createTempVault>;
 beforeEach(() => {
@@ -417,7 +418,11 @@ describe("operations of a search configuration", () => {
       }),
     );
     await each((port) =>
-      detectSemanticDedup(env.vault, { ...host, searchOperations: port }, configPath),
+      detectSemanticDedup(
+        env.vault,
+        { operations: hygieneScanPort, ...host, searchOperations: port },
+        configPath,
+      ),
     );
     await each((port) =>
       detectSemanticDocumentDedup(env.vault, { ...host, searchOperations: port }, configPath),
@@ -480,6 +485,9 @@ describe("operations of a search configuration", () => {
       searchOperations,
     );
     expect(evidence.state).toBe("unreadable");
-    expect((await detectSemanticDedup(env.vault, host, configPath)).method).toBe("lexical");
+    expect(
+      (await detectSemanticDedup(env.vault, { ...host, operations: hygieneScanPort }, configPath))
+        .method,
+    ).toBe("lexical");
   });
 });

@@ -5,7 +5,7 @@ import { appendAuditRecord, type AuditRecord } from "../reliability/audit.ts";
 import { buildProbeReport, type ProbeCheck, type ProbeReport } from "../reliability/probe.ts";
 import { WATCHDOG_AUDIT_DIR } from "../brain/audit-dirs.ts";
 import { watchdogFallbackAuditDir } from "../audit/attestation/store-facts.ts";
-import { brainSettingsFromStore } from "../brain/policy/load.ts";
+import type { PolicyUpkeepSettingsGroup } from "../brain/policy/index.ts";
 import { resolveConfiguredIndexPath } from "../search/paths.ts";
 import {
   BRAIN_CONFIG_FILE,
@@ -18,9 +18,15 @@ import {
   brainDirs,
   brainDirsForWrite,
 } from "../brain/paths.ts";
-import { processDirsEnv } from "../runtime/platform-dirs.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../paths/index.ts";
+
+/** Whether the settings of a vault are records of the store. */
+type WatchdogPolicy = Pick<PolicyUpkeepSettingsGroup, "readSettingsInStore">;
 
 export interface WatchdogOptions {
+  readonly policy: WatchdogPolicy;
+  /** The platform folders the search index is located with. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   readonly remediate?: boolean;
   readonly dryRun?: boolean;
   readonly restoreRunId?: string;
@@ -75,8 +81,9 @@ const REQUIRED_DIRS: ReadonlyArray<{
 export function runBrainWatchdog(
   vault: string,
   configPath: string,
-  opts: WatchdogOptions = {},
+  opts: WatchdogOptions,
 ): BrainWatchdogResult {
+  requirePolicyOperations(opts?.policy, ["readSettingsInStore"], "runBrainWatchdog");
   const now = opts.now ?? new Date();
   const checks: ProbeCheck[] = [];
   const remediationPlan: WatchdogRemediation[] = [];
@@ -90,7 +97,7 @@ export function runBrainWatchdog(
   // settings are store records and its memory folders are store folds.
   // Probing (or "remediating") the tree there would report a false
   // critical and recreate a legacy folder the store-only detection reads.
-  if (brainSettingsFromStore(vault, configPath)) {
+  if (opts.policy.readSettingsInStore(vault, configPath)) {
     checks.push({
       name: "brain-config",
       status: "ok",
@@ -153,7 +160,7 @@ export function runBrainWatchdog(
     }
   }
 
-  const indexPath = resolveConfiguredIndexPath(vault, processDirsEnv());
+  const indexPath = resolveConfiguredIndexPath(vault, opts.platformDirsEnv, configPath);
   const indexKind = pathKind(indexPath);
   if (indexKind === "file") {
     checks.push({

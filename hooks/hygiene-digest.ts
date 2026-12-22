@@ -166,6 +166,10 @@ async function computeDigest(payload: HookPayloadBase): Promise<HygieneDigest | 
   // Heavy imports, only past every gate: the detector sweep and the
   // search index are the whole cost of this hook.
   const { runHygieneScan } = await import("../src/core/upkeep/hygiene/scan.ts");
+  const operations = {
+    ...(await (await import("../src/core/rules/index.ts")).openRules().groups("upkeepScan")),
+    ...(await (await import("../src/core/claims/index.ts")).openClaims().groups("upkeepScan")),
+  };
   const { resolveSearchConfig, SEARCH_CONFIG_MEMBERS } = await (
     await import("../src/core/search/index.ts")
   )
@@ -182,7 +186,11 @@ async function computeDigest(payload: HookPayloadBase): Promise<HygieneDigest | 
 
   const searchOperations = await searchConfigOperations(defaultConfigPath());
   requirePolicyOperations(searchOperations, SEARCH_CONFIG_MEMBERS.always, "hygiene-digest");
-  const report = runHygieneScan(vault, { now: new Date(), configPath: defaultConfigPath() });
+  const report = runHygieneScan(vault, {
+    now: new Date(),
+    configPath: defaultConfigPath(),
+    operations,
+  });
   // The dangling-link measurement must never fail the digest: resolving
   // the search config itself can throw (a bad `search_chunk_size` env or
   // config value), and an index that cannot be measured is unmeasured.
@@ -214,6 +222,10 @@ async function computeDigest(payload: HookPayloadBase): Promise<HygieneDigest | 
   return { line, commit: () => writeHygieneDigestHash(stateRoot, hash) };
 }
 
-main().catch(() => {
-  // Never deadlock on a hook crash.
+main().catch((error: unknown) => {
+  // Never deadlock on a hook crash. An installation that lacks an operation
+  // is named, since silence reads as "nothing to report".
+  if (error instanceof MissingOperationError) {
+    process.stderr.write(`hygiene-digest: ${error.message}\n`);
+  }
 });

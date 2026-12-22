@@ -408,6 +408,7 @@ export async function toolBrainRecallTelemetry(
       ),
     );
     const report = computeDeadWeight(ctx.vault, ctx.configPath ?? defaultConfigPath(), {
+      policy: await (await import("../rule-claims-operations.ts")).policyGroups("scope"),
       ...(filter.since !== undefined ? { since: filter.since } : {}),
       ...(filter.until !== undefined ? { until: filter.until } : {}),
       ...(filter.limit !== undefined

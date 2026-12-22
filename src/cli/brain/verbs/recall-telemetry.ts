@@ -16,7 +16,7 @@ import {
   RECALL_CHANNELS,
 } from "../../../core/audit/gate-telemetry.ts";
 import { computeMemoryCostMeter } from "../../../core/audit/memory-cost-meter.ts";
-import { CliError, brainVerbContext, parse } from "../helpers.ts";
+import { CliError, brainVerbContext, parse, policyGroups } from "../helpers.ts";
 
 export async function cmdBrainRecallTelemetry(argv: string[]): Promise<number> {
   const subcommand = argv[0];
@@ -210,7 +210,7 @@ function costMeter(argv: string[]): number {
  * recall ever surfaced. The CLI is the owner reach, so the fold is
  * unfiltered by construction - no visibility predicate is passed.
  */
-function deadWeight(argv: string[]): number {
+async function deadWeight(argv: string[]): Promise<number> {
   const { flags } = parseTelemetryFlags(argv);
   // Record-only filters have no complement meaning; reject rather than
   // silently ignore, mirroring the cost verb above. `--limit` is the one
@@ -232,6 +232,7 @@ function deadWeight(argv: string[]): number {
     "--limit",
   );
   const report = computeDeadWeight(vault, config, {
+    policy: await policyGroups("scope"),
     ...(since !== undefined ? { since } : {}),
     ...(until !== undefined ? { until } : {}),
     ...(rawLimit !== undefined ? { deadLimit: Math.min(rawLimit, DEAD_WEIGHT_MAX_LIMIT) } : {}),

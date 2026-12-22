@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../core/config.ts";
+import { defaultConfigPath, resolveVault } from "../../../core/config.ts";
 /**
  * `o2b brain payload get|list|gc` (payload registry, t_35440e83).
  *
@@ -104,7 +104,7 @@ function payloadGet(argv: string[]): number {
 function payloadList(argv: string[]): number {
   const { flags } = parse(argv, { vault: { type: "string" }, json: { type: "boolean" } });
   const vault = brainVerbContext(flags).vault;
-  const inventory = buildPayloadInventory(vault, defaultConfigPath());
+  const inventory = buildPayloadInventory(vault, defaultConfigPath(), { resolveVault });
   const complete = inventory.unread.length === 0;
   if (flags["json"] === true) {
     okJson({
@@ -154,6 +154,7 @@ function payloadGc(argv: string[]): number {
   try {
     result = collectPayloadGarbage(vault, {
       configPath: defaultConfigPath(),
+      operations: { resolveVault },
       apply,
       ignoreUnread: (flags["ignore-unread"] as string[] | undefined) ?? [],
     });

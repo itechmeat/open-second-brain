@@ -68,6 +68,15 @@ import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { treeEntries } from "../../helpers/vault-digest.ts";
+import {
+  hygieneScanPort,
+  hygieneGate,
+  healthBaselinePort,
+  machinePlaces,
+  settingsPort,
+  relinkPort,
+  payloadPort,
+} from "../../helpers/upkeep-ports.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 
@@ -362,7 +371,7 @@ const CONTENT_WRITERS: ReadonlyArray<ContentWriter> = [
         "_(not provided)_",
       ]);
     },
-    run: () => runRelinkAnchors(vault, { now: UPKEEP_NOW, apply: true }),
+    run: () => runRelinkAnchors(vault, { operations: relinkPort, now: UPKEEP_NOW, apply: true }),
   },
   {
     name: "the collection of unused payloads",
@@ -373,17 +382,28 @@ const CONTENT_WRITERS: ReadonlyArray<ContentWriter> = [
       const old = (Date.now() - PAYLOAD_GC_GRACE_MS - 60_000) / 1000;
       utimesSync(payloadPath(vault, stored.ref.slice("osb-payload://".length)), old, old);
     },
-    run: () => collectPayloadGarbage(vault, { apply: true, configPath: defaultConfigPath() }),
+    run: () =>
+      collectPayloadGarbage(vault, {
+        operations: payloadPort,
+        apply: true,
+        configPath: defaultConfigPath(),
+      }),
   },
   {
     name: "the watchdog that repairs",
     arrange: () => rmSync(brainDirs(vault).inbox, { recursive: true }),
-    run: () => runBrainWatchdog(vault, defaultConfigPath(), { now: UPKEEP_NOW, remediate: true }),
+    run: () =>
+      runBrainWatchdog(vault, defaultConfigPath(), {
+        policy: settingsPort,
+        ...machinePlaces(),
+        now: UPKEEP_NOW,
+        remediate: true,
+      }),
   },
   {
     name: "the health baseline",
     arrange: () => {},
-    run: () => writeHealthBaseline(vault, defaultConfigPath(), "2026-05-01"),
+    run: () => writeHealthBaseline(vault, defaultConfigPath(), "2026-05-01", healthBaselinePort),
   },
   {
     name: "the application of a hygiene plan",
@@ -393,12 +413,14 @@ const CONTENT_WRITERS: ReadonlyArray<ContentWriter> = [
         vault,
         buildHygienePlan(
           runHygieneScan(vault, {
+            operations: hygieneScanPort,
             detectors: ["dedup"],
             now: UPKEEP_NOW,
             configPath: defaultConfigPath(),
           }),
         ),
         {
+          snapshotGate: hygieneGate(defaultConfigPath()),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           resolveDeviceId,

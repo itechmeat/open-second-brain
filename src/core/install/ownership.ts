@@ -756,9 +756,9 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
   ],
   [
     "src/core/upkeep/maintenance/custom-tasks.ts",
-    "it reads the home directory only to hand it to a declared custom task as its default " +
-      "working directory; it builds no path to write, and whatever the operator's own command " +
-      "does there is that command's state, not this program's",
+    "it names the environment variables a declared custom task may see, the temporary folder's " +
+      "among them; it builds no path to write, and whatever the operator's own command does " +
+      "there is that command's state, not this program's",
   ],
   [
     "src/core/install/ownership.ts",

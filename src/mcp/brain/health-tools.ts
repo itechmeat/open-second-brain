@@ -483,10 +483,9 @@ async function toolBrainStatus(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const policy = {
-    ...(await openRulePolicy()),
-    ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),
-  };
+  const { doctorReadOperations, snapshotHygieneScan } =
+    await import("../rule-claims-operations.ts");
+  const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
   const format = coerceFormat(args);
   // The hygiene count keeps the findings `brain_hygiene` would list for
   // this caller - the owner and reach views, ANDed over each finding's
@@ -507,6 +506,7 @@ async function toolBrainStatus(
     platformDirsEnv: processDirsEnv(),
     warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
     protectToOwner: restrictToOwner,
+    hygieneScan: await snapshotHygieneScan(),
     doctorPass: (target, options) =>
       runDoctor(
         target,

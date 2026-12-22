@@ -39,6 +39,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { hygieneScanPort } from "../../helpers/upkeep-ports.ts";
 
 const ENV_KEYS = [
   STORE_DUAL_WRITE_ENV,
@@ -358,6 +359,7 @@ describe("a whole pass", () => {
 
       const beforeScan = state();
       const report = runHygieneScan(vault, {
+        operations: hygieneScanPort,
         detectors: HYGIENE_DETECTOR_IDS,
         now: new Date(NOW),
         configPath: defaultConfigPath(),

@@ -82,7 +82,10 @@ import {
   ok,
   okJson,
   parse,
+  customTaskSettings,
+  laneTaskOperations,
   openRulePolicy,
+  policyGroups,
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
@@ -271,7 +274,9 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       const journal = listJournal(vault, limit);
       // Declared and switched off is said once, here, rather than left to
       // look like a lane that forgot the operator's tasks.
-      const customOff = customTasksOffNotice(resolveCustomTasks(config ?? undefined));
+      const customOff = customTasksOffNotice(
+        resolveCustomTasks(config ?? defaultConfigPath(), customTaskSettings),
+      );
       if (asJson) okJson({ lease, journal, ...(customOff !== null ? { notice: customOff } : {}) });
       else {
         if (customOff !== null) ok(customOff);
@@ -408,6 +413,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       // receipt when it did override one.
       const lane = buildLaneTasks(
         {
+          ...(await laneTaskOperations(config)),
           policy: await openRulePolicy(),
           env: process.env,
           o2bCommand,
@@ -469,6 +475,8 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
           busy: { minutes: busyMinutes, threshold: busyThreshold },
           ...(retryTasks.length > 0 ? { retryTasks } : {}),
           tasks: lane.tasks,
+          settings: await policyGroups("upkeepSettings"),
+          platformDirsEnv: searchConfig.platformDirsEnv,
         },
         config,
       );

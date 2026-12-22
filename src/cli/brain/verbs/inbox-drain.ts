@@ -29,6 +29,7 @@ import {
   resolveBrainAgent,
   intakeReviewOperations,
   openRulePolicy,
+  policyGroups,
 } from "../helpers.ts";
 import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../core/commitments/obligations.ts";
 import { evaluateIngestAdmission } from "../../../core/upkeep/storage/gate.ts";
@@ -76,6 +77,10 @@ export async function cmdBrainInboxDrain(argv: string[]): Promise<number> {
   )
     .openClaims()
     .entityScope();
+  const admission = {
+    ...(await policyGroups("upkeepSettings")),
+    platformDirsEnv: processDirsEnv(),
+  };
   const linkGraphPolicy = openPolicy({ vault: null, configPath: "unused" });
   let report;
   try {
@@ -99,7 +104,8 @@ export async function cmdBrainInboxDrain(argv: string[]): Promise<number> {
         vaultPageInStatusScope,
       }),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
-      admitIngest: evaluateIngestAdmission,
+      admitIngest: (target, configPath, opts) =>
+        evaluateIngestAdmission(target, configPath, admission, opts),
     });
   } finally {
     linkGraphPolicy.close();

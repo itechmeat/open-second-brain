@@ -73,6 +73,7 @@ import {
   loadBrainConfig as policyLoadBrainConfig,
 } from "../../helpers/policy-capabilities.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { hygieneScanPort, snapshotHygieneScan, vitalsPort } from "../../helpers/upkeep-ports.ts";
 
 const { buildBacklinkIndex, buildConceptCluster, auditMoc, findUnlinkedMentions } =
   await openLinkGraph().groups("backlinks", "conceptCluster", "mocAudit", "unlinked");
@@ -201,6 +202,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
     "vitals computeVaultVitals",
     (vault) =>
       computeVaultVitals(vault, {
+        operations: vitalsPort,
         semanticHealth: (target) => computeSemanticHealth(target, defaultConfigPath()),
       }),
   ],
@@ -213,6 +215,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
     "hygiene runHygieneScan (dedup, usefulness)",
     (vault) =>
       runHygieneScan(vault, {
+        operations: hygieneScanPort,
         now: new Date("2027-06-01T00:00:00Z"),
         detectors: ["dedup", "usefulness"],
         configPath: defaultConfigPath(),
@@ -284,7 +287,10 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
   [
     "forget-plan buildForgetPlan",
     (vault) => {
-      const entries = buildForgetPlan(vault, { source: "rinciple" }).entries;
+      const entries = buildForgetPlan(vault, {
+        operations: testRulePolicy,
+        source: "rinciple",
+      }).entries;
       // The memory records compare entry for entry. The log is named per
       // shard file on one machine and per day on the other, and the
       // compiled digests are vault files only while unswitched.
@@ -404,6 +410,7 @@ async function snapshotCounts(mode: MemoryMode, seed = true): Promise<unknown> {
     async (env) =>
       (
         await buildOperatorSnapshot(env.vault, {
+          hygieneScan: snapshotHygieneScan,
           searchOperations,
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),

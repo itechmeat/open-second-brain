@@ -55,7 +55,12 @@ import { toolBrainLabels, toolBrainSecrets, toolBrainTiers } from "./admin-polic
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
-import { searchConfigOperations } from "../rule-claims-operations.ts";
+import {
+  customTaskSettings,
+  laneTaskOperations,
+  policyGroups,
+  searchConfigOperations,
+} from "../rule-claims-operations.ts";
 
 // ----- brain_maintenance (t_166d1226) ------------------------------------------
 
@@ -121,7 +126,9 @@ async function toolBrainMaintenance(
     // read and one offset window is cut, so `journal_total` counts every
     // journaled row across pages and `next_cursor` continues the walk.
     const local = contextReach(ctx) === TRANSPORT_REACH.local;
-    const notice = customTasksOffNotice(resolveCustomTasks(ctx.configPath ?? undefined));
+    const notice = customTasksOffNotice(
+      resolveCustomTasks(ctx.configPath ?? defaultConfigPath(), customTaskSettings),
+    );
     const journal = listJournal(ctx.vault, MAINTENANCE_JOURNAL_CAP);
     const page = pageSlice(
       journal,
@@ -226,6 +233,7 @@ async function toolBrainMaintenance(
   // the two surfaces. Declared custom tasks ride after the built-ins.
   const lane = buildLaneTasks(
     {
+      ...(await laneTaskOperations(ctx.configPath ?? defaultConfigPath())),
       policy: await openRulePolicy(),
       env: callerEnv(),
       o2bCommand,
@@ -280,6 +288,8 @@ async function toolBrainMaintenance(
       ...(retryTasks.length > 0 ? { retryTasks } : {}),
       ...(window !== undefined ? { window } : {}),
       tasks: lane.tasks,
+      settings: await policyGroups("upkeepSettings"),
+      platformDirsEnv: searchConfig.platformDirsEnv,
     },
     // The server's own config file, so the capacity gate measures the
     // store a search_db_path in it names.

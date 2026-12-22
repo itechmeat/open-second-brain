@@ -24,7 +24,6 @@ import type {
   ResolvedSearchConfig,
   SearchGroupsOf,
 } from "../../search/index.ts";
-import { resolveMaintenanceEmbeddings } from "../../config.ts";
 import { appendMetric } from "../../audit/metrics.ts";
 import type { ProgressSink } from "../../brain/progress.ts";
 import type { Safeguard } from "../../brain/policy/index.ts";
@@ -34,7 +33,9 @@ import { LANE_TASK, type MaintenanceTask, type MaintenanceTaskResult } from "./l
 
 export interface LaneReindexOptions {
   readonly vault: string;
-  readonly configPath?: string;
+  readonly configPath: string;
+  /** Whether the operator lets the lane embed, read from the configuration it is handed. */
+  readonly maintenanceEmbeddings: (configPath: string) => boolean;
   readonly searchConfig: ResolvedSearchConfig;
   readonly now: Date;
   /** Bypass a positive embedding cost gate for this run (`--force-cost`). */
@@ -81,10 +82,11 @@ export function laneEmbeddingsEnabled(
     SearchGroupsOf<"capability">,
     "semanticCapabilityIsBlocked" | "resolveSemanticCapability"
   >,
-  configPath?: string,
+  configPath: string,
+  maintenanceEmbeddings: LaneReindexOptions["maintenanceEmbeddings"],
 ): boolean {
   return (
-    resolveMaintenanceEmbeddings(configPath) &&
+    maintenanceEmbeddings(configPath) &&
     !semanticCapabilityIsBlocked(resolveSemanticCapability(searchConfig.semantic))
   );
 }
@@ -103,6 +105,7 @@ export function createLaneReindex(
     opts.searchConfig,
     { semanticCapabilityIsBlocked, resolveSemanticCapability },
     opts.configPath,
+    opts.maintenanceEmbeddings,
   );
   let banner: EmbeddingSpendPreview | undefined;
   let metricError: string | undefined;

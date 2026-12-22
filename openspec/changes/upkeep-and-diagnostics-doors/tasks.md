@@ -95,10 +95,10 @@ The tests extend files that exist where one fits, so that one isolated test edit
 
 ## 3. Ports of upkeep (Decision 4)
 
-- [ ] 3.1 Convert `heal-run.ts` and the payload files on the merged correction, the hygiene files, the lint and duplicate files, the storage files, the recovery, the scorecard and the watchdog. `configPath` and the platform folders are required.
+- [x] 3.1 Convert `heal-run.ts` and the payload files on the merged correction, the hygiene files, the lint and duplicate files, the storage files, the recovery, the scorecard and the watchdog. `configPath` and the platform folders are required.
 - [x] 3.2 Create `custom-task-host.ts` and `CustomTaskRunner` with a test in which two runners each hold a running command: the first ends, the second runs to its end, one exit listener is installed, and it ends what still runs when the process exits.
-- [ ] 3.3 Pass `resolveConflict` and `snapshotGate` from the callers.
-- [ ] 3.4 Convert the three shared files and `custom-tasks.ts`, and pass the runner and `maintenanceEmbeddings` from the maintenance command and tool. The tests of the custom commands keep their assertions on names, limits, environment and redaction, and run through the host file.
+- [x] 3.3 Pass `resolveConflict` and `snapshotGate` from the callers.
+- [x] 3.4 Convert the three shared files and `custom-tasks.ts`, and pass the runner and `maintenanceEmbeddings` from the maintenance command and tool. The tests of the custom commands keep their assertions on names, limits, environment and redaction, and run through the host file.
 - [ ] 3.5 Extend the composers for commands and tools. The module listing shows no `inner` and no `host` line, and no carried line of C2 or C3 for upkeep.
 - [ ] 3.6 Move `init-store.ts` to `src/core/install/` with `bun scripts/relocate.ts direct` and a plan, preview first, then `verify`. Run its regeneration commands in the order it prints. `boundaries:measure -- --compare` with `--exact` shows equal load sets.
 

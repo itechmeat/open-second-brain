@@ -38,7 +38,9 @@ export async function cmdBrainVitals(argv: string[]): Promise<number> {
   const { vault, config } = brainVerbContext(flags);
 
   try {
+    const { openRules } = await import("../../../core/rules/index.ts");
     const report = computeVaultVitals(vault, {
+      operations: await openRules().groups("upkeepRecords"),
       semanticHealth: (target) => computeSemanticHealth(target, config),
       ...(orphanThreshold !== undefined ? { orphanThreshold } : {}),
     });

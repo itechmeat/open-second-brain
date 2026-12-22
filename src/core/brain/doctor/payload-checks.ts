@@ -64,7 +64,7 @@ const ROW_ENVELOPE_CHARS = 8_192;
 export const payloadRegistryCheck: DoctorCheck = {
   failSoft: true,
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
-    const inventory = buildPayloadInventory(ctx.vault, ctx.configPath);
+    const inventory = buildPayloadInventory(ctx.vault, ctx.configPath, ctx.policy);
     const local = !withholdsPrivate(ctx);
     if (inventory.unread.length > 0) {
       const first = inventory.unread[0]!;

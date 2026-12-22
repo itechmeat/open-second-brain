@@ -9,6 +9,7 @@ import { buildStorageReport } from "../../core/upkeep/storage/report.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { coerceFormat } from "../coerce.ts";
+import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 
 async function toolBrainStorage(
@@ -16,8 +17,15 @@ async function toolBrainStorage(
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const format = coerceFormat(args);
+  const { openPolicy } = await import("../../core/brain/policy/index.ts");
+  const settings = await openPolicy({ vault: null, configPath: "unused" }).groups("upkeepSettings");
   const report = buildStorageReport(
-    { vault: ctx.vault, reach: contextReach(ctx) },
+    {
+      vault: ctx.vault,
+      reach: contextReach(ctx),
+      policy: settings,
+      platformDirsEnv: processDirsEnv(),
+    },
     ctx.configPath ?? defaultConfigPath(),
   );
   return { format, ...report };

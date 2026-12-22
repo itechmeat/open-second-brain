@@ -10,6 +10,7 @@
  */
 
 import type { HygieneDetectorId } from "../../paths/index.ts";
+import type { HygieneScanPort } from "../ports.ts";
 
 export type HygieneSeverity = "info" | "warning" | "action";
 
@@ -52,6 +53,8 @@ export interface HygieneDetectorContext {
   readonly now: Date;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
+  /** The rule and claim operations of the caller. */
+  readonly operations: HygieneScanPort;
   /**
    * May the caller read the vault file at this vault-relative path? Supplied
    * by a surface that answers at a reach narrower than the vault; a local

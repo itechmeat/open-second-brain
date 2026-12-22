@@ -9,18 +9,8 @@ import { existsSync, readFileSync } from "node:fs";
 
 import { brainConfigPath } from "../../brain/paths.ts";
 import { BRAIN_CONFIG_SUPPORTED_VERSIONS, BrainConfigError } from "../../paths/index.ts";
-import { brainSettingsFromStore } from "../../brain/policy/load.ts";
-import {
-  MachineConfigUnreadableError,
-  readRawBrainSettingsFromStore,
-  STORE_SETTINGS_SOURCE,
-} from "../../brain/policy/settings-source.ts";
-import { KeyIndexCollector, type BlockParseContext } from "../../brain/policy/key-index.ts";
-import {
-  BRAIN_STORAGE_DEFAULTS,
-  parseStorageBlock,
-  resolveStorage,
-} from "../../brain/policy/blocks/storage.ts";
+import { requireOperationFacts, requirePolicyOperations } from "../../paths/index.ts";
+import type { StorageGatePort } from "../ports.ts";
 import type { BrainConfig, ResolvedBrainStorageConfig } from "../../brain/types.ts";
 import { parseBrainYaml, type ParsedBlock } from "../../brain/yaml-parse.ts";
 
@@ -62,15 +52,34 @@ export class StorageGateConfigError extends Error {
 export function loadGateStorageConfig(
   vault: string,
   configPath: string,
+  policy: StorageGatePort,
 ): ResolvedBrainStorageConfig {
+  requirePolicyOperations(
+    policy,
+    [
+      "KeyIndexCollector",
+      "MachineConfigUnreadableError",
+      "parseStorageBlock",
+      "readRawBrainSettingsFromStore",
+      "readSettingsInStore",
+      "resolveStorage",
+    ],
+    "loadGateStorageConfig",
+  );
+  requireOperationFacts(
+    policy,
+    ["BRAIN_STORAGE_DEFAULTS", "STORE_SETTINGS_SOURCE"],
+    "loadGateStorageConfig",
+  );
+  const { MachineConfigUnreadableError, STORE_SETTINGS_SOURCE } = policy;
   // A vault switched to the store keeps its settings as store records:
   // the cap is read there, from the merged settings with only the
   // `storage:` block validated, as below; settings it cannot read at all
   // refuse by name as an unreadable file does.
-  if (brainSettingsFromStore(vault, configPath)) {
+  if (policy.readSettingsInStore(vault, configPath)) {
     let merged: Record<string, unknown>;
     try {
-      merged = readRawBrainSettingsFromStore({ configPath });
+      merged = policy.readRawBrainSettingsFromStore({ configPath });
     } catch (err) {
       // Only the errno code of a machine config that cannot be read, as
       // for `_brain.yaml` below: the read error's text names its path.
@@ -82,10 +91,10 @@ export function loadGateStorageConfig(
       if (err instanceof BrainConfigError) throw new StorageGateConfigError(err.message);
       throw err;
     }
-    return storageOnly(merged, STORE_SETTINGS_SOURCE);
+    return storageOnly(merged, STORE_SETTINGS_SOURCE, policy);
   }
   const path = brainConfigPath(vault);
-  if (!existsSync(path)) return BRAIN_STORAGE_DEFAULTS;
+  if (!existsSync(path)) return policy.BRAIN_STORAGE_DEFAULTS;
   let text: string;
   try {
     text = readFileSync(path, "utf8");
@@ -108,7 +117,7 @@ export function loadGateStorageConfig(
       `_brain.yaml: unsupported schema_version: ${JSON.stringify(version ?? null)}`,
     );
   }
-  return storageOnly(parsed, "_brain.yaml");
+  return storageOnly(parsed, "_brain.yaml", policy);
 }
 
 /**
@@ -119,8 +128,9 @@ export function loadGateStorageConfig(
 function storageOnly(
   settings: Record<string, unknown>,
   source: string,
+  { KeyIndexCollector, parseStorageBlock, resolveStorage }: StorageGatePort,
 ): ResolvedBrainStorageConfig {
-  const ctx: BlockParseContext = {
+  const ctx: Parameters<typeof parseStorageBlock>[0] = {
     obj: settings,
     source,
     warnings: [],

@@ -90,7 +90,7 @@ describe("applyDedupCandidates", () => {
     writePoolPage("preferences", "c", "topic-two", "the second rule", "see also [[pref-d]]");
     writePoolPage("preferences", "d", "topic-two", "the second rule");
 
-    const report = findDuplicateCandidates(vault);
+    const report = findDuplicateCandidates(vault, testRulePolicy);
     expect(report.candidates.length).toBe(2);
 
     // Sabotage the FIRST cluster: its secondary vanishes between the scan
@@ -130,7 +130,7 @@ describe("applyDedupCandidates", () => {
 
     const applied = applyDedupCandidates(
       vault,
-      findDuplicateCandidates(vault).candidates,
+      findDuplicateCandidates(vault, testRulePolicy).candidates,
       defaultConfigPath(),
       testRulePolicy,
     );
@@ -148,7 +148,7 @@ describe("applyDedupCandidates", () => {
     mkdirSync(join(vault, "Brain", "notes"), { recursive: true });
     writeFileSync(join(vault, "Brain", "notes", "note.md"), "see [[pref-b]] too\n", "utf8");
 
-    const report = findDuplicateCandidates(vault);
+    const report = findDuplicateCandidates(vault, testRulePolicy);
     const notesDir = join(vault, "Brain", "notes");
     chmodSync(notesDir, 0o555);
     try {

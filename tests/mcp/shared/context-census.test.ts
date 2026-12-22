@@ -50,7 +50,6 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/dream/trigger/status.ts": 1,
   "src/core/project-history/git/reader.ts": 1,
   "src/core/audit/lineage/identity.ts": 1,
-  "src/core/upkeep/maintenance/custom-tasks.ts": 1,
   "src/core/brain/report-snapshot.ts": 1,
   "src/core/brain/runtime-notices.ts": 1,
   "src/core/brain/secrets/envelope.ts": 2,

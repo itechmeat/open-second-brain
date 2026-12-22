@@ -354,7 +354,7 @@ describe("16.1b vault readers and the link retargeting over card notes", () => {
     expect(meta["title"]).toBe("Review [[OldDoc]]");
     const before = family();
     buildBacklinkIndex(e.vault, undefined, { policy: testRulePolicy });
-    findDuplicateCandidates(e.vault);
+    findDuplicateCandidates(e.vault, testRulePolicy);
     expect(family()).toEqual(before);
     const kinds = allRecords(catchUp(store, now)).map((r) => r.kind);
     expect(kinds.filter((k) => (BOARD_RECORD_KINDS as ReadonlyArray<string>).includes(k))).toEqual(

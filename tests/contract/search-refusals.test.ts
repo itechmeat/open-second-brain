@@ -55,6 +55,7 @@ import { sourcesBelow } from "../helpers/shipped-sources.ts";
 import { createTempVault, makeConfig, writeMd } from "../helpers/search-fixtures.ts";
 import { searchOperations, stampReads, walkScope } from "../helpers/search-ports.ts";
 import { searchMembers } from "../helpers/search-members.ts";
+import { snapshotHygieneScan, hygieneScanPort } from "../helpers/upkeep-ports.ts";
 
 const host = { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() };
 
@@ -470,6 +471,7 @@ const PLACES: ReadonlyArray<Place> = [
     prepare: async () => bootstrapBrain(env.vault),
     call: (error) =>
       buildOperatorSnapshot(env.vault, {
+        hygieneScan: snapshotHygieneScan,
         ...host,
         policy: testRulePolicy,
         searchOperations: failingPort(error),
@@ -544,7 +546,11 @@ const PLACES: ReadonlyArray<Place> = [
   {
     name: "the duplicate rules",
     call: (error) =>
-      detectSemanticDedup(env.vault, { ...host, searchOperations: failingPort(error) }, configPath),
+      detectSemanticDedup(
+        env.vault,
+        { operations: hygieneScanPort, ...host, searchOperations: failingPort(error) },
+        configPath,
+      ),
     absorbed: (answer: { method: string }) => expect(answer.method).toBe("lexical"),
   },
   {
@@ -592,7 +598,7 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/brain/runtime-notices.ts": 1,
   "src/core/brain/session-lifecycle.ts": 2,
   "src/core/brain/surprisal.ts": 1,
-  "src/core/brain/temporal/operator-snapshot.ts": 1,
+  "src/core/brain/temporal/operator-snapshot.ts": 2,
   "src/core/delivery/anticipatory-cache.ts": 1,
   "src/core/delivery/store-status.ts": 1,
   "src/core/install/doctor-readiness.ts": 1,
@@ -611,8 +617,15 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/search/search-config.ts": 1,
   "src/core/search/search.ts": 1,
   "src/core/search/self-heal.ts": 1,
+  "src/core/upkeep/hygiene/apply.ts": 1,
   "src/core/upkeep/hygiene/detectors/dedup.ts": 1,
   "src/core/upkeep/hygiene/detectors/document-dedup.ts": 1,
+  "src/core/upkeep/hygiene/scan.ts": 2,
+  "src/core/upkeep/maintenance/collect.ts": 1,
+  "src/core/upkeep/maintenance/lane.ts": 1,
+  "src/core/upkeep/page-lint-widening.ts": 1,
+  "src/core/upkeep/page-lint.ts": 2,
+  "src/core/upkeep/vitals.ts": 1,
   "src/mcp/brain/hygiene-tools.ts": 1,
   "src/mcp/brain/notes-write-tools.ts": 1,
   "src/mcp/brain/pack-context-tools.ts": 1,

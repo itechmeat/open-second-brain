@@ -91,7 +91,8 @@ export const storageCapacityCheck: DoctorCheck = {
     const usage = measureStorageUsage(ctx.vault, {
       now: ctx.now,
       ...(ctx.dbPath !== undefined ? { storePath: ctx.dbPath } : {}),
-      ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+      configPath: ctx.configPath,
+      platformDirsEnv: ctx.platformDirsEnv,
     });
     if (!usage.complete) {
       pushUncertain(out.uncertain, {

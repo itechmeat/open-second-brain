@@ -211,6 +211,7 @@ Each function declares a `Pick` of the port, holding only what its run uses. The
 | Port | Members | Filled from |
 | --- | --- | --- |
 | `maintenanceEmbeddings` | `(configPath) => boolean`, read when the reindex task runs; a member of the lane's options for `maintenance/reindex-task.ts` | `resolveMaintenanceEmbeddings` of `src/core/config.ts`, by the maintenance command and tool |
+| `customTaskSettings` | the key and the environment variable of the switch of the configured commands, and its reading over the settings of a configuration file; required by `buildLaneTasks` and `resolveCustomTasks` | `src/core/config.ts`, by the maintenance command and tool |
 | `resolveVault` | the vault a configuration names, for the scan of references in the store, which the correction adds | `src/core/config.ts`, by the callers of the payload inventory |
 | `platformDirsEnv`, `configPath` | values, required | every caller of the watchdog, the storage report, the admission and the lane |
 | `customTaskRunner` | `(resolution) => CustomTaskRunner`, with `environment()` and `run(id, { env, signal })`; a required member of `buildLaneTasks`, also when no command is configured | `createCustomTaskRunner` of the new host file `src/core/runtime/custom-task-host.ts` |

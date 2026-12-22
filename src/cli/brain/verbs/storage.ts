@@ -32,7 +32,8 @@ import {
   type StorageReport,
   type StorageReportRefusal,
 } from "../../../core/upkeep/storage/report.ts";
-import { brainVerbContext, failWith, parse, writeJson } from "../helpers.ts";
+import { brainVerbContext, failWith, parse, policyGroups, writeJson } from "../helpers.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 /** Column widths of the per-surface listing; padded for scanability. */
 const SURFACE_COLUMN = 16;
@@ -47,7 +48,15 @@ export async function cmdBrainStorage(argv: string[]): Promise<number> {
 
   let report: StorageReport | StorageReportRefusal;
   try {
-    report = buildStorageReport({ vault, reach: TRANSPORT_REACH.local }, defaultConfigPath());
+    report = buildStorageReport(
+      {
+        vault,
+        reach: TRANSPORT_REACH.local,
+        policy: await policyGroups("upkeepSettings"),
+        platformDirsEnv: processDirsEnv(),
+      },
+      defaultConfigPath(),
+    );
   } catch (exc) {
     return failWith("build the storage report", exc);
   }

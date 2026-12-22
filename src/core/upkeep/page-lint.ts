@@ -112,15 +112,13 @@ import {
 } from "./lint-consolidate.ts";
 import { nextCommandField, type NextCommandField } from "../brain/next-step.ts";
 import { brainDirs } from "../brain/paths.ts";
-import { loadSchemaPack } from "../claims/schema-pack.ts";
-import type { BrainSchemaVocabulary } from "../claims/schema-vocab.ts";
+import type { PageLintSchemaPort } from "./ports.ts";
 import {
   NEAR_DUPLICATE_THRESHOLDS,
   findNearDuplicates,
   type NearDuplicatePoolEntry,
   type ReadableRef,
 } from "../brain/near-duplicate.ts";
-import { VALID_FROM_KEY } from "../rules/lifecycle/validity.ts";
 import { tokenise } from "../text/index.ts";
 import { parseCitations } from "../text/index.ts";
 import type { DoctorSeverity } from "../brain/types.ts";
@@ -139,6 +137,8 @@ import {
   ARTIFACT_MAX_BYTES,
   requirePolicyOperations,
   LINT_CONSOLIDATE_KIND,
+  MissingOperationError,
+  VALID_FROM_KEY,
 } from "../paths/index.ts";
 import { PAGE_LINT_MAX_FINDINGS } from "../sources/distill/quote-verdict.ts";
 
@@ -354,10 +354,12 @@ export type PageLintOperations = Pick<NotesPageIdsGroup, "pageIdToPath" | "repor
 export type PageLintPolicy = PageLintOperations &
   BasenameReadPolicy &
   Pick<NotesRecordReadsGroup, "collectAllBasenames"> &
+  PageLintSchemaPort &
   MergedLinkPolicy;
 
 const PAGE_LINT_MEMBERS = Object.freeze([
   "collectAllBasenames",
+  "loadSchemaPack",
   "storeRecordPages",
   ...MERGED_LINK_POLICY_MEMBERS,
   "pageIdToPath",
@@ -485,7 +487,7 @@ export interface LintContext {
   /** The notes operations the lint of one page calls. */
   readonly notes: PageLintOperations;
   readonly basenames: ReadonlySet<string>;
-  readonly vocabulary: BrainSchemaVocabulary;
+  readonly vocabulary: ReturnType<PageLintSchemaPort["loadSchemaPack"]>["vocabulary"];
   readonly mergedLinks: MergedLinkResolver;
   /**
    * The near-duplicate candidates, keyed by the vault-relative directory
@@ -887,7 +889,7 @@ export function lintWrittenPages(
     ctx = {
       notes: opts.policy,
       basenames: opts.policy.collectAllBasenames(vault, opts.policy),
-      vocabulary: loadSchemaPack(vault).vocabulary,
+      vocabulary: opts.policy.loadSchemaPack(vault).vocabulary,
       mergedLinks: createMergedLinkResolver(vault, opts.policy),
       nearDuplicateCandidates: nearDuplicates.index,
       ...(opts.extraCandidates !== undefined ? { extraCandidates: opts.extraCandidates } : {}),
@@ -899,6 +901,7 @@ export function lintWrittenPages(
       },
     };
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return emptyReport({
       code: PAGE_LINT_UNAVAILABLE_CODE,
       message: `write-time page lint could not start: ${failureCode(err)}`,
@@ -951,6 +954,7 @@ export function lintPagesWithContext(
     try {
       detected.push(...lintOnePage(vault, ctx, page, raw));
     } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       // One page's failure is one page's news. Reporting it as `unavailable`
       // threw away the findings already collected for EARLIER pages and the
       // skip list with them, and left the pages after it silently unlinted -

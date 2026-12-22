@@ -43,6 +43,7 @@ import { stateRootDir } from "../../src/core/runtime/platform-dirs.ts";
 import { CLI_CHILD_LIMIT_MS, CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { spawnWithLimit } from "../helpers/run-cli.ts";
 import { resolveDeviceId } from "../../src/core/config.ts";
+import { hygieneScanPort } from "../helpers/upkeep-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -237,6 +238,7 @@ describe("hygiene-digest hook", () => {
   async function fixtureEligibleFindings() {
     const { runHygieneScan } = await import("../../src/core/upkeep/hygiene/scan.ts");
     const findings = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       now: new Date(),
       configPath: defaultConfigPath(),
     }).findings;

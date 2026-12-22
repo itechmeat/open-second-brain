@@ -53,6 +53,7 @@ import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";
 import { homeEnv } from "../../helpers/platform.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { machinePlaces, laneRunPlaces, settingsPort } from "../../helpers/upkeep-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -126,6 +127,7 @@ describe("evaluateGates: the capacity gate", () => {
   test("an unconfigured gate never fires and never measures", () => {
     let measurements = 0;
     const decision = evaluateGates(vault, {
+      ...machinePlaces(),
       now: NOW,
       readCapacity: () => {
         measurements += 1;
@@ -140,6 +142,7 @@ describe("evaluateGates: the capacity gate", () => {
   test("a critical tier skips with the reading carried alongside", () => {
     const critical = gateDecision(STORAGE_FORECAST_TIER.critical, true);
     const decision = evaluateGates(vault, {
+      ...machinePlaces(),
       now: NOW,
       capacity: capGate(CRITICAL_CAP_BYTES),
       readCapacity: () => critical,
@@ -151,6 +154,7 @@ describe("evaluateGates: the capacity gate", () => {
   test("a sub-critical tier leaves the gate open with the reading attached", () => {
     const ok = gateDecision(STORAGE_FORECAST_TIER.ok, false);
     const decision = evaluateGates(vault, {
+      ...machinePlaces(),
       now: NOW,
       capacity: capGate(ROOMY_CAP_BYTES),
       readCapacity: () => ok,
@@ -162,6 +166,7 @@ describe("evaluateGates: the capacity gate", () => {
   test("an unmeasurable store leaves the gate open", () => {
     const unmeasurable = gateDecision(STORAGE_FORECAST_TIER.unmeasurable, false, "test-reason");
     const decision = evaluateGates(vault, {
+      ...machinePlaces(),
       now: NOW,
       capacity: capGate(CRITICAL_CAP_BYTES),
       readCapacity: () => unmeasurable,
@@ -175,6 +180,7 @@ describe("evaluateGates: the capacity gate", () => {
   test("an earlier closed gate wins and the capacity gate is never measured", () => {
     let measurements = 0;
     const decision = evaluateGates(vault, {
+      ...machinePlaces(),
       now: NOW,
       window: { startHour: 10, endHour: 12, tz: "UTC" },
       capacity: capGate(CRITICAL_CAP_BYTES),
@@ -202,6 +208,7 @@ describe("evaluateGates: the capacity gate", () => {
     }
     let measurements = 0;
     const decision = evaluateGates(vault, {
+      ...machinePlaces(),
       now: NOW,
       busy: { minutes: 10, threshold: 5 },
       capacity: capGate(CRITICAL_CAP_BYTES),
@@ -221,6 +228,7 @@ describe("the capacity gate through the lane", () => {
     const result = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         tasks: [
@@ -252,6 +260,7 @@ describe("the capacity gate through the lane", () => {
     await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         tasks: [{ name: "dream", run: async () => {} }],
@@ -273,6 +282,7 @@ describe("the capacity gate through the lane", () => {
     const result = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         tasks: [{ name: "dream", run: async () => {} }],
@@ -292,6 +302,7 @@ describe("the capacity gate through the lane", () => {
     await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         tasks: [{ name: "dream", run: async () => {} }],
@@ -331,6 +342,7 @@ describe("the capacity gate through the lane", () => {
     await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         readCapacity: () => census,
@@ -348,6 +360,7 @@ describe("the capacity gate through the lane", () => {
     const result = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         tasks: [{ name: "dream", run: async () => {} }],
@@ -371,6 +384,7 @@ describe("the capacity gate through the lane", () => {
     const result = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         tasks: [{ name: "dream", run: async () => {} }],
@@ -397,6 +411,7 @@ describe("the capacity gate through the lane", () => {
     const result = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         tasks: [{ name: "dream", run: async () => void ran.push("dream") }],
@@ -428,6 +443,7 @@ describe("the capacity gate through the lane", () => {
     const result = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         tasks: [{ name: "dream", run: async () => {} }],
@@ -445,7 +461,12 @@ describe("the capacity gate through the lane", () => {
     // pauses the lane (the test above) does not refuse an interactive
     // write - evaluateIngestAdmission carries no pause line.
     configureCap(30_000);
-    const admission = evaluateIngestAdmission(vault, defaultConfigPath(), { now: NOW });
+    const admission = evaluateIngestAdmission(
+      vault,
+      defaultConfigPath(),
+      { ...settingsPort, ...machinePlaces() },
+      { now: NOW },
+    );
     expect(admission.decision).not.toBeNull();
     expect(admission.decision!.tier).toBe(STORAGE_FORECAST_TIER.warn);
     expect(admission.decision!.decision).toBe("run");
@@ -456,6 +477,7 @@ describe("the capacity gate through the lane", () => {
     const result = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         tasks: [{ name: "dream", run: async () => {} }],
@@ -473,6 +495,7 @@ describe("the capacity gate through the lane", () => {
     const result = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         readCapacity: () =>
@@ -501,6 +524,7 @@ describe("the capacity gate through the lane", () => {
     const forced = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         force: true,
@@ -516,6 +540,7 @@ describe("the capacity gate through the lane", () => {
     const held = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         force: true,

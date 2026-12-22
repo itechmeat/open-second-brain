@@ -104,19 +104,8 @@ import type { TransportReach } from "../../graph/transport-reach.ts";
 import { isPathReadableAtReach } from "../../sources/provenance/reach-read.ts";
 import type { FrontmatterCache } from "../../sources/provenance/reach-read.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
-import { buildEntityIndex } from "../../claims/entities/index-builder.ts";
-import {
-  entityMatchForms,
-  matchFormVariants,
-  matchVariantsOccurIn,
-  MIN_ANCHOR_FORM_LENGTH,
-  normalizeEntityName,
-} from "../../claims/entities/canonical.ts";
-import { resolveEntityLexicon } from "../../claims/entities/lexicon.ts";
-import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../../claims/entities/status-scope.ts";
 import { brainDirs } from "../../brain/paths.ts";
 import { progressCounter, type ProgressSink } from "../../brain/progress.ts";
-import { parseSignal } from "../../rules/signal.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../../brain/types.ts";
 import type { Safeguard } from "../../brain/policy/index.ts";
 import { OPERATION } from "../../brain/policy/index.ts";
@@ -125,7 +114,9 @@ import {
   pageEntityLinks,
   type EntityLinkAccessor,
 } from "../../sources/intake/page-entity-links.ts";
-import { buildAnchorables, type AnchorableEntity } from "../../claims/fact-extract.ts";
+import type { AnchorableEntity } from "../../claims/index.ts";
+import { requireOperationFacts, requirePolicyOperations } from "../../paths/index.ts";
+import type { RelinkAnchorsPort } from "../ports.ts";
 
 /** One source page's rollup in the relink report. */
 export interface RelinkSourceReport {
@@ -166,7 +157,28 @@ export interface RelinkAnchorsReport {
   readonly perSource: ReadonlyArray<RelinkSourceReport>;
 }
 
+/** The operations a repair reads, whichever arm it runs. */
+export const RELINK_ANCHORS_OPERATIONS = Object.freeze([
+  "buildAnchorables",
+  "buildEntityIndex",
+  "entityMatchForms",
+  "entityStatusInScope",
+  "matchFormVariants",
+  "matchVariantsOccurIn",
+  "normalizeEntityName",
+  "parseSignal",
+  "resolveEntityLexicon",
+] as const satisfies ReadonlyArray<keyof RelinkAnchorsPort>);
+
+/** The constants it reads beside them. */
+export const RELINK_ANCHORS_FACTS = Object.freeze([
+  "ENTITY_STATUS_SCOPE",
+  "MIN_ANCHOR_FORM_LENGTH",
+] as const satisfies ReadonlyArray<keyof RelinkAnchorsPort>);
+
 export interface RelinkAnchorsOptions {
+  /** The entity, anchor and signal operations of the caller. */
+  readonly operations: RelinkAnchorsPort;
   /**
    * Injected clock; on the apply arm it stamps the skip-audit log events
    * the shared anchorable build emits, exactly as the capture path stamps
@@ -204,7 +216,15 @@ const RAW_PLACEHOLDER = "_(not provided)_";
  */
 function buildAnchorablesQuietly(
   vault: string,
-  index: ReturnType<typeof buildEntityIndex>,
+  index: ReturnType<RelinkAnchorsPort["buildEntityIndex"]>,
+  {
+    ENTITY_STATUS_SCOPE,
+    MIN_ANCHOR_FORM_LENGTH,
+    entityMatchForms,
+    entityStatusInScope,
+    matchFormVariants,
+    resolveEntityLexicon,
+  }: RelinkAnchorsPort,
 ): AnchorableEntity[] {
   const lexicon = resolveEntityLexicon(vault);
   const out: AnchorableEntity[] = [];
@@ -439,11 +459,31 @@ function resolveSourcePage(vault: string, ref: string): string | undefined {
   return isRegularFile(withMd) ? withMd : undefined;
 }
 
+/** Refuses by name when `operations` lacks a member the link repair needs. */
+export function requireRelinkOperations(
+  operations: RelinkAnchorsPort | undefined,
+  consumer: string,
+): void {
+  requirePolicyOperations(operations, RELINK_ANCHORS_OPERATIONS, consumer);
+  requireOperationFacts(operations, RELINK_ANCHORS_FACTS, consumer);
+}
+
 /**
  * Recompute the entity anchors of every page-sourced signal in the
  * vault. Dry-run by default; see the module and options documentation.
  */
 export function runRelinkAnchors(vault: string, opts: RelinkAnchorsOptions): RelinkAnchorsReport {
+  requireRelinkOperations(opts?.operations, "runRelinkAnchors");
+  const {
+    ENTITY_STATUS_SCOPE,
+    buildAnchorables,
+    buildEntityIndex,
+    entityStatusInScope,
+    matchFormVariants,
+    matchVariantsOccurIn,
+    normalizeEntityName,
+    parseSignal,
+  } = opts.operations;
   const apply = opts.apply === true;
   // Vault-identity write guard (context-integrity-gates, Unit J).
   // A dry run reports would-be additions and writes nothing.
@@ -472,7 +512,7 @@ export function runRelinkAnchors(vault: string, opts: RelinkAnchorsOptions): Rel
   // still yields the same relative paths as the normalized spelling.
   const relOf = (abs: string): string => relative(vault, abs).split(sep).join("/");
 
-  let index: ReturnType<typeof buildEntityIndex>;
+  let index: ReturnType<RelinkAnchorsPort["buildEntityIndex"]>;
   try {
     index = buildEntityIndex(vault);
   } catch {
@@ -483,7 +523,7 @@ export function runRelinkAnchors(vault: string, opts: RelinkAnchorsOptions): Rel
   // not write - not even a log event.
   const anchorables = apply
     ? buildAnchorables(vault, index, agent, now)
-    : buildAnchorablesQuietly(vault, index);
+    : buildAnchorablesQuietly(vault, index, opts.operations);
   // Each anchorable's own page, so the TEXT-derived half can answer the
   // same per-signal visible predicate the link-derived half resolves
   // through: the anchorable list is built at the lane's reach and holds

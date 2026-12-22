@@ -85,7 +85,7 @@ test("page dedup finds duplicate preferences held in the store", () => {
     configPath: defaultConfigPath(),
   });
 
-  const report = findDuplicateCandidates(env.vault);
+  const report = findDuplicateCandidates(env.vault, testRulePolicy);
   expect(report.scanned).toBe(3);
   expect(report.candidates.map((c) => [c.canonical.id, c.secondaries.map((s) => s.id)])).toEqual([
     ["pref-first", ["pref-second"]],

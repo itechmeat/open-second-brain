@@ -185,7 +185,9 @@ describe("the forget plan over store log days", () => {
       eventType: "note",
       body: { text: `read ${source}`, agent: "@t" },
     });
-    const kinds = buildForgetPlan(env.vault, { source }).entries.map((e) => e.kind);
+    const kinds = buildForgetPlan(env.vault, { operations: testRulePolicy, source }).entries.map(
+      (e) => e.kind,
+    );
     expect(kinds).toContain("log");
   });
 });

@@ -46,19 +46,19 @@ function writePref(slug: string, extra: Record<string, string>): void {
 test("identical text under different owners is not collapsed", () => {
   writePref("a", { owner: "alice" });
   writePref("b", { owner: "bob" });
-  expect(findDuplicateCandidates(vault).candidates).toHaveLength(0);
+  expect(findDuplicateCandidates(vault, testRulePolicy).candidates).toHaveLength(0);
 });
 
 test("identical text under different sessions is not collapsed", () => {
   writePref("a", { session: "s1" });
   writePref("b", { session: "s2" });
-  expect(findDuplicateCandidates(vault).candidates).toHaveLength(0);
+  expect(findDuplicateCandidates(vault, testRulePolicy).candidates).toHaveLength(0);
 });
 
 test("identical text within one scope still collapses", () => {
   writePref("a", { owner: "alice" });
   writePref("b", { owner: "alice" });
-  const report = findDuplicateCandidates(vault);
+  const report = findDuplicateCandidates(vault, testRulePolicy);
   expect(report.candidates).toHaveLength(1);
   expect(report.candidates[0]!.secondaries).toHaveLength(1);
 });
@@ -66,7 +66,7 @@ test("identical text within one scope still collapses", () => {
 test("additive keying: scopeless identical pages still collapse (byte-identical)", () => {
   writePref("a", {});
   writePref("b", {});
-  const report = findDuplicateCandidates(vault);
+  const report = findDuplicateCandidates(vault, testRulePolicy);
   expect(report.candidates).toHaveLength(1);
 });
 
@@ -75,7 +75,7 @@ test("N2 idempotency: a second dedup pass over pre-existing scopeless rows re-co
   writePref("b", {});
 
   // Pass 1: scan and apply, exactly as `o2b brain page-dedup --apply` would.
-  const first = findDuplicateCandidates(vault);
+  const first = findDuplicateCandidates(vault, testRulePolicy);
   expect(first.candidates).toHaveLength(1);
   expect(first.candidates[0]!.secondaries).toHaveLength(1);
   for (const c of first.candidates) {
@@ -88,7 +88,7 @@ test("N2 idempotency: a second dedup pass over pre-existing scopeless rows re-co
   // secondary is no longer a candidate, so the finished cluster drops out
   // and the pass proposes nothing. Zero clusters is the strictest possible
   // reading of "re-collapses nothing new".
-  const second = findDuplicateCandidates(vault);
+  const second = findDuplicateCandidates(vault, testRulePolicy);
   expect(second.candidates).toHaveLength(0);
   // The pages are all still there - a merge is a pointer, not a delete.
   expect(second.scanned).toBe(2);

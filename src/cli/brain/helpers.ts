@@ -30,6 +30,10 @@ import {
   resolveAgentName,
   resolveTimezone,
   resolveVault,
+  MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY,
+  MAINTENANCE_CUSTOM_TASKS_ENV,
+  resolveMaintenanceCustomTasksSwitch,
+  resolveMaintenanceEmbeddings,
 } from "../../core/config.ts";
 import { formatLocalTimestamp } from "../../core/brain/present-time.ts";
 import { isoSecondAt } from "../../core/paths/index.ts";
@@ -58,7 +62,18 @@ import type { MarkerGrammarPort } from "../../core/brain/text/neutralize-markdow
 import type { IntakeReviewPort } from "../../core/sources/intake/intake-reach.ts";
 import type { PageLintPolicy } from "../../core/upkeep/page-lint.ts";
 import type { StagedSignalsPort } from "../../core/upkeep/dead-letter-recovery.ts";
-import type { MergedLinkPolicy } from "../../core/upkeep/lint-consolidate.ts";
+import type { MaintenanceCollectPolicy } from "../../core/upkeep/maintenance/collect.ts";
+import type {
+  CustomTaskSettingsPort,
+  DeadLetterPort,
+  DedupVerdictPort,
+  HygieneApplyPort,
+  HygieneScanPort,
+  PayloadReferencesPort,
+  StoreMemoryPort,
+} from "../../core/upkeep/ports.ts";
+import type { SnapshotHygieneScan } from "../../core/brain/temporal/operator-snapshot.ts";
+import type { LaneTaskBuildOptions } from "../../core/upkeep/maintenance/lane-tasks.ts";
 import type { PageMergePolicy } from "../../core/upkeep/page-dedup.ts";
 import type {
   BankExportPolicy,
@@ -370,16 +385,25 @@ export async function openLoopOperations(): Promise<
   };
 }
 
-/** The merge chain walk and its failure class the merged link pass reads. */
-export async function mergedLinkOperations(): Promise<MergedLinkPolicy> {
+/** The merge chain, the preference pages and the folder pages the duplicate and lint scans read. */
+export async function mergedLinkOperations(): Promise<MaintenanceCollectPolicy> {
   const notes = await (
     await import("../../core/brain/notes/index.ts")
   )
     .openNotes()
     .groups("pageIds");
+  const rules = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("preferencePages", "pages");
   return {
     MergeChainError: notes.MergeChainError,
     resolveCanonicalId: notes.resolveCanonicalId,
+    memoryFolderPages: rules.memoryFolderPages,
+    preferencesStoreOnly: rules.preferencesStoreOnly,
+    rewriteStorePreference: rules.rewriteStorePreference,
+    storePreferencePages: rules.storePreferencePages,
   };
 }
 
@@ -449,7 +473,9 @@ export async function doctorReadOperations(): Promise<
     Pick<NotesPageIdsGroup, "pageIdToPath" | "reportMergeChain"> &
     MarkerGrammarPort &
     BacklinkIndexPort &
-    OrphanSessionPort
+    OrphanSessionPort &
+    StoreMemoryPort &
+    PayloadReferencesPort
 > {
   const rules = await (
     await import("../../core/rules/index.ts")
@@ -472,6 +498,8 @@ export async function doctorReadOperations(): Promise<
     storeRetiredRecords: rules.storeRetiredRecords,
     parseRetired: rules.parseRetired,
     storePagesIn: rules.storePagesIn,
+    memoryFromStore: rules.memoryFromStore,
+    resolveVault,
     storeMemoryRead: rules.storeMemoryRead,
     parseSignal: rules.parseSignal,
     buildBacklinkIndex: links.buildBacklinkIndex,
@@ -507,7 +535,13 @@ export async function pageLintOperations(): Promise<PageLintPolicy> {
   )
     .openNotes()
     .groups("artifacts", "pageIds", "recordReads");
+  const claims = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("schemaPack");
   return {
+    loadSchemaPack: claims.loadSchemaPack,
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
     collectAllBasenames: notes.collectAllBasenames,
@@ -541,13 +575,18 @@ export async function pendingSignalReads(): Promise<PendingSignalReads> {
 }
 
 /** The listing of the staged signals and the signal readers it takes, for the dead letters. */
-export async function stagedSignalOperations(): Promise<StagedSignalsPort> {
+export async function stagedSignalOperations(): Promise<StagedSignalsPort & DeadLetterPort> {
+  const rules = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("upkeepRecovery");
   const { listPendingLane } = await (
     await import("../../core/brain/notes/index.ts")
   )
     .openNotes()
     .pending();
-  return { ...(await pendingSignalReads()), listPendingLane };
+  return { ...rules, ...(await pendingSignalReads()), listPendingLane };
 }
 
 /** The ledger append an applied or rejected page of the queue reads. */
@@ -742,4 +781,92 @@ export async function packStampOperations(): Promise<PackStampReads> {
   const policy = await policyGroups("settingReads");
   const rules = await (await import("../../core/rules/index.ts")).openRules().groups("recordReads");
   return { ...policy, listPreferenceFiles: rules.listPreferenceFiles };
+}
+
+/** What a hygiene scan reads of the rules and the claims. */
+export async function hygieneScanOperations(): Promise<HygieneScanPort> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("upkeepScan");
+  const claims = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("upkeepScan");
+  return { ...rules, ...claims };
+}
+
+/** The hygiene scan of an operator snapshot, bound to its operations. */
+export async function snapshotHygieneScan(): Promise<SnapshotHygieneScan> {
+  const operations = await hygieneScanOperations();
+  const { runHygieneScan } = await import("../../core/upkeep/hygiene/scan.ts");
+  return (vault, options) => runHygieneScan(vault, { ...options, operations });
+}
+
+/** What the application of a hygiene plan calls beside the policy of its writes. */
+export async function hygieneApplyOperations(): Promise<HygieneApplyPort> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("upkeepWork");
+  const claims = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("ledger", "upkeepReads");
+  return {
+    ...rules,
+    appendClaimEvent: claims.appendClaimEvent,
+    buildEntityIndex: claims.buildEntityIndex,
+    normalizeEntityName: claims.normalizeEntityName,
+  };
+}
+
+/** What the verdicts on duplicates read; the decision operations load only for a pair to judge. */
+export function dedupVerdictOperations(scan: HygieneScanPort): DedupVerdictPort {
+  return {
+    memoryFromStore: scan.memoryFromStore,
+    parsePreference: scan.parsePreference,
+    parsePreferenceMeta: scan.parsePreferenceMeta,
+    storePagesIn: scan.storePagesIn,
+    decisionOperations: async () => {
+      const decisions = await import("../../core/decision-model/index.ts");
+      return decisions.openDecisionModel().groups("advisory", "questions", "verdicts");
+    },
+  };
+}
+
+/** The switch of the custom maintenance tasks, read from the configuration. */
+export const customTaskSettings: CustomTaskSettingsPort = {
+  MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY,
+  MAINTENANCE_CUSTOM_TASKS_ENV,
+  resolveMaintenanceCustomTasksSwitch,
+};
+
+/** What the tasks of the maintenance lane take from their caller, bound to `configPath`. */
+export async function laneTaskOperations(
+  configPath: string,
+): Promise<
+  Pick<
+    LaneTaskBuildOptions,
+    | "customTaskRunner"
+    | "customTaskSettings"
+    | "maintenanceEmbeddings"
+    | "relinkOperations"
+    | "snapshotGate"
+  >
+> {
+  const claims = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("upkeepReads", "extraction");
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("signals");
+  const { createCustomTaskRunner } = await import("../../core/runtime/custom-task-host.ts");
+  const { oneRecoveryPointGate } = await import("../../core/snapshots/snapshot-gate.ts");
+  return {
+    customTaskRunner: createCustomTaskRunner,
+    customTaskSettings,
+    maintenanceEmbeddings: resolveMaintenanceEmbeddings,
+    relinkOperations: {
+      ...claims,
+      parseSignal: rules.parseSignal,
+    },
+    snapshotGate: oneRecoveryPointGate(() => ({ configPath })),
+  };
 }

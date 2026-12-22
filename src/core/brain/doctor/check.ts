@@ -9,6 +9,7 @@
  * the pass by being added to the registry array in `doctor.ts`.
  */
 
+import type { PayloadReferencesPort, StoreMemoryPort } from "../../upkeep/ports.ts";
 import type { TransportReach } from "../../graph/transport-reach.ts";
 import type { SearchConfigOperations } from "../../search/index.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
@@ -40,7 +41,12 @@ export type DoctorNotesPort = KnownBasenamesPort &
   MarkerGrammarPort;
 
 /** What the pass reads from its caller: the policy and claims operations, and the record views. */
-export type DoctorPolicy = RuleCallerPort & DoctorNotesPort & BacklinkIndexPort & OrphanSessionPort;
+export type DoctorPolicy = RuleCallerPort &
+  DoctorNotesPort &
+  BacklinkIndexPort &
+  OrphanSessionPort &
+  StoreMemoryPort &
+  PayloadReferencesPort;
 
 /**
  * Everything the checks read, resolved once per pass.

@@ -63,8 +63,7 @@
  */
 
 import { listRecallTelemetry } from "../../audit/continuity/telemetry-facts.ts";
-import { capOutput, OPERATION, SafeguardTimeoutError } from "../../brain/policy/safeguard.ts";
-import { loadMaintenanceConfigSafe, loadStorageConfigSafe } from "../../brain/policy/load.ts";
+import { OPERATION, SafeguardTimeoutError } from "../../brain/policy/index.ts";
 import type { ResolvedBrainStorageConfig } from "../../brain/types.ts";
 import {
   STORAGE_FORECAST_TIER,
@@ -93,8 +92,12 @@ import {
   LANE_TASKS,
   MAINTENANCE_BUSY_MINUTES,
   MAINTENANCE_BUSY_THRESHOLD,
+  MissingOperationError,
+  requirePolicyOperations,
   type LaneTask,
+  type PlatformDirsEnv,
 } from "../../paths/index.ts";
+import type { LaneSettingsPort } from "../ports.ts";
 import { MAINTENANCE_CAPACITY_REMEDY } from "../../sources/capture/capacity-remedy.ts";
 
 /** The persisted model-spend receipt; defined beside the row it rides. */
@@ -156,11 +159,12 @@ export interface EvaluateGatesOptions {
     now: Date,
   ) => CapacityGateDecision;
   /**
-   * The explicit machine-config file the caller resolved from, so the
-   * default census measures the store a `search_db_path` in it names.
-   * {@link runMaintenance} names its own `configPath` argument instead.
+   * The machine-config file the caller resolved from, so the default
+   * census measures the store a `search_db_path` in it names.
    */
-  readonly configPath?: string;
+  readonly configPath: string;
+  /** The platform folders the default census resolves the store with. */
+  readonly platformDirsEnv: PlatformDirsEnv;
 }
 
 /**
@@ -265,7 +269,9 @@ export class MaintenanceTaskSkipped extends Error {
   }
 }
 
-export interface RunMaintenanceOptions extends EvaluateGatesOptions {
+export interface RunMaintenanceOptions extends Omit<EvaluateGatesOptions, "configPath"> {
+  /** The settings of the lane and the storage block, and the cap on an error text. */
+  readonly settings: LaneSettingsPort;
   readonly holder: string;
   readonly tasks: ReadonlyArray<MaintenanceTask>;
   /**
@@ -311,10 +317,6 @@ export interface RunMaintenanceResult {
    */
   readonly capacity?: MaintenanceCapacityReport;
 }
-
-// The remedy is a fact the inbox drain of the sources reads as well; it
-// lives in `capture/capacity-remedy.ts` and is re-exported here by name.
-export { MAINTENANCE_CAPACITY_REMEDY } from "../../sources/capture/capacity-remedy.ts";
 
 /** The capacity block both lane front doors attach to a skipped run. */
 export interface MaintenanceCapacityReport {
@@ -432,19 +434,23 @@ function readCapacityDecision(
 ): CapacityGateDecision | undefined {
   if (opts.capacity === undefined) return undefined;
   if (opts.readCapacity !== undefined) return opts.readCapacity(vault, opts.capacity, opts.now);
-  return evaluateStorageCapacityGate(vault, opts.capacity, opts.now, opts.configPath);
+  return evaluateStorageCapacityGate(vault, opts.capacity, opts);
 }
 
 /** The gate decision from a fresh on-disk census, never the stored aggregate. */
 function evaluateStorageCapacityGate(
   vault: string,
   capacity: CapacityGate,
-  now: Date,
-  configPath: string | undefined,
+  {
+    now,
+    configPath,
+    platformDirsEnv,
+  }: Pick<EvaluateGatesOptions, "configPath" | "now" | "platformDirsEnv">,
 ): CapacityGateDecision {
   return evaluateCapacityGate(vault, {
     now,
-    ...(configPath !== undefined ? { configPath } : {}),
+    configPath,
+    platformDirsEnv,
     capBytes: capacity.cap_bytes,
     warnPercent: capacity.warn_percent,
     criticalPercent: capacity.critical_percent,
@@ -467,10 +473,16 @@ export async function runMaintenance(
   opts: RunMaintenanceOptions,
   /**
    * The machine config the policy, storage and capacity reads resolve
-   * from. It names the capacity gate's config too, whatever the options hold.
+   * from; the capacity gate measures under it too.
    */
   configPath: string,
 ): Promise<RunMaintenanceResult> {
+  requirePolicyOperations(
+    opts.settings,
+    ["capOutput", "loadMaintenanceConfigSafe", "loadStorageConfigSafe"],
+    "runMaintenance",
+  );
+  const { capOutput, loadMaintenanceConfigSafe, loadStorageConfigSafe } = opts.settings;
   const nowIso = opts.now.toISOString();
   // Vault-side policy: the pressure threshold the caller did not name, the
   // storage block the capacity gate decides from, and the streak limit. An
@@ -488,6 +500,7 @@ export async function runMaintenance(
       ...(opts.readPressure !== undefined ? { readPressure: opts.readPressure } : {}),
       ...(opts.readCapacity !== undefined ? { readCapacity: opts.readCapacity } : {}),
       configPath,
+      platformDirsEnv: opts.platformDirsEnv,
       ...resolvePressureGate(opts.pressure, policy.host_pressure_percent),
       ...resolveCapacityGate(opts.capacity, storage),
     };
@@ -532,6 +545,8 @@ export async function runMaintenance(
     if (decision.capacity?.census !== undefined) {
       sampleStorageUsage(vault, {
         now: opts.now,
+        configPath,
+        platformDirsEnv: opts.platformDirsEnv,
         usage: decision.capacity.census,
       });
     }
@@ -616,6 +631,8 @@ export async function runMaintenance(
         // it - a receipt is always an object.
         if (produced) receipt = produced;
       } catch (exc) {
+        // A task that was not handed what it needs has not failed: the run is wired wrongly.
+        if (exc instanceof MissingOperationError) throw exc;
         if (exc instanceof MaintenanceTaskSkipped) {
           skipped = exc.reason;
         } else {

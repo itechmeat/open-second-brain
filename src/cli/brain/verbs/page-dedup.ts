@@ -114,7 +114,8 @@ export async function cmdBrainPageDedup(argv: string[]): Promise<number> {
     return fail("brain page-dedup --apply requires --yes in non-interactive mode");
   }
 
-  const report = findDuplicateCandidates(vault);
+  const { openRules } = await import("../../../core/rules/index.ts");
+  const report = findDuplicateCandidates(vault, await openRules().groups("pages"));
 
   if (!apply) {
     if (flags["json"]) {

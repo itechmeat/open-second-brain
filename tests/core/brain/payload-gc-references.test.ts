@@ -49,6 +49,7 @@ import {
 } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
+import { payloadPort } from "../../helpers/upkeep-ports.ts";
 
 let env: StoreEnv;
 
@@ -83,7 +84,7 @@ function age(sha: string): void {
 }
 
 const gc = (apply = true) =>
-  collectPayloadGarbage(env.vault, { apply, configPath: env.configPath });
+  collectPayloadGarbage(env.vault, { operations: payloadPort, apply, configPath: env.configPath });
 const kept = (sha: string): boolean => existsSync(payloadPath(env.vault, sha));
 
 function append(partition: "shared" | "private", sha: string): void {
@@ -345,7 +346,7 @@ describe("payload gc with a place it cannot read", () => {
     symlinkSync(env.vault, join(further, "Vault"));
     symlinkSync(further, join(outside, "Further"));
 
-    const inventory = buildPayloadInventory(env.vault, env.configPath);
+    const inventory = buildPayloadInventory(env.vault, env.configPath, payloadPort);
     expect(inventory.unread).toEqual([]);
     const count = (sha: string) => inventory.stored.find((p) => p.sha256 === sha)?.referrers;
     expect([count(named), count(deeper), count(orphan)]).toEqual([1, 1, 0]);
@@ -384,7 +385,12 @@ describe("payload gc with a place it cannot read", () => {
     writeFileSync(join(env.vault, "Page.md"), `osb-payload://${named}\n`);
     symlinkSync(join(env.parent, "gone"), join(env.vault, "Away"));
     const run = (ignoreUnread: string[]) =>
-      collectPayloadGarbage(env.vault, { apply: true, configPath: env.configPath, ignoreUnread });
+      collectPayloadGarbage(env.vault, {
+        operations: payloadPort,
+        apply: true,
+        configPath: env.configPath,
+        ignoreUnread,
+      });
 
     expect(run(["", " "]).unread.map((gap) => gap.path)).toEqual(["Away"]);
     expect(run(["Awa"]).unread.map((gap) => gap.path)).toEqual(["Away"]);
@@ -399,6 +405,7 @@ describe("payload gc with a place it cannot read", () => {
     append("private", sha);
     writeFileSync(shardsOf("private")[0]!, "{ not a record }\n{ nor this }\n");
     const result = collectPayloadGarbage(env.vault, {
+      operations: payloadPort,
       apply: true,
       configPath: env.configPath,
       ignoreUnread: ["store", "store/private"],
@@ -419,7 +426,11 @@ describe("payload gc with several vaults on one store", () => {
     expect(bindVaultToStore(vault, { configPath: env.configPath })).not.toBeNull();
   };
   const gcOf = (vault: string) =>
-    collectPayloadGarbage(vault, { apply: true, configPath: env.configPath });
+    collectPayloadGarbage(vault, {
+      operations: payloadPort,
+      apply: true,
+      configPath: env.configPath,
+    });
 
   test("a payload only a third bound vault names stays", () => {
     switchMachine();
@@ -443,7 +454,12 @@ describe("payload gc with several vaults on one store", () => {
     for (const vault of [env.vault, third, second]) bind(vault);
     const place = realpathSync(third);
     const read = (apply: boolean, ignoreUnread: string[] = []) =>
-      collectPayloadGarbage(second, { apply, configPath: env.configPath, ignoreUnread });
+      collectPayloadGarbage(second, {
+        operations: payloadPort,
+        apply,
+        configPath: env.configPath,
+        ignoreUnread,
+      });
     const all = [second, env.vault, third].map((vault) => realpathSync(vault)).toSorted();
     const named = (result: ReturnType<typeof read>) =>
       result.vaultsRead.map((vault) => realpathSync(vault)).toSorted();
@@ -481,6 +497,7 @@ describe("payload gc with several vaults on one store", () => {
     writeFileSync(join(third, "Note.md"), `osb-payload://${sha}\n`);
 
     const result = collectPayloadGarbage(second, {
+      operations: payloadPort,
       apply: true,
       configPath: env.configPath,
       ignoreUnread: [place],
@@ -559,7 +576,11 @@ test("the gc under another config lists and removes the payloads of that config'
   forgetMachineStateCache();
   expect(kept(sha)).toBe(true);
 
-  const result = collectPayloadGarbage(env.vault, { apply: true, configPath: other });
+  const result = collectPayloadGarbage(env.vault, {
+    operations: payloadPort,
+    apply: true,
+    configPath: other,
+  });
   expect(result.orphans).toEqual([]);
   expect(kept(sha)).toBe(true);
 });

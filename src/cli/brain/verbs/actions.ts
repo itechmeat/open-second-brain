@@ -30,8 +30,9 @@ export async function cmdBrainActions(argv: string[]): Promise<number> {
     topN = parsed;
   }
 
-  const dedup = findDuplicateCandidates(vault);
-  const lint = lintConsolidate(vault, { apply: false, policy: await mergedLinkOperations() });
+  const policy = await mergedLinkOperations();
+  const dedup = findDuplicateCandidates(vault, policy);
+  const lint = lintConsolidate(vault, { apply: false, policy });
   const footprint = computeTokenFootprint(vault, { storePagesIn });
 
   const inputs: ActionInputs = {

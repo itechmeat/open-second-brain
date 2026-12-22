@@ -43,6 +43,7 @@ import {
 import { evaluateCapacityGate } from "../../../src/core/upkeep/storage/gate.ts";
 import { measureStorageUsage } from "../../../src/core/upkeep/storage/usage.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { machinePlaces } from "../../helpers/upkeep-ports.ts";
 
 let vault: string;
 
@@ -205,7 +206,7 @@ describe("forecastStorageUsage", () => {
   });
 
   test("a fresh reading is tier-eligible even with an empty history", () => {
-    const usage = measureStorageUsage(vault);
+    const usage = measureStorageUsage(vault, { ...machinePlaces() });
     const forecast = forecastStorageUsage(vault, { capBytes: 100, latestUsage: usage });
     expect(forecast.measuredBytes).toBe(usage.totalBytes);
     expect(forecast.tier).toBe("ok");
@@ -221,7 +222,7 @@ describe("forecastStorageUsage", () => {
     expect(forecastStorageUsage(vault, { capBytes: CAP }).tier).toBe("warn");
     // The fresh census of the same vault counts only the metric records
     // themselves - a fraction of the stored total - and answers ok.
-    const usage = measureStorageUsage(vault);
+    const usage = measureStorageUsage(vault, { ...machinePlaces() });
     expect(usage.totalBytes).toBeLessThan(900);
     const forecast = forecastStorageUsage(vault, { capBytes: CAP, latestUsage: usage });
     expect(forecast.measuredBytes).toBe(usage.totalBytes);
@@ -257,6 +258,7 @@ describe("forecastStorageUsage", () => {
     // The gate's path: fresh census for the percent, day-based history
     // for the trend.
     const decision = evaluateCapacityGate(vault, {
+      ...machinePlaces(),
       capBytes: 1024 * 1024,
       now: new Date(t0.getTime() + 90_000),
     });
@@ -342,7 +344,7 @@ describe("forecastStorageUsage", () => {
     mkdirSync(join(vault, "Brain", ".artifacts"), { recursive: true });
     chmodSync(join(vault, "Brain", ".artifacts"), 0o000);
     try {
-      const usage = measureStorageUsage(vault);
+      const usage = measureStorageUsage(vault, { ...machinePlaces() });
       expect(usage.complete).toBe(false);
       const forecast = forecastStorageUsage(vault, { capBytes: CAP, latestUsage: usage });
       expect(forecast.tier).toBe("unmeasurable");
@@ -363,8 +365,8 @@ describe("forecastStorageUsage", () => {
 
 describe("sampleStorageUsage", () => {
   test("appends exactly one storage_usage record per call", () => {
-    const usage = measureStorageUsage(vault);
-    const result = sampleStorageUsage(vault, { runId: "run-1", now: NOW });
+    const usage = measureStorageUsage(vault, { ...machinePlaces() });
+    const result = sampleStorageUsage(vault, { ...machinePlaces(), runId: "run-1", now: NOW });
     expect(result.appended).toBe(true);
     expect(result.runId).toBe("run-1");
     expect(result.usage.totalBytes).toBe(usage.totalBytes);
@@ -376,11 +378,11 @@ describe("sampleStorageUsage", () => {
   });
 
   test("is idempotent per run id and appends again for a new one", () => {
-    sampleStorageUsage(vault, { runId: "run-1", now: NOW });
-    const repeat = sampleStorageUsage(vault, { runId: "run-1", now: NOW });
+    sampleStorageUsage(vault, { ...machinePlaces(), runId: "run-1", now: NOW });
+    const repeat = sampleStorageUsage(vault, { ...machinePlaces(), runId: "run-1", now: NOW });
     expect(repeat.appended).toBe(false);
     expect(listMetrics(vault, { surface: STORAGE_USAGE_METRIC_SURFACE })).toHaveLength(1);
-    const next = sampleStorageUsage(vault, { runId: "run-2", now: NOW });
+    const next = sampleStorageUsage(vault, { ...machinePlaces(), runId: "run-2", now: NOW });
     expect(next.appended).toBe(true);
     expect(listMetrics(vault, { surface: STORAGE_USAGE_METRIC_SURFACE })).toHaveLength(2);
   });
@@ -389,10 +391,15 @@ describe("sampleStorageUsage", () => {
     // The census a gate already took, before the vault grew: the sampler
     // must record THESE bytes, not take a second census that would
     // measure the growth.
-    const usage = measureStorageUsage(vault, { now: NOW });
+    const usage = measureStorageUsage(vault, { ...machinePlaces(), now: NOW });
     mkdirSync(join(vault, "Brain", "sources"), { recursive: true });
     writeFileSync(join(vault, "Brain", "sources", "AA-grown.md"), "x".repeat(50_000), "utf8");
-    const result = sampleStorageUsage(vault, { runId: "run-1", now: NOW, usage });
+    const result = sampleStorageUsage(vault, {
+      ...machinePlaces(),
+      runId: "run-1",
+      now: NOW,
+      usage,
+    });
     expect(result.usage).toBe(usage);
     expect(result.appended).toBe(true);
     const records = listMetrics(vault, { surface: STORAGE_USAGE_METRIC_SURFACE });
@@ -405,7 +412,7 @@ describe("sampleStorageUsage", () => {
     // directory fails and the append cannot land.
     mkdirSync(join(vault, "Brain"), { recursive: true });
     writeFileSync(join(vault, "Brain", "metrics"), "not a directory", "utf8");
-    const result = sampleStorageUsage(vault, { runId: "run-1", now: NOW });
+    const result = sampleStorageUsage(vault, { ...machinePlaces(), runId: "run-1", now: NOW });
     expect(result.appended).toBe(false);
     expect(result.appendError).toContain("EEXIST");
     expect(result.appendError).toContain("metrics");
