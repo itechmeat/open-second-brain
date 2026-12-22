@@ -917,7 +917,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/brain/secrets/token-store.ts": {
     categories: [C.machineArtifact],
-    calls: ["renameSync", "writeFileSync"],
+    calls: ["renameSync", "rmSync", "writeFileSync"],
     reason:
       "hand-rolled tmp-plus-rename for the same reason its sibling store uses one: " +
       "the mcp-tokens.json swap must land at mode 0600 at CREATION, which " +
@@ -925,7 +925,16 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "writer would leave the hash-at-rest store world-readable for the length of " +
       "the swap. The write also drops the module's own mtime-cache entry - the " +
       "invalidation that lets a CLI-side rotation reach a running server on its " +
-      "next resolve - which no shared writer knows to do.",
+      "next resolve - which no shared writer knows to do. " +
+      "`rmSync` drops the empty new file when it cannot be restricted to its owner.",
+  },
+  "src/core/store-migration/local-state.ts": {
+    categories: [C.retentionDelete],
+    calls: ["rmSync"],
+    reason:
+      "removes the copy of an accepted skill this run just placed in the vault's skills " +
+      "folder when it does not match its source and still holds the bytes this run wrote; " +
+      "the source stays.",
   },
   "src/core/brain/secrets/envelope.ts": {
     categories: [C.machineArtifact],
@@ -1628,8 +1637,9 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * 94 -> 95: the shared MCP process (`src/core/serving/shared/server.ts`) removes its own socket in the user's runtime folder when it stops.
  * 100 -> 99: `src/core/store-migration/local-state.ts` copies skills and state through the shared atomic writer, so a stopped copy leaves no cut file.
  * 99 -> 100: `src/core/store-migration/freeze-carry.ts` removes the marker of a lifted freeze and opens an unreadable one.
+ * 100 -> 101: `src/core/store-migration/local-state.ts` removes its own skill copy that does not match its source.
  */
-const DIRECT_WRITE_ROWS = 100;
+const DIRECT_WRITE_ROWS = 101;
 
 /**
  * Measured modules reaching a write through a shared helper. An equality.
@@ -2075,8 +2085,9 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * group 2) copies custody files with permission-restoring direct calls, custody state and no note.
  * 99 -> 98: the migration's skill and device-local copies (`src/core/store-migration/local-state.ts`) go through the shared atomic writer.
  * 98 -> 99: the freeze marker a migration carries (`src/core/store-migration/freeze-carry.ts`), a stop signal and no note.
+ * 99 -> 100: `src/core/store-migration/local-state.ts` removes its own skill copy that does not match its source.
  */
-const UNSTAMPED_DIRECT_ROWS = 99;
+const UNSTAMPED_DIRECT_ROWS = 100;
 
 /**
  * Shared-helper write sites the stamp does not reach, measured the same

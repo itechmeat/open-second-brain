@@ -6,17 +6,24 @@
 import { afterEach, beforeEach, expect, setSystemTime, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { readFreezeMarker, resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
 import { configuredStoreId, migrationLocalRoot } from "../../../src/core/state/layout.ts";
 import {
   forgetMachineStateCache,
+  machineStateRoot,
   rememberedStateLocation,
 } from "../../../src/core/state/machine-state.ts";
+import { openPortability } from "../../../src/core/brain/portability/index.ts";
+import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { recordSwitchMarker } from "../../../src/core/store/store-only.ts";
+import { vaultStoreRoot } from "../../../src/core/store/store-paths.ts";
+import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+
+const { createProfile, switchProfile } = await openPortability().profiles();
 
 let env: StoreEnv;
 beforeEach(() => {
@@ -86,6 +93,58 @@ test("a freeze kept while no store was there is found once the new store is", ()
   expect(existsSync(join(all, "Brain"))).toBe(false);
   freeze(all);
   replaceStore();
+  expect(readFreezeMarker(env.vault)).not.toBeNull();
+});
+
+test("the store of another active profile brings its own freeze", () => {
+  // No setting names the store, so it is the one in the vault of the active profile.
+  delete process.env[STORE_ROOT_ENV];
+  const vaults = ["one", "two"].map((name) => join(env.parent, name));
+  for (const vault of vaults) {
+    mkdirSync(vault);
+    initStore({ root: vaultStoreRoot(vault) });
+    createProfile(env.configPath, basename(vault), vault);
+  }
+  // A folder with no `Brain/`: its state lies with the configured store.
+  const vault = join(env.parent, "bare");
+  mkdirSync(vault);
+  switchProfile(env.configPath, "one");
+  const first = configuredStoreId();
+  expect(readFreezeMarker(vault)).toBeNull();
+  switchProfile(env.configPath, "two");
+  expect(configuredStoreId()).not.toBe(first);
+  freeze(machineStateRoot(vault));
+  expect(readFreezeMarker(vault)).not.toBeNull();
+});
+
+// Windows removes no folder a process works in.
+test.skipIf(IS_WINDOWS)("the freeze of a vault is read from a working folder that is gone", () => {
+  freeze(env.vault);
+  const back = process.cwd();
+  const gone = join(env.parent, "gone");
+  mkdirSync(gone);
+  process.chdir(gone);
+  try {
+    rmSync(gone, { recursive: true });
+    expect(() => process.cwd()).toThrow();
+    expect(readFreezeMarker(env.vault)).not.toBeNull();
+  } finally {
+    process.chdir(back);
+  }
+});
+
+test("a freeze whose move failed is found once the move can be made", () => {
+  const all = migrationLocalRoot(null);
+  freeze(all);
+  const spy = spyOn(fs, "copyFileSync").mockImplementation(() => {
+    throw new Error("ENOSPC: no space left on device");
+  });
+  try {
+    rememberedStateLocation(env.vault);
+  } finally {
+    spy.mockRestore();
+  }
+  expect(existsSync(join(all, "Brain"))).toBe(true);
   expect(readFreezeMarker(env.vault)).not.toBeNull();
 });
 

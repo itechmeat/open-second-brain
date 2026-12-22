@@ -8,7 +8,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * file and still refuses, leaving the marker where it waits.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { assertLifecycleWrite } from "../../../../src/core/rules/lifecycle/memory-target.ts";
@@ -40,6 +40,7 @@ import { openStore } from "../../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../../src/core/store/ulid.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "./fixtures.ts";
+import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { writeSharedSettingEntries } from "../../../helpers/policy-capabilities.ts";
 
 const MARKER_REL = join("Brain", ".state", "frozen.json");
@@ -249,6 +250,15 @@ describe("the non-moving check of a vault refuses on every pending source the se
       expect(existsSync(p.live)).toBe(true);
     });
   }
+
+  test.skipIf(IS_WINDOWS)("a link that leads nowhere in a source holds back neither check", () => {
+    const p = pending("o2b-freeze-pending-link-", SOURCES[1]!);
+    rmSync(p.copy);
+    symlinkSync(`${p.copy}.gone`, p.copy);
+    // Settling moves no link, so `unfreeze` would never find this one.
+    expect(() => assertStoreAppendNotFrozen(p.e.vault)).not.toThrow();
+    expect(() => assertStoreContentWrite(p.e.vault)).not.toThrow();
+  });
 
   test("with no pending copy and no live marker, neither check refuses", () => {
     switched("o2b-freeze-pending-none-");

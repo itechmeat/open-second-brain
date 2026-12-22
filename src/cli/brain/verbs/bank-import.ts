@@ -115,6 +115,7 @@ export async function cmdBrainBankImport(argv: string[]): Promise<number> {
       `carried (not restored): ${result.pagesCarried} page contracts, ` +
         `sources ${result.sourcesCarried ? "yes" : "no"}`,
     ];
+    for (const page of g.viewPages) lines.push(`  rejected ${page.path}: ${page.reason}`);
     for (const failure of p.failed) {
       lines.push(`  ${failure.id ?? `#${failure.index}`}: ${failure.reason} (${failure.detail})`);
     }

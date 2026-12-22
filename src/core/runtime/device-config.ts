@@ -43,6 +43,7 @@ import { dirname, join } from "node:path";
 
 import { deviceTokenStorePath } from "../brain/secrets/device-token-path.ts";
 import type { OwnerProtection } from "../paths/index.ts";
+import { withLocalLock } from "../store/local-lock.ts";
 import { restrictToOwner } from "./owner-acl.ts";
 import { tokenStorePath } from "../brain/secrets/store.ts";
 import { discoverConfig, privateConfigMode } from "../config.ts";
@@ -109,9 +110,13 @@ export function createOwnerOnly(
       linkSync(staged, target);
     } catch (error) {
       if (isFileAlreadyExists(error)) return false;
-      // A file system without hard links: a rename, once nothing is there.
-      if (existsSync(target)) return false;
-      renameWithRetry(staged, target);
+      // A file system without hard links: a rename, once nothing is there,
+      // under the lock a writer of the map takes, since a rename replaces.
+      return withLocalLock(target, () => {
+        if (existsSync(target)) return false;
+        renameWithRetry(staged, target);
+        return true;
+      });
     }
   } finally {
     rmSync(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
@@ -125,6 +130,8 @@ interface TokenCopyNote {
   readonly sha256: string;
   /** The device file was there already, with the same bytes: a rollback leaves it. */
   readonly found?: boolean;
+  /** The copy was made: a device file that differs from it is that copy, changed since. */
+  readonly placed?: boolean;
 }
 
 function readTokenNote(migrationDir: string): TokenCopyNote | null {
@@ -182,11 +189,11 @@ export function placeDeviceTokens(
     const [there, wanted] = [sha256(target), sha256(source)];
     const own = noted !== null && noted.found !== true && noted.path === target;
     if (there === wanted) {
-      if (!own || noted.sha256 !== there) {
+      if (!own || noted.sha256 !== there || noted.placed !== true) {
         writeTokenNote(migrationDir, {
           path: target,
           sha256: there,
-          ...(own ? {} : { found: true }),
+          ...(own ? { placed: true } : { found: true }),
         });
       }
       return { status: "same", path: target };
@@ -204,23 +211,34 @@ export function placeDeviceTokens(
     }
   }
   const claimed = !existsSync(target);
-  if (claimed) {
-    writeTokenNote(migrationDir, { path: target, sha256: sha256(source) });
-  }
+  const wanted = sha256(source);
+  if (claimed) writeTokenNote(migrationDir, { path: target, sha256: wanted });
   // Owner-only from its first byte, and exclusive: a device copy already
   // there, or one a concurrent mint writes meanwhile, is never replaced.
   if (!createOwnerOnly(source, target, restrictToOwner)) {
-    if (claimed) rmSync(join(migrationDir, TOKEN_COPY_NOTE), { force: true });
-    if (sha256(target) === sha256(source)) return { status: "same", path: target };
-    // Without a hash: an earlier release reads no note of a copy in it.
-    if (claimed || noted === null) {
+    // The note of a copy an earlier run made stays, whatever changed since: a
+    // rollback hands that map back or sets it aside. A map someone else made
+    // with the same bytes is noted as found, as above. Any other map there is
+    // not the migration's to hand back or to remove.
+    const changedCopy = !claimed && noted?.placed === true && noted.path === target;
+    const same = sha256(target) === wanted;
+    if (!changedCopy && same) {
+      writeTokenNote(migrationDir, { path: target, sha256: wanted, found: true });
+    } else if (!changedCopy) {
+      // Named without a hash, so no release reads a copy of its own in it: a
+      // rollback takes the revocations of this map to the vault's.
       atomicWriteFileSync(
         join(migrationDir, TOKEN_COPY_NOTE),
         `${JSON.stringify({ kept: target })}\n`,
       );
     }
-    return { status: "kept", path: target };
+    return {
+      status: same ? "same" : "kept",
+      path: target,
+      ...(aside !== null ? { set_aside: aside } : {}),
+    };
   }
+  writeTokenNote(migrationDir, { path: target, sha256: wanted, placed: true });
   return { status: "copied", path: target, ...(aside !== null ? { set_aside: aside } : {}) };
 }
 

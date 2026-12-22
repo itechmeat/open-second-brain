@@ -25,7 +25,8 @@
  *     code.
  */
 
-import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
   chmodSync,
   existsSync,
@@ -785,13 +786,14 @@ describe("every declared refusal code is reachable", () => {
     expectActionableRemedies([...many.refusals, ...unreadable.refusals]);
   });
 
-  test("the rollback codes, all six, with a remedy each", () => {
+  test("the rollback codes, all seven, with a remedy each", () => {
     const vault = seedVault();
+    write(join(vault, ".open-second-brain/hook-state/one"), "restorable");
     const dest = join(tempDir(), "moved");
     applyStateMigration(plan(vault, dest), OWNER_COPIES);
 
     // One condition per bound entry, so no two of them compete for the
-    // same file and the plan has to report all six.
+    // same file. The seventh, a copy that cannot be deleted, shows when it is applied.
     writeFileSync(join(dest, ".open-second-brain/brain.sqlite"), "edited at the destination");
     rmSync(join(dest, ".open-second-brain/ingest-manifest.json"));
     write(join(vault, "Brain/log/2026-08-16.md"), "# written again since\n");
@@ -806,9 +808,21 @@ describe("every declared refusal code is reachable", () => {
     writeFileSync(manifestPath, JSON.stringify(sealWithDigest(body)));
 
     const p = planStateRollback({ destination: dest });
-    const seen = new Set(p.refusals.map((r) => r.code));
+    const copy = p.restore[0]!.from;
+    const real = fs.rmSync;
+    const spy = spyOn(fs, "rmSync").mockImplementation((path, options) => {
+      if (String(path) === copy) throw new Error("EACCES: permission denied");
+      real(path, options);
+    });
+    let refused: ReturnType<typeof applyStateRollback>["refused"];
+    try {
+      refused = applyStateRollback(p, OWNER_COPIES).refused;
+    } finally {
+      spy.mockRestore();
+    }
+    const seen = new Set(refused.map((r) => r.code));
     const unreached = Object.values(ROLLBACK_REFUSAL).filter((code) => !seen.has(code));
     expect(unreached.toSorted().join("\n")).toBe("");
-    expectActionableRemedies(p.refusals);
+    expectActionableRemedies(refused);
   });
 });

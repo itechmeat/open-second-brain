@@ -15,19 +15,26 @@ import { boardDreamPassStep } from "../../../src/core/board/dream-step.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
 import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
 import { assertVaultIdentityForWrite } from "../../../src/core/brain/vault-identity.ts";
+import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../../src/core/migration-gate.ts";
 import { adoptPulseGroup } from "../../../src/core/pulse/adopt.ts";
 import { pulseWrite, type PulseCaller } from "../../../src/core/pulse/handler.ts";
 import { movePulseItem } from "../../../src/core/pulse/move.ts";
+import { readBackoffs } from "../../../src/core/repairs/local-state.ts";
 import { REPAIR_RULES } from "../../../src/core/repairs/registry.ts";
 import { runRepairs } from "../../../src/core/repairs/runner.ts";
 import { undoRepairs } from "../../../src/core/repairs/undo.ts";
 import { openRules } from "../../../src/core/rules/index.ts";
+import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
+import { assertStoreNativeWrite } from "../../../src/core/store/content-write-gates.ts";
+import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import { topicDreamPassStep } from "../../../src/core/topics/dream-topic-step.ts";
+import { LIFECYCLE_HOST } from "../../helpers/lifecycle-host.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { changedPaths, treeEntries } from "../../helpers/vault-digest.ts";
 import { humanContext } from "../board/fixtures/actions.ts";
@@ -40,6 +47,7 @@ import { append, repairsOn } from "../repairs/helpers.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 
 const { classifyRules } = await openRules().groups("subjects");
+const { tombstone } = await openRules().lifecycle();
 
 const RUN = "migrate-1";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -223,6 +231,14 @@ describe("a brain that keeps its pages", () => {
       const report = runRepairs({ store, rules: [leakedRule], configPath: env.configPath });
       expect(report.results[0]).toMatchObject({ status: "failed", error: page.message, wrote: 0 });
       expect(changedPaths(before, treeEntries(env.storeRoot))).toEqual([]);
+      // The rule did not fail: it owes its work, and repairs at once when the stop is lifted.
+      expect(report.pending).toBe(true);
+      expect(report.retryAt).toBeGreaterThan(Date.now());
+      expect(readBackoffs(store.deviceStateDir).size).toBe(0);
+      rmSync(join(env.vault, "Brain", ".state", "frozen.json"), { force: true });
+      releaseMigrationGate(env.vault, RUN);
+      const after = runRepairs({ store, rules: [leakedRule], configPath: env.configPath });
+      expect(after.results[0]).toMatchObject({ status: "repaired" });
     });
   }
 
@@ -249,11 +265,14 @@ describe("a brain that keeps its pages", () => {
     expect(wrote).toEqual(all.map(([writer]) => [writer, !idle.has(String(writer))]));
   });
 
-  test.skipIf(IS_WINDOWS)("a marker that cannot be looked at stops them as a page write", () => {
+  test.skipIf(IS_WINDOWS).each([
+    ["itself", "frozen.json"],
+    ["a file that is gone", "gone.json"],
+  ])("a marker that is a link to %s stops them as a page write", (_name, target) => {
     brain();
     const path = join(env.vault, "Brain", ".state", "frozen.json");
     mkdirSync(dirname(path), { recursive: true });
-    symlinkSync(path, path);
+    symlinkSync(join(dirname(path), target), path);
     const page = caught(() => assertVaultIdentityForWrite(env.vault));
     expect(page.message).toContain("cannot be examined");
     expect(caught(() => topic("A house", "personal")).message).toBe(page.message);
@@ -304,6 +323,79 @@ describe("a new brain with no pages yet, whose freeze marker is device-local", (
     expect(caught(() => topic("A house", "personal")).message).toBe(page.message);
     expect(caught(() => card(env.vault, "Pay the rent")).message).toBe(page.message);
   });
+});
+
+/** A configuration with its own vault and store; the environment names it. */
+function configuration(name: string, pages: boolean): { vault: string; config: string } {
+  const vault = join(env.parent, name);
+  const root = join(env.parent, `${name}-store`);
+  const config = join(env.parent, `${name}.yaml`);
+  mkdirSync(vault);
+  writeFileSync(
+    config,
+    `vault: ${vault}\nstore_root: ${root}\ndevice_id: dev-a\nagent_name: ${name}\n`,
+  );
+  process.env["OPEN_SECOND_BRAIN_CONFIG"] = config;
+  if (pages) bootstrapBrain(vault);
+  initStore({ root, partitions: ["shared", "private"] });
+  return { vault, config };
+}
+
+describe("a write that names its configuration while the environment names another", () => {
+  for (const pages of [true, false]) {
+    test(`stops for the freeze of the brain it names, ${pages ? "kept in its vault" : "which has no pages yet"}`, async () => {
+      env = makeStoreEnv("o2b-content-stop-two-", { legacyTree: false, partitions: [] });
+      delete process.env[STORE_ROOT_ENV];
+      delete process.env["O2B_DEVICE_ID"];
+      const own = configuration("own", pages);
+      const froze = await runCli(["brain", "freeze", "--reason", "a check"], {
+        env: { OPEN_SECOND_BRAIN_CONFIG: own.config },
+      });
+      expect(froze.returncode).toBe(0);
+      expect(existsSync(join(own.vault, "Brain"))).toBe(pages);
+      const page = caught(() => assertVaultIdentityForWrite(own.vault));
+      const other = configuration("other", false);
+      switchDevice(join(env.parent, "other-store"));
+      const refused = caught(() => assertStoreNativeWrite({ configPath: own.config }));
+      expect([refused.name, refused.message]).toEqual([page.name, page.message]);
+      // The other brain is not frozen, and neither is the one named once it is lifted.
+      expect(() => assertStoreNativeWrite({ configPath: other.config })).not.toThrow();
+      const lifted = await runCli(["brain", "unfreeze"], {
+        env: { OPEN_SECOND_BRAIN_CONFIG: own.config },
+      });
+      expect(lifted.returncode).toBe(0);
+      expect(() => assertStoreNativeWrite({ configPath: own.config })).not.toThrow();
+    });
+  }
+});
+
+test("a rule tombstone stops for the freeze of the switched brain its configuration names", async () => {
+  env = makeStoreEnv("o2b-content-stop-two-", { legacyTree: false, partitions: [] });
+  delete process.env[STORE_ROOT_ENV];
+  delete process.env["O2B_DEVICE_ID"];
+  const own = configuration("own", false);
+  switchDevice(join(env.parent, "own-store"));
+  const froze = await runCli(["brain", "freeze", "--reason", "a check"], {
+    env: { OPEN_SECOND_BRAIN_CONFIG: own.config },
+  });
+  expect(froze.returncode).toBe(0);
+  const other = configuration("other", false);
+  switchDevice(join(env.parent, "other-store"));
+  const refusal = (brain: { vault: string; config: string }) =>
+    caught(() =>
+      tombstone({
+        policy: testRulePolicy,
+        vault: brain.vault,
+        host: LIFECYCLE_HOST,
+        path: "pref-absent",
+        reason: "wrong",
+        agent: "a",
+        configPath: brain.config,
+      }),
+    ).name;
+  expect(refusal(own)).toBe("VaultFrozenError");
+  // The brain that is not frozen gets as far as looking for the page.
+  expect(refusal(other)).toBe("TombstoneError");
 });
 
 describe("a brain served from the store", () => {

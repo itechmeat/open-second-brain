@@ -11,12 +11,13 @@ import {
   appendFileSync,
   copyFileSync,
   existsSync,
+  mkdirSync,
   readFileSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   mintAgentToken,
@@ -33,6 +34,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import {
   handBackDeviceTokens,
+  placeDeviceTokens,
   removeDeviceTokens,
 } from "../../../src/core/runtime/device-config.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
@@ -253,6 +255,41 @@ describe("a revoked token stays revoked", () => {
     expect(accepted(a, materials)).toEqual([false, true]);
   });
 
+  test("when the copy a stopped migration made was changed before the run again", () => {
+    const { a, device, materials } = minted();
+    const atStep = (step: string): void => {
+      if (step === MIGRATION_STEP.migrationDone) throw new Error("stopped");
+    };
+    expect(() => runMigration(a.vault, { ...FAST, hooks: { atStep } })).toThrow("stopped");
+    a.use();
+    writeFileSync(device, JSON.stringify(JSON.parse(readFileSync(device, "utf8"))));
+    const again = runMigration(a.vault, { ...FAST, resume: true });
+    expect(again.device_tokens?.status).toBe("kept");
+    revoke(a, NAMES[0]);
+    rollback(a.vault);
+    expect(accepted(a, materials)).toEqual([false, true]);
+  });
+
+  test("when both maps changed after a stop and before the run again", () => {
+    const { a, device, materials } = minted();
+    const atStep = (step: string): void => {
+      if (step === MIGRATION_STEP.migrationDone) throw new Error("stopped");
+    };
+    expect(() => runMigration(a.vault, { ...FAST, hooks: { atStep } })).toThrow("stopped");
+    a.use();
+    writeFileSync(device, JSON.stringify(JSON.parse(readFileSync(device, "utf8"))));
+    // The vault's map is still the live one here.
+    revoke(a, NAMES[1]);
+    const again = runMigration(a.vault, { ...FAST, resume: true });
+    expect(again.device_tokens?.status).toBe("kept");
+    // After the switch the device's map is.
+    revoke(a, NAMES[0]);
+    const afterSwitch = accepted(a, materials);
+    expect(afterSwitch[0]).toBe(false);
+    rollback(a.vault);
+    expect(accepted(a, materials)).toEqual(afterSwitch);
+  });
+
   test("when the same map was on the device before the migration, which stays", () => {
     const { a, device, materials } = minted();
     copyFileSync(tokenStorePath(a.vault, restrictToOwner), device);
@@ -317,5 +354,102 @@ describe("a revoked token stays revoked", () => {
     expect(rollback(a.vault).device_tokens_aside).toBeNull();
     expect(accepted(a, materials)).toEqual([false, true]);
     expect(existsSync(device)).toBe(false);
+  });
+});
+
+describe("a map of this device that is not the migration's copy", () => {
+  const OTHER = '{"version":1,"tokens":{}}\n';
+
+  /** A machine whose vault holds one token, with the place of its device map. */
+  function minted(): { a: Machine; device: string; material: string } {
+    fleet = makeFleet(["dev-a"]);
+    const a = fleet.machine("dev-a");
+    a.use();
+    rmSync(join(a.vault, ".open-second-brain", "secrets", "keyfile"));
+    const { tokenMaterial: material } = mintAgentToken(
+      a.vault,
+      "mcp_token_one",
+      "one",
+      defaultConfigPath(),
+      restrictToOwner,
+    );
+    return { a, device: deviceTokenStorePath(defaultConfigPath()), material };
+  }
+
+  /** Run `act` with `during` called right before the device map gets its name. */
+  function atPlacing(device: string, during: () => void, act: () => void): void {
+    const real = fs.linkSync;
+    const spy = spyOn(fs, "linkSync").mockImplementation((from, to) => {
+      if (String(to) === device) during();
+      real(from, to);
+    });
+    try {
+      act();
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  test("made after a migration stopped before its copy, stays on the device and out of the vault", () => {
+    const { a, device, material } = minted();
+    const real = fs.renameSync;
+    const rename = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      if (String(to) === device) throw new Error("stopped");
+      real(from, to);
+    });
+    const stop = (): never => {
+      throw new Error("no links here");
+    };
+    try {
+      atPlacing(device, stop, () => expect(() => runMigration(a.vault, FAST)).toThrow("stopped"));
+    } finally {
+      rename.mockRestore();
+    }
+    a.use();
+    writeFileSync(device, OTHER);
+    const again = runMigration(a.vault, { ...FAST, resume: true });
+    expect(again.device_tokens?.status).toBe("kept");
+    rollback(a.vault);
+    expect(readFileSync(device, "utf8")).toBe(OTHER);
+    expect(
+      resolveMcpToken(
+        { protectToOwner: restrictToOwner, vault: a.vault, configPath: defaultConfigPath() },
+        material,
+      ),
+    ).toMatchObject({ agent: "one" });
+  });
+
+  test("made with the same bytes while the copy is placed, is noted as found", () => {
+    const { a, device } = minted();
+    const dir = join(dirname(a.vault), "migration");
+    mkdirSync(dir);
+    const own = tokenStorePath(a.vault, restrictToOwner);
+    atPlacing(
+      device,
+      () => copyFileSync(own, device),
+      () => expect(placeDeviceTokens(a.vault, defaultConfigPath(), dir).status).toBe("same"),
+    );
+    expect(JSON.parse(readFileSync(join(dir, "device-tokens.json"), "utf8"))).toMatchObject({
+      path: device,
+      found: true,
+    });
+  });
+
+  test("made while a cut one was set aside, is kept, and the one set aside is named", () => {
+    const { a, device } = minted();
+    const dir = join(dirname(a.vault), "migration");
+    mkdirSync(dir);
+    writeFileSync(device, '{"vers');
+    atPlacing(
+      device,
+      () => writeFileSync(device, OTHER),
+      () =>
+        expect(placeDeviceTokens(a.vault, defaultConfigPath(), dir)).toEqual({
+          status: "kept",
+          path: device,
+          set_aside: `${device}.unreadable`,
+        }),
+    );
+    expect(readFileSync(device, "utf8")).toBe(OTHER);
   });
 });

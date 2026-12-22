@@ -643,6 +643,22 @@ test("a revert neither brings back nor removes a page, and carries out the rest"
     expect(restored.failed[0]!.reason).toContain("human view folder");
     expect(existsSync(join(vault, "decisions", "2024.md"))).toBe(false);
 
+    // Nothing but pages left to do: refused by name, and no recovery point is taken.
+    record("decisions/2022.md", null, text, "2026-11-01T08:00:00Z");
+    record("decisions/2022.md", text, null, "2026-11-01T09:00:00Z");
+    const snapshots = listSnapshots(vault).snapshots.length;
+    expect(() => revert("remover")).toThrow(/nothing to apply.*human view folder/su);
+    // The plan did not refuse this target itself, so the message does not send the reader to it.
+    const only = { agent: "remover", path: "decisions/2022.md" };
+    expect(() =>
+      applyNoteRevert(vault, only, planNoteRevert(vault, only).digest, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath,
+      }),
+    ).toThrow(/nothing to apply; [^;]*human view folder/su);
+    expect(listSnapshots(vault).snapshots).toHaveLength(snapshots);
+
     mkdirSync(join(vault, "decisions"), { recursive: true });
     writeFileSync(join(vault, "decisions", "2023.md"), text);
     record("decisions/2023.md", null, text, "2026-11-01T10:00:00Z");

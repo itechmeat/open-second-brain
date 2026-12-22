@@ -59,6 +59,10 @@ export interface WikilinkRewriteFailure {
   readonly reason: string;
 }
 
+/** Why a page of {@link WikilinkRetargetReport.viewPages} keeps its links. */
+export const VIEW_PAGE_LINKS_KEPT =
+  "a page of the human view, written by the view writer only; its links stay as they are";
+
 /** What one {@link retargetWikilinks} pass read, matched and wrote. */
 export interface WikilinkRetargetReport {
   /**
@@ -79,6 +83,12 @@ export interface WikilinkRetargetReport {
    * Always empty when `apply` is false.
    */
   readonly failed: ReadonlyArray<WikilinkRewriteFailure>;
+  /**
+   * Pages of the human view that hold a matched spelling, sorted. They are
+   * passed over, by a counting pass too, and never stand in `matched`; an
+   * applying pass names only those whose links it would have changed.
+   */
+  readonly viewPages: ReadonlyArray<string>;
   /**
    * How many files the `readable` predicate refused. Zero when no
    * predicate was given.
@@ -126,10 +136,11 @@ export interface RetargetWikilinksOptions {
   readonly neverRewrite?: ReadonlyArray<string>;
   /**
    * Whether a vault-relative path is a page of the human view whose edits
-   * count as the owner's. Such a page, and any
-   * file that holds the id line of one, is read and listed but never
-   * matched nor rewritten: the view renders it from the records, and a
-   * link changed on the page would be read back as the owner's edit.
+   * count as the owner's. Such a page, and any file that holds the id line
+   * of one, is never rewritten, and is named in
+   * {@link WikilinkRetargetReport.viewPages} when it holds a matched
+   * spelling: the view renders it from the records, and a link changed on
+   * the page would be read back as the owner's edit.
    */
   readonly viewPage?: (rel: string) => boolean;
   /**
@@ -410,6 +421,7 @@ export function retargetWikilinks(
     matched: Object.freeze([]),
     rewritten: Object.freeze([]),
     failed: Object.freeze([]),
+    viewPages: Object.freeze([]),
     withheld: 0,
   });
   // Store-only (task 2.10): the legacy `Brain/` tree is read-only to this
@@ -428,6 +440,7 @@ export function retargetWikilinks(
   const matched: string[] = [];
   const rewritten: string[] = [];
   const failed: WikilinkRewriteFailure[] = [];
+  const viewPages: string[] = [];
   let withheld = 0;
 
   const rewriteText = (raw: string): string | null => {
@@ -484,11 +497,14 @@ export function retargetWikilinks(
       continue;
     }
     files.push(file.rel);
-    if (isViewPageText(raw)) continue;
     const segments = segmentCode(raw);
     const prose = segments.filter((segment) => !segment.code);
     if (!ordered.some((retarget) => prose.some((s) => mentionsIn(s.text, retarget.from)))) continue;
-    if (opts.viewPage?.(file.rel) === true) continue;
+    if (isViewPageText(raw) || opts.viewPage?.(file.rel) === true) {
+      // An applying pass names only a page whose link it would have changed.
+      if (!apply || rewriteText(raw) !== raw) viewPages.push(file.rel);
+      continue;
+    }
     matched.push(file.rel);
     if (!apply) continue;
     if (neverRewrite.some((prefix) => policy.pathCovers(prefix, file.rel))) continue;
@@ -511,6 +527,7 @@ export function retargetWikilinks(
     failed: Object.freeze(
       failed.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
     ),
+    viewPages: Object.freeze(viewPages.toSorted()),
     withheld,
   });
 }

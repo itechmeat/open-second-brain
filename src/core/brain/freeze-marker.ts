@@ -62,10 +62,8 @@
  * exemption cannot spread by being convenient.
  */
 
-import { lstatSync } from "node:fs";
-
 import { machineStateRoot } from "../state/machine-state.ts";
-import { markerPathIn } from "../store/freeze-gate.ts";
+import { freezeMarkerMayStandAt, markerPathIn } from "../store/freeze-gate.ts";
 
 export {
   AUDIT_LANE_STORE_WRITES,
@@ -77,12 +75,14 @@ export {
   WRITE_LANE,
   assertVaultNotFrozen,
   assertVaultNotFrozenPeeked,
+  freezeMarkerBrokenLink,
   freezeMarkerReloadCount,
   freezeMarkerUnexamined,
   isAuditLaneStoreWrite,
   readFreezeMarker,
   readFreezeMarkerPeeked,
   resetFreezeMarkerCache,
+  unexaminedMarkerRemedy,
   vaultFrozenNotice,
 } from "../store/freeze-gate.ts";
 export type { FreezeMarker, WriteLane } from "../store/freeze-gate.ts";
@@ -103,9 +103,5 @@ export function frozenMarkerPath(vault: string): string {
  * which removes a link there and not what the link names.
  */
 export function freezeMarkerExists(vault: string): boolean {
-  try {
-    return lstatSync(frozenMarkerPath(vault), { throwIfNoEntry: false }) !== undefined;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code !== "ENOTDIR";
-  }
+  return freezeMarkerMayStandAt(frozenMarkerPath(vault));
 }

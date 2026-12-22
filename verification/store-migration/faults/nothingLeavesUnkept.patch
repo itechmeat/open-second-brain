@@ -1,6 +1,6 @@
 --- a/src/core/store-migration/removal.ts
 +++ b/src/core/store-migration/removal.ts
-@@ -950,6 +950,26 @@
+@@ -965,6 +965,26 @@
      };
      atomicWriteFileSync(journal, `${JSON.stringify(entry)}\n`);
    }

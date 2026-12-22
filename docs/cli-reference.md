@@ -2664,11 +2664,11 @@ nothing there when the path is admitted.
 o2b state status              One row per declared state surface: where it resolved, whether it is reachable, which layer put it there
 o2b state migrate --to <dir>  Plan the move of every in-vault state surface to <dir>; --apply --yes performs it, --dry-run is the explicit form of the plan
 o2b state rollback --from <dir>
-                              Put back what the migration's manifest binds and whose digest still matches; --to <vault> names a vault that has moved since
+                              Put back what the migration's manifest binds and whose digest still matches; --to <vault> names a vault that has moved since, --config <file> the machine config the migration was given
 ```
 
-All three take `--json`; `status` and `migrate` also take `--vault` and
-`--config`.
+All three take `--json` and `--config`; `status` and `migrate` also take
+`--vault`.
 
 Three questions an operator asks before they copy, migrate or delete a
 vault had no surface that answered them: where each surface lives on this
@@ -2768,7 +2768,8 @@ verified does the removal pass run, and it prunes only directories that are
 now empty, so an operator's own file inside a state root keeps its parent
 alive. Right before each removal both copies are read again: a file edited,
 or whose copy was lost, while the others were being copied stays in the
-vault, is named, and the command exits `1`.
+vault, is named, and the command exits `1`. So does a file that could not be
+deleted; the byte count printed is that of the files that were moved.
 
 The destination gets `state-migration.json`: a schema version, the digest
 algorithm, the source type, the absolute source and destination roots, the
@@ -2777,7 +2778,7 @@ minimal set of vault-relative directories covering every moved file
 the one that contains it, so no byte is bound twice), a byte count and a
 SHA-256 per file, and one digest over all of it.
 
-### Rollback needs `--from`, and takes `--to`
+### Rollback needs `--from`, and takes `--to` and `--config`
 
 `--from <dir>` is the directory a migration was moved TO - the directory
 holding its manifest - and it is required. `--to <vault>` is optional and
@@ -2788,6 +2789,10 @@ vault with nothing. A recorded root that is no longer a directory is
 therefore refused BY NAME before a single entry is classified, and the plan
 prints the recorded root beside the override either way, so restoring
 somewhere else is something the operator reads rather than remembers typing.
+`--config <file>` names the machine config whose `search_db_path` placed the
+search index; after a migration run with `--config` the rollback needs the
+same one, and every rollback command the migration prints carries it, the
+one in its error message included.
 
 The ladder is the migration's: a bare invocation (or `--dry-run`) plans and
 prints, `--apply --yes` performs it, and `--apply` without `--yes` prompts
@@ -2812,7 +2817,8 @@ thing it must never do is delete it.
 | `digest_mismatch`        | the destination copy has changed since the migration                                           |
 | `missing_at_destination` | the manifest binds it, nothing is there now, and the vault does not hold the bound bytes       |
 | `source_diverged`        | something has written the source path since the migration                                      |
-| `unreadable`             | this run could not read one end of it, so it cannot be shown to be the file the manifest binds |
+| `unreadable`             | this run could not read one end of it, or saw it written meanwhile                             |
+| `copy_not_removed`       | the file is back in the vault, but its copy could not be deleted; the next rollback removes it |
 | `leads_outside`          | a symbolic link stands on the way to one end of it                                             |
 | `not_a_state_path`       | no state of this tool lives there; a search index a setting had put there comes back when `OPEN_SECOND_BRAIN_SEARCH_DB` or `search_db_path` names it |
 

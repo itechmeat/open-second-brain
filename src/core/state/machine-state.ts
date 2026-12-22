@@ -203,11 +203,13 @@ const REMEMBERED = new Map<string, RememberedLocation>();
 /**
  * {@link machineStateLocation} of `vault` for a check made before every
  * write: a device-local location is kept while the switch marker, the
- * machine config and the store's identity file are the files it was found
- * under, which costs three stats (four for a fresh vault). Another process
+ * machine config, the configured vault and the store's identity file are
+ * what it was found under, which costs three stats (four for a fresh
+ * vault) and the lookup of the configured vault. Another process
  * may create a store, put another one in its place, switch the machine or
  * roll it back while this one runs, so nothing is kept before a store
- * exists or for an unswitched machine.
+ * exists or for an unswitched machine, nor while a move into the location
+ * is still to be made: one that failed is tried again by the next call.
  */
 export function rememberedStateLocation(vault: string): MachineStateLocation {
   // Taken before the lookup: a change during it makes the next call look again.
@@ -222,7 +224,8 @@ export function rememberedStateLocation(vault: string): MachineStateLocation {
   }
   const layout = stateLayout(vault, undefined);
   const location = settled(layout);
-  if (layout.kind !== "vault" && layout.identity !== undefined) {
+  const unsettled = pendingSourcesOf(layout, migrationLocalRoot(null)).sources.length > 0;
+  if (layout.kind !== "vault" && layout.identity !== undefined && !unsettled) {
     const { identity: store, kind } = layout;
     REMEMBERED.set(vault, { location, foundUnder, store, fresh: kind === "fresh" });
   } else REMEMBERED.delete(vault);

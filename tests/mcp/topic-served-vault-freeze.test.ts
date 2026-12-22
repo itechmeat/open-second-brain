@@ -1,7 +1,8 @@
 /**
  * A server started for one vault while its configuration names another:
- * a topic written through it stops while the served vault is frozen, as
- * every other write of that server does, and goes on once it is not.
+ * a topic or a pulse item written through it stops while the served vault
+ * is frozen, as every other write of that server does, and goes on once it
+ * is not.
  */
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
@@ -11,6 +12,7 @@ import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
+import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { runTopicAction } from "../../src/core/topics/actions.ts";
 import { attachNoteToTopic } from "../../src/core/topics/note-topic.ts";
@@ -58,6 +60,38 @@ test("brain_topic writes nothing while the vault of its server is frozen", async
   await unfreezeServed();
   await create();
   expect(topics().map((topic) => topic.title)).toEqual([TITLE]);
+});
+
+test("brain_pulse writes nothing while the vault of its server is frozen", async () => {
+  const workspaceDir = join(env.parent, "work", "atlas");
+  mkdirSync(join(workspaceDir, ".git"), { recursive: true });
+  const server = new MCPServer(
+    { vault: served, configPath: env.configPath },
+    { reach: TRANSPORT_REACH.local, workspaceDir },
+  );
+  const raised = () =>
+    readStreamRecords(env.storeRoot, "shared", { stream: "pulse" }).records.filter(
+      (r) => r.kind === "pulse-raise",
+    ).length;
+  const raise = () =>
+    server.callTool("brain_pulse", {
+      op: "write",
+      changes: [
+        {
+          action: "raise",
+          kind: "notice",
+          summary: "The copy is made",
+          change_text: "The copy of the notes is made.",
+          spoken_text: "The copy of the notes is made.",
+        },
+      ],
+    });
+  await freezeServed();
+  await expect(raise()).rejects.toThrow(/frozen/);
+  expect(raised()).toBe(0);
+  await unfreezeServed();
+  await raise();
+  expect(raised()).toBe(1);
 });
 
 test("a note is not attached while the vault of its server is frozen", async () => {

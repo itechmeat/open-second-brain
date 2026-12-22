@@ -13,13 +13,13 @@ import { join } from "node:path";
 import {
   inspectStore as inspectEngineStore,
   LinkedVaultStoreFolderError,
+  StoreFormatError,
   StoreIdentityError,
   StoreOpenError,
   type StoreInspection,
 } from "../store-engine/index.ts";
 import {
   isKnownStoreFormat,
-  STORE_FORMAT_VERSION,
   STORE_IDENTITY_FILE,
   STORE_PARTITIONS,
   type StorePartition,
@@ -41,24 +41,24 @@ export function readStoreId(dir: string): string | null {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw err;
   }
-  let parsed: { store_id?: unknown; format?: unknown };
+  let parsed: { store_id?: unknown; format?: unknown } | null;
   try {
-    parsed = JSON.parse(text) as { store_id?: unknown; format?: unknown };
+    parsed = JSON.parse(text) as { store_id?: unknown; format?: unknown } | null;
   } catch {
     throw new StoreIdentityError(`${join(dir, STORE_IDENTITY_FILE)} is not valid JSON`);
   }
-  const { format } = parsed;
-  if (!isKnownStoreFormat(format)) {
-    throw new StoreOpenError(
-      `${join(dir, STORE_IDENTITY_FILE)} names store format ${JSON.stringify(format)}, which this ` +
-        `release does not know (it knows format ${STORE_FORMAT_VERSION}), so the store is not ` +
-        "opened and nothing was written to it; update Open Second Brain on this machine",
+  const id = parsed?.store_id;
+  if (!isKnownStoreFormat(parsed?.format)) {
+    throw new StoreFormatError(
+      join(dir, STORE_IDENTITY_FILE),
+      parsed?.format,
+      isUlid(id) ? id : null,
     );
   }
-  if (!isUlid(parsed.store_id)) {
+  if (!isUlid(id)) {
     throw new StoreIdentityError(`${join(dir, STORE_IDENTITY_FILE)} carries no valid store_id`);
   }
-  return parsed.store_id;
+  return id;
 }
 
 /**

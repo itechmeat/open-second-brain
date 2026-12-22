@@ -207,9 +207,16 @@ function asFrontmatter(value: unknown): FrontmatterMap {
 
 /**
  * Remove the page of a forgotten signal from the restored tree, wherever
- * its state moved it. A path that leaves `Brain/` removes nothing.
+ * its state moved it. A path that leaves `Brain/` removes nothing, and a page
+ * of `live`, the place of a signal the fold holds (one captured again after it
+ * was forgotten), stays: it is written over when the plan writes that signal.
  */
-function forgetSignalPage(vault: string, record: StoreRecord, before?: BeforeReplace): void {
+function forgetSignalPage(
+  vault: string,
+  record: StoreRecord,
+  live: ReadonlySet<string>,
+  before?: BeforeReplace,
+): void {
   const rel = record.body["path"];
   const page = brainPath(vault, rel);
   if (page === null) return;
@@ -217,9 +224,11 @@ function forgetSignalPage(vault: string, record: StoreRecord, before?: BeforeRep
   const id = signalIdOf(record);
   for (const dir of SIGNAL_PAGE_DIRS) {
     const moved = brainPath(vault, `${dir}/${name}`);
-    if (moved !== null && moved !== page) removeSignalPageOf(vault, moved, id, before);
+    if (moved !== null && moved !== page && !live.has(moved)) {
+      removeSignalPageOf(vault, moved, id, before);
+    }
   }
-  remove(vault, page, before);
+  if (!live.has(page)) remove(vault, page, before);
 }
 
 /**
@@ -602,9 +611,16 @@ export function exportRecords(
   // the restored tree may still hold is removed: the rollback must not
   // bring back what a user asked to forget.
   const signals = foldSignals(plan.all.filter((r) => SIGNAL_FAMILY.has(r.kind)));
+  const live = new Set<string>();
+  if (signals.voided.size > 0) {
+    for (const id of signals.signals.keys()) {
+      const target = signalTarget(vault, signals, id);
+      if (target !== null && "path" in target) live.add(target.path);
+    }
+  }
   for (const record of plan.all) {
     if (record.kind === SIGNAL_KIND && signals.voided.has(record.id)) {
-      forgetSignalPage(vault, record, beforeReplace);
+      forgetSignalPage(vault, record, live, beforeReplace);
     }
   }
   const signalTargets = new Map<string, { readonly path: string; readonly name: string }>();

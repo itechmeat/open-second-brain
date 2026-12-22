@@ -25,13 +25,26 @@
  */
 
 import { DREAM_OWNER_COMMAND, DREAM_OWNER_HERE_COMMAND } from "../../dream/owner/constants.ts";
-import { configuredAgentName, dreamOwnerStatus } from "../../dream/owner/status.ts";
+import {
+  configuredAgentName,
+  dreamOwnerStatus,
+  type DreamOwnerStatus,
+} from "../../dream/owner/status.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 
 export const DREAM_OWNER_UNBOUND_CODE = "dream-owner-unbound";
 export const DREAM_OWNER_ELSEWHERE_CODE = "dream-owner-elsewhere";
 export const DREAM_OWNER_PENDING_CODE = "dream-owner-pending";
 export const DREAM_OWNER_AGENT_DIFFERS_CODE = "dream-owner-agent-differs";
+
+/** What a pending transfer waits for. */
+function pendingNextStep(status: DreamOwnerStatus, ownerDevice: string): string {
+  if (status.releaseBlocked !== null) return `It stays pending: ${status.releaseBlocked}.`;
+  if (status.isOwner) {
+    return `This device must release it: run \`${DREAM_OWNER_COMMAND}\` here, or start a session.`;
+  }
+  return `It completes when ${ownerDevice} next looks at the role.`;
+}
 
 export const dreamOwnerCheck: StoreSideDoctorCheck = {
   failSoft: true,
@@ -67,11 +80,7 @@ export const dreamOwnerCheck: StoreSideDoctorCheck = {
         message:
           `A transfer of the dream owner role to ${status.pending.device} (agent ` +
           `${status.pending.agent}) is pending. ` +
-          (status.releaseBlocked !== null
-            ? `It stays pending: ${status.releaseBlocked}.`
-            : status.isOwner
-              ? `This device must release it: run \`${DREAM_OWNER_COMMAND}\` here, or start a session.`
-              : `It completes when ${owner.device} next looks at the role.`),
+          pendingNextStep(status, owner.device),
       });
     }
     if (status.declaredPrimaryAgent !== null && status.declaredPrimaryAgent !== owner.agent) {

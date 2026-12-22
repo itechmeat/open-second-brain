@@ -36,6 +36,7 @@ import {
   FREEZE_MARKER_SCHEMA_VERSION,
   VaultFrozenError,
   WRITE_LANE,
+  freezeMarkerBrokenLink,
   freezeMarkerExists,
   freezeMarkerUnexamined,
   frozenMarkerPath,
@@ -168,8 +169,9 @@ export function unfreezeVault(vault: string, opts: UnfreezeVaultOptions): Unfree
   try {
     unlinkSync(frozenMarkerPath(vault));
   } catch (err) {
-    // The refusal that names what to make readable, not the bare errno.
-    if (marker !== null && freezeMarkerUnexamined(marker)) {
+    // The refusal that names what to make readable, not the bare errno. A
+    // link has no such refusal: its own way out is this command.
+    if (marker !== null && freezeMarkerUnexamined(marker) && !freezeMarkerBrokenLink(marker)) {
       throw new VaultFrozenError(vaultFrozenNotice(vault, marker), marker, { cause: err });
     }
     throw err;

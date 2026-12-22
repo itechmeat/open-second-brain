@@ -6,6 +6,7 @@
  * cohesion: this is the only part that builds and appends records.
  */
 
+import { withConfigFile } from "../../paths/index.ts";
 import {
   AUTHORITY_FIELD,
   SETTING_ENTRY_KIND,
@@ -83,7 +84,7 @@ export function storeCommit(
   if (typeof ctx.forgetDreamOwnerCheck !== "function") {
     throw new TypeError("storeCommit requires ctx.forgetDreamOwnerCheck from the caller");
   }
-  assertStoreContentWrite(ctx.vault);
+  withConfigFile(ctx.configPath, () => assertStoreContentWrite(ctx.vault));
   const bodies = bodiesOf(ctx, changes);
   // A shared setting is read from `shared` only, so a value that would
   // route the record to `private` is refused rather than written where no

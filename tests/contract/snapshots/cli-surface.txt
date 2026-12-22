@@ -1551,6 +1551,7 @@ state rollback
   summary Restore a migration's manifest-bound files whose digests still match, refusing anything changed since
   flag --from string
   flag --to string
+  flag --config string
   flag --dry-run boolean
   flag --apply boolean
   flag --yes boolean

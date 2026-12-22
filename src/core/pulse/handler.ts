@@ -58,7 +58,10 @@ import { join } from "node:path";
 import { resolveAgentName, readDeviceId } from "../config.ts";
 import { buildRecord, type StoreRecord } from "../store/envelope.ts";
 import { observeClock } from "../store/clock-store.ts";
-import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
+import {
+  assertStoreNativeWrite,
+  assertVaultOfStoreNotStopped,
+} from "../store/content-write-gates.ts";
 import type { DualWriteContext, DualWriteRecord } from "../store/dual-write.ts";
 import { prepareRecords } from "../store/fold.ts";
 import { parseHlc } from "../store-engine/index.ts";
@@ -496,7 +499,10 @@ export function writeBoard(
   if (caller.authority === "agent" && callerGroup === null)
     return refusedWith(refused("no-group", NO_GROUP_MESSAGE));
   if (activeOperationPrivate()) return refusedWith(refused("invalid", PRIVATE_OPERATION_MESSAGE));
-  assertStoreNativeWrite(call.configPath !== undefined ? { configPath: call.configPath } : {});
+  const config = call.configPath !== undefined ? { configPath: call.configPath } : {};
+  assertStoreNativeWrite(config);
+  // The vault the caller serves may be another than the configured one: its stop holds too.
+  if (typeof call.vault === "string") assertStoreNativeWrite({ ...config, vault: call.vault });
   const agent = caller.agent ?? resolveAgentName(call.configPath);
   let done: WriteDone | Refused;
   try {
@@ -1084,11 +1090,17 @@ function renumbersDue(
  * counter rule of a raise, to `store` itself, whatever store the
  * configuration names by then. It appends no other kind. Returns how many it
  * appended: none when nothing is displaced or a shard cannot be read
- * whole (the next check tries again).
+ * whole (the next check tries again). `vault` is the vault that belonged to
+ * `store` when the caller opened it: its freeze or migration refuses also
+ * once the configuration names another store.
  * Throws {@link LockBusyError} when the board lock stays busy past the
  * store lock wait, and what a failed append throws.
  */
-export function pulseRenumberDisplaced(store: StoreHandle, configPath?: string): number {
+export function pulseRenumberDisplaced(
+  store: StoreHandle,
+  configPath?: string,
+  vault: string | null = null,
+): number {
   const agent = resolveAgentName(configPath);
   return withLocalLock(join(store.deviceStateDir, PULSE_STATE_DIR, PULSE_WRITE_LOCK), () => {
     const read = readPulseRecords(store);
@@ -1123,7 +1135,14 @@ export function pulseRenumberDisplaced(store: StoreHandle, configPath?: string):
     };
     const tail = renumbersDue(() => view, "all", apply);
     if (tail.length === 0) return 0;
-    assertStoreNativeWrite(configPath !== undefined ? { configPath } : {});
+    // The configured vault speaks for the configured store alone: once the
+    // configuration names another store, the vault `store` was opened with does.
+    const named = openPulseStore(configPath).store;
+    if (named === null || named.storeId === store.storeId) {
+      assertStoreNativeWrite(configPath !== undefined ? { configPath } : {});
+    } else if (vault !== null) {
+      assertVaultOfStoreNotStopped(store, vault);
+    }
     storeWrite(
       () =>
         tail.map((r) => ({

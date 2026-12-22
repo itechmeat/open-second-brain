@@ -4,7 +4,7 @@
 
 ### Requirement: Planning follows the lifecycle of a signal
 
-Topic planning and its closed questions SHALL read the lifecycle records of a signal with its capture. A signal that was removed, rejected or marked as a tombstone SHALL be no candidate, and no text derived from it SHALL be asked about. A signal that any record of its history makes private SHALL be a private candidate, whichever partition holds its capture.
+Topic planning and its closed questions SHALL read the lifecycle records of a signal with its capture. A signal that was removed, rejected or marked as a tombstone SHALL be no candidate, and neither its text nor a milestone or an open question derived from it SHALL be asked about. The title, description and goal of a topic are the topic's own text and follow the topic, not the signals it was worded from. A signal that any record of its history makes private SHALL be a private candidate, whichever partition holds its capture.
 
 #### Scenario: A rejected signal
 

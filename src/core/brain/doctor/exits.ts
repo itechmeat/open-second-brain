@@ -550,6 +550,14 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "fully embedded index, which is precisely the failed-read-as-healthy the check refuses",
   },
   {
+    code: "vault-freeze-unexamined",
+    reason:
+      "the place of the freeze marker could not be examined, so whether the vault is frozen is " +
+      "unknown. What restores the look depends on why it failed - a permission an operator has to " +
+      "decide to grant, a folder owned by another user, or storage that has started failing - and " +
+      "the finding names the place and the error",
+  },
+  {
     code: "attestation-state-unmeasured",
     reason:
       "the attestation family is there and the read over it was refused - the records would " +

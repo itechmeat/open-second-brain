@@ -61,12 +61,15 @@ of the models:
 
 - While a line that may hold a coverage record cannot be read, the owner's
   device appends no release and the request stays pending. Unlike a held pass
-  lock, this blocks no pass: the gate of the owner's device and the start of a
-  pass both let it through with the request pending, where `gate` would have
-  released and refused. The device is still the owner in every fold, so the
+  lock, this stops no pass at the gate: the gate of the owner's device and the
+  start of a pass both let it through with the request pending, where `gate`
+  would have released and refused. The device is still the owner in every fold, so the
   safety properties of the gate rows are not touched. Quiescence holds under the
-  condition that the coverage can be read, which the next window the device
-  covers restores.
+  condition that the coverage can be read. Where the stream read tolerates the
+  line (a last line held back, a torn or a quarantined one), the pass runs and
+  the next window the device covers restores that condition. Where it does not
+  (a damaged line in the middle, a record whose body has not arrived), the
+  replay runs no window, and only the repair or the sync of the file restores it.
 - While the vault is frozen or a store migration holds the machine, neither the
   gate nor the look appends a release or notes a claim, and a pass is refused.
   This is a look that did not take place.

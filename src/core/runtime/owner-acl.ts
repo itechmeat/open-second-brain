@@ -151,6 +151,7 @@ function restrictPathToOwner(
   const key = `${kind}:${resolve(path).toLowerCase()}`;
   if (!force && restricted.has(key)) return true;
   let detail: string;
+  let outcome = "it keeps its inherited ACL";
   try {
     const identity = currentWindowsIdentity();
     if (identity === null) {
@@ -162,12 +163,16 @@ function restrictPathToOwner(
       // (robocopy /COPYALL, a backup tool) can carry one - an explicit
       // Everyone:R would survive. Only a path that still lists more than the
       // one entry is reset, which replaces every explicit entry with the
-      // inherited ones, and restricted again.
+      // inherited ones, and restricted again. A listing that failed shows
+      // nothing, so it is reported and the path stays as restricted as it is.
       const restrict = ownerOnlyAclArgv(path, identity.sid, kind);
       let proc = icacls(restrict);
       if (succeeded(proc)) {
         const listed = icacls([path]);
-        if (!succeeded(listed) || !listsOneEntry(listed.stdout)) {
+        if (!succeeded(listed)) {
+          proc = listed;
+          outcome = "whether another account may still open it could not be checked";
+        } else if (!listsOneEntry(listed.stdout)) {
           proc = icacls([path, "/reset"]);
           if (succeeded(proc)) proc = icacls(restrict);
         }
@@ -186,7 +191,7 @@ function restrictPathToOwner(
   }
   process.stderr.write(
     `warning: could not restrict secrets ${kind} to the current user, ` +
-      `it keeps its inherited ACL: ${path}: ${detail}\n`,
+      `${outcome}: ${path}: ${detail}\n`,
   );
   return false;
 }

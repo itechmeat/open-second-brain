@@ -614,7 +614,7 @@ function eventsOf(
       // "no such record". Its topic may be gone (an undone create): undoing
       // that undo brings the topic back.
       if (topic === undefined) {
-        throw notFound(read, `no topic record with id ${record}`);
+        throw new TopicActionError(`no topic record with id ${record}`);
       }
       return [event(TOPIC_UNDO_KIND, topic, { record })];
     }
@@ -746,6 +746,9 @@ export function runTopicAction(
       };
     }
   }
+  // The writer refuses every write over a partial read; asked first, so that
+  // a topic, an item or a record the read missed is never said to be absent.
+  if (read.unreadable.length > 0) throw topicsUnreadable(read.unreadable);
   // An assignment of a private record is private too, also to a shared
   // topic: the record's id and its topic never reach `shared`. So is its
   // removal or its move by a split; the writer also keeps private what a

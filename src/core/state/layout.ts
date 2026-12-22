@@ -19,6 +19,7 @@ import { join, resolve } from "node:path";
 
 import { pathIsInsideOn } from "../path-safety.ts";
 import { noVaultRoot, processDirsEnv } from "../runtime/platform-dirs.ts";
+import { StoreFormatError } from "../store-engine/index.ts";
 import { STORE_IDENTITY_FILE, STORE_PARTITIONS } from "../store/constants.ts";
 import { withoutSeenRecording } from "../store/seen-shards.ts";
 import { storeOnlyMode, type StoreOnlyMode, type StoreOnlyOptions } from "../store/store-only.ts";
@@ -131,7 +132,14 @@ function storeAt(root: string): StoreIdentity | null {
     const read: StoreIdentity = { id: storeId, file: from.file, stamp: from.stamp };
     STORES.set(root, read);
     return read;
-  } catch {
+  } catch (err) {
+    // A store of a newer format is not opened, but it names where this machine's state lies.
+    if (err instanceof StoreFormatError && err.storeId !== null) {
+      const stamp = files.find(({ file }) => file === err.path)?.stamp ?? null;
+      const read: StoreIdentity = { id: err.storeId, file: err.path, stamp };
+      STORES.set(root, read);
+      return read;
+    }
     return known;
   }
 }

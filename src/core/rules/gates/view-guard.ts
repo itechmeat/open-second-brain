@@ -4,10 +4,10 @@
  * view module re-exports the public names and keeps the host wrappers.
  */
 
-import { existsSync, realpathSync, statSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { existsSync, statSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 
-import { toPosix } from "../../path-safety.ts";
+import { landingPath, toPosix } from "../../path-safety.ts";
 import { configuredViewTargetDirWith, type PlatformDirsEnv } from "../../paths/index.ts";
 import { syncConflictOriginalName } from "../../brain/ledger-shards.ts";
 import { isBoardFamilyPath, openedSpellings } from "./view-board.ts";
@@ -29,27 +29,6 @@ import {
   VIEW_ABOUT_ME_PAGE,
 } from "./view-names.ts";
 
-/**
- * The real path of `path`, or of its deepest existing ancestor with the
- * missing tail appended: a view folder that does not exist yet must be
- * spelled the way its vault is (a link on the way, `/var` that is really
- * `/private/var`), or the containment test would miss it.
- */
-function realOrResolved(path: string): string {
-  let head = resolve(path);
-  const tail: string[] = [];
-  for (;;) {
-    try {
-      return join(realpathSync(head), ...tail.toReversed());
-    } catch {
-      const parent = dirname(head);
-      if (parent === head) return resolve(path);
-      tail.push(basename(head));
-      head = parent;
-    }
-  }
-}
-
 /** Whether `a` and `b` are one directory of the file system, however each is spelled. */
 function sameDirectory(a: string, b: string): boolean {
   try {
@@ -63,14 +42,17 @@ function sameDirectory(a: string, b: string): boolean {
 
 /**
  * The configured view folder relative to `vault`, as {@link viewFolderInVault} finds it.
+ * Neither folder has to exist: a view folder that is not there yet is
+ * spelled the way its vault is (a link on the way, `/var` that is really
+ * `/private/var`), or the containment test would miss it.
  * A folder whose path does not start with the vault's text is looked up by
  * the identity of the folders above it: a file system that ignores case or
  * composition opens the vault under another spelling too.
  */
 export function inVault(vault: string, dir: string | null): string | null {
   if (dir === null) return null;
-  const root = realOrResolved(vault);
-  const real = realOrResolved(dir);
+  const root = landingPath(vault);
+  const real = landingPath(dir);
   const rel = relative(root, real);
   if (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)) return toPosix(rel);
   for (let at = real; dirname(at) !== at; at = dirname(at)) {
@@ -163,6 +145,25 @@ function isViewName(name: string): boolean {
   );
 }
 
+/** A week page of the history folder, in one case: the year, then the week. */
+const HISTORY_PAGE_RE = new RegExp(`^${VIEW_HISTORY_DIR}/\\d{4}-w\\d{2}\\${VIEW_PAGE_EXT}$`, "u");
+
+/**
+ * Whether `inside`, a comparable path below the view folder, names a page
+ * whose edits the view reads, a sync tool's conflict copy of one or a
+ * writer temp file. A user's own `history/plan.md` or `rules (chess).md`
+ * is none: the view never reads it.
+ */
+function isEditablePage(inside: string): boolean {
+  if (basename(inside).startsWith(VIEW_TEMP_PREFIX)) return true;
+  const page = withoutCopyMarker(inside);
+  return (
+    PAGE_STEMS.some((stem) => page === `${stem}${VIEW_PAGE_EXT}`) ||
+    HISTORY_PAGE_RE.test(page) ||
+    isRetiringPageShape(page)
+  );
+}
+
 /**
  * Whether the vault-relative `relPath` is in the view folder `viewRel`
  * (from {@link viewFolderInVault}). With `container`, a folder that holds
@@ -221,19 +222,26 @@ function pathInView(
   opts: ViewFolderQuery,
 ): string | null {
   if (dir === null) return null;
-  const viewRel = inVault(vault, dir);
-  if (viewRel === null) {
-    const above = inVault(dir, vault);
-    const path = above === null ? null : `${above}/${relPath}`;
-    return path !== null && isInViewFolder("", path, opts) ? spelledInside("", path) : null;
-  }
-  if (isInViewFolder(viewRel, relPath, opts)) return spelledInside(viewRel, relPath);
-  if (basename(dir) !== VIEW_DEFAULT_DIR || existsSync(dir)) return null;
+  const inside = pathInFolder(vault, relPath, dir, opts);
+  if (inside !== null || basename(dir) !== VIEW_DEFAULT_DIR || existsSync(dir)) return inside;
   const earlier = join(dirname(dir), LEGACY_VIEW_DEFAULT_DIR);
-  const earlierRel = existsSync(earlier) ? inVault(vault, earlier) : null;
-  return earlierRel !== null && isInViewFolder(earlierRel, relPath, opts)
-    ? spelledInside(earlierRel, relPath)
-    : null;
+  return existsSync(earlier) ? pathInFolder(vault, relPath, earlier, opts) : null;
+}
+
+/** {@link pathInView} for the one view folder `dir`, inside the vault or around it. */
+function pathInFolder(
+  vault: string,
+  relPath: string,
+  dir: string,
+  opts: ViewFolderQuery,
+): string | null {
+  const viewRel = inVault(vault, dir);
+  if (viewRel !== null) {
+    return isInViewFolder(viewRel, relPath, opts) ? spelledInside(viewRel, relPath) : null;
+  }
+  const above = inVault(dir, vault);
+  const path = above === null ? null : `${above}/${relPath}`;
+  return path !== null && isInViewFolder("", path, opts) ? spelledInside("", path) : null;
 }
 
 /** {@link pathInView} of the place `relPath` reaches through the links on its way, itself included. */
@@ -244,8 +252,8 @@ function landingInView(
   opts: ViewFolderQuery,
 ): string | null {
   if (dir === null || relPath === "") return null;
-  const landing = realOrResolved(join(vault, relPath));
-  if (landing === join(realOrResolved(vault), relPath)) return null;
+  const landing = landingPath(join(vault, relPath));
+  if (landing === join(landingPath(vault), relPath)) return null;
   return pathInView(dirname(landing), basename(landing), dir, opts);
 }
 
@@ -270,9 +278,7 @@ export function viewFolderRefusalFor(
 ): string | null {
   const inside = pathInView(vault, relPath, dir, opts) ?? landingInView(vault, relPath, dir, opts);
   if (inside === null) return null;
-  if (opts.editable === true && (isBoardFamilyPath("", inside) || !isInViewFolder("", inside))) {
-    return null;
-  }
+  if (opts.editable === true && !isEditablePage(inside)) return null;
   const refusal = `the human view folder is written by the view writer only, not via ${surface}: ${relPath}`;
   const top = inside.split("/")[0] ?? "";
   const instead = inside.includes("/") && VIEW_DIRS.has(top) ? INSTEAD[top] : undefined;

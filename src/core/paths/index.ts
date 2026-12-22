@@ -175,6 +175,7 @@ export {
   configuredViewTarget,
   configuredViewTargetDirWith,
   resolveViewTargetFrom,
+  LEGACY_VIEW_DEFAULT_DIR,
   VIEW_DEFAULT_DIR,
   VIEW_TARGET_CONFIG_KEY,
   VIEW_TARGET_OFF_VALUES,

@@ -3,8 +3,10 @@
  * file, delete an edit made while they ran, act through a linked folder,
  * or bind a file the rollback would not put back.
  */
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -13,10 +15,11 @@ import {
   renameSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 
 import { sealWithDigest, sha256Hex } from "../../../src/core/integrity/index.ts";
 import type { OwnerCopies } from "../../../src/core/store-migration/destinations.ts";
@@ -29,10 +32,13 @@ import {
   planStateMigration,
   planStateRollback,
   ROLLBACK_REFUSAL,
+  stateRollbackCommand,
+  StateMigrationError,
   type MigrationPlan,
 } from "../../../src/core/store-migration/state-migrate.ts";
-import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { OWNER_COPIES } from "../../helpers/store-migration-operations.ts";
+import { STATE_SURFACES } from "../../../src/core/state/surfaces.ts";
+import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 
 const INDEX = ".open-second-brain/brain.sqlite";
 const KEYFILE = ".open-second-brain/secrets/keyfile";
@@ -66,6 +72,12 @@ function moved(): { vault: string; dest: string } {
 
 const read = (path: string): string => readFileSync(path, "utf8");
 
+/** The files below `dir`, relative to it with `/` between the parts. */
+const tree = (dir: string): string[] =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/"));
+
 /** The owner protection, with `during` run the first time it is asked: in the middle of the copies. */
 function whileCopying(during: () => void): OwnerCopies {
   let done = false;
@@ -75,6 +87,45 @@ function whileCopying(during: () => void): OwnerCopies {
     return restrictToOwner(...args);
   }, restrictToOwner);
   return { ...OWNER_COPIES, protectToOwner };
+}
+
+/** Run `act`, which must end in a {@link StateMigrationError}; its message. */
+function refusalOf(act: () => unknown): string {
+  try {
+    act();
+  } catch (error) {
+    expect(error).toBeInstanceOf(StateMigrationError);
+    return (error as Error).message;
+  }
+  throw new Error("nothing was refused");
+}
+
+/** Run `act` with every deletion of `path` refused by the filesystem. */
+function undeletable<T>(path: string, act: () => T): T {
+  const real = fs.rmSync;
+  const spy = spyOn(fs, "rmSync").mockImplementation((target, options) => {
+    if (String(target) === path) throw new Error("EACCES: permission denied");
+    real(target, options);
+  });
+  try {
+    return act();
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+/** Run `act` with `before` called each time `path` is opened. */
+function onOpen<T>(path: string, before: () => void, act: () => T): T {
+  const real = fs.openSync;
+  const spy = spyOn(fs, "openSync").mockImplementation((target, flags, mode) => {
+    if (String(target) === path) before();
+    return real(target, flags, mode);
+  });
+  try {
+    return act();
+  } finally {
+    spy.mockRestore();
+  }
 }
 
 describe("a rollback into the folder it reads", () => {
@@ -125,6 +176,46 @@ describe("an edit made while files move", () => {
     expect(result.kept.map((k) => k.relative_path)).toEqual([INDEX]);
     expect(result.moved).not.toContain(INDEX);
     expect(result.moved).toContain(KEYFILE);
+    // The bytes of the two files that moved, not of the one that stayed.
+    expect(result.bytes).toBe("key".length + "{}\n".length);
+  });
+
+  test("a vault file touched while it is checked stays, and the reason claims no other bytes", () => {
+    const { vault, dest } = seed();
+    const index = join(vault, INDEX);
+    const ready = plan(vault, dest);
+    const result = onOpen(
+      index,
+      () => {
+        if (existsSync(join(dest, MIGRATION_MANIFEST_FILE))) utimesSync(index, 1, 1);
+      },
+      () => applyStateMigration(ready, OWNER_COPIES),
+    );
+    expect(result.kept.map((k) => [k.relative_path, k.reason])).toEqual([
+      [INDEX, "was written while it was being checked"],
+    ]);
+  });
+
+  test("a vault file that cannot be examined stays and is not named as safe to remove", () => {
+    const { vault, dest } = seed();
+    const index = join(vault, INDEX);
+    const ready = plan(vault, dest);
+    const real = fs.lstatSync;
+    const spy = spyOn(fs, "lstatSync").mockImplementation(((
+      path: fs.PathLike,
+      options?: { bigint?: boolean },
+    ) => {
+      if (String(path) === index && options?.bigint === true) throw new Error("EIO: i/o error");
+      return real(path, options as never);
+    }) as never);
+    try {
+      const result = applyStateMigration(ready, OWNER_COPIES);
+      expect(result.kept.map((k) => k.relative_path)).toEqual([INDEX]);
+      expect(result.kept[0]?.reason).toContain("EIO");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(read(index)).toBe("index");
   });
 
   test("a vault file whose copy is gone or changed is not deleted", () => {
@@ -161,6 +252,158 @@ describe("an edit made while files move", () => {
     expect(result.restored).toEqual([METRICS]);
     expect(result.manifest_removed).toBe(false);
   });
+});
+
+describe("a move the filesystem stops", () => {
+  test("names the edited copy it did not take back", () => {
+    const { vault, dest } = seed();
+    const ready = plan(vault, dest);
+    const message = refusalOf(() =>
+      applyStateMigration(
+        ready,
+        whileCopying(() => {
+          writeFileSync(join(dest, INDEX), "edited copy");
+          writeFileSync(join(vault, METRICS), "changed since the plan");
+        }),
+      ),
+    );
+    expect(message).toContain(join(dest, INDEX));
+    expect(message).not.toContain("was unwound");
+    expect(tree(dest)).toEqual([INDEX]);
+  });
+
+  test("takes back a copy it could not read", () => {
+    const { vault, dest } = seed();
+    const ready = plan(vault, dest);
+    let failed = false;
+    const message = refusalOf(() =>
+      onOpen(
+        join(dest, INDEX),
+        () => {
+          if (failed) return;
+          failed = true;
+          throw new Error("EIO: i/o error");
+        },
+        () => applyStateMigration(ready, OWNER_COPIES),
+      ),
+    );
+    expect(message).toContain("EIO");
+    expect(message).toContain("was unwound");
+    expect(existsSync(dest)).toBe(false);
+  });
+
+  test("takes every copy back when its manifest cannot be written, so it can run again", () => {
+    const { vault, dest } = seed();
+    const ready = plan(vault, dest);
+    const real = fs.renameSync;
+    const spy = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      if (String(to) === join(dest, MIGRATION_MANIFEST_FILE)) throw new Error("ENOSPC: disk full");
+      real(from, to);
+    });
+    let message: string;
+    try {
+      message = refusalOf(() => applyStateMigration(ready, OWNER_COPIES));
+    } finally {
+      spy.mockRestore();
+    }
+    expect(message).toContain("ENOSPC");
+    expect(existsSync(dest)).toBe(false);
+    expect(read(join(vault, KEYFILE))).toBe("key");
+    applyStateMigration(plan(vault, dest), OWNER_COPIES);
+    expect(read(join(dest, KEYFILE))).toBe("key");
+  });
+
+  test("goes on past a file it cannot delete, and names apart the ones not to delete", () => {
+    const { vault, dest } = seed();
+    const ready = plan(vault, dest);
+    const message = refusalOf(() =>
+      undeletable(join(vault, KEYFILE), () =>
+        applyStateMigration(
+          ready,
+          whileCopying(() => writeFileSync(join(vault, INDEX), "edited meanwhile")),
+          join(parent, "other.yaml"),
+        ),
+      ),
+    );
+    expect(message).toContain(`\`${stateRollbackCommand(dest, join(parent, "other.yaml"))}\``);
+    const [undeleted, only] = message.split("Do NOT remove");
+    expect(undeleted).toContain(join(vault, KEYFILE));
+    expect(undeleted).not.toContain(join(vault, INDEX));
+    expect(only).toContain(join(vault, INDEX));
+    expect(existsSync(join(vault, METRICS))).toBe(false);
+  });
+
+  test("a rollback names the copy it cannot delete and keeps the manifest", () => {
+    const { vault, dest } = moved();
+    const ready = planStateRollback({ destination: dest });
+    const result = undeletable(join(dest, INDEX), () => applyStateRollback(ready, OWNER_COPIES));
+    expect(result.refused.map((r) => [r.relative_path, r.code])).toEqual([
+      [INDEX, ROLLBACK_REFUSAL.copyNotRemoved],
+    ]);
+    expect(result.restored).toContain(INDEX);
+    expect(read(join(vault, INDEX))).toBe("index");
+    expect(read(join(vault, KEYFILE))).toBe("key");
+    expect(result.manifest_removed).toBe(false);
+  });
+
+  test("a rollback that cannot write a file says so, and is finished by the next one", () => {
+    const { vault, dest } = moved();
+    const refuse = Object.assign(() => false, restrictToOwner) as unknown as typeof restrictToOwner;
+    const message = refusalOf(() =>
+      applyStateRollback(planStateRollback({ destination: dest }), {
+        ...OWNER_COPIES,
+        protectToOwner: refuse,
+      }),
+    );
+    expect(message).toContain(KEYFILE);
+    expect(message).toContain("could not be restricted");
+    expect(read(join(dest, KEYFILE))).toBe("key");
+    const again = applyStateRollback(planStateRollback({ destination: dest }), OWNER_COPIES);
+    expect(again.manifest_removed).toBe(true);
+    expect(read(join(vault, KEYFILE))).toBe("key");
+  });
+});
+
+// chmod cannot deny access on Windows or as root (tests/helpers/platform.ts).
+test.skipIf(CHMOD_CANNOT_DENY)("a ledger folder that cannot be listed is one refusal", () => {
+  const { vault, dest } = seed();
+  const folder = join(vault, ".open-second-brain");
+  write(join(folder, "maintenance-runs.jsonl"), "{}\n");
+  // Several ledgers share this one, which is a state surface itself.
+  const log = join(vault, "Brain", "log");
+  const ledgers = STATE_SURFACES.filter((surface) => surface.sharded_ledger === true)
+    .map((surface) => surface.derive(vault, null))
+    .filter((path) => dirname(path) === log);
+  expect(ledgers.length).toBeGreaterThan(1);
+  for (const ledger of ledgers) write(ledger, "{}\n");
+  // Files in it can be opened by name, but not listed.
+  for (const dir of [folder, log]) chmodSync(dir, 0o300);
+  try {
+    const refusals = plan(vault, dest).refusals.filter(
+      (r) => r.code === MIGRATION_REFUSAL.unreadableSurface,
+    );
+    for (const dir of [folder, log]) {
+      expect(refusals.filter((r) => r.path === dir)).toHaveLength(1);
+    }
+  } finally {
+    for (const dir of [folder, log]) chmodSync(dir, 0o755);
+  }
+});
+
+test("the rollback command quotes its paths for the shell that reads it", () => {
+  expect(stateRollbackCommand("/a b/moved", "/c d/config.yaml", " --apply", "linux")).toBe(
+    "o2b state rollback --from '/a b/moved' --config '/c d/config.yaml' --apply",
+  );
+  expect(stateRollbackCommand("C:\\a b", null, "", "win32")).toBe(
+    'o2b state rollback --from "C:\\a b"',
+  );
+  expect(stateRollbackCommand("C:\\$a", null, "", "win32")).toBe(
+    'o2b state rollback --from "C:\\$a" (in cmd.exe; in PowerShell: ' +
+      "o2b state rollback --from 'C:\\$a')",
+  );
+  expect(stateRollbackCommand("C:\\%a%", null, "", "win32")).toBe(
+    "o2b state rollback --from 'C:\\%a%' (in PowerShell; cmd.exe cannot take this path literally)",
+  );
 });
 
 describe("a secret made in the vault while a rollback copies the same one", () => {
@@ -205,6 +448,18 @@ describe("a rollback run again", () => {
     expect(refusal?.found).toContain(join(vault, INDEX));
     expect(refusal?.remedy).toContain(MIGRATION_MANIFEST_FILE);
     applyStateRollback(planStateRollback({ destination: dest }), OWNER_COPIES);
+    expect(read(join(vault, INDEX))).toBe("edited since");
+  });
+
+  test("a file edited after the plan whose copy is gone is not said to have one", () => {
+    const { vault, dest } = moved();
+    write(join(vault, INDEX), "index");
+    rmSync(join(dest, INDEX));
+    const again = planStateRollback({ destination: dest });
+    write(join(vault, INDEX), "edited since");
+    const [refusal] = applyStateRollback(again, OWNER_COPIES).refused;
+    expect(refusal?.code).toBe(ROLLBACK_REFUSAL.missingAtDestination);
+    expect(refusal?.found).toContain(join(vault, INDEX));
     expect(read(join(vault, INDEX))).toBe("edited since");
   });
 

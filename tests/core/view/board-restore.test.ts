@@ -15,6 +15,8 @@ import { join } from "node:path";
 import { BOARD_RECORD_KINDS } from "../../../src/core/board/constants.ts";
 import { allRecords, catchUp } from "../../../src/core/view/catch-up.ts";
 import { listReplacedVersions } from "../../../src/core/view/recover.ts";
+import { bytesSum } from "../../../src/core/view/view-records.ts";
+import { blobPath, partitionDir } from "../../../src/core/store/store-paths.ts";
 import { DAY_MS, isFamilyFile, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
 
 let bed: BoardBed | undefined;
@@ -143,6 +145,29 @@ describe("15.5a plain edits and conflict copies", () => {
     typeInto(edited);
     expect(listed(edited)).toBe(2);
     expect(listReplacedVersions(b.a, "board.md", b.now)[0]!.text).toBe(edited);
+  });
+
+  test("an old copy of an edit already kept is no new edit", () => {
+    const b = rendered("o2b-board-restore-old-copy-");
+    const old = `${b.read("board.md")}\n- [ ] typed\n`;
+    for (const text of [old, "another text\n"]) {
+      writeFileSync(pageOf(b), text);
+      b.pass();
+    }
+    const copy = join(b.view(), "board.sync-conflict-20260619-120000-ABCDEFG.md");
+    writeFileSync(copy, old);
+    b.pass();
+    expect(existsSync(copy)).toBe(false);
+    const texts = listReplacedVersions(b.a, "board.md", b.now).map((v) => v.text);
+    expect(texts).toEqual(["another text\n", old]);
+
+    // The version came from another machine and its text has not arrived: the copy brings it.
+    const kept = allRecords(catchUp(b.a, b.now)).find((r) => r.body["sum"] === bytesSum(old))!;
+    unlinkSync(blobPath(partitionDir(b.a.root, "shared"), kept.body["blob"] as string));
+    writeFileSync(copy, old);
+    b.pass();
+    expect(existsSync(copy)).toBe(false);
+    expect(listReplacedVersions(b.a, "board.md", b.now).map((v) => v.text)).toEqual(texts);
   });
 
   test("an edited project page is written again, nothing derived from it", () => {

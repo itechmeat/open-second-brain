@@ -16,6 +16,7 @@ import {
   type AutoTransitionTrigger,
 } from "../../../src/core/store-migration/auto-transition.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
+import { vaultFile } from "../../../src/core/store-migration/transition-watermark.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import {
@@ -90,10 +91,9 @@ test("an unchanged tree stays idle after the other vault's import", () => {
 test("the files of an earlier release are honoured", () => {
   const dir = migrationDir(a.store());
   // What an earlier release left: one watermark and one stamp, unnamed.
-  const [own] = files("transition-watermark");
-  if (own !== "transition-watermark.json") {
-    renameSync(join(dir, own!), join(dir, "transition-watermark.json"));
-  }
+  const own = vaultFile("transition-watermark", a.vault);
+  expect(files("transition-watermark")).toEqual([own]);
+  renameSync(join(dir, own), join(dir, "transition-watermark.json"));
   writeFileSync(join(dir, "transition-auto.json"), JSON.stringify({ at: now }));
   expect(run(a.vault, "worker")).toBe("idle");
   expect(run(a.vault, "session-start")).toBe("throttled");

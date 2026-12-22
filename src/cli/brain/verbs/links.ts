@@ -101,15 +101,19 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
     const knownIndex = buildWikilinkIndex(knownPaths);
 
     const changes: FileChange[] = [];
+    const viewPages: string[] = [];
     let totalChanged = 0;
     for (const file of files) {
       if (!file.relPath.startsWith(pathPrefix)) continue;
       const before = readFileSync(file.absPath, "utf8");
-      // The human view renders its own pages: a link rewritten there would
-      // be read back as the owner's edit.
-      if (isViewPageText(before)) continue;
       const result = normalizeWikilinks(before, mode, knownIndex);
       if (result.changed === 0 && result.ambiguous.length === 0) continue;
+      // The human view renders its own pages: a link rewritten there would
+      // be read back as the owner's edit.
+      if (isViewPageText(before)) {
+        if (result.changed > 0) viewPages.push(file.relPath);
+        continue;
+      }
       changes.push({
         path: file.relPath,
         changed: result.changed,
@@ -139,10 +143,14 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
           changed: c.changed,
           ambiguous: c.ambiguous,
         })),
+        view_pages: viewPages,
       });
       return 0;
     }
     ok(`mode: ${mode} (${write ? "applied" : "dry-run"})`);
+    for (const page of viewPages) {
+      ok(`${page}: left as it is, a page of the human view is written by the view writer only`);
+    }
     if (changes.length === 0) {
       ok("no links to rewrite");
       return 0;

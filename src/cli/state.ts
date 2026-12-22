@@ -16,6 +16,8 @@
  * follows it.
  */
 
+import { resolve } from "node:path";
+
 import { defaultConfigPath, discoverConfig } from "../core/config.ts";
 import {
   applyStateMigration,
@@ -23,7 +25,9 @@ import {
   planStateMigration,
   planStateRollback,
   renderMigrationPlan,
+  renderRefusals,
   renderRollbackPlan,
+  stateRollbackCommand,
   StateMigrationError,
   type MigrationPlan,
   type RollbackPlan,
@@ -37,7 +41,8 @@ const USAGE = [
   "usage: o2b state status [--vault <dir>] [--config <file>] [--json]",
   "       o2b state migrate --to <dir> [--vault <dir>] [--config <file>]",
   "                         [--dry-run | --apply [--yes]] [--json]",
-  "       o2b state rollback --from <dir> [--to <vault>] [--apply [--yes]] [--json]",
+  "       o2b state rollback --from <dir> [--to <vault>] [--config <file>]",
+  "                          [--dry-run | --apply [--yes]] [--json]",
 ].join("\n");
 
 /**
@@ -135,6 +140,7 @@ async function cmdStateMigrate(argv: ReadonlyArray<string>): Promise<number> {
 
   const configPath = (flags["config"] as string | undefined) ?? defaultConfigPath();
   const vault = requireVault(flags["vault"] as string | undefined, configPath);
+  const namedConfig = flags["config"] === undefined ? null : resolve(configPath);
 
   let plan: MigrationPlan;
   try {
@@ -173,8 +179,8 @@ async function cmdStateMigrate(argv: ReadonlyArray<string>): Promise<number> {
     process.stderr.write(
       `${renderMigrationPlan(plan)}About to MOVE ${plan.manifest.entries.length} file(s) ` +
         `(${plan.manifest.total_bytes} bytes) out of ${plan.source}.\n` +
-        `A manifest is written to ${plan.destination} so \`o2b state rollback --from ` +
-        `${plan.destination}\` can put them back.\nProceed? [y/N] `,
+        `A manifest is written to ${plan.destination} so ` +
+        `\`${stateRollbackCommand(plan.destination, namedConfig)}\` can put them back.\nProceed? [y/N] `,
     );
     const answer = (await readSingleLine()).toLowerCase();
     if (answer !== "y" && answer !== "yes") {
@@ -185,19 +191,19 @@ async function cmdStateMigrate(argv: ReadonlyArray<string>): Promise<number> {
 
   try {
     const { ownerCopies } = await import("./owner-copies.ts");
-    const result = applyStateMigration(plan, await ownerCopies());
+    const result = applyStateMigration(plan, await ownerCopies(), namedConfig);
     if (asJson) {
       process.stdout.write(`${JSON.stringify({ plan, result }, sortedReplacer, 2)}\n`);
     } else {
       process.stdout.write(
         `state migrate: moved ${result.moved.length} file(s), ${result.bytes} byte(s).\n` +
           `manifest: ${result.manifest_path}\n` +
-          `roll back with: o2b state rollback --from ${plan.destination} --apply --yes\n`,
+          `roll back with: ${stateRollbackCommand(plan.destination, namedConfig, " --apply --yes")}\n`,
       );
       if (result.kept.length > 0) {
         process.stdout.write(
-          `${result.kept.length} file(s) changed while the move ran and were NOT deleted from ` +
-            `${plan.source}; compare each with its copy and keep the one you want:\n` +
+          `${result.kept.length} file(s) could not be confirmed as moved and were NOT deleted ` +
+            `from ${plan.source}; read the reason of each before you remove either copy:\n` +
             result.kept.map((file) => `  - ${file.relative_path}: ${file.reason}\n`).join(""),
         );
       }
@@ -224,6 +230,7 @@ async function cmdStateRollback(argv: ReadonlyArray<string>): Promise<number> {
   const { flags } = parseFlags([...argv], {
     from: { type: "string" },
     to: { type: "string" },
+    config: { type: "string" },
     "dry-run": { type: "boolean" },
     apply: { type: "boolean" },
     yes: { type: "boolean" },
@@ -253,7 +260,7 @@ async function cmdStateRollback(argv: ReadonlyArray<string>): Promise<number> {
     plan = planStateRollback({
       destination: from,
       env: process.env,
-      config: discoverConfig(defaultConfigPath()).data,
+      config: discoverConfig((flags["config"] as string | undefined) ?? defaultConfigPath()).data,
       ...(to === undefined || to.trim() === "" ? {} : { vault: to }),
     });
   } catch (exc) {
@@ -297,11 +304,8 @@ async function cmdStateRollback(argv: ReadonlyArray<string>): Promise<number> {
       );
       if (result.refused.length > 0) {
         process.stdout.write(
-          `${result.refused.length} file(s) were left at ${plan.destination}; the manifest is ` +
-            "kept so they stay traceable:\n" +
-            result.refused
-              .map((refusal) => `  - ${refusal.relative_path} (${refusal.code})\n`)
-              .join(""),
+          `${result.refused.length} file(s) were not fully rolled back; the manifest at ` +
+            `${plan.manifest_path} is kept so they stay traceable:\n${renderRefusals(result.refused)}`,
         );
       }
     }

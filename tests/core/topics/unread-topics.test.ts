@@ -6,9 +6,6 @@
  * milestone do the same.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { completeItem } from "../../../src/core/board/route-completion.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { runTopicAction, type TopicActionInput } from "../../../src/core/topics/actions.ts";
@@ -30,13 +27,6 @@ afterEach(() => f.cleanup());
 const SHARD = "shared/topics/dev-a/";
 const absent = newUlid(Date.UTC(2026, 10, 1));
 
-/** Puts a line that is no record at the head of the topics shard. */
-function damage(): void {
-  const dir = join(f.m.root("dev-a"), "shared", "topics", "dev-a");
-  const shard = join(dir, readdirSync(dir)[0]!);
-  writeFileSync(shard, `{broken\n${readFileSync(shard, "utf8")}`);
-}
-
 const act = (input: TopicActionInput) => runTopicAction(input, { configPath: f.configPath });
 const show = (topic: string) =>
   runTopicShowWithPage({ action: "show", topic }, { configPath: f.configPath });
@@ -57,7 +47,7 @@ test("control: a whole read says nothing of it, and an unknown id is absent", ()
 });
 
 describe("a topics shard read only in part", () => {
-  beforeEach(damage);
+  beforeEach(() => void f.damageTopics());
 
   test("the list and the show carry what was read and say that it is not all", () => {
     for (const answer of [act({ action: "list" }), show(known)]) {
@@ -82,6 +72,16 @@ describe("a topics shard read only in part", () => {
       () => show(absent),
       () => act({ action: "rename", topic: absent, title: "New" }),
       () => act({ action: "undo", record: absent }),
+      // The topic was read; the item or the merge named may be in the unread shard.
+      () =>
+        act({
+          action: "record",
+          topic: known,
+          kind: "milestone-done",
+          fields: { milestone: "m1", evidence: "it is done" },
+        }),
+      () => act({ action: "record", topic: known, kind: "milestone", owner: absent }),
+      () => act({ action: "split", topic: known, into: known, items: ["m1"] }),
     ]) {
       const err = thrown(run);
       expect(err).toBeInstanceOf(TopicWriteError);
@@ -101,9 +101,10 @@ describe("a topics shard read only in part", () => {
 
 test("a milestone that may be in the unread shard is refused as such", () => {
   const item = f.seedItem(known, TOPIC_MILESTONE_KIND, { text: "Ship it" });
-  damage();
+  f.damageTopics();
   const complete = (id: string) =>
     completeItem(f.vault, `milestone:${known}/${id}`, { actor: "human", store: f.a });
   expect(complete("other")).toMatchObject({ refused: "store-incomplete" });
-  void item;
+  // One that was read is refused too: its privacy cannot be judged.
+  expect(complete(item)).toMatchObject({ refused: "store-incomplete" });
 });

@@ -184,6 +184,7 @@ import {
 import {
   WIKILINK_RETARGET_POLICY_MEMBERS,
   retargetWikilinks,
+  VIEW_PAGE_LINKS_KEPT,
   type WikilinkRetarget,
 } from "./wikilink-retarget.ts";
 import { minimalSpellingFor } from "./minimal-spelling.ts";
@@ -305,7 +306,8 @@ export interface NoteReferenceReport {
   readonly filesRewritten: number;
   /**
    * Files whose spellings this call meant to rewrite and could not, with
-   * the filesystem's reason. Non-empty means the operation is
+   * the filesystem's reason, and pages of the human view, which only the
+   * view writer changes. Non-empty means the operation is
    * HALF-APPLIED: the note is at its new path and these files still name
    * the old one. See {@link noteLifecycle} for why that is reported
    * rather than rolled back.
@@ -960,16 +962,21 @@ export async function noteLifecycle(
   // names every file the apply will write, and `--expect` counts the
   // same set. A delete has no destination and so no repairs; the union
   // below is its plain probe then.
-  const repairMatched =
+  const repairProbe =
     repairs.length > 0
       ? retargetWikilinks(
           vault,
           input.configPath,
           repairs.map((r) => ({ from: r.from })),
           { policy: input.policy, root: VAULT_ROOT_REL, viewPage, apply: false },
-        ).matched
-      : [];
-  const matched = [...new Set([...probe.matched, ...repairMatched])].toSorted();
+        )
+      : null;
+  // A page of the human view keeps its links, and is named all the same:
+  // it holds a reference, and an apply reports it as not rewritten.
+  const viewPages = [...new Set([...probe.viewPages, ...(repairProbe?.viewPages ?? [])])];
+  const matched = [
+    ...new Set([...probe.matched, ...(repairProbe?.matched ?? []), ...viewPages]),
+  ].toSorted();
   // A delete drops its own file, so a reference living inside it strands
   // nothing and is not counted. A relocation REWRITES its own file when
   // the note names its own old path, so that file is one of the writes
@@ -1137,6 +1144,9 @@ export async function noteLifecycle(
     const failureByPath = new Map<string, string>();
     for (const failure of [...(repairPass?.failed ?? []), ...mainPass.failed]) {
       if (!failureByPath.has(failure.path)) failureByPath.set(failure.path, failure.reason);
+    }
+    for (const page of [...(repairPass?.viewPages ?? []), ...mainPass.viewPages]) {
+      failureByPath.set(page, VIEW_PAGE_LINKS_KEPT);
     }
     rewriteFailures = [...failureByPath]
       .filter(([rel]) => reported(rel))

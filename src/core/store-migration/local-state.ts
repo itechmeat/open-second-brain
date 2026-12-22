@@ -12,7 +12,7 @@
  * through the removal step (task 2.5) and is archived then, never deleted.
  */
 
-import { lstatSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
 import { requireOwnerCopies, type OwnerCopies } from "./destinations.ts";
@@ -36,6 +36,15 @@ function filesBelow(path: string): string[] {
   return readdirSync(path)
     .toSorted()
     .flatMap((name) => filesBelow(join(path, name)));
+}
+
+/** The hash of the file at `path`, or null when it is gone or cannot be read. */
+function hashNow(path: string): string | null {
+  try {
+    return sha256HexOfFile(path);
+  } catch {
+    return null;
+  }
 }
 
 /** A copy that did not verify. */
@@ -168,12 +177,17 @@ export function placeVaultFiles(
           );
         }
         // Whole or not at all: a cut copy would be kept as the user's own.
-        atomicCopyFileSync(file, target, {
+        const written = atomicCopyFileSync(file, target, {
           mode: lstatSync(file).mode & 0o777,
           exactMode: true,
           expectBefore: null,
         });
-        if (sha256HexOfFile(target) !== sha256HexOfFile(file)) {
+        const stale = hashNow(file) !== written;
+        const whole = hashNow(target) === written;
+        if (stale || !whole) {
+          // The page changed or went away under the copy: left there, the next
+          // run would keep it as the user's own. An edit of the copy stays.
+          if (stale && whole) rmSync(target, { force: true });
           throw new LocalStateMoveError(`the vault copy of ${rel} does not match it`);
         }
         placed.push(rel);

@@ -262,7 +262,7 @@ function ownerUnderConfig({ flags, positional }: ParsedArgs): number {
   } else {
     process.stdout.write(`${takeMessage(result, store.device, agent)}\n`);
   }
-  if (result.status === "forced" && result.warning !== null) {
+  if (result.status !== "already-owner" && result.warning !== null) {
     process.stderr.write(`warning: ${result.warning}\n`);
   }
   return DREAM_EXIT.ok;
@@ -289,7 +289,11 @@ function takeMessage(result: DreamOwnerTakeResult, device: string, agent: string
     case "agent-changed":
       return `The dream owner's agent on this device (${device}) is ${agent} now.`;
     case "forced":
-      return `This device (${device}) is the dream owner now, with agent ${agent}, without a release.`;
+      // With no previous owner the role had been released: force ended only the wait.
+      return (
+        `This device (${device}) is the dream owner now, with agent ${agent}` +
+        `${result.previous === null ? "" : ", without a release"}.`
+      );
     case "requested":
       return (
         `Asked ${result.previous!.device} to hand the dream owner role to this device (${device}). ` +

@@ -425,6 +425,7 @@ function gate(queue: DreamQueue): DreamOwner {
     );
   }
   const result = assertDreamOwnerOn(queue.store, {
+    vault: queue.vault,
     ...(queue.configPath !== undefined ? { configPath: queue.configPath } : {}),
     ...(queue.now !== undefined ? { now: queue.now } : {}),
   });
@@ -777,7 +778,7 @@ class Step {
     item: DreamWorkItem,
   ):
     | { readonly status: "current" }
-    | { readonly status: "cancelled" }
+    | { readonly status: "cancelled"; readonly reason: string }
     | { readonly status: "unavailable" }
     | { readonly status: "superseded"; readonly successor: string } {
     const operation = dreamWorkOperation(item.body.operation);
@@ -785,13 +786,15 @@ class Step {
     const input = operation.currentInput(item, this.context);
     if (input?.unavailable === true) return { status: "unavailable" };
     if (input === null) {
-      this.close(item, "cancelled", "subject gone", null, "agent");
-      return { status: "cancelled" };
+      const reason = "subject gone";
+      this.close(item, "cancelled", reason, null, "agent");
+      return { status: "cancelled", reason };
     }
     const madePrivate = item.partition !== "private" && input.partition === "private";
     if (madePrivate && !this.store.partitions.has("private")) {
-      this.close(item, "cancelled", "the input is private now", null, "agent");
-      return { status: "cancelled" };
+      const reason = "the input is private now";
+      this.close(item, "cancelled", reason, null, "agent");
+      return { status: "cancelled", reason };
     }
     if (input.input_hash === item.body.input_hash && !madePrivate) return { status: "current" };
     const identity = {
@@ -1400,9 +1403,7 @@ function answer(step: Step, input: AnswerInput, known?: DreamWorkItem): AnswerRe
       "refused",
       "the input changed while the item was out",
     );
-    return recheck.status === "superseded"
-      ? recheck
-      : { status: "cancelled", reason: "subject gone" };
+    return recheck;
   }
   if (Date.parse(item.lease.expires_at) <= step.now) {
     return refuse("the lease expired before the answer was accepted");

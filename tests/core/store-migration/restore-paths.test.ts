@@ -20,8 +20,9 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { sealWithDigest } from "../../../src/core/integrity/index.ts";
+import { sealWithDigest, sha256HexOfFile } from "../../../src/core/integrity/index.ts";
 import type { OwnerProtection } from "../../../src/core/paths/index.ts";
+import { restoreMigrationBackups } from "../../../src/core/store-migration/backup.ts";
 import { exportRecords } from "../../../src/core/store-migration/exporters.ts";
 import {
   applyStateMigration,
@@ -228,6 +229,34 @@ describe("the store rollback's backup restore", () => {
     rmSync(secrets);
     expect(rollback(a.vault).restored_backups).toBeGreaterThan(0);
     expect(existsSync(join(secrets, "keyfile"))).toBe(true);
+  });
+
+  test("a file that goes away while its backup is put back is restored", () => {
+    const a = switched();
+    const vault = a.vault;
+    const secret = `${SECRETS}/keyfile`;
+    const plain = "Brain/pinned.md";
+    const dir = join(dirname(vault), "backup");
+    for (const rel of [secret, plain]) {
+      mkdirSync(dirname(join(dir, "files", rel)), { recursive: true });
+      writeFileSync(join(dir, "files", rel), "backed up");
+      mkdirSync(dirname(join(vault, rel)), { recursive: true });
+      writeFileSync(join(vault, rel), "changed since");
+    }
+    const files = [secret, plain].map((path) => ({
+      path,
+      sha256: sha256HexOfFile(join(dir, "files", path)),
+      bytes: 9,
+    }));
+    restoreMigrationBackups(
+      vault,
+      { dir, snapshot: null, files, vault: null },
+      OWNER_COPIES,
+      (path) => rmSync(path),
+    );
+    for (const rel of [secret, plain]) {
+      expect(readFileSync(join(vault, rel), "utf8")).toBe("backed up");
+    }
   });
 
   test.skipIf(IS_WINDOWS)("a secrets folder made again is owner-only", () => {
