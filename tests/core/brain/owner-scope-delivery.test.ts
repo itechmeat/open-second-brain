@@ -1,3 +1,4 @@
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Owner-scope isolation on the preference-backed delivery surfaces
@@ -141,6 +142,7 @@ function renderAll(agentScope?: string): Record<string, string> {
     digest: renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         now: NOW,
@@ -377,6 +379,7 @@ test("a retired memory keeps its owner on every delivery surface", () => {
     renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         now: NOW,

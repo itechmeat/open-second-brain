@@ -4,6 +4,7 @@
  * context of a capture at local reach, items by kind, the board read back
  * and the records a call wrote. Nothing here keeps state between tests.
  */
+import { OWN_STORE } from "../../../helpers/own-store.ts";
 import { readLocal } from "../../../../src/core/board/action-writes.ts";
 import {
   captureItems,
@@ -19,6 +20,7 @@ import { boardRecords } from "./projection.ts";
 /** The context of an agent's capture over MCP at local reach, in session `s-1`, no directory. */
 export function agentCapture(over: Partial<CaptureContext> = {}): CaptureContext {
   return {
+    source: OWN_STORE,
     channel: "mcp",
     agent: "agent-a",
     readable: () => true,

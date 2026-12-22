@@ -474,6 +474,8 @@ function renderFamily(
   if (stopped(ctx)) return [deferred(names.page)];
   const answer = buildBoard(ctx.options.vault, {
     store: ctx.store,
+    // A render takes no machine config: the lanes follow the one of the running call.
+    configPath: undefined,
     audience: "vault",
     readable: () => true,
     now: new Date(nowOf(ctx)),

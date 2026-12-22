@@ -143,7 +143,11 @@ After this `constants.ts` imports nothing, and no `inner` or `shim` line is left
 
 The three functions stay apart because each has an answer the others cannot give. A handle looked up before the call would inspect the store below local reach, where the board answers before anything is resolved. The check that a store holds the board stays in the board.
 
-`src/core/runtime/board-store.ts`, new, builds the source with the code `read.ts`, `write.ts` and `actions.ts` have today. It imports no board file. `configuredBoardStore` and `lookAtConfiguredBoardStore` keep their names and take the source.
+`src/core/runtime/board-store.ts`, new, builds the source with the code `read.ts`, `write.ts` and `actions.ts` have today. It imports no board file. `configuredBoardStore` and `lookAtConfiguredBoardStore` keep their names and take the source. The type and its checks stand in `read.ts`, because a file of their own would arrive at the hooks and at the pulse board.
+
+A function that a pass or a writer calls with the handle it already holds takes the handle in place of the source. Where the function hands the path on, the handle comes with the key `configPath`, checked as the one of the source is; a render of the pages, which takes no path, names `undefined`. The today and morning briefs take the source as the request for their board section, and none for a brief without one. The notice of the digest takes the source or the board the session hook has read; at local reach it refuses the absence of both by name.
+
+Three readers without a source stay until the seams of the dream arrive: `machineBoardStore`, for the pass and its session logs, `configuredBoardStore` called with nothing, for `session-lifecycle.ts`, and `sessionBoardSource`, for the session hook. Each reads the machine's own configuration, as before.
 
 **The order of an action stays the board's:** refuse a missing member; below local reach answer the fixed refusal and call nothing; remove a lost page over `root`; look, and throw the error of the look; answer `needs-private`; act.
 
@@ -165,7 +169,7 @@ The types of these members are structural types beside `BoardHost`: the board im
 
 **The configuration.** The scope of the correction is the safety net and no slice adds a use of it. Functions of other modules that take no configuration are covered by the scope alone: `listPledges`, `listObligations`, `fulfillPledge`, `completeObligation`, `readTriggers`, `createTriggers` and `readLineageLedger`. They take a vault and resolve the rest themselves. The contract page lists them with their owners, and G4 excludes them, and only them, from its second run.
 
-Five places of the board take a path today and do not hand it on: `configuredBoardHolds` of `project-resolver.ts`, `lanePagesInStore` in `projection-sources.ts`, `localProjectedSources` in `projection.ts`, the topic and store writes of `route-completion.ts`, and `purgeLostBoardHtml`, which storage declares and which gains the path as an optional argument for its clearing of the transcript index.
+Five places of the board take a path today and do not hand it on: `configuredBoardHolds` of `project-resolver.ts`, `lanePagesInStore` in `projection-sources.ts`, `localProjectedSources` in `projection.ts`, the topic and store writes of `route-completion.ts`, and `purgeLostBoardHtml`, which storage declares and which gains the path as an optional argument for its clearing of the transcript index. Each of them hands it on after slice 3.3.
 
 **A missing operation.** An entry checks its members in its first statement, before any `try`, early answer, read or write, and raises `MissingOperationError` with the name of the member through the helpers of the `core/paths` door. A member that is a function is checked to be one; `configPath` is checked by the presence of its key, because `undefined` is a value it may hold. `requireBoardHost` and its two neighbours check the members the calling function names. The three present host errors become subclasses with their names and messages. An entry is a function that code outside the module calls or that a group holds; the functions behind an entry rely on its check and on its reach guard. The board has 69 catches (M); those around a call that takes an input:
 

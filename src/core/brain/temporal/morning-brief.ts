@@ -13,6 +13,7 @@
  * recall-budget primitive so one oversized entry cannot dominate.
  */
 
+import { requireBoardStoreSource, type BoardStoreSource } from "../../board/read.ts";
 import {
   quietCardQuestions,
   renderQuietQuestions,
@@ -58,7 +59,7 @@ export interface MorningBrief {
   readonly totalChars: number;
   /**
    * The board's pending quiet questions (change task-board, design L4.4):
-   * present only under {@link MorningBriefOptions.includePrivateBoard}.
+   * present only under {@link MorningBriefOptions.privateBoard}.
    */
   readonly board?: ReadonlyArray<QuietQuestion>;
 }
@@ -94,12 +95,13 @@ export interface MorningBriefOptions {
    */
   readonly withholdsPrivate?: boolean;
   /**
-   * List the board's quiet questions after the other sections. Passed only
-   * by a caller at local reach (the CLI verb, and `brain_brief view=morning`
-   * at local reach); the callers that write a page (the profile document,
-   * idea discovery) never pass it (change task-board, design L4.4).
+   * The store whose board's quiet questions are listed after the other
+   * sections. Handed over only by a caller at local reach (the CLI verb, and
+   * `brain_brief view=morning` at local reach); the callers that write a page
+   * (the profile document, idea discovery) never do, and `null` or no store
+   * lists none (change task-board, design L4.4).
    */
-  readonly includePrivateBoard?: boolean;
+  readonly privateBoard?: BoardStoreSource | null;
   /**
    * Who reads those questions: `person` for the CLI's text; absent, an
    * agent (their titles inside an untrusted-content fence; review of
@@ -229,6 +231,8 @@ export function buildMorningBrief(
   configPath: string,
 ): MorningBrief {
   const lookbackDays = opts.lookbackDays ?? 7;
+  const privateBoard = opts.privateBoard ?? null;
+  if (privateBoard !== null) requireBoardStoreSource(privateBoard, "buildMorningBrief", ["look"]);
 
   const ranked = collectConfirmed(
     vault,
@@ -308,8 +312,12 @@ export function buildMorningBrief(
   const timelineText = renderActivityTimeline(timeline, opts.now);
   const brief = timelineText === "" ? "" : `${TIMELINE_HEADER}\n${timelineText}`;
   const board =
-    opts.includePrivateBoard === true
-      ? quietCardQuestions(vault, { reach: TRANSPORT_REACH.local, now: opts.now })
+    privateBoard !== null
+      ? quietCardQuestions(vault, {
+          reach: TRANSPORT_REACH.local,
+          now: opts.now,
+          source: privateBoard,
+        })
       : null;
   const boardText = board === null ? "" : renderQuietQuestions(board, opts.boardReader);
   const text = [brief, boardText].filter((part) => part !== "").join("\n\n");

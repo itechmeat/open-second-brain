@@ -59,7 +59,14 @@ import {
   vaultProjectedSources,
   type ProjectedSources,
 } from "./projection-sources.ts";
-import { boardHeld, configuredBoardStore, readBoardRecords } from "./read.ts";
+import {
+  boardConfigPath,
+  boardHeld,
+  boardStoreOf,
+  readBoardRecords,
+  requireBoardStoreTarget,
+  type BoardStoreTarget,
+} from "./read.ts";
 import { isReady, readyOrder } from "./ready.ts";
 
 export type { BoardItemKind } from "./projection-rows.ts";
@@ -86,9 +93,7 @@ export interface BoardCaptureProject {
 
 export type BoardAudience = "local" | "vault";
 
-export interface BuildBoardOptions {
-  /** The store handle to read; the configured store when absent. */
-  readonly store?: StoreHandle;
+export type BuildBoardOptions = BoardStoreTarget & {
   readonly audience: BoardAudience;
   /** The caller's predicate over vault-relative paths (its owner scope). */
   readonly readable: (rel: string) => boolean;
@@ -108,7 +113,7 @@ export interface BuildBoardOptions {
     readonly topics: TopicFold;
     readonly unreadable: ReadonlyArray<string>;
   };
-}
+};
 
 /** "Also due that day": the other accepted items of the same debtor due the same date. */
 export interface BoardConflictNote {
@@ -349,7 +354,12 @@ function localBoard(
   const read = options.read ?? foldedRead(store);
   const { fold, topics } = read;
   const windows = projectionWindows(store);
-  const sources = localProjectedSources(vault, options.now, options.readable);
+  const sources = localProjectedSources(
+    vault,
+    options.now,
+    options.readable,
+    boardConfigPath(options),
+  );
   const partial = [...sources.partial];
   for (const rel of read.unreadable) {
     partial.push(rel.split("/")[1] === "board" ? BOARD_SOURCE : TOPICS_SOURCE);
@@ -367,6 +377,7 @@ function localBoard(
       reach: TRANSPORT_REACH.local,
       now: options.now,
       store,
+      configPath: boardConfigPath(options),
       board: { fold, unreadable: read.unreadable },
     }),
   };
@@ -375,9 +386,9 @@ function localBoard(
 /** The shared projected items the view's lane rule admits on the handle in use (L5). */
 function vaultBoard(vault: string | null, options: BuildBoardOptions): BoardAnswer {
   const today = options.now.toISOString().slice(0, 10);
-  const store = options.store ?? configuredBoardStore();
+  const store = boardStoreOf(options);
   const windows = projectionWindows(store);
-  const sources = vaultProjectedSources(vault, store, options.readable);
+  const sources = vaultProjectedSources(vault, store, options.readable, boardConfigPath(options));
   const topics = sharedTopics(store);
   const rows = projectedRows(sources, topics.fold, today, windows, true);
   const answer = answerOf(rows, topics.fold, options, today, [
@@ -430,9 +441,10 @@ function vaultDetails(
  * pages are store records.
  */
 export function buildBoard(vault: string | null, options: BuildBoardOptions): BuildBoardAnswer {
+  requireBoardStoreTarget(options, "buildBoard");
   if (options.audience === "vault") return vaultBoard(vault, options);
   if (privateWithheld()) return { refused: REFUSAL_LOCAL_ONLY };
-  const store = options.store ?? configuredBoardStore();
+  const store = boardStoreOf(options);
   if (store === null || !boardHeld(store)) return { refused: REFUSAL_NEEDS_PRIVATE };
   return localBoard(vault, store, options);
 }

@@ -110,7 +110,15 @@ import {
   vaultRelativePath,
   type SourceTurn,
 } from "./provenance.ts";
-import { boardHeld, configuredBoardStore } from "./read.ts";
+import {
+  boardConfigPath,
+  boardHeld,
+  boardStoreOf,
+  boardTargetOf,
+  configPathOption,
+  requireBoardStoreTarget,
+  type BoardStoreTarget,
+} from "./read.ts";
 import type { BoardEvidenceEntry } from "./records.ts";
 import {
   writeBoardRecords,
@@ -199,15 +207,13 @@ export interface IntakeItem {
   readonly confidence?: number;
 }
 
-export interface IntakeContext {
+export type IntakeContext = BoardStoreTarget & {
   readonly channel: BoardWriteChannel;
   readonly agent?: string;
   /** Whether the caller's reach admits a vault path (a note source). */
   readonly readable: (rel: string) => boolean;
-  readonly store?: StoreHandle;
-  readonly configPath?: string;
   readonly boardHost: BoardHost;
-}
+};
 
 export interface IntakeRefusal {
   /** The item refused; `null` when the source or the whole batch was refused. */
@@ -530,12 +536,13 @@ export function intakeCandidates(
     "sessions.detectAdapterFromHead",
     "view.configuredViewTargetDir",
   ]);
+  requireBoardStoreTarget(context, "intakeCandidates", ["look", "openWriter"]);
   if (privateWithheld()) return refusedWith(REFUSAL_LOCAL_ONLY, LOCAL_ONLY_MESSAGE);
   // The held check before anything else is read (L2; review of WP8, finding
   // 5): no view setting, device state, session source or note is touched
   // on a machine without the private partition. A store that exists and
   // cannot be inspected throws its own error.
-  const store = context.store ?? configuredBoardStore(context.configPath);
+  const store = boardStoreOf(context);
   if (store === null || !boardHeld(store)) {
     return refusedWith(REFUSAL_NEEDS_PRIVATE, BOARD_NEEDS_PRIVATE);
   }
@@ -556,7 +563,7 @@ export function intakeCandidates(
             : { path: source.path },
         {
           vault,
-          ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+          ...configPathOption(boardConfigPath(context)),
           deviceStateDir: store.deviceStateDir,
         },
         boardHost.view,
@@ -637,10 +644,9 @@ export function intakeCandidates(
   );
 
   const options = {
+    ...boardTargetOf(context),
     boardHost,
     ...(context.agent !== undefined ? { agent: context.agent } : {}),
-    ...(context.store !== undefined ? { store: context.store } : {}),
-    ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
   };
   let records: ReadonlyArray<string> = [];
   if (writes.length > 0) {
@@ -688,7 +694,7 @@ function promote(
   vault: string | null,
   store: StoreHandle,
   cards: ReadonlyArray<string>,
-  options: BoardWriterName & { readonly store?: StoreHandle; readonly configPath?: string },
+  options: BoardWriterName & BoardStoreTarget,
 ): BoardWriteRefused | null {
   const local: LocalRead = readLocal(store);
   const moves: BoardWrite[] = [];

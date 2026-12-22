@@ -27,7 +27,12 @@
 import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 import { COLUMN_DONE, COLUMN_INBOX } from "../../board/constants.ts";
 import { buildBoard } from "../../board/projection.ts";
-import { boardHeld, configuredBoardStore } from "../../board/read.ts";
+import {
+  boardHeld,
+  configuredBoardStore,
+  requireBoardStoreSource,
+  type BoardStoreSource,
+} from "../../board/read.ts";
 import { boardDueSoonDays } from "../../board/triggers.ts";
 import { privateWithheld } from "../../store/caller-reach.ts";
 import { neutralizeSingleLine } from "../policy/untrusted-source.ts";
@@ -73,13 +78,14 @@ export interface TodayDashboardOptions {
    */
   readonly readable?: (rel: string) => boolean;
   /**
-   * Ask for the board section (task-board WP11; design D10.2, L4). It is
+   * The store of the board section (task-board WP11; design D10.2, L4);
+   * `null` or none asks for no section. It is
    * computed only for a caller at local reach on a machine that holds the
    * private partition: below local reach, or without the partition, it is
    * left out before anything of the board is read. A caller that cannot
    * tell its reach does not ask.
    */
-  readonly board?: boolean;
+  readonly board?: BoardStoreSource | null;
 }
 
 /** One overdue or due-soon item of the board section: a card or a projected item. */
@@ -390,12 +396,14 @@ function computeTotals(
 function buildBoardSection(
   vault: string,
   now: Date,
+  source: BoardStoreSource,
   readable?: (rel: string) => boolean,
 ): TodayBoardSection | null {
   if (privateWithheld()) return null;
-  const store = configuredBoardStore();
+  const store = configuredBoardStore(source);
   if (store === null || !boardHeld(store)) return null;
   const board = buildBoard(vault, {
+    source,
     store,
     audience: "local",
     readable: readable ?? (() => true),
@@ -541,6 +549,8 @@ function renderDashboardText(
  * computation.
  */
 export function buildTodayDashboard(vault: string, opts: TodayDashboardOptions): TodayDashboard {
+  const source = opts.board ?? null;
+  if (source !== null) requireBoardStoreSource(source, "buildTodayDashboard", ["look"]);
   // Asked before the sections: a section that fails is reported empty,
   // which a missing operation of the caller must never read as.
   requirePolicyOperations(opts?.policy, OPEN_LOOP_POLICY_MEMBERS, "buildTodayDashboard");
@@ -586,11 +596,11 @@ export function buildTodayDashboard(vault: string, opts: TodayDashboardOptions):
 
   // The board section last, after every other section, at local reach only (design L4).
   const board =
-    opts.board === true
+    source !== null
       ? computeSection(
           "board",
           errors,
-          () => buildBoardSection(vault, opts.now, opts.readable),
+          () => buildBoardSection(vault, opts.now, source, opts.readable),
           null,
         )
       : null;

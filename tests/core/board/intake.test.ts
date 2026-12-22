@@ -14,6 +14,8 @@ import * as fs from "node:fs";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { boardStoreSource } from "../../../src/core/runtime/board-store.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { LINEAGE_UNKNOWN, REFUSAL_MALFORMED } from "../../../src/core/board/constants.ts";
 import {
   INTAKE_GENERATED_SOURCE,
@@ -63,12 +65,13 @@ function setup(prefix: string, partitions?: ReadonlyArray<"shared" | "private">)
 /** The dream's apply: a queue operation, model authority. */
 function queueContext(over: Partial<IntakeContext> = {}): IntakeContext {
   return {
+    source: OWN_STORE,
     channel: "queue",
     agent: "dream-agent",
     readable: () => true,
     boardHost: BOARD_HOST,
     ...over,
-  };
+  } as IntakeContext;
 }
 
 /** The turns of the session `s-1` most tests cite. */
@@ -152,7 +155,7 @@ function expectWriterRefusal(
 }
 
 function cardsOf(e: StoreEnv) {
-  const read = readBoardFold(e.vault);
+  const read = readBoardFold(e.vault, { source: OWN_STORE });
   if ("refused" in read) throw new Error("refused");
   return [...read.fold.cards.values()];
 }
@@ -448,7 +451,7 @@ describe("generated sources are refused (8.2a)", () => {
 
   test("the board's HTML page, in this device's board folder", () => {
     const e = setup("o2b-intake-html-");
-    const store = configuredBoardStore(e.configPath)!;
+    const store = configuredBoardStore(boardStoreSource(e.configPath))!;
     const page = join(store.deviceStateDir, "board", "board.html");
     mkdirSync(dirname(page), { recursive: true });
     writeFileSync(page, "<li>Renew the house policy</li>\n", "utf8");

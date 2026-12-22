@@ -1,3 +1,4 @@
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The `load*ConfigSafe` readers and the ONE failure they are allowed to
@@ -454,7 +455,7 @@ describe("call sites: an unreadable config is surfaced, never absorbed", () => {
   test("renderDigest: an uninitialised vault renders on the documented window", () => {
     const rendered = renderDigest(
       vault,
-      { policy: testRulePolicy, storePagesIn, format: "json" },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, format: "json" },
       defaultConfigPath(),
     );
     const payload = JSON.parse(rendered.content) as {
@@ -470,7 +471,7 @@ describe("call sites: an unreadable config is surfaced, never absorbed", () => {
     try {
       renderDigest(
         vault,
-        { policy: testRulePolicy, storePagesIn, format: "json" },
+        { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, format: "json" },
         defaultConfigPath(),
       );
     } catch (err) {

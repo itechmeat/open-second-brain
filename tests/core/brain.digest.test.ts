@@ -1,3 +1,4 @@
+import { OWN_STORE } from "../helpers/own-store.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Tests for src/core/delivery/digest.ts.
@@ -78,7 +79,7 @@ describe("empty-window", () => {
   test("collapses to a single-line Markdown notice and reports `empty: true`", () => {
     const res = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     expect(res.empty).toBe(true);
@@ -89,6 +90,7 @@ describe("empty-window", () => {
     const res = renderDigest(
       tmp,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         since: SINCE,
@@ -126,7 +128,7 @@ describe("New (unconfirmed, in trial) section", () => {
     });
     const res = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     expect(res.empty).toBe(false);
@@ -144,7 +146,7 @@ describe("New (unconfirmed, in trial) section", () => {
     });
     const res = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     expect(res.empty).toBe(true);
@@ -180,7 +182,7 @@ describe("Confirmed section", () => {
     });
     const res = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     expect(res.content).toContain("## Confirmed");
@@ -212,7 +214,7 @@ describe("Retired section", () => {
     });
     const res = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     expect(res.content).toContain("## Retired");
@@ -234,7 +236,7 @@ describe("Retired section", () => {
     });
     const res = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     expect(res.content).toContain("[[ret-rebut-me|Principle for rebut-me]] — writing, rebutted");
@@ -287,12 +289,13 @@ describe("Markdown ↔ JSON parity", () => {
 
     const md = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     const j = renderDigest(
       tmp,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         since: SINCE,
@@ -329,7 +332,7 @@ describe("window filtering", () => {
     });
     const res = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     expect(res.content).toContain("[[pref-inside-window|");
@@ -345,7 +348,7 @@ describe("window filtering", () => {
     });
     const res = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     expect(res.empty).toBe(true);
@@ -368,7 +371,7 @@ describe("graceful degradation for confidence shifts / contradictions", () => {
     });
     const res = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     // Not empty — the dream event produces an agent_summary entry
@@ -390,6 +393,7 @@ describe("graceful degradation for confidence shifts / contradictions", () => {
     const res = renderDigest(
       tmp,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         since: SINCE,
@@ -418,12 +422,13 @@ describe("`empty` flag semantics", () => {
     });
     const md = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL },
       defaultConfigPath(),
     );
     const js = renderDigest(
       tmp,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         since: SINCE,
@@ -451,7 +456,7 @@ describe("`empty` flag semantics", () => {
     });
     const res = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, until: now },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, until: now },
       defaultConfigPath(),
     );
     expect(res.content).toContain("[[pref-recent|");
@@ -465,6 +470,7 @@ describe("validation", () => {
       renderDigest(
         tmp,
         {
+          boardStore: OWN_STORE,
           policy: testRulePolicy,
           storePagesIn,
           since: new Date("2026-05-15T00:00:00Z"),
@@ -542,6 +548,7 @@ describe("top_applied / top_referenced sections", () => {
     const r = renderDigest(
       tmp,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         since: new Date("2026-04-30T00:00:00Z"),
@@ -592,7 +599,14 @@ describe("top_applied / top_referenced sections", () => {
     );
     const r = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL, format: "markdown" },
+      {
+        boardStore: OWN_STORE,
+        policy: testRulePolicy,
+        storePagesIn,
+        since: SINCE,
+        until: UNTIL,
+        format: "markdown",
+      },
       defaultConfigPath(),
     );
     expect(r.content).toContain("## Top applied (2)");
@@ -645,7 +659,14 @@ describe("top_applied / top_referenced sections", () => {
     );
     const r = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL, format: "json" },
+      {
+        boardStore: OWN_STORE,
+        policy: testRulePolicy,
+        storePagesIn,
+        since: SINCE,
+        until: UNTIL,
+        format: "json",
+      },
       defaultConfigPath(),
     );
     const json = JSON.parse(r.content) as DigestJson;
@@ -713,7 +734,14 @@ describe("merge_suggestions section (§12)", () => {
 
     const md = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL, format: "markdown" },
+      {
+        boardStore: OWN_STORE,
+        policy: testRulePolicy,
+        storePagesIn,
+        since: SINCE,
+        until: UNTIL,
+        format: "markdown",
+      },
       defaultConfigPath(),
     );
     expect(md.content).toContain("## Merge suggestions");
@@ -723,7 +751,14 @@ describe("merge_suggestions section (§12)", () => {
 
     const json = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL, format: "json" },
+      {
+        boardStore: OWN_STORE,
+        policy: testRulePolicy,
+        storePagesIn,
+        since: SINCE,
+        until: UNTIL,
+        format: "json",
+      },
       defaultConfigPath(),
     );
     const parsed = JSON.parse(json.content) as DigestJson;
@@ -751,13 +786,27 @@ describe("merge_suggestions section (§12)", () => {
     );
     const md = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL, format: "markdown" },
+      {
+        boardStore: OWN_STORE,
+        policy: testRulePolicy,
+        storePagesIn,
+        since: SINCE,
+        until: UNTIL,
+        format: "markdown",
+      },
       defaultConfigPath(),
     );
     expect(md.content).not.toContain("## Merge suggestions");
     const json = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL, format: "json" },
+      {
+        boardStore: OWN_STORE,
+        policy: testRulePolicy,
+        storePagesIn,
+        since: SINCE,
+        until: UNTIL,
+        format: "json",
+      },
       defaultConfigPath(),
     );
     const parsed = JSON.parse(json.content) as DigestJson;
@@ -803,7 +852,14 @@ describe("merge_suggestions section (§12)", () => {
     );
     const r = renderDigest(
       tmp,
-      { policy: testRulePolicy, storePagesIn, since: SINCE, until: UNTIL, format: "markdown" },
+      {
+        boardStore: OWN_STORE,
+        policy: testRulePolicy,
+        storePagesIn,
+        since: SINCE,
+        until: UNTIL,
+        format: "markdown",
+      },
       defaultConfigPath(),
     );
     expect(r.empty).toBe(true);

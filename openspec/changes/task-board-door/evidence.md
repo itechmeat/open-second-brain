@@ -30,6 +30,17 @@ Measured on the base with the corrections of the dream, of topics and of the fre
 | keeps its pages | the close of an occurrence and the checkpoint of a session write to it; the morning brief and the digest show it |
 | served from the store | the same, and `show`, `export` and the brief of today show it; the pass writes a digest cache of it |
 
+The same run after the store source of slice 3.3:
+
+| Brain | Calls that still reach the other brain | Through |
+| --- | --- | --- |
+| keeps its pages | the close of an occurrence writes to it | `completeObligation` |
+| keeps its pages | the checkpoint of a session writes its own ledgers there, and no record of the board | the ledgers of the checkpoint, outside the board |
+| served from the store | the same two; `show`, `export` and the brief of today show it | `listPledges` |
+| served from the store | the pass writes a digest cache and a repair mark of it | the pass outside the board |
+
+The morning brief and the digest no longer show it. `completeObligation` and `listPledges` take no configuration and stand on the list of Decision 4.
+
 ## Observations
 
 - A store that cannot be opened gives an empty lane fold and no error, so a pledge in quarantine is shown while the store cannot be read.
@@ -39,3 +50,8 @@ Measured on the base with the corrections of the dream, of topics and of the fre
 
 - Each function of the host record was left out once at each entry that reads it, in `host-members-required.test.ts`; the entry refuses it by name while every other function of the host and every property of the store fails the test when touched.
 - Load sets of the 43 points after the host inputs: no file arrives anywhere. The session hook stands at 864 of 868 files. With the whole host record handed to it instead of the git reader alone, thirty files arrived there, most of them the session adapters.
+
+## Store source
+
+- Each part of the source was left out once at each of the 20 entries that take it, below local reach and at it, in `store-source-order.test.ts`; the entry refuses it by name while every other part fails the test when asked.
+- Load sets of the 43 points after the store source: `src/core/runtime/board-store.ts` arrives at the command of the board, the digest, the three briefs, the doctor, the health, the tools and the session start, and nowhere else. No other file arrives, and no total stands above the base. The session hook stands at 865 of 868 files.

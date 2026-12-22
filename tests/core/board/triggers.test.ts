@@ -11,6 +11,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import * as projection from "../../../src/core/board/projection.ts";
 import * as boardRead from "../../../src/core/board/read.ts";
 import { raiseDueTriggers } from "../../../src/core/board/triggers.ts";
@@ -60,7 +61,8 @@ function switched(prefix: string, options: Parameters<typeof makeStoreEnv>[1] = 
 const boardDue = (vault: string, now = NOW) =>
   readTriggers(vault, { now }).records.filter((record) => record.kind === "board_due");
 
-const raise = (vault: string, at: Date = NOW) => raiseDueTriggers(vault, at.getTime());
+const raise = (vault: string, at: Date = NOW) =>
+  raiseDueTriggers(vault, at.getTime(), { source: OWN_STORE });
 
 describe("raiseDueTriggers (11.3)", () => {
   test("projected items overdue or due soon become board_due triggers through createTriggers: urgency by distance, the cooldown key", () => {
@@ -247,6 +249,7 @@ describe("raiseDueTriggers (11.3)", () => {
     ).toThrow();
     milestone(owner, "m-2", "Importer beta out");
     const board = buildBoard(e.vault, {
+      source: OWN_STORE,
       audience: "vault",
       readable: () => true,
       now: NOW,

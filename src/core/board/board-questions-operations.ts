@@ -144,6 +144,7 @@ function write(
   const written = writeBoardRecords(context.vault, writes, {
     channel,
     store: context.store,
+    configPath: context.configPath,
     boardHost: requireBoardHost(context.boardHost, "board question apply", ["agentName"]),
   });
   if ("refused" in written) throw new Error(`board question: ${written.refused}`);

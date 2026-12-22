@@ -1,3 +1,4 @@
+import { OWN_STORE } from "../../../helpers/own-store.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * What the replay shows (dream replay task 8.1; spec "The status tells
@@ -185,6 +186,7 @@ describe("dream replay: the digest", () => {
     const digest = renderDigest(
       fx.vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         now: end(3),

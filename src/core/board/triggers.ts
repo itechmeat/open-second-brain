@@ -57,7 +57,13 @@ import {
 import { BOARD_SETTINGS } from "../paths/index.ts";
 import { COLUMN_DONE, REFUSAL_LOCAL_ONLY, REFUSAL_NEEDS_PRIVATE } from "./constants.ts";
 import { buildBoard, type BoardItem } from "./projection.ts";
-import { boardHeld, configuredBoardStore } from "./read.ts";
+import {
+  boardConfigPath,
+  boardHeld,
+  boardStoreOf,
+  requireBoardStoreTarget,
+  type BoardStoreTarget,
+} from "./read.ts";
 
 /** The trigger kind of a due-soon projected item. */
 export const BOARD_DUE_KIND = "board_due";
@@ -149,16 +155,18 @@ function candidateOf(item: BoardItem & { readonly due: string }, today: string):
 export function raiseDueTriggers(
   vault: string,
   nowMs: number,
-  options: { readonly store?: StoreHandle } = {},
+  options: BoardStoreTarget,
 ): RaiseDueTriggersAnswer {
+  requireBoardStoreTarget(options, "raiseDueTriggers");
   if (privateWithheld()) return { refused: REFUSAL_LOCAL_ONLY };
-  const store = options.store ?? configuredBoardStore();
+  const store = boardStoreOf(options);
   if (store === null || !boardHeld(store)) return { refused: REFUSAL_NEEDS_PRIVATE };
   const now = new Date(nowMs);
   const today = now.toISOString().slice(0, 10);
   // The view's rule: the shared projected items, no `board` record (L5).
   const board = buildBoard(vault, {
     store,
+    configPath: boardConfigPath(options),
     audience: "vault",
     readable: () => true,
     now,

@@ -10,6 +10,7 @@ import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:tes
 import { chmodSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import * as actionWrites from "../../../src/core/board/action-writes.ts";
 import { captureAction } from "../../../src/core/board/capture-action.ts";
@@ -543,9 +544,9 @@ describe("ruling 9: the test gaps of the review", () => {
     );
     const later = Date.now() + 31 * DAY;
     setSystemTime(new Date(later));
-    expect(expireInbox(e.vault, later, { boardHost: BOARD_HOST }).expired).toEqual([
-      first.identity!,
-    ]);
+    expect(
+      expireInbox(e.vault, later, { source: OWN_STORE, boardHost: BOARD_HOST }).expired,
+    ).toEqual([first.identity!]);
     expect(cardOf(first.identity).state).toBe("expired");
     const before = treeState(e.storeRoot);
     const retry = one(

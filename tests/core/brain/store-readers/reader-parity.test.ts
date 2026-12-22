@@ -1,3 +1,4 @@
+import { OWN_STORE } from "../../../helpers/own-store.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The memory readers of dream, briefs, digests and MCP on a switched
@@ -147,6 +148,7 @@ const READERS: ReadonlyArray<Reader> = [
         renderDigest(
           env.vault,
           {
+            boardStore: OWN_STORE,
             policy: testRulePolicy,
             storePagesIn,
             format: "json",

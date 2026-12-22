@@ -1,3 +1,4 @@
+import { boardStoreSource } from "../core/runtime/board-store.ts";
 import { defaultConfigPath } from "../core/config.ts";
 /**
  * The compiled-digest readers of the `o2b://` surface (task 3.19): the
@@ -180,6 +181,7 @@ export function readDigestLatest(
       // vault-wide sections (the maintenance actions) are scoped by the
       // render itself rather than by which rows an id happens to name.
       ...(view.ownerScope !== null ? { agentScope: view.ownerScope } : {}),
+      boardStore: boardStoreSource(ctx.configPath ?? undefined),
     },
     defaultConfigPath(),
   );

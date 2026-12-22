@@ -1,3 +1,4 @@
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
@@ -103,12 +104,12 @@ describe("how many quiet questions are named (lead ruling on the report of WP12,
     const { d, longestFirst } = twelveQuiet("o2b-quiet-ten-");
     const digest = renderDigest(
       d.e.vault,
-      { policy: testRulePolicy, storePagesIn, format: "markdown" },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, format: "markdown" },
       defaultConfigPath(),
     ).content;
     const brief = buildMorningBrief(
       d.e.vault,
-      { policy: testRulePolicy, now: new Date(), topK: 10, includePrivateBoard: true },
+      { policy: testRulePolicy, now: new Date(), topK: 10, privateBoard: OWN_STORE },
       defaultConfigPath(),
     ).text;
     for (const text of [digest, brief]) {
@@ -121,7 +122,9 @@ describe("how many quiet questions are named (lead ruling on the report of WP12,
 
   test("the session-start notice names three, the longest quiet first, and the number left", () => {
     const { d, ids, longestFirst } = twelveQuiet("o2b-quiet-three-");
-    const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local);
+    const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, {
+      source: OWN_STORE,
+    });
     const title = (id: string): string =>
       `Quiet ${DREAM_MARKER} card ${String(ids.indexOf(id) + 1).padStart(2, "0")}`;
     expect(notice?.text.split("\n")).toEqual([
@@ -146,13 +149,15 @@ describe("how many quiet questions are named (lead ruling on the report of WP12,
       nowMs: onDay(31).getTime(),
       owned: true,
     });
-    const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local)?.text ?? "";
+    const notice =
+      pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, { source: OWN_STORE })
+        ?.text ?? "";
     for (const id of ids) expect(notice).toContain(`o2b brain board ack ${id}`);
     expect(notice).not.toContain(" more: ");
     const section = sectionLines(
       renderDigest(
         d.e.vault,
-        { policy: testRulePolicy, storePagesIn, format: "markdown" },
+        { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, format: "markdown" },
         defaultConfigPath(),
       ).content,
     );
@@ -297,7 +302,9 @@ describe("the command the count line names (lead ruling on the report of WP12, i
     });
     // The questions are pending; the proposal is each card's last record.
     expect(
-      pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local)?.text.split("\n")[0],
+      pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, {
+        source: OWN_STORE,
+      })?.text.split("\n")[0],
     ).toBe(
       "Quiet cards on the board: 2 (keep, defer or close each; keep or bring back a deferred one)",
     );
@@ -341,15 +348,17 @@ describe("the command the count line names (lead ruling on the report of WP12, i
       });
       const digest = renderDigest(
         d.e.vault,
-        { policy: testRulePolicy, storePagesIn, format: "markdown" },
+        { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, format: "markdown" },
         defaultConfigPath(),
       ).content;
       const brief = buildMorningBrief(
         d.e.vault,
-        { policy: testRulePolicy, now: new Date(), topK: 10, includePrivateBoard: true },
+        { policy: testRulePolicy, now: new Date(), topK: 10, privateBoard: OWN_STORE },
         defaultConfigPath(),
       ).text;
-      const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local)?.text ?? "";
+      const notice =
+        pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, { source: OWN_STORE })
+          ?.text ?? "";
       const commandOf = (text: string): string => {
         const line = text.split("\n").find((l) => / more: /u.test(l)) ?? "";
         return line
@@ -400,28 +409,38 @@ function oneQuiet(prefix: string): { d: DreamEnv; storeId: string } {
 describe("a notice only quiet questions make pending is shown once a UTC day (item 3b)", () => {
   test("delivered on day 31: not pending again that day, pending again on day 32; the state file holds the day and nothing else", () => {
     const { d, storeId } = oneQuiet("o2b-quiet-day-");
-    const first = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local);
+    const first = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, {
+      source: OWN_STORE,
+    });
     expect(first?.key).toBe(BOARD_QUIET_DIGEST_KEY);
     expect(existsSync(quietNoticeDayPath(storeId))).toBe(false);
     // The hook's record after it delivered the notice.
     recordNoticeDelivered(d.e.vault, first, `before\n${first!.text}\nafter`);
     expect(readFileSync(quietNoticeDayPath(storeId), "utf8")).toBe("2026-11-01");
-    expect(pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local)).toBeNull();
+    expect(
+      pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, { source: OWN_STORE }),
+    ).toBeNull();
     // The day turns at midnight UTC.
     setSystemTime(new Date(Date.parse("2026-11-01T23:59:59Z")));
-    expect(pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local)).toBeNull();
+    expect(
+      pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, { source: OWN_STORE }),
+    ).toBeNull();
     setSystemTime(new Date(Date.parse("2026-11-02T00:00:00Z")));
-    expect(pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local)?.text).toBe(first!.text);
+    expect(
+      pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, { source: OWN_STORE })?.text,
+    ).toBe(first!.text);
   });
 
   test("a notice that was not delivered records nothing", () => {
     const { d, storeId } = oneQuiet("o2b-quiet-undelivered-");
-    const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local);
+    const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, {
+      source: OWN_STORE,
+    });
     recordNoticeDelivered(d.e.vault, notice, "a payload without the notice");
     expect(existsSync(quietNoticeDayPath(storeId))).toBe(false);
-    expect(pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local)?.text).toBe(
-      notice!.text,
-    );
+    expect(
+      pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, { source: OWN_STORE })?.text,
+    ).toBe(notice!.text);
   });
 
   test("a state that cannot be read or written: the notice is shown at every session start and nothing fails", () => {
@@ -429,7 +448,9 @@ describe("a notice only quiet questions make pending is shown once a UTC day (it
     // A directory where the day's file belongs: it can be neither read nor replaced.
     mkdirSync(quietNoticeDayPath(storeId), { recursive: true });
     for (let i = 0; i < 2; i++) {
-      const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local);
+      const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, {
+        source: OWN_STORE,
+      });
       expect(notice?.key).toBe(BOARD_QUIET_DIGEST_KEY);
       expect(() => recordNoticeDelivered(d.e.vault, notice, notice!.text)).not.toThrow();
     }
@@ -442,16 +463,18 @@ describe("a notice only quiet questions make pending is shown once a UTC day (it
     // The clock is on day 31, 2026-11-01.
     for (const held of ["not a date", "2026-10-31", "2026-11-02", "2026-11-01\n", ""]) {
       writeFileSync(path, held);
-      expect(pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local)?.key).toBe(
-        BOARD_QUIET_DIGEST_KEY,
-      );
+      expect(
+        pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, { source: OWN_STORE })?.key,
+      ).toBe(BOARD_QUIET_DIGEST_KEY);
     }
     writeFileSync(path, "2026-11-01");
-    expect(pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local)).toBeNull();
+    expect(
+      pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, { source: OWN_STORE }),
+    ).toBeNull();
     // Shown on day 31, then the clock set back to day 30: shown again.
     setSystemTime(new Date(T0 + 30 * DAY));
-    expect(pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local)?.key).toBe(
-      BOARD_QUIET_DIGEST_KEY,
-    );
+    expect(
+      pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, { source: OWN_STORE })?.key,
+    ).toBe(BOARD_QUIET_DIGEST_KEY);
   });
 });

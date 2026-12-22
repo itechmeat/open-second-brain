@@ -60,7 +60,7 @@ import {
 } from "./dream-step.ts";
 import type { BoardCard } from "./fold-types.ts";
 import { readSessionTurns } from "./provenance.ts";
-import { boardHeld, configuredBoardStore } from "./read.ts";
+import { boardHeld, machineBoardStore } from "./read.ts";
 import { offerOpen } from "./scan-ledger.ts";
 import {
   ENUMERATION_HOST,
@@ -139,7 +139,7 @@ export async function readBoardDreamLogs(
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     if (privateWithheld()) return null;
-    const store = options.store ?? configuredBoardStore();
+    const store = options.store ?? machineBoardStore();
     if (store === null || !boardHeld(store)) return null;
     // As `discoverSessions` asks this machine: the home folder its environment
     // names, and the operator's extra Claude Code session roots carried in

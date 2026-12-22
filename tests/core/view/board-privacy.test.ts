@@ -7,6 +7,7 @@
  * The pages never hold a card: a marker in every card's title, note and
  * project reaches no file under the vault, with the family on and off.
  */
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
@@ -338,6 +339,7 @@ describe("15.4 the pages never hold a card", () => {
       }
       try {
         const answer = buildBoard(null, {
+          source: OWN_STORE,
           store: bed.a,
           audience: "vault",
           readable: () => true,

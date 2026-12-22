@@ -33,6 +33,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 
+import { boardStoreSource } from "../../../core/runtime/board-store.ts";
 import {
   boardHeldHere,
   boardNotHeldAnswer,
@@ -306,9 +307,10 @@ export async function cmdBrainBoard(argv: string[]): Promise<number> {
     );
   }
   const { config, vault } = brainVerbContext(flags, { vault: "optional" });
+  const source = boardStoreSource(config);
   try {
     // Without the private partition: the refusal before the working directory is resolved (L2).
-    if (!boardHeldHere(config, BOARD_HOST.view))
+    if (!boardHeldHere(source, BOARD_HOST.view))
       return refusedRun(boardNotHeldAnswer(action), json);
     // The current project of this run: its working directory, resolved now (D27.5);
     // a capture resolves it itself, right before it writes (D29 I3).
@@ -318,6 +320,7 @@ export async function cmdBrainBoard(argv: string[]): Promise<number> {
           reach: "local",
           homeDir: homeDir(),
           boardHost: BOARD_HOST,
+          source,
         });
     const context: BoardActionContext = {
       readable: () => true,
@@ -327,7 +330,7 @@ export async function cmdBrainBoard(argv: string[]): Promise<number> {
       now: new Date(),
       project: resolved === null ? null : { ...resolved, fromServerStart: false },
       captureProject: resolved,
-      configPath: config,
+      source,
       boardHost: BOARD_HOST,
       pages: boardPages(),
       ...(capture ? { directory: process.cwd(), homeDir: homeDir() } : {}),

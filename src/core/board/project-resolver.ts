@@ -60,7 +60,7 @@ import { scopedRuleKey } from "../text/index.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import { requireBoardHost, type BoardHost, type RepositoryLayoutView } from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
-import { readBoardFold } from "./read.ts";
+import { readBoardFold, requireBoardStoreSource, type BoardStoreSource } from "./read.ts";
 import { isPathInside } from "../store/store-paths.ts";
 
 /** A card's project as the resolver found it. */
@@ -69,7 +69,16 @@ export interface BoardProjectResolution {
   readonly via: "linked" | "repository";
 }
 
-export interface ResolveBoardProjectOptions {
+/**
+ * Whether the board holds a card of project `key` (step 5), asked only when
+ * the key an earlier release gave differs from today's: the caller's own
+ * answer, or the source of the store whose board is read then.
+ */
+export type BoardHeldProject =
+  | { readonly heldProject: (key: string) => boolean; readonly source?: undefined }
+  | { readonly source: BoardStoreSource; readonly heldProject?: undefined };
+
+export type ResolveBoardProjectOptions = BoardHeldProject & {
   /** The caller's reach; below local reach nothing is resolved (L3). */
   readonly reach: TransportReach;
   /**
@@ -83,19 +92,16 @@ export interface ResolveBoardProjectOptions {
   readonly timeoutMs?: number;
   /** The temp roots that are no project (`project-identity.ts`; the system ones when absent). */
   readonly tempRoots?: ReadonlyArray<string>;
-  /**
-   * Whether the board holds a card of project `key` (step 5), asked only
-   * when the key an earlier release gave differs from today's; absent:
-   * the configured board is read then.
-   */
-  readonly heldProject?: (key: string) => boolean;
-}
+};
 
-/** Whether the configured board holds a card of project `key`; `false` when it cannot be read. */
-function configuredBoardHolds(vault: string | null): (key: string) => boolean {
+/** Whether the board of `source` holds a card of project `key`; `false` when it cannot be read. */
+function configuredBoardHolds(
+  vault: string | null,
+  source: BoardStoreSource,
+): (key: string) => boolean {
   return (key) => {
     try {
-      const read = readBoardFold(vault);
+      const read = readBoardFold(vault, { source });
       if ("refused" in read) return false;
       return [...read.fold.cards.values()].some((card) => card.project === key);
     } catch {
@@ -233,6 +239,9 @@ export function resolveBoardProject(
   options: ResolveBoardProjectOptions,
 ): BoardProjectResolution | null {
   const host = requireBoardHost(options.boardHost, "resolveBoardProject", ["repositoryLayout"]);
+  if (options.heldProject === undefined) {
+    requireBoardStoreSource(options.source, "resolveBoardProject", ["look"]);
+  }
   if (vault === null || options.reach !== "local" || privateWithheld()) return null;
   const pointed = projectPlaceOf(dir, vault, {
     homeDir: options.homeDir,
@@ -271,7 +280,7 @@ export function resolveBoardProject(
       ? null
       : scopedRuleKey(name);
   if (earlier !== null && earlier !== key) {
-    const held = options.heldProject ?? configuredBoardHolds(vault);
+    const held = options.heldProject ?? configuredBoardHolds(vault, options.source);
     if (held(earlier)) return { key: earlier, via: "repository" };
   }
   return key === null ? null : { key, via: "repository" };

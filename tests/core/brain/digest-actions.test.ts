@@ -1,3 +1,4 @@
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Coverage for the v0.10.15 ranked maintenance actions surfaced via
@@ -83,6 +84,7 @@ describe("brain_digest collect_errors surface (review M10)", () => {
     const res = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "json",
@@ -101,6 +103,7 @@ describe("brain_digest collect_errors surface (review M10)", () => {
       const res = renderDigest(
         vault,
         {
+          boardStore: OWN_STORE,
           policy: testRulePolicy,
           storePagesIn,
           format: "json",
@@ -129,6 +132,7 @@ describe("brain_digest collect_errors surface (review M10)", () => {
       const res = renderDigest(
         vault,
         {
+          boardStore: OWN_STORE,
           policy: testRulePolicy,
           storePagesIn,
           format: "json",
@@ -156,6 +160,7 @@ describe("brain_digest actions surface", () => {
     const res = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "markdown",
@@ -171,6 +176,7 @@ describe("brain_digest actions surface", () => {
     const res = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "json",
@@ -208,6 +214,7 @@ describe("brain_digest actions surface", () => {
     const res = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "markdown",
@@ -239,6 +246,7 @@ describe("brain_digest actions surface", () => {
     const json = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "json",
@@ -304,6 +312,7 @@ describe("digest actions honor the caller's agent scope", () => {
     const json = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "json",
@@ -328,6 +337,7 @@ describe("digest actions honor the caller's agent scope", () => {
     const md = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "markdown",
@@ -345,6 +355,7 @@ describe("digest actions honor the caller's agent scope", () => {
     const asOwner = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "json",
@@ -362,6 +373,7 @@ describe("digest actions honor the caller's agent scope", () => {
     const unscoped = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "json",
@@ -381,6 +393,7 @@ describe("digest actions honor the caller's agent scope", () => {
       const scoped = renderDigest(
         vault,
         {
+          boardStore: OWN_STORE,
           policy: testRulePolicy,
           storePagesIn,
           format: "json",
@@ -435,6 +448,7 @@ describe("digest actions are visibility-filtered before they are capped", () => 
       renderDigest(
         vault,
         {
+          boardStore: OWN_STORE,
           policy: testRulePolicy,
           storePagesIn,
           format: "json",
@@ -455,6 +469,7 @@ describe("digest actions are visibility-filtered before they are capped", () => 
       renderDigest(
         vault,
         {
+          boardStore: OWN_STORE,
           policy: testRulePolicy,
           storePagesIn,
           format: "json",
@@ -473,6 +488,7 @@ describe("digest actions are visibility-filtered before they are capped", () => 
       renderDigest(
         vault,
         {
+          boardStore: OWN_STORE,
           policy: testRulePolicy,
           storePagesIn,
           format: "json",
@@ -511,6 +527,7 @@ describe("digest actions are visibility-filtered before they are capped", () => 
     const scopedJson = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "json",
@@ -531,6 +548,7 @@ describe("digest actions are visibility-filtered before they are capped", () => 
       renderDigest(
         vault,
         {
+          boardStore: OWN_STORE,
           policy: testRulePolicy,
           storePagesIn,
           format: "json",
@@ -629,6 +647,7 @@ describe("digest confidence shifts and contradictions honor the caller's agent s
     const json = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "json",
@@ -653,6 +672,7 @@ describe("digest confidence shifts and contradictions honor the caller's agent s
     const asOwner = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "json",
@@ -672,7 +692,14 @@ describe("digest confidence shifts and contradictions honor the caller's agent s
     const unscoped = rows(
       renderDigest(
         vault,
-        { policy: testRulePolicy, storePagesIn, format: "json", since: SINCE, until: UNTIL },
+        {
+          boardStore: OWN_STORE,
+          policy: testRulePolicy,
+          storePagesIn,
+          format: "json",
+          since: SINCE,
+          until: UNTIL,
+        },
         defaultConfigPath(),
       ).content,
     );
@@ -686,6 +713,7 @@ describe("digest confidence shifts and contradictions honor the caller's agent s
         renderDigest(
           vault,
           {
+            boardStore: OWN_STORE,
             policy: testRulePolicy,
             storePagesIn,
             format: "json",

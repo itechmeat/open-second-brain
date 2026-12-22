@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../core/config.ts";
+import { boardStoreSource } from "../../core/runtime/board-store.ts";
 /**
  * `brain_board` (change task-board, WP7; design D9.1, D9.9, L2, L3, D27.5,
  * D27.6, D26 `BOARD_TOOLS`, `BOARD_LOCAL_REACH_ONLY`, `boardCallContext`):
@@ -173,7 +173,12 @@ export function boardCallContext(
   request: { readonly workspace?: string; readonly session?: string },
 ): BoardCallContext {
   const workspace = boardCallWorkspace(request);
-  const options = { reach: TRANSPORT_REACH.local, homeDir: boardHomeDir(), boardHost: BOARD_HOST };
+  const options = {
+    reach: TRANSPORT_REACH.local,
+    homeDir: boardHomeDir(),
+    boardHost: BOARD_HOST,
+    source: boardStoreSource(ctx.configPath ?? undefined),
+  };
   const vault = contextVault(ctx);
   if (workspace !== null) {
     const resolved = resolveBoardProject(workspace, vault, options);
@@ -292,7 +297,8 @@ function toolBrainBoard(
   }
   const request = requestOf(args, action as BoardAction);
   // Without the private partition: the refusal before the workspace is resolved (L2).
-  if (!boardHeldHere(ctx.configPath ?? defaultConfigPath(), BOARD_HOST.view)) {
+  const source = boardStoreSource(ctx.configPath ?? undefined);
+  if (!boardHeldHere(source, BOARD_HOST.view)) {
     return serializeBoardAnswer(boardNotHeldAnswer(request.action));
   }
   let call: BoardCallContext;
@@ -325,7 +331,7 @@ function toolBrainBoard(
     homeDir: boardHomeDir(),
     boardHost: BOARD_HOST,
     pages: boardPages(),
-    ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
+    source,
     ...(session !== undefined && session !== "" ? { session } : {}),
   });
   return serializeBoardAnswer(answer);

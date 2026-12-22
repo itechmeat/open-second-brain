@@ -7,6 +7,7 @@
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { newCardId, shortCardId } from "../../../src/core/board/records.ts";
 import { isReady, readyOrder, type ReadyOrderItem } from "../../../src/core/board/ready.ts";
@@ -273,6 +274,7 @@ describe("waiting", () => {
     env = makeStoreEnv("o2b-ready-waiting-refused-");
     const card = created(env.vault, "Card");
     const answer = writeBoardRecords(env.vault, [move(card.id, "waiting", card.record.id)], {
+      source: OWN_STORE,
       channel: "cli",
       boardHost: BOARD_HOST,
     });

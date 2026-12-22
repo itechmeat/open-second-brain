@@ -1,3 +1,4 @@
+import { boardStoreSource } from "../../core/runtime/board-store.ts";
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
@@ -195,6 +196,7 @@ async function toolBrainDoctor(
       // Resolved fail-closed: a context that proved nothing is remote.
       reach: contextReach(ctx),
       withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
+      board: boardStoreSource(ctx.configPath ?? undefined),
       searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
     },
     defaultConfigPath(),
@@ -395,6 +397,7 @@ async function toolBrainHealth(
     ctx.vault,
     {
       configPath: defaultConfigPath(),
+      board: boardStoreSource(defaultConfigPath()),
       policy,
       env: callerEnv(),
       ...(readable !== undefined ? { readable } : {}),

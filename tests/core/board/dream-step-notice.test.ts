@@ -12,6 +12,7 @@ import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } f
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
@@ -92,7 +93,9 @@ const ANNOUNCEMENT = "A dream digest is available";
 describe("the quiet question in the digest notice (12.2)", () => {
   test("pendingDreamDigest names the question with its keep command at local reach; at remote reach and with no reach, nothing", () => {
     const { d, identity } = quietQuestion("o2b-dream-notice-digest-");
-    const local = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local);
+    const local = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, {
+      source: OWN_STORE,
+    });
     expect(local?.text).toContain(`o2b brain board ack ${identity}`);
     expect(local?.text).toContain(DREAM_MARKER);
     expect(local?.text.endsWith("full: o2b brain digest")).toBe(true);

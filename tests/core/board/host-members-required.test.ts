@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { runBoardAction } from "../../../src/core/board/actions.ts";
 import { captureItems } from "../../../src/core/board/capture.ts";
 import { readBoardDreamLogs } from "../../../src/core/board/dream-reads.ts";
@@ -87,35 +88,59 @@ const ENTRIES: ReadonlyArray<
       "view.resolveViewTargetDir",
     ],
     (boardHost) =>
-      runBoardAction(env.vault, { action: "show" }, { boardHost, store: untouched } as never),
+      runBoardAction(env.vault, { action: "show" }, {
+        boardHost,
+        source: OWN_STORE,
+        store: untouched,
+      } as never),
   ],
   [
     "captureItems",
     ["repositoryLayout", "sessions.detectAdapterFromHead", "view.configuredViewTargetDir"],
-    (boardHost) => captureItems(env.vault, [], { boardHost, store: untouched } as never),
+    (boardHost) =>
+      captureItems(env.vault, [], { boardHost, source: OWN_STORE, store: untouched } as never),
   ],
   [
     "intakeCandidates",
     ["agentName", "sessions.detectAdapterFromHead", "view.configuredViewTargetDir"],
     (boardHost) =>
-      intakeCandidates(env.vault, session, [], { boardHost, store: untouched } as never),
+      intakeCandidates(env.vault, session, [], {
+        boardHost,
+        source: OWN_STORE,
+        store: untouched,
+      } as never),
   ],
   [
     "completeItem",
     ["agentName"],
     (boardHost) =>
-      completeItem(env.vault, "pledge:a", { actor: "human", boardHost, store: untouched }),
+      completeItem(env.vault, "pledge:a", {
+        source: OWN_STORE,
+        actor: "human",
+        boardHost,
+        store: untouched,
+      }),
   ],
   [
     "expireInbox",
     ["agentName"],
-    (boardHost) => expireInbox(env.vault, 0, { boardHost, store: untouched }),
+    (boardHost) =>
+      expireInbox(env.vault, 0, {
+        source: OWN_STORE,
+        boardHost,
+        store: untouched,
+      }),
   ],
   [
     "writeBoardRecords",
     ["agentName"],
     (boardHost) =>
-      writeBoardRecords(env.vault, [], { channel: "queue", boardHost, store: untouched }),
+      writeBoardRecords(env.vault, [], {
+        source: OWN_STORE,
+        channel: "queue",
+        boardHost,
+        store: untouched,
+      }),
   ],
   [
     "boardDreamPassStep, before a pass starts",
@@ -176,7 +201,12 @@ const ENTRIES: ReadonlyArray<
     "resolveBoardProject",
     ["repositoryLayout"],
     (boardHost) =>
-      resolveBoardProject(env.parent, null, { reach: "remote", homeDir: env.parent, boardHost }),
+      resolveBoardProject(env.parent, null, {
+        source: OWN_STORE,
+        reach: "remote",
+        homeDir: env.parent,
+        boardHost,
+      }),
   ],
   [
     "checkCaptureQuote, for a source with no file",
@@ -219,7 +249,11 @@ describe("an entry refuses a host that lacks a function it reads", () => {
 
   test("a caller that names neither the agent nor a host that does is refused", () => {
     expect(() =>
-      writeBoardRecords(env.vault, [], { channel: "queue", store: untouched } as never),
+      writeBoardRecords(env.vault, [], {
+        channel: "queue",
+        source: OWN_STORE,
+        store: untouched,
+      } as never),
     ).toThrow(MissingOperationError);
   });
 });

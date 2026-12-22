@@ -78,7 +78,7 @@ test("a lane whose records cannot be read holds nothing in quarantine: its items
   const slug = pledge(env.vault, "Send the sample", "2026-06-20");
   quarantine("pledges", slug, true);
   const pledges = () =>
-    localProjectedSources(env.vault, NOW, () => true).pledges.map((p) => p.slug);
+    localProjectedSources(env.vault, NOW, () => true, undefined).pledges.map((p) => p.slug);
   expect(pledges()).toEqual([]);
   // A file where the store's folder was: the store exists and cannot be read.
   rmSync(env.storeRoot, { recursive: true });

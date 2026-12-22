@@ -27,22 +27,23 @@
 import { readLineageLedger } from "../audit/lineage/ledger.ts";
 import { resolveSessionLineage } from "../audit/lineage/resolve.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
-import type { StoreHandle } from "../store/store-open.ts";
 import { REFUSAL_LOCAL_ONLY, REFUSAL_NEEDS_PRIVATE } from "./constants.ts";
 import { isOpen } from "./fold-card.ts";
 import type { BoardCard } from "./fold-types.ts";
-import { boardHeld, lookAtConfiguredBoardStore, readBoardFold } from "./read.ts";
+import {
+  boardHeld,
+  boardStoreOf,
+  readBoardFold,
+  requireBoardStoreChoice,
+  type BoardStoreChoice,
+} from "./read.ts";
 
-export interface CheckOptions {
+export type CheckOptions = {
   /** The session checked. */
   readonly session: string;
   /** The agent whose claims and notes count. */
   readonly agent: string;
-  /** The store handle to read instead of the configured store (design D26). */
-  readonly store?: StoreHandle;
-  /** The machine config the configured store is resolved from. */
-  readonly configPath?: string;
-}
+} & BoardStoreChoice;
 
 /** One open card of the task, with its column and its open children. */
 export interface CheckedCard {
@@ -95,13 +96,9 @@ function rootOfSession(vault: string | null, session: string): string {
  * its own root.
  */
 export function checkTask(vault: string | null, options: CheckOptions): CheckTaskAnswer {
+  requireBoardStoreChoice(options, "checkTask");
   if (privateWithheld()) return { refused: REFUSAL_LOCAL_ONLY };
-  let store = options.store ?? null;
-  if (options.store === undefined) {
-    const look = lookAtConfiguredBoardStore(options.configPath);
-    if ("error" in look) throw look.error;
-    store = look.store;
-  }
+  const store = boardStoreOf(options);
   if (store === null || !boardHeld(store)) return { refused: REFUSAL_NEEDS_PRIVATE };
   const read = readBoardFold(vault, { store });
   if ("refused" in read) return { refused: REFUSAL_LOCAL_ONLY };

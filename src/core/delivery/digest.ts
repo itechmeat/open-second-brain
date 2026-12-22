@@ -179,6 +179,7 @@ export function renderDigest(
     quietCardQuestions(vault, {
       reach: opts.withholdsPrivate === true ? TRANSPORT_REACH.remote : TRANSPORT_REACH.local,
       now,
+      source: opts.boardStore,
     }),
     opts.boardReader,
   );

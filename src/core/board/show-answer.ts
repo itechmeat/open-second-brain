@@ -26,10 +26,11 @@ import {
   type BoardLevel,
 } from "./projection.ts";
 import { boardHeader, selectSlice, type SliceAnswer } from "./slices.ts";
+import { boardConfigPath, type BoardConfiguration } from "./read.ts";
 import type { BoardSlice } from "./constants.ts";
 
 /** Who reads, and when: what a projection needs of its caller. */
-export interface BoardReadContext {
+export type BoardReadContext = BoardConfiguration & {
   /** The caller's predicate over vault-relative paths (its owner scope). */
   readonly readable: (rel: string) => boolean;
   readonly now: Date;
@@ -37,7 +38,7 @@ export interface BoardReadContext {
   readonly project: BoardCurrentProject | null;
   /** The project a capture would get (D27.6), as the caller resolved it. */
   readonly captureProject: BoardCaptureProject | null;
-}
+};
 
 /** The level and slice a `show` asks for. */
 export interface BoardShowRequest {
@@ -144,6 +145,7 @@ export function boardProjection(
 ): BoardAnswer {
   const answer = buildBoard(vault, {
     store,
+    configPath: boardConfigPath(context),
     audience: "local",
     readable: context.readable,
     now: context.now,

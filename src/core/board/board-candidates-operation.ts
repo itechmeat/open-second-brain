@@ -656,7 +656,7 @@ export function boardCandidatesOperation(deps: {
           readable: () => false,
           store: context.store,
           boardHost,
-          ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+          configPath: context.configPath,
         },
       );
       if (intake.refused !== null && intake.written.length === 0) {

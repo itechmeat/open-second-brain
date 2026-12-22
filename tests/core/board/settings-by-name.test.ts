@@ -11,6 +11,7 @@
  */
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { BOARD_SETTINGS } from "../../../src/core/paths/index.ts";
 import { expireInbox } from "../../../src/core/board/expire.ts";
@@ -246,15 +247,19 @@ describe("the board's settings by name (9.0)", () => {
   test("the board reads a value set by name: board.inbox_expiry_days changes what expireInbox expires", async () => {
     const e = setup("o2b-board-settings-expiry-");
     const id = card(e.vault, "Pack the books", { column: "inbox", origin: "candidate" });
-    const read = readBoardFold(e.vault);
+    const read = readBoardFold(e.vault, { source: OWN_STORE });
     if ("refused" in read) throw new Error("refused");
     const last = [...read.fold.cards.values()].find((c) => c.identity === id)!.updatedMs;
     const at = last + 11 * DAY;
     setSystemTime(new Date(at));
     // With the default of thirty days, eleven days are not enough.
-    expect(expireInbox(e.vault, at, { boardHost: BOARD_HOST }).expired).toEqual([]);
+    expect(expireInbox(e.vault, at, { source: OWN_STORE, boardHost: BOARD_HOST }).expired).toEqual(
+      [],
+    );
     const set = await cli(e, ["set", "board.inbox_expiry_days", "10"]);
     expect({ code: set.returncode, stderr: set.stderr }).toEqual({ code: 0, stderr: "" });
-    expect(expireInbox(e.vault, at, { boardHost: BOARD_HOST }).expired).toEqual([id]);
+    expect(expireInbox(e.vault, at, { source: OWN_STORE, boardHost: BOARD_HOST }).expired).toEqual([
+      id,
+    ]);
   });
 });

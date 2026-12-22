@@ -1,3 +1,4 @@
+import { boardStoreSource } from "../../../core/runtime/board-store.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { captureReportDelta, renderReportDelta } from "../../../core/brain/report-snapshot.ts";
 import { buildTimelineIndex } from "../../../core/brain/temporal/build-index.ts";
@@ -45,7 +46,11 @@ export async function cmdBrainWeekly(argv: string[]): Promise<number> {
     config ? { configPath: config } : {},
   );
   // The board field after the snapshot, never in it (task-board WP11, design L4.1); the shell is local.
-  const board = weeklyBoard(vault, { windowStart: synth.windowStart, windowEnd: synth.windowEnd });
+  const board = weeklyBoard(vault, {
+    windowStart: synth.windowStart,
+    windowEnd: synth.windowEnd,
+    source: boardStoreSource(config),
+  });
   if (flags["json"]) {
     process.stdout.write(
       JSON.stringify(

@@ -13,6 +13,7 @@ import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:tes
 import { chmodSync, cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import * as expire from "../../../src/core/board/expire.ts";
 import {
@@ -134,9 +135,11 @@ describe("expiry and quiet questions (12.2)", () => {
     ok(d.e.vault, { action: "ack", id: undone }, humanContext());
     ok(d.e.vault, { action: "undo", id: undone }, humanContext());
     const pending = () =>
-      quietCardQuestions(d.e.vault, { reach: TRANSPORT_REACH.local, now: onDay(40) }).map(
-        (q) => q.identity,
-      );
+      quietCardQuestions(d.e.vault, {
+        source: OWN_STORE,
+        reach: TRANSPORT_REACH.local,
+        now: onDay(40),
+      }).map((q) => q.identity);
     expect(pending().toSorted()).toEqual([still, undone].toSorted());
     step(d, 41);
     expect(proposals(d.e).length).toBe(6);
@@ -169,7 +172,9 @@ describe("expiry and quiet questions (12.2)", () => {
     const quiet = card(d.e.vault, "Quiet card");
     step(d, 31);
     const now = onDay(31);
-    expect(quietCardQuestions(d.e.vault, { reach: TRANSPORT_REACH.local, now })).toEqual([
+    expect(
+      quietCardQuestions(d.e.vault, { source: OWN_STORE, reach: TRANSPORT_REACH.local, now }),
+    ).toEqual([
       {
         identity: quiet,
         title: "Quiet card",
@@ -178,8 +183,10 @@ describe("expiry and quiet questions (12.2)", () => {
         close: `o2b brain board close ${quiet} --reason cancelled`,
       },
     ]);
-    expect(quietCardQuestions(d.e.vault, { reach: TRANSPORT_REACH.remote, now })).toEqual([]);
-    expect(quietCardQuestions(d.e.vault, { now })).toEqual([]);
+    expect(
+      quietCardQuestions(d.e.vault, { source: OWN_STORE, reach: TRANSPORT_REACH.remote, now }),
+    ).toEqual([]);
+    expect(quietCardQuestions(d.e.vault, { source: OWN_STORE, now })).toEqual([]);
   });
 
   test.skipIf(CHMOD_CANNOT_DENY)(

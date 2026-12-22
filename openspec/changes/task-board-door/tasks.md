@@ -49,7 +49,7 @@ Two lines run side by side: 2.1, 2.3, 3.1 and 2.2, 2.4. They meet in `src/core/p
 - [x] 1.1 G1: `tests/core/board/below-reach.test.ts`, one case for each function of the row, each run once with its guard removed. `boardHeldHere` gains its guard.
 - [x] 1.2 G2: reads of a second store in the apply of an answer.
 - [x] 1.3 G3: `tests/core/board/projection-quarantine.test.ts`, for a pledge, an obligation and a lane whose state cannot be read.
-- [ ] 1.4 G4: `tests/contract/board-one-configuration.test.ts`. The second run, without the scope, lists the calls that lack a parameter; at the end of section 4 it is green but for the calls the contract page lists.
+- [ ] 1.4 G4: `tests/contract/board-one-configuration.test.ts`. The second run, without the scope, lists the calls that lack a parameter; at the end of section 4 it is green but for the calls the contract page lists. The run after 3.3 stands in `evidence.md`; the one after section 4 is open.
 - [x] 1.5 G5 and G6: `tests/core/board/write-stops.test.ts`, for both forms of a brain and both stops.
 - [x] 1.6 G8: `tests/contract/board-two-vaults.test.ts`. The case of the memory of unreachable items is written with 3.1, failing first, beside the other cases of the pointer in `tests/core/board/dream-candidates-pointer.test.ts`.
 - [x] 1.7 Run each test of the table of held properties alone. Correct a row that names the wrong test.
@@ -68,7 +68,7 @@ Each of 3.2 and 3.3 begins with the failing rows of G7 for its members and bring
 
 - [x] 3.1 The memory of unreachable work items becomes a map by store id.
 - [x] 3.2 The members of `BoardHost` and `SessionHost`, `claudeSessionRootsSettingOf(read)`, the structural types of a session root and of a repository layout, and every reader of the process inside the board, with every caller of a changed function. The three host errors become subclasses of `MissingOperationError`.
-- [ ] 3.3 `BoardStoreSource`, `src/core/runtime/board-store.ts` and `tests/core/board/store-source-order.test.ts`; then every caller: the command and the tool, the briefs and the digest with their commands and tools, the doctor with its three entries, and after `dream-door` the session hook, `session-lifecycle.ts` and the lane. The path reaches every function of another module that takes one.
+- [ ] 3.3 `BoardStoreSource`, `src/core/runtime/board-store.ts` and `tests/core/board/store-source-order.test.ts`; then every caller: the command and the tool, the briefs and the digest with their commands and tools, the doctor with its three entries, and after `dream-door` the session hook, `session-lifecycle.ts` and the lane. The path reaches every function of another module that takes one. Done but for the three files that follow `dream-door`, and with them `machineBoardStore`, the optional source of `configuredBoardStore` and the source inside `sessionBoardSource`.
 
 ## 4. The daily pass (design Decision 5)
 

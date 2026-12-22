@@ -511,8 +511,14 @@ function sameBoard(stamp: HtmlStamp, request: BoardShowRequest): boolean {
 }
 
 /** The context of this machine's own rewrite: its whole local board, at local reach. */
-function machineContext(nowMs: number): BoardReadContext {
-  return { readable: () => true, now: new Date(nowMs), project: null, captureProject: null };
+function machineContext(nowMs: number, configPath: string | undefined): BoardReadContext {
+  return {
+    readable: () => true,
+    now: new Date(nowMs),
+    project: null,
+    captureProject: null,
+    configPath,
+  };
 }
 
 /** The level and slice of `stamp`; the common board for a stamp that names none this build reads. */
@@ -554,7 +560,7 @@ export function refreshBoardHtml(
       vault,
       {
         ...stampedRequest(readHtmlStamp(store)),
-        context: machineContext(nowMs),
+        context: machineContext(nowMs, configPath),
         view,
         ...(configPath !== undefined ? { configPath } : {}),
         // The board the stamp read inside the lock names (ruling 4).

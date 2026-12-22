@@ -1,3 +1,5 @@
+import { MissingOperationError } from "../../src/core/paths/index.ts";
+import { boardStoreSource } from "../../src/core/runtime/board-store.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * The hook-side glue of the session start digest's topic and pinned
@@ -126,6 +128,11 @@ export async function buildAgentContextBlocks(
   };
 }
 
+/** Say an operation the hook did not hand over; any other failure leaves its block out in silence. */
+function sayMissingOperation(err: unknown): void {
+  if (err instanceof MissingOperationError) process.stderr.write(`o2b-hook: ${err.message}\n`);
+}
+
 /**
  * The board's ready titles in the room the heads and pinned blocks leave
  * of their share; "" when there is none, when the session's directory is
@@ -143,9 +150,10 @@ function buildBoard(
         ? SESSION_BLOCK_MAX_CHARS
         : options.limits.agentRoomChars - before.reduce((sum, block) => sum + measure(block), 0);
     if (room <= 0 || options.workspaceDir === null) return "";
+    const source = boardStoreSource(options.configPath);
     // Refusals first: below local reach, or where the board is not held, no project is resolved.
     const store =
-      options.board === undefined ? boardSessionStore() : (options.board?.store ?? null);
+      options.board === undefined ? boardSessionStore(source) : (options.board?.store ?? null);
     if (store === null) return "";
     const probeMs = Math.min(BOARD_SESSION_PROBE_MS, deadline - Date.now());
     if (probeMs <= 0) return "";
@@ -166,7 +174,7 @@ function buildBoard(
               return [...read.fold.cards.values()].some((card) => card.project === key);
             },
           }
-        : {}),
+        : { source }),
     });
     if (project === null || Date.now() >= deadline) return "";
     const block = boardSessionBlock(options.vault, {
@@ -185,7 +193,9 @@ function buildBoard(
       outsideBoundary: false,
     });
     return block;
-  } catch {
+  } catch (err) {
+    // An operation the hook left out is said, and the injection goes on.
+    sayMissingOperation(err);
     return "";
   }
 }

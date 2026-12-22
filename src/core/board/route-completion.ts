@@ -74,7 +74,15 @@ import {
 } from "./constants.ts";
 import { foldBoard } from "./fold.ts";
 import { groupHeads } from "./heads.ts";
-import { boardHeld, boardShardsUnread, configuredBoardStore, readBoardRecords } from "./read.ts";
+import {
+  boardHeld,
+  boardShardsUnread,
+  configPathOption,
+  configuredBoardStore,
+  readBoardRecords,
+  requireBoardStoreSource,
+  type BoardStoreSource,
+} from "./read.ts";
 import { writeBoardRecords, type BoardWrite } from "./write.ts";
 
 /** A pledge or an obligation completed on a handle that is not the configured store (L8). */
@@ -100,7 +108,9 @@ export interface CompleteItemOptions {
   readonly agent?: string;
   /** The host that names the agent of a caller that names none. */
   readonly boardHost: Pick<BoardHost, "agentName">;
-  /** The store handle for the milestone and the board's records; the configured store when absent. */
+  /** The configured store, and the configuration every record of the completion is written under. */
+  readonly source: BoardStoreSource;
+  /** The store handle for the milestone and the board's records; the store of `source` when absent. */
   readonly store?: StoreHandle;
 }
 
@@ -121,10 +131,10 @@ function text(value: string | undefined): string | undefined {
   return trimmed === undefined || trimmed === "" ? undefined : trimmed;
 }
 
-/** Whether `store` is the store the machine config names. */
-function isConfiguredStore(store: StoreHandle | undefined): boolean {
+/** Whether the store of the completion is the one its source names. */
+function isConfiguredStore({ store, source }: CompleteItemOptions): boolean {
   if (store === undefined) return true;
-  const configured = configuredBoardStore();
+  const configured = configuredBoardStore(source);
   return configured !== null && resolve(configured.root) === resolve(store.root);
 }
 
@@ -166,6 +176,7 @@ function writeGrounds(
     const written = writeBoardRecords(vault, [write], {
       channel: options.actor === "human" ? "cli" : "mcp",
       agent,
+      source: options.source,
       ...(options.store !== undefined ? { store: options.store } : {}),
     });
     if ("written" in written) return null;
@@ -228,7 +239,10 @@ function completeMilestone(
   options: CompleteItemOptions,
   agent: string,
 ): CompleteItemAnswer {
-  const read = options.store === undefined ? readTopics() : readTopicsOf(options.store);
+  const read =
+    options.store === undefined
+      ? readTopics(options.source.configPath)
+      : readTopicsOf(options.store);
   const home = read.fold.canonical(owner);
   const topic = home === null ? undefined : read.fold.topics.get(home);
   const found = topic?.items.find(
@@ -247,10 +261,12 @@ function completeMilestone(
   const authority: Authority = options.actor === "human" ? "human" : "agent";
   const evidence = text(options.evidence);
   const body = { milestone: item, ...(evidence !== undefined ? { evidence } : {}) };
-  if (isConfiguredStore(options.store)) {
-    writeTopicEvents([{ kind: TOPIC_MILESTONE_DONE_KIND, topic: owner, authority, body, agent }], {
-      vault,
-    });
+  const stamped = { vault, ...configPathOption(options.source.configPath) };
+  if (isConfiguredStore(options)) {
+    writeTopicEvents(
+      [{ kind: TOPIC_MILESTONE_DONE_KIND, topic: owner, authority, body, agent }],
+      stamped,
+    );
   } else {
     // The topic writer writes to the configured store only: on another
     // handle the same record goes through the same append, private when
@@ -259,7 +275,7 @@ function completeMilestone(
     const full = { ...body, [AUTHORITY_FIELD]: authority };
     const rejected = topicBodyRejection(TOPIC_MILESTONE_DONE_KIND, owner, full);
     if (rejected !== null) return { refused: REFUSAL_UNKNOWN_TARGET, message: rejected };
-    assertStoreNativeWrite({ vault });
+    assertStoreNativeWrite(stamped);
     assertStoreIdentityForWrite(store.root, store.storeId, store.device);
     appendStoreRecords(
       store,
@@ -273,10 +289,13 @@ function completeMilestone(
           private: read.fold.topics.get(owner)?.private === true || found.private,
         },
       ],
-      { vault },
+      stamped,
     );
   }
-  const after = options.store === undefined ? readTopics() : readTopicsOf(options.store);
+  const after =
+    options.store === undefined
+      ? readTopics(options.source.configPath)
+      : readTopicsOf(options.store);
   const now = after.fold.topics.get(after.fold.canonical(owner) ?? owner);
   const done = now?.items.find((i) => i.id === item && i.owner === owner)?.done !== undefined;
   return done ? "done" : "looks-done";
@@ -321,6 +340,7 @@ function completeCard(
   const writeOptions = {
     channel,
     agent,
+    source: options.source,
     ...(options.store !== undefined ? { store: options.store } : {}),
   } as const;
   const closed = writeBoardRecords(
@@ -390,10 +410,11 @@ export function completeItem(
   options: CompleteItemOptions,
 ): CompleteItemAnswer {
   const host = requireBoardHost(options.boardHost, "completeItem", ["agentName"]);
+  const source = requireBoardStoreSource(options.source, "completeItem", ["look", "openWriter"]);
   if (privateWithheld()) return { refused: REFUSAL_LOCAL_ONLY };
-  const store = options.store ?? configuredBoardStore();
+  const store = options.store ?? configuredBoardStore(source);
   if (store === null || !boardHeld(store)) return { refused: REFUSAL_NEEDS_PRIVATE };
-  const agent = text(options.agent) ?? host.agentName(undefined);
+  const agent = text(options.agent) ?? host.agentName(source.configPath);
   const projected = projectedOf(identity);
   if (projected === null) return completeCard(vault, identity, store, options, agent);
   if (projected.kind === "milestone") {
@@ -401,7 +422,7 @@ export function completeItem(
     const answer = completeMilestone(vault, projected.owner, projected.item, options, agent);
     return withGrounds(answer, vault, identity, options, agent);
   }
-  if (!isConfiguredStore(options.store)) return { refused: REFUSAL_NO_CONFIGURED_STORE };
+  if (!isConfiguredStore(options)) return { refused: REFUSAL_NO_CONFIGURED_STORE };
   if (
     options.actor === "agent" &&
     text(options.evidence) === undefined &&

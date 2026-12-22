@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bu
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { boardStoreSource } from "../../../src/core/runtime/board-store.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { readLocal } from "../../../src/core/board/action-writes.ts";
 import { boardHeldHere } from "../../../src/core/board/actions.ts";
 import { boardItemSpec } from "../../../src/core/board/board-item-spec.ts";
@@ -77,7 +79,7 @@ function breakStore(): void {
 
 describe("below local reach the board reads nothing", () => {
   test("boardHeldHere answers that the board is not held, without a look at the store", () => {
-    const held = () => boardHeldHere(d.e.configPath, BOARD_HOST.view);
+    const held = () => boardHeldHere(boardStoreSource(d.e.configPath), BOARD_HOST.view);
     expect(held()).toBe(true);
     expect(withPrivateWithheld(true, held)).toBe(false);
     breakStore();
@@ -89,6 +91,7 @@ describe("below local reach the board reads nothing", () => {
     refusesUnread(
       (store) =>
         completeItem(d.e.vault, identity, {
+          source: OWN_STORE,
           store,
           actor: "human",
           agent: "cli",
@@ -125,8 +128,8 @@ describe("below local reach the board reads nothing", () => {
   });
 
   test("boardSessionStore names no store", () => {
-    expect(boardSessionStore()?.root).toBe(d.e.storeRoot);
-    expect(withPrivateWithheld(true, boardSessionStore)).toBeNull();
+    expect(boardSessionStore(OWN_STORE)?.root).toBe(d.e.storeRoot);
+    expect(withPrivateWithheld(true, () => boardSessionStore(OWN_STORE))).toBeNull();
   });
 
   test("readBoardDreamLogs makes no reads", async () => {

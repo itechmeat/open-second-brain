@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { completeItem } from "../../../src/core/board/route-completion.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
@@ -105,6 +106,7 @@ test("a milestone that may be in the unread shard is refused as such", () => {
   damage();
   const complete = (id: string) =>
     completeItem(f.vault, `milestone:${known}/${id}`, {
+      source: OWN_STORE,
       actor: "human",
       boardHost: BOARD_HOST,
       store: f.a,

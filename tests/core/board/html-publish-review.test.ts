@@ -13,6 +13,7 @@
  *     always name one board.
  *  6. Every refresh of a board action checks the caller's machine config.
  */
+import { boardStoreSource } from "../../../src/core/runtime/board-store.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
@@ -326,7 +327,7 @@ describe("every refresh of a board action checks the caller's config (ruling 6)"
       });
       const before = pageState(paths);
       const id = card(e.vault, "Moved by a person");
-      const context = humanContext({ configPath: other });
+      const context = humanContext({ source: boardStoreSource(other) });
       const answer =
         action === "show"
           ? runBoardAction(

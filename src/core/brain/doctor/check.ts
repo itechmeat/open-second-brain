@@ -9,6 +9,7 @@
  * the pass by being added to the registry array in `doctor.ts`.
  */
 
+import { type BoardStoreSource } from "../../board/read.ts";
 import type { TransportReach } from "../../graph/transport-reach.ts";
 import type { SearchConfigOperations } from "../../search/index.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
@@ -53,6 +54,8 @@ export interface DoctorCheckContext {
   /** The policy operations the checks read from their caller. */
   readonly policy: DoctorPolicy;
   readonly vault: string;
+  /** The store whose capture health the board check reads; absent, it skips that part. */
+  readonly board?: BoardStoreSource;
   /** Wall clock for the age-based lints, so tests can pin it. */
   readonly now: Date;
   /** Resolved `_brain.yaml`, or absent when it could not be loaded. */
@@ -159,6 +162,7 @@ export interface StoreSideCheckContext extends Pick<
   | "now"
   | "dbPath"
   | "configPath"
+  | "board"
   | "readable"
   | "reach"
   | "withholdsPrivate"

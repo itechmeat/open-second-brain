@@ -10,6 +10,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 
+import { boardStoreSource } from "../../../../src/core/runtime/board-store.ts";
 import { runBoardAction, type BoardActionRequest } from "../../../../src/core/board/actions.ts";
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
 import { boardFamilyNames, projectPageName } from "../../../../src/core/view/board-names.ts";
@@ -223,7 +224,7 @@ export function open(m: ShowMachine, request: Partial<BoardActionRequest> = {}) 
   return runBoardAction(
     m.e.vault,
     { action: "open", ...request },
-    humanContext({ configPath: m.e.configPath }),
+    humanContext({ source: boardStoreSource(m.e.configPath) }),
   );
 }
 

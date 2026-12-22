@@ -1,3 +1,4 @@
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
@@ -63,7 +64,7 @@ describe("the morning brief (12.3)", () => {
     expect(holdsBoard(JSON.stringify(without), ids)).toEqual([]);
     const withBoard = buildMorningBrief(
       d.e.vault,
-      { policy: testRulePolicy, now, topK: 10, includePrivateBoard: true },
+      { policy: testRulePolicy, now, topK: 10, privateBoard: OWN_STORE },
       defaultConfigPath(),
     );
     for (const id of ids) expect(withBoard.text).toContain(`o2b brain board ack ${id}`);

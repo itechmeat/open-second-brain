@@ -18,7 +18,6 @@
 
 import { STORE_VAULT_DIR } from "../../store/constants.ts";
 import { privateWithheld } from "../../store/caller-reach.ts";
-import type { StoreHandle } from "../../store/store-open.ts";
 import {
   BOARD_DONE_KIND,
   CARD_CLOSE_KIND,
@@ -30,8 +29,10 @@ import { foldBoard } from "../../board/fold.ts";
 import {
   boardHeld,
   boardShardsUnread,
-  configuredBoardStore,
+  type BoardStoreChoice,
+  boardStoreOf,
   readBoardRecords,
+  requireBoardStoreChoice,
 } from "../../board/read.ts";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -95,11 +96,11 @@ export function weeklyBoard(
   options: {
     readonly windowStart: string;
     readonly windowEnd: string;
-    readonly store?: StoreHandle;
-  },
+  } & BoardStoreChoice,
 ): WeeklyBoardField | null {
+  requireBoardStoreChoice(options, "weeklyBoard");
   if (privateWithheld()) return null;
-  const store = options.store ?? configuredBoardStore();
+  const store = boardStoreOf(options);
   if (store === null || !boardHeld(store)) return null;
   void vault;
   const read = readBoardRecords(store);

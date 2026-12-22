@@ -12,6 +12,7 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import type { BoardActionAnswer, BoardActionRequest } from "../../../src/core/board/actions.ts";
 import { readBoardFold } from "../../../src/core/board/read.ts";
 import { explainItem } from "../../../src/core/board/why.ts";
@@ -99,7 +100,7 @@ describe("a hidden item answers unknown-target (review of WP3 and WP5, findings 
       expect(refusalOf(answer)).toEqual({ code: "unknown-target", leaks: false });
     }
     // `explainItem` itself applies the predicate, as the projection does (finding 2).
-    const read = readBoardFold(e.vault);
+    const read = readBoardFold(e.vault, { source: OWN_STORE });
     if ("refused" in read) throw new Error("refused");
     const source = {
       fold: read.fold,

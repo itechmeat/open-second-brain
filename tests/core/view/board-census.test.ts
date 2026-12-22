@@ -16,6 +16,7 @@
  *    and into the vault root, is a family path, and an intake citing it is
  *    refused as `generated-source`.
  */
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -176,7 +177,13 @@ function expectGenerated(e: StoreEnv, note: string): void {
     e.vault,
     { kind: "note", note },
     [item("App step", [quote("App step", null, "user")])],
-    { channel: "queue", agent: "dream-agent", readable: () => true, boardHost: BOARD_HOST },
+    {
+      source: OWN_STORE,
+      channel: "queue",
+      agent: "dream-agent",
+      readable: () => true,
+      boardHost: BOARD_HOST,
+    },
   );
   expect(answer.refused?.reason).toBe(INTAKE_GENERATED_SOURCE);
 }

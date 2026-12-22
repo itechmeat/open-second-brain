@@ -40,7 +40,6 @@ import {
 import { privateWithheld } from "../store/caller-reach.ts";
 import { purgeLostBoardHtml } from "../store/partition-leave.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import {
   BOARD_FENCE_ORIGIN,
   BOARD_NEEDS_PRIVATE,
@@ -73,7 +72,13 @@ import type { BoardPages } from "./board-pages.ts";
 import { showBoard } from "./show.ts";
 import type { BoardAnswer, BoardCaptureProject, BoardCurrentProject } from "./projection.ts";
 import { projectionWindows } from "./projection-sources.ts";
-import { boardHeld, lookAtConfiguredBoardStore } from "./read.ts";
+import {
+  boardHeld,
+  configPathOption,
+  configuredBoardStore,
+  requireBoardStoreSource,
+  type BoardStoreSource,
+} from "./read.ts";
 import { renderBoardText, renderWhyText } from "./render-text.ts";
 import { captureAction } from "./capture-action.ts";
 import { exportSlice } from "./export.ts";
@@ -134,8 +139,8 @@ export interface BoardActionContext {
   readonly project: BoardCurrentProject | null;
   /** The project a capture would get (D27.6), as the caller resolved it. */
   readonly captureProject: BoardCaptureProject | null;
-  /** The machine config the store root is resolved from; the default one when absent. */
-  readonly configPath?: string;
+  /** The configured store, and the machine config every read and write of the action uses. */
+  readonly source: BoardStoreSource;
   /** The store handle to read and write instead of the configured store (design D26). */
   readonly store?: StoreHandle;
   /** The caller's session id, when it has one: a claim and a note record it (D2, D9.8). */
@@ -217,22 +222,16 @@ function refused(
   return { action, changed: [], answer: null, text: message, refusal: { code, message, names } };
 }
 
-/** The caller's machine config, for a page refresh's checks (review of WP17, ruling 6). */
-function configOf(context: BoardActionContext): { readonly configPath?: string } {
-  return context.configPath !== undefined ? { configPath: context.configPath } : {};
-}
-
 /** The configured store when it holds the board, else `null` (L2); its own error when it cannot be inspected. */
-function configuredHeldStore(configPath: string | undefined): StoreHandle | null {
-  const look = lookAtConfiguredBoardStore(configPath);
-  if ("error" in look) throw look.error;
-  return look.store !== null && boardHeld(look.store) ? look.store : null;
+function configuredHeldStore(source: BoardStoreSource): StoreHandle | null {
+  const store = configuredBoardStore(source);
+  return store !== null && boardHeld(store) ? store : null;
 }
 
 /** The store of the read, or `null` when the board is not held here (L2). */
 function boardStore(context: BoardActionContext): StoreHandle | null {
   if (context.store !== undefined) return boardHeld(context.store) ? context.store : null;
-  return configuredHeldStore(context.configPath);
+  return configuredHeldStore(context.source);
 }
 
 /**
@@ -243,14 +242,12 @@ function boardStore(context: BoardActionContext): StoreHandle | null {
  * error, as `runBoardAction` does. Below local reach the answer is that the
  * board is not held, before anything is read (L3).
  */
-export function boardHeldHere(configPath: string | undefined, view: ViewTargetHost): boolean {
+export function boardHeldHere(source: BoardStoreSource, view: ViewTargetHost): boolean {
   const host = requireViewTargetHost(view, "boardHeldHere", ["configuredViewTargetDir"]);
+  requireBoardStoreSource(source, "boardHeldHere", ["look", "root"]);
   if (privateWithheld()) return false;
-  purgeLostHtml(null, {
-    ...(configPath === undefined ? {} : { configPath }),
-    view: host,
-  });
-  return configuredHeldStore(configPath) !== null;
+  purgeLostHtml(null, { source, view: host });
+  return configuredHeldStore(source) !== null;
 }
 
 /** The answer of every action on a machine where the board is not held (L2). */
@@ -304,7 +301,7 @@ function showAnswer(
         store,
         shown,
         context,
-        context.configPath,
+        context.source.configPath,
         context.boardHost.view,
       )),
   };
@@ -322,7 +319,7 @@ function showAnswer(
   }
   if (own !== null) {
     context.pages.refreshBoardHtml(store, vault, context.now.getTime(), {
-      ...configOf(context),
+      ...configPathOption(context.source.configPath),
       view: context.boardHost.view,
     });
   }
@@ -425,8 +422,8 @@ function writeAnswer(
   const options = {
     channel: context.channel,
     agent,
+    source: context.source,
     ...(context.store !== undefined ? { store: context.store } : {}),
-    ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
   };
   const priorStates = (): Array<string | null> =>
     identities.map((id) => stateOf(before, board, id));
@@ -472,6 +469,7 @@ function writeAnswer(
       actor: context.authority,
       agent,
       boardHost: context.boardHost,
+      source: context.source,
       ...(evidence !== undefined ? { evidence } : {}),
       ...(relay !== undefined ? { relay } : {}),
       ...(context.store !== undefined ? { store: context.store } : {}),
@@ -642,6 +640,7 @@ export function runBoardAction(
   context: BoardActionContext,
 ): BoardActionAnswer {
   requireBoardHost(context.boardHost, "runBoardAction", ACTION_HOST);
+  requireBoardStoreSource(context.source, "runBoardAction", ["look", "openWriter", "root"]);
   if (privateWithheld()) return refused(request.action, REFUSAL_LOCAL_ONLY, LOCAL_ONLY_LINE);
   purgeLostHtml(vault, { ...context, view: context.boardHost.view });
   const store = boardStore(context);
@@ -665,7 +664,7 @@ export function runBoardAction(
       // A board write through this machine rewrites the page while it exists (D20.7).
       if (answer.refusal === null) {
         context.pages.refreshBoardHtml(store, vault, context.now.getTime(), {
-          ...configOf(context),
+          ...configPathOption(context.source.configPath),
           view: context.boardHost.view,
         });
       }
@@ -692,17 +691,15 @@ function purgeLostHtml(
   vault: string | null,
   context: {
     readonly store?: StoreHandle;
-    readonly configPath?: string;
+    readonly source: BoardStoreSource;
     readonly view?: ViewTargetHost;
   },
 ): void {
   const view = requireViewTargetHost(context.view, "purgeLostHtml", ["configuredViewTargetDir"]);
   if (privateWithheld()) return;
   try {
-    const root =
-      context.store?.root ??
-      resolveConfiguredStoreRoot(context.configPath, vault ?? undefined).root;
-    purgeLostBoardHtml(root, vault, view);
+    const root = context.store?.root ?? context.source.root(vault);
+    purgeLostBoardHtml(root, vault, view, context.source.configPath);
   } catch {
     // No store root here: there is no page to remove either.
   }

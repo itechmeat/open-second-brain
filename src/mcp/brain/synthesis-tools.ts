@@ -6,6 +6,7 @@
  * extracted structure or reads existing edges, and never calls an LLM.
  */
 
+import { boardStoreSource } from "../../core/runtime/board-store.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { contextRecordOrigin } from "./shared.ts";
@@ -256,7 +257,7 @@ function checkpointBoardStep(ctx: ServerContext, sessionId: string, agent: strin
         homeDir: boardHomeDir(),
         session: sessionId,
         boardHost: BOARD_HOST,
-        ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
+        source: boardStoreSource(ctx.configPath ?? undefined),
       },
     );
     if (answer.refused !== null) {

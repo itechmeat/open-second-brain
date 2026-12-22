@@ -21,7 +21,6 @@
 
 import { privateWithheld } from "../store/caller-reach.ts";
 import { DAY_MS } from "../store/constants.ts";
-import type { StoreHandle } from "../store/store-open.ts";
 import { readLocal, seenFor } from "./action-writes.ts";
 import {
   CARD_EXPIRE_KIND,
@@ -33,15 +32,21 @@ import {
   STATE_EXPIRED,
 } from "./constants.ts";
 import { requireBoardHost, type BoardHost } from "../paths/index.ts";
-import { boardHeld, boardShardsUnread, configuredBoardStore, readBoardRecords } from "./read.ts";
+import {
+  boardHeld,
+  boardShardsUnread,
+  boardStoreOf,
+  boardTargetOf,
+  readBoardRecords,
+  requireBoardStoreTarget,
+  type BoardStoreTarget,
+} from "./read.ts";
 import { writeBoardRecords, type BoardWrite } from "./write.ts";
 
-export interface ExpireInboxOptions {
-  /** The store handle to read and write instead of the configured store (design D26). */
-  readonly store?: StoreHandle;
+export type ExpireInboxOptions = BoardStoreTarget & {
   /** The host that names the agent of the records. */
   readonly boardHost: Pick<BoardHost, "agentName">;
-}
+};
 
 export interface ExpireInboxAnswer {
   /** The short identities of the cards expired, in fold order. */
@@ -65,11 +70,12 @@ export function expireInbox(
   options: ExpireInboxOptions,
 ): ExpireInboxAnswer {
   const boardHost = requireBoardHost(options.boardHost, "expireInbox", ["agentName"]);
+  requireBoardStoreTarget(options, "expireInbox", ["look", "openWriter"]);
   if (privateWithheld()) return answer([], [], REFUSAL_LOCAL_ONLY);
   // The held check before any board record or setting is read (L2); a store
   // that exists and cannot be inspected throws its own error, never the
   // needs-private answer (lead ruling on the review of WP2, finding 3).
-  const store = options.store ?? configuredBoardStore();
+  const store = boardStoreOf(options);
   if (store === null || !boardHeld(store)) return answer([], [], REFUSAL_NEEDS_PRIVATE);
   const read = readBoardRecords(store);
   const unread = boardShardsUnread(read.unreadable);
@@ -90,9 +96,9 @@ export function expireInbox(
   }
   if (writes.length === 0) return answer([], [], null);
   const written = writeBoardRecords(vault, writes, {
+    ...boardTargetOf(options),
     channel: "rule",
     boardHost,
-    ...(options.store !== undefined ? { store: options.store } : {}),
   });
   if ("refused" in written) return answer([], [], written.refused);
   // What was done is read from the fold after the write, never from the

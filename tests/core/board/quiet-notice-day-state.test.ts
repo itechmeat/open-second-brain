@@ -23,6 +23,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
@@ -123,7 +124,9 @@ describe("a read for the notice that found nothing to ask keeps the day", () => 
   test("only the hook's read keeps it, and only at local reach: a caller without the hook's source of the board, or below local reach, keeps nothing", () => {
     const { e, storeId } = setup("o2b-quiet-day-nothing-");
     const path = quietNoticeDayPath(storeId);
-    expect(pendingDreamDigest(e.vault, undefined, TRANSPORT_REACH.local)).toBeNull();
+    expect(
+      pendingDreamDigest(e.vault, undefined, TRANSPORT_REACH.local, { source: OWN_STORE }),
+    ).toBeNull();
     expect(existsSync(path)).toBe(false);
     expect(
       pendingDreamDigest(e.vault, undefined, TRANSPORT_REACH.remote, sessionBoardSource(e.vault)),

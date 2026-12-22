@@ -1,3 +1,4 @@
+import { boardStoreSource } from "../../core/runtime/board-store.ts";
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
@@ -110,7 +111,10 @@ export async function toolBrainMorningBrief(
       ...(readable !== undefined ? { readable } : {}),
       withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
       // The board's quiet questions at local reach only (change task-board, design L4.4).
-      includePrivateBoard: contextReach(ctx) === TRANSPORT_REACH.local,
+      privateBoard:
+        contextReach(ctx) === TRANSPORT_REACH.local
+          ? boardStoreSource(ctx.configPath ?? undefined)
+          : null,
       lookbackDays,
       ...(maxCharsPerMemory !== undefined ? { maxCharsPerMemory } : {}),
       ...(maxTotalChars !== undefined ? { maxTotalChars } : {}),
@@ -253,6 +257,7 @@ export async function toolBrainDigest(
         ...(readable !== undefined ? { readable } : {}),
         ...(restricted ? { withholdsPrivate: true } : {}),
         ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
+        boardStore: boardStoreSource(ctx.configPath ?? undefined),
       },
       defaultConfigPath(),
     );
@@ -474,7 +479,11 @@ export async function toolBrainWeeklySynthesis(
   // The board field after the snapshot, at local reach only (task-board WP11, design L4.1).
   const board =
     contextReach(ctx) === TRANSPORT_REACH.local
-      ? weeklyBoard(ctx.vault, { windowStart: synth.windowStart, windowEnd: synth.windowEnd })
+      ? weeklyBoard(ctx.vault, {
+          windowStart: synth.windowStart,
+          windowEnd: synth.windowEnd,
+          source: boardStoreSource(ctx.configPath ?? undefined),
+        })
       : null;
   return {
     ...envelope,
@@ -701,7 +710,10 @@ export async function toolBrainToday(
     platformDirsEnv: processDirsEnv(),
     now: new Date(),
     // The board section at local reach only (task-board WP11, design L4).
-    board: contextReach(ctx) === TRANSPORT_REACH.local,
+    board:
+      contextReach(ctx) === TRANSPORT_REACH.local
+        ? boardStoreSource(ctx.configPath ?? undefined)
+        : null,
     ...(refs.filtersNothing ? {} : { eventAtReach: (ev) => eventAtReach(refs, ev) }),
     ...(readable === undefined ? {} : { readable }),
     ...(lookbackDays !== undefined ? { activityLookbackDays: lookbackDays } : {}),

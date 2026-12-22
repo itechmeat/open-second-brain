@@ -7,6 +7,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
+import { OWN_STORE } from "../../../helpers/own-store.ts";
 import {
   runBoardAction,
   type BoardActionAnswer,
@@ -28,6 +29,7 @@ export function dayFromToday(days: number): string {
 /** The context of the CLI (human authority) at local reach. */
 export function humanContext(over: Partial<BoardActionContext> = {}): BoardActionContext {
   return {
+    source: OWN_STORE,
     readable: () => true,
     authority: "human",
     agent: "cli",

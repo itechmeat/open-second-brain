@@ -67,7 +67,7 @@
 
 import { createHash } from "node:crypto";
 
-import { requireBoardHost, type BoardHost } from "../paths/index.ts";
+import { type BoardHost, MissingOperationError, requireBoardHost } from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import type { StoreHandle } from "../store/store-open.ts";
@@ -130,7 +130,14 @@ import { boardProjectKey } from "./project.ts";
 import { resolveBoardProject } from "./project-resolver.ts";
 import { buildBoard, type BoardItem } from "./projection.ts";
 import { generatedSourceReason, type SourceTurn } from "./provenance.ts";
-import { boardCaptureOn, boardHeld, configuredBoardStore } from "./read.ts";
+import {
+  boardCaptureOn,
+  boardHeld,
+  configPathOption,
+  configuredBoardStore,
+  requireBoardStoreSource,
+  type BoardStoreSource,
+} from "./read.ts";
 import { newCardId, type BoardEvidenceEntry } from "./records.ts";
 import { writeBoardRecords, type BoardWrite, type BoardWriteChannel } from "./write.ts";
 
@@ -182,8 +189,9 @@ export interface CaptureContext {
     readonly lineageRoot: string | null;
     readonly path?: string;
   };
+  readonly source: BoardStoreSource;
+  /** The handle to use instead of the store the source looks at (design D26). */
   readonly store?: StoreHandle;
-  readonly configPath?: string;
   /** The session facts and view target resolution the caller supplies. */
   readonly boardHost: BoardHost;
   /**
@@ -224,7 +232,7 @@ export function captureRetryKey(
 /** The store of the capture, or `null` when the board is not held here (L2). */
 function captureStore(context: CaptureContext): StoreHandle | null {
   if (context.store !== undefined) return boardHeld(context.store) ? context.store : null;
-  const store = configuredBoardStore(context.configPath);
+  const store = configuredBoardStore(context.source);
   return store !== null && boardHeld(store) ? store : null;
 }
 
@@ -241,6 +249,10 @@ export function captureItems(
     "repositoryLayout",
     "sessions.detectAdapterFromHead",
     "view.configuredViewTargetDir",
+  ]);
+  const { configPath } = requireBoardStoreSource(context.source, "captureItems", [
+    "look",
+    "openWriter",
   ]);
   if (privateWithheld()) return whole(REFUSAL_LOCAL_ONLY, LOCAL_ONLY_LINE);
   const store = captureStore(context);
@@ -277,7 +289,7 @@ export function captureItems(
   // A stopped brain refuses the call by name; below, a failed append is one item's failure.
   assertStoreNativeWrite({
     vault,
-    ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+    ...configPathOption(configPath),
   });
   const session = context.session?.trim() || null;
   const transcriptPath = context.transcript?.path;
@@ -286,7 +298,7 @@ export function captureItems(
       { path: transcriptPath },
       {
         vault,
-        ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+        ...configPathOption(configPath),
         deviceStateDir: store.deviceStateDir,
       },
       boardHost.view,
@@ -306,6 +318,7 @@ export function captureItems(
   // The projected items, read whole or not before the first write (lead ruling 3 on the review of WP9).
   const board = buildBoard(vault, {
     store,
+    configPath,
     audience: "local",
     readable: context.readable,
     now: context.now,
@@ -355,6 +368,8 @@ class CaptureRun {
     try {
       return this.one(raw, index);
     } catch (err) {
+      // An operation the caller left out is a defect of the composition, never one item's failure.
+      if (err instanceof MissingOperationError) throw err;
       const message = err instanceof Error ? err.message : String(err);
       return this.refused(
         index,
@@ -420,6 +435,7 @@ class CaptureRun {
     try {
       project = this.decideProject();
     } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       const message = err instanceof Error ? err.message : String(err);
       return this.refused(
         index,
@@ -475,9 +491,10 @@ class CaptureRun {
         channel: this.context.channel,
         agent: this.context.agent,
         ...(this.context.store !== undefined ? { store: this.context.store } : {}),
-        ...(this.context.configPath !== undefined ? { configPath: this.context.configPath } : {}),
+        source: this.context.source,
       });
     } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       // An append that fails is this item's failure: the others of the call go on,
       // and a retry of its key writes the step the fold does not hold (D6.4.1).
       return refusal(
@@ -504,6 +521,7 @@ class CaptureRun {
       reach: "local",
       homeDir: this.context.homeDir!,
       boardHost: this.context.boardHost,
+      source: this.context.source,
     });
     return resolved === null ? { key: null, via: null } : { key: resolved.key, via: resolved.via };
   }

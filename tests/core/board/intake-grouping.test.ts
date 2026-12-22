@@ -16,6 +16,7 @@
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import * as actionWrites from "../../../src/core/board/action-writes.ts";
 import { intakeCandidates, type IntakeContext } from "../../../src/core/board/intake.ts";
 import { configuredBoardStore, readBoardFold } from "../../../src/core/board/read.ts";
@@ -39,6 +40,7 @@ afterEach(() => {
 });
 
 const queue: IntakeContext = {
+  source: OWN_STORE,
   channel: "queue",
   agent: "dream-agent",
   readable: () => true,
@@ -62,7 +64,7 @@ async function oneTurn(e: StoreEnv) {
 
 /** Every card: its title and its quotes. */
 function cards(e: StoreEnv) {
-  const read = readBoardFold(e.vault);
+  const read = readBoardFold(e.vault, { source: OWN_STORE });
   if ("refused" in read) throw new Error("refused");
   return [...read.fold.cards.values()].map((c) => [
     c.title,

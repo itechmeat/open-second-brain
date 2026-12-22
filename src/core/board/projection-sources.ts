@@ -42,7 +42,7 @@ import { readStreamRecords } from "../store/read/stream-read.ts";
 import { TOPIC_STREAM } from "../topics/constants.ts";
 import { foldTopics, type TopicFold } from "../topics/fold.ts";
 import { parseFrontmatterText } from "../vault.ts";
-import { BOARD_SETTINGS } from "../paths/index.ts";
+import { BOARD_SETTINGS, MissingOperationError } from "../paths/index.ts";
 import type { ObligationSource, PledgeSource, ProjectionWindows } from "./projection-rows.ts";
 
 /** A store the projection reads: its root and the partitions this machine holds. */
@@ -94,7 +94,7 @@ export function localProjectedSources(
   vault: string | null,
   now: Date,
   readable: (rel: string) => boolean,
-  configPath?: string,
+  configPath: string | undefined,
 ): ProjectedSources {
   const root = laneVaultRoot(vault);
   const partial: string[] = [];
@@ -111,7 +111,8 @@ export function localProjectedSources(
         due: item.due,
         fulfilled: item.fulfilled,
       }));
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     partial.push(PLEDGES_SOURCE);
   }
   let obligations: ObligationSource[] = [];
@@ -130,17 +131,19 @@ export function localProjectedSources(
           ...(createdMs !== undefined ? { createdMs } : {}),
         };
       });
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     partial.push(OBLIGATIONS_SOURCE);
   }
   return { pledges, obligations, partial };
 }
 
 /** The lane targets held in quarantine, from the cached lane fold; none when it cannot be read. */
-function laneQuarantine(configPath?: string): ReadonlySet<string> {
+function laneQuarantine(configPath: string | undefined): ReadonlySet<string> {
   try {
     return laneStoreFold(configPath).quarantined ?? new Set();
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return new Set();
   }
 }
@@ -258,8 +261,10 @@ export function vaultProjectedSources(
   vault: string | null,
   store: ProjectionStore | null,
   readable: (rel: string) => boolean,
+  configPath: string | undefined,
 ): ProjectedSources {
-  if (vault !== null && !lanePagesInStore(vault)) return vaultPageSources(vault, readable);
+  if (vault !== null && !lanePagesInStore(vault, configPath))
+    return vaultPageSources(vault, readable);
   return store === null
     ? { pledges: [], obligations: [], partial: [] }
     : vaultLaneSources(store, readable);

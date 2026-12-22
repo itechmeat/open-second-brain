@@ -13,6 +13,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { relative } from "node:path";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_STREAM } from "../../../src/core/board/constants.ts";
 import { readBoardFold, type BoardRead } from "../../../src/core/board/read.ts";
 import { newCardId } from "../../../src/core/board/records.ts";
@@ -57,7 +58,7 @@ describe("the reader passes only this device's private board shards (review find
     const answer = writeBoardRecords(
       null,
       [{ kind: "card-create", body: createBody(ours, { authority: undefined }) }],
-      { channel: "mcp", agent: "agent-1", store },
+      { source: OWN_STORE, channel: "mcp", agent: "agent-1", store },
     );
     expect("written" in answer).toBe(true);
     const read = fold(readBoardFold(null, { store }));
@@ -71,7 +72,7 @@ describe("the reader passes only this device's private board shards (review find
     const answer = writeBoardRecords(
       null,
       [{ kind: "board-undo", body: { target: ulidAt(Date.now()), seen: {} } }],
-      { channel: "cli", agent: "cli", store },
+      { source: OWN_STORE, channel: "cli", agent: "cli", store },
     );
     expect(answer).toMatchObject({ refused: "unknown-target" });
   });

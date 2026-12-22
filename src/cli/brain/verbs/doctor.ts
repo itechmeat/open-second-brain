@@ -1,3 +1,4 @@
+import { boardStoreSource } from "../../../core/runtime/board-store.ts";
 import { decisionThresholdsPathFor } from "../../../core/decision-model/config.ts";
 import { searchConfigOperations } from "../../helpers.ts";
 import type { SearchConfigOperations, SearchGroupsOf } from "../../../core/search/index.ts";
@@ -347,6 +348,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         // default discovery would make `--config other.yaml` diagnose one file
         // and report on another.
         configPath: config ?? defaultConfigPath(),
+        board: boardStoreSource(config ?? defaultConfigPath()),
       },
       defaultConfigPath(),
     );

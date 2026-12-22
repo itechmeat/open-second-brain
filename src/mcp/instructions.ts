@@ -19,6 +19,7 @@ import { PARAGRAPH_BREAK, renderScopeBody } from "./instruction-segments.ts";
 import { pendingDreamDigest } from "../core/delivery/digest-brief.ts";
 import type { TransportReach } from "../core/graph/transport-reach.ts";
 import { withTrustedVerifiedPrefixes } from "../core/store/verified-prefixes.ts";
+import { boardStoreSource } from "../core/runtime/board-store.ts";
 import { type ToolCapabilityReport } from "./tool-contract.ts";
 
 export interface BuildInstructionsOpts {
@@ -105,7 +106,9 @@ export function buildInstructions(opts: BuildInstructionsOpts): string {
   const vault = opts.vault;
   const digest = vault
     ? withTrustedVerifiedPrefixes(() =>
-        pendingDreamDigest(vault, opts.configPath ?? undefined, opts.reach),
+        pendingDreamDigest(vault, opts.configPath ?? undefined, opts.reach, {
+          source: boardStoreSource(opts.configPath ?? undefined),
+        }),
       )
     : null;
   const announcement = digest

@@ -14,6 +14,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 
+import { OWN_STORE } from "../helpers/own-store.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { buildAgentContextBlocks } from "../../hooks/lib/agent-context-blocks.ts";
 import {
@@ -104,7 +105,7 @@ describe("boardSessionBlock refuses before it reads", () => {
     const readers = boardReaders();
     const files = spies(fs, FS_READERS);
     const block = withPrivateWithheld(true, () =>
-      boardSessionBlock(e.vault, { project: "app", now: new Date() }),
+      boardSessionBlock(e.vault, { source: OWN_STORE, project: "app", now: new Date() }),
     );
     expect(block).toBe("");
     expect({ files: files(), stores: stores(), settings: settings(), readers: readers() }).toEqual({
@@ -137,7 +138,9 @@ describe("boardSessionBlock refuses before it reads", () => {
       const e = (env = makeStoreEnv("o2b-board-order-unheld-", { partitions: [...partitions] }));
       const settings = spies(streamRead, ["readStreamRecords"]);
       const readers = boardReaders();
-      expect(boardSessionBlock(e.vault, { project: "app", now: new Date() })).toBe("");
+      expect(
+        boardSessionBlock(e.vault, { source: OWN_STORE, project: "app", now: new Date() }),
+      ).toBe("");
       expect({ settings: settings(), readers: readers() }).toEqual({ settings: 0, readers: 0 });
       for (const restore of restores.splice(0).toReversed()) restore();
       env.cleanup();

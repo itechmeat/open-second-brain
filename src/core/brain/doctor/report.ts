@@ -6,6 +6,7 @@
  * shapes without the other importing it back.
  */
 
+import type { BoardStoreSource } from "../../board/read.ts";
 import type { TransportReach } from "../../graph/transport-reach.ts";
 import type { SearchConfigOperations } from "../../search/index.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
@@ -44,6 +45,12 @@ export interface RunDoctorOptions {
    * answer the runtime being diagnosed would get.
    */
   readonly configPath: string;
+  /**
+   * The store whose capture health the board check reads. Handed over by an
+   * entry that shows the doctor's uncertain findings; omitted, the check
+   * skips the capture health, whose one finding is of that kind.
+   */
+  readonly board?: BoardStoreSource;
   /**
    * Environment record the runtime-gate twins resolve against (the
    * lessons promotion scopes). Required: the pass derives no record

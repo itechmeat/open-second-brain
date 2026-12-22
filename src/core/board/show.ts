@@ -57,6 +57,7 @@ import { SETTING_BOARD_VAULT_BOARD, SETTING_BOARD_VAULT_NOTES } from "../store/c
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import type { StoreHandle } from "../store/store-open.ts";
+import { boardConfigPath, configPathOption } from "./read.ts";
 import {
   NEVER_OPENED,
   REFUSAL_HTML_REFUSED,
@@ -191,7 +192,6 @@ export function showBoard(
   vault: string | null,
   request: ShowBoardRequest,
   context: BoardReadContext & {
-    readonly configPath?: string;
     readonly channel?: string;
     readonly pages: BoardPages;
   },
@@ -204,6 +204,7 @@ export function showBoard(
     "machineConfig",
   ]);
   const view = requireViewTargetHost(host.view, "showBoard", ["resolveViewTargetDir"]);
+  const configPath = boardConfigPath(context);
   const pages = context.pages;
   // Anyone but a person at the command line starts an opener at most once per window (finding 1).
   const limited = context.channel !== "cli";
@@ -213,7 +214,7 @@ export function showBoard(
   const problems: string[] = [];
   let config: Readonly<Record<string, string>> = {};
   try {
-    config = host.machineConfig(context.configPath);
+    config = host.machineConfig(configPath);
   } catch {
     problems.push(
       "the machine config could not be read; the board's machine settings are defaults",
@@ -234,7 +235,7 @@ export function showBoard(
   const htmlPath = pages.boardHtmlPath(store);
   let viewDir: string | null = null;
   try {
-    viewDir = view.resolveViewTargetDir(store.root, context.configPath, vault);
+    viewDir = view.resolveViewTargetDir(store.root, configPath, vault);
   } catch {
     viewDir = null;
   }
@@ -286,7 +287,7 @@ export function showBoard(
   const launchMs =
     (settings.htmlReuseMinutes > 0 ? settings.htmlReuseMinutes : REUSE_MINUTES_DEFAULT) * 60_000;
   const stampOptions = {
-    ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+    ...configPathOption(configPath),
     view,
   };
   /** The stamp `stamp` with `opened_at` put back to `previous` when it still holds `ours` (finding 5). */
@@ -306,7 +307,7 @@ export function showBoard(
    */
   const reserveVault = (): "granted" | "recent" | "busy" | "refused" => {
     if (!limited) return "granted";
-    if (pages.boardStateRefused(store, vault, context.configPath, view)) return "refused";
+    if (pages.boardStateRefused(store, vault, configPath, view)) return "refused";
     let asked = false;
     let recent = false;
     const wrote = pages.updateHtmlStamp(
@@ -467,7 +468,7 @@ export function showBoard(
       ...shown,
       context,
       view,
-      ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+      ...configPathOption(configPath),
       decide: (answer, stamp, projected): HtmlStamp | null => {
         const items = itemsOf(answer);
         if (mode === "auto" && items.length === 0) {

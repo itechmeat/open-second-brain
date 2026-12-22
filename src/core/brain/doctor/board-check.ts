@@ -98,10 +98,11 @@ export const boardCheck: StoreSideDoctorCheck = {
           "files of the user's in the view folder. Rename one, then run o2b view render.",
       });
     }
+    if (ctx.board === undefined) return;
     const health = captureHealth(ctx.vault, {
       reach: TRANSPORT_REACH.local,
       now: ctx.now,
-      ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+      source: ctx.board,
     });
     if (!health.silent || health.line === null) return;
     out.uncertain.push({

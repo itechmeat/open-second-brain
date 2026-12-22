@@ -12,6 +12,7 @@
  */
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
@@ -101,7 +102,9 @@ function sectionOf(text: string): string[] {
 describe("a quiet question's title is data (review of WP12, ruling 4)", () => {
   test("the session-start notice: the titles inside one fence, then one keep line per card that holds its identity only", () => {
     const { d, ids } = hostileBoard("o2b-quiet-titles-notice-");
-    const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local);
+    const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, {
+      source: OWN_STORE,
+    });
     expect(notice?.text.split("\n")).toEqual([
       "Quiet cards on the board: 3 (keep, defer or close each)",
       ...fence(ids),

@@ -99,7 +99,15 @@ import { expireInbox } from "./expire.ts";
 import { quietQuestionOpen } from "./fold.ts";
 import type { BoardCard, BoardFold } from "./fold-types.ts";
 import { checkTurnsQuote } from "./intake.ts";
-import { boardCaptureOn, boardHeld, boardShardsUnread, configuredBoardStore } from "./read.ts";
+import {
+  boardCaptureOn,
+  boardHeld,
+  boardShardsUnread,
+  boardStoreOf,
+  machineBoardStore,
+  requireBoardStoreChoice,
+  type BoardStoreChoice,
+} from "./read.ts";
 import { readScanLedger } from "./scan-ledger.ts";
 import { boardTitleLine, type SessionBoard } from "./session-block.ts";
 import { boardQuietDays, raiseDueTriggers } from "./triggers.ts";
@@ -150,6 +158,8 @@ export const openCard = (card: BoardCard): boolean =>
 export interface BoardDreamContext {
   readonly vault: string | null;
   readonly store: StoreHandle;
+  /** The machine config of the pass; the default one when absent. */
+  readonly configPath?: string;
   readonly nowMs: number;
   /** An owned brain (the pass runs on the dream owner's device), else unbound. */
   readonly owned: boolean;
@@ -285,6 +295,7 @@ const STEP_HOST = Object.freeze(["agentName"] as const);
 export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepResult {
   const boardHost = requireBoardHost(context.boardHost, "runBoardDreamStep", STEP_HOST);
   const { vault, store, nowMs } = context;
+  const target = { store, configPath: context.configPath };
   const warnings: Array<{ code: string; message: string }> = [];
   const guard = (part: BoardStepPart, run: () => void): void => {
     try {
@@ -298,11 +309,11 @@ export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepRes
   const reads = context.reads?.storeId === store.storeId ? context.reads : undefined;
   const propose = (writes: BoardWrite[]): void => {
     if (writes.length === 0) return;
-    const written = writeBoardRecords(vault, writes, { channel: "queue", store, boardHost });
+    const written = writeBoardRecords(vault, writes, { channel: "queue", ...target, boardHost });
     if ("refused" in written) throw new Error("refused");
   };
   guard("expiry", () => {
-    const answer = expireInbox(vault, nowMs, { store, boardHost });
+    const answer = expireInbox(vault, nowMs, { ...target, boardHost });
     if (answer.refused !== null) throw new Error("refused");
   });
   guard("quiet", () => {
@@ -311,7 +322,7 @@ export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepRes
   });
   guard("triggers", () => {
     if (vault === null || !(context.owned || viewWriterHere(store))) return;
-    const answer = raiseDueTriggers(vault, nowMs, { store });
+    const answer = raiseDueTriggers(vault, nowMs, target);
     if ("refused" in answer) throw new Error("refused");
     if ("withheld" in answer) {
       warnings.push({
@@ -418,13 +429,14 @@ export function withBoardPass(
   });
   try {
     if (privateWithheld()) return summary;
-    const board = store ?? configuredBoardStore(opts.configPath);
+    const board = store ?? machineBoardStore(opts.configPath);
     if (board === null || !boardHeld(board)) return summary;
     const run = (): DreamRunSummary => {
       const reads = opts.boardReads;
       const result = runBoardDreamStep({
         vault,
         store: board,
+        ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
         nowMs: (opts.now ?? new Date()).getTime(),
         owned: store !== null && owned,
         boardHost,
@@ -495,13 +507,13 @@ export function quietCardQuestions(
   options: {
     readonly reach?: TransportReach;
     readonly now: Date;
-    readonly store?: StoreHandle;
     readonly board?: SessionBoard;
-  },
+  } & BoardStoreChoice,
 ): QuietQuestion[] {
   void vault;
+  requireBoardStoreChoice(options, "quietCardQuestions");
   if (options.reach !== TRANSPORT_REACH.local || privateWithheld()) return [];
-  const store = options.board?.store ?? options.store ?? configuredBoardStore();
+  const store = options.board?.store ?? boardStoreOf(options);
   if (store === null || !boardHeld(store)) return [];
   const { fold, incomplete } =
     options.board === undefined

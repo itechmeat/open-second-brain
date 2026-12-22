@@ -14,6 +14,8 @@ import * as fs from "node:fs";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { boardStoreSource } from "../../../src/core/runtime/board-store.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_NEEDS_PRIVATE } from "../../../src/core/board/constants.ts";
 import { expireInbox } from "../../../src/core/board/expire.ts";
 import {
@@ -46,6 +48,7 @@ afterEach(() => {
 });
 
 const queue: IntakeContext = {
+  source: OWN_STORE,
   channel: "queue",
   agent: "dream-agent",
   readable: () => true,
@@ -137,7 +140,7 @@ describe("the intake (review finding 5)", () => {
     const { note, session, paths } = sources(e);
     const before = treeState(e.storeRoot);
     // This device's state folder of the store, where the board's HTML page lives.
-    const look = boardRead.lookAtConfiguredBoardStore(e.configPath);
+    const look = boardRead.lookAtConfiguredBoardStore(boardStoreSource(e.configPath));
     const deviceState = "store" in look ? look.store?.deviceStateDir : undefined;
     expect(typeof deviceState).toBe("string");
     const readers = [
@@ -178,7 +181,7 @@ describe("the intake (review finding 5)", () => {
     env = makeStoreEnv("o2b-intake-order-view-");
     const e = env;
     const { note } = sources(e);
-    const store = boardRead.configuredBoardStore(e.configPath)!;
+    const store = boardRead.configuredBoardStore(boardStoreSource(e.configPath))!;
     // A machine config that is a folder cannot be read (`discoverConfig` refuses it).
     const unreadable = join(e.parent, "config-folder");
     mkdirSync(unreadable);
@@ -186,6 +189,7 @@ describe("the intake (review finding 5)", () => {
     const answer = intakeCandidates(e.vault, note, renewFrom(note), {
       ...queue,
       store,
+      source: undefined,
       configPath: unreadable,
     });
     expect({ reason: answer.refused?.reason, written: answer.written }).toEqual({
@@ -209,7 +213,7 @@ describe("the expiry (review finding 5)", () => {
     const files = spyFs();
     try {
       const answer = withPrivateWithheld(true, () =>
-        expireInbox(e.vault, Date.now(), { boardHost: BOARD_HOST }),
+        expireInbox(e.vault, Date.now(), { source: OWN_STORE, boardHost: BOARD_HOST }),
       );
       expect(answer).toEqual({ expired: [], deferred: [], refused: "local-only" });
       expect(files.calls()).toEqual([]);
@@ -229,7 +233,9 @@ describe("the expiry (review finding 5)", () => {
       spyOn(boardWrite, "writeBoardRecords"),
     ];
     try {
-      expect(expireInbox(e.vault, Date.now(), { boardHost: BOARD_HOST })).toEqual({
+      expect(
+        expireInbox(e.vault, Date.now(), { source: OWN_STORE, boardHost: BOARD_HOST }),
+      ).toEqual({
         expired: [],
         deferred: [],
         refused: "needs-private",
@@ -252,9 +258,9 @@ describe("a store that exists and cannot be inspected is not 'no store' (lead ru
     expect(() => intakeCandidates(e.vault, note, renewFrom(note), queue)).toThrow(
       StoreIdentityError,
     );
-    expect(() => expireInbox(e.vault, Date.now(), { boardHost: BOARD_HOST })).toThrow(
-      StoreIdentityError,
-    );
+    expect(() =>
+      expireInbox(e.vault, Date.now(), { source: OWN_STORE, boardHost: BOARD_HOST }),
+    ).toThrow(StoreIdentityError);
     expect(treeState(e.storeRoot)).toEqual(before);
   });
 });
@@ -307,9 +313,13 @@ describe("a withheld note and an unresolvable device (ruling 8)", () => {
       process.env["O2B_DEVICE_ID"] = "not a device id";
       chmodSync(e.parent, 0o555);
       lockedDir = e.parent;
-      expect(Object.keys(boardRead.lookAtConfiguredBoardStore(e.configPath))).toEqual(["error"]);
+      expect(
+        Object.keys(boardRead.lookAtConfiguredBoardStore(boardStoreSource(e.configPath))),
+      ).toEqual(["error"]);
       expect(() => intakeCandidates(e.vault, note, renewFrom(note), queue)).toThrow();
-      expect(() => expireInbox(e.vault, Date.now(), { boardHost: BOARD_HOST })).toThrow();
+      expect(() =>
+        expireInbox(e.vault, Date.now(), { source: OWN_STORE, boardHost: BOARD_HOST }),
+      ).toThrow();
     },
   );
 });

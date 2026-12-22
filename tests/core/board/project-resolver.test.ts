@@ -13,6 +13,7 @@
  * fake `git` is a shell script that `execFileSync("git")` does not run on
  * Windows. This file starts `git` and stays a file of its own (task 20.7).
  */
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
@@ -58,6 +59,7 @@ function setup(prefix: string) {
     over: { homeDir?: string; timeoutMs?: number; tempRoots?: string[] } = {},
   ) =>
     resolveBoardProject(dir, vault, {
+      source: OWN_STORE,
       reach: "local",
       homeDir: home,
       boardHost: BOARD_HOST,
@@ -264,10 +266,12 @@ describe("resolveBoardProject: the layout must hold the directory (review of WP6
         file,
         `import { resolveBoardProject } from ${srcModule("core/board/project-resolver.ts")};
 import { BOARD_HOST } from ${srcModule("core/install/board-host.ts")};
+import { boardStoreSource } from ${srcModule("core/runtime/board-store.ts")};
 console.log(JSON.stringify(resolveBoardProject(${JSON.stringify(sb.path("lib-feature"))}, ${JSON.stringify(sb.path("vault"))}, {
   reach: "local",
   homeDir: ${JSON.stringify(sb.path("home-of-test"))},
   boardHost: BOARD_HOST,
+  source: boardStoreSource(undefined),
 })));`,
       );
       // A read of the FIFO would wait for a writer that never comes: the child is ended at the bound.
@@ -323,10 +327,16 @@ describe("resolveBoardProject: places that give no repository project", () => {
     const app = sb.repo("app");
     expect(resolve(app)).toEqual(repository("app"));
     expect(
-      resolveBoardProject(app, null, { reach: "local", homeDir: home, boardHost: BOARD_HOST }),
+      resolveBoardProject(app, null, {
+        source: OWN_STORE,
+        reach: "local",
+        homeDir: home,
+        boardHost: BOARD_HOST,
+      }),
     ).toBeNull();
     expect(
       resolveBoardProject(app, sb.path("vault"), {
+        source: OWN_STORE,
         reach: "remote",
         homeDir: home,
         boardHost: BOARD_HOST,
@@ -358,11 +368,13 @@ function inChild(
   return sb.child(
     `import { resolveBoardProject } from ${srcModule("core/board/project-resolver.ts")};
 import { BOARD_HOST } from ${srcModule("core/install/board-host.ts")};
+import { boardStoreSource } from ${srcModule("core/runtime/board-store.ts")};
 const started = Date.now();
 const answer = resolveBoardProject(${JSON.stringify(dir)}, ${JSON.stringify(sb.path("vault"))}, {
   reach: "local",
   homeDir: ${JSON.stringify(sb.path("home-of-test"))},
   boardHost: BOARD_HOST,
+  source: boardStoreSource(undefined),
   timeoutMs: ${timeoutMs},
 });
 console.log(JSON.stringify({ answer, ms: Date.now() - started }));`,
