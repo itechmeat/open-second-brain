@@ -1,0 +1,375 @@
+# Design
+
+## Context
+
+`src/core/upkeep/` holds memory hygiene, the maintenance lane, storage measurement, the recovery of failed deliveries, the payload collection, page lint and the creation of a store. `src/core/brain/doctor/` holds the checks of a brain, their report and the approved repairs. The catalogue gives both layer `domain` and tier 1, upkeep before diagnostics.
+
+M is a measurement, P a projection from the import graph. Loads were traced in a fresh process per route on the branch of the search module. Task 0.2 repeats every figure on the merged base.
+
+| Fact | Upkeep | Doctor |
+| --- | --- | --- |
+| Files | 54 | 74 |
+| Files above 700 lines | 4: `page-lint.ts`, `dead-letter-recovery.ts`, `relink-anchors-task.ts`, `lane.ts` | 3: `run.ts`, `repair.ts`, `exits.ts` |
+| Inner files of declared modules it imports | 45 | 64 |
+| Host files it imports | 2: `src/core/config.ts`, `src/core/runtime/platform-dirs.ts` | 9 (Decision 4) |
+| `exception` lines | 100 | 147 |
+| Declared modules it depends on (`allow` lines) | 10 | 12 |
+| Later modules | 0 | 0 |
+| Validated shims it imports | 1, `src/core/brain/time.ts` | the same |
+| Carried baseline entries | 77: C2 and C3 of `custom-tasks.ts`, 3 of R4, the rest D1 | 113: C2 of `dream-queue-check.ts` and `rerank-health-check.ts`, C3 of `git-tracked-state-check.ts`, 4 of R4, the rest D1 |
+| Edges from outside, those of shipped files | 294, 96 | 265, 18 |
+| Changing module state | the exit hook and the list of running process groups in `custom-tasks.ts` | none |
+| `require` | none | none |
+| Catch blocks (lines with the word) | 97 | 105 |
+| Cycles | none of its own; it lies in the large cycle of flat roots | none |
+
+All rows are measured. One file of the doctor row lies outside its root: `src/core/brain/health/edit-history.ts`, a forwarding file to `src/core/rules/lifecycle/edit-history.ts`.
+
+```sh
+bun run boundaries:measure -- --module core/upkeep > "$T/upkeep.txt"
+bun run boundaries:measure -- --module core/brain/doctor > "$T/doctor.txt"
+grep -E '^(inner|host|later|shim|planned|carried|exception|allow)' "$T/upkeep.txt" "$T/doctor.txt"
+grep '^incoming' "$T/upkeep.txt" "$T/doctor.txt" | grep -v ' tests/'
+grep -rnE 'process\.|homedir\(|child_process|require\(' src/core/upkeep src/core/brain/doctor
+grep -rnw catch src/core/upkeep src/core/brain/doctor
+bun run boundaries:cycles
+```
+
+**What no longer holds in the agreed version of this change.**
+
+| Agreed earlier | Now | Why |
+| --- | --- | --- |
+| Eleven earlier changes are preconditions, the doors of topics, the boards, the view and the dream among them | `search-door` and one correction | the relocations and kernel doors are merged, and a declaration may carry an exception for a unit that is not declared yet |
+| Static doors that name about 100 values | `openUpkeep` and `openDoctor` with groups | a static door loads the whole unit at every caller of one name; the light door is the accepted pattern |
+| One pull request for both modules | two | the ports into five modules with light doors are new work; together the files are too many for one careful reading (Decision 1) |
+| The six installation and machine checks move to `core/install`, as Hypothesis 15 of the catalogue says | they stay in the doctor and get their host reads through a port | with the port they import no host file, so nothing is left that makes them host code. A move would make the doctor depend on a later module or on a registration nobody else needs |
+| A pass that is given no installation checks runs without them | it runs the list of the module, as today (M), and the host reads those checks need are required | leaving checks out would change findings; the default is harmless once the checks import no host file |
+| The host file `host-pressure-io.ts` | not needed | `host-pressure.ts` reads files and the platform, which neither C2 nor C3 forbids, and has injectable sources already (M) |
+| The host file `conflict-resolver-host.ts` | the caller passes `runJsonCommandBridge` itself as one member | `src/core/reliability/command-bridge.ts` exists and is the host file; a second one would add a file and no rule |
+| The ISO time parser has to move to the text kernel first | done; `src/core/brain/doctor/health/iso-time.ts` only delegates and is removed here | merged earlier |
+| Accepted loads are listed in advance | none is accepted | no route may load more than its base; Decision 6 shows where the room comes from |
+| `withholdsPrivate` moves to `src/core/graph/transport-reach.ts` | it stays in the doctor | that file only forwards to the `core/paths` door now, and the function takes the context of a store-side check, which is the doctor's own |
+
+The agreed intent stays: upkeep before diagnostics; hygiene and maintenance are one module; no move of the units; host inputs by subject and never by a global default; repairs change only what their plan names; and each guard shown to fail when it is removed.
+
+**Preconditions.** `search-door`, which brings `MissingOperationError` and `requireOperationFacts`, and the correction of Decision 2.
+
+## Decision 1. Two pull requests, after one correction
+
+| Pull request | Work | Acceptance | A violation that must fail |
+| --- | --- | --- | --- |
+| 1, upkeep | tests of the rows of upkeep in Decision 2 | each passes | the guard of the row removed |
+| 1 | shared names, forwarders, index location | equal values; `brain help` loads fewer files | a name declared twice |
+| 1 | ports and refusals of upkeep | no `inner`, `host` or C2 and C3 line of `core/upkeep` | one member left out at one entry |
+| 1 | door, declaration, importers | the gate accepts it; the door closure is two files; the limits of Decision 6 | a value exported by the door |
+| 2, diagnostics | the same four for `core/brain/doctor` | the same | the same |
+
+One pull request would touch both units, 53 shipped importers and the tests of five openers. The cut lies where the dependency lies: the doctor imports upkeep and nothing of upkeep imports the doctor (M). The ports of the doctor can still be written beside pull request 1, because they need only its slices B, C and E.
+
+The correction is separate because it changes what is deleted and rewritten, while this change must be able to state that no result changes.
+
+**No neighbour is waited for.** Imports of topics, the boards, the view, the dream and store migration are `exception` lines. Whichever change declares second turns the entry into an import of the door.
+
+| Step of `docs/module-graduation.md` | Decided in |
+| --- | --- |
+| 1 measure | Context, task 0.2 |
+| 2 level | Decision 8 |
+| 3 dependencies | Decisions 3, 4 and 8 |
+| 4 context, host inputs, state | Decisions 4 and 5 |
+| 5 door and own imports | Decisions 3, 4 and 7 |
+| 6 declaration | Decision 8 |
+| 7 handlers and importers | Decision 7 |
+| 8 contract page and tests | Decisions 8 and 9 |
+| 9 tier 2 evidence | not needed, tier 1 |
+| 10 records and loads | Decisions 6 and 8 |
+
+## Decision 2. Data safety
+
+**Held today.** Each guard was removed in a disposable copy and a test of the named file failed (M). Paths are under `tests/core/brain/` unless they begin with `tests/`.
+
+| Property | Held by |
+| --- | --- |
+| An action on a private member below local reach is refused with one fixed answer and writes nothing | `tests/mcp/lane-reach-residuals-hygiene.test.ts` |
+| A finding the reach withholds answers exactly as an id nobody issued | `tests/mcp/agent-scope-matrix.test.ts` |
+| A hygiene apply without a policy member is refused by name, and one on a vault with another identity is refused | `notes/rules-operations-required.test.ts`, `applier-capability.test.ts` |
+| One holder per lane lease; force passes the time window and the capacity gate, not the lease | `maintenance/maintenance.test.ts` |
+| A release the migration gate refuses does not throw, and the lease expires | `maintenance/lease-gate.test.ts` |
+| A measured load or a full disk stops the lane, and the journal says so | `maintenance-capacity-gate.test.ts`, `maintenance/maintenance.test.ts` |
+| A custom command gets no variable that is named like a credential, and its error text is redacted | `maintenance/custom-tasks.test.ts` |
+| A payload inside the grace period stays | `payload-registry.test.ts` |
+| A delivery that arrived under its topic is not written again | `dead-letter-recovery.test.ts` |
+| A signal a remote reader can list never gets the id of a private entity | `maintenance/relink-anchors.test.ts` |
+| A repair writes only what the approved preview named | `tests/core/brain.diagnostics.test.ts` |
+| A private rule stays private when its evidence is pruned | `store-only/doctor-repair-store-only.test.ts` |
+| Below local reach no finding or count tells of the private partition, lost or held | `doctor-store.test.ts` |
+| Withheld pages take no place in a list with a limit | `tests/mcp/doctor-counts-reach.test.ts` |
+| A repair of evidence leaves a rule alone while a shard this machine has read is gone | `store-only/doctor-repair-store-only.test.ts` |
+| A missing operation leaves the doctor's loop over its checks by name | `tests/contract/search-refusals.test.ts` |
+
+Rows held by reading only: a payload named inside another payload counts as referenced, and a removal takes a recovery point first (`payload-registry.test.ts`); a custom command without its switch does not run (`maintenance/custom-tasks.test.ts`). Task 1.7 proves each by a run with the guard removed.
+
+**Repaired by the correction `upkeep-data-guards`.** Each was reproduced on temporary brains.
+
+| Id | What happens | What holds after it |
+| --- | --- | --- |
+| F1 | `runHealEnrichment` reads a page of the user with `parseFrontmatter` and writes it back with `writeFrontmatterAtomic`. YAML comments and nested values are dropped, a list of maps becomes a list of strings, and a block text becomes the string of its marker. The page lies outside `Brain/` | The step changes only the title line it adds and the body text it links. Every other byte stays. A page whose frontmatter cannot be read whole, or that changed since it was read, is left alone |
+| F2 | `payload gc --apply` removes a payload whose only reference is in a page or a folder that cannot be read; the scan passes over both in silence | A scan that could not read something names it, removes nothing and exits 1. The doctor reports the unreadable place and no unused payload |
+| F3 | On a machine that keeps its memory in the store, references are searched in the vault folder only. Every payload older than ten minutes counts as unused, `brain doctor` recommends the collection, and it removes them all. `brain rollback` refuses on such a machine, so the recovery point cannot be used | References in the records and lane pages of every partition held here count too. A held partition that cannot be read whole makes the scan incomplete, as in F2 |
+| F4 | On a frozen vault `lint --consolidate --apply` and `payload gc --apply` refuse with a stack trace. Nothing is lost | Both print the refusal line of the other writers, with their exit code |
+
+**Without a test today; written first here.** "Survived" means that the guard was removed and every test file that names the function still passed (M). Whether a second guard stands behind it was not determined; the task finds out and tests the property, not the line.
+
+| Row | Property | Today |
+| --- | --- | --- |
+| G1 | The lease of the lane is refused while a store is migrated | only its release is tested |
+| G2 | A payload that gains a reference between the plan and the lock is kept | survived |
+| G3 | The payload collection and the repair of entity links refuse a vault with another identity | survived, both |
+| G4 | The same when the shard is lost between the plan and the write | survived: the check just before the write has no test, the one of the plan has |
+| G5 | A repair of evidence leaves a rule alone that changed while the repair was derived | survived |
+| G6 | An approved repair below local reach touches no private target, also when its plan was made at local reach | survived: the findings are filtered before the plan |
+| G7 | A hardening of permissions follows no symbolic link | survived; the collector skips links too |
+| G8 | A new content stamp is written only for a confirmed rule | survived |
+| G9 | One configuration decides: with another brain in the environment nothing of it is read or written | not held by the code: `runBrainWatchdog` locates the index by the default configuration, and `applyHygienePlan` and the clusters task take their recovery point by it, although a caller may have given another |
+| G10 | Each missing member is refused by name before the first effect | not held: a hygiene detector files it as one error row, and nine other places hide it (Decision 5) |
+| G11 | Two vaults in one process do not affect each other, the running commands of both lanes included | not probed |
+| G12 | A frozen vault gets no content write from any entry of both units | holds for the entries probed (M); a forced maintenance run still writes its lease database before it is refused, by design of the lock |
+| G13 | A whole pass of the doctor and a hygiene scan change no byte of the vault, the store or the state folder | held for single findings only (`doctor-store-migration.test.ts`) |
+
+G9 and G10 turn green with Decisions 4 and 5 and are merged only green. A row that turns out red for another reason is a fault: it is added to the correction, not repaired silently here.
+
+## Decision 3. Names that need no port
+
+A name goes to a file its door loads already. No route gains a file.
+
+| Names | Home |
+| --- | --- |
+| `HYGIENE_DETECTOR_IDS`, `DEFAULT_SCAN_IDS`, `isHygieneDetectorId`; the limits `MAINTENANCE_BUSY_MINUTES`, `MAINTENANCE_BUSY_MINUTES_MAX`, `MAINTENANCE_BUSY_THRESHOLD`, `MAINTENANCE_BUSY_THRESHOLD_MAX`; `MAINTENANCE_JOURNAL_CAP`, `CUSTOM_TASK_MAX`, `DEAD_WEIGHT_MAX_LIMIT`, `LANE_TASKS`; `LINT_CONSOLIDATE_KIND`; the nine codes of `src/core/brain/policy/signals/check-codes.ts` | `src/core/paths/policy-vocabulary.ts`, exported by the `core/paths` door. Help texts, tool schemas and a hook read them while they load |
+| the four defaults of the storage block | `src/core/paths/health-defaults.ts`; policy imports them from there |
+| `StorageCapacityError`, `STORAGE_ERROR_CODES` | `src/core/paths/policy-errors.ts`; the error table of the tools reads both while it loads |
+| `BrainConfigError`, `BRAIN_CONFIG_SUPPORTED_VERSIONS`, `BRAIN_HEALTH_DEFAULTS`, `BRAIN_GUARDRAIL_DEFAULTS`, `resolvePermission`, `readLifecycleState`, `VALID_FROM_KEY`, `VALID_UNTIL_KEY`, `boundaryToMs`, type `OwnerProtection`, the marker, reach and agent scope names | the `core/paths` door; all but `BRAIN_CONFIG_SUPPORTED_VERSIONS` are exported by it today (M) |
+| `isoSecond` and the other names of `src/core/brain/time.ts` | the `core/paths` door, whose `isoSecondAt` gives the same text for the instant it is handed, in both units and in the three files that load the shim at a narrow command: `src/cli/brain/helpers.ts`, `src/core/brain/manifest.ts`, `src/core/brain/idempotency-ledger.ts` |
+| `parseIsoUtc`, `isValidIsoInstant` | the `core/text` door |
+
+`check-codes.ts`, `lint-kinds.ts`, `src/core/upkeep/storage/capacity-error.ts` and `src/core/brain/doctor/health/iso-time.ts` are removed; their importers take the names from the door. The changed inventory of the door gets a delta for `kernel-doors`.
+
+**Where the search index lies is a fact of storage.** `src/core/search/paths.ts` and `src/core/search/brain-store/location.ts` read only store and kernel files and are used by the snapshot, the storage report and the watchdog. Their contents become `src/core/store/index-location.ts`, and the two files are removed. The three constants of the location go with it; the others of `brain-store/constants.ts` stay. The storage report then opens no search door, and search and snapshots carry an exception for a storage file in place of an inner edge.
+
+**Forwarders leave the routes.** The 33 value importers of `src/core/brain/policy/errors.ts` take the names from the `core/paths` door, and the file is removed. The 14 value importers of `src/core/brain/secrets/owner-protection.ts` do the same; that file stays for the 33 files that take only its type, most of them in units of the neighbours, and no route loads it any more. `src/core/repairs/requirements.ts` and the doctor take the names of `src/core/repairs/requirement-gate.ts` from the storage file it forwards to, and that forwarder is removed. The doctor no longer imports the three forwarders of the view; `human-view-door` removes them itself, and whichever merges second drops the edit.
+
+**The forwarding file `src/core/brain/health/edit-history.ts`** has no importer that loads it (M). It is removed, so the doctor has no file outside its root.
+
+**Two rows of `docs/module-store-remainder.md`** end when the doctor is declared:
+
+- `src/core/reliability/probe.ts` has one importer, `src/core/upkeep/watchdog.ts`, which may not import the later doctor. Its status list, three types and helper go into the watchdog, and the file is removed.
+- `src/core/store/state-digest-check.ts` has one importer, `src/core/brain/doctor/store-check.ts`, and imports storage only. Its contents go into the new file `src/core/brain/doctor/state-digest.ts`, and the old one is removed.
+
+## Decision 4. Ports
+
+Each function declares a `Pick` of the port, holding only what its run uses. The port types lie in the two modules and hold no value. There is no common container.
+
+**Operations of other modules.** The groups that exist are too wide: for the doctor they would add 16 files, for a hygiene scan 33 (P). Each handle therefore gets read groups that repeat bindings over files these runs load today.
+
+| Handle | New group | Holds | Taken by |
+| --- | --- | --- | --- |
+| policy | `upkeepSettings` | `loadBrainConfig`, `loadBrainConfigDetailed`, `resolveHealth`, `resolveStorage`, `loadMaintenanceConfigSafe`, `loadStorageConfigSafe`, `brainSettingsFromStore`, and what the strict read of the storage block needs | lane, storage, admission, baseline, watchdog |
+| policy | `diagnosticSettings` | the readers of the configuration, of the permissions document and of the signal registry the checks call | the doctor |
+| claims | `upkeepReads`, `upkeepWork` | the entity names, index, lexicon, scope and claim readers; `appendClaimEvent` | scan and lint; apply and the link repair |
+| claims | `diagnosticReads` | the entity index, aliases, label and person checks, schema audit folder | the doctor |
+| rules | `upkeepRecords` | the readers of `memory-pages.ts`, `preference.ts` and `memory-page-records.ts`, and the preference page writers | lint, page duplicates, detectors, vitals, forget plan |
+| rules | `upkeepWork` | merge, merge candidates, rule subjects, retrieval trust, capture boundary, durability, extraction, dead letter lanes | scan, apply, recovery |
+| rules | `diagnosticReads`, `diagnosticWork` | the readers the checks call; the writers a repair and a remediation call | the doctor |
+| search | `diagnostics` | the sunset surveys, the chunk and vector counts, `extractEntities`, `readFreshenState`, the endpoint check | the doctor |
+
+- `upkeepRecords` and `upkeepWork` are two groups because the lint and duplicate commands load only the files of the first.
+- The existing groups `advisory`, `verdicts` and `questions` of the decision model serve both units. They are opened only on a run that asks for verdicts.
+- The doctor takes three upkeep groups, `payloads`, `storage` and `staleDependencies`, through the same port, since `runDoctor` is synchronous.
+- **Who composes.** The commands compose in `src/cli/brain/helpers.ts`, the tools in `src/mcp/rule-claims-operations.ts`, which hold such functions already, and every command and tool loads them. No new file arrives. `DoctorPolicy` in `check.ts` stays the one type of the doctor's operations and grows; `dream-door` adds its members to the same type.
+- **A binding is compared, not trusted.** A test shows that every member is identical to the export of its owner. The policy handle wraps its members, so there the test compares results.
+- Members are loaded before the first write, so an installation replaced during a run does not change its code half way.
+
+**Host values.**
+
+| Port | Members | Filled from |
+| --- | --- | --- |
+| `StoreInitHost` | `readDeviceId`, `isUsableLocalDeviceId`, `resolveDeviceId`, `resolveAgentName`, `resolveVault`, and the place of the dream when `dream-door` adds it | one frozen record in `src/core/config.ts`; passed by `src/cli/dispatch.ts`, `src/cli/store-migration-host.ts`, `src/core/install/init.ts` |
+| `platformDirsEnv`, `configPath` | values, required | every caller of the watchdog, the storage report, the admission and the lane |
+| `CustomTaskRunner` | `environment()`, `run(id, { env, signal })` | `createCustomTaskRunner(resolution)` of the new host file `src/core/runtime/custom-task-host.ts` |
+| `resolveConflict` | the call of the configured command | `runJsonCommandBridge`, from the hygiene command and tool |
+| `snapshotGate` | the gate of the recovery point | the caller, with its configuration path. Today `applyHygienePlan` and the clusters task build it from the default configuration although they were given one |
+| `DoctorHost` | the reads of the agent hosts, the session logs, the upgrade lock, the device id, the agent name, the index store of the project history and the three git questions; the permission warning writer | one record in `src/core/runtime/diagnostic-host.ts`, passed by the callers of `runDoctor` and `applyRepair` |
+
+- **`custom-task-host.ts`** takes from `custom-tasks.ts` the start and end of a command, the home folder, the environment and the state of the exit hook: one exit listener per process, as today. The module keeps the resolution of the configured tasks, the names, the time limits, the filter of the child's environment and the redaction of its error text, so both guards stay where their tests are. The runner refuses an id its resolution does not hold. This ends C2 and C3 of upkeep.
+- **`src/core/project-history/git/reader.ts`** is the second host file: the three read-only questions of `git-tracked-state-check.ts`. It starts git with the same arguments, time limit and answers. This ends C3 of the doctor.
+- `dream-queue-check.ts` and `rerank-health-check.ts` read `process.env` although the pass holds `ctx.env`. They take the value of the context. For the entries of today the value is the same (M). This ends C2 of the doctor.
+- **The installation checks** `discipline-check.ts`, `lessons-block-check.ts`, `session-identity-check.ts` and `uncertainty-probes.ts` take `DoctorHost`. Their registration `installationChecks()` and the option of the same name stay as they are. The probe of the upgrade lock keeps giving its advice only for the exact path the host returned.
+- A value read at the moment of use today stays a function in the port and is called there.
+
+## Decision 5. Refusals
+
+1. An entry checks every member its run needs before the first read, write, start or early return, with `requirePolicyOperations` or `requireOperationFacts`. It raises `MissingOperationError`.
+2. A catch around a call that takes a port rethrows that error first. What it absorbs for another reason stays absorbed.
+3. A caller whose own block is best effort checks the members before that block. A hook names the member on standard error and exits 0.
+
+Ten catches rethrow it today: the loops of the doctor over its checks, `chunk-holds-check.ts`, `embeddings-health-check.ts`, `embedding-sunset-check.ts`, `rerank-health-check.ts`, the two duplicate detectors and one view of the hygiene tool (M). These do not:
+
+| Place | What a missing member looks like without the rule |
+| --- | --- |
+| `hygiene/scan.ts`, the loop over detectors; the summary of rule subjects | one error row, a scan with fewer findings; no summary |
+| `hygiene/apply.ts`, the loop over findings | one finding's error; the entry checks the members of the policy value only |
+| `hygiene/dedup-verdicts.ts`, `entity-alias-verdicts.ts` | verdicts off |
+| `maintenance/lane.ts`, a task that failed | a failed task, and after three nights a stopped one |
+| `maintenance/lane-tasks.ts`, `reindex-task.ts` | a task with nothing to do |
+| `maintenance/collect.ts`, `page-lint.ts`, `page-lint-widening.ts`, `lint-consolidate.ts` | a closed error, a skipped page, no candidates |
+| `vitals.ts`, `stale-dependency.ts`, `dead-letter-recovery.ts` | a zero in the scorecard, a read error, a letter that cannot be recovered |
+| `storage/forecast.ts`, `watchdog.ts` | an unmeasured tier, a warning |
+| `run.ts`: the semantic report, the trust figures, the instruction warnings, the verification counts | a report without the part |
+| `run.ts`: `resolveContext` | a brain without a configuration |
+| `store-check.ts`, `link-checks.ts`, `attestation-check.ts`, `board-check.ts`, `permissions-check.ts`, `record-checks.ts`, `rule-subjects-check.ts`, `lane-id-check.ts`, `active-budget-check.ts`, `inbox-archive-check.ts` and the five installation checks | no finding, or a finding about the brain |
+| outside: the hygiene hook, the heal step in `src/core/dream/`, the digest and the trigger scan | silence, or a warning |
+
+The remaining catches guard file, lock and parse errors and call no member. Task 0.3 reads all of them again and records each as one of the two kinds.
+
+`StorageCapacityError`, `StorageGateConfigError`, `StaleDependencyReadError` and the refusals of the freeze, the migration gate and the vault identity keep their present class and text.
+
+## Decision 6. Loads
+
+Total source files at each route, and files of upkeep and the doctor (M). The projection counts what leaves and what arrives for certain.
+
+| Route | Total, upkeep, doctor | After (P) |
+| --- | --- | --- |
+| hook active inject | 867, 2, 0 | the same or fewer; both edges stay |
+| hook hygiene digest | 160, 1, 0 | 159 |
+| hook session capture, both events | 491, 1, 0 | the same or fewer; the edge stays |
+| hook pulse reply, hook view render, hook stop, model off | 533, 487, 511; none | the same or fewer |
+| `o2b --version`, `brain help`, `brain note` | 122, 306, 409; 0, 1, 1 | 122, 302, 406 or fewer |
+| `brain doctor`, with `--repair`, with `--remediate` | 993, 10, 71 | 991 or fewer |
+| `brain health` | 958, 8, 67 | 954 |
+| `brain status`, `brain explorer` | 1038, 1037; 19, 67 | 1034, 1033 |
+| `brain summary` | 1003, 12, 67 | 999 |
+| `brain trigger list` | 939, 8, 67 | about 370; a scan 939 |
+| `brain vitals` | 926, 9, 67 | about 400 |
+| `brain hygiene scan`, `apply --dry-run` | 558, 586; 17, 0 | about 500, 584 |
+| `brain maintenance status`, `run --force` | 860, 927; 18, 0 | at most 780, 927 |
+| `brain storage`, `watchdog` | 353, 4, 0; 352, 2, 0 | 351, 352 |
+| `brain inbox-drain --dry-run` | 464, 5, 0 | 464 |
+| `brain dead-letters`, `payload list`, `payload gc`, `clusters list` | 431, 378, 378, 440; 2 each | 429, 376, 376, 438 |
+| `brain lint --consolidate`, `actions`, `page-dedup`, `validate` | 340, 352, 314, 357; 2 to 4 | 339, 351, 314, 357 |
+| `brain forget-source`, `digest` | 449, 550; 2, 5 | 449, 550 |
+| `brain health-baseline`, `recall-telemetry` | 357, 360; 2 each | the same; the edge to the unit stays |
+| `brain dream --dry-run`, `dream status` | 829, 804; 5 each | 828, 803 |
+| tools that use neither module | 1495, 48, 70 | about 1220, 1 of upkeep |
+| `brain_doctor`, `brain_health`; `brain_status` | 1517; 1523; 48, 70 | below the base by what the call does not use |
+| `brain_hygiene`, with `apply`; `brain_dream`, `brain_context` | 1496, 1507; 1502 | the same |
+
+- **Where the room comes from.** Every command of `o2b brain` loads four files it does not need: `hygiene/types.ts` for the names in the help text, two forwarders, and the time shim. The location of the index saves two more. The narrow commands can open a door only after these files are gone, so slices B, C and D come first.
+- **Arrivals.** The doors and openers of the modules a route opens, `custom-task-host.ts` at the lane, `diagnostic-host.ts` and `reader.ts` at the doctor. Nothing else.
+- **No slack:** `watchdog`, `inbox-drain`, `page-dedup`, `validate`, `forget-source`, `digest`, a trigger scan and a forced lane run. If a trace of one is above its base, its importer keeps the recorded edge to the unit, which saves two files, and the design is corrected.
+- **Not traced:** a trigger scan that runs, `store init` that creates a store, a lane that runs a custom command, a reindex task, a recovery that applies, the vault status hook with the model on. Task 0.2 traces them on temporary stores.
+
+A pin is lowered where files leave and is never raised.
+
+## Decision 7. The doors
+
+`index.ts` exports the opener and types. `open.ts` has `groups` and one method per group, each with literal relative dynamic imports.
+
+`openUpkeep()`:
+
+| Group | Holds |
+| --- | --- |
+| `hygieneScan` | `runHygieneScan`, `resolveConflictFindings` |
+| `hygieneApply` | `buildHygienePlan`, `applyHygienePlan`, `assertRecompileEntryAtReach` |
+| `hygieneVerdicts` | `annotateDedupFindings` |
+| `captureScope` | `auditArchiveStamps` |
+| `lane` | `runMaintenance`, `buildLaneTasks`, `resolveCustomTasks` |
+| `laneState` | `currentLease`, `MAINTENANCE_LEASE_NAME`, `listJournal`, `journalEntryWithoutCapacityReading`, `recordedPriceSource`, `customTasksOffNotice`, `isCustomLaneTask` |
+| `dreamSteps` | `dreamPassHost`, `dreamPassHostAtStart` |
+| `actions` | `collectMaintenanceActions`, `operatorSummaryMaintenance`, `closedCollectError`, `scoreActions` |
+| `pageLint` | `lintWrittenPages`, `pageLintField`, `PAGE_LINT_SKIP_REASON`, `collectWideningCandidates`, `wideningUnavailable`, `failureCode` |
+| `consolidate` | `lintConsolidate`, `MERGED_LINK_POLICY_MEMBERS` |
+| `pageDuplicates` | `findDuplicateCandidates`, `mergePage`, `PAGE_MERGE_POLICY_MEMBERS`, `PatchWikilinksError` |
+| `deadLetters` | `planRecovery`, `applyRecovery`, `classifyDeadLetter`, `DEAD_LETTER_ITEM_VERDICT`, `DeadLetterRecoveryError` |
+| `payloads` | `buildPayloadInventory`, `collectPayloadGarbage`, `findOversizedContinuityRows`, `isPayloadRemotelyReadable` |
+| `storage` | `buildStorageReport`, `forecastStorageUsage`, `measureStorageUsage`, `STORAGE_FORECAST_TIER` |
+| `admission` | `evaluateIngestAdmission`, `evaluateCapacityGate`, `CAPACITY_GATE_DECISION`, `loadGateStorageConfig`, `StorageGateConfigError` |
+| `staleDependencies` | `auditStaleDependencies`, `StaleDependencyReadError` |
+| `sourceRemoval` | `storeUnreachable` |
+| `staleness`, `vitals`, `watchdog` | `evaluateStaleness`, `MATERIALIZE_FRESHNESS`, `stalenessReason`; `computeVaultVitals`; `runBrainWatchdog` |
+
+`openDoctor()`:
+
+| Group | Holds |
+| --- | --- |
+| `pass` | `runDoctor` |
+| `exits` | `NO_EXIT_KEY`, `noExitReasons` |
+| `semantic` | `computeSemanticHealth`, `foldSemanticHealthVerdict`, from their own files and without `run.ts` |
+| `repair` | `applyRepair` |
+| `remediation` | `planRemediation`, `applyRemediation`, `collectDriftedSlugs`, `collectWidePermissions` |
+| `aliasVerdicts` | `annotateEntityAliasIssues` |
+
+The door tests pin the members and the files of each group. Names that only tests import get no place; tests keep their recorded edges.
+
+**Importers that move.** The commands and tools of the measured `incoming` lines, each at the point inside its asynchronous function where the group is used: `actions`, `clusters`, `dead-letters`, `doctor`, `dream`, `explorer`, `forget-source`, `health`, `hygiene`, `inbox-drain`, `lint`, `maintenance`, `page-dedup`, `payload`, `status`, `storage`, `summary`, `trigger`, `validate`, `vitals`, `watchdog`; in `src/mcp/brain/` `admin-tools.ts`, `brief-tools.ts`, `brief-view-tools.ts`, `dream-tools.ts`, `health-tools.ts`, `hygiene-tools.ts`, `ingest-source-tools.ts`, `notes-write-tools.ts`, `recall-session-tools.ts`, `storage-tools.ts`, `workspace-tools.ts`; `src/mcp/watchdog-tools.ts`, `src/cli/dream/run.ts`, `hooks/hygiene-digest.ts`, `src/core/brain/review-candidates.ts`, `src/core/brain/temporal/operator-snapshot.ts`, `src/core/delivery/digest-collect.ts` and `digest.ts`. A synchronous helper takes the members from its asynchronous caller. Type imports move to the doors, because a type loads nothing.
+
+**Importers that stop.** `src/mcp/brain/ingest-source-tools.ts` takes `MAINTENANCE_CAPACITY_REMEDY` from its owner `src/core/sources/capture/capacity-remedy.ts`, which the lane only passes on, and the doctor takes `watchdogFallbackAuditDir` from `src/core/audit/attestation/store-facts.ts`, both files their routes load already. `src/cli/brain/help-text.ts`, `hooks/lib/hygiene-digest-text.ts` and `src/mcp/tool-error-codes.ts` take their names from the `core/paths` door.
+
+**Recorded edges**, with the disposition of `docs/module-graduation.md`:
+
+| Importer | Edge to | Disposition |
+| --- | --- | --- |
+| `src/core/brain/session-recall.ts`, `src/core/delivery/anticipatory-cache.ts` | `hygiene/session-recall-search.ts` | 5: loaded by two hooks and every tool, which have no room for two files. The file searches session records and shares nothing with the unit; its owner is decided when the sessions module takes `session-recall.ts` |
+| `src/cli/dispatch.ts`, `src/cli/store-migration-host.ts`, `src/core/install/init.ts` | `init-store.ts` | 5: synchronous creation of a store on a route without room |
+| `src/cli/brain/verbs/health-baseline.ts` | `health-baseline.ts` | 5: no room for two more files |
+| `src/cli/brain/verbs/recall-telemetry.ts`, `src/mcp/brain/recall-bench-tools.ts` | `dead-weight.ts` | 5: the same |
+| `src/mcp/resources-digest-readers.ts`, `src/mcp/resources-shared.ts`, `src/core/delivery/digest-types.ts` | `lint-consolidate.ts` | 3: a synchronous reader of resources, and one lazy import of a type, when `core/delivery` is declared |
+
+## Decision 8. Declarations, records and contract pages
+
+- Each `module.json`: `layer` `domain`, `tier` 1, `allow` the `allow` lines printed after Decisions 3 and 4, one `exceptions` entry per remaining `exception` line. No entry names a host file or a shim. `core/upkeep` is an `allow` entry of the doctor from the start.
+- The level is the one the report prints. Conditions that stay unmet are stated in the pull request with the change expected to meet them.
+- The two catalogue rows lose `core/brain/health` as a unit and the mark `hypothesis`. The text of Hypothesis 15 gets its outcome: the checks stay, their host reads arrive through a port. `core/install` keeps no dependency on the doctor.
+- The two rows of `docs/module-store-remainder.md` go with their files (Decision 3).
+- Every `exceptions` entry of another module that names a file of the two units is a forced move under M2; none exists today (M). Task 0.2 asks again, because neighbours are being declared.
+
+`docs/modules/core/upkeep.md`, at most 80 lines. State: the lease database and the journal of the lane, the baseline of health, the storage samples and the audit rows of hygiene. Seven promises:
+
+1. A hygiene scan is read-only and repeatable, and a plan routes no finding that only a person may decide.
+2. An apply runs exactly the planned actions; a dry run writes nothing; the first removal waits for a recovery point.
+3. One lane runs per vault. Force passes the time window and the load gates, never the lease, and never a freeze or a migration.
+4. A capacity decision rests on a fresh measurement; heavy work and imports stop before the disk is full.
+5. Nothing referenced is collected, a failed delivery is recovered at most once, and what could not be read is never taken for absent.
+6. Private text and private targets stay out of findings, actions and links below local reach, and a custom command gets no credential of the process.
+7. Values and operations come from the caller, a missing one is refused by name before any effect, and vaults do not affect each other.
+
+`docs/modules/core/brain/doctor.md`, at most 80 lines. State: the log rows and content of the repairs it applies. Six promises:
+
+1. A pass runs each check once, in the order of the registry, and writes nothing.
+2. A check that fails does not hide the findings of another, and a brain that cannot be read is never reported as healthy.
+3. Every code has either a next command or a recorded reason why there is none.
+4. A repair changes only what its plan and the approval name; a preview writes nothing; what changed meanwhile is left for the next run.
+5. Below local reach no finding, count or verdict tells of a private record, page or partition, and a private rule stays private when it is repaired.
+6. Values and operations come from the caller, a missing one is refused by name before any effect, and vaults do not affect each other.
+
+Neither page has a `## Exceptions`.
+
+## Decision 9. Tests
+
+- `tests/contract/upkeep-door.test.ts` and `doctor-door.test.ts` pin the inventory, the files of each group, the closure, the identity of members and the recorded edges with their dispositions.
+- `tests/contract/upkeep-loads.test.ts` and `doctor-loads.test.ts` pin the routes of Decision 6.
+- `tests/contract/upkeep-promises.test.ts` and `doctor-promises.test.ts` have one part per promise, through the doors; `upkeep-two-vaults.test.ts` and `doctor-two-vaults.test.ts` hold G9 and G11.
+- `tests/core/brain/upkeep-missing-operation.test.ts` and `tests/core/brain/doctor/missing-operation.test.ts` are tables of every entry and member. Each asserts that nothing was read, written or started.
+- The other rows of Decision 2 get the files `tasks.md` names.
+- **Compatibility evidence.** Before the first edit and after the last one, `brain doctor`, `brain health`, `brain hygiene scan`, `brain maintenance status` with `--json` and the tools `brain_doctor`, `brain_health` and `brain_hygiene` run at local and remote reach over three temporary brains: one vault, one vault with a store, one switched machine. With times, ids and paths replaced, the answers are equal byte by byte.
+- Existing tests keep every assertion and only pass the new ports. Censuses move with the code they count; no count is loosened.
+- Every guard and promise has one recorded disabled-behaviour run.
+
+## Risks
+
+- **A port with many members is filled wrongly.** The compiler checks the type; the identity test compares every binding; the entry check names what is absent.
+- **Narrow routes have no slack.** The traces decide, and an importer can go back to its recorded edge.
+- **`dream-door` widens the same type and the same two composers.** Both add members. The second to merge rebases; none needs the result of the other.
+- **The kernel grows by names of maintenance.** They are values read while tables load. A rule that decides something stays in its unit.
+- **Two guards may stand behind one property.** Then removing one proves nothing. The disabled-behaviour run removes both.
+
+## Open questions
+
+None needs an answer before coding. Two are dated with the merge and read again when the module catalogue is next revised: the owner of `session-recall-search.ts`, and whether the lease of the lane should ask for a freeze before it writes its database.
