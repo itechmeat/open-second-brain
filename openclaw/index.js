@@ -94,6 +94,8 @@ import { isUtf8 } from "node:buffer";
 import {
   closeSync,
   existsSync,
+  fchmodSync,
+  fstatSync,
   fsyncSync,
   linkSync,
   mkdirSync,
@@ -147,7 +149,7 @@ function atomicWriteFileSync(target, contents, opts = {}) {
     if (expected !== undefined)
       assertExpectedBefore(target, expected);
     renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
-  }, opts.mode);
+  }, opts.mode, undefined, opts.exactMode);
   return true;
 }
 function isUnchanged(target, contents) {
@@ -197,7 +199,7 @@ function atomicWriteText(targetPath, candidate, opts = {}) {
   }, opts.mode ?? 384, deadline === undefined ? undefined : () => (deadline.now ?? Date.now)() < deadline.at);
   return true;
 }
-function withTempFile(target, contents, commit, mode = 420, flushDir) {
+function withTempFile(target, contents, commit, mode = 420, flushDir, exactMode = false) {
   const dir = dirname(target);
   mkdirSync(dir, { recursive: true });
   const tmpName = `.${basename(target)}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
@@ -206,6 +208,8 @@ function withTempFile(target, contents, commit, mode = 420, flushDir) {
   let committed = false;
   try {
     fd = openSync(tmpPath, "wx", mode);
+    if (exactMode && (fstatSync(fd).mode & 4095) !== mode)
+      fchmodSync(fd, mode);
     const buf = Buffer.from(contents, "utf8");
     let written = 0;
     while (written < buf.byteLength) {
@@ -768,7 +772,7 @@ var init_path_inside = __esm(() => {
 import {
   closeSync as closeSync2,
   constants as constants2,
-  fstatSync,
+  fstatSync as fstatSync2,
   lstatSync,
   openSync as openSync2,
   readFileSync as readFileSync2,
@@ -791,7 +795,7 @@ function readOwnRegularBytes(path, maxBytes, options = {}) {
   let fd = null;
   try {
     fd = openSync2(path, constants2.O_RDONLY | NONBLOCK | NOFOLLOW);
-    const stat = fstatSync(fd);
+    const stat = fstatSync2(fd);
     if (!stat.isFile())
       return null;
     if (options.whole === true && stat.size > maxBytes)
@@ -827,7 +831,7 @@ function openRegularFile(path) {
   let fd = null;
   try {
     fd = openSync2(path, constants2.O_RDONLY | NONBLOCK);
-    const stat = fstatSync(fd);
+    const stat = fstatSync2(fd);
     if (stat.isFile())
       return { fd, size: stat.size };
   } catch {}
@@ -3407,7 +3411,7 @@ var require_proper_lockfile = __commonJS(function(exports, module) {
 import * as fs from "node:fs";
 import {
   closeSync as closeSync3,
-  fstatSync as fstatSync2,
+  fstatSync as fstatSync3,
   lstatSync as lstatSync2,
   mkdirSync as mkdirSync3,
   openSync as openSync3,
@@ -5650,7 +5654,7 @@ var init_layout = __esm(() => {
 import {
   closeSync as closeSync5,
   constants as constants3,
-  fstatSync as fstatSync3,
+  fstatSync as fstatSync4,
   lstatSync as lstatSync4,
   openSync as openSync5,
   readlinkSync,
@@ -5750,7 +5754,7 @@ function openRegularFileForRead(path, partitionRoot) {
   }
   let keep = false;
   try {
-    const opened = fstatSync3(fd, { bigint: true });
+    const opened = fstatSync4(fd, { bigint: true });
     keep = opened.isFile() && (NO_FOLLOW !== 0 || nameIsOpenedFile(path, opened)) && (partitionRoot === undefined || isRealDirBelowPartition(partitionRoot, dirname8(path)));
   } finally {
     if (!keep)
@@ -6020,7 +6024,7 @@ var init_errors2 = __esm(() => {
 import {
   closeSync as closeSync6,
   constants as constants4,
-  fstatSync as fstatSync4,
+  fstatSync as fstatSync5,
   lstatSync as lstatSync5,
   mkdirSync as mkdirSync7,
   openSync as openSync6
@@ -6098,7 +6102,7 @@ function openShardForAppend(path) {
     throw err;
   }
   try {
-    const stat = fstatSync4(fd, { bigint: true });
+    const stat = fstatSync5(fd, { bigint: true });
     if (!stat.isFile())
       throw new StoreUnsafePathError(path, "is not a regular file");
     if (stat.nlink > 1n)
@@ -6122,7 +6126,7 @@ var init_write_fs = __esm(() => {
 // src/core/store-engine/blob-write.ts
 import {
   closeSync as closeSync7,
-  fstatSync as fstatSync5,
+  fstatSync as fstatSync6,
   fsyncSync as fsyncSync3,
   linkSync as linkSync2,
   mkdirSync as mkdirSync8,
@@ -6175,7 +6179,7 @@ function verifies(path, sha, size, attempts, sleepMs) {
       const fd = openRegularFileForRead(path);
       if (fd !== null) {
         try {
-          if (fstatSync5(fd).size === size && sha256Hex(readFileSync6(fd)) === sha)
+          if (fstatSync6(fd).size === size && sha256Hex(readFileSync6(fd)) === sha)
             return true;
         } finally {
           closeSync7(fd);
@@ -7128,7 +7132,7 @@ var init_open = __esm(() => {
 });
 
 // src/core/store-engine/append.ts
-import { closeSync as closeSync9, fstatSync as fstatSync6, fsyncSync as fsyncSync5, openSync as openSync9, readSync as readSync2, writeSync as writeSync4 } from "node:fs";
+import { closeSync as closeSync9, fstatSync as fstatSync7, fsyncSync as fsyncSync5, openSync as openSync9, readSync as readSync2, writeSync as writeSync4 } from "node:fs";
 import { dirname as dirname14, join as join19 } from "node:path";
 function writableState(handle) {
   const live = liveHandle(handle);
@@ -7210,7 +7214,7 @@ function appendLine(w, partitionRoot, path, bytes, onDurable) {
   const fd = openShardForAppend(path);
   let created = false;
   try {
-    const pre = fstatSync6(fd, { bigint: true });
+    const pre = fstatSync7(fd, { bigint: true });
     const size = Number(pre.size);
     created = size === 0;
     let payload = bytes;
@@ -7226,7 +7230,7 @@ function appendLine(w, partitionRoot, path, bytes, onDurable) {
     }
     fsyncSync5(fd);
     onDurable();
-    const post = fstatSync6(fd, { bigint: true });
+    const post = fstatSync7(fd, { bigint: true });
     noteOwnAppend(w.resources, path, stampOf(pre), stampOf(post));
   } finally {
     closeSync9(fd);
@@ -7507,7 +7511,7 @@ var init_prepare = __esm(() => {
 });
 
 // src/core/store-engine/blob-read.ts
-import { closeSync as closeSync10, fstatSync as fstatSync7, readSync as readSync3 } from "node:fs";
+import { closeSync as closeSync10, fstatSync as fstatSync8, readSync as readSync3 } from "node:fs";
 function readBlob(partitionRoot, sha, bytes) {
   const path = blobPath(partitionRoot, sha);
   let fd;
@@ -7522,7 +7526,7 @@ function readBlob(partitionRoot, sha, bytes) {
     throw err;
   }
   try {
-    const stat = fstatSync7(fd);
+    const stat = fstatSync8(fd);
     if (stat.size > STORE_BLOB_MAX_BYTES)
       return { status: "mismatch" };
     if (bytes !== undefined && stat.size !== bytes)
@@ -7576,7 +7580,7 @@ var init_blob_read = __esm(() => {
 
 // src/core/store-engine/prefix-trust.ts
 import { createHash as createHash4 } from "node:crypto";
-import { fstatSync as fstatSync8 } from "node:fs";
+import { fstatSync as fstatSync9 } from "node:fs";
 import { basename as basename7, dirname as dirname15, relative as relative4, resolve as resolve10 } from "node:path";
 function prefixTrustFor(request) {
   const { state, mode, keeps, fd, path, partitionRoot } = request;
@@ -7608,7 +7612,7 @@ ${storeRoot}`;
       }
       entries = scoped;
     }
-    before = fstatSync8(fd, { bigint: true });
+    before = fstatSync9(fd, { bigint: true });
   } catch {
     return null;
   }
@@ -7663,7 +7667,7 @@ ${storeRoot}`;
         return;
       if (stamp) {
         try {
-          if (stampEqual(entry, fstatSync8(fd, { bigint: true })))
+          if (stampEqual(entry, fstatSync9(fd, { bigint: true })))
             confirmed = Math.min(entry.size, end);
           else
             stopped = true;
@@ -7714,7 +7718,7 @@ ${storeRoot}`;
         return;
       let after;
       try {
-        after = fstatSync8(fd, { bigint: true });
+        after = fstatSync9(fd, { bigint: true });
       } catch {
         return;
       }
@@ -7970,7 +7974,7 @@ var init_torn_line = __esm(() => {
 });
 
 // src/core/store-engine/scan.ts
-import { closeSync as closeSync11, fstatSync as fstatSync9, readSync as readSync5 } from "node:fs";
+import { closeSync as closeSync11, fstatSync as fstatSync10, readSync as readSync5 } from "node:fs";
 import { basename as basename8, dirname as dirname16, relative as relative5 } from "node:path";
 function isPaths(value) {
   return Array.isArray(value) && value.every((item) => typeof item === "string" && item.length > 0);
@@ -8095,7 +8099,7 @@ function scanFile(path, options, onRecord) {
     };
   }
   try {
-    const fileSize = fstatSync9(fd).size;
+    const fileSize = fstatSync10(fd).size;
     const size = options.until === undefined ? fileSize : Math.min(fileSize, options.until);
     if (start > size) {
       diagnostics.push({
@@ -8803,7 +8807,7 @@ var init_device_retirement = __esm(() => {
 import {
   closeSync as closeSync12,
   constants as constants5,
-  fstatSync as fstatSync10,
+  fstatSync as fstatSync11,
   lstatSync as lstatSync6,
   mkdirSync as mkdirSync12,
   openSync as openSync10,
@@ -8888,7 +8892,7 @@ function openRegularFileForRead2(path, partitionRoot) {
   }
   let keep = false;
   try {
-    const opened = fstatSync10(fd, { bigint: true });
+    const opened = fstatSync11(fd, { bigint: true });
     keep = opened.isFile() && (NO_FOLLOW3 !== 0 || nameIsOpenedFile2(path, opened)) && (partitionRoot === undefined || isRealDirBelowPartition2(partitionRoot, dirname18(path.toString())));
   } finally {
     if (!keep)
@@ -9522,7 +9526,7 @@ var init_lock_wait_allowance = __esm(() => {
 import {
   closeSync as closeSync13,
   constants as fsConstants,
-  fstatSync as fstatSync11,
+  fstatSync as fstatSync12,
   lstatSync as lstatSync8,
   readFileSync as readFileSync16,
   mkdirSync as mkdirSync13,
@@ -16709,7 +16713,7 @@ import { join as join52 } from "node:path";
 import {
   closeSync as closeSync20,
   constants as constants7,
-  fstatSync as fstatSync12,
+  fstatSync as fstatSync13,
   lstatSync as lstatSync12,
   opendirSync,
   openSync as openSync16,
@@ -16839,7 +16843,7 @@ function readSeenFile(path, seen, maxBytes = RECORD_MAX_BYTES) {
     return null;
   }
   try {
-    const opened = fstatSync12(fd);
+    const opened = fstatSync13(fd);
     if (!opened.isFile())
       return null;
     if (posix13 && (opened.ino !== seen.ino || opened.dev !== seen.dev))
@@ -17505,7 +17509,7 @@ init_vault_unexaminable();
 import {
   chmodSync as chmodSync7,
   existsSync as existsSync18,
-  fchmodSync,
+  fchmodSync as fchmodSync2,
   lstatSync as lstatSync16,
   mkdirSync as mkdirSync26,
   openSync as openSync17,
@@ -17939,7 +17943,7 @@ function checkConfigWriteable(config) {
       createdForCheck = true;
     const fd = openSync17(config, "a", 384);
     if (createdForCheck && process.platform !== "win32")
-      fchmodSync(fd, 384);
+      fchmodSync2(fd, 384);
     writeSync10(fd, "");
     closeSync21(fd);
     if (createdForCheck)
