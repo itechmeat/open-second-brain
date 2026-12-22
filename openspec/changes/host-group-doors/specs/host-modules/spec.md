@@ -184,7 +184,7 @@ Reading a repository SHALL change nothing in it. A commit id that is not a full 
 
 ### Requirement: Install changes only what is its own
 
-A second apply SHALL leave every file of the host as it was; the record of installs in the vault MAY take the time of that apply. Entries and text of the user SHALL be kept, and a malformed configuration SHALL be refused untouched. A check SHALL write nothing. A frozen vault SHALL stop an install before its first host write. A plan SHALL show no secret of another server.
+A second apply SHALL leave every file of the host as it was; the record of installs in the vault MAY take the time of that apply. Entries and text of the user SHALL be kept, and a malformed JSON configuration SHALL be refused untouched. A TOML or YAML configuration SHALL NOT be judged: its text SHALL be kept and an uninstall SHALL give the file back. A check SHALL write nothing. A frozen vault SHALL stop an install before its first host write. A plan SHALL show no secret of another server.
 
 #### Scenario: Install twice
 
@@ -193,8 +193,13 @@ A second apply SHALL leave every file of the host as it was; the record of insta
 
 #### Scenario: A malformed configuration
 
-- **WHEN** the configuration of a host cannot be parsed
+- **WHEN** the JSON configuration of a host cannot be parsed
 - **THEN** the install is refused and the file is the same
+
+#### Scenario: A configuration only the host can judge
+
+- **WHEN** the configuration of grok or aider does not parse, and Open Second Brain is installed and removed
+- **THEN** the install keeps the text of the user before its own part, and the removal gives the file back
 
 #### Scenario: A held migration
 

@@ -43,6 +43,17 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+/**
+ * A text that does not parse, for each host whose file is not judged: the
+ * parsers of this program refuse files these hosts load, so a refusal of
+ * theirs proves nothing. Every other host with a file of the user's is
+ * JSON, and there a text that does not parse is refused.
+ */
+const UNJUDGED: Readonly<Record<string, string>> = {
+  aider: 'model: "small\n',
+  grok: "[cli\ninstaller = 1\n",
+};
+
 /** The tree with the time of each install record taken out. */
 function withoutTimes(tree: Record<string, string>): Record<string, string> {
   return Object.fromEntries(
@@ -105,7 +116,19 @@ describe("what the install adapters promise", () => {
       expect(readFileSync(file, "utf8")).not.toContain("open-second-brain");
     });
 
-    if (!user.path.endsWith(".json")) continue;
+    const unread = UNJUDGED[adapter.target];
+    if (unread !== undefined) {
+      test(`${adapter.target}: a configuration that does not parse is kept, and given back by the uninstall`, () => {
+        const file = seedHome(run, user.path, unread);
+        install(adapter, run);
+        const installed = readFileSync(file, "utf8");
+        expect(installed.startsWith(unread)).toBe(true);
+        expect(installed.length).toBeGreaterThan(unread.length);
+        adapter.uninstall(run.env, quietOpts());
+        expect(readFileSync(file, "utf8")).toBe(unread);
+      });
+      continue;
+    }
 
     test(`${adapter.target}: a configuration that does not parse is refused and kept`, () => {
       const broken = '{ "mcpServers": { broken\n';

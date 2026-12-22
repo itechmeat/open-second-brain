@@ -82,16 +82,14 @@ The comparison of what the installer writes ran for all ten adapters in this ord
 | G9 | `tests/contract/openclaw-reach.test.ts` |
 | G1, G2, G3 | `tests/core/install/write-guards.test.ts`, from the correction |
 | G4 | `tests/contract/host-missing-operation.test.ts` |
-| Install: a second apply, a check, the user's entries, a malformed JSON configuration | `tests/contract/install-promises.test.ts`, which names the tests of the other promises |
+| Install: a second apply, a check, the user's entries, a malformed configuration | `tests/contract/install-promises.test.ts`, which names the tests of the other promises |
 | Serving: a transport without its operations refuses | `tests/mcp/transport-contract.test.ts` |
 | Serving: the door loads no transport | `tests/cli/entry-lazy.test.ts` |
 | Serving: an unknown profile is refused | `tests/mcp/profiles.test.ts` |
 | Serving: a foreign host and an open bind without a credential are refused | `tests/mcp/http-transport.test.ts` |
 | Serving: an unreadable token map refuses callers and the shared key still answers; a token of one vault is none for another | `tests/mcp/http-token-auth.test.ts` |
 
-The record of installs in the vault takes the time of a second run for aider, generic, grok and pi; the specification says so. One sentence of it does not hold for every adapter today, and no test claims it:
-
-- A malformed configuration is refused by the adapters of JSON hosts. The adapters of grok and aider add their part to a TOML or YAML file that does not parse. The text of the user stays, and an uninstall restores the file.
+The record of installs in the vault takes the time of a second run for aider, generic, grok and pi; the specification says so. A malformed configuration is refused by the adapters of JSON hosts only. The files of grok and aider are not judged, because the built-in parsers refuse files these hosts load; the change `index-dates-and-host-config` holds the comparison.
 
 ## Disabled behaviour
 

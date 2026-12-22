@@ -12,7 +12,7 @@ The module owns the entries it writes into the configuration of a host, the mana
 
 1. A second install changes nothing a host reads: every host file stays as it was, byte for byte. The vault's own record of installs may take the time of the second run (`tests/contract/install-promises.test.ts`).
 2. What the user wrote is kept. An install and an uninstall leave every entry, comment and key they did not write (`tests/contract/install-promises.test.ts`), and text outside a managed block is untouched (`tests/core/install/managed-block.test.ts`).
-3. A JSON configuration of a host that does not parse is refused and left as it was (`tests/contract/install-promises.test.ts`).
+3. A JSON configuration of a host that does not parse is refused and left as it was. The files of grok (TOML) and aider (YAML) are not judged, because the built-in parsers refuse files these hosts load: the text of the user is kept, the added part stands after it, and an uninstall gives the file back (`tests/contract/install-promises.test.ts`).
 4. A detection, a plan and a check write nothing (`tests/contract/install-promises.test.ts`).
 5. A frozen vault stops an install and an uninstall before their first write into a host file (`tests/core/install/adapters/frozen-vault.test.ts`).
 6. A plan shows no secret of another server in the configuration it changes (`tests/core/install/adapters/json-mcp-smoke.test.ts`).

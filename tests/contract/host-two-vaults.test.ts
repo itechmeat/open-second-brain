@@ -72,6 +72,8 @@ describe("two brains in one process", () => {
       process.env["VAULT_DIR"] = second.vault;
       process.env["OPEN_SECOND_BRAIN_CONFIG"] = join(base, "second", "config.yaml");
       process.env["OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE"] = "minimal";
+      // Built now: an environment built before the change could not have read it.
+      first = hostRun(join(base, "first"), ["mcp_tool_profile: recall"]);
       const other = treeOf(join(base, "second"));
       install(adapter, first);
       const written = JSON.stringify(treeOfRun(first));
