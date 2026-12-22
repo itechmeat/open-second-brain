@@ -968,12 +968,17 @@ interface ModuleLinks {
   readonly reexports: Map<string, { file: string; name: string }>;
   /** Modules re-exported whole (`export * from`). */
   readonly stars: string[];
-  /** A member of an opener called inline in this file, with its door and its 0-based line. */
-  readonly inline: ReadonlyArray<{
-    readonly door: LightDoor;
-    readonly member: string;
-    readonly line: number;
-  }>;
+  /** Every member of an opener called inline in this file. */
+  readonly inline: ReadonlyArray<OpenerMemberUse>;
+  /** Every member of an opener read on a bound group or destructured from one, called or not. */
+  readonly memberReads: ReadonlyArray<OpenerMemberUse>;
+}
+
+/** One use of a member of an opener, with its door and its 0-based line. */
+interface OpenerMemberUse {
+  readonly door: LightDoor;
+  readonly member: string;
+  readonly line: number;
 }
 
 /** Bind the names of one import or re-export list of `target` into `into`. */
@@ -1124,7 +1129,10 @@ function linksOf(file: string, doors: ReadonlyArray<LightDoor>): ModuleLinks {
   const inline = followed.flatMap((door, i) =>
     forms[i]!.inlineMembers.map((call) => ({ door, ...call })),
   );
-  return { imports, namespaces, reexports, stars, inline };
+  const memberReads = followed.flatMap((door, i) =>
+    forms[i]!.memberReads.map((read) => ({ door, ...read })),
+  );
+  return { imports, namespaces, reexports, stars, inline, memberReads };
 }
 
 /** One function of the graph. */
@@ -1224,6 +1232,9 @@ function callGraph(
     if (openedBy(file) !== undefined) continue;
     const lines = source(file).split("\n");
     const l = linkOf(file);
+    // A member read as a value or never used makes no call edge, and still names a member of its opener.
+    for (const use of [...l.memberReads, ...l.inline])
+      forwarded(use.door, file, use.line, use.member);
     for (const node of ensureFile(file).values()) {
       for (const n of node) {
         const called = calledNames(lines, n.fn);

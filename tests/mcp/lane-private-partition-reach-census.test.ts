@@ -524,7 +524,7 @@ describe("the census search on a small tree", () => {
     expect(() =>
       scanCensus(tree(rulesTree(handleBody(BOUND_SIGNALS), { writeSignal: null }))),
     ).toThrow(
-      "src/mcp/handler.ts:1: the rules opener is used in a form the census does not follow: the member writeSignal is not one of its members",
+      "src/mcp/handler.ts:7: the rules opener is used in a form the census does not follow: the member writeSignal is not one of its members",
     );
   });
 
@@ -746,6 +746,72 @@ rules.mirrorSignal(vault);`),
       ),
     );
     expect(signal).toEqual([]);
+  });
+
+  test("a door, opener or handle declared inside a string binds no name", () => {
+    const quoted = [
+      `'const rules = await import(${DOOR});'`,
+      `'import * as rules from ${DOOR};'`,
+      `'import { openRules as rules } from ${DOOR};'`,
+      `'const { openRules: rules } = await import(${DOOR});'`,
+      `\`const rules = await import(${DOOR});\``,
+    ];
+    for (const door of FIXTURE_DOORS) {
+      for (const example of quoted) {
+        // `rules` is a plain value of the code, which only a bound name may not be.
+        const body = `const example = ${example};\nconst rules = vault;\nreturn [example, rules];`;
+        const reached = handlersOf(rulesTree(handleBody(body)), door).flatMap((h) => h ?? []);
+        expect([door, example, reached]).toEqual([door, example, []]);
+      }
+    }
+  });
+
+  test("a string before the opener call lends its binding no name", () => {
+    const body = `const note = "const fake: ", real = await (await import(${DOOR})).openRules().signals();\nreturn [note, real];`;
+    expect(() => handlersOf(rulesTree(handleBody(body)))).toThrow(
+      "the rules opener is used in a form the census does not follow",
+    );
+  });
+
+  test("a member read without a call names a member the opener forwards", () => {
+    const load = `await (await import(${DOOR})).openRules()`;
+    const unknown: ReadonlyArray<{ readonly form: string; readonly body: string; line: number }> = [
+      {
+        form: "compared, never called",
+        body: `const ops = ${load}.signals();\nreturn ops.notAMember !== undefined;`,
+        line: 3,
+      },
+      {
+        form: "destructured from the load and unused",
+        body: `const { notAMember } = ${load}.signals();\nreturn vault;`,
+        line: 2,
+      },
+      {
+        form: "destructured from the bound group and unused",
+        body: `const ops = ${load}.signals();\nconst { notAMember: spare } = ops;\nreturn vault;`,
+        line: 3,
+      },
+    ];
+    for (const door of FIXTURE_DOORS) {
+      for (const { form, body, line } of unknown) {
+        let message = "no refusal";
+        try {
+          handlersOf(rulesTree(handleBody(body)), door);
+        } catch (error) {
+          message = String((error as Error).message);
+        }
+        expect([door, form, message]).toEqual([
+          door,
+          form,
+          expect.stringContaining(
+            `src/mcp/handler.ts:${line}: the ${door} opener is used in a form the census does not follow: ` +
+              "the member notAMember is not one of its members",
+          ),
+        ]);
+      }
+    }
+    const known = `const ops = ${load}.signals();\nconst { writeSignal } = ops;\nreturn ops.writeSignal !== undefined;`;
+    expect(() => handlersOf(rulesTree(handleBody(known)))).not.toThrow();
   });
 
   test("a commented or quoted import declaration in the opener binds nothing", () => {
@@ -1096,7 +1162,7 @@ await helper(vault, rules);`),
           handleBody(`const { writeSignal: put } = ${load}.signals();\nput(vault);`),
           { writeSignal: null },
         ),
-        line: 1,
+        line: 2,
       },
       {
         form: "a group whose members the census cannot read, beside a readable one",
@@ -1107,7 +1173,7 @@ await helper(vault, rules);`),
             '      return Object.freeze({ writeSignal: signal["writeSignal"], storeSignal: signalState.storeSignal });',
           ),
         },
-        line: 1,
+        line: 7,
       },
       {
         form: "a bound group awaited in a ternary's branch",
