@@ -74,7 +74,7 @@ A function of the module that reads through the rules, claims, notes or policy m
 #### Scenario: One policy value
 
 - **WHEN** a command passes the composed policy value to the doctor, the digest or the explorer
-- **THEN** the pass reads the backlink index through that value and imports no file of the link graph
+- **THEN** the pass reads the backlink index through that value and takes only types from the link graph door
 
 ### Requirement: A missing operation is refused by name
 
