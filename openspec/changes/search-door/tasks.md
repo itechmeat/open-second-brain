@@ -35,15 +35,15 @@ These slices wait for the follow-up, because they edit files it edits: 4.1 (the 
 - [x] 0.1 Measure files, names, `inner`, `host`, `allow`, exceptions and importers, and the groups and members of the neighbours. The results stand in the context of the design. Compare the group and member counts again when a fix to a neighbour merges.
 - [x] 0.2 Trace all hook entries with the default settings, with the prompt recall, the navigation map and the hygiene digest running, and with `search_rerank_kind` set to `decision-model`.
 - [x] 0.3 Trace the commands and tools of search and the routes of other modules that load a search file. Find why `search query` and the bare search did not finish under the tracer.
-- [ ] 0.4 Write the capture of the ordered results and run it twice on the base; the outputs are equal. Capture outputs and exit codes of the owned routes.
-- [ ] 0.5 Run the search, doctor, delivery, upkeep, migration and hook tests and record the counts.
-- [ ] 0.6 Save the file sets of the traces of 0.2 and 0.3 as the base of both parts, with those of the routes the present tests trace. Trace the routes of Decision 7 with a configured secret reference, whose figures are projected only.
+- [x] 0.4 Write the capture of the ordered results and run it twice on the base; the outputs are equal. Capture outputs and exit codes of the owned routes.
+- [x] 0.5 Run the search, doctor, delivery, upkeep, migration and hook tests and record the counts.
+- [x] 0.6 Save the file sets of the traces of 0.2 and 0.3 as the base of both parts, with those of the routes the present tests trace. Trace the routes of Decision 7 with a configured secret reference, whose figures are projected only.
 
 ## 1. Light door of the decision model (design Decision 3)
 
-- [ ] 1.1 The value importers of the door are the six files of Decision 3. Pin the inventory, groups and closure of two files in its door test.
-- [ ] 1.2 Write `open.ts` with its groups, reduce `index.ts` to the opener and types, and convert the importers at their demand points. Pass the members to synchronous helpers. Replace the call of `decisionTokenImpactSource` at load by the literal and its equality test.
-- [ ] 1.3 Teach `tests/helpers/opener-forms.ts` the opener. Run the decision model tests and the traces of 0.2.
+- [x] 1.1 The value importers of the door are the six files of Decision 3. Pin the inventory, groups and closure of two files in its door test.
+- [x] 1.2 Write `open.ts` with its groups, reduce `index.ts` to the opener and types, and convert the importers at their demand points. Pass the members to synchronous helpers. Replace the call of `decisionTokenImpactSource` at load by the literal and its equality test.
+- [x] 1.3 Teach `tests/helpers/opener-forms.ts` the opener. Run the decision model tests and the traces of 0.2.
 
 ## 2. Facts and read groups (design Decisions 2, 3 and 5)
 

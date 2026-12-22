@@ -8,18 +8,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  advisoryDecisionConfig,
-  buildDecisionModelCheck,
-  decisionModelModeFor,
-  decisionThresholdsPathFor,
-  makeDecisionProvider,
-  openDecisionAsker,
-  resolveDecisionModelConfig,
-  runDecision,
-  runDecisionModelEval,
-  runPairVerdicts,
-} from "../../../src/core/decision-model/index.ts";
+import { openDecisionModel } from "../../../src/core/decision-model/index.ts";
 import type {
   AdvisoryDecisionOptions,
   DecisionModelContext,
@@ -48,6 +37,27 @@ import {
   startFakeSystemOne,
 } from "../../helpers/fake-decision-provider.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
+
+const {
+  advisoryDecisionConfig,
+  buildDecisionModelCheck,
+  decisionModelModeFor,
+  makeDecisionProvider,
+  openDecisionAsker,
+  resolveDecisionModelConfig,
+  runDecision,
+  runDecisionModelEval,
+  runPairVerdicts,
+} = await openDecisionModel().groups(
+  "advisory",
+  "asker",
+  "config",
+  "diagnostics",
+  "evaluation",
+  "provider",
+  "run",
+  "verdicts",
+);
 
 const KEY_VAR = "O2B_TEST_HOST_KEY";
 const ENV = { [KEY_VAR]: FAKE_DECISION_KEY } as NodeJS.ProcessEnv;
@@ -340,6 +350,7 @@ describe("host inputs", () => {
               undefined as unknown as NodeJS.ProcessEnv,
               null,
               resolveNamedSecret,
+              { decisionModelModeFor, resolveDecisionModelConfig },
             ),
         ],
         [
@@ -426,6 +437,7 @@ describe("host inputs", () => {
         env,
         decisionThresholdsPath(configPath),
         resolveNamedSecret,
+        { decisionModelModeFor, resolveDecisionModelConfig },
       );
       expect(rules).not.toBeNull();
       expect(decisionModelModeFor(rules, "extract_prefilter")).toBe("enforce");

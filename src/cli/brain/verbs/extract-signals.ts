@@ -1,4 +1,3 @@
-import { decisionThresholdsPathFor } from "../../../core/decision-model/config.ts";
 import { resolveConfiguredSecret } from "../../../core/config.ts";
 /**
  * `o2b brain extract-signals <session-ref>` (t_1dace26d): mine durable
@@ -103,22 +102,31 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
           ? readFileSync(flags["payload-file"] as string, "utf8")
           : null;
 
+    const { openDecisionModel } = await import("../../../core/decision-model/index.ts");
+    const decision = await openDecisionModel().config();
     const decisionModel = rules.resolveExtractPrefilterConfig(
       vault,
       config,
       restrictToOwner,
       processDirsEnv(),
       process.env,
-      decisionThresholdsPathFor(process.env, defaultConfigPath()),
+      decision.decisionThresholdsPathFor(process.env, defaultConfigPath()),
       resolveConfiguredSecret,
+      {
+        decisionModelModeFor: decision.decisionModelModeFor,
+        resolveDecisionModelConfig: decision.resolveDecisionModelConfig,
+      },
     );
     const policy = await openRulePolicy();
     if (rawPayload === null) {
       // Only the plan consults the decision model, so only the plan builds
       // its provider: a commit never resolves the model's key.
       const provider =
-        decisionModel !== null && rules.extractPrefilterActive(decisionModel)
-          ? (await import("../../../core/decision-model/index.ts")).makeDecisionProvider(
+        decisionModel !== null &&
+        rules.extractPrefilterActive(decisionModel, {
+          decisionModelModeFor: decision.decisionModelModeFor,
+        })
+          ? (await openDecisionModel().provider()).makeDecisionProvider(
               decisionModel,
               process.env,
               restrictToOwner,
@@ -279,7 +287,13 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
       },
       defaultConfigPath(),
     );
-    rules.recordExtractPrefilterCommit(vault, decisionModel, res, now);
+    if (decisionModel !== null) {
+      const records = await openDecisionModel().records();
+      rules.recordExtractPrefilterCommit(vault, decisionModel, res, now, {
+        decisionModelModeFor: decision.decisionModelModeFor,
+        DECISION_MODEL_EXTRACT_COMMIT_KIND: records.DECISION_MODEL_EXTRACT_COMMIT_KIND,
+      });
+    }
     if (asJson) {
       okJson({
         ok: true,

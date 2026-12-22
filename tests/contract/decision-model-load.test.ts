@@ -1,7 +1,7 @@
 /**
  * The load shape of `core/decision-model`: the module files each entry
  * point and each top-level hook loads may gain no file but the door
- * against the set measured on the base and pinned here; sets are
+ * and its opener against the set measured on the base and pinned here; sets are
  * compared, never counts.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
@@ -13,7 +13,8 @@ import { measureTree } from "../../scripts/boundaries/measure-save.ts";
 setDefaultTimeout(60_000);
 const REPO = resolve(import.meta.dir, "..", "..");
 const PREFIX = "src/core/decision-model/";
-const DOOR = "src/core/decision-model/index.ts";
+/** The door and its opener, which load no other file of the module. */
+const DOOR_FILES = ["src/core/decision-model/index.ts", "src/core/decision-model/open.ts"];
 
 const BASE_SETS: Readonly<Record<string, ReadonlyArray<string>>> = {
   "src/mcp/index.ts": [
@@ -185,7 +186,7 @@ describe("the load shape of core/decision-model", () => {
   if ("errors" in measured) throw new Error(measured.errors.join("\n"));
   const { loads } = measured.measurement;
 
-  test("no entry point or top-level hook gains module internals; only the door is allowed", () => {
+  test("no entry point or top-level hook gains module internals; only the door and its opener are allowed", () => {
     for (const point of POINTS) {
       const loaded = loads.get(point);
       // An unmeasured point would compare as empty and pass unseen.
@@ -193,7 +194,7 @@ describe("the load shape of core/decision-model", () => {
       const current = (loaded?.files ?? []).filter((file) => file.startsWith(PREFIX)).toSorted();
       const base = BASE_SETS[point] ?? [];
       const extras = current.filter((file) => !base.includes(file));
-      expect(extras.filter((file) => file !== DOOR)).toEqual([]);
+      expect(extras.filter((file) => !DOOR_FILES.includes(file))).toEqual([]);
     }
   });
 });

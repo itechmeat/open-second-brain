@@ -403,6 +403,7 @@ const RULES_DOOR = doorOf("rules", "openRules");
 const NOTES_DOOR = doorOf("brain/notes", "openNotes");
 const PORTABILITY_DOOR = doorOf("brain/portability", "openPortability");
 const LINK_GRAPH_DOOR = doorOf("brain/link-graph", "openLinkGraph");
+const DECISION_MODEL_DOOR = doorOf("decision-model", "openDecisionModel");
 /** The doors whose handles the census follows. */
 const CENSUS_DOORS: ReadonlyArray<CensusDoor> = [
   CLAIMS_DOOR,
@@ -410,6 +411,7 @@ const CENSUS_DOORS: ReadonlyArray<CensusDoor> = [
   NOTES_DOOR,
   PORTABILITY_DOOR,
   LINK_GRAPH_DOOR,
+  DECISION_MODEL_DOOR,
 ];
 const DYNAMIC_DESTRUCTURE_RE =
   /(?:const|let|var)\s*\{([^}]*)\}\s*(?::[^=;]+)?=\s*await\s+import\(\s*["']([^"']+)["']\s*\)/g;
