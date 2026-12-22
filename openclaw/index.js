@@ -310,7 +310,7 @@ function withTempFile(target, contents, commit, mode = 420, flushDir, exactMode 
 var WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, VIEW_PAGE_LINE_RE, FENCE_LINE_RE, ViewPageWriteError, COPY_CHUNK_BYTES, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, NAME_MAX_BYTES = 255;
 var init_fs_atomic = __esm(() => {
   WINDOWS_TRANSIENT_RENAME_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
-  VIEW_PAGE_LINE_RE = /^\uFEFF?[ \t]*<!-- open-second-brain-view store=\S+ page=\S.*?-->[ \t]*\r?$/mu;
+  VIEW_PAGE_LINE_RE = /^\uFEFF?<!-- open-second-brain-view store=\S+ page=\S.*?-->[ \t]*\r?$/mu;
   FENCE_LINE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/u;
   ViewPageWriteError = class ViewPageWriteError extends Error {
     code = "VIEW_PAGE";
