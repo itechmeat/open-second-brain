@@ -40,7 +40,7 @@ const ROW: Readonly<Record<string, unknown>> = {
 
 function restoreWith(policy: unknown): {
   restored: ReadonlyArray<string>;
-  failed: number;
+  failed: ReadonlyArray<string>;
   written: ReadonlyArray<string>;
 } {
   const root = mkTemp("o2b-restore-policy-");
@@ -56,23 +56,42 @@ function restoreWith(policy: unknown): {
   });
   return {
     restored: result.restored,
-    failed: result.failed.length,
+    failed: result.failed.map((failure) => failure.detail),
     written: readdirSync(brainDirs(vault).preferences),
   };
 }
 
 describe("a restore without the policy operations it reads", () => {
   test("no policy value refuses the row and writes nothing", () => {
-    expect(restoreWith(undefined)).toEqual({ restored: [], failed: 1, written: [] });
+    expect(restoreWith(undefined)).toEqual({
+      restored: [],
+      failed: [
+        "writePreference requires its policy operations from the caller; missing the policy option",
+      ],
+      written: [],
+    });
   });
 
   test("a value without the writer's members refuses the row and writes nothing", () => {
-    expect(restoreWith({})).toEqual({ restored: [], failed: 1, written: [] });
+    const outcome = restoreWith({});
+    expect(outcome).toMatchObject({ restored: [], written: [] });
+    expect(outcome.failed).toHaveLength(1);
+    expect(outcome.failed[0]).toStartWith("writePreference requires the policy operation ");
+  });
+
+  test("one missing member a new row never calls still refuses the row by its name", () => {
+    expect(restoreWith({ ...testRulePolicy, mergeFrontmatterTiered: undefined })).toEqual({
+      restored: [],
+      failed: [
+        "writePreference requires the policy operation mergeFrontmatterTiered from the caller; it is missing or not a function",
+      ],
+      written: [],
+    });
   });
 
   test("the complete policy restores the row", () => {
     const outcome = restoreWith(testRulePolicy);
     expect(outcome.restored).toEqual(["pref-carried-rule"]);
-    expect(outcome.failed).toBe(0);
+    expect(outcome.failed).toEqual([]);
   });
 });

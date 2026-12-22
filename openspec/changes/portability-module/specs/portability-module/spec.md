@@ -8,7 +8,7 @@ The module of Open Second Brain that exports a brain and imports it again: its f
 
 ### Requirement: Portability is one declared domain module
 
-The directory `src/core/brain/portability/` SHALL be the declared module `core/brain/portability`, with layer `domain` and tier 1, at the level declared. It SHALL hold its 15 source files, `export.ts` among them (moved by `combined-relocation`), its door `index.ts` and its `module.json`. The old path `src/core/brain/export.ts` SHALL be absent, with no shim. Its contract page SHALL exist and SHALL record no exception to a Review rule.
+The directory `src/core/brain/portability/` SHALL be the declared module `core/brain/portability`, with layer `domain` and tier 1, at the level declared. It SHALL hold its 14 source files, `export.ts` among them (moved by `combined-relocation`), its door `index.ts` and its `module.json`. The old path `src/core/brain/export.ts` SHALL be absent, with no shim. Its contract page SHALL exist and SHALL record no exception to a Review rule.
 
 #### Scenario: The gate accepts the declaration
 
@@ -41,12 +41,12 @@ The directory `src/core/brain/portability/` SHALL be the declared module `core/b
 
 ### Requirement: No edge runs against the catalogue order
 
-No file of the module SHALL import a file whose planned owner comes after the module in the catalogue, and no file whose planned owner comes before it SHALL import a file of the module, type-only imports included.
+No file of the module SHALL import a file whose planned owner comes after the module in the catalogue, and no file whose planned owner comes before it SHALL import a file of the module, type-only imports included, except the two recorded edges of `src/core/config.ts` to `pointer.ts` and `profiles.ts`.
 
 #### Scenario: No edge against the catalogue order
 
 - **WHEN** the module listing of the committed measurement command runs on the change
-- **THEN** it prints no marker of a target the declaration cannot carry and no incoming importer of class `forbidden` or `reachable`
+- **THEN** it prints no marker of a target the declaration cannot carry, no incoming importer of class `forbidden`, and none of class `reachable` other than the two recorded edges of `src/core/config.ts` to `pointer.ts` and `profiles.ts`
 
 #### Scenario: An import of a later module
 
@@ -93,7 +93,7 @@ The handlers of the 13 commands and 2 MCP tools that the module registers, and e
 #### Scenario: An owned command
 
 - **WHEN** any command registered by the module runs in process with an isolated environment
-- **THEN** its handler file resolves no module file other than the door, and the result equals the result of the same door call
+- **THEN** its handler file resolves no module file other than the door, and the result equals the result of the same door call; for `brain codec` the handler resolves no module file, and the result equals that of the `core/text` door
 
 #### Scenario: An owned tool
 
@@ -139,7 +139,7 @@ For a fixed vault, the last segment of its path included, and a fixed clock, eve
 
 #### Scenario: Formats recorded on the base
 
-- **WHEN** the fixture vault is exported through the door and through the commands with the clock pinned
+- **WHEN** the fixture vault is exported through the door, and the codec sample compressed through the `core/text` door, and both are taken through the commands with the clock pinned
 - **THEN** the preferences JSON, the preferences `llms.txt`, the bank bundle, the graph, the Open Knowledge Format bundle, the knowledge pack and the codec form equal their recorded files byte for byte after the masks of the design, and the written knowledge pack passes its integrity check
 
 #### Scenario: The released digest form
