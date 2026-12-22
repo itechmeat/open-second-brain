@@ -83,5 +83,11 @@ describe("a place the payload gc cannot read", () => {
       unread: [{ path: "Away" }],
     });
     expect(existsSync(file)).toBe(true);
+
+    // The way out is in the message, and it works.
+    expect(text.stderr).toContain('--ignore-unread "Away"');
+    const out = await run(["brain", "payload", "gc", "--apply", "--ignore-unread", "Away"]);
+    expect(out.returncode).toBe(0);
+    expect(existsSync(file)).toBe(false);
   });
 });

@@ -301,9 +301,15 @@ export const PAYLOAD_GC_GRACE_MS = 10 * 60 * 1000;
  * import. `budgetMs` is how long to wait for a holder (see
  * `sync-lockfile.ts`; omitted, the default budget and its environment
  * override apply); the operator-run gc passes the interactive budget.
+ * `configPath` picks the store as in `payloadsDir`.
  */
-export function withPayloadStoreLock<T>(vault: string, fn: () => T, budgetMs?: number): T {
-  const handle = acquireLockSyncWithRetry(payloadsDir(vault), budgetMs);
+export function withPayloadStoreLock<T>(
+  vault: string,
+  fn: () => T,
+  budgetMs?: number,
+  configPath?: string,
+): T {
+  const handle = acquireLockSyncWithRetry(payloadsDir(vault, configPath), budgetMs);
   try {
     return fn();
   } finally {

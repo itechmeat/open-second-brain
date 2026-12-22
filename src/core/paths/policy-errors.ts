@@ -197,6 +197,8 @@ export type NoteLifecycleErrorCode =
   | "destination_required"
   | "destination_forbidden"
   /** The destination is already occupied. */
+  /** A page or folder that may link to the subject could not be read. */
+  | "reference_scan_incomplete"
   | "destination_occupied"
   /** Source and destination are the same path. */
   | "destination_unchanged"

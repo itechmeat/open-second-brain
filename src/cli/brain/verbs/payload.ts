@@ -16,13 +16,15 @@ import { defaultConfigPath } from "../../../core/config.ts";
  *   list [--json]
  *       Every stored payload with its size and reference count, plus every
  *       referenced payload whose file is gone.
- *   gc [--apply] [--json]
+ *   gc [--apply] [--ignore-unread <place>]... [--json]
  *       Dry-run by default: names the payloads nothing in the vault, the
  *       brain store or this machine's own state references. --apply
  *       removes exactly those, behind a recovery point
  *       (`payload-gc-<stamp>`), re-planning inside it. While a place that
  *       may name a payload cannot be read, it names that place, removes
- *       nothing and exits 1.
+ *       nothing and exits 1. --ignore-unread names one such place whose
+ *       payloads the operator vouches for; what can be read there still
+ *       counts, and a part of the store cannot be named.
  */
 
 import {
@@ -42,7 +44,7 @@ import { brainVerbContext, CliError, fail, ok, okJson, parse } from "../helpers.
 const USAGE =
   "usage: o2b brain payload get <osb-payload://sha256> [--offset N] [--limit N] [--json]\n" +
   "       o2b brain payload list [--json]\n" +
-  "       o2b brain payload gc [--apply] [--json]";
+  "       o2b brain payload gc [--apply] [--ignore-unread <place>]... [--json]";
 
 export async function cmdBrainPayload(argv: string[]): Promise<number> {
   const sub = argv[0];
@@ -140,12 +142,17 @@ function payloadGc(argv: string[]): number {
     vault: { type: "string" },
     json: { type: "boolean" },
     apply: { type: "boolean" },
+    "ignore-unread": { type: "string-array" },
   });
   const vault = brainVerbContext(flags).vault;
   const apply = flags["apply"] === true;
   let result: PayloadGcResult;
   try {
-    result = collectPayloadGarbage(vault, { configPath: defaultConfigPath(), apply });
+    result = collectPayloadGarbage(vault, {
+      configPath: defaultConfigPath(),
+      apply,
+      ignoreUnread: (flags["ignore-unread"] as string[] | undefined) ?? [],
+    });
   } catch (err) {
     return fail(`brain payload gc failed: ${(err as Error).message ?? err}`);
   }
@@ -176,7 +183,8 @@ function payloadGc(argv: string[]): number {
     for (const gap of result.unread) process.stderr.write(`not read: ${gap.path}: ${gap.reason}\n`);
     return fail(
       `brain payload gc: ${result.unread.length} place(s) that may name a payload could not be ` +
-        "read, so no payload was called unreferenced and nothing was removed",
+        "read, so no payload was called unreferenced and nothing was removed. " +
+        waysOut(result.unread),
     );
   }
   if (result.deferred.length > 0) {
@@ -203,6 +211,20 @@ function payloadGc(argv: string[]): number {
       `recovery point: ${result.snapshot?.runId ?? "none"}`,
   );
   return 0;
+}
+
+/** What the operator can do about places the gc could not read. */
+function waysOut(unread: PayloadGcResult["unread"]): string {
+  const own = unread.find((gap) => gap.ignorable);
+  const fixed = unread.some((gap) => !gap.ignorable);
+  return (
+    "Make each place readable and run it again" +
+    (own === undefined
+      ? ""
+      : ", or, when you know that nothing there names a payload, name the place: " +
+        `--ignore-unread ${JSON.stringify(own.path)} (repeat it for each place)`) +
+    (fixed ? ". `o2b brain doctor` tells more about a part of the brain store" : "")
+  );
 }
 
 function integerFlag(

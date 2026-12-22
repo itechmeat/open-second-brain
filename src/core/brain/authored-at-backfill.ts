@@ -30,7 +30,7 @@
  * import path.
  */
 
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { BRAIN_INBOX_REL } from "./paths.ts";
@@ -58,6 +58,8 @@ export interface AuthoredAtBackfillResult {
   readonly candidates: ReadonlyArray<AuthoredAtBackfillCandidate>;
   /** Files actually rewritten (0 on a dry run). */
   readonly updated: number;
+  /** Pages and folders left as they were, because they could not be read or changed safely. */
+  readonly skipped: ReadonlyArray<{ readonly path: string; readonly reason: string }>;
 }
 
 export interface AuthoredAtBackfillOptions {
@@ -76,12 +78,15 @@ function trimmedField(meta: Record<string, unknown>, key: string): string | null
   return trimmed.length > 0 ? trimmed : null;
 }
 
+type Skip = (path: string, err: unknown) => void;
+
 /** Recursively collect `.md` file paths under a directory. */
-function collectMarkdown(dir: string, out: string[]): void {
+function collectMarkdown(dir: string, out: string[], skip: Skip): void {
   let entries: string[];
   try {
     entries = readdirSync(dir);
-  } catch {
+  } catch (err) {
+    skip(dir, err);
     return;
   }
   for (const name of entries) {
@@ -89,11 +94,12 @@ function collectMarkdown(dir: string, out: string[]): void {
     let st;
     try {
       st = statSync(full);
-    } catch {
+    } catch (err) {
+      skip(full, err);
       continue;
     }
     if (st.isDirectory()) {
-      collectMarkdown(full, out);
+      collectMarkdown(full, out, skip);
       continue;
     }
     if (name.endsWith(".md")) out.push(full);
@@ -113,7 +119,7 @@ interface InboxSignal {
  * sorted by path: the files on an unswitched machine, the store's signal
  * fold once switched (active, consumed and archived signals).
  */
-function inboxSignals(vault: string): InboxSignal[] {
+function inboxSignals(vault: string, skip: Skip): InboxSignal[] {
   if (signalsStoreOnly(vault)) {
     const out: InboxSignal[] = [];
     for (const [id, signal] of readStoreEntities()?.signals ?? []) {
@@ -133,16 +139,18 @@ function inboxSignals(vault: string): InboxSignal[] {
   const inbox = join(vault, BRAIN_INBOX_REL);
   if (!existsSync(inbox)) return [];
   const files: string[] = [];
-  collectMarkdown(inbox, files);
+  collectMarkdown(inbox, files, skip);
   files.sort();
   const out: InboxSignal[] = [];
   for (const path of files) {
     try {
+      // The parser answers a page it cannot read with an empty map.
+      accessSync(path, constants.R_OK);
       const [meta, body] = parseFrontmatter(path);
       const id = typeof meta["id"] === "string" ? meta["id"] : basename(path, ".md");
       out.push({ id, path, meta: meta as Record<string, unknown>, body });
-    } catch {
-      // A file with unreadable/absent frontmatter is not a signal we own.
+    } catch (err) {
+      skip(path, err);
     }
   }
   return out;
@@ -173,7 +181,15 @@ export function planAuthoredAtBackfill(
   let scanned = 0;
   let updated = 0;
 
-  for (const signal of inboxSignals(vault)) {
+  const skipped: Array<{ path: string; reason: string }> = [];
+  const skip: Skip = (path, err) => {
+    const code = (err as NodeJS.ErrnoException | null)?.code ?? "unknown error";
+    const reason =
+      err instanceof FrontmatterEditError ? err.message : `it could not be read (${code})`;
+    skipped.push(Object.freeze({ path, reason }));
+  };
+
+  for (const signal of inboxSignals(vault, skip)) {
     const meta = signal.meta;
     if (meta["kind"] !== "brain-signal") continue;
     if (meta["source_type"] !== BRAIN_SIGNAL_SOURCE_TYPE.session) continue;
@@ -198,8 +214,9 @@ export function planAuthoredAtBackfill(
         });
       } catch (err) {
         // The page cannot be changed without losing something: left as it is.
-        if (err instanceof FrontmatterEditError) continue;
-        throw err;
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        skip(signal.path, err);
+        continue;
       }
       updated++;
     }
@@ -210,5 +227,6 @@ export function planAuthoredAtBackfill(
     scanned,
     candidates: Object.freeze(candidates),
     updated,
+    skipped: Object.freeze(skipped),
   });
 }

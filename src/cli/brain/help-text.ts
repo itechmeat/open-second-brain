@@ -1735,7 +1735,7 @@ export const VERB_HELP: Record<string, string> = {
   payload:
     "usage: o2b brain payload get <osb-payload://sha256> [--offset N] [--limit N] [--json]\n" +
     "       o2b brain payload list [--json]\n" +
-    "       o2b brain payload gc [--apply] [--json]\n" +
+    "       o2b brain payload gc [--apply] [--ignore-unread <place>]... [--json]\n" +
     "Session import (--recall) moves data URIs, long base64 runs and turn text past\n" +
     "sessions.payload_max_text_chars into Brain/.payloads/<sha256>.txt, leaving a\n" +
     "[payload: osb-payload://<sha256> chars=N] placeholder (o2b-payload:// is read too).\n" +
@@ -1744,7 +1744,9 @@ export const VERB_HELP: Record<string, string> = {
     "list shows stored payloads, reference counts and missing refs. gc names payloads\n" +
     "nothing in the vault, the brain store or this machine's state references;\n" +
     "--apply removes them behind a recovery point. While a place that may name a\n" +
-    "payload cannot be read, gc names that place, removes nothing and exits 1.\n",
+    "payload cannot be read, gc names that place, removes nothing and exits 1.\n" +
+    "Links to folders outside the vault are read. --ignore-unread <place> goes on\n" +
+    "without a place gc named, when you know that nothing there names a payload.\n",
   session:
     "usage: o2b brain session <open|submit|approve|abandon|status|list|sweep> [<session-id>] [flags]\n" +
     "open --target <Brain/...md> [--schema-type S] [--intent create|overwrite|merge]\n" +

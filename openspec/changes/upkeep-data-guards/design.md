@@ -14,7 +14,19 @@ With no payload stored there is nothing to keep, so the store is not read and no
 
 `PayloadInventory.unread` lists each place with a reason. While it is not empty, `orphans` is empty, so no caller can remove by mistake. The gc plans again under its lock and the same rule holds there.
 
-A link is not followed. A link to a file or folder inside the vault is met by the walk itself. A linked text file outside is read. A link to a folder outside, or to nowhere, is an unread place.
+A link to a folder outside is an ordinary arrangement, so the folder is read like any other, and only what fails to be read there is an unread place. Each folder with a walk of its own is held by its real path. A walk that meets one leaves it out, and a link into one adds nothing, so links cannot loop and no folder is read twice. The walk holds the names of the folders still to read and one piece of one file, not a list of files, and names at most 100 unread places before it only counts them. A link that leads nowhere is an unread place, because it may lead to a volume that is away.
+
+The operator can go on without a place: `--ignore-unread <place>` takes a name the gc printed. It leaves out what could not be read and nothing else, so a reference that can be read still counts. A part of the store cannot be named, because the doctor has a repair for it.
+
+## Decision 2a: every vault bound to the store counts
+
+On a machine that keeps its memory in the store, the payloads of all its vaults lie in one folder. The binding file holds one vault for a store, so a new binding now keeps the vaults it replaces under `earlier`. The gc reads the named vault, the configured one and all of these. A vault that is not there, a folder with another file id under its path, and a binding file that cannot be read or holds an entry that is no binding are unread places. Vaults replaced before this change are not known.
+
+The inventory lists and removes payloads under the machine config it counts references with. Before, the folder came from the default config, so a caller with another one could count in one store and remove from the other.
+
+## Decision 2b: a reference scan that falls short refuses the apply
+
+The wikilink pass names the pages and folders it could not read. A plan of the note lifecycle shows them, and an apply is refused before anything is written, because the count that `--expect` guards would be too low. The page merge refuses before it stamps the secondary. A caller of restricted reach is told that a place could not be read, and not which. A document retirement needs no check of its own: its recovery point already fails on a page that cannot be read.
 
 ## Decision 3: below local reach the finding keeps its code
 

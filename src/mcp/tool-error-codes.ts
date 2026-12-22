@@ -242,6 +242,7 @@ const NOTE_LIFECYCLE_CODES = exhaustiveMembers<NoteLifecycleErrorCode>()([
   "source_missing",
   "destination_required",
   "destination_forbidden",
+  "reference_scan_incomplete",
   "destination_occupied",
   "destination_unchanged",
   "destination_inside_source",

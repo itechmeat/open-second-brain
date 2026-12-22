@@ -94,7 +94,9 @@ export type OrphanRepairAction =
   | "skip-cap"
   | "skip-changed"
   | "skip-locked"
-  | "skip-incomplete";
+  | "skip-incomplete"
+  /** The page cannot be read or changed without losing something; it is left as it is. */
+  | "skip-unsafe";
 
 export interface OrphanRepairDecision {
   /** Vault-relative path of the signal file. */
@@ -251,7 +253,7 @@ export function runOrphanRepair(vault: string, opts: OrphanRepairOptions): Orpha
 export function detachSessionRef(
   absPath: string,
   expected: string,
-): "detached" | "skip-changed" | "skip-locked" {
+): "detached" | "skip-changed" | "skip-locked" | "skip-unsafe" {
   let handle: ReturnType<typeof acquireLockSync>;
   try {
     handle = acquireLockSync(absPath);
@@ -267,7 +269,7 @@ export function detachSessionRef(
     return "detached";
   } catch (err) {
     // The page cannot be changed without losing something: left as it is.
-    if (err instanceof FrontmatterEditError) return "skip-changed";
+    if (err instanceof FrontmatterEditError) return "skip-unsafe";
     throw err;
   } finally {
     handle.release();

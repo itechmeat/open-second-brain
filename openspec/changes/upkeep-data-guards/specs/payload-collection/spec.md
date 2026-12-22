@@ -9,6 +9,29 @@ The system SHALL count a payload as referenced when a file of a brain store part
 - **WHEN** the only reference to a payload is a record in the shared or the private partition and `o2b brain payload gc --apply` runs
 - **THEN** the payload stays, and a payload nothing names is removed
 
+### Requirement: Every vault bound to the store counts
+
+On a machine that keeps its memory in the store, the system SHALL read the configured vault and every vault the machine bound to the store, now or before. A bound vault that is not there now, and a list of bound vaults that cannot be read, SHALL count as unread places.
+
+#### Scenario: Payload named in another bound vault
+
+- **WHEN** only a note in a vault bound to the store earlier names a payload and the gc runs for another vault
+- **THEN** the payload stays
+
+#### Scenario: Bound vault on a disk that is away
+
+- **WHEN** a bound vault is missing, or an empty folder is in its place
+- **THEN** the gc removes nothing and names the vault
+
+### Requirement: References and payloads come from one config
+
+The system SHALL list and remove payloads under the same machine config it counts references with.
+
+#### Scenario: Another config
+
+- **WHEN** the gc runs with a config that names another store
+- **THEN** no payload of the default config's store is removed
+
 ### Requirement: An incomplete count removes nothing
 
 The system SHALL call no payload unreferenced while a place that may name one could not be read. `o2b brain payload gc` SHALL then name each such place with a reason, remove nothing and exit 1.
@@ -17,6 +40,16 @@ The system SHALL call no payload unreferenced while a place that may name one co
 
 - **WHEN** a page or a folder of the vault cannot be read
 - **THEN** the gc removes nothing, with and without `--apply`, and names it
+
+#### Scenario: Link to a folder outside
+
+- **WHEN** a link in the vault leads to a folder outside it
+- **THEN** the text files there count as references, each folder is read once, and only a place there that cannot be read stops the removal
+
+#### Scenario: The operator vouches for a place
+
+- **WHEN** `--ignore-unread` names a place the gc could not read
+- **THEN** the gc goes on without it, still counts what can be read, and does not accept a part of the store
 
 #### Scenario: Damaged or missing part of the store
 
