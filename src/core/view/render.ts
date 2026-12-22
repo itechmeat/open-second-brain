@@ -228,11 +228,11 @@ export function buildPages(
     ["shared"],
   );
   const entries = viewEntries(shared, all, titles);
-  const owners = additionTopics(shared);
-  const corrections = foldCorrections(shared, owners);
-  // Topic records that carry a `<private>` region stay off the pages, as
-  // every other record family's do.
+  // Topic records, corrections and additions that carry a `<private>`
+  // region stay off the pages, as every other record family's do.
   const plain = shared.filter((r) => !valueCarriesPrivateRegion(r.body));
+  const owners = additionTopics(plain);
+  const corrections = foldCorrections(plain, owners);
   // A topic shows the decisions it holds as decision items, derived from
   // the same shared records (`topics/held-decisions.ts`).
   const topics = withHeldDecisions(foldTopics(plain), plain, new Set(), titles);

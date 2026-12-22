@@ -19,6 +19,7 @@ import { join } from "node:path";
 import { PULSE_STREAM } from "../../../src/core/pulse/constants.ts";
 import { parseHlc } from "../../../src/core/store-engine/index.ts";
 import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
+import { appendRecord } from "../../../src/core/store/appender.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { answerRec, projectRec, raiseRec, ref } from "../pulse/fixtures/records.ts";
 import { BOARD_T0, DAY_MS, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
@@ -70,6 +71,21 @@ const marked = (hidden: boolean): string =>
 
 const reserved = (hidden: boolean, fields: Record<string, unknown>): Record<string, unknown> =>
   hidden ? { ...fields, visibility: "private" } : fields;
+
+/** An edit of a page as another machine's record delivers it. */
+function putEdit(b: BoardBed, kind: string, body: Record<string, unknown>): void {
+  appendRecord(
+    b.a,
+    {
+      partition: "shared",
+      stream: "events",
+      kind,
+      agent: "seed",
+      body: { authority: "human", ...body },
+    },
+    { now: () => AT + 1000 },
+  );
+}
 
 /** Every source of a page, by how it hides its word. */
 const SOURCES: ReadonlyArray<readonly [string, (b: BoardBed, hidden: boolean) => void]> = [
@@ -135,6 +151,22 @@ const SOURCES: ReadonlyArray<readonly [string, (b: BoardBed, hidden: boolean) =>
     "a topic in the private partition",
     (b, hidden) =>
       void b.topic(`Plant the ${WORD}`, "project:alpha", hidden ? "private" : "shared"),
+  ],
+  [
+    "a line added to a page, with a region",
+    (b, hidden) =>
+      putEdit(b, "view-addition", { page: "rules.md", after: null, text: marked(hidden) }),
+  ],
+  [
+    "a line reworded, with a region",
+    (b, hidden) => {
+      seedPreference(b.a, AT, "pref-call", { principle: "Call on Friday", status: "confirmed" });
+      putEdit(b, "view-correction", {
+        page: "about-me.md",
+        key: "pref:pref-call",
+        text: `- ${marked(hidden)}`,
+      });
+    },
   ],
   [
     "a board question with a region",
