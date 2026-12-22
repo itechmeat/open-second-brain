@@ -188,6 +188,48 @@ describe("importVaultGraph", () => {
     );
   });
 
+  test("merge mode adds media only when no live link or embed already names it", () => {
+    const page = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    const body = "Inline `![[photo.png]]`, escaped \\[[photo.png]] and ![[already.png|300]].";
+    writeFileSync(page, `---\ntitle: Alpha\n---\n${body}\n`);
+    const node = {
+      ...GRAPH.nodes[0]!,
+      links: ["photo.png", "already.png"],
+      relations: {},
+    };
+    importVaultGraph(
+      vault,
+      { nodes: [node] },
+      {
+        policy: testPortabilityPolicy,
+        platformDirsEnv: processDirsEnv(),
+        mode: "merge",
+        configPath: defaultConfigPath(),
+      },
+    );
+    expect(readFileSync(page, "utf8")).toBe(`---\ntitle: Alpha\n---\n${body}\n\n- [[photo.png]]\n`);
+  });
+
+  test("merge mode rejects a page whose text ends inside an open fence", () => {
+    const page = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    const text = "---\ntitle: Alpha\n---\n~~~\nexample";
+    writeFileSync(page, text);
+    const res = importVaultGraph(
+      vault,
+      { nodes: [{ ...GRAPH.nodes[0]!, links: ["Beta"] }] },
+      {
+        policy: testPortabilityPolicy,
+        platformDirsEnv: processDirsEnv(),
+        mode: "merge",
+        configPath: defaultConfigPath(),
+      },
+    );
+    expect(res.rejected).toEqual(["Notes/Alpha.md"]);
+    expect(readFileSync(page, "utf8")).toBe(text);
+  });
+
   test("merge mode rejects a page it cannot change and goes on", () => {
     mkdirSync(join(vault, "Notes"), { recursive: true });
     const latin = Buffer.from("---\ntitle: A\n---\nCaf\xe9\n", "latin1");

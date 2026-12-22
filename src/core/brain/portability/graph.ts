@@ -42,7 +42,7 @@ import { BRAIN_ROOT_REL, ensureInsideVault, isUnderBrainRoot } from "../paths.ts
 import { realVaultRelative } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
-import { renderStub } from "../wikilink.ts";
+import { isLiveWikilinkSpan, maskCodeRegions, RICH_WIKILINK_RE, renderStub } from "../wikilink.ts";
 import {
   requirePlatformDirsEnv,
   requirePolicyOperations,
@@ -219,9 +219,9 @@ function mergeIntoPage(
   const added = new Set<string>();
   const link = (target: string): void => {
     if (linked.has(target)) return;
-    // A media target is no link to `extractWikilinks`, so it is looked for as text.
+    // A media target is no link to `extractWikilinks`, so look for a live one.
     const isMedia = extractWikilinks(`[[${target}]]`).length === 0;
-    if (isMedia && ["]]", "|", "#"].some((end) => body.includes(`[[${target}${end}`))) return;
+    if (isMedia && hasLiveWikilink(body, target)) return;
     added.add(target);
   };
   for (const target of normalizedTargets(links)) link(target);
@@ -241,9 +241,46 @@ function mergeIntoPage(
       for (const target of fresh) link(target);
     }
   }
+  if (added.size > 0 && endsInsideOpenFence(body)) {
+    throw new FrontmatterEditError("its text ends inside an open code fence");
+  }
   const lines = [...added].toSorted().map((target) => `- [[${target}]]`);
   const next = lines.length === 0 ? body : [body, lines.join("\n")].filter(Boolean).join("\n\n");
   writeEditedPage(path, raw, editFrontmatterText(raw, changes, next));
+}
+
+/** Whether `body` holds a live wikilink naming `target`, outside code and escapes. */
+function hasLiveWikilink(body: string, target: string): boolean {
+  const masked = maskCodeRegions(body, (region) => " ".repeat(region.length));
+  for (const match of masked.matchAll(RICH_WIKILINK_RE)) {
+    if (!isLiveWikilinkSpan(masked, match.index!, match.index! + match[0].length)) continue;
+    if (normalizeRelationTarget(match[1]!) === target) return true;
+  }
+  return false;
+}
+
+const FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const FENCE_CLOSE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
+
+/** Whether `text` ends inside an unclosed fenced code block. */
+function endsInsideOpenFence(text: string): boolean {
+  let fence: { readonly char: string; readonly length: number } | null = null;
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
+    if (fence === null) {
+      const opened = FENCE_OPEN_RE.exec(line);
+      if (opened === null) continue;
+      const marker = opened[1]!;
+      if (marker[0] === "`" && opened[2]!.includes("`")) continue;
+      fence = { char: marker[0]!, length: marker.length };
+      continue;
+    }
+    const closed = FENCE_CLOSE_RE.exec(line);
+    if (closed !== null && closed[1]![0] === fence.char && closed[1]!.length >= fence.length) {
+      fence = null;
+    }
+  }
+  return fence !== null;
 }
 
 function normalizedTargets(targets: ReadonlyArray<string>): string[] {
