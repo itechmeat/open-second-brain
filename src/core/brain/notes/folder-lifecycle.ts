@@ -477,6 +477,7 @@ function resolveFolderTarget(
       rel,
       "the folder lifecycle",
       platformDirsEnv,
+      { configPath },
     );
     if (viewRefusal !== null) throw new CreateNoteError("excluded", viewRefusal);
   }
@@ -980,6 +981,7 @@ export async function folderLifecycle(
     input.platformDirsEnv,
     {
       container: true,
+      configPath: input.configPath,
     },
   );
   if (holdsView !== null) throw new CreateNoteError("excluded", holdsView);
@@ -1003,10 +1005,13 @@ export async function folderLifecycle(
   // and the filesScanned denominator - one walk, so no two of those can
   // see different vaults.
   const viewRefusal = (rel: string): string | null =>
-    input.policy.viewFolderRefusalWith(vault, rel, "the folder lifecycle", input.platformDirsEnv);
+    input.policy.viewFolderRefusalWith(vault, rel, "the folder lifecycle", input.platformDirsEnv, {
+      configPath: input.configPath,
+    });
   const viewPage = (rel: string): boolean =>
     input.policy.viewFolderRefusalWith(vault, rel, "the folder lifecycle", input.platformDirsEnv, {
       editable: true,
+      configPath: input.configPath,
     }) !== null;
   const walk = retargetWikilinks(vault, input.configPath, [], {
     policy: input.policy,

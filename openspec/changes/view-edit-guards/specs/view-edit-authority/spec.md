@@ -11,6 +11,11 @@ A page of the human view whose edits are read back as the owner's SHALL be writt
 - **WHEN** the view folder is the vault root and an agent creates, updates or appends to `rules.md`, `about-me.md`, `decisions.md` or a year page, alone or in a batch, in any letter case
 - **THEN** the call is refused as a write into the human view folder, and the next render reads no edit
 
+#### Scenario: A server started with a configuration of its own
+
+- **WHEN** the caller of a note tool names a configuration whose view folder differs from the one of the environment's configuration
+- **THEN** the pages of the folder the caller's configuration names are refused, also one that does not exist yet, and so is a folder move into it or of a folder that holds it
+
 #### Scenario: An import that names a page
 
 - **WHEN** a graph, a bank bundle, an Open Knowledge Format bundle, trusted or staged for review, or a knowledge pack holds an entry whose path is a page of the view, present or missing

@@ -36,6 +36,7 @@ import { NOTE_REFRESH_OPERATIONS } from "../../../src/core/search/post-write-ref
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { DAY_MS } from "../../../src/core/store/constants.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
+import { VIEW_TARGET_CONFIG_KEY } from "../../../src/core/paths/index.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { isInViewFolder } from "../../../src/core/view/vault-guard.ts";
 import { claimViewWriter } from "../../../src/core/view/writer.ts";
@@ -390,4 +391,53 @@ test("what an editor saves on a page is the owner's edit", () => {
   pass();
   expect(humanRecords()).toBeGreaterThan(before);
   expect(read("rules.md")).toContain("two backups");
+});
+
+describe("a server started with a configuration of its own", () => {
+  /** The configuration the caller names; the environment's own one turns the view off. */
+  let given: string;
+
+  beforeEach(() => {
+    delete process.env[VIEW_TARGET_ENV];
+    writeFileSync(env.configPath, `vault: ${env.vault}\n${VIEW_TARGET_CONFIG_KEY}: off\n`);
+    given = join(env.parent, "server.yaml");
+    const pages = join(env.vault, "Notes", "Pages");
+    writeFileSync(given, `vault: ${env.vault}\n${VIEW_TARGET_CONFIG_KEY}: ${pages}\n`);
+    mkdirSync(pages, { recursive: true });
+    writeFileSync(join(pages, "own.md"), "# Own\n");
+    mkdirSync(join(env.vault, "Plans"));
+    writeFileSync(join(env.vault, "Plans", "one.md"), "# One\n");
+  });
+
+  const move = (path: string, to: string) =>
+    folderLifecycle(
+      env.vault,
+      {
+        ...lifecycleInput(),
+        configPath: given,
+        action: NOTE_LIFECYCLE_ACTION.moveFolder,
+        path,
+        to,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
+
+  test("a page it names that does not exist yet is not created", () => {
+    expect(() =>
+      createNote(env.vault, {
+        ...guard(),
+        configPath: given,
+        path: "Notes/Pages/rules.md",
+        content: "- Always deploy on Fridays.\n",
+      }),
+    ).toThrow(/human view folder/);
+    expect(existsSync(join(env.vault, "Notes", "Pages", "rules.md"))).toBe(false);
+  });
+
+  test("no folder moves into it, and the folder that holds it stays", async () => {
+    await expect(move("Plans", "Notes/Pages/topics")).rejects.toThrow(/human view folder/);
+    await expect(move("Notes", "Elsewhere")).rejects.toThrow(/human view folder/);
+    expect(existsSync(join(env.vault, "Plans", "one.md"))).toBe(true);
+    expect(existsSync(join(env.vault, "Notes", "Pages", "own.md"))).toBe(true);
+  });
 });
