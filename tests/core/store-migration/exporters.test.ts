@@ -237,6 +237,28 @@ describe("exportRecords, how a page is written", () => {
       expect(readFileSync(file, "utf8")).toContain("sig-mine");
     });
 
+    test("a write through a link reports its target below a symlinked vault", () => {
+      const alias = join(temp("o2b-exporters-alias-"), "vault-link");
+      symlinkSync(vault, alias, "dir");
+      const file = join(vault, "Brain", "linked.md");
+      writeFileSync(file, "old\n");
+      mkdirSync(inbox(), { recursive: true });
+      symlinkSync("../linked.md", page());
+      const seen: string[] = [];
+      const record = signalAt("Brain/inbox/x.md");
+      exportRecords(
+        alias,
+        "dev-a",
+        { records: [record], all: [record] },
+        {
+          ...journal(),
+          beforeReplace: (path) => seen.push(path),
+        },
+      );
+      expect(seen).toEqual([join(alias, "Brain", "linked.md")]);
+      expect(readFileSync(file, "utf8")).toContain("sig-mine");
+    });
+
     test("a link whose file is gone gives way to the page", () => {
       const file = join(vault, "Brain", "linked.md");
       expect(overLink("../linked.md")).toBe(false);

@@ -59,7 +59,7 @@ import {
   readFileSync,
   rmSync,
 } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 
 import {
   BRAIN_RESTORE_STAGING_PREFIX,
@@ -149,6 +149,8 @@ const ROLLBACK_STATE = ROLLBACK_STATE_FILE;
 const ROLLBACK_JOURNAL = ROLLBACK_JOURNAL_FILE;
 /** Where a rollback copies a legacy tree holding items it could not import or took out. */
 const ROLLBACK_KEPT_DIR = "rollback-kept";
+/** Where a kept edit outside `Brain/` is filed, by its whole vault-relative path. */
+const ROLLBACK_KEPT_OUTSIDE_DIR = "outside-Brain";
 
 /**
  * Fault-injection point; the CLI never sets it. It stays because the crash
@@ -723,14 +725,30 @@ function keepEdited(
   const beforeReplace = (path: string, next: string | null): void => {
     if (entryAt(path)?.isFile() !== true) return;
     if (next !== null && readFileSync(path, "utf8") === next) return;
-    const rel = relative(vault, path).split(sep);
-    snapshot ??= extract();
-    // Below the folder as below `Brain/`, where a copy of the whole tree has it.
-    const inBrain = rel.slice(1);
-    if (sameEntry(path, join(snapshot.brainRoot, ...inBrain))) return;
+    const relPath = relative(vault, path);
+    if (
+      relPath === "" ||
+      relPath === ".." ||
+      relPath.startsWith(`..${sep}`) ||
+      isAbsolute(relPath)
+    ) {
+      throw new Error(`the replaced ${path} is outside the vault`);
+    }
+    const rel = relPath.split(sep);
+    let keptRel: ReadonlyArray<string>;
+    if (rel[0] === BRAIN_ROOT_REL) {
+      snapshot ??= extract();
+      // Below the folder as below `Brain/`, where a copy of the whole tree has it.
+      const inBrain = rel.slice(1);
+      if (sameEntry(path, join(snapshot.brainRoot, ...inBrain))) return;
+      keptRel = inBrain;
+    } else {
+      // A page outside Brain has no snapshot entry to compare with.
+      keptRel = [ROLLBACK_KEPT_OUTSIDE_DIR, ...rel];
+    }
     const first = state.legacy_tree_kept ?? keptPath(dir);
     into ??= freeName(first);
-    const copy = join(into, ...inBrain);
+    const copy = join(into, ...keptRel);
     // Replaced twice in one replay: the first copy is the edit.
     if (existsSync(copy)) return;
     mkdirSync(dirname(copy), { recursive: true });

@@ -40,7 +40,7 @@ import {
   realpathSync,
   rmSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { canonicalJson } from "../integrity/index.ts";
@@ -166,7 +166,9 @@ function write(vault: string, path: string, text: string, before?: BeforeReplace
   const linked = lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
   const followed = linked && existsSync(path) && realpathInsideVault(path, vault);
   const target = followed ? realpathSync(path) : path;
-  before?.(target, text);
+  // The hook files its copy by the path below the configured vault path.
+  const hookPath = followed ? join(vault, relative(realpathSync(vault), target)) : target;
+  before?.(hookPath, text);
   const there = lstatSync(target, { throwIfNoEntry: false });
   atomicWriteFileSync(
     target,

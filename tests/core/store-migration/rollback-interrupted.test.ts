@@ -524,6 +524,34 @@ describe("a rollback stopped after the tree was restored", () => {
     expect(keptText(result, PAGE)).toBe(commented);
   });
 
+  test.skipIf(process.platform === "win32")(
+    "an edit of the file a linked page writes to is kept",
+    () => {
+      const m = migrated();
+      appendRecord(m.a.store(), {
+        partition: "private",
+        stream: "events",
+        kind: "pinned-set",
+        agent: "t",
+        body: { authority: "human", content: "Pinned after the switch." },
+      });
+      const afterReplayed = (): never => {
+        throw new Error(STOPPED);
+      };
+      expect(() => rollback(m.a.vault, { hooks: { afterReplayed } })).toThrow(
+        /stopped by the test.*kept in .*rollback-kept/,
+      );
+      rmSync(path(m, "pinned.md"));
+      symlinkSync("../notes.md", path(m, "pinned.md"));
+      const edit = "Notes edited between the runs.\n";
+      writeFileSync(join(m.a.vault, "notes.md"), edit);
+      const result = rollback(m.a.vault);
+      expect(readlinkSync(path(m, "pinned.md"))).toBe("../notes.md");
+      expect(readFileSync(join(m.a.vault, "notes.md"), "utf8")).toBe("Pinned after the switch.\n");
+      expect(readFileSync(join(editsOf(result), "outside-Brain", "notes.md"), "utf8")).toBe(edit);
+    },
+  );
+
   test("an edit of a page already written back is kept, and named after another stop", () => {
     const m = changedSince();
     stopAfterPage(m);
