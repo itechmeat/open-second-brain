@@ -83,6 +83,10 @@ export const UNDRIVEN = Object.freeze({
     "has nothing to do on the census fixture (no finding, no stale page, no pending item, no " +
     "dead letter, no managed block); when it has, its writes pass the vault guard like the " +
     "driven writers, and under the gate the verb leaves the vault as it was.",
+  dreamQueue:
+    "changes an item of the dream work queue, and the census fixture queues none; it writes one " +
+    "record into the store and no page, and under the gate it is refused before that " +
+    "(`assertDreamMayWrite`), which `tests/core/brain/dream-owner/stopped-brain.test.ts` drives.",
   schema:
     "writes a frontmatter field the schema pack must declare first; the fixture's pack declares " +
     "none, and the page write passes the vault guard like every driven page writer.",
@@ -762,10 +766,10 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
   "dream agent show": r,
   "dream owner": o("store"),
   "dream queue": r,
-  "dream queue approve": u("fixtureState"),
-  "dream queue cancel": u("fixtureState"),
-  "dream queue reject": u("fixtureState"),
-  "dream queue retry": u("fixtureState"),
+  "dream queue approve": u("dreamQueue", G),
+  "dream queue cancel": u("dreamQueue", G),
+  "dream queue reject": u("dreamQueue", G),
+  "dream queue retry": u("dreamQueue", G),
   "dream run": w(V, ["dream", "run"]),
   "dream status": r,
   "store init": o("store"),

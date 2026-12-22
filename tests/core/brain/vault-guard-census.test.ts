@@ -263,6 +263,8 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "shared atomic write and exclusive-create primitive over a caller-supplied target; it builds no vault path. Its callers that write vault content or records assert the vault identity ahead of the write, including the install manifest, the install lock, the instruction block, the install aider sidecar and every Brain page writer; the bootstrap writers create the tree and its marker, the preview artifact scratch keeps its migration gate, and the CLI Aider wrapper writes only its session sidecar.",
   "src/core/fs-lock.ts":
     "lock primitive over caller-supplied lock names; it creates and removes probe, claim and lock entries and never writes or removes file content.",
+  "src/core/fs/compare-files.ts":
+    "never writes. It opens two files read-only and compares them in steps.",
   "src/core/fs/regular-file.ts":
     "never writes. It opens regular files read-only with no-follow and non-block flags to read bounded content.",
   "src/core/fs/repository-root.ts":
@@ -548,6 +550,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/fs-atomic.ts":
     "helper writes caller-supplied targets; its vault content callers assert vault identity, which asks the gate, the preview artifact scratch asks the gate itself and bootstrap passes the bootstrap path",
   "src/core/fs-lock.ts": "lock primitive; its callers guard the guarded work",
+  "src/core/fs/compare-files.ts": "never writes; its opens are read-only",
   "src/core/fs/regular-file.ts": "never writes; its opens are read-only",
   "src/core/fs/repository-root.ts": "never writes; its open is read-only",
   "src/core/install/installed-version.ts": "never writes; its open is read-only",
