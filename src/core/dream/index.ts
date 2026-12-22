@@ -26,6 +26,7 @@ export type {
   DreamReplayStatusGroup,
   DreamAgentGroup,
   DreamExecutorGroup,
+  DreamExecutorsGroup,
 } from "./open.ts";
 export type { ChainCandidate, LowRecallSupersededInput } from "./decay.ts";
 export type { PreferenceRecord } from "./dream-plan.ts";

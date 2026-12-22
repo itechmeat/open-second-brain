@@ -45,7 +45,7 @@ Of one hundred traced routes four load more files than on the base, all of them 
 
 ## The door, the day check and the callers (tasks 4.2, 4.3, 5.1, 5.2, 6.1 to 6.3)
 
-`tests/contract/dream-door.test.ts` holds the 17 groups, the files each one loads, the types and the places that load on demand. `tests/contract/dream-callers.test.ts` leaves one operation out of the assembly of `dream run`, `brain dream`, the lane, the summary and a rejection. Each refuses it by name before its claim, its handlers or its first write. The lane reported such a defect as a failed task before; it gives its lease back and raises it now.
+`tests/contract/dream-door.test.ts` holds the 18 groups, the files each one loads, the types and the places that load on demand. `tests/contract/dream-callers.test.ts` leaves one operation out of the assembly of `dream run`, `brain dream`, the lane, the summary and a rejection. Each refuses it by name before its claim, its handlers or its first write. The lane reported such a defect as a failed task before; it gives its lease back and raises it now.
 
 The due day of the server and of the hook is covered in `tests/mcp/dream-day-check.test.ts` and `tests/hooks/active-inject-dream-day.test.ts`: one worker for two calls in parallel, the mark taken back after a failure, none started by a stale server, and a missing operation named on standard error while the answer goes on.
 
@@ -80,3 +80,63 @@ Median of 20 runs, base and head by turns on one machine, each run on a fresh co
 | `dream run` | 1850 | 1865 |
 
 The differences are 5, 10 and 15 milliseconds, at most 2 percent. The machine ran other work at the time.
+
+## The catches (task 4.1)
+
+The module has 95 catch blocks at its head and had 84 on the base: the split day check, the readers of the two ledgers and the look at a running claim hold blocks of their own. 19 let a missing operation through, as rule 2 asks. 14 surround an operation the entry has checked before them, as rule 1 asks. 62 surround no operation of a caller.
+
+The cases stand in `tests/contract/search-refusals.test.ts`, `tests/contract/dream-operations.test.ts`, `tests/contract/dream-promises.test.ts`, `tests/core/brain/dream-pass-steps.test.ts` and `tests/core/brain/dream-queue/queue-additions.test.ts`. The first of them also pins the number of catches of rule 2 by file.
+
+Rule 2, the refusal leaves the catch:
+
+| File | Functions, one catch each unless a number says otherwise |
+| --- | --- |
+| `dream-apply.ts` | `confidenceReceipts`, `executeRetires` (2), `moveConsumedSignals`, `archiveStaleSignals`, `runHealEnrichmentSafely` |
+| `dream-scan.ts` | `collectSignals`, `collectPreferences`, `collectRetired` |
+| `dream.ts` | `dreamRun`, the lane repair |
+| `queue/pass.ts` | `applyAtPassStart`, `produceAtPassEnd`, `withModelWork` |
+| `queue/queue.ts` | `applyAccepted` |
+| `queue/serve.ts` | `serveReadyWork`, `inputGone`, `closeStaleWork` |
+| `trigger/check.ts`, `trigger/due.ts` | `dreamDayLook`, `runDueDreamDay`, the outer catch of each |
+
+Rule 1, the entry has checked what the catch surrounds:
+
+| Catch | What it surrounds | The check |
+| --- | --- | --- |
+| `owner/create.ts`, `claimDreamOwnerOnCreate` | the device id of the place | `requireDreamPlace`, first statement |
+| `owner/status.ts`, `declaredPrimaryAgent` | `loadBrainConfig` | `dreamOwnerStatus`, first statements |
+| `trigger/check.ts`, `dreamDayRecordStamp`, `dreamOwnerCheckForgotten` | the store root and the folders of the place | `requireTriggerPlace`, first statement of each |
+| `trigger/check.ts`, `trigger/due.ts`, the inner catch of `dreamDayLook` and of `runDueDreamDay` | the warning line | both check `writeWarning` |
+| `trigger/due.ts`, `startDueDay`, the judgement of a claim | whether a process runs | `runDueDreamDay`, `requireDreamProcess` |
+| `trigger/due.ts`, `startDueDay`, the start of the worker | `command` and `spawn` of the launcher | `runDueDreamDay` |
+| `trigger/forget.ts`, `forgetDreamOwnerCheck` | the config and the store root of the place | `requireTriggerPlace` and `config`, before the block |
+| `trigger/outcome.ts`, `holdDreamRunClaim`, the first and the third | the place, whether a process runs | `requireDreamPlace`, `requireDreamProcess` |
+| `trigger/outcome.ts`, `recordDreamOutcomeResult` (2) | the place, the readers of the decision model | `requireDreamOutcome` |
+| `trigger/record.ts`, `adoptLegacyDreamTriggerRecord` | the folders its caller read from the place | `requireTriggerPlace` of the callers |
+
+No operation of a caller lies inside the others:
+
+| File | Functions | What is inside |
+| --- | --- | --- |
+| `dream-apply.ts` | `settleSignalName`, `settleSignalNames`, `storeSignalMoves`, `readFrontmatterOf` | a file of the inbox, its name, the held store view |
+| `dream-scan.ts` | `sameFile` | two files compared |
+| `dream-stage.ts` | `scanSources`, `stageUnderConfig`, `readManifest`, `applyUnderConfig` | a hash of a file, a line of metrics, the manifest |
+| `dream-workrun.ts` | `scanDanglingWorkruns` (3) | files of the work runs |
+| `dream.ts` | `dreamPass` | the whole pass; the error is thrown on |
+| `owner/gate.ts` | `openDreamOwnerStore`, `assertDreamMayWrite`, `dreamStopped`, `underDreamPassLock`, `assertDreamOwnerOn`, `recheckUnboundDreamOwner`, `recheckDreamOwner` | the store, the freeze and the records of the owner; each throws on or says that the owner is unknown |
+| `owner/owner.ts` | `readDreamOwner` (2), `releasedCoverage`, `releaseBlocked`, `releaseIfRequested`, `seenClaim` | records of the store and the note of a seen claim |
+| `owner/status.ts` | `dreamOwnerStatus` | only an unreadable setting is absorbed |
+| `queue/agent-config.ts` | `parseDreamAgentCommand`, `resolveDreamAgentConfig` | JSON of a setting |
+| `queue/agent-executor.ts` | `runAgentSession` (3) | the release of leases, which calls no work operation, the calls of the run, the log of the session |
+| `queue/agent-verified.ts`, `queue/run-record.ts` | `readJson`, `readDreamRun`, `readDreamRunCalls` (2) | files of this device |
+| `queue/queue.ts` | `takeWork`, `takeWorkBatch`, `answerWorkBatch` | only a held lock, and an item that cannot be acted on, are absorbed; a refusal is thrown on |
+| `queue/rollup-work.ts` | `validate` | the YAML of a note |
+| `replay/loop.ts`, `replay/status-view.ts` | `replayWindows` (2), `replayStatus` | only a bootstrap that is not complete, a spent budget and an unreadable replay are absorbed |
+| `replay/transfer.ts`, `replay/window-ledgers.ts` | `unreadCoverage`, `waitForSync`, `readCrossTopicLedger`, `readRollupLedger` | a shard, its size, a ledger |
+| `trigger/claim.ts` | `parseClaim`, `readClaim`, `removeIfThere`, `retryFailedReleases`, `releaseClaim` | the claim file |
+| `trigger/due.ts` | `startDueDay`, the read of the owner | records of the store |
+| `trigger/line.ts` | `silentOwnerLineFor`, `dreamAgentUnset` | the state of the replay, settings handed over |
+| `trigger/outcome.ts` | `readReplayFacts`, `holdDreamRunClaim`, the second, `releaseOf` | the state of the replay, the claim file |
+| `trigger/record.ts` | `triggerStoreRoot`, `parseDreamTriggerRecord`, `readDreamTriggerRecord`, `unshowLine` | a root resolved from values, the record of the day |
+
+Outside the module the summary, the brief, the lane, the doctor, `ensure-current.ts`, the hook, the server and the executor of an agent session are covered by the lines on tasks 4.2 and 4.3 above and by the same pin.

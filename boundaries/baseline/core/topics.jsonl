@@ -13,11 +13,8 @@
 {"rule":"D1","file":"src/core/topics/decide-operations.ts","target":"src/core/dream/queue/rollup-work.ts"}
 {"rule":"D1","file":"src/core/topics/decide-questions.ts","target":"src/core/dream/queue/queue.ts"}
 {"rule":"D1","file":"src/core/topics/decide-questions.ts","target":"src/core/dream/queue/records.ts"}
-{"rule":"D1","file":"src/core/topics/dream-operations.ts","target":"src/core/dream/queue/constants.ts"}
-{"rule":"D1","file":"src/core/topics/dream-operations.ts","target":"src/core/dream/queue/queue.ts"}
 {"rule":"D1","file":"src/core/topics/planning.ts","target":"src/core/decision-model/questions.ts"}
 {"rule":"D1","file":"src/core/topics/planning.ts","target":"src/core/dream/owner/owner.ts"}
 {"rule":"D1","file":"src/core/topics/planning.ts","target":"src/core/dream/queue/constants.ts"}
 {"rule":"D1","file":"src/core/topics/planning.ts","target":"src/core/dream/queue/queue.ts"}
 {"rule":"D1","file":"src/core/topics/verdicts.ts","target":"src/core/decision-model/questions-topics.ts"}
-{"rule":"D1","file":"src/core/topics/verdicts.ts","target":"src/core/dream/queue/queue.ts"}

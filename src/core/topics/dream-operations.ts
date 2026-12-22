@@ -6,13 +6,11 @@
  * (`requireOperationFacts` of the paths door).
  */
 
+import { openDream } from "../dream/index.ts";
 import type { TopicReviewOperations } from "./verdicts.ts";
 
 /** What the topic review needs: the read of the queue whose merge verdicts stand. */
 export async function loadTopicReviewOperations(): Promise<TopicReviewOperations> {
-  const [{ readDreamWorkAt }, { DREAM_WORK_LIFE_OVER_NOTE }] = await Promise.all([
-    import("../dream/queue/queue.ts"),
-    import("../dream/queue/constants.ts"),
-  ]);
-  return { readDreamWorkAt, DREAM_WORK_LIFE_OVER_NOTE };
+  const { DREAM_WORK_LIFE_OVER_NOTE, readDreamWorkAt } = await openDream().queue();
+  return { DREAM_WORK_LIFE_OVER_NOTE, readDreamWorkAt };
 }

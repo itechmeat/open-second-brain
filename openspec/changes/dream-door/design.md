@@ -252,7 +252,7 @@ The three rules of the neighbouring modules hold:
 2. The server does the same: the handshake and the call go on without a note, the reason is on standard error, and the mark of the day is taken back, so that the next call looks again.
 3. `dream run` checks the members of the outcome before it takes the claim and installs its handlers. No refusal can then arise inside a handler.
 
-The unit has 84 catch blocks (M). Task 4.1 gives each one a line of evidence, with its rule or with the reason why no port call lies inside.
+The unit had 84 catch blocks on the base (M) and has 95 at the head. Task 4.1 gives each one a line of evidence, with its rule or with the reason why no port call lies inside.
 
 ## Decision 6. Loads
 
@@ -321,15 +321,16 @@ Time is stated for `active-inject`, `brain dream` and `dream run`: the median of
 | `dayDue` | `trigger/due.ts` | the MCP server and the session hook, on a due day |
 | `dayStatus` | `trigger/status.ts` | `dream status` |
 | `forget` | `trigger/forget.ts` | the settings verbs and tools |
-| `queue` | `queue/queue.ts`, `queue/constants.ts`, `queue/records.ts` | `dream queue`, and the board's part of a pass: `dreamQueueForPass`, `produceWork`, `dreamWorkItemBody`, `readDreamWork`, `recheckAccepted`, `dreamWorkInputHash` |
+| `queue` | under `queue/`: `queue.ts`, `constants.ts`, `operations.ts`, `records.ts`; `readDreamOwner` of `owner/` | `dream queue`; the part the board and the topics take in a pass, the topic review and the digest |
 | `queueStatus` | `queue/status-view.ts` | the status forms |
 | `replayStatus` | `replay/status-view.ts` | the status forms |
 | `agent` | under `queue/`: `agent-config.ts`, `agent-check.ts`, `agent-presets.ts`, `agent-verified.ts` | `dream agent` |
 | `executor` | under `queue/`: `dream-session.ts`, `operations.ts`, `queue.ts`, `run-record.ts`, `serve.ts`, `rollup-work.ts`, `agent-check.ts`; `openDreamOwnerStore` and `readDreamOwner` of `owner/` | `src/mcp/dream-executor.ts` |
+| `executors` | under `queue/`: `decision-executor.ts`, `agent-executor.ts`; `assertDreamOwner` of `owner/` | the topics, before a live pass that may ask a model |
 
 An operation of the queue is handed what it needs of the queue in its context, which one function builds for every call: `work` with `dreamWorkInputHash`, and `boardReads`, what the caller read of the session logs before the pass, for an apply at the start of that pass and for no other call. The types of the reads stand beside the context. A step of the pass only runs; the hook `beforePass`, with which the board's step wrapped the apply in a value held by the process, ends. The requirement for the context stands in the change `task-board-door`, whose operations read it.
 
-The composers are a group of their own, because a status, the doctor and the queue take them without a pass or a scan. The two members of `owner/` stand in the executor group too, so that the server of an agent session does not load `owner/status.ts`.
+The composers are a group of their own, because a status, the doctor and the queue take them without a pass or a scan. The two members of `owner/` stand in the executor group too, so that the server of an agent session does not load `owner/status.ts`. For the same reason `readDreamOwner` stands in the group `queue` and `assertDreamOwner` in the group `executors`. The group `queue` loads neither `rollup-work.ts` nor an executor, because the topic review and the digest open it.
 
 **The registry of work operations stays.** The topics and the board register their operations while they load. Handing one list to every reader of the queue would touch about every function of `queue.ts` and could change the order in which work is served. The map holds code and nothing of a brain, a store or an identity. The contract page records it, and a test pins the set and order of operations at each surface as they are on the base, extending `dream-queue/surface-registrations.test.ts`.
 

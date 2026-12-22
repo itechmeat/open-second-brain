@@ -19,16 +19,16 @@ import { TOPIC_USE_QUESTION_VERSION } from "../decision-model/questions-topics.t
  * `enforce`. Identifiers and numbers only - never text.
  */
 export type { TopicVerdictBody } from "../dream/index.ts";
-import type { DreamWorkState, TopicVerdictBody } from "../dream/index.ts";
+import type { DreamQueueGroup, DreamWorkState, TopicVerdictBody } from "../dream/index.ts";
 import { MissingOperationError, requireOperationFacts } from "../paths/index.ts";
 import type { StorePartition } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 
 /** What the topic review reads from the dream; its caller hands it over (`dream-operations.ts`). */
-export interface TopicReviewOperations {
-  readonly readDreamWorkAt: typeof import("../dream/queue/queue.ts").readDreamWorkAt;
-  readonly DREAM_WORK_LIFE_OVER_NOTE: string;
-}
+export interface TopicReviewOperations extends Pick<
+  DreamQueueGroup,
+  "DREAM_WORK_LIFE_OVER_NOTE" | "readDreamWorkAt"
+> {}
 
 export const TOPIC_REVIEW_MEMBERS = Object.freeze([
   "readDreamWorkAt",
