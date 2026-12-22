@@ -35,6 +35,6 @@ None.
 ## Impact
 
 1. Code: `src/core/upkeep/payload-inventory.ts`, the new `src/core/upkeep/payload-store-references.ts`, `src/core/brain/doctor/payload-checks.ts`, `src/core/vault.ts`, `src/core/upkeep/heal-run.ts`, the writers listed in the design, and the CLI verbs `payload`, `lint` and `dream`.
-2. `o2b brain payload gc` exits 1 where it exited 0 while something is unreadable. Its JSON gains `unread`; so does that of `list`. The heal step's result gains `skipped`.
+2. `o2b brain payload gc` exits 1 where it exited 0 while something is unreadable. Its JSON gains `unread`, as does that of `list`, and `vaults_read`. The heal step's result gains `skipped`.
 3. A graph import in `merge` mode adds to an existing page and no longer replaces its text.
 4. A write that would have dropped part of a page is now refused with the field named.

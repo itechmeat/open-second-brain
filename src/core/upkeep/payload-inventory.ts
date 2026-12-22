@@ -174,6 +174,8 @@ export interface PayloadInventory {
   readonly missing: ReadonlyArray<MissingPayload>;
   /** Places the scan could not read, so what they reference is unknown. */
   readonly unread: ReadonlyArray<UnreadReferencePlace>;
+  /** Folders of the vaults whose pages were read, the named one first. */
+  readonly vaultsRead: ReadonlyArray<string>;
 }
 
 /** What a gc pass found and, with `apply`, removed. */
@@ -192,6 +194,8 @@ export interface PayloadGcResult {
   readonly snapshot: DestructiveSnapshot | null;
   /** Places the scan could not read. While there is one, nothing is removed. */
   readonly unread: ReadonlyArray<UnreadReferencePlace>;
+  /** See {@link PayloadInventory.vaultsRead}: what only another vault names is not known. */
+  readonly vaultsRead: ReadonlyArray<string>;
 }
 
 const PAYLOAD_FILE_RE = /^([a-f0-9]{64})\.txt$/;
@@ -253,6 +257,7 @@ export function listStoredPayloadFiles(
 export interface PayloadReferenceScan {
   readonly refs: ReadonlyMap<string, PayloadReferrer[]>;
   readonly unread: ReadonlyArray<UnreadReferencePlace>;
+  readonly vaultsRead: ReadonlyArray<string>;
 }
 
 /**
@@ -291,32 +296,35 @@ export function scanPayloadReferences(
 
   const walks: ReferenceWalk[] = [];
   const roots = new Set<string>();
-  const open = (path: string, mustExist: boolean, walk: Omit<ReferenceWalk, "root">): void => {
+  const open = (path: string, mustExist: boolean, walk: Omit<ReferenceWalk, "root">): boolean => {
     let root: string;
     try {
       root = realpathSync(path);
     } catch (err) {
       // A state folder this machine never wrote holds no reference.
       if (mustExist || !isNotFound(err)) walk.miss("", readFailure(err));
-      return;
+      return false;
     }
-    if (roots.has(root)) return;
+    if (roots.has(root)) return true;
     roots.add(root);
     walks.push({ ...walk, root });
+    return true;
   };
-  open(vault, true, {
+  const vaultsRead: string[] = [];
+  const own = open(vault, true, {
     at: "",
     everyFile: false,
     visit: (rel, path, linked) =>
       scanVaultFile(rel, path, linked, add, (reason) => miss(rel, reason)),
     miss: (rel, reason) => miss(rel === "" ? "." : rel, reason, rel !== ""),
   });
+  if (own) vaultsRead.push(vault);
   for (const folder of outside.folders) {
     const place = folder.partition ?? "machine";
     const named = (rel: string): string => (rel === "" ? folder.label : `${folder.label}/${rel}`);
     const missed = (rel: string, reason: string): void =>
       miss(named(rel), reason, folder.partition === null);
-    open(folder.root, folder.mustExist, {
+    const opened = open(folder.root, folder.mustExist, {
       at: "",
       everyFile: folder.partition !== null,
       visit: (rel, path) => {
@@ -326,6 +334,7 @@ export function scanPayloadReferences(
       },
       miss: missed,
     });
+    if (opened && folder.isVault === true) vaultsRead.push(folder.root);
   }
   // A link met on the way adds the folder it leads to as one more walk.
   while (walks.length > 0) walkTextFiles(walks.pop()!, roots, walks);
@@ -378,7 +387,7 @@ export function scanPayloadReferences(
       : "vault";
     for (const child of inner) add(child, { path, place, remoteReadable: remote.has(sha256) });
   }
-  return { refs, unread: Object.freeze(unread) };
+  return { refs, unread: Object.freeze(unread), vaultsRead: Object.freeze(vaultsRead) };
 }
 
 /** Stored, orphaned and missing payloads in one pass. */
@@ -419,6 +428,7 @@ export function buildPayloadInventory(
     ),
     missing: Object.freeze(missing),
     unread,
+    vaultsRead: scan.vaultsRead,
   });
 }
 
@@ -495,8 +505,12 @@ export function collectPayloadGarbage(
 ): PayloadGcResult {
   const nowMs = (opts.now ?? new Date()).getTime();
   const plan = () => {
-    const { orphans, unread } = buildPayloadInventory(vault, opts.configPath, opts.ignoreUnread);
-    return { ...splitByGrace(vault, opts.configPath, orphans, nowMs), unread };
+    const { orphans, unread, vaultsRead } = buildPayloadInventory(
+      vault,
+      opts.configPath,
+      opts.ignoreUnread,
+    );
+    return { ...splitByGrace(vault, opts.configPath, orphans, nowMs), unread, vaultsRead };
   };
   if (!opts.apply) {
     const split = plan();
@@ -508,6 +522,7 @@ export function collectPayloadGarbage(
       bytes: sumBytes(split.removable),
       snapshot: null,
       unread: split.unread,
+      vaultsRead: split.vaultsRead,
     });
   }
   assertVaultIdentityForWrite(vault);
@@ -521,6 +536,7 @@ export function collectPayloadGarbage(
       bytes: 0,
       snapshot: null,
       unread: planned.unread,
+      vaultsRead: planned.vaultsRead,
     });
   }
   const gated = withDestructiveSnapshot(
@@ -553,6 +569,7 @@ export function collectPayloadGarbage(
     bytes: sumBytes(gated.result.removable),
     snapshot: gated.snapshot,
     unread: gated.result.unread,
+    vaultsRead: gated.result.vaultsRead,
   });
 }
 

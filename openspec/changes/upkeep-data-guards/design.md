@@ -20,7 +20,7 @@ The operator can go on without a place: `--ignore-unread <place>` takes a name t
 
 ## Decision 2a: every vault bound to the store counts
 
-On a machine that keeps its memory in the store, the payloads of all its vaults lie in one folder. The binding file holds one vault for a store, so a new binding now keeps the vaults it replaces under `earlier`. The gc reads the named vault, the configured one and all of these. A vault that is not there, a folder with another file id under its path, and a binding file that cannot be read or holds an entry that is no binding are unread places. Vaults replaced before this change are not known.
+On a machine that keeps its memory in the store, the payloads of all its vaults lie in one folder. The binding file holds one vault for a store, so a new binding now keeps the vaults it replaces under `earlier`. The gc reads the named vault, the configured one and all of these. A vault that is not there, a folder with another file id under its path, and a binding file that cannot be read or holds an entry that is no binding are unread places. A vault bound before this change and replaced since is not known, so a payload only its pages name counts as unreferenced; the gc therefore names the vaults whose pages it read, in the dry run and in the apply.
 
 The inventory lists and removes payloads under the machine config it counts references with. Before, the folder came from the default config, so a caller with another one could count in one store and remove from the other.
 

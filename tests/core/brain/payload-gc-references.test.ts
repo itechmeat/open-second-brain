@@ -360,6 +360,25 @@ describe("payload gc with several vaults on one store", () => {
     expect(kept(sha)).toBe(true);
   });
 
+  test("the vaults whose pages were read are named, one that is away is not", () => {
+    switchMachine();
+    storePayload("QUJD");
+    const [second, third] = [vaultAt("second"), vaultAt("third")];
+    for (const vault of [env.vault, third, second]) bind(vault);
+    const place = realpathSync(third);
+    const read = (apply: boolean, ignoreUnread: string[] = []) =>
+      collectPayloadGarbage(second, { apply, configPath: env.configPath, ignoreUnread });
+    const all = [second, env.vault, third].map((vault) => realpathSync(vault)).toSorted();
+    const named = (result: ReturnType<typeof read>) =>
+      result.vaultsRead.map((vault) => realpathSync(vault)).toSorted();
+    expect(named(read(false))).toEqual(all);
+    expect(named(read(true))).toEqual(all);
+    // Nothing is stored any more, so another payload is needed for a second look.
+    storePayload("QkNE");
+    renameSync(third, join(env.parent, "moved-away"));
+    expect(named(read(false, [place]))).toEqual(all.filter((vault) => vault !== place));
+  });
+
   test("a bound vault that is away, or replaced by an empty folder, stops the removal", () => {
     switchMachine();
     const sha = storePayload("QUJD");

@@ -29,3 +29,4 @@
 - [x] 5.3 Failing test and correction: list and remove payloads under the config the references are counted with
 - [x] 5.4 Failing tests and correction: name unread pages in the wikilink pass and refuse the apply
 - [x] 5.5 Failing tests and correction: name the pages the backfill and the session reference repair pass over
+- [x] 5.6 Failing test and correction: name the vaults whose pages were read, and state the limit in the help

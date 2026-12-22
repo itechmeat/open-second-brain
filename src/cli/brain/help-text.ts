@@ -1746,7 +1746,10 @@ export const VERB_HELP: Record<string, string> = {
     "--apply removes them behind a recovery point. While a place that may name a\n" +
     "payload cannot be read, gc names that place, removes nothing and exits 1.\n" +
     "Links to folders outside the vault are read. --ignore-unread <place> goes on\n" +
-    "without a place gc named, when you know that nothing there names a payload.\n",
+    "without a place gc named, when you know that nothing there names a payload.\n" +
+    "gc names the vaults whose pages it read. A vault bound to the brain store by an\n" +
+    "earlier version and replaced since is not known, so a payload only its pages\n" +
+    "name counts as unreferenced; check the list before --apply.\n",
   session:
     "usage: o2b brain session <open|submit|approve|abandon|status|list|sweep> [<session-id>] [flags]\n" +
     "open --target <Brain/...md> [--schema-type S] [--intent create|overwrite|merge]\n" +

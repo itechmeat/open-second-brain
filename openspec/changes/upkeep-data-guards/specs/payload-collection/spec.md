@@ -23,6 +23,15 @@ On a machine that keeps its memory in the store, the system SHALL read the confi
 - **WHEN** a bound vault is missing, or an empty folder is in its place
 - **THEN** the gc removes nothing and names the vault
 
+### Requirement: The vaults read are named
+
+`o2b brain payload gc` SHALL name the vaults whose pages it read, with and without `--apply`, since a vault bound before this requirement and replaced since is not known to the machine.
+
+#### Scenario: Two vaults on one store
+
+- **WHEN** the gc runs on a machine with two bound vaults
+- **THEN** its text and its JSON name both, and a bound vault that was left out with `--ignore-unread` is not among them
+
 ### Requirement: References and payloads come from one config
 
 The system SHALL list and remove payloads under the same machine config it counts references with.

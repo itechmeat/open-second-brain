@@ -24,7 +24,9 @@ import { defaultConfigPath } from "../../../core/config.ts";
  *       may name a payload cannot be read, it names that place, removes
  *       nothing and exits 1. --ignore-unread names one such place whose
  *       payloads the operator vouches for; what can be read there still
- *       counts, and a part of the store cannot be named.
+ *       counts, and a part of the store cannot be named. The vaults whose
+ *       pages were read are named: one that was bound to the store by an
+ *       earlier version and replaced since is not known.
  */
 
 import {
@@ -176,9 +178,13 @@ function payloadGc(argv: string[]): number {
       bytes: result.bytes,
       snapshot: result.snapshot?.runId ?? null,
       unread: result.unread,
+      vaults_read: result.vaultsRead,
     });
     return complete ? 0 : 1;
   }
+  // A vault this machine does not know to be bound is not in the list, and
+  // a payload only it names is called unreferenced.
+  ok(`vaults read: ${result.vaultsRead.join(", ")}`);
   if (!complete) {
     for (const gap of result.unread) process.stderr.write(`not read: ${gap.path}: ${gap.reason}\n`);
     return fail(

@@ -39,6 +39,8 @@ export interface ReferenceFolder {
   readonly label: string;
   /** The store partition the folder is, or null for the state and another vault. */
   readonly partition: StorePartition | null;
+  /** Whether the folder is another vault that uses the store. */
+  readonly isVault?: true;
   /** False for a folder this machine may simply not have written yet. */
   readonly mustExist: boolean;
 }
@@ -155,7 +157,13 @@ export function outsideReferences(vault: string, configPath?: string): OutsideRe
       }
       for (const other of others) {
         if (other === resolve(vault) || gaps.some((gap) => gap.path === other)) continue;
-        folders.push({ root: other, label: other, partition: null, mustExist: true });
+        folders.push({
+          root: other,
+          label: other,
+          partition: null,
+          isVault: true,
+          mustExist: true,
+        });
       }
     }
     return { folders, gaps };
