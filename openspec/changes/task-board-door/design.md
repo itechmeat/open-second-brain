@@ -49,7 +49,7 @@ git grep -n '"core/board/' -- 'src/**/module.json'
 | --- | --- | --- |
 | Missing tests | each row of the second table of Decision 2 has a passing test | the guard of the row removed |
 | Names and inputs | no `inner`, `host`, `later` or `shim` line of `core/board` | one member left out at one entry |
-| Pass and state | no value of the dream is imported except by the registration | `readDreamWork` imported by `dream-reads.ts` |
+| Pass and state | no value of the dream is imported | `readDreamWork` imported by `dream-reads.ts` |
 | Loads | the table of Decision 6 | a static import of `actions.ts` in `src/mcp/brain/board-tools.ts` |
 | Door and declaration | the gate accepts the module; the door closure is three files | a value of `actions.ts` exported by the door |
 
@@ -207,30 +207,45 @@ Every other catch stands behind an entry that has checked. The catches of the qu
 
 ## Decision 6. Loads
 
-No pin is raised, and a pin with slack is lowered. D: `index.ts` and `open.ts` of the module. S: `board-store.ts`. The files that leave are `regular-file.ts`, `state-destination.ts`, `board-settings.ts` and, where only the board loads it, `view-guard.ts` or `untrusted-source.ts`. Traced in fresh processes on a brain with a card:
+No pin is raised, and a pin with slack is lowered. D: `index.ts` and `open.ts` of the module. S: `src/core/runtime/board-store.ts`. W: `src/core/upkeep/maintenance/board-dream-work.ts`, which arrives where `dream-operations.ts` of the board leaves. Traced in fresh processes on a brain with a card; the base holds the modules of the dream and of search and the corrections of topics and of the freeze:
 
-| Point | Base, of it board (M) | Leaves (P) | May arrive |
+| Point | Base (M) | After (M) | Arrives |
 | --- | --- | --- | --- |
-| hook `active-inject` | 868, 35 | 3 | D, S |
-| hooks `pulse-reply`, `pulse-session-end` | 533, 25; 525, 25 | 3 | none |
-| hook `session-capture` | 491, 11 | 2 | S |
-| hooks `stop-log-guardrail`, `view-render` | 511, 16; 487, 16 | 2 | none |
-| hooks `subagent-inject`, `hygiene-digest` | 472, 1; 160, 1 | 2 | none |
-| `brain board`, every subcommand | 485, 42 | 4 | D, S |
-| `brain dream`; `dream status`, `dream queue` | 829, 39; 804, 39 | 5 | D, S |
-| `brain maintenance status` | 860, 39 | 5 | D, S |
-| `brain digest`, `brain morning-brief` | 550, 33; 517, 33 | 4 | S |
-| `brain today`, `brain weekly` | 449, 16; 383, 10 | 2 | S |
-| `brain doctor`, `brain health`, `brain summary`, `brain status` | 993, 958, 1003, 1038; 25 each | 2 | S |
-| `topic list`, `brain note`, `brain pulse show` | 422, 24; 409, 24; 471, 20 | 3 | none |
-| `brain settings list`, `status`, `view render` | 360, 1; 576, 1; 433, 16 | 2, 1, 2 | none |
-| `store partition leave` | 538, 5 | 1 | none |
-| every MCP tool | 1496 to 1524, 54 | 3 or 4 | D, S |
-| start of the launcher | 122, 0 | none | none |
+| hook `active-inject` | 861 | 858 | D, S |
+| hooks `pulse-reply`, `pulse-session-end` | 530; 522 | 525; 517 | none |
+| hook `session-capture` | 490 | 489 | S |
+| hooks `stop-log-guardrail`, `view-render` | 511; 487 | 509; 485 | none |
+| hooks `subagent-inject`, `hygiene-digest` | 471; 160 | 470; 159 | none |
+| `brain board`, every subcommand | 484 | 480 | D, S |
+| `brain dream`; `dream status`, `dream queue` | 825; 726, 718 | 821; 718, 710 | D, S, W |
+| `brain maintenance status` | 778 | 770 | D, S, W |
+| `brain digest`; `brain morning-brief` | 546; 512 | 540; 488 | S, W; S |
+| `brain today`, `brain weekly` | 449, 383 | 448, 382 | S |
+| `brain doctor`, `brain health` | 993, 951 | 989, 947 | S, W |
+| `brain summary`, `brain status` | 997, 1033 | 992, 1028 | W |
+| `topic list`, `brain note` | 396, 383 | 392, 361 | W |
+| `brain pulse list` | 468 | 464 | none |
+| `brain settings list`, `status`, `view render` | 357, 575, 433 | 355, 574, 431 | none |
+| `store partition leave` of a lost partition | 522 | 521 | none |
+| the tool of the board | 1456 | 1451 | D, S, W |
+| every other MCP tool | 1456 to 1520 | 1439 to 1503 | D, S, W |
+| start of the launcher | 122 | 122 | none |
 
-`store partition leave` keeps its edge to `departure.ts`: a leave that succeeds would load 540 files through the door, two above the base (M), because the door brings its constants as well. `active-inject` has no file to spare: a further file stops the slice.
+`store partition leave` keeps its edge to `departure.ts`: a leave that succeeds would load two files more through the door than on the base (M), because the door brings its constants as well.
 
-The door is admitted by rule D6. `open.ts` and `board-store.ts` are not, so `accepted-loads.json` names them for each point, and nothing else, once the door exists. The `route` figure of each load point that gains a dynamic importer is recorded with it.
+The door is admitted by rule D6. `open.ts`, `board-store.ts` and `board-dream-work.ts` are not, so `accepted-loads.json` names them for each point. One further file stands there: the reader of a repository at `src/mcp/dream-executor.ts`, whose host record names it; only the server loads that file, and it held the reader before. The `route` figures of the files a group loads are the closures below, each loaded at the call and none at a start:
+
+| File behind the door | Closure |
+| --- | --- |
+| `actions.ts` | 295 |
+| `capture.ts` | 270 |
+| `dream-reads.ts` | 292 |
+| `export.ts` | 25 |
+| `index.ts` | 3 |
+| `machine-settings.ts` | 1 |
+| `project-resolver.ts` | 185 |
+| `quiet-notice-day.ts` | 124 |
+| `session-block.ts` | 185 |
 
 ## Decision 7. The door
 
