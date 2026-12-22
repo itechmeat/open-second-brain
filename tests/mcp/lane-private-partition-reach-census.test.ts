@@ -451,7 +451,12 @@ describe("the census search on a small tree", () => {
       scanPorts({ "src/core/brain/policy/open.ts": "export type RulePolicyPort = {\n}\n" }),
     ).toThrow('no "export interface RulePolicyPort {" the census can follow');
     // A link graph member typed by a function of another name, or an optional one.
-    for (const member of ["readonly build: typeof listLinks;", "readonly fold?: typeof fold;"]) {
+    for (const member of [
+      "readonly build: typeof listLinks;",
+      "readonly fold?: typeof fold;",
+      "fold: typeof fold;",
+      "readonly fold: (typeof fold);",
+    ]) {
       expect(() =>
         scanPorts({
           "src/core/brain/link-graph/links.ts": `export interface LinksPort {\n  ${member}\n}\n`,
