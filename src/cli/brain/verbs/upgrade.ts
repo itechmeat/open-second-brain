@@ -182,19 +182,16 @@ export async function cmdBrainUpgrade(argv: string[]): Promise<number> {
     return fail(
       `upgrade aborted: ${plan.errors} file(s) failed to plan; run with --dry-run to inspect the error.`,
     );
+  const byHand = plan.files.filter((f) => f.notRepaired !== undefined);
+  const notRepaired =
+    byHand.length > 0
+      ? { not_repaired: byHand.map((f) => ({ path: f.path, reason: f.notRepaired })) }
+      : {};
   if (plan.pending === 0) {
     // Nothing left for the automatic upgrade to retry either.
     clearSelfHealUpgradeFailure(vault);
-    const byHand = plan.files.filter((f) => f.notRepaired !== undefined);
     if (flags["json"]) {
-      okJson({
-        run_id: "",
-        snapshot_path: "",
-        files_updated: [],
-        ...(byHand.length > 0
-          ? { not_repaired: byHand.map((f) => ({ path: f.path, reason: f.notRepaired })) }
-          : {}),
-      });
+      okJson({ run_id: "", snapshot_path: "", files_updated: [], ...notRepaired });
     } else if (byHand.length > 0) {
       printUpgradePlanText({ ...plan, files: byHand });
     } else {
@@ -285,6 +282,7 @@ export async function cmdBrainUpgrade(argv: string[]): Promise<number> {
       run_id: result.run_id,
       snapshot_path: result.snapshot_path,
       files_updated: result.files_updated,
+      ...notRepaired,
     });
   } else {
     ok(`run_id: ${result.run_id}`);
@@ -294,6 +292,7 @@ export async function cmdBrainUpgrade(argv: string[]): Promise<number> {
     // consumers that need the resolved location.
     ok(`snapshot: Brain/.snapshots/${basename(result.snapshot_path)}`);
     for (const p of result.files_updated) ok(`  updated: ${p}`);
+    if (byHand.length > 0) printUpgradePlanText({ ...plan, files: byHand, pending: 0 });
   }
   return 0;
 }
