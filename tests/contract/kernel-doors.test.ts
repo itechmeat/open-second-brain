@@ -135,6 +135,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
     values: [
       "fencedLineMask",
       "endsInsideOpenFence",
+      "closedFencedSpans",
       "nearestName",
       "normalizeCitationName",
       "normalizeForDedup",

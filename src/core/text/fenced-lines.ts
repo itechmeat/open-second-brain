@@ -89,6 +89,8 @@ interface OpenFence {
   readonly marker: string;
   /** The containers that hold the fence, outermost first. */
   readonly containers: ReadonlyArray<FenceContainer>;
+  /** Offset of the opening run within the line that carries it. */
+  readonly markerStart: number;
 }
 
 /** The fence a line opens, after quote and list markers in any order, else null. */
@@ -106,28 +108,85 @@ function openFence(line: string): OpenFence | null {
   if (opened === null) return null;
   const marker = opened[1]!;
   if (marker[0] === "`" && opened[2]!.includes("`")) return null;
-  return { marker, containers };
+  return { marker, containers, markerStart: line.length - rest.length + rest.indexOf(marker) };
 }
 
 /**
- * What `line` holds inside `containers`, or null when it leaves one of
- * them. A blank line stays inside a list item and ends a blockquote.
+ * What `line` holds inside `containers`, with how many leading characters
+ * the containers consumed, or null when it leaves one of them. A blank
+ * line stays inside a list item and ends a blockquote.
  */
-function insideContainers(line: string, containers: ReadonlyArray<FenceContainer>): string | null {
+function restInsideContainers(
+  line: string,
+  containers: ReadonlyArray<FenceContainer>,
+): { readonly rest: string; readonly consumed: number } | null {
   let rest = line;
+  let consumed = 0;
   for (const container of containers) {
     if (container === "quote") {
       const quote = QUOTE_PREFIX_RE.exec(rest);
       if (quote === null) return null;
       rest = rest.slice(quote[0].length);
+      consumed += quote[0].length;
     } else if (rest.trim() === "") {
+      consumed += rest.length;
       rest = "";
     } else {
       if (rest.slice(0, container).trim() !== "") return null;
       rest = rest.slice(container);
+      consumed += container;
     }
   }
-  return rest;
+  return { rest, consumed };
+}
+
+/** {@link restInsideContainers}, keeping only the content inside them. */
+function insideContainers(line: string, containers: ReadonlyArray<FenceContainer>): string | null {
+  return restInsideContainers(line, containers)?.rest ?? null;
+}
+
+/**
+ * The closed fenced code blocks of `text`, as `[start, end)` spans from the
+ * opening run to the end of the closing run. A fence opens after quote and
+ * list markers and closes inside the same containers; one that leaves its
+ * containers or reaches the end unclosed is not a region.
+ */
+export function closedFencedSpans(text: string): Array<[number, number]> {
+  const spans: Array<[number, number]> = [];
+  let fence: {
+    readonly marker: string;
+    readonly containers: ReadonlyArray<FenceContainer>;
+    readonly start: number;
+  } | null = null;
+  let offset = 0;
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
+    if (fence !== null) {
+      const inside = restInsideContainers(line, fence.containers);
+      if (inside !== null) {
+        const run = CONTAINED_CLOSE_RE.exec(inside.rest)?.[1];
+        if (run !== undefined && run[0] === fence.marker[0] && run.length >= fence.marker.length) {
+          const runStart = inside.consumed + inside.rest.indexOf(run);
+          spans.push([fence.start, offset + runStart + run.length]);
+          fence = null;
+        }
+        offset += rawLine.length + 1;
+        continue;
+      }
+      // The line left the fence's containers: its opener never closed.
+      fence = null;
+    }
+    const opened = openFence(line);
+    if (opened !== null) {
+      fence = {
+        marker: opened.marker,
+        containers: opened.containers,
+        start: offset + opened.markerStart,
+      };
+    }
+    offset += rawLine.length + 1;
+  }
+  return spans;
 }
 
 /**

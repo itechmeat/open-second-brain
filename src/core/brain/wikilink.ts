@@ -28,7 +28,7 @@
 
 import { basename } from "node:path";
 
-import type { FrontmatterMap } from "../text/index.ts";
+import { closedFencedSpans, type FrontmatterMap } from "../text/index.ts";
 
 /*
  * Canonical wikilink regex variants.
@@ -123,61 +123,31 @@ export function isLiveWikilinkSpan(text: string, start: number, end: number): bo
   return !precededByOddBackslashRun(text, end - 2);
 }
 
-/** The two characters a fence is built from. */
+/** The inline code delimiter. */
 const BACKTICK = "`";
-const TILDE = "~";
 
-/** The shortest run of fence characters that opens or closes a fence. */
-const FENCE_MIN_RUN = 3;
-
-/** A whole run of three or more fence characters: `[start, start + len)`. */
-interface FenceRun {
+/** A whole run of backticks: `[start, start + len)`. */
+interface BacktickRun {
   readonly start: number;
   readonly len: number;
 }
 
 /**
- * Every whole run of three or more `ch`, left to right, and for each the
- * run that closes it: the next run of the same character at least as long
- * (next-greater-or-equal, one monotonic-stack pass from the right).
+ * Every whole run of backticks, left to right, and for each the run that
+ * closes it as an inline code span: the next run of exactly the same length
+ * (the CommonMark rule). One pass from the right.
  */
-function fenceClosers(text: string, ch: string): Map<number, FenceRun> {
-  const runs: FenceRun[] = [];
-  let i = text.indexOf(ch);
-  while (i !== -1) {
-    let end = i + 1;
-    while (end < text.length && text[end] === ch) end++;
-    if (end - i >= FENCE_MIN_RUN) runs.push({ start: i, len: end - i });
-    i = text.indexOf(ch, end);
-  }
-  const closers = new Map<number, FenceRun>();
-  const stack: FenceRun[] = [];
-  for (let r = runs.length - 1; r >= 0; r--) {
-    const run = runs[r]!;
-    while (stack.length > 0 && stack.at(-1)!.len < run.len) stack.pop();
-    const closer = stack.at(-1);
-    if (closer !== undefined) closers.set(run.start, closer);
-    stack.push(run);
-  }
-  return closers;
-}
-
-/**
- * Every whole run of one or two backticks, left to right, and for each the
- * run that closes it as an inline code span: the next run of exactly the
- * same length (the CommonMark rule). One pass from the right.
- */
-function inlineClosers(text: string): Map<number, FenceRun> {
-  const runs: FenceRun[] = [];
+function backtickClosers(text: string): Map<number, BacktickRun> {
+  const runs: BacktickRun[] = [];
   let i = text.indexOf(BACKTICK);
   while (i !== -1) {
     let end = i + 1;
     while (end < text.length && text[end] === BACKTICK) end++;
-    if (end - i < FENCE_MIN_RUN) runs.push({ start: i, len: end - i });
+    runs.push({ start: i, len: end - i });
     i = text.indexOf(BACKTICK, end);
   }
-  const closers = new Map<number, FenceRun>();
-  const nextOfLength = new Map<number, FenceRun>();
+  const closers = new Map<number, BacktickRun>();
+  const nextOfLength = new Map<number, BacktickRun>();
   for (let r = runs.length - 1; r >= 0; r--) {
     const run = runs[r]!;
     const closer = nextOfLength.get(run.len);
@@ -187,46 +157,55 @@ function inlineClosers(text: string): Map<number, FenceRun> {
   return closers;
 }
 
-/**
- * Code regions a wikilink or mention scan masks out, as `[start, end)`
- * pairs left to right: a fenced block or an inline code span. A fence is a
- * whole run of three or more backticks or tildes, and it closes on the next
- * whole run of the same character at least as long (the CommonMark rule),
- * consumed whole: a longer fence holding a shorter run stays masked.
- * Elsewhere a run of one or two backticks opens an inline span that closes
- * on the next run of exactly its length. A run with no closer is not a
- * region, and none of its marks opens one.
- *
- * One pass over the text plus one pass over the runs, so the cost is
- * linear whatever the runs look like. Shared by every link and mention
- * reader, so a stored excerpt never contributes links anywhere.
- */
-export function codeRegions(text: string): Array<[number, number]> {
-  const closers = new Map([
-    ...fenceClosers(text, BACKTICK),
-    ...fenceClosers(text, TILDE),
-    ...inlineClosers(text),
-  ]);
+/** Inline code spans of `text`, shifted by `offset` in the surrounding text. */
+function inlineCodeRegions(text: string, offset: number): Array<[number, number]> {
+  const closers = backtickClosers(text);
   const regions: Array<[number, number]> = [];
   let i = 0;
   while (i < text.length) {
-    const ch = text[i];
-    if (ch !== BACKTICK && ch !== TILDE) {
+    if (text[i] !== BACKTICK) {
       i++;
       continue;
     }
     const closer = closers.get(i);
-    if (closer !== undefined) {
-      const end = closer.start + closer.len;
-      regions.push([i, end]);
-      i = end;
+    if (closer === undefined) {
+      // An unclosed run is literal text as a whole: skipping it keeps its last
+      // mark from opening an inline span against an unrelated later backtick.
+      while (i < text.length && text[i] === BACKTICK) i++;
       continue;
     }
-    // An unclosed run is literal text as a whole: skipping it keeps its last
-    // mark from opening an inline span against an unrelated later backtick.
-    while (i < text.length && text[i] === ch) i++;
+    const end = closer.start + closer.len;
+    regions.push([offset + i, offset + end]);
+    i = end;
   }
   return regions;
+}
+
+/**
+ * Code regions a wikilink or mention scan masks out, as `[start, end)`
+ * pairs left to right: a closed fenced block or an inline code span. A
+ * fence opens on a line of its own (after quote and list markers) with
+ * three or more backticks or tildes and closes inside the same containers
+ * on a line of the same character at least as long, consumed whole: a
+ * longer fence holding a shorter run stays masked. Elsewhere a backtick
+ * run of any length opens an inline span that closes on the next run of
+ * exactly its length; a mid-line tilde run is literal text. A run with no
+ * closer is not a region, and none of its marks opens one.
+ *
+ * One linear pass over the text plus one over its backtick runs, shared by
+ * every link and mention reader, so a stored excerpt never contributes
+ * links anywhere.
+ */
+export function codeRegions(text: string): Array<[number, number]> {
+  const fences = closedFencedSpans(text);
+  const regions: Array<[number, number]> = [...fences];
+  let last = 0;
+  for (const [start, end] of fences) {
+    regions.push(...inlineCodeRegions(text.slice(last, start), last));
+    last = end;
+  }
+  regions.push(...inlineCodeRegions(text.slice(last), last));
+  return regions.toSorted((a, b) => a[0] - b[0]);
 }
 
 /** `text` with every {@link codeRegions} region replaced by `fill(region)`. */
