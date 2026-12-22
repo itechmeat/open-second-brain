@@ -438,8 +438,9 @@ const PORT_VALUE = new RegExp(
   "gm",
 );
 
-/** The members destructured from `policy`: `const { a, b: c } = opts.policy;`. */
-const PORT_DESTRUCTURE = /\{([^{}]*)\}\s*=\s*(?:[A-Za-z0-9_$]+\s*\.\s*)*policy\s*(?=[;,)]|$)/gm;
+/** The members destructured from `policy`, typed or not: `const { a, b: c }: T = opts.policy;`. */
+const PORT_DESTRUCTURE =
+  /\{([^{}]*)\}\s*(?::[^=;]+)?=\s*(?:[A-Za-z0-9_$]+\s*\.\s*)*policy\s*(?=[;,)]|$)/gm;
 
 /** The names a function's code lines call: plain names and `ns.name` pairs. */
 function calledNames(
@@ -450,6 +451,8 @@ function calledNames(
   const ns: string[] = [];
   const port = new Set<string>();
   const codes: string[] = [];
+  // The lines inside the function's own body, where a value is read.
+  const body: string[] = [];
   // The declaration line too (a one-line function calls there); the name
   // it declares is not a call of itself.
   for (let i = fn.start; i < fn.end; i++) {
@@ -457,6 +460,7 @@ function calledNames(
     if (isComment(line)) continue;
     const code = codeOf(line);
     codes.push(code);
+    if (i < fn.bodyEnd) body.push(code);
     for (const m of code.matchAll(/(?<![A-Za-z0-9_$])([A-Za-z0-9_$]+)\s*(?:<[^>]*>)?\(/g)) {
       if (i === fn.start && m[1] === fn.name) continue;
       plain.add(m[1]!);
@@ -474,10 +478,10 @@ function calledNames(
   // A member of the caller's port called on the `policy` the function
   // receives, read over the joined code so a call the formatter splits
   // before its `.member(` still counts.
-  const joined = codes.join("\n");
-  for (const m of joined.matchAll(PORT_CALL)) port.add(m[1]!);
-  for (const m of joined.matchAll(PORT_VALUE)) port.add(m[1]!);
-  for (const m of joined.matchAll(PORT_DESTRUCTURE)) {
+  for (const m of codes.join("\n").matchAll(PORT_CALL)) port.add(m[1]!);
+  const values = body.join("\n");
+  for (const m of values.matchAll(PORT_VALUE)) port.add(m[1]!);
+  for (const m of values.matchAll(PORT_DESTRUCTURE)) {
     for (const member of m[1]!.split(",")) {
       const name = /^\s*([A-Za-z0-9_$]+)/.exec(member)?.[1];
       if (name !== undefined) port.add(name);

@@ -1151,7 +1151,10 @@ await helper(vault, rules);`),
   });
 
   test("a port member held in a value keeps its edge, and a port named in a comment declares nothing", () => {
-    const scan = (body: ReadonlyArray<string>): ReadonlyArray<CensusSite> =>
+    const scan = (
+      body: ReadonlyArray<string>,
+      after: ReadonlyArray<string> = [],
+    ): ReadonlyArray<CensusSite> =>
       scanCensus(
         tree({
           ...rulesTree(
@@ -1175,6 +1178,7 @@ await helper(vault, rules);`),
             "export function save(vault: string, opts: { policy: any }): void {",
             ...body,
             "}",
+            ...after,
             "",
           ].join("\n"),
         }),
@@ -1185,10 +1189,18 @@ await helper(vault, rules);`),
       ["  const writer = vault ? opts.policy.writeSignal : null;", "  writer?.(vault);"],
       ["  const { writeSignal } = opts.policy;", "  writeSignal(vault);"],
       ["  const { writeSignal: writer } = opts.policy;", "  writer(vault);"],
+      ["  const { writeSignal }: SavePolicy = opts.policy;", "  writeSignal(vault);"],
     ]) {
       expect(handlersIn(scan(body), SIGNAL_KEY)).toEqual(["handle"]);
     }
     expect(handlersIn(scan(["  void vault;"]), SIGNAL_KEY)).toEqual([]);
+    // A value of the module after the function is not one the function reads.
+    for (const after of [
+      "export const writer = policy.writeSignal;",
+      "export const { writeSignal } = policy;",
+    ]) {
+      expect(handlersIn(scan(["  void vault;"], [after]), SIGNAL_KEY)).toEqual([]);
+    }
   });
 
   test("a port member that names a wrapped group member is an edge, and one that resolves to nothing is refused", () => {
