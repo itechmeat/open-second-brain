@@ -464,6 +464,8 @@ async function runOnePass(
   // exists (the pass itself loads nothing).
   const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(configOpt.configPath);
   const policy = await openRulePolicy();
+  const { loadDreamOperations } = await import("../../core/dream/pass-operations.ts");
+  const operations = await loadDreamOperations();
   let summary: ReturnType<typeof dream>;
   try {
     // The pass's own store work is a long background operation: its
@@ -474,6 +476,7 @@ async function runOnePass(
       dream(
         vault,
         {
+          operations,
           policy,
           platformDirsEnv: processDirsEnv(),
           warn: permissionWarningSinkFor(vault, configOpt.configPath),

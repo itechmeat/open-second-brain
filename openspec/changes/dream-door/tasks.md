@@ -55,9 +55,9 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 Each of 3.4 to 3.6 begins with the failing rows of G6 for its port and brings the catches around it.
 
 - [x] 3.1 The two lazy loads of the local lock in `trigger/record.ts` become static imports. The load sets of every traced point stay equal.
-- [ ] 3.2 The refusal helpers and the two error classes that become subclasses.
-- [ ] 3.3 Add the read groups `dreamPass` and `dreamScan` of rules, `dreamSettings` of policy, and the group `laneRepair` of store migration, with door tests, group types and lines of the contract pages.
-- [ ] 3.4 D1 and D2 with `pass-operations.ts`; then every caller of a pass and of the scan, tests through one fixture. Write `tests/contract/dream-operations.test.ts`.
+- [x] 3.2 The refusal helpers and the two error classes that become subclasses.
+- [ ] 3.3 Add the read groups `dreamPass` and `dreamScan` of rules, `dreamSettings` of policy, with door tests, group types and lines of the contract pages. Done. The group `laneRepair` of store migration waits for the door of that module; until then `dream.ts` imports the repair itself.
+- [x] 3.4 D1 and D2 with `pass-operations.ts`; then every caller of a pass and of the scan, tests through one fixture. Write `tests/contract/dream-operations.test.ts`.
 - [ ] 3.5 D3, D4, D5 and D7. Remove every ambient read the command of the context lists. Pass the configuration as a value through every call the second run of G5 names, among them those of `replay/window.ts`, `dream-report.ts` and `queue/decision-executor.ts`; add no use of `withConfigFile`. Exercise a live, a stopped and a reused process number.
 - [ ] 3.6 D6 and the groups of the decision model in the two executors and the status. Compare prompts, limits, thresholds and records with the base through a fake provider and a fake launcher.
 

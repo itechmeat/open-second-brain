@@ -54,8 +54,11 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
   let dreamSummary;
   let dreamError: string | undefined;
   if (!flags["skip-dream"]) {
+    const { loadDreamOperations } = await import("../../../core/dream/pass-operations.ts");
+    const operations = await loadDreamOperations();
     try {
       dreamSummary = dream(vault, {
+        operations,
         configPath: defaultConfigPath(),
         policy,
         platformDirsEnv: processDirsEnv(),

@@ -3,22 +3,30 @@
  *
  * Separated from the orchestrator so every stage module (scan, plan,
  * apply, report, summary) can speak the same vocabulary without
- * importing `dream.ts` and closing a cycle back onto it. Pure type
- * declarations; no runtime code, no I/O.
+ * importing `dream.ts` and closing a cycle back onto it. Beside the types
+ * it holds the refusals of a pass whose caller left an operation out.
  *
  * The plan-state shapes the stages exchange *between* themselves live in
  * `dream-plan.ts`; this module is only what a CALLER of `dream()` sees.
  */
 
 import type { TopicPlanningReport } from "./topic-plan-types.ts";
-import type { BoardHost, PlatformDirsEnv } from "../paths/index.ts";
+import {
+  MissingOperationError,
+  requireOperationFacts,
+  requirePolicyOperations,
+  type BoardHost,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
+import type { PolicyDreamSettingsGroup } from "../brain/policy/index.ts";
+import type { RetireSibling, RulesDreamPassGroup } from "../rules/index.ts";
+import { DREAM_SCAN_MEMBERS, type DreamScanOperations } from "./dream-scan.ts";
 import type { DreamQueue } from "./queue/queue.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { DreamPhaseSummary } from "./dream-phases.ts";
 import type { DreamQuarantinedEntry } from "./dream-plan.ts";
 import type { DreamOutcomeRegression } from "./dream-refresh.ts";
 import type { BrainIntentReviewEntry } from "../brain/intent-review.ts";
-import type { RetireSibling } from "../rules/retire-siblings.ts";
 import type { RollupLadderEntry } from "./rollup-ladder.ts";
 import type { SalienceGateVerdict } from "./salience-gate.ts";
 import type { BrainRetiredReason, DreamOpenQuestion, DreamWarning } from "../brain/types.ts";
@@ -460,7 +468,7 @@ export interface DreamHost {
 }
 
 /** Raised before any write when a heal-enrichment step got no operation. */
-export class DreamHealEnrichmentMissingError extends Error {
+export class DreamHealEnrichmentMissingError extends MissingOperationError {
   override readonly name = "DreamHealEnrichmentMissingError";
   constructor() {
     super("the heal-enrichment step requires its host operation");
@@ -476,7 +484,7 @@ export function requireHealEnrichment(
 }
 
 /** Raised before any write when a live dream pass got no host record. */
-export class DreamHostMissingError extends Error {
+export class DreamHostMissingError extends MissingOperationError {
   override readonly name = "DreamHostMissingError";
   constructor() {
     super("a live dream pass requires its pass steps and heal-enrichment operations");
@@ -489,7 +497,55 @@ export function requireDreamHost(host: DreamHost | undefined): DreamHost {
   return host;
 }
 
+/** What a pass takes from its caller beside its host record: a live pass and a dry run alike. */
+export type DreamOperations = RulesDreamPassGroup & DreamScanOperations & PolicyDreamSettingsGroup;
+
+/** The members of a pass that are functions; `BAND_RANK` is a table and is checked on its own. */
+const PASS_MEMBERS: Readonly<Record<Exclude<keyof DreamOperations, "BAND_RANK">, true>> = {
+  ...DREAM_SCAN_MEMBERS,
+  applySelfApprovalGuardrail: true,
+  computeConfidence: true,
+  computeLessons: true,
+  isExpired: true,
+  isRetiredEntry: true,
+  loadBrainConfig: true,
+  loadPreference: true,
+  matchEvidenceForSlug: true,
+  moveToRetired: true,
+  planRetireSiblings: true,
+  planSignalArchive: true,
+  preferenceFromStoreEntry: true,
+  preferencePageProse: true,
+  preferencesStoreOnly: true,
+  privateEvidenceCounts: true,
+  readEvidenceDays: true,
+  rebandConfidence: true,
+  regenerateActiveQuiet: true,
+  regenerateLessonsQuiet: true,
+  resolveGuardrails: true,
+  retireSiblingPool: true,
+  routeSignalState: true,
+  signalsStoreOnly: true,
+  storePagesIn: true,
+  storePreferenceEntry: true,
+  wouldRewritePreference: true,
+  writePreferenceTxn: true,
+  writeStoreSignalStates: true,
+};
+
+/** `operations`, or the refusal that names the member a pass of `consumer` lacks, before any write. */
+export function requireDreamOperations(
+  operations: DreamOperations | undefined,
+  consumer: string,
+): DreamOperations {
+  requirePolicyOperations(operations, Object.keys(PASS_MEMBERS), consumer);
+  requireOperationFacts(operations, ["BAND_RANK"], consumer);
+  return operations!;
+}
+
 export interface DreamOptions {
+  /** The rules and settings operations of the pass (`loadDreamOperations`). */
+  readonly operations: DreamOperations;
   /** The policy operations the module reads from its caller. */
   readonly policy: import("../rules/index.ts").RuleCallerPort;
   /** Platform directories of the host, for preference and digest reads. */

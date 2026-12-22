@@ -44,6 +44,7 @@ import { scanBrain } from "./dream.ts";
 import { DREAM_PHASE, type DreamPhase } from "./dream-phases.ts";
 import { assertDreamOwner, underDreamPassLock } from "./owner/gate.ts";
 import { vaultRelative } from "../brain/paths.ts";
+import { requireDreamScanOperations, type DreamScanOperations } from "./dream-scan.ts";
 import { requireHealEnrichment, type DreamHealEnrichment } from "./dream-types.ts";
 import type { ProgressSink } from "../brain/progress.ts";
 import type { Safeguard } from "../brain/policy/index.ts";
@@ -153,6 +154,8 @@ export type DreamStepResult = DreamScanStepResult | DreamHealEnrichStepResult;
  * nothing while it did.
  */
 export interface DreamStepOptions {
+  /** The operations the `scan` step reads with; required there. */
+  readonly operations?: DreamScanOperations;
   /** The host heal-enrichment operation the `heal-enrich` step calls; required there. */
   readonly healEnrichment?: DreamHealEnrichment;
   /** Cooperative deadline, honoured at the step's own iteration boundary. */
@@ -177,7 +180,8 @@ export function runDreamStep(
 ): DreamStepResult {
   switch (step) {
     case DREAM_STEP.scan: {
-      const scan = scanBrain(vault, opts);
+      const operations = requireDreamScanOperations(opts.operations, "runDreamStep");
+      const scan = scanBrain(vault, { ...opts, operations });
       return Object.freeze({
         step: DREAM_STEP.scan,
         partial: true,

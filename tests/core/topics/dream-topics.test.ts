@@ -1,3 +1,4 @@
+import { testDreamOperations } from "../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { shellWord } from "../../../src/core/shell-quote.ts";
 /**
@@ -130,6 +131,7 @@ describe("topic planning in a dream pass", () => {
     const out = withTopicPass(
       stub,
       {
+        operations: testDreamOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         configPath: defaultConfigPath(),
@@ -261,6 +263,7 @@ describe("topic planning in a dream pass", () => {
       },
     };
     const out = withTopicPass(stub, {
+      operations: testDreamOperations,
       policy: testRulePolicy,
       safeguard: expired,
       platformDirsEnv: processDirsEnv(),
@@ -291,6 +294,7 @@ describe("topic planning in a dream pass", () => {
       },
     };
     const out = withTopicPass(stub, {
+      operations: testDreamOperations,
       policy: testRulePolicy,
       safeguard: expiring,
       platformDirsEnv: processDirsEnv(),
@@ -332,6 +336,7 @@ describe("topic planning in a dream pass", () => {
     expect(stub.changed).not.toBe(true);
     // A kept note's verdict is a write of its own: the note is settled.
     const out = withTopicPass(stub, {
+      operations: testDreamOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
@@ -362,6 +367,7 @@ describe("topic planning in a dream pass", () => {
         configPath: defaultConfigPath(),
       }),
       {
+        operations: testDreamOperations,
         policy: testRulePolicy,
         now: later,
         platformDirsEnv: processDirsEnv(),

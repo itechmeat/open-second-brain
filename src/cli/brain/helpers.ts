@@ -71,7 +71,11 @@ import type {
   SourceReadPort,
 } from "../../core/brain/portability/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../../core/brain/link-graph/index.ts";
-import type { RuleCallerPort, RulesSignalsGroup } from "../../core/rules/index.ts";
+import type {
+  RuleCallerPort,
+  RulesDreamScanGroup,
+  RulesSignalsGroup,
+} from "../../core/rules/index.ts";
 
 import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";
 import {
@@ -449,13 +453,14 @@ export async function doctorReadOperations(): Promise<
     Pick<NotesPageIdsGroup, "pageIdToPath" | "reportMergeChain"> &
     MarkerGrammarPort &
     BacklinkIndexPort &
-    OrphanSessionPort
+    OrphanSessionPort &
+    RulesDreamScanGroup
 > {
   const rules = await (
     await import("../../core/rules/index.ts")
   )
     .openRules()
-    .groups("pages", "pageRecords", "preferences", "signals");
+    .groups("dreamScan", "pages", "pageRecords", "preferences", "signals");
   const links = await (
     await import("../../core/brain/link-graph/index.ts")
   )
@@ -474,6 +479,11 @@ export async function doctorReadOperations(): Promise<
     storePagesIn: rules.storePagesIn,
     storeMemoryRead: rules.storeMemoryRead,
     parseSignal: rules.parseSignal,
+    buildChainLookup: rules.buildChainLookup,
+    legacyMemoryPage: rules.legacyMemoryPage,
+    parsePreferenceMeta: rules.parsePreferenceMeta,
+    parseSignalPage: rules.parseSignalPage,
+    storeMemoryPages: rules.storeMemoryPages,
     buildBacklinkIndex: links.buildBacklinkIndex,
     ORPHAN_SESSION_SITE: links.ORPHAN_SESSION_SITE,
     collectKnownSessionIds: links.collectKnownSessionIds,

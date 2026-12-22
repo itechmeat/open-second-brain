@@ -196,7 +196,10 @@ export async function buildReviewCandidates(
 ): Promise<ReviewCandidatesReport> {
   const siblingsEnabled = opts.retireSiblingsEnabled ?? resolveNearDuplicateRetireSiblingsEnabled();
   let scannedPreferences: ReadonlyArray<PreferenceRecord> = [];
+  const { loadDreamOperations } = await import("../dream/pass-operations.ts");
+  const operations = await loadDreamOperations();
   const summary = dream(vault, {
+    operations,
     configPath: opts.configPath,
     policy: opts.policy,
     dryRun: true,

@@ -1,3 +1,4 @@
+import { testDreamOperations } from "../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The memory event writers once switched (task 2.10, design D14 items 1
@@ -164,6 +165,7 @@ describe("signals once switched", () => {
     plan.signalsToArchive.set(b.id, { id: b.id, path: b.path });
     const before = brainOutsideLog(env.vault);
     const result = applyDreamPlan({
+      operations: testDreamOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       vault: env.vault,

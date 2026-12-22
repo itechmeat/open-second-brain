@@ -1,3 +1,4 @@
+import { testDreamOperations } from "../../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The rollup ladder's model step is queued (design D7, spec "The rollup
@@ -164,9 +165,17 @@ describe("the salience gate", () => {
       pref: { id: `pref-${s}` } as never,
     }));
     const cfg = { dream: {} } as never;
-    const result = gateSalience({ vault, preferences, cfg, now: NOW });
+    const result = gateSalience({
+      operations: testDreamOperations,
+      vault,
+      preferences,
+      cfg,
+      now: NOW,
+    });
     expect(result.admitted_ids).toEqual(["pref-a", "pref-b", "pref-c"]);
-    expect(result.verdict).toEqual(applySalienceGate({ vault, preferences, cfg, now: NOW }));
+    expect(result.verdict).toEqual(
+      applySalienceGate({ operations: testDreamOperations, vault, preferences, cfg, now: NOW }),
+    );
     expect(result.verdict.admitted).toBe(3);
   });
 });

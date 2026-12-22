@@ -579,11 +579,14 @@ export async function toolBrainOperatorSummary(
   let dreamError: string | undefined;
   const policy = await openRulePolicy();
   if (includeDream) {
+    const { loadDreamOperations } = await import("../../core/dream/pass-operations.ts");
+    const operations = await loadDreamOperations();
     try {
       // The one view behind this dispatcher that runs a consolidation
       // pass. It is a DRY RUN, and it still walks the whole Brain tree,
       // so it is the slow half of an operator summary on a large vault.
       dreamSummary = dream(ctx.vault, {
+        operations,
         policy,
         configPath: ctx.configPath ?? defaultConfigPath(),
         platformDirsEnv: processDirsEnv(),

@@ -1,3 +1,4 @@
+import { testDreamOperations } from "../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The dream pass takes its board, topic and view steps as a host-supplied
@@ -87,6 +88,7 @@ describe("the dream pass step list", () => {
     const summary = dream(
       vault,
       {
+        operations: testDreamOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-05-14T20:00:00Z"),
@@ -131,6 +133,7 @@ describe("the dream pass step list", () => {
       dream(
         vault,
         {
+          operations: testDreamOperations,
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           now: new Date("2026-05-14T20:00:00Z"),
@@ -145,6 +148,7 @@ describe("the dream pass step list", () => {
   test("a live pass without its host record refuses before any write", () => {
     expect(() =>
       dream(vault, {
+        operations: testDreamOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-05-14T20:00:00Z"),
@@ -156,6 +160,7 @@ describe("the dream pass step list", () => {
   test("a staged apply without its host record refuses before the owner check", () => {
     expect(() =>
       applyDreamBundle(vault, "no-such-run", {
+        operations: testDreamOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-05-14T20:00:00Z"),
@@ -181,6 +186,7 @@ describe("the apply of accepted answers at the top of a live owner pass", () => 
       dream(
         d.e.vault,
         {
+          operations: testDreamOperations,
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           now: onDay(31),

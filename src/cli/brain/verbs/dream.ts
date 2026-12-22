@@ -325,6 +325,8 @@ async function brainDream(argv: string[]): Promise<number> {
       ),
     });
 
+  const { loadDreamOperations } = await import("../../../core/dream/pass-operations.ts");
+  const operations = await loadDreamOperations();
   if (wantsStep) {
     // A step is a whole run on this surface, so it is guarded and
     // watched like one: `scan` walks the Brain tree and `heal-enrich`
@@ -345,6 +347,7 @@ async function brainDream(argv: string[]): Promise<number> {
     let result: DreamStepResult;
     try {
       result = runDreamStep(vaultFor("dream --step"), stepRequest, {
+        operations,
         healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null).healEnrichment,
         safeguard: guard(),
         configPath: config,
@@ -409,6 +412,7 @@ async function brainDream(argv: string[]): Promise<number> {
   try {
     if (action === "stage") {
       const bundle = stageDream(vaultFor(`dream ${action}`), {
+        operations,
         policy,
         now: now ?? new Date(),
         platformDirsEnv: processDirsEnv(),
@@ -435,6 +439,7 @@ async function brainDream(argv: string[]): Promise<number> {
     if (action === "validate" || action === "apply") {
       const runId = positional[1]!;
       const stageOpts = {
+        operations,
         policy,
         // `apply` runs the pass live; `stage` and `validate` dry-run it.
         host: dreamPassHost(
@@ -486,6 +491,7 @@ async function brainDream(argv: string[]): Promise<number> {
     if (action === "retriage") {
       const runId = positional[1]!;
       const outcome = retriageDreamBundle(vaultFor(`dream ${action}`), runId, {
+        operations,
         policy,
         now: now ?? new Date(),
         platformDirsEnv: processDirsEnv(),
@@ -588,6 +594,7 @@ async function brainDream(argv: string[]): Promise<number> {
       const preview = dream(
         vault,
         {
+          operations,
           policy,
           configPath: defaultConfigPath(),
           ...(now !== null ? { now } : {}),
@@ -697,6 +704,7 @@ async function brainDream(argv: string[]): Promise<number> {
       summary = dream(
         vault,
         {
+          operations,
           policy,
           ...(now !== null ? { now } : {}),
           platformDirsEnv: processDirsEnv(),

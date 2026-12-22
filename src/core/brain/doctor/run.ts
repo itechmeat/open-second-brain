@@ -111,6 +111,7 @@ import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
 import { viewWriterCheck } from "./view-writer-check.ts";
 import { ruleSubjectsCheck } from "./rule-subjects-check.ts";
 import { repairsCheck } from "./repairs-check.ts";
+import { requireDreamScanOperations } from "../../dream/dream-scan.ts";
 import { dreamOwnerCheck } from "./dream-owner-check.ts";
 import { dreamQueueCheck } from "./dream-queue-check.ts";
 import { dreamTriggerCheck } from "./dream-trigger-check.ts";
@@ -436,6 +437,7 @@ export function runDoctor(
   requirePolicyOperations(opts.policy, DOCTOR_NOTES_MEMBERS, "runDoctor");
   requireMarkerGrammar(opts.policy, "runDoctor");
   requirePolicyOperations(opts.policy, DOCTOR_LINK_GRAPH_MEMBERS, "runDoctor");
+  requireDreamScanOperations(opts.policy, "runDoctor");
   if (typeof opts.policy.ORPHAN_SESSION_SITE !== "string") {
     throw new TypeError("runDoctor requires the policy value ORPHAN_SESSION_SITE from the caller");
   }

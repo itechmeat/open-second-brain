@@ -18,6 +18,7 @@ import { o2bCommand } from "../../src/core/maintenance/o2b-command.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
 import { runHealEnrichment } from "../../src/core/upkeep/heal-run.ts";
 import type { DreamHealEnrichment } from "../../src/core/dream/dream-types.ts";
+import { testDreamScanOperations } from "./dream-operations.ts";
 import { searchMembers } from "./search-members.ts";
 
 export const { DREAM_MODEL_BUDGET_MS, decideBudgetWithin } = decide;
@@ -93,6 +94,7 @@ export function runDreamStep(
   } = {},
 ): ReturnType<typeof step.runDreamStep> {
   return step.runDreamStep(vault, requested, {
+    operations: testDreamScanOperations,
     ...options,
     healEnrichment: options.healEnrichment ?? healEnrichment,
   });

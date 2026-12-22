@@ -41,11 +41,15 @@ import { sha256Hex } from "../integrity/index.ts";
 import { appendMetric } from "../audit/metrics.ts";
 import { brainDirs } from "../brain/paths.ts";
 import { dream, type DreamOptions, type DreamRunSummary } from "./dream.ts";
-import { requireDreamHost, type DreamHost } from "./dream-types.ts";
+import {
+  requireDreamHost,
+  requireDreamOperations,
+  type DreamHost,
+  type DreamOperations,
+} from "./dream-types.ts";
 import { assertNoWindowsBehind } from "./replay/behind.ts";
 import { assertDreamOwner, type DreamOwnerGate, underDreamPassLock } from "./owner/gate.ts";
 import { scanBrain } from "./dream-scan.ts";
-import { loadBrainConfig } from "../brain/policy/config-exports.ts";
 import {
   collectSalienceFoldSet,
   gateFoldSet,
@@ -62,7 +66,6 @@ import {
   removeLaneTree,
   writeLaneText,
 } from "../store/lane-pages.ts";
-import { storePagesIn } from "../rules/memory-pages.ts";
 import { formatFrontmatter } from "../vault.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { defaultConfigSnapshotGate } from "../snapshots/snapshot-gate.ts";
@@ -168,6 +171,8 @@ export interface DreamBundleInfo {
 }
 
 export interface DreamStageOptions {
+  /** The rules and settings operations of the pass (`loadDreamOperations`). */
+  readonly operations: DreamOperations;
   /** The policy operations the module reads from its caller. */
   readonly policy: import("../rules/index.ts").RuleCallerPort;
   /** Platform directories of the host, forwarded to the dream pass. */
@@ -281,12 +286,17 @@ function appliedRoot(vault: string): string {
 }
 
 /** Active inbox signals (not processed/) with content hashes. */
-function scanSources(vault: string, configPath: string | undefined): DreamStageSource[] {
+function scanSources(
+  operations: DreamOperations,
+  vault: string,
+  configPath: string | undefined,
+): DreamStageSource[] {
   const inbox = brainDirs(vault).inbox;
   if (isStoreOnly({ vault, ...(configPath !== undefined ? { configPath } : {}) })) {
     // A store-only machine: the live inbox signals of the fold, each hashed
     // over the page it renders, so stage and apply compare like with like.
-    return storePagesIn(vault, inbox)
+    return operations
+      .storePagesIn(vault, inbox)
       .filter((page) => page.kind === "signal")
       .map((page) => ({
         path: page.rel,
@@ -395,6 +405,7 @@ function renderReport(
  * Read-only against live Brain state.
  */
 export function stageDream(vault: string, opts: DreamStageOptions): DreamStageBundle {
+  requireDreamOperations(opts?.operations, "stageDream");
   return withConfigFile(opts.configPath, () => stageUnderConfig(vault, opts));
 }
 
@@ -412,6 +423,7 @@ function stageUnderConfig(vault: string, opts: DreamStageOptions): DreamStageBun
       configPath: opts.configPath,
       platformDirsEnv: opts.platformDirsEnv,
       warn: opts.warn,
+      operations: opts.operations,
       policy: opts.policy,
       dryRun: true,
       ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
@@ -423,7 +435,7 @@ function stageUnderConfig(vault: string, opts: DreamStageOptions): DreamStageBun
   );
   const plan = projectDreamPlan(summary);
   const salience = projectSalienceGate(summary.salience_gate);
-  const sources = scanSources(vault, opts.configPath);
+  const sources = scanSources(opts.operations, vault, opts.configPath);
   const stagedAt = isoSecondAt({ nowMs: opts.now.getTime() });
   // Second-resolution ids can collide (same --now, same second): take
   // the first free -N suffix instead of overwriting a prior bundle.
@@ -553,6 +565,7 @@ export function validateDreamBundle(
   runId: string,
   opts: DreamStageOptions,
 ): DreamStageValidation {
+  requireDreamOperations(opts?.operations, "validateDreamBundle");
   return withConfigFile(opts.configPath, () => validateUnderConfig(vault, runId, opts));
 }
 
@@ -597,6 +610,7 @@ function validateUnderConfig(
       configPath: opts.configPath,
       platformDirsEnv: opts.platformDirsEnv,
       warn: opts.warn,
+      operations: opts.operations,
       policy: opts.policy,
       dryRun: true,
       ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
@@ -626,6 +640,7 @@ export function applyDreamBundle(
   runId: string,
   opts: DreamStageOptions,
 ): DreamStageApplyOutcome {
+  requireDreamOperations(opts?.operations, "applyDreamBundle");
   return withConfigFile(opts.configPath, () => applyUnderConfig(vault, runId, opts));
 }
 
@@ -651,6 +666,7 @@ function applyUnderConfig(
       configPath: opts.configPath,
       platformDirsEnv: opts.platformDirsEnv,
       warn: opts.warn,
+      operations: opts.operations,
       policy: opts.policy,
       ...(opts.safeguard !== undefined ? { safeguard: opts.safeguard } : {}),
       ...(opts.onProgress !== undefined ? { onProgress: opts.onProgress } : {}),
@@ -825,6 +841,7 @@ export function retriageDreamBundle(
   runId: string,
   opts: DreamStageOptions,
 ): DreamRetriageOutcome {
+  requireDreamOperations(opts?.operations, "retriageDreamBundle");
   return withConfigFile(opts.configPath, () => retriageUnderConfig(vault, runId, opts));
 }
 
@@ -848,11 +865,15 @@ function retriageUnderConfig(
     }
     const staged = readStagedSalience(runId, manifest["salience"]);
 
-    const cfg = loadBrainConfig(vault, opts.configPath);
+    const cfg = opts.operations.loadBrainConfig(vault, opts.configPath);
     const currentThreshold = resolveSalienceThreshold(cfg);
     const items = collectSalienceFoldSet({
+      operations: opts.operations,
       vault,
-      preferences: scanBrain(vault, { configPath: opts.configPath }).preferences,
+      preferences: scanBrain(vault, {
+        operations: opts.operations,
+        configPath: opts.configPath,
+      }).preferences,
       cfg,
       now: opts.now,
     });

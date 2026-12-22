@@ -160,7 +160,8 @@ describe("dream replay: doctor", () => {
     capture(fx.vault, "old", 0);
     const out: DoctorFindings = { issues: [], uncertain: [] };
     const config = loadBrainConfig(fx.vault, defaultConfigPath());
-    inboxArchivableCheck.run({ vault: fx.vault, now: end(30), config } as never, out);
+    const ctx = { vault: fx.vault, now: end(30), config, policy: testRulePolicy };
+    inboxArchivableCheck.run(ctx as never, out);
     // Judged today it is archivable; the next pass judges day 1 first.
     expect(out.issues.map((i) => i.code)).not.toContain("inbox-archivable");
   });

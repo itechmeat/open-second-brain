@@ -22,7 +22,7 @@ import type {
   NotesRecordReadsGroup,
   RetiredReadPolicy,
 } from "../notes/index.ts";
-import type { RuleCallerPort } from "../../rules/index.ts";
+import type { RuleCallerPort, RulesDreamScanGroup } from "../../rules/index.ts";
 import type { PreferenceRecord } from "./records.ts";
 import type { OwnerProtection } from "../secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
@@ -40,7 +40,11 @@ export type DoctorNotesPort = KnownBasenamesPort &
   MarkerGrammarPort;
 
 /** What the pass reads from its caller: the policy and claims operations, and the record views. */
-export type DoctorPolicy = RuleCallerPort & DoctorNotesPort & BacklinkIndexPort & OrphanSessionPort;
+export type DoctorPolicy = RuleCallerPort &
+  DoctorNotesPort &
+  BacklinkIndexPort &
+  OrphanSessionPort &
+  RulesDreamScanGroup;
 
 /**
  * Everything the checks read, resolved once per pass.

@@ -193,9 +193,12 @@ export function buildLaneTasks(
             (await readBoardDreamLogs(vault, { boardHost: opts.boardHost })) ?? undefined;
           try {
             const dreamHost = await opts.dreamHost();
+            const { loadDreamOperations } = await import("../../dream/pass-operations.ts");
+            const operations = await loadDreamOperations();
             dream(
               vault,
               {
+                operations,
                 now,
                 platformDirsEnv: opts.platformDirsEnv,
                 warn: opts.warn,

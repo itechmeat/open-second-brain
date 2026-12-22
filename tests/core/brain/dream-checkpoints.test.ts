@@ -1,3 +1,4 @@
+import { scanBrain, testDreamOperations } from "../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Dream tells the truth about its own progress (no-dead-ends, Unit E).
@@ -35,7 +36,6 @@ import { join, relative, sep } from "node:path";
 import { dream } from "../../helpers/dream.ts";
 import { runHealEnrichment } from "../../../src/core/upkeep/heal-run.ts";
 import { applyDreamPlan } from "../../../src/core/dream/dream-apply.ts";
-import { scanBrain } from "../../../src/core/dream/dream-scan.ts";
 import { logDayReader } from "../../../src/core/brain/log-days.ts";
 import type { PlanState } from "../../../src/core/dream/dream-plan.ts";
 import type { RefreshResult } from "../../../src/core/dream/dream-refresh.ts";
@@ -424,6 +424,7 @@ describe("the mutation stage does not absorb a safeguard stop", () => {
 
   function applyWith(safeguard: Safeguard): void {
     applyDreamPlan({
+      operations: testDreamOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       vault,

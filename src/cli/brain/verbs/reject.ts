@@ -3,7 +3,7 @@ import {
   resolveAgentName,
   resolveNearDuplicateRetireSiblingsEnabled,
 } from "../../../core/config.ts";
-import { scanBrain } from "../../../core/dream/dream-scan.ts";
+import { requireDreamScanOperations, scanBrain } from "../../../core/dream/dream-scan.ts";
 import { READ_ALL_REFS } from "../../../core/brain/near-duplicate.ts";
 import { preferencePath } from "../../../core/brain/paths.ts";
 import { isoDate, isoSecond } from "../../../core/brain/time.ts";
@@ -19,7 +19,7 @@ export async function cmdBrainReject(argv: string[]): Promise<number> {
     await import("../../../core/rules/index.ts")
   )
     .openRules()
-    .groups("digests", "lifecycle", "preferences");
+    .groups("digests", "dreamScan", "lifecycle", "preferences");
   const { flags } = parse(argv, {
     vault: { type: "string" },
     id: { type: "string" },
@@ -73,6 +73,9 @@ export async function cmdBrainReject(argv: string[]): Promise<number> {
   const retiredBy = logShardWikilink(todayDate);
   const reasonText = String(flags["reason"]).trim();
 
+  // The scan below runs after the retirement and only warns when it fails,
+  // so what it needs is checked here, before anything is written.
+  const scanOperations = requireDreamScanOperations(rules, "brain reject");
   try {
     rules.moveToRetired(vault, path, "user-rejected", {
       now,
@@ -115,7 +118,10 @@ export async function cmdBrainReject(argv: string[]): Promise<number> {
     try {
       siblings = rules.planRetireSiblings(
         rules.retireSiblingPool(
-          scanBrain(vault, { configPath: config }).preferences.map((p) => p.pref),
+          scanBrain(vault, {
+            operations: scanOperations,
+            configPath: config,
+          }).preferences.map((p) => p.pref),
         ),
         [
           {

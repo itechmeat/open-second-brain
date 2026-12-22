@@ -1,14 +1,6 @@
 import type { ScanResult, SignalRecord } from "../dream-plan.ts";
-import {
-  matchEvidenceForSlug,
-  type CollectEvidenceOptions,
-  type CollectedEvidence,
-} from "../../rules/evidence.ts";
-import {
-  privateEvidenceCounts,
-  readEvidenceDays,
-  type EvidenceDay,
-} from "../../rules/evidence-read.ts";
+import type { CollectEvidenceOptions, CollectedEvidence, EvidenceDay } from "../../rules/index.ts";
+import type { DreamOperations } from "../dream-types.ts";
 import type { BrainLogEntry } from "../../brain/log.ts";
 import { isoDateAt } from "../../paths/index.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../brain/types.ts";
@@ -71,12 +63,19 @@ export function createWindowContext<Evidence = WindowEvidence>(
   };
 }
 
+/** What the evidence of a window is read and matched with. */
+type EvidenceOperations = Pick<
+  DreamOperations,
+  "matchEvidenceForSlug" | "privateEvidenceCounts" | "readEvidenceDays"
+>;
+
 export function readWindowEvidence(
+  operations: EvidenceOperations,
   vault: string | null,
   scan: WindowScan,
   checkpoint: () => void = () => {},
 ): WindowEvidence {
-  const days = readEvidenceDays(vault, checkpoint);
+  const days = operations.readEvidenceDays(vault, checkpoint);
   const events = days.flatMap((day) => day.entries);
   const mergeAliases = new Map<string, string>();
   for (const event of events) {
@@ -95,7 +94,7 @@ export function readWindowEvidence(
   const isPrivate = (slug: string): boolean => {
     let value = privateCounts.get(slug);
     if (value === undefined) {
-      value = privateEvidenceCounts(slug);
+      value = operations.privateEvidenceCounts(slug);
       privateCounts.set(slug, value);
     }
     return value;
@@ -143,7 +142,7 @@ export function readWindowEvidence(
     mergeAliases,
     isPrivate,
     lookup: (slug, options) =>
-      matchEvidenceForSlug(eventsBySlug.get(slug) ?? [], slug, options, isPrivate),
+      operations.matchEvidenceForSlug(eventsBySlug.get(slug) ?? [], slug, options, isPrivate),
   };
 }
 

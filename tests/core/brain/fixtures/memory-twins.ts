@@ -1,3 +1,4 @@
+import { testDreamOperations } from "../../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The one memory fixture of the store-only readers (task 2.10). Twin
@@ -210,6 +211,7 @@ export function writeMemoryFixture(env: StoreEnv): void {
     path: consume.path,
   });
   applyDreamPlan({
+    operations: testDreamOperations,
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -320,6 +322,7 @@ function writeOperatorRecords(vault: string): void {
   });
   plan.signalsToArchive.set(archived.id, { id: archived.id, path: archived.path });
   applyDreamPlan({
+    operations: testDreamOperations,
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     vault,

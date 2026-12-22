@@ -202,6 +202,8 @@ export async function toolBrainDream(
   if (previewReadable !== undefined && (action !== "run" || !dryRun || stepArg)) {
     throw new MCPError(INVALID_PARAMS, DREAM_LOCAL_REACH_ONLY);
   }
+  const { loadDreamOperations } = await import("../../core/dream/pass-operations.ts");
+  const operations = await loadDreamOperations();
   const previewScope = previewReadable !== undefined ? { previewReadable } : {};
   // The machine config the dream owner gate reads (`dream-owner/gate.ts`).
   const configOpt = { configPath: ctx.configPath ?? defaultConfigPath() };
@@ -240,6 +242,7 @@ export async function toolBrainDream(
       // dream pass; the sink is the caller's, dropped here until now.
       return {
         ...runDreamStep(ctx.vault, stepArg, {
+          operations,
           healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null).healEnrichment,
           safeguard: toolSafeguard(ctx, OPERATION.dream),
           ...configOpt,
@@ -274,6 +277,7 @@ export async function toolBrainDream(
     // that sent a progressToken for `action: "stage"` would be told
     // nothing and see nothing for the whole pass.
     const stageOpts = {
+      operations,
       policy,
       // `apply` runs the pass live; `stage` and `validate` dry-run it.
       host: dreamPassHost(
@@ -405,6 +409,7 @@ export async function toolBrainDream(
       vault,
       {
         configPath: configOpt.configPath,
+        operations,
         policy,
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
@@ -488,6 +493,7 @@ export async function toolBrainDream(
       summary = dream(
         vault,
         {
+          operations,
           policy,
           platformDirsEnv: processDirsEnv(),
           warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),

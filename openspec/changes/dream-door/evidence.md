@@ -18,3 +18,9 @@ The same file runs a second time in a disposable copy whose `withConfigFile` onl
 | The state of the queue, the owner role, the day check with claim, outcome and status | hold | hold |
 
 One fault outside this module was seen on the way: `runMaintenance` of the maintenance unit takes a configuration, but writes its journal and its run record to the store the environment names. It is not part of this change.
+
+## Rules and settings through the pass operations (tasks 3.2 to 3.4)
+
+`tests/contract/dream-operations.test.ts` takes each member away at each entry and expects the refusal by name with the brain unchanged, and it raises a refusal inside each catch of the scan, the retirement and both signal moves. The rows failed on the tree before the port, where no entry took operations.
+
+One hundred traced routes (commands, tools and hooks on scratch brains) were compared with the merged base: exits, printed text and written files are equal, and no route loads more files than on the base.

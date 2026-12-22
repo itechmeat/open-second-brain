@@ -24,7 +24,7 @@
  */
 
 import { legacyVaultOf } from "../brain/no-vault.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { isoSecondAt, MissingOperationError, type PlatformDirsEnv } from "../paths/index.ts";
 import type { Authority } from "../store/constants.ts";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -38,7 +38,12 @@ import {
 } from "../brain/policy/index.ts";
 import type { RefreshResult } from "./dream-refresh.ts";
 import { sameFile } from "./dream-scan.ts";
-import type { DreamGatedRetireEntry, DreamHealEnrichment } from "./dream-types.ts";
+import {
+  requireDreamOperations,
+  type DreamGatedRetireEntry,
+  type DreamHealEnrichment,
+  type DreamOperations,
+} from "./dream-types.ts";
 import { WORKRUN_PHASE, type WorkrunHandle } from "./dream-workrun.ts";
 import { CHAIN_DECAY_STALE_DAYS } from "./decay.ts";
 import { appendLogEvent } from "../brain/log.ts";
@@ -48,14 +53,6 @@ import {
   preferencePathOf,
   processedSignalPath,
 } from "../brain/paths.ts";
-import { loadPreference, moveToRetired, preferenceFromStoreEntry } from "../rules/preference.ts";
-import {
-  isRetiredEntry,
-  preferencesStoreOnly,
-  storePreferenceEntry,
-} from "../rules/preference-store.ts";
-import { writePreferenceTxn } from "../rules/preference-txn.ts";
-import { isoSecondAt } from "../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import {
   BRAIN_LOG_EVENT_KIND,
@@ -68,11 +65,6 @@ import {
 import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
 import { parseFrontmatter, parseFrontmatterText } from "../vault.ts";
 import {
-  routeSignalState,
-  signalsStoreOnly,
-  writeStoreSignalStates,
-} from "../rules/signal-state.ts";
-import {
   configuredStore,
   holdStoreEntities,
   readStoreEntities,
@@ -80,7 +72,7 @@ import {
   type StorePreference,
 } from "../store/read/store-entities.ts";
 import { markEvents, preferenceTouchedSince, type EventsMark } from "../store/read/events-mark.ts";
-import type { CheckedRuleEntry } from "../rules/rule-state-place.ts";
+import type { CheckedRuleEntry } from "../rules/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../graph/visibility.ts";
 import type { WindowContext, WindowEvidence } from "./replay/window.ts";
 import { effectId } from "./replay/ledgers.ts";
@@ -99,6 +91,8 @@ const DAY_MS = 24 * 3600 * 1000;
 const DEFAULT_DREAM_AGENT = "dream";
 
 export interface DreamApplyInput {
+  /** The rules operations the plan is written with. */
+  readonly operations: DreamOperations;
   /** The policy operations the module reads from its caller. */
   readonly policy: import("../rules/index.ts").RuleCallerPort;
   /** The machine config path host or entry code resolved. */
@@ -176,6 +170,7 @@ export function plannedSignalArchiveIds(plan: PlanState): string[] {
 }
 
 export function applyDreamPlan(input: DreamApplyInput): DreamApplyResult {
+  const operations = requireDreamOperations(input?.operations, "applyDreamPlan");
   const { vault, cfg, plan, refresh, wikilinkToRun, workrun } = input;
   const now = input.window.instant;
   const agent = input.agentName ?? DEFAULT_DREAM_AGENT;
@@ -187,7 +182,7 @@ export function applyDreamPlan(input: DreamApplyInput): DreamApplyResult {
   // With no vault the store writes check the store identity (D14 item 13).
   if (vault !== null) assertVaultIdentityForWrite(vault);
 
-  settleSignalNames(vault, plan);
+  settleSignalNames(operations, vault, plan);
 
   // Each rewrite's confidence receipt is written right after it, so a pass
   // stopped at its deadline between two rewrites still leaves the receipt
@@ -206,6 +201,7 @@ export function applyDreamPlan(input: DreamApplyInput): DreamApplyResult {
   workrun?.checkpoint(WORKRUN_PHASE.synthesizeComplete);
 
   const retires = executeRetires(
+    operations,
     vault,
     cfg,
     now,
@@ -219,8 +215,8 @@ export function applyDreamPlan(input: DreamApplyInput): DreamApplyResult {
   // Every planned retire has been moved (or explicitly gated) by here.
   workrun?.checkpoint(WORKRUN_PHASE.retireComplete);
 
-  const moved = moveConsumedSignals(vault, plan);
-  const archived = archiveStaleSignals(vault, plan);
+  const moved = moveConsumedSignals(operations, vault, plan);
+  const archived = archiveStaleSignals(operations, vault, plan);
   const healEnriched = input.healEnrichEnabled
     ? runHealEnrichmentSafely(vault, input.safeguard, input.healEnrichment)
     : 0;
@@ -252,7 +248,7 @@ function writePreferences(
   agent: string,
   receipts: ConfidenceReceipts,
 ): void {
-  const { vault, cfg, plan, refresh } = input;
+  const { operations, vault, cfg, plan, refresh } = input;
   const now = input.window.instant;
   const historyOpts = { agent, now: () => now };
 
@@ -260,7 +256,7 @@ function writePreferences(
     // Fresh pref has no apply-evidence yet; recentApplied/recentViolated
     // start empty and stay so until the next dream pass after the
     // first `brain_apply_evidence` event.
-    writePreferenceTxn(
+    operations.writePreferenceTxn(
       vault,
       {
         slug: np.slug,
@@ -314,7 +310,7 @@ function writePreferences(
   // dedup already decided the file is new, and a surprise collision
   // must fail loudly rather than clobber.
   for (const ct of plan.crossTopicRules) {
-    writePreferenceTxn(
+    operations.writePreferenceTxn(
       vault,
       {
         slug: ct.slug,
@@ -372,7 +368,7 @@ function writePreferences(
     });
     // The freshness trend was classified at PLAN time (planRefresh)
     // so the no-op pre-flight rendered these exact bytes.
-    writePreferenceTxn(
+    operations.writePreferenceTxn(
       vault,
       {
         slug: update.slug,
@@ -477,7 +473,8 @@ function confidenceReceipts(
         reasonCode: "confidence-refresh",
         ts: now.toISOString(),
       });
-    } catch {
+    } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       // Accountability mirror is best-effort; the refreshed preference
       // bytes remain authoritative.
     }
@@ -496,6 +493,7 @@ function confidenceReceipts(
 
 /** Step 3: move each planned retire into `retired/`, honouring the evidence gate. */
 function executeRetires(
+  operations: DreamOperations,
   vault: string | null,
   cfg: BrainConfig,
   now: Date,
@@ -521,7 +519,7 @@ function executeRetires(
   // preference, and when one is there the fold is read afresh (below).
   // The evidence gate keeps reading the snapshot: its counters decide
   // only whether to skip, never what to write.
-  const held = heldPreferences(vault);
+  const held = heldPreferences(operations, vault);
   const retiredHere = new Set<string>();
 
   for (const r of plan.retires) {
@@ -547,8 +545,8 @@ function executeRetires(
         const entry = held?.entries.get(r.slug);
         const existing =
           entry !== undefined
-            ? preferenceFromStoreEntry(vault, r.slug, entry)
-            : loadPreference(vault, r.slug);
+            ? operations.preferenceFromStoreEntry(vault, r.slug, entry)
+            : operations.loadPreference(vault, r.slug);
         if (existing !== null && shouldGateRetireFromConfirmed(existing, r.reason, gateThreshold)) {
           gatedRetires.push({
             pref_id: existing.id,
@@ -560,7 +558,8 @@ function executeRetires(
           });
           continue;
         }
-      } catch {
+      } catch (err) {
+        if (err instanceof MissingOperationError) throw err;
         // Parse failure - fall through to the normal retire path
         // (moveToRetired will surface the error through stderr below).
       }
@@ -580,8 +579,8 @@ function executeRetires(
       const touched =
         held.mark === null ? null : preferenceTouchedSince(held.mark, `pref-${r.slug}`);
       if (touched !== false) {
-        const fresh = storePreferenceEntry(r.slug);
-        if (fresh === undefined || isRetiredEntry(fresh)) continue;
+        const fresh = operations.storePreferenceEntry(r.slug);
+        if (fresh === undefined || operations.isRetiredEntry(fresh)) continue;
       } else if (held.mark !== null) {
         storeEntry = { entry: snapshot, mark: held.mark };
       }
@@ -591,7 +590,7 @@ function executeRetires(
         (entry) => entry.pref.id === `pref-${r.slug}`,
       )?.pref.created_at;
       const evidence = window.evidence.lookup(r.slug, { sinceIso: createdAt ?? "" });
-      const { id } = moveToRetired(vault, fromPath, r.reason, {
+      const { id } = operations.moveToRetired(vault, fromPath, r.reason, {
         now,
         keepRetired: true,
         authority: DREAM_AUTHORITY,
@@ -623,6 +622,7 @@ function executeRetires(
         });
       }
     } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       // The rule is still active: the run reports the retire as failed,
       // with the cause, and never as done. A retire that landed and only
       // lost its chain-decay event is done.
@@ -641,15 +641,19 @@ function executeRetires(
  * The slugs of the active preferences the store's fold holds, read once;
  * `null` on an unswitched machine, where each page is asked on disk.
  */
-function heldPreferences(vault: string | null): HeldPreferences | null {
-  if (!preferencesStoreOnly(vault)) return null;
+function heldPreferences(
+  operations: DreamOperations,
+  vault: string | null,
+): HeldPreferences | null {
+  if (!operations.preferencesStoreOnly(vault)) return null;
   // Marked before the read: a record that lands between the two is seen as
   // appended since, so it is checked rather than missed.
   const store = configuredStore();
   const mark = store === null ? null : markEvents(store);
   const entries = new Map<string, StorePreference>();
   for (const [id, entry] of readStoreEntities()?.preferences ?? []) {
-    if (!id.startsWith("pref-") || !entry.state.exists || isRetiredEntry(entry)) continue;
+    if (!id.startsWith("pref-") || !entry.state.exists || operations.isRetiredEntry(entry))
+      continue;
     entries.set(id.slice("pref-".length), entry);
   }
   return { entries, mark };
@@ -711,8 +715,12 @@ function settleSignalName<T extends { readonly id: string; readonly path: string
  * a signal that is only archived, so that one is reported and stays in the
  * inbox, as every failed archive move does.
  */
-function settleSignalNames(vault: string | null, plan: PlanState): void {
-  if (vault === null || signalsStoreOnly(vault)) return;
+function settleSignalNames(
+  operations: DreamOperations,
+  vault: string | null,
+  plan: PlanState,
+): void {
+  if (vault === null || operations.signalsStoreOnly(vault)) return;
   for (const [key, sig] of plan.signalsToMove) {
     plan.signalsToMove.set(key, settleSignalName(vault, sig));
   }
@@ -732,9 +740,13 @@ function settleSignalNames(vault: string | null, plan: PlanState): void {
  * file moves; an unswitched machine renames the file and dual-writes the
  * record.
  */
-function moveConsumedSignals(vault: string | null, plan: PlanState): string[] {
+function moveConsumedSignals(
+  operations: DreamOperations,
+  vault: string | null,
+  plan: PlanState,
+): string[] {
   const moved: string[] = [];
-  const storeOnly = signalsStoreOnly(vault);
+  const storeOnly = operations.signalsStoreOnly(vault);
   // Held across the moves: recording one signal's move does not change
   // whether another is live or private, and each append would otherwise
   // rebuild the fold to judge the next one. Another writer's change reads
@@ -742,6 +754,7 @@ function moveConsumedSignals(vault: string | null, plan: PlanState): string[] {
   const held = storeOnly ? holdStoreEntities() : null;
   if (held !== null) {
     return storeSignalMoves(
+      operations,
       vault,
       plan.signalsToMove.values(),
       held,
@@ -757,7 +770,7 @@ function moveConsumedSignals(vault: string | null, plan: PlanState): string[] {
     try {
       // Judged before the move, from the page the scan read.
       const meta = storeOnly ? undefined : readFrontmatterOf(sig.path);
-      routeSignalState({
+      operations.routeSignalState({
         vault,
         id: sig.id,
         state: "consumed",
@@ -774,6 +787,7 @@ function moveConsumedSignals(vault: string | null, plan: PlanState): string[] {
       });
       moved.push(sig.id);
     } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       // Best-effort: a missing source signal (already moved) is
       // benign on rerun. Still surface so a real I/O issue is visible.
       process.stderr.write(
@@ -800,13 +814,18 @@ function moveConsumedSignals(vault: string | null, plan: PlanState): string[] {
  * pass stopped half way would leave archived files the run's log never
  * names. The pass's own post-mutation checkpoint follows immediately.
  */
-function archiveStaleSignals(vault: string | null, plan: PlanState): string[] {
+function archiveStaleSignals(
+  operations: DreamOperations,
+  vault: string | null,
+  plan: PlanState,
+): string[] {
   const archived: string[] = [];
   if (plan.signalsToArchive.size === 0) return archived;
-  const storeOnly = signalsStoreOnly(vault);
+  const storeOnly = operations.signalsStoreOnly(vault);
   const held = storeOnly ? holdStoreEntities() : null;
   if (held !== null) {
     return storeSignalMoves(
+      operations,
       vault,
       plan.signalsToArchive.values(),
       held,
@@ -833,7 +852,7 @@ function archiveStaleSignals(vault: string | null, plan: PlanState): string[] {
         );
         continue;
       }
-      routeSignalState({
+      operations.routeSignalState({
         vault,
         id: sig.id,
         state: "archived",
@@ -843,6 +862,7 @@ function archiveStaleSignals(vault: string | null, plan: PlanState): string[] {
       });
       archived.push(sig.id);
     } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       process.stderr.write(
         `warning: archive signal ${sig.id} to inbox/archived/ failed: ${(err as Error).message}\n`,
       );
@@ -860,6 +880,7 @@ function archiveStaleSignals(vault: string | null, plan: PlanState): string[] {
  * that fails is reported, and the signal stays where it was.
  */
 function storeSignalMoves(
+  operations: DreamOperations,
   vault: string | null,
   signals: Iterable<{ readonly id: string }>,
   held: HeldEntities,
@@ -877,7 +898,12 @@ function storeSignalMoves(
       );
     }
   }
-  const result = writeStoreSignalStates({ vault, moves, authority: DREAM_AUTHORITY, held });
+  const result = operations.writeStoreSignalStates({
+    vault,
+    moves,
+    authority: DREAM_AUTHORITY,
+    held,
+  });
   for (const { id, error } of result.failed) {
     process.stderr.write(`warning: ${verb} ${id} ${where} failed: ${error.message}\n`);
   }
@@ -932,6 +958,7 @@ export function runHealEnrichmentSafely(
     return healEnrichment(vault, safeguard ? { safeguard } : {}).enriched;
   } catch (err) {
     if (err instanceof SafeguardTimeoutError || err instanceof SafeguardAbortError) throw err;
+    if (err instanceof MissingOperationError) throw err;
     process.stderr.write(`warning: heal enrichment failed: ${(err as Error).message}\n`);
     return 0;
   }

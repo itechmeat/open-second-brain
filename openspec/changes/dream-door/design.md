@@ -179,7 +179,7 @@ The opposite direction, imports of the dream's inside by others, is Decision 7.
 
 The new groups are needed because the existing ones are too wide: for the pass they would add 29 files to `brain dream` and 17 to `brain summary` (P). A read group repeats bindings over files a pass loads today.
 
-1. **One composer.** `src/core/dream/pass-operations.ts` holds `loadDreamOperations` and `loadDreamScanOperations`. A test compares each member with the binding its owner declares. The policy handle wraps its members, so there it compares results.
+1. **One composer.** `src/core/dream/pass-operations.ts` holds `loadDreamOperations` and `loadDreamScanOperations`. Each caller loads the file itself where it needs it and never at its own load: a static import would open the doors of rules and policy at every tool of the MCP server, and the pins of the tools that need no rules report it. A test compares each member with the binding its owner declares. The policy handle wraps its members, so there it compares results.
 2. **The executors are asynchronous already.** They await their groups before they take a first lease. Questions, limits, thresholds and the records of a request do not change.
 3. **A value is not a missing field.** An empty device id or an absent owner keeps its meaning. Only an absent member is refused.
 4. **Everything loads before the first write.** An installation that is replaced during a pass must not change its code half way.

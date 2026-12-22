@@ -8,7 +8,6 @@
  * planning: callers apply the returned updates.
  */
 
-import { BAND_RANK, computeConfidence, rebandConfidence } from "../rules/confidence.ts";
 import { classifyFreshnessTrend, type PlatformDirsEnv } from "../paths/index.ts";
 import type { PlanState, ScanResult } from "./dream-plan.ts";
 import {
@@ -18,10 +17,9 @@ import {
   type BrainPreference,
 } from "../brain/types.ts";
 import type { WindowEvidence } from "./replay/window.ts";
-import { preferencesStoreOnly, storePreferenceEntry } from "../rules/preference-store.ts";
 import { countersForShared } from "../store/read/store-entities.ts";
 import { isPinned } from "./pin.ts";
-import { wouldRewritePreference } from "../rules/preference.ts";
+import type { DreamOperations } from "./dream-types.ts";
 import { parseWikilink, renderPrefLink } from "../brain/wikilink.ts";
 import {
   BRAIN_APPLY_RESULT,
@@ -188,11 +186,14 @@ export function scanApplyEvidence(evidence: WindowEvidence): ApplyEvidenceEntry[
 
 /** The applied and violated counts of `pref` as the dream scan counts evidence. */
 function priorCounters(
+  operations: DreamOperations,
   vault: string | null,
   slug: string,
   pref: { readonly applied_count: number; readonly violated_count: number },
 ): { readonly applied: number; readonly violated: number } {
-  const entry = preferencesStoreOnly(vault) ? storePreferenceEntry(slug) : undefined;
+  const entry = operations.preferencesStoreOnly(vault)
+    ? operations.storePreferenceEntry(slug)
+    : undefined;
   if (entry === undefined) return { applied: pref.applied_count, violated: pref.violated_count };
   const counters = countersForShared(entry);
   return { applied: counters.applied_count, violated: counters.violated_count };
@@ -211,6 +212,7 @@ function resolveMergeAlias(slug: string, aliases: ReadonlyMap<string, string>): 
 }
 
 export function planRefresh(
+  operations: DreamOperations,
   vault: string | null,
   scan: ScanResult,
   evidence: ApplyEvidenceEntry[],
@@ -251,7 +253,7 @@ export function planRefresh(
     // The counters the preference holds now, counted by the rule the scan
     // counts its evidence by: a shared preference's private uses are left
     // out (`evidence.ts`), or every pass would see them as a change.
-    const prior = priorCounters(vault, slug, rec.pref);
+    const prior = priorCounters(operations, vault, slug, rec.pref);
 
     const ev = bySlug.get(slug) ?? [];
     const applied = ev.filter((e) => e.result === BRAIN_APPLY_RESULT.applied).length;
@@ -328,7 +330,7 @@ export function planRefresh(
       }
     }
 
-    const baseConfidence = computeConfidence(applied, violated, lastEvidence, cfg, now);
+    const baseConfidence = operations.computeConfidence(applied, violated, lastEvidence, cfg, now);
 
     // Outcome regression (t_d478df53): applied events whose downstream
     // outcome was `failure` outnumbering `success` mean the rule looks
@@ -345,7 +347,7 @@ export function planRefresh(
     const regressed =
       appliedFailures >= OUTCOME_REGRESSION_MIN_FAILURES && appliedFailures > appliedSuccesses;
     const confidence = regressed
-      ? rebandConfidence(
+      ? operations.rebandConfidence(
           Math.round(baseConfidence.value * OUTCOME_REGRESSION_PENALTY * 10000) / 10000,
           cfg,
         )
@@ -455,7 +457,7 @@ export function planRefresh(
         sinceIso: rec.pref.created_at,
       });
       if (
-        !wouldRewritePreference(
+        !operations.wouldRewritePreference(
           vault,
           {
             ...prospective,
@@ -498,7 +500,7 @@ export function planRefresh(
     // medium, medium → low, high → low). Stable across re-runs as
     // long as the underlying counters do — the digest only renders
     // it when a real transition occurred in this pass.
-    if (BAND_RANK[confidence.band] < BAND_RANK[rec.pref.confidence]) {
+    if (operations.BAND_RANK[confidence.band] < operations.BAND_RANK[rec.pref.confidence]) {
       bandDrops.push(
         Object.freeze({
           id: rec.pref.id,
