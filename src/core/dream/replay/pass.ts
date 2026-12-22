@@ -13,8 +13,10 @@ import { readStreamRecords } from "../../store/read/stream-read.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { DreamOptions } from "../dream-types.ts";
-import { foldDreamReplay, type DreamReplayState } from "./fold.ts";
+import { DreamReplayUnreadableError, foldDreamReplay, type DreamReplayState } from "./fold.ts";
 import { DREAM_REPLAY_STREAM } from "./records.ts";
+
+export { DreamReplayUnreadableError } from "./fold.ts";
 
 export interface DreamReplayPass {
   readonly store: StoreHandle;
@@ -28,14 +30,6 @@ export interface DreamReplayPass {
   readonly owner: string | null;
   /** The machine config the pass was given: every read of the replay resolves its store from it. */
   readonly configPath?: string;
-}
-
-/** Records of the stream could not all be read: the replay does not guess (unknown is not empty). */
-export class DreamReplayUnreadableError extends Error {
-  constructor(readonly shards: ReadonlyArray<string>) {
-    super(`dream replay: the dream-replay stream is incomplete here (${shards.join(", ")})`);
-    this.name = "DreamReplayUnreadableError";
-  }
 }
 
 /** The replay of a live pass, or null when this pass is the single window of today. */

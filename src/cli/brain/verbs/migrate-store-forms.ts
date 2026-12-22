@@ -148,7 +148,10 @@ function keptBecause(result: KeptResult): string {
         `${result.held_back} legacy item(s) belong to the ${result.missing.join(", ")} ` +
         "partition of the brain store, which this machine does not hold, and the legacy tree " +
         "is their only copy; nothing was moved, even with --force. Bring that partition here, " +
-        "or remove the tree on a machine that holds it"
+        "or remove the tree on a machine that holds it" +
+        (result.replaced === undefined
+          ? ""
+          : `. Versions of files an interrupted removal replaced are kept in ${result.replaced}`)
       );
     case "not-switched":
       return "this machine has not switched to the brain store; run the migration first";
@@ -188,6 +191,14 @@ export function runRollback(vault: string, configPath: string, json: boolean): n
       `refused (a path that leaves the brain tree): ${result.refused.length} record(s)`,
       ...result.refused.map((r) => `  ${r.id} ${r.kind}: ${r.reason}`),
       ...ledgerWarning(result.ledger_rows_kept),
+      ...(result.legacy_tree_kept === null
+        ? []
+        : [
+            "warning: some legacy files could not be read, an interrupted rollback had left " +
+              "them cut short, or they were edited before it was resumed; what stood there is " +
+              `kept in ${result.legacy_tree_kept} ` +
+              "(a later copy, if one was needed, is beside it with a number added)",
+          ]),
     ].join("\n") + "\n",
   );
   return 0;
@@ -220,6 +231,12 @@ export function removedLines(result: RemovedResult): string[] {
       : "Nothing was deleted: everything was moved into the archive.",
     `late legacy writes imported first: ${result.imported}`,
   ];
+  if (result.replaced !== undefined) {
+    lines.push(
+      "warning: the archive already held other versions of some files; they are kept in " +
+        `${result.replaced}, and what only they say may not be in the brain store`,
+    );
+  }
   lines.push(...cohortLines(result));
   if (result.forced && result.stopped.length > 0) {
     lines.push(

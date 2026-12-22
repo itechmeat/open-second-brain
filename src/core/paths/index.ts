@@ -105,12 +105,15 @@ export type {
   PlatformDirsEnv,
 } from "./platform-dirs.ts";
 export {
+  configPathFromEnv,
   ConfigReadError,
   discoverConfigAt,
   expandTilde,
+  operationConfigPath,
   parseSimpleYaml,
   resolveDefaultConfigPath,
   UnsupportedPlatformError,
+  withConfigFile,
 } from "./config-file.ts";
 export type { ConfigFileDiscovery, ConfigPathEnv } from "./config-file.ts";
 export {
