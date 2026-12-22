@@ -163,10 +163,10 @@ export type BeforeReplace = (path: string, next: string | null) => void;
  * any other link (its file gone, or outside the vault) gives way to the page.
  */
 function write(vault: string, path: string, text: string, before?: BeforeReplace): void {
-  before?.(path, text);
   const linked = lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
   const followed = linked && existsSync(path) && realpathInsideVault(path, vault);
   const target = followed ? realpathSync(path) : path;
+  before?.(target, text);
   const there = lstatSync(target, { throwIfNoEntry: false });
   atomicWriteFileSync(
     target,
