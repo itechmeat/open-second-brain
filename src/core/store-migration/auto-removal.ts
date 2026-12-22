@@ -612,7 +612,7 @@ export function autoRemovalNoticeFor(
       message:
         `The legacy Brain/ tree stays in the vault until ${whose}. They travel with the ` +
         `vault's sync, in the hidden ${STORE_VAULT_DIR}/ folder; the tree leaves by itself ` +
-        `once they are here.${why}`,
+        `once they are here${replacedClause(state)}.${why}`,
       clause: "",
     };
   }

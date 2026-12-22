@@ -379,7 +379,12 @@ export function replacedByUnfinishedRemoval(vault: string, store: StoreHandle): 
       .flatMap((e) => e.locators);
     const rebuildable = (path: string): boolean =>
       rebuilt.some((l) => claims(l, join(vault, relative(replaced, path)), basename(path)));
-    return holdsNoFile(replaced, rebuildable) ? undefined : replaced;
+    try {
+      return holdsNoFile(replaced, rebuildable) ? undefined : replaced;
+    } catch {
+      // It cannot be listed, so nothing shows it is empty: it is named.
+      return replaced;
+    }
   } catch {
     // Only naming the folder: it never hides why the removal stopped.
     return undefined;
@@ -678,21 +683,21 @@ export function removeLegacyTree(
   store: StoreHandle,
   options: RemovalOptions,
 ): RemovalResult {
+  const runId = `${REMOVAL_RUN_PREFIX}${(options.now ?? new Date()).toISOString()}`;
   try {
     const refused = removalChecks(store, options);
     if (refused !== null) return refused;
     refuseRecordsInFlight(vault, store, options);
+    // An interrupted migration or rollback's gate keeps its writers stopped
+    // until that run resumes; only an earlier removal's gate is taken over.
+    // The gate is held before the journal and the tree are read: a second
+    // removal on this machine is refused while the first runs, and one that
+    // comes after it sees what the first left, never a stale list of roots.
+    options.beforeGate?.();
+    holdGateFor(vault, runId, { takeOver: (held) => held.startsWith(REMOVAL_RUN_PREFIX) });
   } catch (error) {
     throw withReplacedFolder(vault, store, undefined, error);
   }
-  const runId = `${REMOVAL_RUN_PREFIX}${(options.now ?? new Date()).toISOString()}`;
-  // An interrupted migration or rollback's gate keeps its writers stopped
-  // until that run resumes; only an earlier removal's gate is taken over.
-  // The gate is held before the journal and the tree are read: a second
-  // removal on this machine is refused while the first runs, and one that
-  // comes after it sees what the first left, never a stale list of roots.
-  options.beforeGate?.();
-  holdGateFor(vault, runId, { takeOver: (held) => held.startsWith(REMOVAL_RUN_PREFIX) });
   recordMigrationGateProgress(runId, "moving the legacy tree out of the vault into its archive");
   let failure: { readonly error: unknown } | null = null;
   const progress: { archive?: string } = {};
@@ -747,8 +752,6 @@ function removeUnderGate(
 ): RemovalResult {
   const { catalogue, roots, resumed, progress } = plan;
   if (resumed !== null) {
-    // An earlier run may have displaced versions already: name them whatever stops this one.
-    progress.archive = resumed.archive;
     refuseCutShort(vault, resumed.archive, roots, catalogue);
     // Half a copy of a file, when the stopped run was in the middle of one.
     for (const staging of [putBackStaging(vault), archiveStaging(resumed.archive)]) {
@@ -809,6 +812,9 @@ function removeUnderGate(
         "moved. Run the removal again once the machines on the old release are quiet",
     );
   }
+  // No check refuses a resumed removal from here on: the folder of versions
+  // an earlier run displaced is named without its rebuildable files.
+  if (resumed !== null) progress.archive = resumed.archive;
   const journal = join(migrationDir(store), REMOVAL_JOURNAL);
   // Held back: the item is in no store this machine writes, and the tree
   // would be its only copy. A resumed removal puts back what it moved.
