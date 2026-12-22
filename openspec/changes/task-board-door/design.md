@@ -102,7 +102,7 @@ The ports alone would leave a half-changed module, and the tests and names are t
 | G5 | On a brain served from the store a freeze refuses every board write and every part of the pass at the door of the store, and nothing is written: a capture answers it for each item, a part of the pass as its warning; a gate left by a finished migration refuses nothing | `write-stops.test.ts` |
 | G6 | On a brain that still keeps its pages a freeze and a held migration gate refuse every board write, the completion of a pledge and the board's part of the pass | the same file. The correction of topics and freeze decided this and tests the writer; the cases here go through the action |
 | G7 | A missing operation is refused by name before the first read or write | one case for each entry and member (Decision 4), extending `host-inputs-required.test.ts` |
-| G8 | Two brains in one process do not affect each other, the memory of unreachable items included | `tests/contract/board-two-vaults.test.ts` |
+| G8 | Two brains in one process do not affect each other, the memory of unreachable items included | `tests/contract/board-two-vaults.test.ts`; the memory in `tests/core/board/dream-candidates-pointer.test.ts` |
 
 **The fault this change removes at its root.** With configuration A handed to the tool server and configuration B in its environment, on a machine served from the store (M):
 
@@ -122,7 +122,7 @@ On a brain that keeps its pages the page of A changes while the event and the gr
 | `fenceUntrustedContent`, `scopedRuleKey` | the `core/text` door, which declares both; the files of policy and rules forward them. Four and two files of the board change one import |
 | `isoSecond` of the shim | `isoSecondAt` of the `core/paths` door |
 | `BOARD_SETTINGS`, `BOARD_INBOX_EXPIRY_DAYS_DEFAULT`, type `BoardSetting` | `src/core/paths/policy-vocabulary.ts`, exported by the door. The settings registry of policy, the settings tool and the board import them there; `board-settings.ts` of policy is deleted |
-| `inVault` | `src/core/fs/path-inside.ts`, exported by the `core/fs` door; `view-guard.ts` imports it. It turns separators itself, because `path-safety.ts` imports the files module. The contract page of files says which of its functions resolve the path they get |
+| `inVault` | `src/core/fs/path-inside.ts`, exported by the `core/fs` door; `view-guard.ts` imports and forwards it, because the group `gates` of the rules door promises the name, and the declaration of `core/rules` gains `core/fs`. It turns separators itself, because `path-safety.ts` imports the files module. The contract page of files says which of its functions resolve the path they get |
 | `realPathOf`, `realPathKeyLookup`, `realPathResolver` | the same file; `host-facts.ts` imports `realPathOf` for its own use and forwards the three names it exports today |
 | the names `regular-file.ts` and `state-destination.ts` forward | the doors of `core/fs` and `core/paths`. Both files are deleted |
 | `readSessionDetectHead`, `tryReadSessionDetectHead` | `src/core/paths/session-adapter.ts`, beside the two bounds they read. The exception of `core/brain/sessions` for `regular-file.ts` is deleted |

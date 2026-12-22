@@ -357,6 +357,8 @@ export {
   UNCONFIRMED_WINDOW_DAYS_DEFAULT,
   MINED_KEY_MAX_LENGTH,
   VAULT_ADAPTER_REQUIRED_CODE,
+  BOARD_INBOX_EXPIRY_DAYS_DEFAULT,
+  BOARD_SETTINGS,
 } from "./policy-vocabulary.ts";
 export {
   VAULT_MAP_SETTING,
@@ -387,6 +389,7 @@ export type {
   RecoveryCoverage,
   LessonsPromotionScopesOrigin,
   ReviewLane,
+  BoardSetting,
 } from "./policy-vocabulary.ts";
 export { canonicalPermissionTarget, resolvePermission } from "./permission-resolve.ts";
 export type {

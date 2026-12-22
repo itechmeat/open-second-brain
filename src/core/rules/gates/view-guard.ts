@@ -4,10 +4,9 @@
  * view module re-exports the public names and keeps the host wrappers.
  */
 
-import { realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
+import { posix } from "node:path";
 
-import { toPosix } from "../../path-safety.ts";
+import { inVault } from "../../fs/index.ts";
 import { configuredViewTargetDirWith, type PlatformDirsEnv } from "../../paths/index.ts";
 import { syncConflictOriginalName } from "../../brain/ledger-shards.ts";
 import { isBoardFamilyPath } from "./view-board.ts";
@@ -25,39 +24,12 @@ import {
   VIEW_ABOUT_ME_PAGE,
 } from "./view-names.ts";
 
-/**
- * The real path of `path`, or of its deepest existing ancestor with the
- * missing tail appended: a view folder that does not exist yet must be
- * spelled the way its vault is (a link on the way, `/var` that is really
- * `/private/var`), or the containment test would miss it.
- */
-function realOrResolved(path: string): string {
-  let head = resolve(path);
-  const tail: string[] = [];
-  for (;;) {
-    try {
-      return join(realpathSync(head), ...tail.toReversed());
-    } catch {
-      const parent = dirname(head);
-      if (parent === head) return resolve(path);
-      tail.push(basename(head));
-      head = parent;
-    }
-  }
-}
-
 /** Case folding of the filesystems that ignore case by default. */
 function fold(path: string): string {
   return process.platform === "win32" || process.platform === "darwin" ? path.toLowerCase() : path;
 }
 
-/** The configured view folder relative to `vault`, as {@link viewFolderInVault} finds it. */
-export function inVault(vault: string, dir: string | null): string | null {
-  if (dir === null) return null;
-  const rel = relative(realOrResolved(vault), realOrResolved(dir));
-  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return null;
-  return toPosix(rel);
-}
+export { inVault };
 
 const PAGE_STEMS = [VIEW_ABOUT_ME_PAGE, VIEW_DECISIONS_PAGE, VIEW_PULSE_PAGE].map((page) =>
   page.slice(0, -VIEW_PAGE_EXT.length),

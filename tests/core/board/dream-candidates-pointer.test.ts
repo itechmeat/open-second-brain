@@ -253,6 +253,39 @@ describe("the serve reads the log when the item is handed (part B step 3)", () =
     }
   });
 
+  test("a thousand and more such items of another brain in the same process leave the mark of this one's item, whose oldest marks go only by its own count", async () => {
+    const e = setup("o2b-pointer-two-brains-");
+    writeLog(e, "s-1", plainTurns(4));
+    await boardPass(e);
+    const [item] = itemsOf(e);
+    const own = e.store();
+    // A second brain of this device, as the shared server holds it beside this one.
+    const otherId = `${own.storeId.slice(0, -1)}${own.storeId.endsWith("0") ? "1" : "0"}`;
+    const other: StoreHandle = Object.create(own, { storeId: { value: otherId } });
+    const known = (store: StoreHandle, id: string) =>
+      dreamWorkOperation(CANDIDATES)!.currentInput(
+        { ...item!, id },
+        { store, vault: null, now: Date.now(), boardHost: BOARD_HOST },
+      ) === null;
+    const original = provenance.readSessionTurns;
+    const spy = spyOn(provenance, "readSessionTurns").mockImplementation(async (at, sessions) => {
+      const read = await original(at, sessions);
+      return read === null ? null : { ...read, turns: read.turns.filter((t) => t.index < 2) };
+    });
+    try {
+      expect(known(own, item!.id)).toBe(false);
+      await serveOn(own, item!);
+      expect([known(own, item!.id), known(other, item!.id)]).toEqual([true, false]);
+      const others = Array.from({ length: 1001 }, (_, i) => `other-${i}`);
+      // oxlint-disable-next-line no-await-in-loop -- the order of the marks is what is asked
+      for (const id of others) await serveOn(other, { ...item!, id });
+      expect(known(own, item!.id)).toBe(true);
+      expect([known(other, others[0]!), known(other, others[1]!)]).toEqual([false, true]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   test("a log gone before the take: the item is closed as stale; nothing is offered for it again", async () => {
     const e = setup("o2b-pointer-gone-");
     const path = writeLog(e, "s-1", plainTurns(2));

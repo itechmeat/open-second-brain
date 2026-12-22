@@ -1,11 +1,3 @@
 {"rule":"C2","file":"src/core/board/dream-reads.ts","count":3}
 {"rule":"C2","file":"src/core/board/machine-settings.ts","count":2}
 {"rule":"C2","file":"src/core/board/show.ts","count":2}
-{"rule":"D1","file":"src/core/board/actions.ts","target":"src/core/brain/policy/untrusted-source.ts"}
-{"rule":"D1","file":"src/core/board/constants.ts","target":"src/core/brain/policy/board-settings.ts"}
-{"rule":"D1","file":"src/core/board/dream-step.ts","target":"src/core/brain/policy/untrusted-source.ts"}
-{"rule":"D1","file":"src/core/board/project-resolver.ts","target":"src/core/rules/scoped-rule-key.ts"}
-{"rule":"D1","file":"src/core/board/project.ts","target":"src/core/rules/scoped-rule-key.ts"}
-{"rule":"D1","file":"src/core/board/provenance.ts","target":"src/core/rules/gates/view-guard.ts"}
-{"rule":"D1","file":"src/core/board/render-text.ts","target":"src/core/brain/policy/untrusted-source.ts"}
-{"rule":"D1","file":"src/core/board/session-block.ts","target":"src/core/brain/policy/untrusted-source.ts"}

@@ -30,7 +30,7 @@
  * before anything is completed or written. Every card is private (L1).
  */
 
-import { fenceUntrustedContent } from "../brain/policy/untrusted-source.ts";
+import { fenceUntrustedContent } from "../text/index.ts";
 import {
   requireBoardHost,
   requireViewTargetHost,
@@ -42,7 +42,11 @@ import { purgeLostBoardHtml } from "../store/partition-leave.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import {
+  BOARD_FENCE_ORIGIN,
   BOARD_NEEDS_PRIVATE,
+  type BoardColumn,
+  type BoardSlice,
+  type CloseReason,
   COLUMN_DONE,
   COLUMN_TODO,
   COLUMN_WAITING,
@@ -50,9 +54,8 @@ import {
   REFUSAL_LOCAL_ONLY,
   REFUSAL_NEEDS_PRIVATE,
   REFUSAL_UNKNOWN_TARGET,
-  type BoardColumn,
-  type CloseReason,
   type WaitingOn,
+  type BoardAction,
 } from "./constants.ts";
 import {
   cardWrites,
@@ -71,7 +74,7 @@ import { showBoard } from "./show.ts";
 import type { BoardAnswer, BoardCaptureProject, BoardCurrentProject } from "./projection.ts";
 import { projectionWindows } from "./projection-sources.ts";
 import { boardHeld, lookAtConfiguredBoardStore } from "./read.ts";
-import { BOARD_FENCE_ORIGIN, renderBoardText, renderWhyText } from "./render-text.ts";
+import { renderBoardText, renderWhyText } from "./render-text.ts";
 import { captureAction } from "./capture-action.ts";
 import { exportSlice } from "./export.ts";
 import { checkTask } from "./check.ts";
@@ -82,33 +85,9 @@ import {
   showBoardAnswer,
   type BoardReadContext,
 } from "./show-answer.ts";
-import { portfolioView, projectView, type BoardSlice } from "./slices.ts";
+import { portfolioView, projectView } from "./slices.ts";
 import { explainItem } from "./why.ts";
 import { writeBoardRecords, type BoardWriteChannel } from "./write.ts";
-
-/** The actions of the tool and the verb (design D9.1). */
-export const BOARD_ACTIONS = Object.freeze([
-  "show",
-  "open",
-  "why",
-  "export",
-  "check",
-  "capture",
-  "accept",
-  "dismiss",
-  "move",
-  "close",
-  "reopen",
-  "defer",
-  "edit",
-  "merge",
-  "claim",
-  "release",
-  "note",
-  "ack",
-  "undo",
-] as const);
-export type BoardAction = (typeof BOARD_ACTIONS)[number];
 
 /** The tool input of design D9.1, in camel case. */
 export interface BoardActionRequest {

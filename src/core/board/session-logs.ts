@@ -105,8 +105,6 @@ import {
 } from "../paths/index.ts";
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import {
-  realPathKeyLookup,
-  realPathResolver,
   resolveSessionRootsFor,
   SESSION_RUNTIME_IDS,
   type HostContext,
@@ -119,7 +117,12 @@ import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { resolveBoardProject } from "./project-resolver.ts";
 import { readBoardFold } from "./read.ts";
-import { hashRegularFile, readRegularHead } from "../fs/index.ts";
+import {
+  hashRegularFile,
+  readRegularHead,
+  realPathKeyLookup,
+  realPathResolver,
+} from "../fs/index.ts";
 import { readSessionPaths } from "./session-paths.ts";
 
 export {

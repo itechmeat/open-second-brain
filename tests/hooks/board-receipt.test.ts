@@ -15,7 +15,7 @@ import { receiptWithoutBoard } from "../../hooks/lib/board-receipt.ts";
 import { boardPayloadParts } from "../../hooks/lib/board-session.ts";
 import type { InjectionMeter } from "../../hooks/lib/standing-block.ts";
 import type { QuietQuestion } from "../../src/core/board/dream-step.ts";
-import { BOARD_READY_HEADING, BOARD_READY_ORIGIN } from "../../src/core/board/session-block.ts";
+import { BOARD_READY_HEADING, BOARD_READY_ORIGIN } from "../../src/core/board/constants.ts";
 import { QUIET_NOTICE_HEAD, withQuietQuestions } from "../../src/core/delivery/digest-brief.ts";
 
 /** In every title: never in a receipt. */

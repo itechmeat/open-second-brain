@@ -34,21 +34,24 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 
 import {
-  BOARD_ACTIONS,
   boardHeldHere,
   boardNotHeldAnswer,
   runBoardAction,
-  type BoardAction,
   type BoardActionAnswer,
   type BoardActionContext,
   type BoardActionRequest,
 } from "../../../core/board/actions.ts";
 import { CAPTURE_MANUAL } from "../../../core/board/capture.ts";
 import { boardPages } from "../../../core/pages/html-state.ts";
-import { COLUMN_WAITING, REFUSAL_LOCAL_ONLY } from "../../../core/board/constants.ts";
+import {
+  BOARD_ACTIONS,
+  BOARD_FENCE_ORIGIN,
+  type BoardAction,
+  COLUMN_WAITING,
+  REFUSAL_LOCAL_ONLY,
+} from "../../../core/board/constants.ts";
 import { exportSlice, type ExportFormat } from "../../../core/board/export.ts";
 import { resolveBoardProject } from "../../../core/board/project-resolver.ts";
-import { BOARD_FENCE_ORIGIN } from "../../../core/board/render-text.ts";
 import { fenceUntrustedContent } from "../../../core/brain/policy/untrusted-source.ts";
 import { privateWithheld } from "../../../core/store/caller-reach.ts";
 import {

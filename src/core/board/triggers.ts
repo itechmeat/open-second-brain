@@ -54,12 +54,8 @@ import {
   SETTING_BOARD_QUIET_DAYS,
   SETTING_BOARD_TRIGGER_DAILY_CAP,
 } from "../store/constants.ts";
-import {
-  BOARD_SETTINGS,
-  COLUMN_DONE,
-  REFUSAL_LOCAL_ONLY,
-  REFUSAL_NEEDS_PRIVATE,
-} from "./constants.ts";
+import { BOARD_SETTINGS } from "../paths/index.ts";
+import { COLUMN_DONE, REFUSAL_LOCAL_ONLY, REFUSAL_NEEDS_PRIVATE } from "./constants.ts";
 import { buildBoard, type BoardItem } from "./projection.ts";
 import { boardHeld, configuredBoardStore } from "./read.ts";
 

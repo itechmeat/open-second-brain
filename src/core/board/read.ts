@@ -41,12 +41,8 @@ import { readStreamRecords } from "../store/read/stream-read.ts";
 import { heldPartitionsChecked, inspectStore, type StoreHandle } from "../store/store-open.ts";
 import { deviceStateDirFor, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { TOPIC_STREAM } from "../topics/constants.ts";
-import {
-  BOARD_INBOX_EXPIRY_DAYS_DEFAULT,
-  BOARD_NEEDS_PRIVATE,
-  BOARD_STREAM,
-  REFUSAL_LOCAL_ONLY,
-} from "./constants.ts";
+import { BOARD_INBOX_EXPIRY_DAYS_DEFAULT } from "../paths/index.ts";
+import { BOARD_NEEDS_PRIVATE, BOARD_STREAM, REFUSAL_LOCAL_ONLY } from "./constants.ts";
 import { foldBoard, type BoardFold, type BoardPlacedRecord } from "./fold.ts";
 
 export { BOARD_NEEDS_PRIVATE };

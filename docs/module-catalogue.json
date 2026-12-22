@@ -192,6 +192,7 @@
         "core/brain/secrets",
         "core/claims",
         "core/decision-model",
+        "core/fs",
         "core/integrity",
         "core/paths",
         "core/store-engine",
@@ -418,15 +419,14 @@
       "hypothesis": false,
       "allow": [
         "core/audit",
-        "core/brain/policy",
         "core/commitments",
         "core/dream",
         "core/fs",
         "core/graph",
         "core/paths",
-        "core/rules",
         "core/sources",
         "core/store-engine",
+        "core/text",
         "core/topics"
       ]
     },

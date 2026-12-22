@@ -18,7 +18,7 @@ import { defaultConfigPath } from "../../core/config.ts";
 
 import { forgetDreamOwnerCheck } from "../../core/dream/trigger/forget.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { BOARD_SETTINGS } from "../../core/board/constants.ts";
+import { BOARD_SETTINGS } from "../../core/paths/index.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";

@@ -31,15 +31,16 @@ import { homedir } from "node:os";
 import { isAbsolute } from "node:path";
 
 import {
-  BOARD_ACTIONS,
   boardHeldHere,
   boardNotHeldAnswer,
   runBoardAction,
-  type BoardAction,
   type BoardActionAnswer,
   type BoardActionRequest,
 } from "../../core/board/actions.ts";
 import {
+  BOARD_ACTIONS,
+  BOARD_SLICES,
+  type BoardAction,
   CLOSE_REASONS,
   COLUMN_DOING,
   COLUMN_TODO,
@@ -50,7 +51,6 @@ import {
 import { boardPages } from "../../core/pages/html-state.ts";
 import { resolveBoardProject } from "../../core/board/project-resolver.ts";
 import type { BoardCaptureProject, BoardCurrentProject } from "../../core/board/projection.ts";
-import { BOARD_SLICES } from "../../core/board/slices.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";

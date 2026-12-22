@@ -11,7 +11,7 @@
  */
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 
-import { BOARD_SETTINGS } from "../../../src/core/board/constants.ts";
+import { BOARD_SETTINGS } from "../../../src/core/paths/index.ts";
 import { expireInbox } from "../../../src/core/board/expire.ts";
 import { configuredBoardStore, readBoardFold } from "../../../src/core/board/read.ts";
 import { boardQuietDays } from "../../../src/core/board/triggers.ts";

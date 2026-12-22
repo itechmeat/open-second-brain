@@ -39,25 +39,25 @@
  * Nothing here writes anything.
  */
 
-import { fenceUntrustedContent } from "../brain/policy/untrusted-source.ts";
+import { fenceUntrustedContent } from "../text/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { COLUMN_TODO, STATE_DEFERRED } from "./constants.ts";
+import {
+  COLUMN_TODO,
+  STATE_DEFERRED,
+  BOARD_READY_HEADING,
+  BOARD_READY_ORIGIN,
+  SESSION_BLOCK_MAX_CHARS,
+} from "./constants.ts";
 import type { BoardCard } from "./fold-types.ts";
 import { sameProject } from "./project.ts";
 import { boardHeld, configuredBoardStore, readBoardFold, type BoardRead } from "./read.ts";
 import { readyOrder } from "./ready.ts";
 
-/** The block's heading. */
-export const BOARD_READY_HEADING = "## Ready on the board";
-/** The fence origin of the block's titles. */
-export const BOARD_READY_ORIGIN = "board-ready";
 /** A title is cut to this many characters in the block (the card keeps its title). */
 export const SESSION_TITLE_MAX_CHARS = 120;
-/** The block's own bound, heading and fence included. */
-export const SESSION_BLOCK_MAX_CHARS = 480;
 /** The most titles a block holds, whatever `board.session_cards` says. */
 export const SESSION_CARDS_MAX = 3;
 const SETTING_SESSION_CARDS = "board.session_cards";

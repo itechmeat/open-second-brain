@@ -51,22 +51,22 @@ Two lines run side by side: 2.1, 2.3, 3.1 and 2.2, 2.4. They meet in `src/core/p
 - [x] 1.3 G3: `tests/core/board/projection-quarantine.test.ts`, for a pledge, an obligation and a lane whose state cannot be read.
 - [ ] 1.4 G4: `tests/contract/board-one-configuration.test.ts`. The second run, without the scope, lists the calls that lack a parameter; at the end of section 4 it is green but for the calls the contract page lists.
 - [x] 1.5 G5 and G6: `tests/core/board/write-stops.test.ts`, for both forms of a brain and both stops.
-- [ ] 1.6 G8: `tests/contract/board-two-vaults.test.ts`. The case of the memory of unreachable items is written with 3.1, failing first.
+- [x] 1.6 G8: `tests/contract/board-two-vaults.test.ts`. The case of the memory of unreachable items is written with 3.1, failing first, beside the other cases of the pointer in `tests/core/board/dream-candidates-pointer.test.ts`.
 - [x] 1.7 Run each test of the table of held properties alone. Correct a row that names the wrong test.
 
 ## 2. Names (design Decision 3)
 
 - [x] 2.1 Point the importers at the doors of files and paths, move the two readers of a transcript head, import the time form from the paths door, and delete the two forwarding files and the exception of `core/brain/sessions` for one of them.
-- [ ] 2.2 Import the fence and the scoped key from the text door.
-- [ ] 2.3 Move the three path helpers, with a test of equal answers for a missing path and for a link that leaves the vault.
-- [ ] 2.4 Move the settings table, delete `board-settings.ts` of policy, and collect the vocabulary in `constants.ts`.
+- [x] 2.2 Import the fence and the scoped key from the text door.
+- [x] 2.3 Move the three path helpers, with a test of equal answers for a missing path and for a link that leaves the vault.
+- [x] 2.4 Move the settings table, delete `board-settings.ts` of policy, and collect the vocabulary in `constants.ts`.
 - [ ] 2.5 Each of 2.1, 2.3 and 2.4 updates the inventory of `tests/contract/kernel-doors.test.ts` and the contract page of the door it extends. Compare the load set of every point of Decision 6: no file arrives anywhere.
 
 ## 3. Inputs (design Decisions 4 and 5)
 
 Each of 3.2 and 3.3 begins with the failing rows of G7 for its members and brings the catches around them.
 
-- [ ] 3.1 The memory of unreachable work items becomes a map by store id.
+- [x] 3.1 The memory of unreachable work items becomes a map by store id.
 - [ ] 3.2 The members of `BoardHost` and `SessionHost`, `claudeSessionRootsSettingOf(read)`, the structural types of a session root and of a repository layout, and every reader of the process inside the board, with every caller of a changed function. The three host errors become subclasses of `MissingOperationError`.
 - [ ] 3.3 `BoardStoreSource`, `src/core/runtime/board-store.ts` and `tests/core/board/store-source-order.test.ts`; then every caller: the command and the tool, the briefs and the digest with their commands and tools, the doctor with its three entries, and after `dream-door` the session hook, `session-lifecycle.ts` and the lane. The path reaches every function of another module that takes one.
 

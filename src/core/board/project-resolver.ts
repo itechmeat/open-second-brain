@@ -61,7 +61,7 @@ import {
   type GitRepositoryLayout,
 } from "../project-history/git/reader.ts";
 import { projectPlaceOf, refusedFolder, remoteNameOfGitDir } from "../brain/project-identity.ts";
-import { scopedRuleKey } from "../rules/scoped-rule-key.ts";
+import { scopedRuleKey } from "../text/index.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { readBoardFold } from "./read.ts";

@@ -9,7 +9,8 @@
  * re-exports the public names by name so every importer keeps its path.
  */
 
-import { inVault, isInViewFolder, viewFolderRefusalFor } from "../rules/gates/view-guard.ts";
+import { inVault } from "../fs/index.ts";
+import { isInViewFolder, viewFolderRefusalFor } from "../rules/gates/view-guard.ts";
 import { configuredViewTargetDir } from "./target.ts";
 
 export { isInViewFolder };

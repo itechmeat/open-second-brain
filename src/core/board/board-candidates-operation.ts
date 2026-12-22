@@ -70,7 +70,6 @@ import { dreamWorkInputHash } from "../dream/queue/records.ts";
 import { readLineageLedger } from "../audit/lineage/ledger.ts";
 import { resolveSessionLineage } from "../audit/lineage/resolve.ts";
 import { requireBoardHost, requireSessionHost, type SessionHost } from "../paths/index.ts";
-import { realPathKeyLookup, realPathResolver } from "../runtime/host-facts.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import {
@@ -90,7 +89,7 @@ import {
 } from "./intake.ts";
 import { readSessionTurns, type SourceTurn } from "./provenance.ts";
 import { boardHeld } from "./read.ts";
-import { hashRegularPrefix } from "../fs/index.ts";
+import { hashRegularPrefix, realPathKeyLookup, realPathResolver } from "../fs/index.ts";
 import {
   OFFER_UNREAD_PASSES,
   offerOpen,
@@ -169,27 +168,28 @@ export async function readPointedLog(
   return { size, hash: prefix.hash, adapter: read.adapter, turns: read.turns };
 }
 
-/** The most item ids {@link unreachedItems} keeps; the oldest are dropped first. */
+/** The most item ids {@link unreachedItems} keeps for one store; its oldest are dropped first. */
 const UNREACHED_KEPT = 1000;
 
 /**
- * The items whose log this process read with the same bytes and fewer
- * turns than their range (lead ruling on the report of WP14's third part,
- * part A point 3): they can never be served, so their recheck answers
- * `null` and the queue closes them as stale on their own device. The
- * recheck is synchronous and the session adapters read only
- * asynchronously, so the serve's read is kept here; it is a fact of this
- * build's adapters, true for the life of the process. A later serve finds
- * a dropped id again.
+ * The items, by the id of their store, whose log this process read with
+ * the same bytes and fewer turns than their range (lead ruling on the
+ * report of WP14's third part, part A point 3): they can never be served,
+ * so their recheck answers `null` and the queue closes them as stale on
+ * their own device. The recheck is synchronous and the session adapters
+ * read only asynchronously, so the serve's read is kept here; it is a fact
+ * of this build's adapters, true for the life of the process. A later
+ * serve finds a dropped id again. Each store has its own bound, so the
+ * items of one brain never drop those of another the same process serves.
  */
-const unreachedItems = new Set<string>();
+const unreachedItems = new Map<string, Set<string>>();
 
-function markUnreached(id: string): void {
-  unreachedItems.delete(id);
-  unreachedItems.add(id);
-  if (unreachedItems.size > UNREACHED_KEPT) {
-    unreachedItems.delete(unreachedItems.values().next().value!);
-  }
+function markUnreached(storeId: string, id: string): void {
+  const items = unreachedItems.get(storeId) ?? new Set<string>();
+  unreachedItems.set(storeId, items);
+  items.delete(id);
+  items.add(id);
+  if (items.size > UNREACHED_KEPT) items.delete(items.values().next().value!);
 }
 
 /** What a pass read before it of the logs its accepted items point to, by item id. */
@@ -234,7 +234,7 @@ async function serveCandidates(
   if (privateWithheld() || !boardHeld(context.store)) return null;
   const boardHost = requireBoardHost(context.boardHost, "board-candidates serve");
   const read = await readPointedLog(item.body.subject, payload, boardHost.sessions);
-  if (read !== null && "unreached" in read) markUnreached(item.id);
+  if (read !== null && "unreached" in read) markUnreached(context.store.storeId, item.id);
   if (read === null || "changed" in read) return null;
   return { ...payload, ...servedTurns(read.turns, Number(payload["from"]), Number(payload["to"])) };
 }
@@ -575,7 +575,7 @@ export function boardCandidatesOperation(deps: {
         return { unavailable: true, input_hash: item.body.input_hash };
       }
       // The same bytes, read into turns that no longer reach the range: never served.
-      if (unreachedItems.has(item.id)) return null;
+      if (unreachedItems.get(context.store.storeId)?.has(item.id) === true) return null;
       // A log no pass could read three times running: closed as stale (ruling 4).
       const entry = readScanLedger(context.store.storeId).entries[item.body.subject];
       if (entry?.outstanding?.item === item.id && (entry.unread ?? 0) >= OFFER_UNREAD_PASSES) {

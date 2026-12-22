@@ -23,24 +23,13 @@ import {
   COLUMN_WAITING,
   STATE_DEFERRED,
   type BoardColumn,
+  type BoardSlice,
 } from "./constants.ts";
 import { quietQuestionOpen } from "./fold.ts";
 import type { BoardCard, BoardFold } from "./fold-types.ts";
 import type { BoardAnswer, BoardItem, BoardLevel } from "./projection.ts";
 import { sameProject } from "./project.ts";
 import { isProjectedIdentity } from "./records.ts";
-
-/** The slices of `show`, `open` and `export` (design D9.1). */
-export const BOARD_SLICES = Object.freeze([
-  "board",
-  "next",
-  "owed",
-  "waiting-on-me",
-  "stuck",
-  "changed",
-  COLUMN_DONE,
-] as const);
-export type BoardSlice = (typeof BOARD_SLICES)[number];
 
 /** How many ready items `next` gives. */
 export const NEXT_COUNT = 5;

@@ -49,11 +49,10 @@ import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operatio
 import { servedPulseWebAddress } from "../../src/core/pages/pulse/watch-state.ts";
 import { readTopicsOf } from "../../src/core/topics/read.ts";
 import { resolveBoardProject } from "../../src/core/board/project-resolver.ts";
+import { BOARD_READY_ORIGIN, SESSION_BLOCK_MAX_CHARS } from "../../src/core/board/constants.ts";
 import {
-  BOARD_READY_ORIGIN,
   boardSessionBlock,
   boardSessionStore,
-  SESSION_BLOCK_MAX_CHARS,
   type SessionBoardSource,
 } from "../../src/core/board/session-block.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";

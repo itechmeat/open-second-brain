@@ -4,7 +4,9 @@ The file module of the kernel of Open Second Brain: what a file on disk is, whet
 
 ## State
 
-The module owns no state. It keeps no cache, no handle, no registry and no value that outlives a call. An identity, a stamp, a key, an ignore scope and its warnings are values returned to the caller, and the caller decides how long to keep them. Every filesystem path it receives is an absolute native path the caller has already resolved; it knows no active vault. Ignore bases are POSIX paths in the caller's own path space. Every observation time is passed in by the caller.
+The module owns no state. It keeps no cache, no handle, no registry and no value that outlives a call. An identity, a stamp, a key, an ignore scope and its warnings are values returned to the caller, and the caller decides how long to keep them. Every filesystem path it receives is an absolute native path the caller has already resolved, with the exceptions of the next paragraph; it knows no active vault. Ignore bases are POSIX paths in the caller's own path space. Every observation time is passed in by the caller.
+
+Six functions follow the links of the paths they get: `resolveLinks`, `isPathInsideResolved` and `inVault` as far as a path exists, so a missing path is spelled the way its nearest existing parent is; `realPathOf`, `realPathResolver` and `realPathKeyLookup` only for a path that exists, so a missing path comes back as it was given. `inVault` also makes both of its paths absolute and answers in POSIX form. A resolver of `realPathResolver` and a lookup of `realPathKeyLookup` remember the real paths they took; that memory belongs to the returned function, and its caller decides how long to keep it.
 
 ## Promises
 

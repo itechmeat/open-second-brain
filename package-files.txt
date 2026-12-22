@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9034454 bytes
-# Maximum unpacked size: 30947083 bytes
+# Maximum packed size: 9034126 bytes
+# Maximum unpacked size: 30946397 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -773,7 +773,6 @@ src/core/brain/policy/blocks/storage.ts
 src/core/brain/policy/blocks/temporal.ts
 src/core/brain/policy/blocks/vault-scope.ts
 src/core/brain/policy/blocks/write-binding.ts
-src/core/brain/policy/board-settings.ts
 src/core/brain/policy/config-exports.ts
 src/core/brain/policy/defaults.ts
 src/core/brain/policy/destructive-sites.ts

@@ -25,8 +25,7 @@ import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import * as actions from "../../src/core/board/actions.ts";
-import { BOARD_ACTIONS } from "../../src/core/board/actions.ts";
-import { BOARD_NEEDS_PRIVATE } from "../../src/core/board/constants.ts";
+import { BOARD_ACTIONS, BOARD_NEEDS_PRIVATE } from "../../src/core/board/constants.ts";
 import * as resolver from "../../src/core/board/project-resolver.ts";
 import * as boardWrite from "../../src/core/board/write.ts";
 import * as gitReader from "../../src/core/project-history/git/reader.ts";

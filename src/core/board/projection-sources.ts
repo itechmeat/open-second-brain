@@ -42,7 +42,7 @@ import { readStreamRecords } from "../store/read/stream-read.ts";
 import { TOPIC_STREAM } from "../topics/constants.ts";
 import { foldTopics, type TopicFold } from "../topics/fold.ts";
 import { parseFrontmatterText } from "../vault.ts";
-import { BOARD_SETTINGS } from "./constants.ts";
+import { BOARD_SETTINGS } from "../paths/index.ts";
 import type { ObligationSource, PledgeSource, ProjectionWindows } from "./projection-rows.ts";
 
 /** A store the projection reads: its root and the partitions this machine holds. */

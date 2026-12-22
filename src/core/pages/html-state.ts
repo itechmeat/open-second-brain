@@ -104,7 +104,12 @@ import {
   BOARD_HTML_STAGE_REL,
   BOARD_HTML_STAMP_REL,
 } from "../store/store-paths.ts";
-import { REFUSAL_LOCAL_ONLY, REFUSAL_NEEDS_PRIVATE } from "../board/constants.ts";
+import {
+  BOARD_SLICES,
+  type BoardSlice,
+  REFUSAL_LOCAL_ONLY,
+  REFUSAL_NEEDS_PRIVATE,
+} from "../board/constants.ts";
 import {
   NEVER_OPENED,
   REFUSAL_HTML_REFUSED,
@@ -126,7 +131,6 @@ import {
   type BoardReadContext,
   type BoardShowRequest,
 } from "../board/show-answer.ts";
-import { BOARD_SLICES, type BoardSlice } from "../board/slices.ts";
 
 export { NEVER_OPENED, REFUSAL_HTML_REFUSED };
 export type { BoardHtmlPublication, BoardHtmlPublish, BoardHtmlPublishOptions, HtmlStamp };

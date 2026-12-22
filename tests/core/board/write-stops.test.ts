@@ -7,11 +7,8 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 
-import {
-  BOARD_ACTIONS,
-  type BoardAction,
-  type BoardActionRequest,
-} from "../../../src/core/board/actions.ts";
+import { BOARD_ACTIONS, type BoardAction } from "../../../src/core/board/constants.ts";
+import type { BoardActionRequest } from "../../../src/core/board/actions.ts";
 import { withBoardPass } from "../../../src/core/board/dream-step.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
 import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";

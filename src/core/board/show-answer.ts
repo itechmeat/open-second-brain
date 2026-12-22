@@ -15,7 +15,7 @@ import { laneVaultRoot } from "../store/lane-pages.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readLocal, type LocalRead } from "./action-writes.ts";
-import { BOARD_SETTINGS } from "./constants.ts";
+import { BOARD_SETTINGS } from "../paths/index.ts";
 import type { BoardFold } from "./fold-types.ts";
 import { boardProjectKey } from "./project.ts";
 import {
@@ -25,7 +25,8 @@ import {
   type BoardCurrentProject,
   type BoardLevel,
 } from "./projection.ts";
-import { boardHeader, selectSlice, type BoardSlice, type SliceAnswer } from "./slices.ts";
+import { boardHeader, selectSlice, type SliceAnswer } from "./slices.ts";
+import type { BoardSlice } from "./constants.ts";
 
 /** Who reads, and when: what a projection needs of its caller. */
 export interface BoardReadContext {
