@@ -364,13 +364,14 @@ function replacedKept(
 export class RemovalStoppedError extends Error {
   override readonly name = "RemovalStoppedError";
   constructor(
-    message: string,
+    /** The message without the folder, for a report that names it itself. */
+    readonly summary: string,
     readonly replaced: string | undefined,
   ) {
     super(
       replaced === undefined
-        ? message
-        : `${message}; the versions the move replaced are kept in ${replaced}`,
+        ? summary
+        : `${summary}; the versions the move replaced are kept in ${replaced}`,
     );
   }
 }

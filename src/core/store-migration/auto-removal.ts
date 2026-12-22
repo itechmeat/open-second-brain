@@ -508,8 +508,13 @@ export function runAutoLegacyRemoval(
         state = stateOf(result, at);
       }
     } catch (err) {
-      const kept = err instanceof RemovalStoppedError ? err.replaced : undefined;
-      state = { at, outcome: "refused", ...keptIn(kept), reason: messageOf(err) };
+      const stopped = err instanceof RemovalStoppedError ? err : null;
+      state = {
+        at,
+        outcome: "refused",
+        ...keptIn(stopped?.replaced),
+        reason: stopped?.summary ?? messageOf(err),
+      };
     }
     // The waiting line keeps its day; a new removal is announced anew.
     const recorded: AutoRemovalState =

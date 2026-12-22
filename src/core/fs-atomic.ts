@@ -592,6 +592,9 @@ export interface AtomicCreateExclusiveOptions {
   readonly mode?: number;
 }
 
+/** The longest file name common file systems take, in bytes. */
+const NAME_MAX_BYTES = 255;
+
 /**
  * Internal helper: write `contents` to a sibling temp file (atomic + fsynced),
  * then call `commit` to attach the temp inode to the final path. The temp
@@ -599,9 +602,6 @@ export interface AtomicCreateExclusiveOptions {
  * is best-effort after a successful commit, and skipped when `flushDir`
  * answers `false` (a caller whose deadline passed during the commit).
  */
-/** The longest file name common file systems take, in bytes. */
-const NAME_MAX_BYTES = 255;
-
 function withTempFile(
   target: string,
   contents: string,

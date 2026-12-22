@@ -18,7 +18,13 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
+import { AUTO_STORE_MIGRATION_ENV } from "../../../src/core/config.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
+import {
+  autoRemovalNoticeFor,
+  runAutoLegacyRemoval,
+  type AutoRemovalState,
+} from "../../../src/core/store-migration/auto-removal.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import {
   LEGACY_ARCHIVE_DIR,
@@ -309,6 +315,32 @@ describe("a tree put back into the vault across volumes", () => {
     expect(() => remove(r)).toThrow(/move them back by hand/);
     expect(readFileSync(at(r.a.vault, PAGE), "utf8")).toBe("written since\n");
     expect(lost(r)).toEqual([]);
+  });
+
+  test("an automatic removal that cannot put the tree back records what it replaced", () => {
+    const r = heldBack();
+    r.a.write(PAGE, "written since\n");
+    r.a.write(LATE, r.before.get(LATE)!);
+    const replaced = `${r.archive}.replaced`;
+    const earlier = at(replaced, PAGE);
+    mkdirSync(dirname(earlier), { recursive: true });
+    writeFileSync(earlier, "replaced by the stopped run\n");
+    // The test preload turns the automatic migration, and with it the removal, off.
+    const setting = process.env[AUTO_STORE_MIGRATION_ENV];
+    process.env[AUTO_STORE_MIGRATION_ENV] = "true";
+    let state: AutoRemovalState | null;
+    try {
+      state = runAutoLegacyRemoval(r.a.vault, { now: new Date(AT) });
+    } finally {
+      if (setting === undefined) delete process.env[AUTO_STORE_MIGRATION_ENV];
+      else process.env[AUTO_STORE_MIGRATION_ENV] = setting;
+    }
+    expect(state).toMatchObject({ outcome: "refused", replaced });
+    expect(state!.reason).toMatch(/move them back by hand/);
+    // The notice names the folder once, beside the clipped reason.
+    const message = autoRemovalNoticeFor(state!, new Date(AT), true)!.message;
+    expect(message.split(replaced)).toHaveLength(2);
+    expect(existsSync(earlier)).toBe(true);
   });
 
   test("a page an earlier release put back by half refuses, and changes nothing", () => {
