@@ -41,7 +41,7 @@ import {
   PERMISSIONS_DOCUMENT_SETTING,
   type PermissionWarningSink,
 } from "./permissions/document.ts";
-import { invalidVaultMapValue, VAULT_MAP_SETTING } from "./vault-map-document.ts";
+import { invalidVaultMapValue, VAULT_MAP_SETTING } from "../../paths/index.ts";
 import { DEFAULT_BRAIN_CONFIG } from "./defaults.ts";
 import { brainConfigKey, brainKeyHome, brainSettingKey } from "./settings-keys.ts";
 import type { YamlSettingValue } from "./settings-yaml-edit.ts";

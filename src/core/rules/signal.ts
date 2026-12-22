@@ -54,7 +54,7 @@ import { join, posix, relative, resolve } from "node:path";
 import type { WriteSubject } from "../audit/receipts/types.ts";
 import type { FrontmatterMap } from "../types.ts";
 import { sanitiseTextField } from "../redactor.ts";
-import { SCOPE_MAX_LEN } from "../text/index.ts";
+import { CODEC_VERSION, SCOPE_MAX_LEN, compress, expand } from "../text/index.ts";
 
 export { SCOPE_MAX_LEN };
 import {
@@ -85,7 +85,6 @@ import {
   resolveWriteDisposition,
   type WriteDispositionPolicy,
 } from "./write-disposition.ts";
-import { compress, expand, CODEC_VERSION } from "./lifecycle/session-codec.ts";
 import {
   allocateAndCreate,
   brainDirsForWrite,

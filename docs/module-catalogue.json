@@ -342,7 +342,6 @@
       "allow": [
         "core/audit",
         "core/brain/policy",
-        "core/brain/portability",
         "core/brain/secrets",
         "core/claims",
         "core/fs",
@@ -455,7 +454,6 @@
       "allow": [
         "core/board",
         "core/brain/policy",
-        "core/brain/portability",
         "core/brain/secrets",
         "core/decision-model",
         "core/dream",

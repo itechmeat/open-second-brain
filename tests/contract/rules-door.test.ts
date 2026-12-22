@@ -211,10 +211,6 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./lifecycle/curator.ts": { values: ["curatorSlices"], types: ["CuratorEntry"] },
   "./lifecycle/edit-history.ts": { values: ["readEditHistory", "renderEditHistory"], types: [] },
   "./lifecycle/memory-target.ts": { values: ["memoryIdOfStoreRef"], types: [] },
-  "./lifecycle/session-codec.ts": {
-    values: ["CODEC_ESC", "CODEC_ESC_LITERAL", "CODEC_VERSION", "compress", "expand"],
-    types: [],
-  },
   "./lifecycle/signal-records.ts": { values: [], types: ["SignalArchivePlan", "SignalRecord"] },
   "./lifecycle/temporal-replace.ts": {
     values: ["TemporalReplaceError", "temporalReplace"],
@@ -547,7 +543,6 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "./gates/repair-key.ts",
     "./gates/view-names.ts",
     "./gates/view-paths.ts",
-    "./lifecycle/session-codec.ts",
     "./preference-provenance.ts",
     "./signal-archive.ts",
     "./trust/assess-rule-quality.ts",
@@ -763,6 +758,39 @@ describe("the door of core/rules", () => {
     expect(sorted(statements.types)).toEqual(expectedTypes);
     const loaded = await import(DOOR);
     expect(sorted(Object.keys(loaded))).toEqual(expectedValues);
+  });
+
+  test("the session codec is a fact of the text door: no export and no group of the rules door carries it", async () => {
+    const codec = ["CODEC_ESC", "CODEC_ESC_LITERAL", "CODEC_VERSION", "compress", "expand"];
+    const text = await import(join(REPO, "src", "core", "text", "index.ts"));
+    const door = await import(DOOR);
+    const handle = door.openRules() as Record<string, () => Promise<Record<string, unknown>>>;
+    expect(Object.keys(INVENTORY).includes("./lifecycle/session-codec.ts")).toBe(false);
+    for (const name of codec) {
+      expect([name, name in text]).toEqual([name, true]);
+      expect([name, name in door]).toEqual([name, false]);
+      expect([name, memberValues.includes(name)]).toEqual([name, false]);
+    }
+    const loaded = await Promise.all(
+      Object.entries(GROUP_FILES).map(async ([group, files]) => ({
+        group,
+        files,
+        members: await handle[group]!(),
+      })),
+    );
+    for (const { group, files, members } of loaded) {
+      for (const name of codec) {
+        expect([group, name, name in members]).toEqual([group, name, false]);
+        for (const file of files) {
+          expect([group, file, name, INVENTORY[file]!.values.includes(name)]).toEqual([
+            group,
+            file,
+            name,
+            false,
+          ]);
+        }
+      }
+    }
   });
 
   test("each type name is forwarded from the file that declares it", () => {

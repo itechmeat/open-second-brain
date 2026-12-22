@@ -41,10 +41,6 @@ export interface RulesFactsGroup
       | "retiringPageFile"
       | "topicPageNames"
     >,
-    Pick<
-      typeof import("./lifecycle/session-codec.ts"),
-      "CODEC_ESC" | "CODEC_ESC_LITERAL" | "CODEC_VERSION" | "compress" | "expand"
-    >,
     Pick<typeof import("./preference-provenance.ts"), "resolvePreferenceProvenance">,
     Pick<
       typeof import("./signal-archive.ts"),
@@ -532,7 +528,6 @@ export function openRules(): RulesHandle {
         gatesRepairKey,
         gatesViewNames,
         gatesViewPaths,
-        lifecycleSessionCodec,
         preferenceProvenance,
         signalArchive,
         trustAssessRuleQuality,
@@ -547,7 +542,6 @@ export function openRules(): RulesHandle {
         import("./gates/repair-key.ts"),
         import("./gates/view-names.ts"),
         import("./gates/view-paths.ts"),
-        import("./lifecycle/session-codec.ts"),
         import("./preference-provenance.ts"),
         import("./signal-archive.ts"),
         import("./trust/assess-rule-quality.ts"),
@@ -581,11 +575,6 @@ export function openRules(): RulesHandle {
         pageFileInside: gatesViewPaths.pageFileInside,
         retiringPageFile: gatesViewPaths.retiringPageFile,
         topicPageNames: gatesViewPaths.topicPageNames,
-        CODEC_ESC: lifecycleSessionCodec.CODEC_ESC,
-        CODEC_ESC_LITERAL: lifecycleSessionCodec.CODEC_ESC_LITERAL,
-        CODEC_VERSION: lifecycleSessionCodec.CODEC_VERSION,
-        compress: lifecycleSessionCodec.compress,
-        expand: lifecycleSessionCodec.expand,
         resolvePreferenceProvenance: preferenceProvenance.resolvePreferenceProvenance,
         archiveEnabled: signalArchive.archiveEnabled,
         planSignalArchive: signalArchive.planSignalArchive,

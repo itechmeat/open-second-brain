@@ -7,8 +7,8 @@
  * the project identity (`brain/project-identity.ts`) and the scope
  * identity (`brain/scope-identity.ts`) both resolve a folder's project
  * through it. The writer and the linked-projects registry stay with the
- * portability module (`brain/portability/pointer.ts`), which re-exports
- * these names so every importer keeps its path. Nothing here writes.
+ * portability module (`brain/portability/pointer.ts`); readers take these
+ * names from the paths door. Nothing here writes.
  */
 
 import { dirname, join, resolve } from "node:path";

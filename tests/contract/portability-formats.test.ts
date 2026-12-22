@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 import { createBrain } from "../../src/core/brain/sdk.ts";
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { exportBankBundle } from "../../src/core/brain/portability/bundle.ts";
-import { compress, expand } from "../../src/core/brain/portability/codec.ts";
+import { compress, expand } from "../../src/core/text/index.ts";
 import { exportVaultGraph } from "../../src/core/brain/portability/graph.ts";
 import {
   readKnowledgePack,

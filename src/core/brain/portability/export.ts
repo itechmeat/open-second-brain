@@ -33,7 +33,7 @@ import { legacyMemoryPage, storeMemoryPages } from "../../rules/memory-pages.ts"
 import { parsePreferenceMeta } from "../../rules/preference.ts";
 import { brainDirs } from "../paths.ts";
 import { vaultDisplayName } from "../notes/templates.ts";
-import { isoSecond } from "../time.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 import { BRAIN_PREFERENCE_STATUS, type BrainPreference } from "../types.ts";
 import {
   hasPrivacyDenyMarker,
@@ -503,7 +503,7 @@ export function exportPreferencesJson(vault: string): ExportedPreferencesJson {
   const { rows, denied } = collectSharedExportRows(vault);
   return Object.freeze({
     schema: BRAIN_EXPORT_SCHEMA_VERSION,
-    generated_at: isoSecond(),
+    generated_at: isoSecondAt({ nowMs: Date.now() }),
     vault_basename: vaultDisplayName(vault),
     preferences: rows,
     // Absent-when-empty keeps a reservation-free vault's bytes exactly

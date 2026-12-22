@@ -11,10 +11,8 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  VAULT_POINTER_FILE,
-  writeVaultPointer,
-} from "../../../src/core/brain/portability/pointer.ts";
+import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { VAULT_POINTER_FILE } from "../../../src/core/paths/index.ts";
 import {
   resolveHarnessScope,
   resolveHostScope,
