@@ -2367,7 +2367,11 @@ rows written after the switch (idempotency receipts, continuity, truth
 claims and the other ledgers) are not written back either: they stay in
 the store only, so the old release does not see them, and the report
 warns with their count per ledger (`ledger_rows_kept` in `--json`). An
-interrupted rollback resumes without writing anything twice. Doctor on that
+interrupted rollback resumes without writing anything twice, whatever point
+of the restore it stopped at. Files that a rollback of 2.6.4 or earlier left
+half copied are taken out and restored whole from the snapshot; the tree as
+it stood is kept first, and the report names the copy (`legacy_tree_kept`
+in `--json`), so an edit made in between is not lost. Doctor on that
 machine reports `migration-available` again; to switch again, run
 `o2b brain migrate-store` once more.
 
@@ -2387,6 +2391,13 @@ it waits for, each with the date of its last evidence of life:
 ```sh
 o2b brain migrate-store --remove-legacy
 ```
+
+An interrupted removal is finished by running the same command again, also
+when the archive is on another volume than the vault. A version of a file it
+has to replace is kept beside the archive, in the folder of the same name
+ending in `.replaced`. It refuses, and moves nothing, while a file in the
+vault is its archived version cut short: that is half a copy or your own
+edit, and the message says how to keep either.
 
 `o2b store device list` shows every device the store knows: its id, its
 last record, and whether it switched, is still on the `legacy` layout, or

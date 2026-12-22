@@ -26,6 +26,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -539,4 +540,48 @@ export function readSyncCopiesArchive(migrationDir: string): SyncCopiesArchive |
   } catch {
     return null;
   }
+}
+
+/** Every entry of the tree at `root`, itself first, a folder before what it holds. */
+export function* entriesOf(root: string, rel = ""): IterableIterator<string> {
+  yield rel;
+  const path = join(root, rel);
+  if (!lstatSync(path).isDirectory()) return;
+  for (const name of readdirSync(path).toSorted()) yield* entriesOf(root, join(rel, name));
+}
+
+/** Whether `a` and `b` hold the same: two folders, two equal links or files of equal bytes. */
+export function sameEntry(a: string, b: string): boolean {
+  const [one, two] = [lstatSync(a), lstatSync(b, { throwIfNoEntry: false })];
+  if (two === undefined) return false;
+  if (one.isDirectory()) return two.isDirectory();
+  if (one.isSymbolicLink()) return two.isSymbolicLink() && readlinkSync(a) === readlinkSync(b);
+  return (
+    one.isFile() && two.isFile() && one.size === two.size && readFileSync(a).equals(readFileSync(b))
+  );
+}
+
+/** Whether every entry of the tree at `a` is in the tree at `b` as it is in `a`. */
+export function treeWithin(a: string, b: string): boolean {
+  for (const rel of entriesOf(a)) if (!sameEntry(join(a, rel), join(b, rel))) return false;
+  return true;
+}
+
+/**
+ * The files of the tree at `root` that are their namesake in `whole` cut
+ * short, or of its length with a tail never written: what a copy into the
+ * live tree leaves when it stops in the middle of a file.
+ */
+export function filesCutShort(root: string, whole: string): string[] {
+  const cut: string[] = [];
+  for (const rel of entriesOf(root)) {
+    const [found, full] = [join(root, rel), join(whole, rel)];
+    const [one, two] = [lstatSync(found), lstatSync(full, { throwIfNoEntry: false })];
+    if (!one.isFile() || two?.isFile() !== true || one.size > two.size) continue;
+    const [bytes, wanted] = [readFileSync(found), readFileSync(full)];
+    if (bytes.equals(wanted)) continue;
+    const differs = bytes.findIndex((byte, i) => byte !== wanted[i]);
+    if (differs === -1 || bytes.subarray(differs).every((byte) => byte === 0)) cut.push(rel);
+  }
+  return cut;
 }

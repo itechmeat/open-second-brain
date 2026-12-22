@@ -188,6 +188,12 @@ export function runRollback(vault: string, configPath: string, json: boolean): n
       `refused (a path that leaves the brain tree): ${result.refused.length} record(s)`,
       ...result.refused.map((r) => `  ${r.id} ${r.kind}: ${r.reason}`),
       ...ledgerWarning(result.ledger_rows_kept),
+      ...(result.legacy_tree_kept === null
+        ? []
+        : [
+            "warning: some legacy files could not be read, or an interrupted rollback had left " +
+              `them cut short; the tree as it was is kept in ${result.legacy_tree_kept}`,
+          ]),
     ].join("\n") + "\n",
   );
   return 0;
