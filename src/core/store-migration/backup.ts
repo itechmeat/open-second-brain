@@ -21,7 +21,6 @@
 
 import { createHash } from "node:crypto";
 import {
-  chmodSync,
   copyFileSync,
   lstatSync,
   mkdirSync,
@@ -455,20 +454,39 @@ export function snapshotCopyIn(backup: MigrationBackup): string | null {
 }
 
 /**
- * Put every backed-up file back at its vault path, verified by hash before
- * it replaces anything. A path that leads out of the vault, by a link in
- * the tree or a manifest that names it, refuses the restore before its
- * first file: secrets and signing keys are among them.
+ * Refuse a place in the vault that leads out of it, by a link in the tree
+ * or a manifest that names it: secrets and signing keys go there.
  */
-export function restoreMigrationBackups(vault: string, backup: MigrationBackup): number {
-  for (const row of backup.files) {
-    const target = join(vault, ...row.path.split("/"));
+export function refuseLinkedPlaces(vault: string, places: ReadonlyArray<string>): void {
+  for (const place of places) {
+    const target = join(vault, ...place.split("/"));
     if (linkBelow(target, vault) || !realpathInsideVault(target, vault)) {
       throw new MigrationBackupError(
-        `the vault place of ${row.path} leads out of the vault by a link, so no backed-up file ` +
+        `the vault place of ${place} leads out of the vault by a link, so no backed-up file ` +
           "was put back; replace the link with a plain folder or file, then roll back again",
       );
     }
+  }
+}
+
+/**
+ * Put every backed-up file back at its vault path, verified by hash before
+ * it replaces anything; a linked place refuses before the first file. The
+ * secret folders are restricted to their owner before a secret lands.
+ */
+export function restoreMigrationBackups(
+  vault: string,
+  backup: MigrationBackup,
+  protectToOwner: OwnerProtection,
+): number {
+  requireOwnerProtection(protectToOwner);
+  refuseLinkedPlaces(
+    vault,
+    backup.files.map((row) => row.path),
+  );
+  const secrets = new Set(backup.files.map((row) => secretFolderOf(row.path)));
+  for (const folder of secrets) {
+    if (folder !== null) ensureOwnerOnlyRoot(join(vault, ...folder.split("/")), protectToOwner);
   }
   for (const row of backup.files) {
     const parts = row.path.split("/");
@@ -477,12 +495,9 @@ export function restoreMigrationBackups(vault: string, backup: MigrationBackup):
     if (createHash("sha256").update(bytes).digest("hex") !== row.sha256) {
       throw new MigrationBackupError(`the backup of ${row.path} does not match its manifest`);
     }
-    const secret = secretFolderOf(row.path);
-    if (secret !== null) {
-      mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
-      if (process.platform !== "win32") chmodSync(join(vault, ...secret.split("/")), 0o700);
-    }
-    const present = secret === null ? lstatSync(target, { throwIfNoEntry: false }) : undefined;
+    const secret = secretFolderOf(row.path) !== null;
+    if (secret) mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
+    const present = secret ? undefined : lstatSync(target, { throwIfNoEntry: false });
     atomicWriteFileSync(target, bytes, {
       mode: present === undefined ? 0o600 : present.mode & 0o777,
     });

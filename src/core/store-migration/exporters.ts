@@ -267,6 +267,8 @@ function exportSignals(
 interface ShardTail {
   readonly h: string | null;
   readonly row: Readonly<Record<string, unknown>> | null;
+  /** The shard ends in a line without its newline: a writer was killed in it. */
+  readonly cut?: boolean;
 }
 
 /** The last chained row of the shard at `path`, read once per export run. */
@@ -275,15 +277,16 @@ function shardTail(tails: Map<string, ShardTail>, path: string): ShardTail {
   if (known !== undefined) return known;
   let tail: ShardTail = { h: null, row: null };
   if (existsSync(path)) {
-    const lines = readFileSync(path, "utf8")
-      .split("\n")
-      .filter((l) => l.trim() !== "");
+    const text = readFileSync(path, "utf8");
+    const cut = text !== "" && !text.endsWith("\n");
+    const lines = text.split("\n").filter((l) => l.trim() !== "");
+    tail = { h: null, row: null, cut };
     for (const line of lines.toReversed()) {
       try {
         const row = JSON.parse(line) as Record<string, unknown>;
         const h = row[LOG_CHAIN_FIELDS.h];
         if (typeof h === "string") {
-          tail = { h, row };
+          tail = { h, row, cut };
           break;
         }
       } catch {
@@ -354,7 +357,8 @@ function exportLogEvent(
   const h = logChainHash(prev, ts, kind, payload);
   const row = { ts, kind, payload, [LOG_CHAIN_FIELDS.prev]: prev, [LOG_CHAIN_FIELDS.h]: h };
   mkdirSync(dirname(path), { recursive: true });
-  appendFileSync(path, `${JSON.stringify(row)}\n`);
+  // On a line of its own, whatever a killed writer left at the end of the shard.
+  appendFileSync(path, `${tail.cut === true ? "\n" : ""}${JSON.stringify(row)}\n`);
   tails.set(path, { h, row });
   return null;
 }

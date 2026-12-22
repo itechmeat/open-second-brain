@@ -61,11 +61,11 @@ function machine(): Machine {
 /** Run a copy step whose writes the kernel refuses past 8 KiB. */
 function cutWrite(...args: string[]): string {
   const child = join(import.meta.dir, "fixtures", "cut-write-child.ts");
-  const run = spawnSync(
-    "bash",
-    ["-c", `trap '' XFSZ; ulimit -f 8; exec "$@"`, "cut", process.execPath, child, ...args],
-    { env: process.env, encoding: "utf8" },
-  );
+  const limited = join(import.meta.dir, "fixtures", "cut-write.sh");
+  const run = spawnSync("bash", [limited, process.execPath, child, ...args], {
+    env: process.env,
+    encoding: "utf8",
+  });
   expect(run.status, run.stderr).toBe(4);
   return run.stdout;
 }

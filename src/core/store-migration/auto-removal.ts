@@ -47,6 +47,7 @@ import { removeLegacy } from "./outcome.ts";
 import {
   legacyRootPresent,
   readRemovalInProgress,
+  RemovalJournalError,
   removeEmptyLegacyRoots,
   type RemovalResult,
 } from "./removal.ts";
@@ -417,14 +418,16 @@ export interface RunAutoLegacyRemovalOptions {
  * Whether a removal this machine began is unfinished: its journal names an
  * archive that still holds what it moved out of the vault. The removal is
  * then resumed, even though the vault holds no legacy root any more: the
- * final import and the completion steps are what is left of it.
+ * final import and the completion steps are what is left of it. A journal
+ * that cannot be read throws, so the attempt records it as refused.
  */
 function unfinishedRemoval(vault: string, configPath?: string): boolean {
   try {
     const store = openMigrationStore(vault, configPath);
     const resumed = readRemovalInProgress(store);
     return resumed !== null && sameVaultPath(resumed.vault, vault);
-  } catch {
+  } catch (error) {
+    if (error instanceof RemovalJournalError) throw error;
     return false;
   }
 }

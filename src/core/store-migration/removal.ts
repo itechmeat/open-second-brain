@@ -436,28 +436,43 @@ export interface RemovalInProgress {
   readonly tree_already_left?: boolean;
 }
 
-/** The removal of a legacy tree this machine began and did not finish, or null. */
+/** A removal journal that is there and cannot be read: a removal began, and only it knew where. */
+export class RemovalJournalError extends Error {
+  override readonly name = "RemovalJournalError";
+}
+
+/**
+ * The removal of a legacy tree this machine began and did not finish, or
+ * null. Throws {@link RemovalJournalError} when its journal cannot be read:
+ * taken for "none", a second removal would leave the first one's archive
+ * unimported and unnamed.
+ */
 export function readRemovalInProgress(store: StoreHandle): RemovalInProgress | null {
+  const path = join(migrationDir(store), REMOVAL_JOURNAL);
+  let parsed: Partial<RemovalInProgress> | null = null;
   try {
-    const parsed = JSON.parse(
-      readFileSync(join(migrationDir(store), REMOVAL_JOURNAL), "utf8"),
-    ) as Partial<RemovalInProgress>;
-    if (
-      typeof parsed.vault === "string" &&
-      typeof parsed.at === "string" &&
-      typeof parsed.archive === "string"
-    ) {
-      return {
-        vault: parsed.vault,
-        at: parsed.at,
-        archive: parsed.archive,
-        tree_already_left: parsed.tree_already_left === true,
-      };
-    }
-  } catch {
-    // none
+    parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<RemovalInProgress> | null;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
   }
-  return null;
+  if (
+    typeof parsed?.vault === "string" &&
+    typeof parsed.at === "string" &&
+    typeof parsed.archive === "string"
+  ) {
+    return {
+      vault: parsed.vault,
+      at: parsed.at,
+      archive: parsed.archive,
+      tree_already_left: parsed.tree_already_left === true,
+    };
+  }
+  throw new RemovalJournalError(
+    `the record of an unfinished removal of the legacy tree cannot be read (${path}); nothing ` +
+      `was moved. Look at the newest folder in ${join(store.deviceStateDir, LEGACY_ARCHIVE_DIR)}: ` +
+      "if it holds files the vault lacks, move them back into the vault. Then delete the record " +
+      "and run the command again",
+  );
 }
 
 export interface RemovalOptions {

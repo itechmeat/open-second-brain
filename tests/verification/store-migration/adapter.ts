@@ -73,6 +73,7 @@ import { moveNeverHeld } from "../../helpers/held-partitions.ts";
 import { storeMigrationHost } from "../../../src/cli/store-migration-host.ts";
 
 import * as migrateModule from "../../../src/core/store-migration/migrate.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import * as outcomeModule from "../../../src/core/store-migration/outcome.ts";
 import * as rollbackModule from "../../../src/core/store-migration/rollback.ts";
 import * as removalModule from "../../../src/core/store-migration/removal.ts";
@@ -141,6 +142,7 @@ export function rollbackEntry(
 ): rollbackModule.RollbackResult {
   return outcomeModule.rollback(vault, {
     configPath,
+    protectToOwner: restrictToOwner,
     agent: "t",
     ...(extra.hooks !== undefined ? { hooks: extra.hooks } : {}),
     ...(extra.spillAt !== undefined ? { spillAt: extra.spillAt } : {}),

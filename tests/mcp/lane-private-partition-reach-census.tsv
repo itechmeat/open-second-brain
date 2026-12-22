@@ -2,7 +2,7 @@
 # One row per <file>::<function>::<primitive>, tab-separated: key, class, note, reviewed calls (the
 # number of calls of the primitive in the function when the row was reviewed; a call added later
 # fails the test until the row is reviewed again). Kept true by
-# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 262
+# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 263
 # lane-private-partition-reach-census.test.ts; the classes are listed there.
 src/core/audit/attestation/record.ts::writeAttestationRecord::atomicCreateFileSyncExclusive	no-lane-decision	-	1
 src/core/audit/attestation/record.ts::writeStoreAttestation::storeWrite	no-lane-decision	-	1
@@ -426,11 +426,12 @@ src/core/store-migration/removal.ts::removeUnderGate::atomicWriteFileSync	not-re
 src/core/store-migration/removal.ts::removeUnderGate::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	2
 src/core/store-migration/retire-adopted.ts::retireAdoptedLaneEntries::appendRecord	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
 src/core/store-migration/rollback.ts::dropHalfRestored::rmSync	no-lane-decision	-	1
+src/core/store-migration/rollback.ts::extractSnapshot::rmSync	no-lane-decision	takes back a copy of the snapshot archive that does not extract either; no lane is read for it	1
 src/core/store-migration/rollback.ts::restoreBrain::rmSync	no-lane-decision	-	3
-src/core/store-migration/rollback.ts::rollbackMigration::appendFileSync	no-lane-decision	-	2
+src/core/store-migration/rollback.ts::rollbackMigration::appendFileSync	no-lane-decision	-	1
 src/core/store-migration/rollback.ts::rollbackMigration::appendRecord	no-lane-decision	-	1
+src/core/store-migration/rollback.ts::rollbackMigration::atomicWriteFileSync	no-lane-decision	the state of the rollback in the device-local migration folder; no lane is read for it	1
 src/core/store-migration/rollback.ts::rollbackMigration::rmSync	no-lane-decision	-	2
-src/core/store-migration/rollback.ts::rollbackMigration::writeFileSync	no-lane-decision	-	1
 src/core/store-migration/spill-map.ts::removeScratchFile::rmSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/store-migration/transition-watermark.ts::writeJson::writeFileSync	primitive	a write helper: the caller match is a lane writer or a name collision; the decision is judged at the callers' rows	1
 src/core/store-migration/worker-log.ts::beginWorkerLogAttempt::writeFileSync	no-lane-decision	-	1
@@ -458,7 +459,7 @@ src/core/store/partition-leave.ts::clearStaleBoardLockMark::unlinkSync	b-guarded
 src/core/store/partition-leave.ts::leavePartition::rmSync	not-reachable	reached only by the o2b store partition leave command; the module is reachable from the MCP handlers through purgeLostBoardHtml (task-board, design D20.7), which never calls it	1
 src/core/store/partition-leave.ts::removeBoardHtml::rmSync	b-guarded	removes the board's HTML page, its stamp and its staging folder under this device's state (task-board, design D20.7, D20.8): from brain_board through the purge, which runs after the local-reach refusal and only when the private partition is lost, and from the publisher when the private partition is not held; no lane entry	3
 src/core/store/process-lock.ts::removeIfMissing::unlinkSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
-src/core/store/removal-marker.ts::writeRemovalMarker::writeFileSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
+src/core/store/removal-marker.ts::writeRemovalMarker::atomicWriteFileSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
 src/core/store/safe-fs.ts::createStoreTempFile::unlinkSync	no-lane-decision	-	1
 src/core/store/seen-shards.ts::writeChanged::atomicWriteText	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/store/session-paths-clear.ts::clearSessionPaths::rmSync	b-guarded	removes the board's device-local index of transcript paths a hook was handed (change session-log-profiles, design D5), under this device's state only, under the index's own lock (taken nowhere when the index's folder lies in the vault, the store or the view folder, where nothing is written): from brain_board through purgeLostBoardHtml, which runs after the local-reach refusal and only when the private partition is lost, and from the o2b store partition leave command, which no handler calls; no lane entry	2

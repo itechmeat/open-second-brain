@@ -412,17 +412,17 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/store-migration/rollback.ts": {
     categories: [C.archiveTransfer, C.appendOnlyLedger, C.machineArtifact],
-    calls: ["appendFileSync", "cpSync", "renameSync", "rmSync", "writeFileSync"],
+    calls: ["appendFileSync", "cpSync", "renameSync", "rmSync"],
     reason:
       "the rollback replaces Brain/ with the migration snapshot's extracted tree (the snapshot " +
       "folders kept), staged in Brain/ first and renamed into place; files an interrupted restore " +
-      "left cut short are removed once the tree is copied aside. It " +
-      "keeps its restore state and its per-record replay journal in the device-local migration " +
-      "folder.",
+      "left cut short are removed once the tree is copied aside. It keeps its per-record replay " +
+      "journal in the device-local migration folder, and its restore state there through the " +
+      "shared atomic writer. A snapshot archive that does not extract is set aside for a copy.",
   },
   "src/core/store-migration/backup.ts": {
     categories: [C.archiveTransfer, C.machineArtifact, C.retentionDelete],
-    calls: ["chmodSync", "copyFileSync", "rmSync", "writeFileSync"],
+    calls: ["copyFileSync", "rmSync", "writeFileSync"],
     reason:
       "the migration backup copies the snapshot archive and every backup-class surface OUT of the " +
       "vault into the device-local migration folder, writes the unparseable-item archive there, " +
@@ -1902,8 +1902,11 @@ const DIRECT_WRITE_ROWS = 99;
  * 129 -> 131: `src/core/brain/secrets/owner-copy.ts` and
  * `src/core/store-migration/local-state.ts` copy whole files through the
  * shared atomic writer instead of `copyFileSync`.
+ * 131 -> 132: `src/core/store-migration/rollback.ts` publishes its
+ * device-local state record through the shared atomic writer instead of
+ * `writeFileSync`.
  */
-const SHARED_HELPER_ROWS = 131;
+const SHARED_HELPER_ROWS = 132;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2214,8 +2217,10 @@ const UNSTAMPED_DIRECT_ROWS = 98;
  * device-local state and no note.
  * 125 -> 127: the owner-only copy helper and the migration's skill and
  * state copies, custody and machine state and no note.
+ * 127 -> 128: the rollback's state record, in the device-local migration
+ * folder and no note.
  */
-const UNSTAMPED_SHARED_ROWS = 127;
+const UNSTAMPED_SHARED_ROWS = 128;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

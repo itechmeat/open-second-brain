@@ -13,6 +13,7 @@ import { forceReleaseGate, MigrationGateBusyError } from "../../../core/store-mi
 import type { SilenceReport } from "../../../core/store-migration/removal.ts";
 import { describeBytes } from "../../../core/store-migration/sizes.ts";
 import { RollbackRefusedError } from "../../../core/store-migration/rollback.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { failWith, writeJson } from "../helpers.ts";
 
 /** Release a migration gate a run that is gone left on this machine. */
@@ -164,7 +165,7 @@ function keptBecause(result: KeptResult): string {
 export function runRollback(vault: string, configPath: string, json: boolean): number {
   let result;
   try {
-    result = rollback(vault, { configPath });
+    result = rollback(vault, { configPath, protectToOwner: restrictToOwner });
   } catch (exc) {
     if (exc instanceof RollbackRefusedError) {
       process.stderr.write(`error: ${exc.message}\n`);

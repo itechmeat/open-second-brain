@@ -18,6 +18,7 @@
  */
 
 import { readMigrationGateState } from "../migration-gate.ts";
+import { requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
 import { deviceSwitchedHere } from "../store/store-only.ts";
 import { legacyPermissionsConflict } from "../brain/policy/permissions/legacy-conflict.ts";
 import { storedPermissionsText } from "../brain/policy/permissions/document-source.ts";
@@ -246,15 +247,20 @@ export function rollback(
   options: {
     readonly configPath?: string;
     readonly agent?: string;
+    /** Restricts the restored secret folders to their owner (the host's). */
+    readonly protectToOwner: OwnerProtection;
     readonly hooks?: RollbackHooks;
     /** Entries a per-item map holds in memory before it moves to disk (`MigrationOptions.spillAt`). */
     readonly spillAt?: number;
-  } = {},
+  },
 ): RollbackResult {
+  // Refused before the store is opened: opening it may already write.
+  requireOwnerProtection(options.protectToOwner);
   const store = openMigrationStore(vault, options.configPath);
   const agent = options.agent ?? safeAgent(options.configPath);
   return rollbackMigration(vault, store, {
     agent,
+    protectToOwner: options.protectToOwner,
     ...(options.hooks ? { hooks: options.hooks } : {}),
     ...(options.spillAt !== undefined ? { spillAt: options.spillAt } : {}),
   });

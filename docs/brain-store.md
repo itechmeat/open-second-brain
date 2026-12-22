@@ -2375,7 +2375,10 @@ it stood is kept first, and the report names the copy (`legacy_tree_kept`
 in `--json`), so an edit made in between is not lost. When the place of a
 backed-up file in the vault is reached through a link, no backed-up file is
 put back and the rollback stops with the path: replace the link with a plain
-folder or file, then roll back again. Doctor on that
+folder or file, then roll back again. A damaged snapshot archive is kept as
+`<name>.damaged` and a copy of it is used. When the record of a removal of
+the legacy tree is there and cannot be read, the rollback refuses, names the
+file and says what to do with it. Doctor on that
 machine reports `migration-available` again; to switch again, run
 `o2b brain migrate-store` once more.
 
