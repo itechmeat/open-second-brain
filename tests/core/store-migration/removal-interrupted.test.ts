@@ -21,6 +21,7 @@ import {
 import { basename, dirname, join } from "node:path";
 
 import { AUTO_STORE_MIGRATION_ENV } from "../../../src/core/config.ts";
+import { migrationGatePath } from "../../../src/core/migration-gate.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import {
@@ -29,7 +30,7 @@ import {
   type AutoRemovalState,
 } from "../../../src/core/store-migration/auto-removal.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
-import { holdGateFor, MigrationGateBusyError } from "../../../src/core/store-migration/quiesce.ts";
+import { MigrationGateBusyError } from "../../../src/core/store-migration/quiesce.ts";
 import {
   LEGACY_ARCHIVE_DIR,
   readRemovalInProgress,
@@ -531,9 +532,11 @@ describe("a tree put back into the vault across volumes", () => {
     test("the gate of an interrupted rollback", () => {
       const r = heldBack();
       displace(r, PAGE, INDEX);
-      const error = refusal(r, () => holdGateFor(r.a.vault, "rollback-interrupted"));
+      const gate = { vault: r.a.vault, run_id: "rollback-interrupted", since: "", pid: 0 };
+      const error = refusal(r, () => writeFileSync(migrationGatePath(), JSON.stringify(gate)));
       expect(error).toBeInstanceOf(RemovalStoppedError);
       expect(error).toMatchObject({ replaced: replacedOf(r) });
+      expect((error as RemovalStoppedError).summary).toMatch(/interrupted run rollback-interr/);
       expect((error as RemovalStoppedError).cause).toBeInstanceOf(MigrationGateBusyError);
       expect(readFileSync(at(replacedOf(r), INDEX), "utf8")).toBe(OLD);
     });
