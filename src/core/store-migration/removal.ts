@@ -967,8 +967,13 @@ function removeUnderGate(
     atomicWriteFileSync(journal, `${JSON.stringify(entry)}\n`);
   }
   for (const top of roots) {
-    // One that took a file since the journal was written is no longer an empty one.
-    if (entry.roots?.includes(top) === false && !isEmptyRoot(join(vault, top))) {
+    // One that took a file since the journal was written is no longer an empty one;
+    // one that is gone since was never moved.
+    if (
+      entry.roots?.includes(top) === false &&
+      pathPresent(vault, join(vault, top)) &&
+      !isEmptyRoot(join(vault, top))
+    ) {
       entry = { ...entry, roots: [...entry.roots, top] };
       atomicWriteFileSync(journal, `${JSON.stringify(entry)}\n`);
     }
