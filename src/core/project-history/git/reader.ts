@@ -308,9 +308,10 @@ export function readParentOverrides(repoPath: string): string | null {
   return runGit(repoPath, ["for-each-ref", "--format=%(refname) %(objectname)", "refs/replace"]);
 }
 
-/** Names of the newest `count` commits of `HEAD`, the ones a walk bounded at `count` reads. */
-export function readNewestShas(repoPath: string, count: number): ReadonlyArray<string> | null {
-  const raw = runGit(repoPath, ["rev-list", `--max-count=${count}`, "HEAD"]);
+/** Names of the commits reachable from `head`, newest first; `null` when git fails. */
+export function readNewestShas(repoPath: string, head: string): ReadonlyArray<string> | null {
+  if (!isFullSha(head)) throw new Error(`not a full 40-hex git sha: ${head}`);
+  const raw = runGit(repoPath, ["rev-list", head], { maxOutputBytes: Number.POSITIVE_INFINITY });
   return raw === null ? null : raw.split("\n").filter((line) => isFullSha(line));
 }
 

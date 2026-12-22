@@ -479,13 +479,41 @@ test("a first run over nothing but such commits succeeds and says so", () => {
   expect(res.warning).toContain(only.slice(0, 7));
 });
 
+test("a bound counts only the commits git gives in a readable form, newest first", () => {
+  const [older, newer] = commitRange(1, 2);
+  const head = oddCommit("head");
+  const first = ingestGitHistory(vault, repo, { maxCount: 1 });
+  expect([first.mode, first.newCommits, mark()]).toEqual(["initial", 1, head]);
+  expect(first.warning).toContain(head.slice(0, 7));
+  expect(storedShas()).toEqual([newer!]);
+
+  // The same for a bound named on a later run.
+  const [, next] = commitRange(3, 4);
+  oddCommit("again");
+  expect(ingestGitHistory(vault, repo, { maxCount: 1 }).newCommits).toBe(1);
+  expect(storedShas()).toEqual([newer!, next!].toSorted());
+  expect(storedShas()).not.toContain(older!);
+});
+
+test("a first run that git breaks off stores no mark", () => {
+  commitFile("a/file.txt", "one", "first");
+  commitFile("b/file.txt", "two", "second");
+  // The names of the commits can still be listed, their files cannot.
+  const tree = git("rev-parse", "HEAD^{tree}");
+  rmSync(join(repo, ".git", "objects", tree.slice(0, 2), tree.slice(2)), { force: true });
+  expect(() => ingestGitHistory(vault, repo)).toThrow(GitIngestError);
+  expect(mark()).toBeUndefined();
+});
+
 test("a damaged history is reported as such, not as an empty or absent repository", () => {
   const [first, second] = commitRange(1, 2);
   ingestGitHistory(vault, repo);
   const [third] = commitRange(3, 3);
   for (const gone of [third!, second!]) {
-    // The commit HEAD names, then one below it.
-    rmSync(join(repo, ".git", "objects", gone.slice(0, 2), gone.slice(2)), { force: true });
+    // The commit HEAD names, then one below it, each alone.
+    const object = join(repo, ".git", "objects", gone.slice(0, 2), gone.slice(2));
+    const bytes = readFileSync(object);
+    rmSync(object, { force: true });
     let refusal: unknown;
     try {
       ingestGitHistory(vault, repo);
@@ -494,6 +522,7 @@ test("a damaged history is reported as such, not as an empty or absent repositor
     }
     expect((refusal as GitIngestError).code).toBe("READ_FAILED");
     expect(mark()).toBe(second!);
+    writeFileSync(object, bytes);
   }
   expect(storedShas()).toEqual([first!, second!].toSorted());
 });
