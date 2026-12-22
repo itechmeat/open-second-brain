@@ -4,7 +4,7 @@
  * and the dream owner claim. Hooks and tests build the same record.
  */
 
-import { ensureBrainStore } from "../core/upkeep/init-store.ts";
+import { ensureBrainStore } from "../core/install/init-store.ts";
 import { claimDreamOwner } from "../core/dream/owner/owner.ts";
 import { claimViewWriter, readViewWriter } from "../core/view/writer.ts";
 import { runSelfHealUpgrade } from "../core/maintenance/self-heal-upgrade.ts";

@@ -1,0 +1,16 @@
+{
+  "moves": [
+    {
+      "from": "src/core/upkeep/init-store.ts",
+      "to": "src/core/install/init-store.ts"
+    }
+  ],
+  "resources": [],
+  "located": [],
+  "manual": [
+    {
+      "file": "tests/core/architecture/dependency-direction.test.ts",
+      "reason": "The frozen rows of the storage host pairs and of the ownership corrections name the file by its path and by its planned owner, and the synthetic tree of the storage rule takes both from there."
+    }
+  ]
+}
