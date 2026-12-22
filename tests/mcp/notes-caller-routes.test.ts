@@ -15,7 +15,7 @@ import {
   setSystemTime,
   test,
 } from "bun:test";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -28,12 +28,14 @@ import {
   makeFixture,
   type Fixture,
 } from "../helpers/rules-output-fixture.ts";
-import { traceMcpRoute } from "../helpers/route-load-trace.ts";
+import { traceCliRoute, traceMcpRoute } from "../helpers/route-load-trace.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const HASH = "a".repeat(64);
 const DONE = { isError: false, code: null } as const;
+const SESSION_TARGET = "Brain/notes/route-pin.md";
+const SUBMITTED = "---\ntitle: Route pin\ntype: note\n---\n\n# Route pin\n\nBody.\n";
 
 /** One traced call; `readsRules` says whether the operation needs the rules handle at all. */
 interface Route {
@@ -42,6 +44,8 @@ interface Route {
   readonly args: Record<string, unknown>;
   readonly answer: { readonly isError: boolean; readonly code: string | null };
   readonly readsRules: boolean;
+  /** The page a write-session submit commits: its session is opened first and named in the call. */
+  readonly commits?: string;
   readonly pin: number;
   readonly base: number;
 }
@@ -53,7 +57,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "list" },
     answer: DONE,
     readsRules: false,
-    pin: 1655,
+    pin: 1653,
     base: 1684,
   },
   {
@@ -62,7 +66,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "history" },
     answer: DONE,
     readsRules: false,
-    pin: 1655,
+    pin: 1653,
     base: 1684,
   },
   {
@@ -72,7 +76,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "dismiss", id: "trg-absent" },
     answer: { isError: true, code: "trigger_transition_refused" },
     readsRules: false,
-    pin: 1655,
+    pin: 1653,
     base: 1684,
   },
   {
@@ -81,7 +85,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "scan" },
     answer: DONE,
     readsRules: true,
-    pin: 1665,
+    pin: 1663,
     base: 1684,
   },
   {
@@ -90,7 +94,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "archive_get", hash: HASH },
     answer: DONE,
     readsRules: false,
-    pin: 1655,
+    pin: 1653,
     base: 1684,
   },
   {
@@ -99,7 +103,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "scan" },
     answer: DONE,
     readsRules: false,
-    pin: 1655,
+    pin: 1653,
     base: 1684,
   },
   {
@@ -108,7 +112,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "refresh", dry_run: true },
     answer: DONE,
     readsRules: false,
-    pin: 1663,
+    pin: 1661,
     base: 1684,
   },
   {
@@ -117,7 +121,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "apply", ids: ["absent"], dry_run: true },
     answer: DONE,
     readsRules: true,
-    pin: 1665,
+    pin: 1663,
     base: 1684,
   },
   {
@@ -126,7 +130,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { action: "list" },
     answer: DONE,
     readsRules: false,
-    pin: 1655,
+    pin: 1653,
     base: 1660,
   },
   {
@@ -135,7 +139,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { action: "write", target: "Ghost", apply: true },
     answer: DONE,
     readsRules: true,
-    pin: 1666,
+    pin: 1664,
     base: 1684,
   },
   {
@@ -149,7 +153,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     answer: DONE,
     readsRules: false,
-    pin: 1663,
+    pin: 1661,
     base: 1684,
   },
   {
@@ -158,8 +162,19 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { file_path: "source.md" },
     answer: DONE,
     readsRules: true,
-    pin: 1675,
+    pin: 1673,
     base: 1677,
+  },
+  {
+    // A submit that validates the artifact and commits it, to the session opened below.
+    label: "brain_write_session submit",
+    name: "brain_write_session",
+    args: { op: "submit", text: SUBMITTED },
+    answer: DONE,
+    commits: SESSION_TARGET,
+    readsRules: false,
+    pin: 1656,
+    base: 1656,
   },
 ];
 
@@ -180,6 +195,23 @@ afterAll(() => {
   if (template !== undefined) rmSync(template.root, { recursive: true, force: true });
 });
 
+/** A session opened for {@link SESSION_TARGET} in the environment of the traced call. */
+function openedSession(
+  f: Fixture,
+  vault: string,
+  env: Record<string, string>,
+): { readonly session_id: string } {
+  const opened = traceCliRoute(
+    ["brain", "session", "open", "--target", SESSION_TARGET, "--json", "--vault", vault],
+    env,
+    f.root,
+    ROUTE_NOW_ISO,
+  );
+  expect(opened.exitCode).toBe(0);
+  const { session_id } = JSON.parse(opened.stdout) as { readonly session_id: string };
+  return { session_id };
+}
+
 describe("the tools that hand operations to the notes files", () => {
   for (const route of ROUTES) {
     test(`${route.label} loads within its figure`, () => {
@@ -199,17 +231,21 @@ describe("the tools that hand operations to the notes files", () => {
         ...envFor(f),
         OPEN_SECOND_BRAIN_CONFIG: harness.configPath,
       };
+      const session = route.commits === undefined ? {} : openedSession(f, harness.vault, env);
       const trace = traceMcpRoute(
         harness.vault,
         harness.configPath,
         route.name,
-        route.args,
+        { ...route.args, ...session },
         env,
         ROUTE_NOW_ISO,
       );
       console.log(`${route.label} loads ${trace.files.length} src files (before ${route.base})`);
       expect(trace.exitCode).toBe(0);
       expect(JSON.parse(trace.stdout)).toEqual(route.answer);
+      if (route.commits !== undefined) {
+        expect(readFileSync(join(harness.vault, route.commits), "utf8")).toContain("# Route pin");
+      }
       expect(trace.files.includes(RULES_HANDLE)).toBe(route.readsRules);
       expect(trace.files.length).toBeLessThanOrEqual(route.pin);
       expect(trace.files.length).toBeLessThanOrEqual(route.base);

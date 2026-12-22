@@ -20,7 +20,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * first time it runs, does what another writer would (removes or renames a
  * file), then runs the real tar. POSIX only (the shim is a shell script).
  */
-import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -41,6 +41,7 @@ import lockfile from "proper-lockfile";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { buildManifest } from "../../../src/core/brain/manifest.ts";
 import { productTransientKind } from "../../../src/core/snapshots/snapshot-transient.ts";
+import * as safeFs from "../../../src/core/store/safe-fs.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { createSnapshot } from "../../../src/core/snapshots/snapshot.ts";
 import { acquireLockSync } from "../../../src/core/brain/sync-lockfile.ts";
@@ -177,6 +178,22 @@ describe("the classifier", () => {
 
     expect(existsSync(path)).toBe(false);
     expect(productTransientKind(path, "pinned.md.lock", stat, beside)).toBe("vanished");
+  });
+
+  test("a lock whose guarded opener finds no file while the name is gone is vanished", () => {
+    const path = join(brain, "pinned.md.lock");
+    writeFileSync(path, "1234\n");
+    const stat = lstatSync(path);
+    rmSync(path);
+    // The opener can return null for a file it opened that vanished before
+    // its name check (Windows); the name being gone still says vanished.
+    const opener = spyOn(safeFs, "openRegularFileForRead").mockReturnValue(null);
+    try {
+      expect(productTransientKind(path, "pinned.md.lock", stat, beside)).toBe("vanished");
+      expect(opener).toHaveBeenCalledTimes(1);
+    } finally {
+      opener.mockRestore();
+    }
   });
 
   test("a lock directory gone before it is read is vanished", () => {

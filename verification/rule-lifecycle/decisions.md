@@ -183,9 +183,11 @@ The same check is the slowest where the machine is slow: on one run of
 the leg it reached the limit of one check, 180 seconds at the time, and
 ended `INCONCLUSIVE`, while the next slowest check took 62 seconds. That
 limit is 360 seconds since the change `model-check-limit`, so the check
-has room on a slow machine. With it the leg stays within its budget:
-that run took 648 seconds as a whole with the check stopped at 180
-seconds, so the leg takes at most 828 seconds when the check uses the
-whole limit, under the 900 seconds of rule 13. No bound, model, trace,
+has room on a slow machine. By estimate the leg stays within its budget:
+that run took 648 seconds with the check stopped at 180 seconds and the
+trace rederivation skipped. With the other checks at the same times the
+model checks end by 828 seconds when the check uses the whole limit, and
+the rederivation, 22 seconds on a development machine, brings that to
+about 850 seconds, under the 900 seconds of rule 13. No bound, model, trace,
 fault or verdict rule changed, and a check that reaches the limit still
 ends `INCONCLUSIVE` and fails the gate.
