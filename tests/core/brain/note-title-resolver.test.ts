@@ -305,6 +305,30 @@ describe("a vault root that is not absolute", () => {
   });
 });
 
+describe("an absolute vault root that does not exist", () => {
+  test("holds no note, so each kind of target is refused with its own code", () => {
+    const codeOf = (target: string): unknown => {
+      const root = join(vault, "missing");
+      try {
+        return resolveNoteTarget(
+          root,
+          target,
+          processDirsEnv(),
+          defaultConfigPath(),
+          testRulePolicy,
+        );
+      } catch (error) {
+        return error instanceof NoteTitleResolutionError ? error.code : error;
+      }
+    };
+    expect([codeOf("Daily/a.md"), codeOf("a"), codeOf("[[a]]")]).toEqual([
+      "path_not_found",
+      "not_found",
+      "not_found",
+    ]);
+  });
+});
+
 describe("a drive-relative note path", () => {
   const VAULT = "C:\\vault";
 

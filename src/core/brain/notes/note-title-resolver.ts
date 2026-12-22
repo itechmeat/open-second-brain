@@ -67,8 +67,9 @@ export function resolveNoteTarget(
   }
 
   // A root the paths door refuses is the caller's fault, never a missing
-  // note: judged once, before either branch reads a folder.
-  resolveVaultNotePath(vault, ".");
+  // note: judged once, before either branch reads a folder. An absolute
+  // root that does not exist holds no note, which each branch reports.
+  resolveVaultNotePath(vault, ".", { mustExist: false });
   if (body.includes("/")) {
     return resolveByPath(vault, body);
   }
