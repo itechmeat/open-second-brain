@@ -421,7 +421,7 @@ A notes-owned command whose handler opens the policy groups at its demand point 
 #### Scenario: The route pins
 
 - **WHEN** `tests/cli/notes-routes.test.ts` traces the session submit, the session approve and the panel submit commands in fresh processes
-- **THEN** each loads at most 427 files against 430 before the policy groups moved to the demand point, and the applied note lifecycle move at most 699 against 711
+- **THEN** each loads at most 427 files against 430 before the policy groups moved to the demand point, and the applied note lifecycle move at most 696 against 711
 
 ### Requirement: The reach census follows policy operations
 
