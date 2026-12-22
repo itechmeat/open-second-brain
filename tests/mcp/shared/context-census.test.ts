@@ -54,6 +54,7 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/brain/report-snapshot.ts": 1,
   "src/core/brain/runtime-notices.ts": 1,
   "src/core/brain/secrets/envelope.ts": 2,
+  "src/core/runtime/custom-task-host.ts": 1,
   "src/core/runtime/owner-acl.ts": 1,
   "src/core/runtime/secret-invocation.ts": 1,
   "src/core/brain/session-lifecycle.ts": 1,

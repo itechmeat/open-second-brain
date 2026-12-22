@@ -749,6 +749,12 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "nothing behind on the machine",
   ],
   [
+    "src/core/runtime/custom-task-host.ts",
+    "it reads the home directory only to start a declared custom command in it when the " +
+      "declaration names no directory; it builds no path to write, and whatever the operator's " +
+      "own command does there is that command's state, not this program's",
+  ],
+  [
     "src/core/upkeep/maintenance/custom-tasks.ts",
     "it reads the home directory only to hand it to a declared custom task as its default " +
       "working directory; it builds no path to write, and whatever the operator's own command " +
