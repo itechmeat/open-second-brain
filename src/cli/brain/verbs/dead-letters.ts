@@ -341,7 +341,7 @@ async function deadLettersRecover(argv: string[]): Promise<number> {
     return unknownId(id);
   }
 
-  const { planRecovery, applyRecovery, DeadLetterRecoveryError } = await (
+  const { planRecovery, applyRecovery, DeadLetterRecoveryError, DEAD_LETTER_ITEM_VERDICT } = await (
     await import("../../../core/upkeep/index.ts")
   )
     .openUpkeep()
@@ -378,7 +378,7 @@ async function deadLettersRecover(argv: string[]): Promise<number> {
         ok(`  reason: ${plan.classification.reason}`);
         for (const i of plan.items) {
           ok(
-            `  ${i.topic}: ${verdictText(i.verdict)}${i.reason !== undefined ? ` (${i.reason})` : ""}`,
+            `  ${i.topic}: ${verdictText(i.verdict, DEAD_LETTER_ITEM_VERDICT)}${i.reason !== undefined ? ` (${i.reason})` : ""}`,
           );
         }
         ok("nothing written; re-run with --apply --yes to write");
@@ -482,11 +482,13 @@ async function deadLettersRecover(argv: string[]): Promise<number> {
  * verdict's - "quarantined" reading as "refused" would tell the operator
  * the wrong thing.
  */
-const VERDICT_TEXT: Readonly<Record<DeadLetterRecoveryItemVerdict, string>> = Object.freeze({
-  write: "will write",
-  staged: "will stage for approval",
-  dedup: "already on disk (dedup)",
-  refused: "refused",
+const verdictTexts = (
+  names: UpkeepDeadLettersGroup["DEAD_LETTER_ITEM_VERDICT"],
+): Readonly<Record<DeadLetterRecoveryItemVerdict, string>> => ({
+  [names.write]: "will write",
+  [names.staged]: "will stage for approval",
+  [names.dedup]: "already on disk (dedup)",
+  [names.refused]: "refused",
 });
 
 /**
@@ -494,8 +496,11 @@ const VERDICT_TEXT: Readonly<Record<DeadLetterRecoveryItemVerdict, string>> = Ob
  * through the typed plan in this build; the named refusal is the guard
  * for a verdict that reaches this surface unrendered.
  */
-export function verdictText(verdict: string): string {
-  const text = VERDICT_TEXT[verdict as DeadLetterRecoveryItemVerdict];
+export function verdictText(
+  verdict: string,
+  names: UpkeepDeadLettersGroup["DEAD_LETTER_ITEM_VERDICT"],
+): string {
+  const text = verdictTexts(names)[verdict as DeadLetterRecoveryItemVerdict];
   if (text === undefined) {
     throw new Error(`dead-letters: unknown recovery item verdict ${JSON.stringify(verdict)}`);
   }
