@@ -44,11 +44,11 @@ Only K, H, I and J touch `handler.ts`, one after the other. Whichever of two cha
 
 ## 0. Base
 
-- [ ] 0.1 Confirm by name that `search-door` and `pulse-renumber-store` are merged. Run `bun run boundaries:check -- --base origin/main`.
-- [ ] 0.2 Repeat every figure of the design's Context and Decision 6 with its commands and `bun run boundaries:measure -- --save "$T/base"`. Trace also the stop hook with the model on, the watch service, the owner's subcommands and `o2b view`. Correct the design where a figure differs.
+- [x] 0.1 Confirm by name that `search-door` and `pulse-renumber-store` are merged. Run `bun run boundaries:check -- --base origin/main`.
+- [x] 0.2 Repeat every figure of the design's Context and Decision 6 with its commands and `bun run boundaries:measure -- --save "$T/base"`. Trace also the stop hook with the model on, the watch service, the owner's subcommands and `o2b view`. Correct the design where a figure differs.
 - [x] 0.3 Read every `catch` of the unit and of its callers, and list which can hide a missing member. Compare with the table of Decision 5.
-- [ ] 0.4 Save the digests of `fold.ts` and `verification/pulse`. Run the pulse suites, `bun run verify:models --only pulse` and `bun test tests/verification/pulse`; all pass before the first edit.
-- [ ] 0.5 Capture, for each subcommand and both operations of the tool, the answer, exit code and records on a fixed temporary store, with identifiers and times masked. Task 8.2 compares with it.
+- [x] 0.4 Save the digests of `fold.ts` and `verification/pulse`. Run the pulse suites, `bun run verify:models --only pulse` and `bun test tests/verification/pulse`; all pass before the first edit.
+- [x] 0.5 Capture, for each subcommand and both operations of the tool, the answer, exit code and records on a fixed temporary store, with identifiers and times masked. Task 8.2 compares with it.
 
 ## 1. Tests first (design Decision 2)
 
@@ -101,12 +101,12 @@ Only K, H, I and J touch `handler.ts`, one after the other. Whichever of two cha
 
 ## 8. Contract and acceptance
 
-- [ ] 8.1 Write `docs/modules/core/pulse.md` and `tests/contract/pulse-promises.test.ts`. Record a disabled-behaviour run for each promise and guard.
-- [ ] 8.2 Compare with the capture of 0.5 and the digests of 0.4: equal.
-- [ ] 8.3 Compare loads with `$T/base` for every route of Decision 6. No total is above its base; lower the pins that gained slack. Write `accepted-loads.json` only for what the comparison lists.
-- [ ] 8.4 Run each violation of Decision 1's table and see it fail with its own message.
-- [ ] 8.5 Run `bun run verify:models --only pulse` and `bun test tests/verification/pulse`: fifteen rows, each with control and witness, within half of the leg's timeout.
-- [ ] 8.6 Regenerate with `bun run scripts/pack-manifest.ts --write`, `bun run catalog:build` and `bun run sync-plugin-mirrors`. The surface snapshots and the golden store do not change.
+- [x] 8.1 Write `docs/modules/core/pulse.md` and `tests/contract/pulse-promises.test.ts`. Record a disabled-behaviour run for each promise and guard.
+- [x] 8.2 Compare with the capture of 0.5 and the digests of 0.4: equal.
+- [x] 8.3 Compare loads with `$T/base` for every route of Decision 6. No total is above its base; lower the pins that gained slack. Write `accepted-loads.json` only for what the comparison lists.
+- [x] 8.4 Run each violation of Decision 1's table and see it fail with its own message.
+- [x] 8.5 Run `bun run verify:models --only pulse` and `bun test tests/verification/pulse`: fifteen rows, each with control and witness, within half of the leg's timeout.
+- [x] 8.6 Regenerate with `bun run scripts/pack-manifest.ts --write`, `bun run catalog:build` and `bun run sync-plugin-mirrors`. The surface snapshots and the golden store do not change.
 - [ ] 8.7 Run type check, lint, `fmt:check`, `check:paths:strict`, the contract and architecture tests, then the whole suite once in four shards.
-- [ ] 8.8 State the measured level and unmet conditions. Correct this folder and run `openspec validate pulse-board-door --strict`.
+- [x] 8.8 State the measured level and unmet conditions. Correct this folder and run `openspec validate pulse-board-door --strict`.
 - [ ] 8.9 Archive the change after the change that creates `policy-module` is archived.

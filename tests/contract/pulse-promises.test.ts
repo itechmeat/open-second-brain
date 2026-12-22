@@ -252,7 +252,10 @@ test("4. a snapshot is written from a whole read or not at all", () => {
 });
 
 describe("5. the change command stays out of the way of a write", () => {
-  const host = (calls: string[]): PulseDispatcherHost => ({
+  const host = (
+    calls: string[],
+    during: () => Promise<void> = async () => undefined,
+  ): PulseDispatcherHost => ({
     pid: 4_000_000,
     alive: () => true,
     startIdentity: () => "started",
@@ -260,6 +263,7 @@ describe("5. the change command stays out of the way of a write", () => {
     onStop: () => () => undefined,
     runCommand: async (request) => {
       calls.push(request.input);
+      await during();
       return {
         status: 0,
         signal: null,
@@ -298,21 +302,33 @@ describe("5. the change command stays out of the way of a write", () => {
       write([notice(summary)]);
     }
     setSystemTime();
-    const run = (calls: string[], pid?: number): Promise<number> =>
+    const run = (
+      calls: string[],
+      pid?: number,
+      during: () => Promise<void> = async () => undefined,
+    ): Promise<number> =>
       runPulseDispatcher(store, {
         now: Date.now,
-        host: { ...host(calls), ...(pid === undefined ? {} : { pid }) },
+        host: { ...host(calls, during), ...(pid === undefined ? {} : { pid }) },
         settings: viewWith().host,
       });
     const calls: string[] = [];
     const late: string[] = [];
-    const first = run(calls);
-    expect(await run(late, 4_000_001)).toBe(0);
+    // A change that comes while the first command runs waits in the queue,
+    // and the second dispatcher starts beside it.
+    const first = run(calls, undefined, async () => {
+      if (calls.length !== 1) return;
+      tick();
+      write([notice("While it runs")], { view: viewWith({ alive: () => true }) });
+      setSystemTime();
+      expect(await run(late, 4_000_001)).toBe(0);
+    });
     expect(await first).toBe(0);
     expect(late).toEqual([]);
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(2);
     expect(calls[0]).toContain("One change");
     expect(calls[0]).toContain("Another change");
+    expect(calls[1]).toContain("While it runs");
   });
 });
 
