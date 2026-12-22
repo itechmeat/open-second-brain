@@ -46,6 +46,7 @@ import {
   DEVICE_SWITCHED_KIND as MIGRATION_DEVICE_SWITCHED_KIND,
   isDeviceSwitched,
 } from "./switch-facts.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { lookAtDirectory, VaultUnexaminableError } from "../vault-unexaminable.ts";
 import { withLocalLock } from "./local-lock.ts";
@@ -157,17 +158,17 @@ export function hasLegacyTree(vault: string | null): boolean {
   return look === "present";
 }
 
-function markerPath(): string {
-  return join(storesStateDir(processDirsEnv()), SWITCH_MARKER_FILE);
+function markerPath(dirs: PlatformDirsEnv = processDirsEnv()): string {
+  return join(storesStateDir(dirs), SWITCH_MARKER_FILE);
 }
 
 function markerKey(root: string, device: string): string {
   return `${root}\u0000${device}`;
 }
 
-function readMarker(): Set<string> {
+function readMarker(path: string = markerPath()): Set<string> {
   try {
-    const parsed = JSON.parse(readFileSync(markerPath(), "utf8")) as { switched?: unknown };
+    const parsed = JSON.parse(readFileSync(path, "utf8")) as { switched?: unknown };
     if (!Array.isArray(parsed.switched)) return new Set();
     return new Set(
       parsed.switched
@@ -191,17 +192,22 @@ function readMarker(): Set<string> {
  * survive an unreadable store, and the switch record in the store stays
  * the source of truth.
  */
-function updateMarker(change: (known: Set<string>) => boolean, strict = false): void {
+function updateMarker(
+  change: (known: Set<string>) => boolean,
+  strict = false,
+  dirs?: PlatformDirsEnv,
+): void {
   try {
-    mkdirSync(dirname(markerPath()), { recursive: true });
-    withLocalLock(markerPath(), () => {
-      const known = readMarker();
+    const path = markerPath(dirs);
+    mkdirSync(dirname(path), { recursive: true });
+    withLocalLock(path, () => {
+      const known = readMarker(path);
       if (!change(known)) return;
       const switched = [...known].map((key) => {
         const [r, d] = key.split("\u0000") as [string, string];
         return { root: r, device: d };
       });
-      atomicWriteFileSync(markerPath(), `${JSON.stringify({ switched }, null, 2)}\n`);
+      atomicWriteFileSync(path, `${JSON.stringify({ switched }, null, 2)}\n`);
     });
   } catch (err) {
     // see above; a strict update (a clear) reports its failure
@@ -209,27 +215,41 @@ function updateMarker(change: (known: Set<string>) => boolean, strict = false): 
   }
 }
 
-/** Switches seen in this process, so a switched machine reads its store once. */
+/**
+ * Switches seen in this process, so a switched machine reads its store
+ * once. Kept per marker file: a switch recorded in one state folder is no
+ * answer for another.
+ */
 const seenSwitched = new Set<string>();
 
-function writeMarker(root: string, device: string, strict = false): void {
+function seenKey(key: string, dirs?: PlatformDirsEnv): string {
+  return `${markerPath(dirs)}\u0000${key}`;
+}
+
+function writeMarker(root: string, device: string, strict = false, dirs?: PlatformDirsEnv): void {
   const key = markerKey(root, device);
-  updateMarker((known) => {
-    if (known.has(key)) return false;
-    known.add(key);
-    return true;
-  }, strict);
+  updateMarker(
+    (known) => {
+      if (known.has(key)) return false;
+      known.add(key);
+      return true;
+    },
+    strict,
+    dirs,
+  );
 }
 
 /**
  * Record on this machine that `device` switched to the store at `root`
  * (the sticky marker). The migration calls it as it switches the device;
  * it throws when the marker cannot be written, so a run that cannot make
- * its switch durable is finished by the next `migrate-store`.
+ * its switch durable is finished by the next `migrate-store`. The marker
+ * lies in the state folder of `dirs` (default: this process's), here and in
+ * the two functions below that take it.
  */
-export function recordSwitchMarker(root: string, device: string): void {
-  writeMarker(root, device, true);
-  seenSwitched.add(markerKey(root, device));
+export function recordSwitchMarker(root: string, device: string, dirs?: PlatformDirsEnv): void {
+  writeMarker(root, device, true, dirs);
+  seenSwitched.add(seenKey(markerKey(root, device), dirs));
 }
 
 /**
@@ -242,8 +262,12 @@ export function recordSwitchMarker(root: string, device: string): void {
 export function deviceSwitchedHere(
   store: Pick<StoreHandle, "root" | "partitions">,
   device: string,
+  dirs?: PlatformDirsEnv,
 ): boolean {
-  return readMarker().has(markerKey(store.root, device)) || isDeviceSwitched(store, device);
+  return (
+    readMarker(markerPath(dirs)).has(markerKey(store.root, device)) ||
+    isDeviceSwitched(store, device)
+  );
 }
 
 function vaultOf(context: StoreOnlyContext): string | null {
@@ -268,9 +292,10 @@ function configuredSwitchKey(configPath?: string): { root: string; device: strin
 
 /** Whether the sticky marker (or this process) names `key` switched. */
 function markedKey(key: string): boolean {
-  if (seenSwitched.has(key)) return true;
+  const seen = seenKey(key);
+  if (seenSwitched.has(seen)) return true;
   if (!readMarker().has(key)) return false;
-  seenSwitched.add(key);
+  seenSwitched.add(seen);
   return true;
 }
 
@@ -310,7 +335,7 @@ function isSwitched(context: StoreOnlyContext, options: StoreOnlyOptions): boole
     switched = false;
   }
   if (switched && options.persistSwitch !== false) {
-    seenSwitched.add(key);
+    seenSwitched.add(seenKey(key));
     writeMarker(root, device);
   }
   return switched;
@@ -502,8 +527,8 @@ export function isStoreOnly(
  * fails throws (a lock that stays busy, a failed write): a rollback must
  * not report success while the marker still names the device.
  */
-export function clearSwitchMarker(root: string, device: string): void {
+export function clearSwitchMarker(root: string, device: string, dirs?: PlatformDirsEnv): void {
   const key = markerKey(root, device);
-  seenSwitched.delete(key);
-  updateMarker((known) => known.delete(key), true);
+  seenSwitched.delete(seenKey(key, dirs));
+  updateMarker((known) => known.delete(key), true, dirs);
 }

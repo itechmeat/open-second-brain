@@ -26,7 +26,6 @@
  */
 
 import { existsSync, lstatSync } from "node:fs";
-import { homedir } from "node:os";
 import { isAbsolute, join, normalize, posix, resolve, win32 } from "node:path";
 
 import { defaultConfigPath, discoverConfig, resolveVault } from "../config.ts";
@@ -351,16 +350,17 @@ function defaultRoot(source: StoreRootSource): ResolvedStoreRoot {
  * The store root for this process: the environment, the machine config at
  * `configPath` (default: the resolved config path) and the configured vault
  * (or `vault`, when the caller resolved it already and goes on with it).
+ * `dirs` replaces the platform, the home folder and the environment the
+ * root itself is resolved from (default: this process's).
  */
 export function resolveConfiguredStoreRoot(
   configPath?: string,
   vault?: string | null,
+  dirs: PlatformDirsEnv = processDirsEnv(),
 ): ResolvedStoreRoot {
   const path = configPath ?? defaultConfigPath();
   return resolveStoreRoot({
-    platform: process.platform,
-    home: homedir(),
-    env: process.env,
+    ...dirs,
     config: discoverConfig(path).data,
     configPath: path,
     vault: vault === undefined ? resolveVault(path) : vault,

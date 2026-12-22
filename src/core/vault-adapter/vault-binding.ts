@@ -34,6 +34,7 @@ import { dirname, join, resolve } from "node:path";
 
 import { readDeviceId } from "../config.ts";
 import { atomicWriteFileSync, sleepSync } from "../fs-atomic.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { inspectStore } from "../store/store-open.ts";
@@ -102,11 +103,13 @@ export class VaultBindingMismatchError extends Error {
 export interface VaultBindingOptions {
   /** The machine config the store root and the device id come from. */
   readonly configPath?: string;
+  /** The platform folders the binding file lies in (default: this process's). */
+  readonly dirs?: PlatformDirsEnv;
 }
 
 /** The binding file of this machine. */
-export function vaultBindingPath(): string {
-  return join(storesStateDir(processDirsEnv()), VAULT_BINDING_FILE);
+export function vaultBindingPath(dirs: PlatformDirsEnv = processDirsEnv()): string {
+  return join(storesStateDir(dirs), VAULT_BINDING_FILE);
 }
 
 interface DirIdentity {
@@ -288,7 +291,7 @@ export function bindVaultToStore(
   if (device === null || device === "") return null;
   let store: VaultBindingStore | null = options.store ?? null;
   if (store === null) {
-    const root = resolveConfiguredStoreRoot(options.configPath).root;
+    const root = resolveConfiguredStoreRoot(options.configPath, undefined, options.dirs).root;
     const found = inspectStore(root);
     if (found === null) return null;
     store = { root, storeId: found.storeId };
@@ -303,7 +306,7 @@ export function bindVaultToStore(
     ino: identity.ino,
     bound_at: new Date().toISOString(),
   };
-  const path = vaultBindingPath();
+  const path = vaultBindingPath(options.dirs);
   mkdirSync(dirname(path), { recursive: true });
   withLocalLock(path, () => {
     const kept = bindingsToKeep(path).filter((b) => !sameStore(b, store.root, store.storeId));
@@ -321,8 +324,8 @@ export function bindVaultToStore(
  * bind repairs it, and the other stores' bindings it may hold are not
  * dropped with it.
  */
-export function unbindVaultFromStore(root: string): void {
-  const path = vaultBindingPath();
+export function unbindVaultFromStore(root: string, dirs?: PlatformDirsEnv): void {
+  const path = vaultBindingPath(dirs);
   if (!existsSync(path)) return;
   const storeId = storeIdAt(root);
   withLocalLock(path, () => {
@@ -359,14 +362,14 @@ export function vaultBindingStatus(
 ): VaultBindingStatus {
   let root: string;
   try {
-    root = resolveConfiguredStoreRoot(options.configPath).root;
+    root = resolveConfiguredStoreRoot(options.configPath, undefined, options.dirs).root;
   } catch {
     return { state: "unbound" };
   }
   const storeId = storeIdAt(root);
   let bindings: VaultBinding[];
   try {
-    bindings = readVaultBindings();
+    bindings = readVaultBindings(vaultBindingPath(options.dirs));
   } catch (err) {
     if (err instanceof VaultBindingsUnreadableError) return { state: "unreadable", path: err.path };
     throw err;

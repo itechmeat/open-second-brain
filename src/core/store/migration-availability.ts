@@ -24,8 +24,9 @@ import { join } from "node:path";
 
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
 import { readDeviceId } from "../config.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { DEVICE_SWITCHED_KIND, DEVICE_UNSWITCHED_KIND } from "./switch-facts.ts";
-import { vaultBindingStatus } from "../vault-adapter/vault-binding.ts";
+import { vaultBindingStatus, type VaultBindingOptions } from "../vault-adapter/vault-binding.ts";
 import { holdsLegacyData } from "./legacy-tree.ts";
 import { deviceSwitchedHere } from "./store-only.ts";
 import { withoutSeenRecording } from "./seen-shards.ts";
@@ -73,6 +74,10 @@ export interface MigrationAvailabilitySource {
   /** The vault whose legacy tree is looked at; `null` when there is none. */
   readonly vault: string | null;
   readonly configPath?: string | undefined;
+  /** This machine's device id, `null` for none (default: the configured one). */
+  readonly device?: string | null | undefined;
+  /** The platform folders the machine's records lie in (default: this process's). */
+  readonly dirs?: PlatformDirsEnv | undefined;
 }
 
 /**
@@ -89,8 +94,11 @@ function isDirectory(path: string): boolean {
   }
 }
 
-function bindingOptions(configPath: string | undefined): { configPath?: string } {
-  return configPath !== undefined ? { configPath } : {};
+function bindingOptions(source: MigrationAvailabilitySource): VaultBindingOptions {
+  return {
+    ...(source.configPath !== undefined ? { configPath: source.configPath } : {}),
+    ...(source.dirs !== undefined ? { dirs: source.dirs } : {}),
+  };
 }
 
 function messageOf(err: unknown): string {
@@ -104,17 +112,17 @@ function storeSide(source: MigrationAvailabilitySource): {
   error: string | null;
 } {
   try {
-    const { root, origin } = resolveConfiguredStoreRoot(source.configPath);
+    const { root, origin } = resolveConfiguredStoreRoot(source.configPath, undefined, source.dirs);
     // The vault looked at may not be the configured one; a root inside it is just as wrong.
     if (source.vault !== null && storeRootForbiddenInVault(root, source.vault, process.platform)) {
       throw new StoreRootInsideVaultError(root, source.vault, origin);
     }
     const store = inspectStore(root);
     if (store === null) return { storeExists: false, switched: false, error: null };
-    const device = readDeviceId(source.configPath);
+    const device = source.device === undefined ? readDeviceId(source.configPath) : source.device;
     // The reader the store-only write path uses, so the status block and
     // the doctor never disagree with the writers.
-    const switched = device !== null && deviceSwitchedHere(store, device);
+    const switched = device !== null && deviceSwitchedHere(store, device, source.dirs);
     return { storeExists: true, switched, error: null };
   } catch (err) {
     return { storeExists: null, switched: false, error: messageOf(err) };
@@ -136,7 +144,7 @@ export function migrationAvailability(source: MigrationAvailabilitySource): Migr
   // `migrate-store` imports it through the transition path.
   const binding =
     switched && source.vault !== null
-      ? vaultBindingStatus(source.vault, bindingOptions(source.configPath))
+      ? vaultBindingStatus(source.vault, bindingOptions(source))
       : null;
   const covered = binding?.state === "match";
   // A damaged binding file says nothing about the vault: it is the

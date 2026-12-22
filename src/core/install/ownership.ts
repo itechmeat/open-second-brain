@@ -670,6 +670,13 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "never runs on a user's machine as part of the product",
   ],
   [
+    "scripts/stopped-migration-fixture.ts",
+    "a maintainer script: it runs an unpacked release's migration in one temp-rooted scratch " +
+      "directory with a scratch home and XDG directories, writes the fixture into the " +
+      "repository's own tests folder and removes the scratch directory on every exit path; it " +
+      "never runs on a user's machine as part of the product",
+  ],
+  [
     "scripts/test-selection-audit.ts",
     "a CI script of the daily audit: it replays failed tests in one scratch directory under " +
       "RUNNER_TEMP or the temp root, and its replayer removes that directory on every exit " +

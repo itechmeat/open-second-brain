@@ -5,6 +5,7 @@
  * every unmapped entry, and it writes nothing.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { STATE_SURFACE_ID } from "../../../src/core/state/surfaces.ts";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -179,6 +180,25 @@ describe("planMigrationDryRun", () => {
     expect(lanes.partitions).toEqual({ shared: 1, private: 1, "private-when-held": 0 });
     expect(surface("standing_rules").items).toBe(2);
     expect(surface("exact_state").items).toBe(1);
+  });
+
+  test("finds the ledgers of claims, decisions and commits by the names their writers use", () => {
+    const row = `${JSON.stringify({ ts: "2026-11-05T10:00:00Z", id: "row" })}\n`;
+    fx.write("Brain/truth/claims.dev-a.jsonl", row);
+    fx.write("Brain/truth/decision-change.dev-a.jsonl", row);
+    fx.write("Brain/logs/decisions/2026-11.dev-a.jsonl", row);
+    fx.write("Brain/projects/git/a-repo/commits.dev-a.jsonl", row);
+    const before = plan.unmapped;
+    plan = planMigrationDryRun(fx.vault);
+    expect(plan.unmapped).toEqual(before);
+    for (const id of [
+      "truth_claims",
+      STATE_SURFACE_ID.decisionReceipts,
+      STATE_SURFACE_ID.decisionLedger,
+      "git_commits",
+    ]) {
+      expect([id, surface(id).items + surface(id).unparseable]).toEqual([id, 1]);
+    }
   });
 
   test("two user folders that take one lane are listed, the one spelled as the lane imported", () => {

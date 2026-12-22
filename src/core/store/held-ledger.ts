@@ -85,9 +85,10 @@ export function recordHeldPartitions(
 export function lostHeldPartitions(
   root: string,
   held: ReadonlySet<StorePartition>,
+  dirs?: PlatformDirsEnv,
 ): StorePartition[] {
   if (STORE_PARTITIONS.every((p) => held.has(p))) return [];
-  const dir = ledgerDir();
+  const dir = ledgerDir(dirs);
   return STORE_PARTITIONS.filter((p) => !held.has(p) && existsSync(markerPath(dir, root, p)));
 }
 

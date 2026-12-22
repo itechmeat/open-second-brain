@@ -7,6 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
 import { isoSecond, relativeAge } from "../../src/core/brain/time.ts";
+import { isoSecondAt } from "../../src/core/paths/index.ts";
 import { lexCode } from "../helpers/source-lexer.ts";
 import { SOURCE_SCAN_BUDGET_MS } from "../helpers/source-scan-timeout.ts";
 
@@ -62,6 +63,17 @@ describe("isoSecond", () => {
   test("renders whole-second UTC and defaults to the current instant", () => {
     expect(isoSecond(new Date("2026-05-29T12:00:00.789Z"))).toBe("2026-05-29T12:00:00Z");
     expect(isoSecond()).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+  });
+
+  test("agrees with the form that takes the observation time, for every instant a run may start at", () => {
+    for (const text of [
+      "2026-05-29T12:00:00Z",
+      "2026-12-31T23:59:59.999Z",
+      "1970-01-01T00:00:00.001Z",
+    ]) {
+      const at = new Date(text);
+      expect(isoSecondAt({ nowMs: at.getTime() })).toBe(isoSecond(at));
+    }
   });
 
   /**

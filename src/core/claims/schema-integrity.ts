@@ -60,10 +60,14 @@ import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { listShardedFiles } from "../brain/ledger-shards.ts";
 import {
+  SCHEMA_DECIDED_RECORDS_FIELD,
+  SCHEMA_IMPORT_BASELINE_ACTION,
   SCHEMA_MUTATION_AUDIT_DIR,
   schemaMutationAuditDir,
 } from "../audit/attestation/store-facts.ts";
 export {
+  SCHEMA_DECIDED_RECORDS_FIELD,
+  SCHEMA_IMPORT_BASELINE_ACTION,
   SCHEMA_MUTATION_AUDIT_DIR,
   schemaMutationAuditDir,
 } from "../audit/attestation/store-facts.ts";
@@ -411,19 +415,6 @@ export function assessSchemaPackIntegrity(vault: string): SchemaPackIntegrity {
     mismatches,
   });
 }
-
-/**
- * Audit-row field naming the records that decided the pack after an
- * apply, each as `<id>:<digest>` of the version the row attests.
- */
-export const SCHEMA_DECIDED_RECORDS_FIELD = "decided";
-
-/**
- * The `action` of the row the migration's import writes (task 3.12): it
- * attests the schema records the import wrote, carries no digest, and is
- * never the newest apply.
- */
-export const SCHEMA_IMPORT_BASELINE_ACTION = "schema_import_baseline";
 
 /** What the schema audit rows of a store attest. */
 export interface SchemaAttestation {

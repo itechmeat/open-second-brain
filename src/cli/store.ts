@@ -54,8 +54,7 @@ import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
 import { cmdStoreDevice, STORE_DEVICE_USAGE } from "./store-device.ts";
 import { cmdStorePartition, STORE_PARTITION_USAGE } from "./store-partition.ts";
-import { cmdStoreMoveIntoVault, STORE_MOVE_USAGE } from "./store-move.ts";
-import { cmdStorePath, STORE_PATH_USAGE } from "./store-path.ts";
+import { cmdStorePath, STORE_MOVE_USAGE, STORE_PATH_USAGE } from "./store-path.ts";
 import { cmdStoreShard, STORE_SHARD_USAGE } from "./store-shard.ts";
 
 const INIT_USAGE =
@@ -84,7 +83,8 @@ export async function handleStoreSubcommand(argv: ReadonlyArray<string>): Promis
     case "shard":
       return cmdStoreShard(rest);
     case "move-into-vault":
-      return cmdStoreMoveIntoVault(rest);
+      // Loaded with its verb: it brings the store migration.
+      return (await import("./store-move.ts")).cmdStoreMoveIntoVault(rest);
     default:
       process.stderr.write(`error: unknown store verb: ${verb}\n${USAGE}\n`);
       return STORE_EXIT.usage;

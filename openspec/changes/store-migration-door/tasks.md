@@ -42,28 +42,28 @@ Compare the file lists with the open branches again before a slice starts.
 
 ## 1. Safety properties (design Decision 2)
 
-- [ ] 1.1 Go through the tables of held and repaired properties and run each named test alone. Correct a row that names the wrong one. G1: write `step-order.test.ts`.
+- [x] 1.1 Go through the tables of held and repaired properties and run each named test alone. Correct a row that names the wrong one. G1: write `step-order.test.ts`.
 - [ ] 1.2 G2: the fixture of runs an earlier release began, one for each stopped phase of a migration, then for a stopped rollback and removal. Check its form against the code of release 2.6.4.
-- [ ] 1.3 G4: the foreign manifest.
-- [ ] 1.4 G5: the unknown phase.
-- [ ] 1.5 G6: the failed write of `state.json`.
+- [x] 1.3 G4: the foreign manifest.
+- [x] 1.4 G5: the unknown phase.
+- [x] 1.5 G6: the failed write of `state.json`.
 - [ ] 1.6 G6: the step `snapshot-taken` in `migrate.ts` and the kill there.
-- [ ] 1.7 G9: two vaults in one process.
+- [x] 1.7 G9: two vaults in one process.
 - [ ] 1.8 G3: a store of an unknown format at the entries `newer-format.test.ts` does not cover.
 - [ ] 1.9 Run the replay and the fault patches. For G1 to G6 and G9 record one run with the behaviour disabled.
 
 ## 2. Names (design Decision 3)
 
-- [ ] 2.1 Write `tests/contract/store-migration-direction.test.ts` with the edges of the base as its list.
-- [ ] 2.2 The rows of part 1 that touch no file of the corrections: the kernel doors, the audit facts, the two schema names, the three grammars, the truth folder, `SWITCHED_SKILLS_DIR` and the preference field. Each owner keeps its name and its inventory; the door tests of claims, policy and rules stay unchanged.
+- [x] 2.1 Write `tests/contract/store-migration-direction.test.ts` with the edges of the base as its list.
+- [x] 2.2 The rows of part 1 that touch no file of the corrections: the kernel doors, the audit facts, the two schema names, the three grammars, the truth folder, `SWITCHED_SKILLS_DIR` and the preference field. Each owner keeps its name and its inventory; the door tests of claims, policy and rules stay unchanged.
 - [ ] 2.3 The rest: the three functions of the removal marker, `secretFolderOf`, and the imports of these names in the files the corrections change.
 
 ## 3. Ports (design Decision 4)
 
 Each of 3.2 to 3.5 begins with the failing rows of G7 for its port, one for each entry and member, with a case for the failure that stays absorbed, and brings the catches of Decision 5 that lie around it.
 
-- [ ] 3.1 Give the storage adapters their explicit parameter. Run the tests of each changed file.
-- [ ] 3.2 The four refusal helpers raise `MissingOperationError`. Then G8: write `context.test.ts` with the decoy and see it fail; M4: replace each read of device, configuration, store location, machine state and home folder. Remove `resolveAppendShardId()` and `configuredStore()` without an argument.
+- [x] 3.1 Give the storage adapters their explicit parameter. Run the tests of each changed file. `store-relocation.ts` keeps the configuration path as its default until 3.2.
+- [ ] 3.2 The four refusal helpers raise `MissingOperationError`. Then G8: write `context.test.ts` with the decoy and see it fail; M4: replace each read of device, configuration, store location, machine state and home folder. Remove `resolveAppendShardId()` and `configuredStore()` without an argument. The move into the vault passes its place to `store-relocation.ts`, and the configuration path leaves that file. `inspectStore()` and the ledger of seen shards still read the platform folders of the process: give both the folders of the caller.
 - [ ] 3.3 M5: process identity, host name, liveness, exit cleanup and the environment of the removal worker, `upgrade-state.ts` included. Exercise a live, a stopped, a reused and an undecidable holder.
 - [ ] 3.4 Add the read groups `settingsImport` of policy and `preferenceText` of rules and the two names of the secrets door, with their door tests, group types and the lines of their contract pages. Look whether one of the three capabilities is in `openspec/specs/` by now, and if so carry its delta as Decision 1 states.
 - [ ] 3.5 M1, M2, M3, M6 and M7 with their callers.
@@ -79,7 +79,7 @@ Each of 3.2 to 3.5 begins with the failing rows of G7 for its port, one for each
 
 - [ ] 5.1 `hooks/lib/device-audit-dir.ts` and its four hooks.
 - [ ] 5.2 `auto-removal-notice.ts` and `relocation-surface.ts` with their readers; the foreground import in `ensure-current.ts`.
-- [ ] 5.3 The import of `store-move.ts` in `src/cli/store.ts` when its verb runs.
+- [x] 5.3 The import of `store-move.ts` in `src/cli/store.ts` when its verb runs.
 - [ ] 5.4 M3 through `runAutoViewPass` and its callers of Decision 4; `runAutoTransition` stays a static import until 7.5. Measure `view-render` and the dream pass.
 
 ## 6. Acceptance of part 1

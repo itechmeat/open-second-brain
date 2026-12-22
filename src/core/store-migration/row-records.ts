@@ -21,7 +21,7 @@ import { BRAIN_PENDING_REL } from "../brain/path-constants.ts";
 import { continuityRowRecord } from "../audit/continuity/store.ts";
 import type { ContinuityRecord } from "../audit/continuity/types.ts";
 import { RECEIPT_OPAQUE_FIELDS } from "../brain/idempotency-ledger.ts";
-import { DERIVED_FIELDS, normalizeDerivedKeys, withPreferenceProse } from "../rules/preference.ts";
+import { withPreferenceProse } from "../rules/preference.ts";
 import { ORIGIN_CHANNEL, ORIGIN_CHANNEL_FIELD } from "../origin-channel.ts";
 import {
   LOG_CHAIN_FIELDS,
@@ -31,6 +31,7 @@ import {
 } from "../brain/log.ts";
 import { auditRowNamesPrivatePage, type AuditRecord } from "../reliability/audit.ts";
 import type { Authority } from "../store/constants.ts";
+import { DERIVED_FIELDS, normalizeDerivedKeys } from "../store/preference-fields.ts";
 import type { FrontmatterMap } from "../types.ts";
 import {
   auditRowRecord,

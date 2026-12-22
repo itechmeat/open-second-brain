@@ -102,7 +102,6 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/store-migration/auto-state.ts": 2,
   "src/core/runtime/process-identity.ts": 2,
   "src/core/store/store-location.ts": 1,
-  "src/core/store/store-paths.ts": 1,
   "src/core/store/store-relocation.ts": 1,
   // Process-wide by nature: whether this process is a test runner without
   // the suite's preload (its entry file, NODE_ENV and the preload's mark).

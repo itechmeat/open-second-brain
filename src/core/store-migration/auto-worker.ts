@@ -59,8 +59,8 @@
 
 import { resolveAppendShardId } from "../brain/ledger-shards.ts";
 import { listMetrics } from "../audit/metrics.ts";
-import { isoSecond } from "../brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
+import { isoSecondAt } from "../paths/index.ts";
 import {
   describeSelfHealUpgradeLock,
   readSelfHealUpgradeLock,
@@ -1104,7 +1104,7 @@ function succeed(
     // the device and the snapshot, never a local path.
     return guarded(() =>
       w.logEvent({
-        timestamp: isoSecond(a.now),
+        timestamp: isoSecondAt({ nowMs: a.now.getTime() }),
         eventType: BRAIN_LOG_EVENT_KIND.storeMigrationDone,
         agent,
         body: {
@@ -1192,7 +1192,7 @@ function recordRow(a: Attempt, w: ClaimedWrites, payload: Record<string, unknown
   return guarded(() =>
     w.metric({
       surface: AUTO_MIGRATION_SURFACE,
-      runAt: isoSecond(a.now),
+      runAt: isoSecondAt({ nowMs: a.now.getTime() }),
       payload: { duration_ms: Math.round(performance.now() - a.started), ...payload },
     }),
   );

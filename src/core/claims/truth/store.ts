@@ -29,11 +29,13 @@ import { parseFrontmatter } from "../../vault.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { vaultRelative } from "../../path-safety.ts";
 import {
+  CLAIMS_GRAMMAR,
+  CLAIMS_STEM,
   JSONL_LEDGER_EXT,
-  jsonlLedgerGrammar,
   parseShardedName,
   shardedFileName,
 } from "../../brain/ledger-shards.ts";
+import { BRAIN_TRUTH_REL } from "../../brain/path-constants.ts";
 import { normalizeEntityName } from "../entities/canonical.ts";
 import { ANCHORED_WIKILINK_RE, stripWikilinkDecoration } from "../../brain/wikilink.ts";
 import { computeTruthState } from "./fold.ts";
@@ -113,8 +115,7 @@ export class ClaimWindowRefusal extends Error {
 // `claims.jsonl` or `claims.<deviceId>.jsonl`; device ids are lowercase
 // slugs, and Syncthing conflict copies are never shards (the shared
 // ledger-shard grammar rejects them).
-const CLAIMS_STEM = "claims";
-export const CLAIMS_GRAMMAR = jsonlLedgerGrammar(CLAIMS_STEM);
+export { CLAIMS_GRAMMAR };
 
 /** Extension appended when a source target names no file as given. */
 const NOTE_EXTENSION = ".md";
@@ -190,7 +191,7 @@ function frontmatterWindowBound(meta: FrontmatterMap, key: string): string | und
 }
 
 export function truthDir(vault: string): string {
-  return join(vault, "Brain", "truth");
+  return join(vault, BRAIN_TRUTH_REL);
 }
 
 export function truthStatePath(vault: string): string {

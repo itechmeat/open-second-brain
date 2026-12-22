@@ -372,15 +372,24 @@ export class MigrationGateHeldError extends Error {
   constructor(
     readonly gate: MigrationGate,
     readError?: string,
+    dirs?: PlatformDirsEnv,
   ) {
     super(
       readError === undefined
         ? `another brain store migration holds this machine's migration gate (run ${gate.run_id}, ` +
             `since ${gate.since}); let it finish, or resume it with \`${MIGRATION_GATE_NEXT_COMMAND}\``
-        : `this machine's migration gate ${migrationGatePath()} cannot be read (${readError}); ` +
+        : `this machine's migration gate ${migrationGatePath(dirs)} cannot be read (${readError}); ` +
             "nothing was changed. Try again in a moment",
     );
   }
+}
+
+/** Who holds the gate, and in which platform folders it lies. */
+export interface MigrationGatePlace {
+  /** The process of the run (default: this one). */
+  readonly pid?: number;
+  /** The platform folders (default: this process's). */
+  readonly dirs?: PlatformDirsEnv;
 }
 
 /**
@@ -392,24 +401,30 @@ export class MigrationGateHeldError extends Error {
  * run never lifts another's protection. A damaged gate is replaced: the
  * migration is its remedy. A gate that cannot be read at all is refused
  * too: it may be another run's live gate.
+ *
+ * `at` names the holder's process and the platform folders the gate lies in
+ * (default: this process and its folders).
  */
 export function holdMigrationGate(
   vault: string,
   runId: string,
   started: string | null = null,
+  at: MigrationGatePlace = {},
 ): void {
-  const state = readMigrationGateState();
-  if (state.kind === "unreadable") throw new MigrationGateHeldError(UNREADABLE_GATE, state.code);
+  const state = readMigrationGateState(at.dirs);
+  if (state.kind === "unreadable") {
+    throw new MigrationGateHeldError(UNREADABLE_GATE, state.code, at.dirs);
+  }
   if (state.kind === "held" && !gateNames(state.gate, vault)) {
     throw new MigrationGateHeldError(state.gate);
   }
-  const path = migrationGatePath();
+  const path = migrationGatePath(at.dirs);
   mkdirSync(dirname(path), { recursive: true });
   const gate: MigrationGate = {
     vault: resolve(vault),
     run_id: runId,
     since: new Date().toISOString(),
-    pid: process.pid,
+    pid: at.pid ?? process.pid,
     ...(started === null ? {} : { started }),
   };
   atomicWriteFileSync(path, `${JSON.stringify(gate, null, 2)}\n`);
@@ -421,19 +436,19 @@ export function holdMigrationGate(
  * gate is released by any run on any vault; a gate that cannot be read is
  * left in place (it may be another run's live gate).
  */
-export function releaseMigrationGate(vault: string, runId: string): void {
-  const state = readMigrationGateState();
+export function releaseMigrationGate(vault: string, runId: string, dirs?: PlatformDirsEnv): void {
+  const state = readMigrationGateState(dirs);
   if (state.kind === "none" || state.kind === "unreadable") return;
   if (state.kind === "held" && (!gateNames(state.gate, vault) || state.gate.run_id !== runId)) {
     return;
   }
   try {
-    unlinkSync(migrationGatePath());
+    unlinkSync(migrationGatePath(dirs));
   } catch {
     // already gone
   }
   try {
-    unlinkSync(progressPath());
+    unlinkSync(progressPath(dirs));
   } catch {
     // never reported, or already gone
   }
@@ -466,9 +481,10 @@ export function recordMigrationGateProgress(
   runId: string,
   progress: string,
   counts?: { readonly journaled: number; readonly planned: number },
+  dirs?: PlatformDirsEnv,
 ): void {
   try {
-    const path = progressPath();
+    const path = progressPath(dirs);
     mkdirSync(dirname(path), { recursive: true });
     const body: MigrationGateProgress = { run_id: runId, progress, ...counts };
     atomicWriteFileSync(path, `${JSON.stringify(body)}\n`);
@@ -481,9 +497,12 @@ export function recordMigrationGateProgress(
  * The progress the run `runId` last recorded, or null (none, another
  * run's, unreadable). The one reader of the progress file.
  */
-export function readMigrationGateProgress(runId: string): MigrationGateProgress | null {
+export function readMigrationGateProgress(
+  runId: string,
+  dirs?: PlatformDirsEnv,
+): MigrationGateProgress | null {
   try {
-    const parsed = JSON.parse(readFileSync(progressPath(), "utf8")) as Record<string, unknown>;
+    const parsed = JSON.parse(readFileSync(progressPath(dirs), "utf8")) as Record<string, unknown>;
     if (parsed["run_id"] !== runId || typeof parsed["progress"] !== "string") return null;
     const journaled = parsed["journaled"];
     const planned = parsed["planned"];
@@ -514,8 +533,8 @@ export function describeMigrationGateProgress(p: MigrationGateProgress): string 
 }
 
 /** The progress the gate's run last recorded, as the refusal says it, or null. */
-function readGateProgress(gate: MigrationGate): string | null {
-  const p = readMigrationGateProgress(gate.run_id);
+function readGateProgress(gate: MigrationGate, dirs?: PlatformDirsEnv): string | null {
+  const p = readMigrationGateProgress(gate.run_id, dirs);
   return p === null ? null : describeMigrationGateProgress(p);
 }
 
@@ -600,8 +619,8 @@ export function migrationGateRefuses(vault: string): boolean {
  * every vault (fails closed). Only the holder's own writes, inside
  * {@link asMigrationGateHolder}, pass.
  */
-export function assertNoMigrationInProgress(vault: string): void {
-  const refusal = migrationGateRefusal(vault);
+export function assertNoMigrationInProgress(vault: string, dirs?: PlatformDirsEnv): void {
+  const refusal = migrationGateRefusal(vault, dirs);
   if (refusal === null) return;
   const recorder = REFUSALS.getStore();
   if (recorder !== undefined && recorder.refused === null) recorder.refused = refusal;
@@ -613,28 +632,32 @@ export function assertNoMigrationInProgress(vault: string): void {
  * lets it through ({@link assertNoMigrationInProgress} without the throw),
  * for a writer that degrades instead of failing and says why.
  */
-export function migrationGateRefusal(vault: string): MigrationInProgressError | null {
-  const gated = gatedFor(vault);
+export function migrationGateRefusal(
+  vault: string,
+  dirs?: PlatformDirsEnv,
+): MigrationInProgressError | null {
+  const gated = gatedFor(vault, dirs);
   if (gated === null) return null;
   if ("fault" in gated) return new MigrationInProgressError(UNREADABLE_GATE, gated);
   // The refusal path only: what the run's holder and progress are.
   return new MigrationInProgressError(gated.gate, {
     holder: refusalHolder(gated.gate),
-    progress: readGateProgress(gated.gate),
+    progress: readGateProgress(gated.gate, dirs),
   });
 }
 
 /** Why a write to `vault` is refused (the gate, or a gate file fault), or null. */
 function gatedFor(
   vault: string,
+  dirs?: PlatformDirsEnv,
 ): { readonly gate: MigrationGate } | { readonly fault: GateFault } | null {
-  const { state, text } = readGate();
+  const { state, text } = readGate(dirs);
   if (state.kind === "none") return null;
   if (state.kind !== "held") {
     return {
       fault: {
         kind: state.kind,
-        path: migrationGatePath(),
+        path: migrationGatePath(dirs),
         ...(state.kind === "unreadable" ? { code: state.code } : {}),
       },
     };

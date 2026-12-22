@@ -71,6 +71,13 @@ export const BRAIN_PLEDGES_REL = posix.join(BRAIN_ROOT_REL, "pledges");
 /** Declared-thesis register pages: `Brain/theses/thesis-<slug>.md` (D3). */
 export const BRAIN_THESES_REL = posix.join(BRAIN_ROOT_REL, "theses");
 export const BRAIN_DECISIONS_REL = posix.join(BRAIN_ROOT_REL, "decisions");
+/** The truth ledger's shards, its state file and the decision-change receipts. */
+export const BRAIN_TRUTH_REL = posix.join(BRAIN_ROOT_REL, "truth");
+/**
+ * Directory NAME of accepted skills outside the legacy tree: in the vault
+ * of a switched machine, in the device state of a machine with no vault.
+ */
+export const SWITCHED_SKILLS_DIR = "skills";
 /**
  * Knowledge-gap task notes: `Brain/gap-tasks/gap-<hash>.md` (A3 /
  * t_67d38036). Plain durable note files - never on the Hermes kanban board.

@@ -40,15 +40,16 @@ import {
 import { brainConfigPath } from "../brain/paths.ts";
 import { VAULT_MAP_REL, VAULT_MAP_SETTING } from "../paths/index.ts";
 import { DEFAULT_BRAIN_CONFIG } from "../brain/policy/defaults.ts";
-import { brainConfigKey, brainKeyHome, brainSettingKey } from "../brain/policy/settings-keys.ts";
+import { brainConfigKey, brainKeyHome } from "../brain/policy/settings-keys.ts";
 import {
   SCHEMA_DECIDED_RECORDS_FIELD,
   SCHEMA_IMPORT_BASELINE_ACTION,
   SCHEMA_MUTATION_AUDIT_DIR,
-} from "../claims/schema-integrity.ts";
+} from "../audit/attestation/store-facts.ts";
 import { schemaRecordAttestation, STORE_SCHEMA_PACK_SOURCE } from "../claims/schema-pack-store.ts";
 import { parseBrainYaml } from "../brain/yaml-parse.ts";
 import { canonicalJson } from "../integrity/index.ts";
+import { brainSettingKey } from "../text/index.ts";
 import { appendRecord } from "../store/appender.ts";
 import {
   AUTHORITY_FIELD,
@@ -72,10 +73,10 @@ export {
   BRAIN_YAML_KEYS,
   brainConfigKey,
   brainKeyHome,
-  brainSettingKey,
   type BrainKeyHome,
   type BrainKeyRule,
 } from "../brain/policy/settings-keys.ts";
+export { brainSettingKey };
 
 /**
  * Whether `value` equals the shipped default of `block.field` (or of the

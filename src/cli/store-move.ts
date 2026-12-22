@@ -25,9 +25,7 @@ import {
 import { MOVE_INTO_VAULT_COMMAND, STORE_VAULT_DIR } from "../core/store/constants.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
-
-export const STORE_MOVE_USAGE =
-  "usage: o2b store move-into-vault [--dry-run] [--carry] [--config <file>] [--json]";
+import { STORE_MOVE_USAGE } from "./store-path.ts";
 
 const EXIT = Object.freeze({ ok: 0, refused: 1, usage: 2 } as const);
 
