@@ -16,7 +16,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
@@ -30,7 +30,14 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
-import { cutInHalf, filesBelow, stopFs, treeOf, type StoppedFs } from "./fixtures/stopped-fs.ts";
+import {
+  cutInHalf,
+  filesBelow,
+  STOPPED,
+  stopFs,
+  treeOf,
+  type StoppedFs,
+} from "./fixtures/stopped-fs.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -84,7 +91,7 @@ function remove(r: Ready, stopAt = 0): { result: RemovalResult | null; stopped: 
       now: new Date(AT),
     });
   } catch (error) {
-    if (!faults.stopped()) throw error;
+    if (!String(error).includes(STOPPED)) throw error;
   }
   const stopped = faults.stopped();
   faults.restore();
@@ -163,6 +170,9 @@ describe("what a removal of an earlier release left when it stopped", () => {
     journal(r);
     r.a.write(index, "");
     expectRemoved(r, remove(r).result);
+    // Neither index is kept: a rebuild recreates it.
+    const kept = filesBelow(dirname(r.archive));
+    expect(kept.filter((path) => basename(path) === "brain.sqlite")).toEqual([]);
   });
 
   test("a page edited in the vault since keeps its edit and the archived version", () => {
@@ -176,6 +186,24 @@ describe("what a removal of an earlier release left when it stopped", () => {
     const kept = filesBelow(dirname(r.archive)).map((path) => readFileSync(path, "utf8"));
     expect(kept).toContain(r.before.get(PAGE)!);
   });
+});
+
+test("on one volume, a root sync created again is merged into the archive", () => {
+  const r = ready();
+  mkdirSync(r.archive, { recursive: true });
+  for (const top of ROOTS) renameSync(join(r.a.vault, top), join(r.archive, top));
+  journal(r);
+  const edit = r.before.get(PAGE)!.replace("Open rule", "Open rule edited since");
+  r.a.write(PAGE, edit);
+  const result = removeLegacyTree(r.a.vault, r.a.store(), {
+    agent: "t",
+    force: true,
+    now: new Date(AT),
+  });
+  expectRemoved(r, result, new Map([...r.before, [PAGE, edit]]));
+  if (!result.removed) throw new Error("not removed");
+  // The replaced version is kept, and the report names where.
+  expect(readFileSync(at(result.replaced!, PAGE), "utf8")).toBe(r.before.get(PAGE)!);
 });
 
 test("a removal across volumes stopped at each change, twice, then finished", () => {

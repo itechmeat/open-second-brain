@@ -253,6 +253,13 @@ export function readRollbackRecord(dir: string): RollbackRecordRead {
   }
 }
 
+/**
+ * What a rollback notes before it touches the tree (`rollback.ts`), for the
+ * run that resumes it. A record of its own, never {@link ROLLBACK_STATE_FILE}:
+ * a rollback that was refused before its restore did not begin one.
+ */
+export const ROLLBACK_RESTORE_FILE = "rollback-restore.json";
+
 /** The journal of the records a rollback wrote back (`rollback.ts`). */
 export const ROLLBACK_JOURNAL_FILE = "rollback-journal.jsonl";
 
@@ -262,6 +269,7 @@ export const ROLLBACK_JOURNAL_FILE = "rollback-journal.jsonl";
  * rollback starts from the new migration's snapshot.
  */
 export function clearRollbackRecord(dir: string): void {
+  rmSync(join(dir, ROLLBACK_RESTORE_FILE), { force: true });
   rmSync(join(dir, ROLLBACK_STATE_FILE), { force: true });
   rmSync(join(dir, ROLLBACK_JOURNAL_FILE), { force: true });
 }

@@ -21,6 +21,7 @@
 
 import { createHash } from "node:crypto";
 import {
+  chmodSync,
   copyFileSync,
   lstatSync,
   mkdirSync,
@@ -29,11 +30,12 @@ import {
   readlinkSync,
   realpathSync,
   rmSync,
+  type Stats,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
-import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
 
 import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import { WRITE_LANE } from "../brain/freeze-marker.ts";
@@ -446,15 +448,25 @@ export function snapshotCopyIn(backup: MigrationBackup): string | null {
   }
 }
 
-/** Put every backed-up file back at its vault path, verified by hash. */
+/**
+ * Put every backed-up file back at its vault path, verified by hash. Each is
+ * copied beside its place, under the name of an atomic write in flight, and
+ * renamed: a stop leaves the file whole, as the restored tree holds it.
+ */
 export function restoreMigrationBackups(vault: string, backup: MigrationBackup): number {
   for (const row of backup.files) {
     const parts = row.path.split("/");
     const target = join(vault, ...parts);
-    copyInto(join(backup.dir, FILES_DIR, ...parts), target);
-    if (sha256File(target) !== row.sha256) {
+    const temp = join(dirname(target), `.${basename(target)}.${process.pid}.${Date.now()}.0.tmp`);
+    copyInto(join(backup.dir, FILES_DIR, ...parts), temp);
+    if (sha256File(temp) !== row.sha256) {
+      rmSync(temp, { force: true });
       throw new MigrationBackupError(`the restored ${row.path} does not match its backup`);
     }
+    // The backup is readable by its owner only; the file keeps the mode it has.
+    const there = lstatSync(target, { throwIfNoEntry: false });
+    if (there?.isFile() === true) chmodSync(temp, there.mode & 0o777);
+    renameWithRetry(temp, target);
   }
   return backup.files.length;
 }
@@ -550,9 +562,19 @@ export function* entriesOf(root: string, rel = ""): IterableIterator<string> {
   for (const name of readdirSync(path).toSorted()) yield* entriesOf(root, join(rel, name));
 }
 
+/** What stands at `path`, or undefined: nothing, or a file where a folder of the path would be. */
+export function entryAt(path: string): Stats | undefined {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOTDIR") return undefined;
+    throw error;
+  }
+}
+
 /** Whether `a` and `b` hold the same: two folders, two equal links or files of equal bytes. */
 export function sameEntry(a: string, b: string): boolean {
-  const [one, two] = [lstatSync(a), lstatSync(b, { throwIfNoEntry: false })];
+  const [one, two] = [lstatSync(a), entryAt(b)];
   if (two === undefined) return false;
   if (one.isDirectory()) return two.isDirectory();
   if (one.isSymbolicLink()) return two.isSymbolicLink() && readlinkSync(a) === readlinkSync(b);
@@ -570,14 +592,19 @@ export function treeWithin(a: string, b: string): boolean {
 /**
  * The files of the tree at `root` that are their namesake in `whole` cut
  * short, or of its length with a tail never written: what a copy into the
- * live tree leaves when it stops in the middle of a file.
+ * live tree leaves when it stops in the middle of a file. A file `skip`
+ * names is not read.
  */
-export function filesCutShort(root: string, whole: string): string[] {
+export function filesCutShort(
+  root: string,
+  whole: string,
+  skip: (rel: string) => boolean = () => false,
+): string[] {
   const cut: string[] = [];
   for (const rel of entriesOf(root)) {
     const [found, full] = [join(root, rel), join(whole, rel)];
-    const [one, two] = [lstatSync(found), lstatSync(full, { throwIfNoEntry: false })];
-    if (!one.isFile() || two?.isFile() !== true || one.size > two.size) continue;
+    const [one, two] = [lstatSync(found), entryAt(full)];
+    if (!one.isFile() || two?.isFile() !== true || one.size > two.size || skip(rel)) continue;
     const [bytes, wanted] = [readFileSync(found), readFileSync(full)];
     if (bytes.equals(wanted)) continue;
     const differs = bytes.findIndex((byte, i) => byte !== wanted[i]);

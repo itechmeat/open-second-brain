@@ -2371,7 +2371,13 @@ interrupted rollback resumes without writing anything twice, whatever point
 of the restore it stopped at. Files that a rollback of 2.6.4 or earlier left
 half copied are taken out and restored whole from the snapshot; the tree as
 it stood is kept first, and the report names the copy (`legacy_tree_kept`
-in `--json`), so an edit made in between is not lost. Doctor on that
+in `--json`), so an edit made in between is not lost. A rollback stopped
+again still names it, and a later copy is beside it with a number added.
+Once the tree is restored, a resumed rollback only writes the store's records
+back: pages you added in between stay, a page you deleted may come back, and
+a page you edited that a record of the store has to replace is copied to the
+same place first and named the same way.
+Doctor on that
 machine reports `migration-available` again; to switch again, run
 `o2b brain migrate-store` once more.
 
@@ -2393,9 +2399,10 @@ o2b brain migrate-store --remove-legacy
 ```
 
 An interrupted removal is finished by running the same command again, also
-when the archive is on another volume than the vault. A version of a file it
-has to replace is kept beside the archive, in the folder of the same name
-ending in `.replaced`. It refuses, and moves nothing, while a file in the
+when the archive is on another volume than the vault, or when sync brought
+the tree back in the meantime. A version of a file it has to replace is kept
+beside the archive, in the folder of the same name ending in `.replaced`,
+and the report names that folder (`replaced` in `--json`). It refuses, and moves nothing, while a file in the
 vault is its archived version cut short: that is half a copy or your own
 edit, and the message says how to keep either.
 

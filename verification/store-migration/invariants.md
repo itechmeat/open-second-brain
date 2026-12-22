@@ -108,8 +108,8 @@ difference.
    tree stays.
 8. `nothingLeavesUnkept`. Left: both roots move into the archive and
    then the removal marker is written. Right: the move **stops after
-   the first root because the second destination already exists**. Every
-   root is in the archive once and the marker is written last (S8).
+   the first root because the second destination is taken and what holds
+   it cannot be set aside**. Every root is in the archive once and the marker is written last (S8).
    Left: the archive holds both roots and the marker exists. Right: the
    marker is absent and the vault still holds the root that did not
    move.

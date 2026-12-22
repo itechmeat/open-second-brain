@@ -4,19 +4,38 @@
  * migration, takes no half copied page for an edit, and loses no edit made
  * between the two runs.
  */
-import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  truncateSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 
 import { writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { migrationGatePath, readMigrationGate } from "../../../src/core/migration-gate.ts";
+import {
+  readMigrationBackup,
+  restoreMigrationBackups,
+} from "../../../src/core/store-migration/backup.ts";
 import { migrationDir, readMigrationState } from "../../../src/core/store-migration/journal.ts";
-import type { RollbackResult } from "../../../src/core/store-migration/rollback.ts";
+import { LEGACY_TREE_REMOVED_KIND } from "../../../src/core/store-migration/migration-records.ts";
+import {
+  RollbackRefusedError,
+  type RollbackResult,
+} from "../../../src/core/store-migration/rollback.ts";
+import { appendRecord } from "../../../src/core/store/appender.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
-import { cutInHalf, stopFs, treeOf, type StoppedFs } from "./fixtures/stopped-fs.ts";
+import { cutInHalf, STOPPED, stopFs, treeOf, type StoppedFs } from "./fixtures/stopped-fs.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -35,22 +54,24 @@ afterEach(() => {
 interface Migrated {
   readonly a: Machine;
   readonly brain: string;
+  readonly vaultId: string;
   /** The legacy tree before the migration. */
   readonly before: Map<string, string>;
   /** Files the migration itself added to the tree. */
   readonly own: ReadonlyArray<string>;
 }
 
-function migrated(): Migrated {
+function migrated(prepare?: (vault: string) => void): Migrated {
   fleet = makeFleet(["dev-a"]);
   const a = fleet.machine("dev-a");
   a.use();
-  writeVaultIdentity(a.vault);
+  const identity = writeVaultIdentity(a.vault);
+  prepare?.(a.vault);
   const brain = join(a.vault, "Brain");
   const before = treeOf(brain);
   expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
   const own = [...legacyTree(brain).keys()].filter((rel) => !before.has(rel));
-  return { a, brain, before, own };
+  return { a, brain, vaultId: identity.vault_id, before, own };
 }
 
 /** The legacy tree now, without the snapshot archives. */
@@ -91,6 +112,15 @@ function leaveDeadGate(m: Migrated): void {
   );
 }
 
+/** Make every legacy file anew, as an earlier release's restore did: deleted, then copied. */
+function makeAnew(m: Migrated): void {
+  for (const [rel, text] of legacyTree(m.brain)) {
+    const path = join(m.brain, ...rel.split("/"));
+    rmSync(path);
+    writeFileSync(path, text, "latin1");
+  }
+}
+
 function drop(m: Migrated, ...names: string[]): void {
   for (const name of names) rmSync(join(m.brain, name), { recursive: true, force: true });
 }
@@ -118,6 +148,7 @@ describe("the tree a rollback of an earlier release left when it stopped", () =>
       const m = migrated();
       const records = m.a.records().length;
       drop(m, "log", "inbox");
+      if (!gate) makeAnew(m);
       cutInHalf(join(m.brain, ...PAGE.split("/")));
       const half = readFileSync(join(m.brain, ...PAGE.split("/")), "utf8");
       if (gate) leaveDeadGate(m);
@@ -132,6 +163,17 @@ describe("the tree a rollback of an earlier release left when it stopped", () =>
       expect(readFileSync(join(result.legacy_tree_kept!, ...PAGE.split("/")), "utf8")).toBe(half);
     });
   }
+
+  test("the last file half copied, nothing missing, gate opened", () => {
+    const m = migrated();
+    const records = m.a.records().length;
+    makeAnew(m);
+    cutInHalf(join(m.brain, ...PAGE.split("/")));
+    const result = rollback(m.a.vault);
+    expectRestored(m, result);
+    expect(m.a.records().length).toBe(records + 1);
+    expect(result.legacy_tree_kept).not.toBeNull();
+  });
 
   test("a page of full length whose tail was never written", () => {
     const m = migrated();
@@ -155,36 +197,111 @@ describe("the tree a rollback of an earlier release left when it stopped", () =>
 
 test("a page another machine shortened after the switch keeps its edit", () => {
   const m = migrated();
+  const shorter = shortenPinned(m);
+  rollback(m.a.vault);
+  expectShortened(m, shorter);
+});
+
+/** Run the rollback, stopped at change `at`; its result when it had fewer changes. */
+function stopRollback(m: Migrated, at: number): RollbackResult | null {
+  faults = stopFs(at, [m.brain]);
+  let result: RollbackResult | null = null;
+  try {
+    result = rollback(m.a.vault);
+  } catch (error) {
+    if (!String(error).includes(STOPPED)) throw error;
+  }
+  faults.restore();
+  faults = null;
+  return result;
+}
+
+/** `pinned.md` without its last words, as an edit that shortened it leaves it. */
+function shortenPinned(m: Migrated): string {
   const text = m.before.get("pinned.md")!;
   const shorter = text.slice(0, text.indexOf(" today."));
   m.a.write("Brain/pinned.md", shorter);
-  rollback(m.a.vault);
+  return shorter;
+}
+
+function expectShortened(m: Migrated, shorter: string): void {
   const now = readFileSync(join(m.brain, "pinned.md"), "utf8");
   expect(now).toContain(shorter);
   expect(now).not.toContain("today");
+}
+
+test("a shortened page keeps its edit when other pages and a whole folder were deleted", () => {
+  const m = migrated();
+  drop(m, PAGE, "inbox");
+  const shorter = shortenPinned(m);
+  rollback(m.a.vault);
+  expectShortened(m, shorter);
+});
+
+test("a page shortened after a killed rollback of this release keeps its edit", () => {
+  const m = migrated();
+  // Stopped at its first change inside the tree: nothing was deleted yet.
+  expect(stopRollback(m, 1)).toBeNull();
+  leaveDeadGate(m);
+  const shorter = shortenPinned(m);
+  rollback(m.a.vault);
+  expectShortened(m, shorter);
+});
+
+test("the copy of the tree is named by the error of a stopped run and the report of the next", () => {
+  const m = migrated();
+  cutInHalf(join(m.brain, ...PAGE.split("/")));
+  const half = readFileSync(join(m.brain, ...PAGE.split("/")), "utf8");
+  leaveDeadGate(m);
+  // The first change is the half copy taken out, the second is in the restore.
+  faults = stopFs(2, [m.brain]);
+  expect(() => rollback(m.a.vault)).toThrow(/kept in .*rollback-kept/);
+  faults.restore();
+  faults = null;
+  const result = rollback(m.a.vault);
+  expectRestored(m, result);
+  expect(readFileSync(join(result.legacy_tree_kept!, ...PAGE.split("/")), "utf8")).toBe(half);
+});
+
+test("a stop while a backed-up file is put back leaves the file that was there", () => {
+  const m = migrated();
+  const backup = readMigrationBackup(migrationDir(m.a.store()))!;
+  expect(backup.files.some((row) => row.path.startsWith("Brain/"))).toBe(true);
+  const before = legacyTree(m.brain);
+  faults = stopFs(1, [m.brain]);
+  expect(() => restoreMigrationBackups(m.a.vault, backup)).toThrow(STOPPED);
+  faults.restore();
+  faults = null;
+  const now = legacyTree(m.brain);
+  for (const [rel, text] of before) expect([rel, now.get(rel)]).toEqual([rel, text]);
+});
+
+test.skipIf(process.platform === "win32")("a relative link is restored as it was", () => {
+  const m = migrated((vault) => symlinkSync("pinned.md", join(vault, "Brain", "link.md")));
+  rollback(m.a.vault);
+  expect(readlinkSync(join(m.brain, "link.md"))).toBe("pinned.md");
+});
+
+test("a tree another device removed is not rebuilt when a stop took the vault id", () => {
+  const m = migrated();
+  appendRecord(m.a.store(), {
+    partition: "shared",
+    stream: "settings",
+    kind: LEGACY_TREE_REMOVED_KIND,
+    agent: "t",
+    body: { authority: "human", vault_id: m.vaultId, device: "dev-b" },
+  });
+  drop(m, "vault-id.json");
+  expect(() => rollback(m.a.vault)).toThrow(RollbackRefusedError);
 });
 
 describe("a rollback stopped at each change of the restore, twice, then finished", () => {
-  /** Run the rollback, stopped at change `at`; false when it had fewer changes. */
-  const stopped = (m: Migrated, at: number): boolean => {
-    faults = stopFs(at, [m.brain]);
-    try {
-      rollback(m.a.vault);
-    } catch (error) {
-      if (!faults.stopped()) throw error;
-    }
-    const was = faults.stopped();
-    faults.restore();
-    faults = null;
-    return was;
-  };
-
   for (const edit of [false, true]) {
     test(edit ? "an edit between the runs survives" : "nothing else changes", () => {
       let reached = 0;
       for (let at = 1; ; at += edit ? 11 : 7) {
         const m = migrated();
-        if (!stopped(m, at)) break;
+        if (stopRollback(m, at) !== null) break;
         reached += 1;
         const edits: Record<string, string> = {};
         const page = join(m.brain, ...PAGE.split("/"));
@@ -193,18 +310,124 @@ describe("a rollback stopped at each change of the restore, twice, then finished
           writeFileSync(page, edited(m, PAGE));
           edits[PAGE] = "Open rule edited between the runs";
         }
-        stopped(m, at + 1);
-        // The second stop may already have been past the end.
-        if (existsSync(migrationDir(m.a.store()))) {
-          const state = readMigrationState(migrationDir(m.a.store()));
-          if (state.kind === "state" && state.state.phase !== "rolled-back") {
-            expectRestored(m, rollback(m.a.vault), edits);
-          }
-        }
+        // The second run finishes when its stop is past the end.
+        expectRestored(m, stopRollback(m, at + 1) ?? rollback(m.a.vault), edits);
         fleet!.cleanup();
         fleet = null;
       }
       expect(reached).toBeGreaterThan(1);
     });
   }
+});
+
+describe("a rollback stopped after the tree was restored", () => {
+  const STORED = "Open rule set in the store";
+  const EDIT = "Open rule edited between the runs";
+  const NEW = "preferences/pref-new.md";
+  const path = (m: Migrated, rel: string): string => join(m.brain, ...rel.split("/"));
+  const text = (m: Migrated, rel: string): string => readFileSync(path(m, rel), "utf8");
+
+  /** A migrated vault whose store holds a note and a changed preference written since. */
+  const changedSince = (): Migrated => {
+    const m = migrated();
+    const put = (kind: string, body: Record<string, unknown>): void => {
+      appendRecord(m.a.store(), { partition: "shared", stream: "events", kind, agent: "t", body });
+    };
+    put("log-event", {
+      authority: "agent",
+      timestamp: "2026-11-09T10:00:00Z",
+      event_type: "note",
+      body: { text: "written since" },
+    });
+    put("preference-set", {
+      authority: "human",
+      preference: "pref-open",
+      fields: { principle: STORED },
+    });
+    return m;
+  };
+
+  /** Stopped with the tree restored and no page written back yet. */
+  const stopBeforePages = (m: Migrated): void => {
+    const afterReplayed = (): never => {
+      throw new Error(STOPPED);
+    };
+    expect(() => rollback(m.a.vault, { hooks: { afterReplayed } })).toThrow(STOPPED);
+    expect(text(m, PAGE)).toBe(m.before.get(PAGE)!);
+  };
+
+  /** Stopped right after the changed preference was written back. */
+  const stopAfterPage = (m: Migrated): void => {
+    const real = fs.writeFileSync;
+    const spy = spyOn(fs, "writeFileSync").mockImplementation(((...args: unknown[]) => {
+      (real as (...a: unknown[]) => void)(...args);
+      if (String(args[0]) === path(m, PAGE)) throw new Error(STOPPED);
+    }) as never);
+    try {
+      expect(() => rollback(m.a.vault)).toThrow(STOPPED);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(text(m, PAGE)).toContain(STORED);
+  };
+
+  const editPages = (m: Migrated): void => {
+    m.a.write(`Brain/${PAGE}`, edited(m, PAGE));
+    m.a.write("Brain/pinned.md", "Pinned between the runs.\n");
+  };
+
+  /** The fixture has a line no import reads, so the restore kept the tree; the edits are beside. */
+  const editsOf = (result: RollbackResult): string => `${result.legacy_tree_kept!}.2`;
+
+  const keptText = (result: RollbackResult, rel: string): string =>
+    readFileSync(join(editsOf(result), ...rel.split("/")), "utf8");
+
+  const count = (m: Migrated): number => m.a.records().length;
+
+  test("edited pages are kept and named, a new page stays, a deleted one comes back", () => {
+    const m = changedSince();
+    stopBeforePages(m);
+    const records = count(m);
+    editPages(m);
+    m.a.write(`Brain/${NEW}`, edited(m, PAGE).replaceAll("pref-open", "pref-new"));
+    const inbox = [...m.before.keys()].find((rel) => /^inbox\/[^/]+\.md$/.test(rel))!;
+    rmSync(path(m, inbox));
+
+    const result = rollback(m.a.vault);
+
+    expect(text(m, PAGE)).toContain(STORED);
+    expect(keptText(result, PAGE)).toBe(edited(m, PAGE));
+    expect(keptText(result, "pinned.md")).toBe("Pinned between the runs.\n");
+    // Only the edits: not every page the replay wrote.
+    expect([...treeOf(editsOf(result)).keys()].toSorted()).toEqual(["pinned.md", PAGE]);
+    expect(text(m, NEW)).toContain(EDIT);
+    expect(existsSync(path(m, inbox))).toBe(true);
+    // The store gained the switch back and nothing else, and no row came back twice.
+    expect(count(m)).toBe(records + 1);
+    const log = [...legacyTree(m.brain)].filter(([rel]) => rel.startsWith("log/"));
+    expect(
+      log
+        .map(([, rows]) => rows)
+        .join("")
+        .split("written since").length,
+    ).toBe(2);
+  });
+
+  test("a page that already holds the version of the store is no edit", () => {
+    const m = changedSince();
+    stopAfterPage(m);
+    const result = rollback(m.a.vault);
+    expect(text(m, PAGE)).toContain(STORED);
+    expect(existsSync(editsOf(result))).toBe(false);
+  });
+
+  test("an edit of a page already written back is kept, and named after another stop", () => {
+    const m = changedSince();
+    stopAfterPage(m);
+    editPages(m);
+    stopAfterPage(m);
+    const result = rollback(m.a.vault);
+    expect(text(m, PAGE)).toContain(STORED);
+    expect(keptText(result, PAGE)).toBe(edited(m, PAGE));
+  });
 });

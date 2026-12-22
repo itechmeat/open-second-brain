@@ -412,22 +412,24 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/store-migration/rollback.ts": {
     categories: [C.archiveTransfer, C.appendOnlyLedger, C.machineArtifact],
-    calls: ["appendFileSync", "cpSync", "renameSync", "rmSync", "writeFileSync"],
+    calls: ["appendFileSync", "cpSync", "renameSync", "rmSync"],
     reason:
       "the rollback replaces Brain/ with the migration snapshot's extracted tree (the snapshot " +
       "folders kept), staged in Brain/ first and renamed into place; files an interrupted restore " +
-      "left cut short are removed once the tree is copied aside. It " +
-      "keeps its restore state and its per-record replay journal in the device-local migration " +
+      "left cut short are removed once the tree is copied aside, and a " +
+      "resumed replay copies a page edited in between aside before it writes over it. It " +
+      "keeps its restore record and state and its per-record replay journal in the device-local migration " +
       "folder.",
   },
   "src/core/store-migration/backup.ts": {
     categories: [C.archiveTransfer, C.machineArtifact, C.retentionDelete],
-    calls: ["copyFileSync", "rmSync", "writeFileSync"],
+    calls: ["chmodSync", "copyFileSync", "renameSync", "rmSync", "writeFileSync"],
     reason:
       "the migration backup copies the snapshot archive and every backup-class surface OUT of the " +
       "vault into the device-local migration folder, writes its manifest and the unparseable-item " +
       "archive there, and removes the scratch folder of its test restore; it reads the vault and " +
-      "never writes into it. The list of the sync conflict copies it keeps goes to the same " +
+      "writes into it only when a rollback puts a backed-up file back, copied beside its place, " +
+      "checked by hash and renamed over it with the mode it had. The list of the sync conflict copies it keeps goes to the same " +
       "folder through the shared atomic writer.",
   },
   "src/core/store-migration/local-state.ts": {
@@ -1909,8 +1911,11 @@ const DIRECT_WRITE_ROWS = 100;
  * 126 -> 127: `src/core/rules/rule-subject-summary.ts` keeps the counts of
  * the rule subjects (change about-me) through the shared atomic writer in
  * the store's device-local state.
+ * 129 -> 130: `src/core/store-migration/rollback.ts` notes what a
+ * rollback found before it touches the tree, for the run that resumes it, in
+ * the device-local migration folder with the shared atomic writer.
  */
-const SHARED_HELPER_ROWS = 129;
+const SHARED_HELPER_ROWS = 130;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2218,8 +2223,11 @@ const UNSTAMPED_DIRECT_ROWS = 99;
  * board export --out`, change task-board), an export file and no note.
  * 122 -> 123: the summary of the rule subjects (change about-me), counts in
  * device-local state and no note.
+ * 125 -> 126: `src/core/store-migration/rollback.ts` notes what a
+ * rollback found before it touches the tree, for the run that resumes it, in
+ * the device-local migration folder with the shared atomic writer.
  */
-const UNSTAMPED_SHARED_ROWS = 125;
+const UNSTAMPED_SHARED_ROWS = 126;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

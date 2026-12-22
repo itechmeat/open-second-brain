@@ -209,6 +209,11 @@ export type RemovalResult =
   | ({
       readonly removed: true;
       readonly archive: string;
+      /**
+       * Where versions of files the move replaced in the archive are kept,
+       * when it replaced any: the store may not hold what only they say.
+       */
+      readonly replaced?: string;
       readonly moved: ReadonlyArray<string>;
       /**
        * Vault-relative files left out of the archive and deleted, because a
@@ -272,7 +277,7 @@ export interface RemovedRebuildable {
 }
 
 /** `path`, or the first of `path.2`, `path.3`, ... that is free. */
-function freeName(path: string): string {
+export function freeName(path: string): string {
   let name = path;
   for (let n = 2; lstatSync(name, { throwIfNoEntry: false }) !== undefined; n++) {
     name = `${path}.${n}`;
@@ -319,24 +324,38 @@ function moveAcross(from: string, to: string, staging: string, replaced: string)
   for (const rel of [...entriesOf(from)].toReversed()) {
     const source = join(from, rel);
     // A folder a file appeared in refuses the delete, and the next run moves that file.
-    if (lstatSync(source).isDirectory()) rmdirSync(source);
-    else if (sameEntry(source, join(to, rel))) unlinkWithRetry(source);
-    else throw new Error(`${source} changed while it was moved; run the removal again`);
+    if (lstatSync(source).isDirectory()) {
+      unlinkWithRetry(source, { unlink: (path) => rmdirSync(path) });
+      continue;
+    }
+    // Compared again before each attempt: sync may replace the file while Windows holds it.
+    unlinkWithRetry(source, {}, () => {
+      if (sameEntry(source, join(to, rel))) return;
+      throw new Error(`${source} changed while it was moved; run the removal again`);
+    });
   }
 }
 
+/** Where the versions a move of `archive` replaces are kept: beside it. */
+const replacedBeside = (archive: string): string => `${archive}.replaced`;
+
 /**
- * Move the root `from` to `to`; across file systems, copy, verify and
- * remove (`moveAcross`). What a stopped move left at `to` is
- * completed, never deleted; `staging` and the versions it replaces go
- * beside the archive, unless the caller names another staging path.
+ * Move the root `from` to `to`, one of them in `archive`; across file
+ * systems, copy, verify and remove (`moveAcross`). So too when `to` is
+ * there: what a stopped move left is completed, never deleted, and a
+ * rename onto it would fail on every run.
  */
-function moveTree(from: string, to: string, staging = `${dirname(to)}.partial`): void {
+function moveTree(from: string, to: string, archive: string, staging: string): void {
+  const replaced = join(replacedBeside(archive), basename(to));
+  if (lstatSync(to, { throwIfNoEntry: false }) !== undefined) {
+    moveAcross(from, to, staging, replaced);
+    return;
+  }
   try {
     renameWithRetry(from, to);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
-    moveAcross(from, to, staging, join(`${dirname(to)}.replaced`, basename(to)));
+    moveAcross(from, to, staging, replaced);
   }
 }
 
@@ -362,9 +381,10 @@ function refuseCutShort(
   const cut = roots
     .filter((top) => existsSync(join(archive, top)))
     .flatMap((top) =>
-      filesCutShort(join(vault, top), join(archive, top)).map((rel) => join(top, rel)),
-    )
-    .filter((rel) => !rebuilt.some((l) => claims(l, join(vault, rel), basename(rel))));
+      filesCutShort(join(vault, top), join(archive, top), (rel) =>
+        rebuilt.some((l) => claims(l, join(vault, top, rel), basename(rel))),
+      ).map((rel) => join(top, rel)),
+    );
   if (cut.length === 0) return;
   throw new Error(
     `an interrupted removal left ${cut.slice(0, 5).join(", ")} (${cut.length} file(s)) shorter ` +
@@ -402,11 +422,11 @@ function putBack(vault: string, archive: string, journal: string): void {
   const staging = putBackStaging(vault);
   for (const top of readdirSync(archive).toSorted()) {
     const [from, to] = [join(archive, top), join(vault, top)];
-    if (!pathPresent(vault, to)) moveTree(from, to, staging);
-    // An earlier put back across file systems stopped here: one side still
-    // holds all of the other, so finishing it overwrites nothing.
-    else if (treeWithin(to, from) || treeWithin(from, to)) {
-      moveAcross(from, to, staging, `${archive}.replaced`);
+    // With the root there, an earlier put back across file systems stopped
+    // here when one side still holds all of the other: finishing it
+    // overwrites nothing.
+    if (!pathPresent(vault, to) || treeWithin(to, from) || treeWithin(from, to)) {
+      moveTree(from, to, archive, staging);
     } else blocked.push(top);
   }
   if (blocked.length > 0) {
@@ -686,7 +706,9 @@ function removeUnderGate(
     };
     atomicWriteFileSync(journal, `${JSON.stringify(entry)}\n`);
   }
-  for (const top of roots) moveTree(join(vault, top), join(archive, top));
+  for (const top of roots) {
+    moveTree(join(vault, top), join(archive, top), archive, `${archive}.partial`);
+  }
   // Every root in the archive, a resumed run's earlier moves included.
   const moved = readdirSync(archive).toSorted();
   // What sync delivered between the import above and the moves is in the
@@ -713,6 +735,9 @@ function removeUnderGate(
     );
   }
   const skipped = dropRebuildable(vault, archive, catalogue);
+  // An index the move replaced is as rebuildable as the one it left out.
+  const replaced = replacedBeside(archive);
+  if (existsSync(replaced)) dropRebuildable(vault, replaced, catalogue);
   appendRecord(store, {
     partition: "shared",
     stream: MIGRATION_STREAM,
@@ -753,6 +778,7 @@ function removeUnderGate(
   return {
     removed: true,
     archive,
+    ...(existsSync(replaced) && !holdsNoFile(replaced) ? { replaced } : {}),
     moved,
     skipped: skipped.map((s) => s.path),
     skipped_sizes: skipped.toSorted((x, y) => y.bytes - x.bytes || x.path.localeCompare(y.path)),

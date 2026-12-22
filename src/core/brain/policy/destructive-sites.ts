@@ -786,10 +786,10 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "maintains the worker lock, state and notice files in the device-local automatic migration folder through atomic renames, stale claim removal and empty folder pruning; no vault file is touched.",
     },
     "src/core/store-migration/backup.ts": {
-      calls: ["rmSync"],
+      calls: ["renameSync", "rmSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
-        "removes the test-restore scratch folder, old backup snapshots beyond the current one and stale sync-copy files in the device-local migration folder; the verified current backup and manifest stay.",
+        "removes the test-restore scratch folder, old backup snapshots beyond the current one and stale sync-copy files in the device-local migration folder; a rollback renames a backed-up file, checked by hash, over its place in the vault; the verified current backup and manifest stay.",
     },
     "src/core/runtime/device-config.ts": {
       calls: ["renameSync", "rmSync"],
@@ -807,7 +807,7 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       calls: ["rmSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
-        "clears the rollback state and rollback replay journal in the device-local migration folder once a rollback ended; these are machine-local migration records outside every vault.",
+        "clears the rollback state, restore record and replay journal in the device-local migration folder once a rollback ended; these are machine-local migration records outside every vault.",
     },
     "src/core/store-migration/move-into-vault.ts": {
       calls: ["rmSync"],

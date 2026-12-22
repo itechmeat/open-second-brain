@@ -1,6 +1,6 @@
 --- a/src/core/store-migration/removal.ts
 +++ b/src/core/store-migration/removal.ts
-@@ -686,6 +686,26 @@
+@@ -706,6 +706,26 @@
      };
      atomicWriteFileSync(journal, `${JSON.stringify(entry)}\n`);
    }
@@ -24,6 +24,6 @@
 +      tree_already_left: treeLeft,
 +    },
 +  });
-   for (const top of roots) moveTree(join(vault, top), join(archive, top));
-   // Every root in the archive, a resumed run's earlier moves included.
-   const moved = readdirSync(archive).toSorted();
+   for (const top of roots) {
+     moveTree(join(vault, top), join(archive, top), archive, `${archive}.partial`);
+   }

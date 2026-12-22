@@ -101,7 +101,8 @@ export function stopFs(
     seen += 1;
     if (seen !== at) return call();
     hit = true;
-    if (name === "rmSync" && fs.lstatSync(String(args[0])).isDirectory()) {
+    const target = fs.lstatSync(String(args[0]), { throwIfNoEntry: false });
+    if (name === "rmSync" && target?.isDirectory() === true) {
       const files = filesBelow(String(args[0]));
       for (const file of files.slice(0, Math.ceil(files.length / 2))) real.unlinkSync(file);
     } else {
