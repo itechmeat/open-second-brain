@@ -21,6 +21,7 @@ import {
 import { dirname, join } from "node:path";
 
 import { sealWithDigest } from "../../../src/core/integrity/index.ts";
+import type { OwnerProtection } from "../../../src/core/paths/index.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { exportRecords } from "../../../src/core/store-migration/exporters.ts";
 import {
@@ -154,7 +155,49 @@ describe("a state rollback", () => {
     expect(mode(join(vault, SECRETS, "keyfile"))).toBe(0o600);
   });
 
+  /** A protection that records what the folder it restricts holds, and answers `result`. */
+  function watched(result: (folder: string) => boolean): {
+    readonly protect: OwnerProtection;
+    readonly calls: Array<{ readonly folder: string; readonly held: ReadonlyArray<string> }>;
+  } {
+    const calls: Array<{ folder: string; held: string[] }> = [];
+    const restriction = (folder: string, kind: string): boolean => {
+      if (kind === "directory") calls.push({ folder, held: readdirSync(folder) });
+      return result(folder);
+    };
+    const protect = Object.assign(restriction, { warn: () => {} }) as unknown as OwnerProtection;
+    return { protect, calls };
+  }
+
   test("the owner protection runs on the secrets folder before a secret lands", () => {
+    legacy = makeLegacyVault("o2b-restore-paths-");
+    const { vault } = legacy;
+    const destination = join(legacy.parent, "destination");
+    const there = watched(() => true);
+    applyStateMigration(
+      planStateMigration({ vault, destination, env: {}, config: {} }),
+      there.protect,
+    );
+    expect(there.calls).toContainEqual({ folder: join(destination, SECRETS), held: [] });
+    expect(existsSync(join(destination, SECRETS, "keyfile"))).toBe(true);
+    const back = watched(() => true);
+    applyStateRollback(planStateRollback({ destination }), back.protect);
+    expect(back.calls).toContainEqual({ folder: join(vault, SECRETS), held: [] });
+    expect(existsSync(join(vault, SECRETS, "keyfile"))).toBe(true);
+  });
+
+  test("a folder that cannot be restricted receives no secret, and the vault keeps its own", () => {
+    legacy = makeLegacyVault("o2b-restore-paths-");
+    const { vault } = legacy;
+    const destination = join(legacy.parent, "destination");
+    const none = watched((folder) => !folder.endsWith("secrets"));
+    const plan = planStateMigration({ vault, destination, env: {}, config: {} });
+    expect(() => applyStateMigration(plan, none.protect)).toThrow(/could not be restricted/);
+    expect(existsSync(join(destination, SECRETS, "keyfile"))).toBe(false);
+    expect(existsSync(join(vault, SECRETS, "keyfile"))).toBe(true);
+  });
+
+  test("a move without an owner protection is refused before it starts", () => {
     legacy = makeLegacyVault("o2b-restore-paths-");
     const destination = join(legacy.parent, "destination");
     const plan = planStateMigration({ vault: legacy.vault, destination, env: {}, config: {} });

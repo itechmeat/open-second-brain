@@ -24,13 +24,20 @@ const FILE_MODE = 0o600;
 /**
  * Create `root` (and its parents) owner-only: `0700` on POSIX, the
  * owner-only ACL on Windows. Call it before the first copy into `root`, so
- * on Windows everything created below inherits the restriction.
+ * on Windows everything created below inherits the restriction. A folder
+ * that cannot be restricted throws, so no secret is copied into it.
  */
 export function ensureOwnerOnlyRoot(root: string, protectToOwner: OwnerProtection): void {
   requireOwnerProtection(protectToOwner);
   const made = mkdirSync(root, { recursive: true, mode: DIR_MODE });
   // A folder made anew at a path this process restricted before is not restricted yet.
-  protectToOwner(root, "directory", process.platform, made !== undefined);
+  if (!protectToOwner(root, "directory", process.platform, made !== undefined)) {
+    throw new Error(
+      `${root} could not be restricted to the current user, so nothing was copied into it. ` +
+        "Resolve the icacls warning above, or put the folder on a drive that keeps file " +
+        "permissions (NTFS), and run the command again",
+    );
+  }
   if (process.platform !== "win32") chmodSync(root, DIR_MODE);
 }
 

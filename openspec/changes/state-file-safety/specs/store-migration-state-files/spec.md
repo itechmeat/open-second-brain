@@ -54,6 +54,21 @@ A state rollback and a store rollback SHALL refuse a place reached through a lin
 - **WHEN** a store rollback would restore a secret through a link
 - **THEN** it refuses, names the place, and neither the tree nor the target of the link changes
 
+#### Scenario: A secrets folder cannot be restricted
+
+- **WHEN** the owner protection of a folder reports that it failed
+- **THEN** no secret is written into that folder, the command refuses with the folder and what to do, and the copy it read from stays
+
+#### Scenario: The token map is placed beside the machine config
+
+- **WHEN** a migration places the token map
+- **THEN** it is written in a restricted folder of its own and restricted before it has its name, so a stop at any moment leaves no map other accounts can read
+
+#### Scenario: A path is restricted again on Windows
+
+- **WHEN** a folder or file that holds no other account's entry of its own is restricted again
+- **THEN** it is never given the entries of its parent on the way
+
 #### Scenario: A removal puts the tree back from another drive
 
 - **WHEN** a removal returns the tree to the vault and the archive is on another drive
