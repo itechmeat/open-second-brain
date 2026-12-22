@@ -36,10 +36,14 @@ import type { FrontmatterMap } from "../../types.ts";
 import { canonicalNotePath, ensureInsideVault } from "../../path-safety.ts";
 import {
   EXCLUDED_DIRS,
+  editFrontmatterText,
   extractWikilinks,
+  FrontmatterEditError,
   listVaultPages,
   parseFrontmatter,
-  writeFrontmatterAtomic,
+  parseFrontmatterText,
+  readPageForEdit,
+  writeEditedPage,
 } from "../../vault.ts";
 import { listContinuityRecords } from "../../audit/continuity/store.ts";
 import type { ClaimsEntityScopeGroup } from "../../claims/index.ts";
@@ -97,6 +101,8 @@ export interface RepairCandidate {
 export type RepairAction =
   | "write"
   | "skip-existing"
+  /** The page cannot be changed without losing something; it is left as it is. */
+  | "skip-unsafe"
   | "skip-threshold"
   | "skip-inferred"
   | "skip-cap"
@@ -258,15 +264,26 @@ function existingEdgeKeys(abs: string): Set<string> {
   return keys;
 }
 
-function appendEdge(abs: string, target: string): void {
-  const [meta, body] = parseFrontmatter(abs);
+/**
+ * Add the edge to the note at `abs`, or with `apply` false only see that it
+ * can be added. False when the page cannot be changed without losing something.
+ */
+function appendEdge(abs: string, target: string, apply: boolean): boolean {
   const link = `- [[${canonicalNotePath(target)}]]`;
-  const hasSection = body.includes(REPAIR_SECTION_HEADING);
-  const trimmed = body.replace(/\s+$/u, "");
-  const nextBody = hasSection
-    ? `${trimmed}\n${link}\n`
-    : `${trimmed}\n\n${REPAIR_SECTION_HEADING}\n\n${link}\n`;
-  writeFrontmatterAtomic(abs, meta, nextBody, { overwrite: true });
+  try {
+    const raw = readPageForEdit(abs);
+    const [, body] = parseFrontmatterText(raw);
+    const eol = raw.includes("\r\n") ? "\r\n" : "\n";
+    const lines = body.includes(REPAIR_SECTION_HEADING)
+      ? [body, link]
+      : [body, "", REPAIR_SECTION_HEADING, "", link];
+    const next = editFrontmatterText(raw, {}, lines.join(eol));
+    if (apply) writeEditedPage(abs, raw, next);
+    return true;
+  } catch (err) {
+    if (err instanceof FrontmatterEditError) return false;
+    throw err;
+  }
 }
 
 /**
@@ -344,6 +361,11 @@ export function runRepairLane(
       // a materialisation, and a scaffold that could not run falls back
       // to the skip rather than writing an edge to a note that still does
       // not exist.
+      // Nor is one made for a source that could not take the edge.
+      if (scaffoldPort !== null && !appendEdge(sourceAbs, candidate.target, false)) {
+        decide("skip-unsafe");
+        continue;
+      }
       if (
         scaffoldPort === null ||
         !scaffoldMissingTarget(
@@ -387,7 +409,10 @@ export function runRepairLane(
       continue;
     }
 
-    if (apply) appendEdge(sourceAbs, candidate.target);
+    if (!appendEdge(sourceAbs, candidate.target, apply)) {
+      decide("skip-unsafe");
+      continue;
+    }
     linked.add(targetKey);
     written += 1;
     decide("write");

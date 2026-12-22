@@ -59,7 +59,7 @@ import { COUNT_GUARD_WIRE_CODE, TOOL_ERROR_CODE } from "../tool-error-codes.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { coerceBoolOptional, coerceStr, unknownOperationError } from "../coerce.ts";
 import { coerceNonNegativeInteger, readCountGuardArgs } from "./shared.ts";
-import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
@@ -77,6 +77,9 @@ function renderReferences(refs: NoteReferenceReport): Record<string, unknown> {
   return {
     files_scanned: refs.filesScanned,
     inbound_files: [...refs.inboundFiles],
+    // Absent-when-empty: a place that could not be read, so the list above
+    // may fall short and an apply is refused.
+    ...(refs.unreadFiles.length > 0 ? { unread_files: refs.unreadFiles } : {}),
     files_rewritten: refs.filesRewritten,
     rewritten_spellings: refs.rewrittenSpellings.map((s) => ({
       from: s.from,
@@ -242,7 +245,7 @@ async function toolBrainNoteLifecycle(
         // is refused exactly as a missing one - the folder lifecycle
         // judges its move set by the same predicate the file surface
         // judges its subject by.
-        readable: readableAtContextReach(ctx),
+        readable: readableAtContextReachOrUndefined(ctx),
         ...(ctx.configPath !== null ? { refreshConfigPath: ctx.configPath } : {}),
       });
       return renderFolderResult(res);
@@ -266,7 +269,7 @@ async function toolBrainNoteLifecycle(
         strict,
         // A note the caller may not read at its reach is refused exactly
         // as a missing one.
-        readable: readableAtContextReach(ctx),
+        readable: readableAtContextReachOrUndefined(ctx),
         // The post-write refresh resolves through the server's own config
         // path, like every other search-resolving call in this file.
         ...(ctx.configPath !== null ? { refreshConfigPath: ctx.configPath } : {}),

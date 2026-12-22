@@ -32,7 +32,15 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -42,6 +50,7 @@ import {
   EXPIRATION_CLEAR,
   ExpirationTargetNotFoundError,
   ExpirationValueError,
+  InvalidExpirationTargetError,
   setExpiration,
 } from "../../../src/core/rules/expiration-set.ts";
 import { queryByRuleTopic } from "../../../src/core/search/query.ts";
@@ -382,4 +391,22 @@ describe("what an expiration is FOR", () => {
     });
     expect(after.signals.map((s) => s.id)).toContain(signalId);
   });
+});
+
+test("an artifact that cannot be changed safely is refused by its page name, and nothing is logged", () => {
+  for (const [id, folder] of [
+    [seedSignal(), "inbox"],
+    [seedPreference(), "preferences"],
+  ] as const) {
+    const page = join(vault, "Brain", folder, `${id}.md`);
+    appendFileSync(page, Buffer.from([0xe9, 0x0a]));
+    const before = readFileSync(page);
+    const log = logSnapshot();
+    const set = () =>
+      setExpiration(vault, id, "2026-07-15", { policy: testRulePolicy, configPath });
+    expect(set).toThrow(InvalidExpirationTargetError);
+    expect(set).toThrow(`Brain/${folder}/${id}.md was left as it is: the page is not valid UTF-8`);
+    expect(readFileSync(page)).toEqual(before);
+    expect(logSnapshot()).toBe(log);
+  }
 });

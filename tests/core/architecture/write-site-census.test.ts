@@ -246,6 +246,8 @@ const SHARED_WRITE_CALLS: ReadonlyArray<string> = Object.freeze([
   "atomicWriteText",
   "atomicCreateFileSyncExclusive",
   "writeFrontmatterAtomic",
+  "editPageFrontmatter",
+  "writeEditedPage",
   "writeFrontmatter",
   // The Brain log's append writer (`src/core/brain/log-append-io.ts`):
   // one append per event to a JSONL shard or its markdown twin.
@@ -1039,6 +1041,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   "src/core/snapshots/snapshot.ts": {
     categories: [C.archiveTransfer, C.retentionDelete],
     calls: [
+      "chmodSync",
       "cpSync",
       "linkSync",
       "renameSync",
@@ -1058,6 +1061,8 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "store. The unlink removes a partial store archive whose snapshot was refused. " +
       "The gzip fallback writes the archive one compressed member at a time (`writeSync` " +
       "on a descriptor opened `wx`) so a Brain tree of any size never sits in memory. " +
+      "The chmod closes the uncompressed payload in its temporary folder to others, since zstd " +
+      "gives the archive the mode of its input. " +
       "Both compressors write a partial name, and the archive is published under its " +
       "final name by an exclusive hard link (`linkSync`, or a checked rename where the " +
       "filesystem has no links), so a killed compression never leaves a torn archive.",

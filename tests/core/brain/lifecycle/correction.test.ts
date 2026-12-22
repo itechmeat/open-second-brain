@@ -970,3 +970,31 @@ describe("optional inputs", () => {
     expect(targetMeta()["valid_until"]).toBe("2026-07-01");
   });
 });
+
+for (const flatlyWrong of [false, true]) {
+  test(`a target page that cannot be changed safely stops the correction before the ledger (${flatlyWrong ? "tombstone" : "validity close"})`, () => {
+    seedTarget();
+    const page = join(vault, TARGET);
+    const before = Buffer.concat([readFileSync(page), Buffer.from([0xe9, 0x0a])]);
+    writeFileSync(page, before);
+    const claims = readClaimEvents(vault).events.length;
+    expect(() =>
+      correct({
+        policy: testRulePolicy,
+        host: CORRECTION_HOST,
+        vault,
+        configPath,
+        target: TARGET,
+        value: "two minutes",
+        successor: "pref-new",
+        flatlyWrong,
+        dryRun: false,
+        now: NOW,
+        agent: "tester",
+      }),
+    ).toThrow(`${TARGET} was left as it is`);
+    expect(readClaimEvents(vault).events).toHaveLength(claims);
+    expect(readDecisionChangeReceipts(vault).receipts).toHaveLength(0);
+    expect(readFileSync(page)).toEqual(before);
+  });
+}

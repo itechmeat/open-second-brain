@@ -24,11 +24,10 @@ import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import type * as Custody from "../../core/brain/secrets/index.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { requiredStringArg } from "./shared.ts";
-import { writeFrontmatterAtomic } from "../../core/vault.ts";
+import { FrontmatterEditError, editPageFrontmatter, parseFrontmatter } from "../../core/vault.ts";
 import { resolveNotePath } from "../../core/paths/index.ts";
 import type { FrontmatterMap } from "../../core/types.ts";
 import { readLabels } from "../../core/text/index.ts";
-import { parseFrontmatter } from "../../core/vault.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
 import { coerceStrList, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
@@ -265,12 +264,19 @@ export async function toolBrainTiers(
     }
     if (op === "restore") {
       const absolute = vaultContainedPath(ctx.vault, path, "brain_tiers restore");
-      const [metadata, body] = parseFrontmatter(absolute);
-      const next = { ...metadata };
+      const next: Record<string, ReturnType<typeof frontmatterValueFromSnapshot>> = {};
       for (const r of rows) {
         next[r.field] = frontmatterValueFromSnapshot(r.expected, r.field);
       }
-      writeFrontmatterAtomic(absolute, next, body, { overwrite: true });
+      try {
+        editPageFrontmatter(absolute, next);
+      } catch (err) {
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        throw new MCPError(
+          INVALID_PARAMS,
+          `brain_tiers restore: ${path} was left as it is: ${err.message}`,
+        );
+      }
       for (const r of rows) store.clearTierDrift(docId, r.field);
       return { restored: rows.map((r) => r.field), path };
     }

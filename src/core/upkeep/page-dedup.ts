@@ -297,6 +297,16 @@ export function mergePage(
 ): MergePageResult {
   // Before the pointer lands: a policy value that cannot rewrite the links refuses the merge whole.
   requirePolicyOperations(policy, PAGE_MERGE_POLICY_MEMBERS, "mergePage");
+  // Also before it: a page that cannot be read may link to the secondary.
+  const [unread] = policy.retargetWikilinks(vault, configPath, [{ from: secondaryId }], {
+    policy,
+    apply: false,
+  }).unread;
+  if (unread !== undefined) {
+    throw new Error(
+      `nothing was merged, because ${unread.path} may link to ${secondaryId} and ${unread.reason}`,
+    );
+  }
   policy.setMergedInto(vault, secondaryId, canonicalId);
   const touched = patchWikilinks(vault, configPath, secondaryId, canonicalId, policy);
   return Object.freeze({
