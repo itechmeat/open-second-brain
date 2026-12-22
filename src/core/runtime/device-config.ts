@@ -39,6 +39,7 @@ import { dirname, join } from "node:path";
 
 import { deviceTokenStorePath } from "../brain/secrets/device-token-path.ts";
 import type { OwnerProtection } from "../paths/index.ts";
+import { withLocalLock } from "../store/local-lock.ts";
 import { restrictToOwner } from "./owner-acl.ts";
 import { tokenStorePath } from "../brain/secrets/store.ts";
 import { discoverConfig, privateConfigMode } from "../config.ts";
@@ -108,9 +109,13 @@ export function createOwnerOnly(
       linkSync(staged, target);
     } catch (error) {
       if (isFileAlreadyExists(error)) return false;
-      // A file system without hard links: a rename, once nothing is there.
-      if (existsSync(target)) return false;
-      renameWithRetry(staged, target);
+      // A file system without hard links: a rename, once nothing is there,
+      // under the lock a writer of the map takes, since a rename replaces.
+      return withLocalLock(target, () => {
+        if (existsSync(target)) return false;
+        renameWithRetry(staged, target);
+        return true;
+      });
     }
   } finally {
     rmSync(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
@@ -124,6 +129,8 @@ interface TokenCopyNote {
   readonly sha256: string;
   /** The device file was there already, with the same bytes: a rollback leaves it. */
   readonly found?: boolean;
+  /** The copy was made: a device file that differs from it is that copy, changed since. */
+  readonly placed?: boolean;
 }
 
 function readTokenNote(migrationDir: string): TokenCopyNote | null {
@@ -169,11 +176,11 @@ export function placeDeviceTokens(
     const [there, wanted] = [sha256(target), sha256(source)];
     const own = noted !== null && noted.found !== true && noted.path === target;
     if (there === wanted) {
-      if (!own || noted.sha256 !== there) {
+      if (!own || noted.sha256 !== there || noted.placed !== true) {
         writeTokenNote(migrationDir, {
           path: target,
           sha256: there,
-          ...(own ? {} : { found: true }),
+          ...(own ? { placed: true } : { found: true }),
         });
       }
       return { status: "same", path: target };
@@ -191,15 +198,24 @@ export function placeDeviceTokens(
     }
   }
   const claimed = !existsSync(target);
-  if (claimed) {
-    writeTokenNote(migrationDir, { path: target, sha256: sha256(source) });
-  }
+  const wanted = sha256(source);
+  if (claimed) writeTokenNote(migrationDir, { path: target, sha256: wanted });
   // Owner-only from its first byte, and exclusive: a device copy already
   // there, or one a concurrent mint writes meanwhile, is never replaced.
   if (!createOwnerOnly(source, target, restrictToOwner)) {
-    if (claimed) rmSync(join(migrationDir, TOKEN_COPY_NOTE), { force: true });
-    return { status: sha256(target) === sha256(source) ? "same" : "kept", path: target };
+    // The note stays only for the copy an earlier run made of this very map,
+    // changed since: a rollback hands that one back. Any other map there is
+    // not the migration's to hand back or to remove.
+    const changedCopy =
+      !claimed && noted?.placed === true && noted.path === target && noted.sha256 === wanted;
+    if (!changedCopy) rmSync(join(migrationDir, TOKEN_COPY_NOTE), { force: true });
+    return {
+      status: sha256(target) === wanted ? "same" : "kept",
+      path: target,
+      ...(aside !== null ? { set_aside: aside } : {}),
+    };
   }
+  writeTokenNote(migrationDir, { path: target, sha256: wanted, placed: true });
   return { status: "copied", path: target, ...(aside !== null ? { set_aside: aside } : {}) };
 }
 
