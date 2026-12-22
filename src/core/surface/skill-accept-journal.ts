@@ -94,7 +94,7 @@ import {
   realpathSync,
   rmSync,
 } from "node:fs";
-import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { sha256Hex } from "../integrity/index.ts";
@@ -360,12 +360,35 @@ function leavesVault(target: string, vault: string): boolean {
   if (resolve(target) !== target || !isLexicallyInside(target, vault)) return true;
   try {
     const root = realpathSync(vault);
-    let folder = dirname(target);
-    while (!entryAt(folder)) folder = dirname(folder);
-    const real = realpathSync(folder);
+    const real = realpathSync(existingFolderOf(target));
     return real !== root && !isLexicallyInside(real, root);
   } catch {
     return true;
+  }
+}
+
+/** The deepest folder above `target` that is there. */
+function existingFolderOf(target: string): string {
+  let folder = dirname(target);
+  while (!entryAt(folder)) folder = dirname(folder);
+  return folder;
+}
+
+/**
+ * `target` below `vault` as the caller spells it, when it lies in that very
+ * folder under another spelling: an accept made through a link to the vault
+ * records paths below the link. Any other path is returned as it is, also one
+ * in the vault by its spelling, which {@link leavesVault} judges.
+ */
+function inSpellingOf(vault: string, target: string): string {
+  if (resolve(target) !== target || isLexicallyInside(target, vault)) return target;
+  try {
+    const folder = existingFolderOf(target);
+    const below = relative(realpathSync(vault), realpathSync(folder));
+    if (below === ".." || below.startsWith(`..${sep}`) || isAbsolute(below)) return target;
+    return join(resolve(vault), below, relative(folder, target));
+  } catch {
+    return target;
   }
 }
 
@@ -563,7 +586,9 @@ function parseJournal(
       detail: `the file name does not match its slug '${slug}', so this is a copy of a marker`,
     });
   }
-  const materializedPath = raw["materialized_path"];
+  const recordedPath = raw["materialized_path"];
+  const materializedPath =
+    typeof recordedPath === "string" ? inSpellingOf(vault, recordedPath) : undefined;
   const priorContentPath = raw["prior_content_path"];
   const skillsRoot = raw["skills_root"];
   const recordedSkillsRoot =
@@ -576,7 +601,7 @@ function parseJournal(
   // unproducible path exactly where the deletion sink reads it, against
   // the skills root the marker itself records when present, else the
   // default resolution.
-  if (!materializedExisted && typeof materializedPath === "string" && materializedPath.length > 0) {
+  if (!materializedExisted && materializedPath !== undefined && materializedPath.length > 0) {
     const refusal = refusedMaterializedPathDetail(
       materializedPath,
       vault,
@@ -593,9 +618,7 @@ function parseJournal(
     startedAt,
     acceptedExisted: raw["accepted_existed"] === true,
     materializedExisted,
-    ...(typeof materializedPath === "string" && materializedPath.length > 0
-      ? { materializedPath }
-      : {}),
+    ...(materializedPath !== undefined && materializedPath.length > 0 ? { materializedPath } : {}),
     ...(recordedSkillsRoot !== undefined ? { skillsRoot: recordedSkillsRoot } : {}),
     ...(typeof priorContentPath === "string" && priorContentPath.length > 0
       ? { priorContentPath }

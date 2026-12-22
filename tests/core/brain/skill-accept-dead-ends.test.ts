@@ -471,6 +471,47 @@ describe("a marker this machine did not write changes no file outside the vault"
     expect(existsSync(skill)).toBe(false);
   });
 
+  const inVault = [
+    ["a procedure page", "procedures/proc-ghost.md", undefined],
+    ["a skill page", "skills/ghost-skill/SKILL.md", "skills"],
+  ] as const;
+  for (const [name, rel, rootRel] of inVault) {
+    for (const acceptedThrough of ["a link", "the real path"]) {
+      test(`${name} in the vault, accepted through ${acceptedThrough}, is recovered by the other spelling`, () => {
+        const link = join(root, "vault-link");
+        symlinkSync(vault, link, "dir");
+        const [from, by] = acceptedThrough === "a link" ? [link, vault] : [vault, link];
+        const page = join(from, "Brain", rel);
+        writeSkillAcceptJournal(from, {
+          slug: "ghost",
+          id: "prop-ghost",
+          phase: "materialize",
+          startedAt: ACCEPTED_AT.toISOString(),
+          acceptedExisted: false,
+          materializedExisted: false,
+          materializedPath: page,
+          ...(rootRel !== undefined ? { skillsRoot: join(from, "Brain", rootRel) } : {}),
+        });
+        mkdirSync(dirname(page), { recursive: true });
+        writeFileSync(page, "---\nid: ghost\n---\nWritten by the accept.\n", "utf8");
+        expect(recoverSkillProposalAccepts(by, SNAPSHOT_GATE)).toEqual([
+          { slug: "ghost", action: "rolled_back" },
+        ]);
+        expect(existsSync(page)).toBe(false);
+      });
+    }
+  }
+
+  test("another page of the vault stays, whatever spelling a marker names it by", () => {
+    const link = join(root, "vault-link");
+    symlinkSync(vault, link, "dir");
+    const page = join(vault, "Brain", "own-page.md");
+    writeFileSync(page, "the user's page\n", "utf8");
+    const journal = handEditedJournal("ghost", join(link, "Brain", "own-page.md"));
+    expect(readSkillAcceptJournals(vault).unreadable.map((u) => u.path)).toEqual([journal]);
+    expect(readFileSync(page, "utf8")).toBe("the user's page\n");
+  });
+
   // `validateSlug` refuses the first and trims the second into another name.
   for (const slug of ["x.", " ghost"]) {
     test(`a marker of the slug ${JSON.stringify(slug)} is unreadable, and the discard removes it`, () => {
