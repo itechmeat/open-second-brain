@@ -587,6 +587,7 @@ async function brainDream(argv: string[]): Promise<number> {
     assertDreamOwner,
     dream,
     holdDreamRunClaim,
+    requireDreamPass,
     recordDreamOutcome,
     requireDreamOutcome,
   } = await openDream().groups("owner", "pass", "run");
@@ -688,6 +689,10 @@ async function brainDream(argv: string[]): Promise<number> {
   let releaseRunClaim = (): void => {};
   if (!dryRun) {
     requireDreamOutcome({ place, decisions }, "brain dream");
+    requireDreamPass(
+      { operations, place, host: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null) },
+      "brain dream",
+    );
     try {
       releaseRunClaim = holdDreamRunClaim(place, RUNNING_PROCESS, process.env);
     } catch (exc) {

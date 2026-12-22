@@ -172,7 +172,8 @@ export async function toolBrainDream(
   const agentArg = coerceStr(args, "agent", false);
   const agent = normalizeAgentArgument(agentArg) ?? resolveAgentName(ctx.configPath ?? undefined);
   const door = openDream();
-  const { dream, DreamGateOverrideError, validateDreamGateOverrides } = await door.pass();
+  const { dream, requireDreamPass, DreamGateOverrideError, validateDreamGateOverrides } =
+    await door.pass();
   const gates = readDreamGates(args, { DreamGateOverrideError, validateDreamGateOverrides });
   const stepArg = coerceStr(args, "step", false);
   // One view for the whole call: every branch below reports preference
@@ -392,10 +393,8 @@ export async function toolBrainDream(
   }
 
   const { expect, strict } = readCountGuardArgs(args);
-  const { assertDreamOwner, holdDreamRunClaim, recordDreamOutcome } = await door.groups(
-    "owner",
-    "run",
-  );
+  const { assertDreamOwner, holdDreamRunClaim, recordDreamOutcome, requireDreamOutcome } =
+    await door.groups("owner", "run");
   // One deadline for the whole tool call, not one per pass. `dream()` is
   // synchronous, so an unbounded call blocks the server's event loop for
   // its entire duration and the client cannot even time out and reissue;
@@ -472,6 +471,15 @@ export async function toolBrainDream(
   // `dream-session-trigger`, design D4).
   const passStartedAt = new Date();
   if (!dryRun) assertDreamOwner(vault, { live: true, place });
+  // What the pass and its record are made of, before the claim and the
+  // first write: the front door writes to the work queue already.
+  if (!dryRun) {
+    requireDreamOutcome({ place, decisions }, "brain_dream");
+    requireDreamPass(
+      { operations, place, host: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null) },
+      "brain_dream",
+    );
+  }
   // The trigger's claim for the whole live run (front door, pass and
   // outcome), so a session's day check does not start a second one. A
   // claim another run holds throws lock contention here, before the

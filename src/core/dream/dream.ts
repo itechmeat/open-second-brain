@@ -226,6 +226,20 @@ function scanAsAdmitted(
 }
 
 /**
+ * What a live pass takes from its caller, checked before the caller's work
+ * ahead of the pass: that work writes questions and answers to the store
+ * and may start an agent, so a missing operation is refused before it.
+ */
+export function requireDreamPass(
+  input: Pick<DreamOptions, "operations" | "place"> & { readonly host: DreamHost },
+  consumer: string,
+): void {
+  requireDreamOperations(input.operations, consumer);
+  requireDreamPlace(input.place, consumer);
+  requireDreamHost(input.host);
+}
+
+/**
  * Run one consolidation pass.
  *
  * A thin shell around {@link dreamRun} for one reason: a pass that stops

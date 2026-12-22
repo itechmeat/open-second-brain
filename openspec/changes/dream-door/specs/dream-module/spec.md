@@ -111,6 +111,11 @@ Every operation of another module, every process fact, every resolved place and 
 - **WHEN** `dream run` starts without a member the outcome needs
 - **THEN** it refuses before it takes the claim and installs its handlers
 
+#### Scenario: A live run with questions that wait
+- **WHEN** `dream run`, `brain dream`, the dream task of the lane or the tool `brain_dream` starts a live pass while an operation of the pass or of its host record is missing
+- **THEN** the run is refused by that name before the closed questions are prepared
+- **AND** the store, the work queue and the claim of the run are as they were, and no model and no agent is asked
+
 #### Scenario: A failure that is absorbed today
 
 - **WHEN** one of those operations is present and fails for another reason
