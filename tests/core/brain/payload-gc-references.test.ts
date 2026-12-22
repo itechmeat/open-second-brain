@@ -503,7 +503,7 @@ describe("payload gc with several vaults on one store", () => {
       const moved = JSON.stringify(file, (key, value: unknown) => (key === "dev" ? "1" : value));
       writeFileSync(vaultBindingPath(), moved);
       const gap = gcOf(second).unread.find(({ path }) => path === place);
-      expect(gap?.reason).toContain("bind it again if it is the same vault");
+      expect(gap?.reason).toContain("bind it again, and the vault in use after it");
       expect(kept(sha)).toBe(true);
     },
   );

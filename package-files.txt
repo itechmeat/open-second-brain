@@ -3,6 +3,8 @@
 # Maximum unpacked size: 31035819 bytes
 # Maximum packed size: 8993236 bytes
 # Maximum unpacked size: 30713740 bytes
+# Maximum packed size: 9022330 bytes
+# Maximum unpacked size: 30811108 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward

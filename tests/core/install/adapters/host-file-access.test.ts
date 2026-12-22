@@ -255,6 +255,20 @@ describe.skipIf(IS_WINDOWS)("the configuration file of a host", () => {
     },
   );
 
+  test.skipIf(IS_WINDOWS)(
+    "an opencode.jsonc link to a file not written yet is written through",
+    () => {
+      const dir = join(env.home, ".config/opencode");
+      const real = join(root, "elsewhere", "opencode.jsonc");
+      mkdirSync(dir, { recursive: true });
+      symlinkSync(real, join(dir, "opencode.jsonc"));
+      install("opencode");
+      expect(readFileSync(real, "utf8")).toContain("open-second-brain");
+      expect(lstatSync(join(dir, "opencode.jsonc")).isSymbolicLink()).toBe(true);
+      expect(fs.existsSync(join(dir, "opencode.json"))).toBe(false);
+    },
+  );
+
   test("the configuration opencode no longer reads keeps its mode when our keys leave it", () => {
     const file = join(env.home, ".config/opencode/mcp.json");
     mkdirSync(dirname(file), { recursive: true });

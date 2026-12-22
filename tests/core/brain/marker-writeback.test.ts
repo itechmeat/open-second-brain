@@ -185,6 +185,7 @@ describe.skipIf(process.platform !== "win32")("a drive-relative target on Window
       configPath: defaultConfigPath(),
     });
     expect(report.entries.map((entry) => entry.status)).toEqual(["would-apply", "invalid-target"]);
+    expect(report.entries[0]!.resolvedPath).toBe("Notes/paper.md");
   });
 });
 
