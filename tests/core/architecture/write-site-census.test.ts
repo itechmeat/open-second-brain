@@ -608,8 +608,8 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
     calls: ["renameSync"],
     reason:
       "moves every consumed signal out of `inbox/` into its processed location, over no other " +
-      "signal: one whose name is taken there first gets a free id through the shared " +
-      "frontmatter writer. A rename authors " +
+      "signal: one whose name is taken there first gets a free id through the shared atomic " +
+      "writer. A rename authors " +
       "no content - the signal file's bytes are the same bytes at a new name - and it is " +
       "deliberately best-effort per signal, because a source already moved by an earlier run is " +
       "benign on a rerun while a real I/O failure is still surfaced.",
@@ -1910,7 +1910,7 @@ const DIRECT_WRITE_ROWS = 100;
  * the store's device-local state.
  * 129 -> 130: `src/core/dream/dream-apply.ts` writes a free id into an
  * inbox signal whose name in `processed/` another signal holds (change
- * dream-one-brain), through the shared frontmatter writer.
+ * dream-one-brain), through the shared atomic writer.
  */
 const SHARED_HELPER_ROWS = 130;
 

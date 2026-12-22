@@ -1039,7 +1039,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
   // pref was retired while the file is still in `preferences/`.
   // A retire that failed is no more done than a gated one: its rule is
   // still active, so neither view names it as retired and the warning says
-  // why. The next pass plans it again and says so again until it lands.
+  // why.
   const gatedSlugs = gatedRetireSlugs(exec.gatedRetires);
   for (const { slug, reason } of exec.failedRetires) {
     gatedSlugs.add(slug);

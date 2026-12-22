@@ -26,7 +26,7 @@
 import { legacyVaultOf } from "../brain/no-vault.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { Authority } from "../store/constants.ts";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { openReceiptBatch } from "../commitments/decisions/receipts.ts";
@@ -65,8 +65,8 @@ import {
   type BrainPreference,
   type BrainRetiredReason,
 } from "../brain/types.ts";
-import { renameWithRetry } from "../fs-atomic.ts";
-import { parseFrontmatter, writeFrontmatterAtomic } from "../vault.ts";
+import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
+import { parseFrontmatter, parseFrontmatterText } from "../vault.ts";
 import {
   routeSignalState,
   signalsStoreOnly,
@@ -657,11 +657,22 @@ interface HeldPreferences {
   readonly mark: EventsMark | null;
 }
 
+/** The page with its `id` line naming `id`; every other byte of the text stays. */
+function withSignalId(text: string, id: string): string {
+  const renamed = text.replace(/^id:[^\r\n]*/m, () => `id: ${id}`);
+  if (parseFrontmatterText(renamed)[0]["id"] !== id) {
+    throw new Error("its frontmatter has no id line that can be changed");
+  }
+  return renamed;
+}
+
 /**
  * Give each planned signal the scan named afresh (`withFreeSignalIds`) its
  * new page in the inbox, id and file name alike, before a rule cites it.
  * The id changes first, then the name, each in one step: a pass stopped
  * between the two leaves one page, and the next one moves it by its id.
+ * A page that cannot be renamed stops the pass here, before any rule is
+ * written: a rule must not cite an id no signal has.
  */
 function settleSignalNames(vault: string | null, plan: PlanState): void {
   if (vault === null || signalsStoreOnly(vault)) return;
@@ -671,17 +682,18 @@ function settleSignalNames(vault: string | null, plan: PlanState): void {
     for (const [key, sig] of moves) {
       if (basename(sig.path) === `${sig.id}.md`) continue;
       try {
-        const [meta, body] = parseFrontmatter(sig.path);
+        const text = readFileSync(sig.path, "utf8");
         // A page renamed by hand carries the planned id already.
-        if (meta["id"] === sig.id) continue;
+        if (parseFrontmatterText(text)[0]["id"] === sig.id) continue;
         const path = join(brainDirs(vault).inbox, `${sig.id}.md`);
-        writeFrontmatterAtomic(sig.path, { ...meta, id: sig.id }, body, { overwrite: true });
-        if (existsSync(path)) continue;
+        if (existsSync(path)) throw new Error("the name was taken since the scan");
+        atomicWriteFileSync(sig.path, withSignalId(text, sig.id), { expectBefore: text });
         renameWithRetry(sig.path, path);
         moves.set(key, { ...sig, path });
       } catch (err) {
-        process.stderr.write(
-          `warning: rename signal ${basename(sig.path)} to ${sig.id} failed: ${(err as Error).message}\n`,
+        throw new Error(
+          `dream: signal ${basename(sig.path)} could not be renamed to ${sig.id}: ${(err as Error).message}`,
+          { cause: err },
         );
       }
     }

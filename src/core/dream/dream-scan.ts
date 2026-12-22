@@ -391,9 +391,13 @@ function withFreeSignalIds(
   });
 }
 
-/** Whether two files hold the same bytes. */
+/** Whether two files are proven to hold the same bytes; one that cannot be read is not. */
 export function sameFile(a: string, b: string): boolean {
-  return readFileSync(a).equals(readFileSync(b));
+  try {
+    return readFileSync(a).equals(readFileSync(b));
+  } catch {
+    return false;
+  }
 }
 
 /** The archived folder's entry names; the rebuilt pages' names on a store-only machine. */

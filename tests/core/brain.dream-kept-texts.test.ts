@@ -226,6 +226,57 @@ describe("a consumed signal whose name is taken in processed/", () => {
     }
   });
 
+  test("only the id line of a renamed page changes", () => {
+    const again = secondSignalOfTheDay();
+    const edited = readFileSync(again, "utf8")
+      .replace("---\n", "---\n# a note by hand\nextra: |\n  kept as written\n")
+      .concat("\n\ntrailing text  \n\n");
+    writeFileSync(again, edited);
+    pass("2026-05-15");
+    expect(readFileSync(processedSignalPath(vault, "2026-05-14", "a-2"), "utf8")).toBe(
+      edited.replace("id: sig-2026-05-14-a\n", "id: sig-2026-05-14-a-2\n"),
+    );
+  });
+
+  test("a page of that name that cannot be read is kept, and the pass goes on", () => {
+    // A folder under a page's name reads as no page on every platform.
+    const taken = processedSignalPath(vault, "2026-05-14", "a");
+    mkdirSync(taken, { recursive: true });
+    for (const slug of ["a", "b", "c"]) signal(slug, "Use tabs");
+    expect(pass("2026-05-14").moved_to_processed.toSorted()).toEqual([
+      "sig-2026-05-14-a-2",
+      "sig-2026-05-14-b",
+      "sig-2026-05-14-c",
+    ]);
+    expect(readdirSync(taken)).toEqual([]);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a page that cannot be renamed stops the pass before a rule cites the new id",
+    () => {
+      mkdirSync(brainDirs(vault).processed, { recursive: true });
+      const taken = processedSignalPath(vault, "2026-05-16", "a");
+      writeFileSync(taken, "---\nkind: brain-signal\n---\nanother text\n");
+      for (const slug of ["a", "b", "c"]) signal(slug, "Use tabs", "2026-05-16");
+      const inbox = brainDirs(vault).inbox;
+      const before = readFileSync(join(inbox, "sig-2026-05-16-a.md"), "utf8");
+      chmodSync(inbox, 0o555);
+      try {
+        expect(() => pass("2026-05-16")).toThrow(
+          "signal sig-2026-05-16-a.md could not be renamed to sig-2026-05-16-a-2",
+        );
+      } finally {
+        chmodSync(inbox, 0o755);
+      }
+      const rules = (): string[] =>
+        readdirSync(brainDirs(vault).preferences).filter((name) => name.endsWith(".md"));
+      expect(rules()).toEqual([]);
+      expect(readFileSync(join(inbox, "sig-2026-05-16-a.md"), "utf8")).toBe(before);
+      expect(pass("2026-05-16").new_unconfirmed).toHaveLength(1);
+      expect(rules()).toHaveLength(1);
+    },
+  );
+
   test("the same page twice is one signal and keeps its name", () => {
     const again = secondSignalOfTheDay();
     writeFileSync(again, readFileSync(processedSignalPath(vault, "2026-05-14", "a"), "utf8"));
