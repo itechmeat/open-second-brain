@@ -70,7 +70,7 @@ The policy handle wraps each member of a group in the check that refuses a close
 
 **The secrets door stays eager** and is loaded only where a value needs it. No synchronous forwarder is used: rule L1 admits no new `require` under `src`. Search exports one synchronous predicate, `searchConfigNeeds(configPath)`, beside the resolver. It discovers the configuration the resolver would read, reads the environment through the one function of the file the resolver reads it through, and answers two questions:
 
-- `custody`: some value of that configuration or of the environment is a secret reference, or an embedding or rerank provider is configured whose name is not built in;
+- `custody`: some value of that configuration or of the environment is a secret reference, or an embedding provider is configured whose name is not built in. A registered rerank provider names a variable of the environment, so it needs custody only when that value is a reference;
 - `decision`: the rerank kind is `decision-model`.
 
 The asynchronous composer awaits the secrets door or the group `config` of the decision model only when the answer is yes. A configuration that cannot be read answers no to both, and the resolver then raises the read error it raises today. The resolver calls the same predicate at its entry, so the composer and the check cannot disagree.

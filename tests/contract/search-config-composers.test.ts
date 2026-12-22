@@ -37,6 +37,7 @@ const VARIABLES = [
   "OPEN_SECOND_BRAIN_EMBEDDING_API_KEY",
   "OPEN_SECOND_BRAIN_SEARCH_RERANK_PROVIDER",
   "OPEN_SECOND_BRAIN_SEARCH_RERANK_KIND",
+  "EXAMPLE_RERANK_KEY",
 ] as const;
 
 let env: ReturnType<typeof createTempVault>;
@@ -82,13 +83,19 @@ const CASES: ReadonlyArray<{
     needs: ["always", "custody"],
   },
   {
-    name: "a registered provider",
+    name: "a registered embedding provider",
     config: "embedding_provider: example-profile\n",
     needs: ["always", "custody"],
   },
   {
-    name: "a rerank provider",
+    name: "a registered rerank provider",
     config: "search_rerank_provider: example-profile\n",
+    needs: ["always"],
+  },
+  {
+    name: "a registered rerank provider whose key is a reference",
+    config: "search_rerank_provider: example-profile\n",
+    variables: { EXAMPLE_RERANK_KEY: "$secret:example-name" },
     needs: ["always", "custody"],
   },
   {

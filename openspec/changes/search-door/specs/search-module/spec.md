@@ -111,11 +111,11 @@ The composers for commands, tools and hooks SHALL be the only shipped places tha
 
 ### Requirement: Secret custody loads when a key needs it
 
-One predicate of the module SHALL decide whether a configuration needs custody: a value of the configuration or the environment is a secret reference, or a provider is configured whose name is not built in. The composer and the resolver SHALL both use it. Only when it holds SHALL the composer load the secrets door, by a dynamic import that is awaited, and the resolver require `resolveNamedSecret` and `resolveMergedValue`. No file SHALL gain a use of `require`.
+One predicate of the module SHALL decide whether a configuration needs custody: a value of the configuration or the environment is a secret reference, or an embedding provider is configured whose name is not built in. The composer and the resolver SHALL both use it. Only when it holds SHALL the composer load the secrets door, by a dynamic import that is awaited, and the resolver require `resolveNamedSecret` and `resolveMergedValue`. No file SHALL gain a use of `require`.
 
 #### Scenario: No reference is configured
 
-- **WHEN** the configuration holds no secret reference and no registered provider
+- **WHEN** the configuration holds no secret reference and no registered embedding provider, with or without a registered rerank provider
 - **THEN** the operations load no custody file and the resolver accepts them without the custody members
 
 #### Scenario: A reference without the operations

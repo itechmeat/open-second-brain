@@ -729,7 +729,7 @@ function processEnv(): NodeJS.ProcessEnv {
 
 /** What a search configuration needs beside the operations every resolution reads. */
 export interface SearchConfigNeeds {
-  /** A value is a secret reference, or a provider that is not built in is configured. */
+  /** A value is a secret reference, or an embedding provider that is not built in is configured. */
   readonly custody: boolean;
   /** The rerank kind is `decision-model`. */
   readonly decision: boolean;
@@ -748,7 +748,12 @@ export const SEARCH_CONFIG_MEMBERS = Object.freeze({
   Record<"always" | keyof SearchConfigNeeds, ReadonlyArray<keyof SearchConfigOperations>>
 >;
 
-/** The needs of the settings `env` and `config` hold. */
+/**
+ * The needs of the settings `env` and `config` hold. A registered embedding
+ * provider reads its keys through the custody store; a registered rerank
+ * provider names a variable of `env`, so it needs custody only when a value
+ * is a reference.
+ */
 function settingsNeeds(
   env: NodeJS.ProcessEnv,
   config: Readonly<Record<string, string>>,
@@ -759,12 +764,6 @@ function settingsNeeds(
     "OPEN_SECOND_BRAIN_EMBEDDING_PROVIDER",
     "embedding_provider",
   );
-  const rerankProvider = envOrConfig(
-    env,
-    config,
-    "OPEN_SECOND_BRAIN_SEARCH_RERANK_PROVIDER",
-    "search_rerank_provider",
-  );
   const rerankKind = envOrConfig(
     env,
     config,
@@ -774,7 +773,6 @@ function settingsNeeds(
   return Object.freeze({
     custody:
       (provider !== null && !BUILTIN_PROVIDERS.has(provider)) ||
-      rerankProvider !== null ||
       Object.values(config).some(isSecretReferenceValue) ||
       Object.values(env).some(isSecretReferenceValue),
     decision: rerankKind === "decision-model",
