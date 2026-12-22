@@ -208,6 +208,8 @@ export interface WatchTickOptions {
   /** The view operations the page refresh and render run through. */
   readonly view: PulseViewOperations;
   readonly configPath: string;
+  /** The vault configured when the service opened its store; its stop holds back the renumbers. */
+  readonly vault?: string | null;
   /**
    * The writer role the previous check found: absent at the service's
    * first check. The page is written whatever its bytes at the first
@@ -364,7 +366,7 @@ export function runWatchTick(store: StoreHandle, options: WatchTickOptions): Wat
   let renumberProblemKey: string | null = null;
   if (hasDisplaced(result.snapshot)) {
     try {
-      renumbered = pulseRenumberDisplaced(store, configPath);
+      renumbered = pulseRenumberDisplaced(store, configPath, options.vault);
     } catch (err) {
       // A refused append must not keep the board from the page: the reason
       // is the check's answer, and anything but a refusal of the store ends it.
@@ -819,6 +821,8 @@ export async function startPulseWatch(
   // the last good interval and web settings and names the trouble once in
   // its log, and once more when it clears.
   let lastIntervalS = readInterval();
+  // The vault of `store`: the configuration may name another store later.
+  const vault = resolveVault(configPath);
   let configTrouble = false;
   const noteConfig = (err: unknown): void => {
     if (err !== null) {
@@ -1109,8 +1113,8 @@ export async function startPulseWatch(
     }, 0);
 
   let previousWriter: boolean | null | undefined;
-  // Why the renumbers wait (`renumberProblemKey`), `null` when none does: logged when it changes.
-  let renumberProblem: string | null = null;
+  // The `renumberProblemKey` last logged, `null` when no renumber waits.
+  let loggedProblemKey: string | null = null;
   // When the last check began, before it read the board.
   let checkedAt = Number.NEGATIVE_INFINITY;
   /**
@@ -1155,6 +1159,7 @@ export async function startPulseWatch(
         now: () => clock.now(),
         view,
         configPath,
+        vault,
         ...(previousWriter !== undefined ? { previousWriter } : {}),
       });
       previousWriter = tick.writer;
@@ -1164,13 +1169,13 @@ export async function startPulseWatch(
             "complete page is kept and the next check tries again",
         );
       }
-      if (tick.renumberProblem !== null && tick.renumberProblemKey !== renumberProblem) {
+      if (tick.renumberProblem !== null && tick.renumberProblemKey !== loggedProblemKey) {
         log(`a displaced item keeps its number for now: ${tick.renumberProblem}`);
       }
-      if (tick.renumberProblemKey !== null) renumberProblem = tick.renumberProblemKey;
+      if (tick.renumberProblemKey !== null) loggedProblemKey = tick.renumberProblemKey;
       // A check that met a busy lock says nothing of the store: the item is still displaced.
       else if (tick.incomplete.length === 0 && !(tick.snapshot && hasDisplaced(tick.snapshot))) {
-        renumberProblem = null;
+        loggedProblemKey = null;
       }
       if (tick.renumbered > 0) {
         log(`renumbered ${tick.renumbered} item(s) displaced by a collision`);

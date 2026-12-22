@@ -19,10 +19,11 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 import { openPolicy } from "../../../src/core/brain/policy/index.ts";
 import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
@@ -56,6 +57,7 @@ import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { recordSwitchMarker } from "../../../src/core/store/store-only.ts";
 import { StoreWriteError } from "../../../src/core/store/store-write.ts";
 import { VIEW_PULSE_PAGE } from "../../../src/core/view/constants.ts";
 import { claimViewWriter } from "../../../src/core/view/writer.ts";
@@ -135,15 +137,60 @@ describe("the renumbers of the watch service", () => {
     const { a, check } = displacedKeepingPages();
     const [c] = machines(stores, "dev-a") as [Machine];
     const vault = mkTemp("o2b-pulse-other-vault-");
-    mkdirSync(join(vault, "Brain", ".state"), { recursive: true });
-    writeFileSync(
-      join(vault, "Brain", ".state", "frozen.json"),
-      JSON.stringify({ schema: 1, frozen_at: "2026-12-01T00:00:00Z", by: "a" }),
-    );
+    freezeVaultFile(vault);
     delete process.env[STORE_ROOT_ENV];
     const keys = readFileSync(a.config, "utf8").replace(/^vault: .*$/m, `vault: '${vault}'`);
     writeFileSync(a.config, `${keys}store_root: '${c.root}'\n`);
     expect(check()).toMatchObject({ renumbered: 1, renumberProblem: null });
+  });
+
+  for (const [stop, name, hold, release] of [
+    ["a freeze", "vault-frozen", freezeVaultFile, unfreezeVaultFile],
+    [
+      "a migration",
+      "migration",
+      (vault: string) => holdMigrationGate(vault, "migrate-named"),
+      (vault: string) => releaseMigrationGate(vault, "migrate-named"),
+    ],
+  ] as const) {
+    test(`are held back by ${stop} of the store's own vault once the config names another store`, () => {
+      const { a, vault, check } = displacedKeepingPages();
+      const [c] = machines(stores, "dev-a") as [Machine];
+      delete process.env[STORE_ROOT_ENV];
+      appendFileSync(a.config, `store_root: '${c.root}'\n`);
+      // This machine switched to the other store: its own state says nothing of this vault.
+      recordSwitchMarker(c.root, "dev-a");
+      hold(vault);
+      const held = check();
+      expect(held.renumbered).toBe(0);
+      expect(held.renumberProblem).toContain(name);
+      release(vault);
+      expect(check()).toMatchObject({ renumbered: 1, renumberProblem: null });
+    });
+  }
+
+  test("a running service keeps to the vault its store was opened with", async () => {
+    const { a, vault } = displacedKeepingPages();
+    const [c] = machines(stores, "dev-a") as [Machine];
+    freezeVaultFile(vault);
+    delete process.env[STORE_ROOT_ENV];
+    appendFileSync(a.config, `store_root: '${a.machine.root}'\n`);
+    const started = await startPulseWatch(a.store, {
+      view: PULSE_VIEW_OPERATIONS,
+      configPath: a.config,
+      clock: new TestClock(),
+    });
+    if (started.kind !== "started") throw new Error("the service did not start");
+    services.push(started.service);
+    const config = readFileSync(a.config, "utf8").replace(a.machine.root, c.root);
+    writeFileSync(a.config, config);
+    const summary = "Arrived after the edit";
+    const item = claimAndItem({ at: Date.now(), device: "dev-b", project: "zy", summary });
+    putRecords(a.machine, item.records);
+    expect(await until(() => (a.page() ?? "").includes(summary))).toBe(true);
+    expect(recordsOfKind(a.machine, PULSE_RENUMBER_KIND)).toEqual([]);
+    unfreezeVaultFile(vault);
+    expect(await until(() => a.log().some((line) => line.includes("renumbered ")))).toBe(true);
   });
 
   test("wait for the next check while another process holds the lock of the shard", () => {
@@ -196,6 +243,19 @@ describe("the renumbers of the watch service", () => {
   });
 });
 
+const markerOf = (vault: string): string => join(vault, "Brain", ".state", "frozen.json");
+
+/** Freeze a vault that keeps its pages, as a sync brings the marker in. */
+function freezeVaultFile(vault: string): void {
+  mkdirSync(dirname(markerOf(vault)), { recursive: true });
+  writeFileSync(
+    markerOf(vault),
+    JSON.stringify({ schema: 1, frozen_at: "2026-12-01T00:00:00Z", by: "a" }),
+  );
+}
+
+const unfreezeVaultFile = (vault: string): void => rmSync(markerOf(vault));
+
 /** A machine that keeps its pages, writes the board's page and holds a displaced item. */
 function displacedKeepingPages() {
   const a = watchedMachine(stores, mkTemp, "dev-a", { writer: true, keys: { pulse_web: "off" } });
@@ -208,7 +268,12 @@ function displacedKeepingPages() {
   mkdirSync(join(vault, "Brain"));
   appendFileSync(a.config, `vault: '${vault}'\n`);
   const check = () =>
-    runWatchTick(a.store, { view: PULSE_VIEW_OPERATIONS, now: Date.now, configPath: a.config });
+    runWatchTick(a.store, {
+      view: PULSE_VIEW_OPERATIONS,
+      now: Date.now,
+      configPath: a.config,
+      vault,
+    });
   return { a, vault, check };
 }
 
