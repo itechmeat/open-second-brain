@@ -14773,6 +14773,9 @@ function isBinding(value) {
   return typeof v["root"] === "string" && typeof v["store_id"] === "string" && typeof v["device"] === "string" && typeof v["vault"] === "string" && nullableString(v["dev"]) && nullableString(v["ino"]) && typeof v["bound_at"] === "string";
 }
 function readVaultBindings(path = vaultBindingPath()) {
+  return readBindingEntries(path).filter(isBinding);
+}
+function readBindingEntries(path) {
   let text = null;
   for (let attempt = 0;attempt < READ_ATTEMPTS2 && text === null; attempt++) {
     if (attempt > 0)
@@ -14795,7 +14798,7 @@ function readVaultBindings(path = vaultBindingPath()) {
   const bindings = parsed?.bindings;
   if (!Array.isArray(bindings))
     throw new VaultBindingsUnreadableError(path);
-  return bindings.filter(isBinding);
+  return bindings;
 }
 function sameStore(binding, root, storeId) {
   if (storeId !== null)

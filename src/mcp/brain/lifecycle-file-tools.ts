@@ -77,6 +77,9 @@ function renderReferences(refs: NoteReferenceReport): Record<string, unknown> {
   return {
     files_scanned: refs.filesScanned,
     inbound_files: [...refs.inboundFiles],
+    // Absent-when-empty: a place that could not be read, so the list above
+    // may fall short and an apply is refused.
+    ...(refs.unreadFiles.length > 0 ? { unread_files: refs.unreadFiles } : {}),
     files_rewritten: refs.filesRewritten,
     rewritten_spellings: refs.rewrittenSpellings.map((s) => ({
       from: s.from,

@@ -21,3 +21,11 @@
 ## 4. Documentation
 
 - [x] 4.1 Command reference and help text
+
+## 5. Further places
+
+- [x] 5.1 Failing tests and correction: every bound vault, a vault that is away, an unreadable binding list
+- [x] 5.2 Failing tests and correction: read a linked folder outside once, and let the operator vouch for a place
+- [x] 5.3 Failing test and correction: list and remove payloads under the config the references are counted with
+- [x] 5.4 Failing tests and correction: name unread pages in the wikilink pass and refuse the apply
+- [x] 5.5 Failing tests and correction: name the pages the backfill and the session reference repair pass over

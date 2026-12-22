@@ -20,7 +20,7 @@
  * payloads it names are unknown, so none may be called unreferenced.
  */
 
-import { join } from "node:path";
+import { resolve } from "node:path";
 
 import { resolveVault } from "../config.ts";
 import { peekStateLayout } from "../state/layout.ts";
@@ -30,6 +30,7 @@ import { withoutSeenRecording } from "../store/seen-shards.ts";
 import { forEachPartitionRecord } from "../store/state-digest.ts";
 import { inspectStore } from "../store/store-open.ts";
 import { partitionDir, resolveConfiguredStoreRoot, vaultStoreRoot } from "../store/store-paths.ts";
+import { vaultsBoundToStore } from "../vault-adapter/vault-binding.ts";
 
 /** One folder whose files may name payloads. */
 export interface ReferenceFolder {
@@ -38,12 +39,16 @@ export interface ReferenceFolder {
   readonly label: string;
   /** The store partition the folder is, or null for the state and another vault. */
   readonly partition: StorePartition | null;
+  /** False for a folder this machine may simply not have written yet. */
+  readonly mustExist: boolean;
 }
 
 /** A place whose references could not be read, named by its label. */
 export interface OutsideGap {
   readonly path: string;
   readonly reason: string;
+  /** Whether the operator may vouch for it (another vault), not for a part of the store. */
+  readonly ignorable?: true;
 }
 
 export interface OutsideReferences {
@@ -115,24 +120,42 @@ export function outsideReferences(vault: string, configPath?: string): OutsideRe
       }
       for (const partition of held) {
         const dir = partitionDir(at, partition);
-        folders.push({ root: dir, label: `store/${partition}`, partition });
+        folders.push({ root: dir, label: `store/${partition}`, partition, mustExist: true });
         partitionGaps(partition, dir, gaps);
       }
     }
     const layout = peekStateLayout(vault, configPath);
     if (layout.kind !== "vault") {
-      folders.push({ root: layout.root, label: "state", partition: null });
+      folders.push({ root: layout.root, label: "state", partition: null, mustExist: false });
     }
     if (layout.kind === "local") {
       if (!folders.some((folder) => folder.partition !== null) && gaps.length === 0) {
         gaps.push({ path: "store", reason: "no partition of the store was found" });
       }
       // The payloads of a switched machine lie in one folder for every
-      // vault that uses its store, so the configured vault counts too when
-      // the caller named another one.
+      // vault that uses its store, so the configured vault and every vault
+      // bound to the store count, whichever one the caller named.
+      const others = new Set<string>();
       const configured = resolveVault(configPath);
-      if (configured !== null && join(configured) !== join(vault)) {
-        folders.push({ root: configured, label: configured, partition: null });
+      if (configured !== null) others.add(resolve(configured));
+      try {
+        const root = resolveConfiguredStoreRoot(configPath).root;
+        for (const bound of vaultsBoundToStore(root, layout.storeId)) {
+          if (bound.gone !== null) {
+            gaps.push({ path: bound.vault, reason: bound.gone, ignorable: true });
+          } else {
+            others.add(resolve(bound.vault));
+          }
+        }
+      } catch {
+        gaps.push({
+          path: "vault bindings",
+          reason: "the list of the vaults bound to the brain store could not be read",
+        });
+      }
+      for (const other of others) {
+        if (other === resolve(vault) || gaps.some((gap) => gap.path === other)) continue;
+        folders.push({ root: other, label: other, partition: null, mustExist: true });
       }
     }
     return { folders, gaps };

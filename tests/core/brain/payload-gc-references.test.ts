@@ -11,6 +11,9 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   utimesSync,
@@ -30,11 +33,17 @@ import { attestationIndexStamp } from "../../../src/core/search/attestation-inde
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { payloadPath, payloadsDir } from "../../../src/core/state/machine-state-paths.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
+import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
+import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import {
   buildPayloadInventory,
   collectPayloadGarbage,
 } from "../../../src/core/upkeep/payload-inventory.ts";
+import {
+  bindVaultToStore,
+  vaultBindingPath,
+} from "../../../src/core/vault-adapter/vault-binding.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 
@@ -242,21 +251,163 @@ describe("payload gc with a place it cannot read", () => {
     expect(gc()).toMatchObject({ orphans: [], unread: [] });
   });
 
-  test.skipIf(process.platform === "win32")("a link to a folder outside stops the removal", () => {
-    const sha = storePayload("QUJD");
+  test.skipIf(process.platform === "win32")("a folder outside is read through its link", () => {
+    const named = storePayload("QUJD");
+    const deeper = storePayload("QkNE");
+    const orphan = storePayload("Q0RF");
     const outside = join(env.parent, "elsewhere");
-    mkdirSync(outside);
-    writeFileSync(join(outside, "Note.md"), `osb-payload://${sha}\n`);
+    const further = join(env.parent, "further");
+    mkdirSync(join(outside, "Sub"), { recursive: true });
+    mkdirSync(further);
+    // The ref lies across the first piece the reader takes from the file.
+    const lead = "x".repeat(1024 * 1024 - 40);
+    writeFileSync(join(outside, "Sub", "Note.md"), `${lead}osb-payload://${named}\n`);
+    writeFileSync(join(further, "Note.md"), `osb-payload://${deeper}\n`);
     symlinkSync(outside, join(env.vault, "Linked"));
+    // Twice the same folder, a loop to its parent, and one into the vault.
+    symlinkSync(outside, join(env.vault, "Again"));
+    symlinkSync(env.parent, join(outside, "Sub", "Up"));
+    symlinkSync(env.vault, join(further, "Vault"));
+    symlinkSync(further, join(outside, "Further"));
 
-    expect(gc().unread.map((gap) => gap.path)).toEqual(["Linked"]);
-    expect(kept(sha)).toBe(true);
+    const inventory = buildPayloadInventory(env.vault, env.configPath);
+    expect(inventory.unread).toEqual([]);
+    const count = (sha: string) => inventory.stored.find((p) => p.sha256 === sha)?.referrers;
+    expect([count(named), count(deeper), count(orphan)]).toEqual([1, 1, 0]);
+
+    expect(gc().orphans.map((o) => o.sha256)).toEqual([orphan]);
+    expect([kept(named), kept(deeper), kept(orphan)]).toEqual([true, true, false]);
 
     // A linked text file is read, and a link inside the vault is met anyway.
     rmSync(join(env.vault, "Linked"));
-    symlinkSync(join(outside, "Note.md"), join(env.vault, "Linked.md"));
+    rmSync(join(env.vault, "Again"));
+    symlinkSync(join(outside, "Sub", "Note.md"), join(env.vault, "Linked.md"));
+    symlinkSync(join(further, "Note.md"), join(env.vault, "Further.md"));
     symlinkSync(join(env.vault, "Brain"), join(env.vault, "Inside"));
     expect(gc()).toMatchObject({ orphans: [], unread: [] });
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)("a closed part of a linked folder stops the removal", () => {
+    const sha = storePayload("QUJD");
+    const closed = join(env.parent, "elsewhere", "Closed");
+    mkdirSync(closed, { recursive: true });
+    writeFileSync(join(closed, "Note.md"), `osb-payload://${sha}\n`);
+    symlinkSync(join(env.parent, "elsewhere"), join(env.vault, "Linked"));
+    chmodSync(closed, 0o000);
+    try {
+      expect(gc().unread.map((gap) => gap.path)).toEqual(["Linked/Closed"]);
+      expect(kept(sha)).toBe(true);
+    } finally {
+      chmodSync(closed, 0o700);
+    }
+    expect(gc()).toMatchObject({ orphans: [], unread: [] });
+  });
+
+  test.skipIf(process.platform === "win32")("a place the operator vouches for is left out", () => {
+    const named = storePayload("QUJD");
+    const orphan = storePayload("QkNE");
+    writeFileSync(join(env.vault, "Page.md"), `osb-payload://${named}\n`);
+    symlinkSync(join(env.parent, "gone"), join(env.vault, "Away"));
+    const run = (ignoreUnread: string[]) =>
+      collectPayloadGarbage(env.vault, { apply: true, configPath: env.configPath, ignoreUnread });
+
+    expect(run(["Awa"]).unread.map((gap) => gap.path)).toEqual(["Away"]);
+    // Naming a page that can be read does not discount it.
+    expect(run(["Away/", "Page.md"]).orphans.map((o) => o.sha256)).toEqual([orphan]);
+    expect([kept(named), kept(orphan)]).toEqual([true, false]);
+  });
+
+  test("a part of the store cannot be vouched for", () => {
+    switchMachine();
+    const sha = storePayload("QUJD");
+    append("private", sha);
+    writeFileSync(shardsOf("private")[0]!, "{ not a record }\n{ nor this }\n");
+    const result = collectPayloadGarbage(env.vault, {
+      apply: true,
+      configPath: env.configPath,
+      ignoreUnread: ["store", "store/private"],
+    });
+    expect(result.unread.every((gap) => !gap.ignorable)).toBe(true);
+    expect(result.unread.length).toBeGreaterThan(0);
     expect(kept(sha)).toBe(true);
   });
+});
+
+describe("payload gc with several vaults on one store", () => {
+  const vaultAt = (name: string): string => {
+    const vault = join(env.parent, name);
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    return vault;
+  };
+  const bind = (vault: string): void => {
+    expect(bindVaultToStore(vault, { configPath: env.configPath })).not.toBeNull();
+  };
+  const gcOf = (vault: string) =>
+    collectPayloadGarbage(vault, { apply: true, configPath: env.configPath });
+
+  test("a payload only a third bound vault names stays", () => {
+    switchMachine();
+    const sha = storePayload("QUJD");
+    const orphan = storePayload("QkNE");
+    const [second, third] = [vaultAt("second"), vaultAt("third")];
+    // The third was bound before the second took its place.
+    for (const vault of [env.vault, third, second]) bind(vault);
+    writeFileSync(join(third, "Note.md"), `osb-payload://${sha}\n`);
+
+    const result = gcOf(second);
+    expect(result.unread).toEqual([]);
+    expect(result.orphans.map((o) => o.sha256)).toEqual([orphan]);
+    expect(kept(sha)).toBe(true);
+  });
+
+  test("a bound vault that is away, or replaced by an empty folder, stops the removal", () => {
+    switchMachine();
+    const sha = storePayload("QUJD");
+    const [second, third] = [vaultAt("second"), vaultAt("third")];
+    writeFileSync(join(third, "Note.md"), `osb-payload://${sha}\n`);
+    for (const vault of [third, second]) bind(vault);
+    const place = realpathSync(third);
+    renameSync(third, join(env.parent, "moved-away"));
+
+    expect(gcOf(second).unread.map((gap) => gap.path)).toEqual([place]);
+    mkdirSync(third);
+    expect(gcOf(second).unread.map((gap) => gap.path)).toEqual([place]);
+    expect(kept(sha)).toBe(true);
+  });
+
+  test("a list of bound vaults that cannot be read stops the removal", () => {
+    switchMachine();
+    const sha = storePayload("QUJD");
+    bind(env.vault);
+    const whole = readFileSync(vaultBindingPath(), "utf8");
+    const { bindings } = JSON.parse(whole) as { bindings: unknown[] };
+    for (const text of ["{ torn", JSON.stringify({ bindings: [...bindings, { vault: 1 }] })]) {
+      writeFileSync(vaultBindingPath(), text);
+      const result = gc();
+      expect(result.unread.map((gap) => gap.path)).toEqual(["vault bindings"]);
+      expect(kept(sha)).toBe(true);
+    }
+  });
+});
+
+test("the gc under another config lists and removes the payloads of that config's store", () => {
+  switchMachine();
+  const sha = storePayload("QUJD");
+  append("shared", sha);
+  // Another brain on the same machine, whose store names nothing. Each
+  // config names its own store, so the environment must not name one.
+  delete process.env[STORE_ROOT_ENV];
+  const base = readFileSync(env.configPath, "utf8");
+  writeFileSync(env.configPath, `${base}store_root: ${env.storeRoot}\n`);
+  const other = join(env.parent, "other-config.yaml");
+  const otherStore = join(env.parent, "other-store");
+  writeFileSync(other, `${base}store_root: ${otherStore}\n`);
+  initStore({ root: otherStore, partitions: ["shared", "private"] });
+  switchDevice(otherStore);
+  forgetMachineStateCache();
+  expect(kept(sha)).toBe(true);
+
+  const result = collectPayloadGarbage(env.vault, { apply: true, configPath: other });
+  expect(result.orphans).toEqual([]);
+  expect(kept(sha)).toBe(true);
 });

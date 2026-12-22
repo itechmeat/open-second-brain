@@ -1978,3 +1978,61 @@ describe("relative links the move leaves dangling (M17)", () => {
     expect(res.danglingRelativeLinks).toEqual([]);
   });
 });
+
+describe("a page or folder that cannot be read", () => {
+  const input = () => ({
+    refreshSpawn: async () => {},
+    refresh: NOTE_REFRESH_OPERATIONS,
+    policy: testRulePolicy,
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    configPath,
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)("is named by the plan, and the apply is refused", async () => {
+    note("Projects/Old.md", "x\n");
+    note("Seen.md", "[[Projects/Old]]\n");
+    note("Page.md", "[[Projects/Old]]\n");
+    note("Closed/Inner.md", "[[Projects/Old]]\n");
+    chmodSync(join(vault, "Page.md"), 0o000);
+    chmodSync(join(vault, "Closed"), 0o000);
+    try {
+      const remove = { ...input(), action: NOTE_LIFECYCLE_ACTION.delete, path: "Projects/Old.md" };
+      const plan = await noteLifecycle(vault, remove, NOTE_LIFECYCLE_EFFECTS);
+      expect(plan.references.inboundFiles).toEqual(["Seen.md"]);
+      expect(plan.references.unreadFiles.map((f) => f.path)).toEqual(["Closed", "Page.md"]);
+
+      const apply = { ...remove, apply: true, confirm: true, expect: 1 };
+      const refusal = { code: "reference_scan_incomplete" };
+      expect(noteLifecycle(vault, apply, NOTE_LIFECYCLE_EFFECTS)).rejects.toMatchObject(refusal);
+      const move = {
+        ...input(),
+        action: NOTE_LIFECYCLE_ACTION.moveFolder,
+        path: "Projects",
+        to: "Work",
+        apply: true,
+      };
+      expect(folderLifecycle(vault, move)).rejects.toMatchObject(refusal);
+
+      // A caller of restricted reach learns that it is refused, and no name.
+      const error = await noteLifecycle(
+        vault,
+        { ...apply, readable: (rel) => rel !== "Page.md" },
+        NOTE_LIFECYCLE_EFFECTS,
+      ).catch((err: Error) => err);
+      expect(error).toBeInstanceOf(NoteLifecycleError);
+      expect((error as Error).message).not.toMatch(/Page|Closed/);
+      expect(existsSync(join(vault, "Projects/Old.md"))).toBe(true);
+
+      // Readable again, both are counted and the delete goes through.
+      chmodSync(join(vault, "Page.md"), 0o600);
+      chmodSync(join(vault, "Closed"), 0o700);
+      const done = await noteLifecycle(vault, { ...apply, expect: 3 }, NOTE_LIFECYCLE_EFFECTS);
+      expect(done.applied).toBe(true);
+      expect(done.references.unreadFiles).toEqual([]);
+    } finally {
+      chmodSync(join(vault, "Page.md"), 0o600);
+      chmodSync(join(vault, "Closed"), 0o700);
+    }
+  });
+});

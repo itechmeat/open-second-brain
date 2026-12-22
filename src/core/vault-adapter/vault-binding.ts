@@ -54,6 +54,18 @@ export interface VaultBinding {
   /** Inode (file id) of the vault's root directory, or null when unknown. */
   readonly ino: string | null;
   readonly bound_at: string;
+  /**
+   * Vaults bound to the same store before this one. Their notes may still
+   * name what the store's device-local state holds, so the payload gc reads
+   * them. Absent when there was none.
+   */
+  readonly earlier?: ReadonlyArray<EarlierVault>;
+}
+
+/** A vault a store was bound to before another one was. */
+export interface EarlierVault {
+  readonly vault: string;
+  readonly ino: string | null;
 }
 
 /** Whether the vault is the bound one. */
@@ -200,6 +212,11 @@ const READ_RETRY_MS = 25;
  * lost.
  */
 export function readVaultBindings(path: string = vaultBindingPath()): VaultBinding[] {
+  return readBindingEntries(path).filter(isBinding);
+}
+
+/** Every entry of the binding file, valid or not (see {@link readVaultBindings}). */
+function readBindingEntries(path: string): unknown[] {
   let text: string | null = null;
   for (let attempt = 0; attempt < READ_ATTEMPTS && text === null; attempt++) {
     if (attempt > 0) sleepSync(READ_RETRY_MS);
@@ -218,7 +235,49 @@ export function readVaultBindings(path: string = vaultBindingPath()): VaultBindi
   }
   const bindings = (parsed as { bindings?: unknown } | null)?.bindings;
   if (!Array.isArray(bindings)) throw new VaultBindingsUnreadableError(path);
-  return bindings.filter(isBinding);
+  return bindings;
+}
+
+const isEarlierVault = (value: unknown): value is EarlierVault => {
+  const v = value as Record<string, unknown> | null;
+  return typeof v === "object" && typeof v?.["vault"] === "string" && nullableString(v["ino"]);
+};
+
+/** A vault bound to a store on this machine, now or before, and what is wrong with it. */
+export interface BoundVault {
+  readonly vault: string;
+  /** Set when the folder bound under that path is not there now. */
+  readonly gone: string | null;
+}
+
+/**
+ * Every vault this machine bound to the store at `root`: the bound one and
+ * those bound before it. For a caller that must not miss one, so a file
+ * that cannot be read, or an entry in it that is no binding, is a
+ * {@link VaultBindingsUnreadableError}.
+ */
+export function vaultsBoundToStore(root: string, storeId: string | null): BoundVault[] {
+  const path = vaultBindingPath();
+  const found = new Map<string, EarlierVault>();
+  for (const entry of readBindingEntries(path)) {
+    if (!isBinding(entry)) throw new VaultBindingsUnreadableError(path);
+    if (!sameStore(entry, root, storeId)) continue;
+    const earlier: unknown = entry.earlier ?? [];
+    if (!Array.isArray(earlier) || !earlier.every(isEarlierVault)) {
+      throw new VaultBindingsUnreadableError(path);
+    }
+    for (const one of [entry, ...earlier]) if (!found.has(one.vault)) found.set(one.vault, one);
+  }
+  return [...found.values()].map(({ vault, ino }) => {
+    // An unmounted disk leaves an empty folder with another file id.
+    const now = existsSync(vault) ? identityOf(vault).ino : null;
+    const gone = !existsSync(vault)
+      ? "it is a vault bound to this brain store, and it is not there now"
+      : ino !== null && now !== null && ino !== now
+        ? "another folder is there now than the vault bound to this brain store"
+        : null;
+    return { vault, gone };
+  });
 }
 
 /**
@@ -294,7 +353,7 @@ export function bindVaultToStore(
     store = { root, storeId: found.storeId };
   }
   const identity = identityOf(vault);
-  const binding: VaultBinding = {
+  const bound = {
     root: store.root,
     store_id: store.storeId,
     device,
@@ -303,10 +362,23 @@ export function bindVaultToStore(
     ino: identity.ino,
     bound_at: new Date().toISOString(),
   };
+  let binding: VaultBinding = bound;
   const path = vaultBindingPath();
   mkdirSync(dirname(path), { recursive: true });
   withLocalLock(path, () => {
-    const kept = bindingsToKeep(path).filter((b) => !sameStore(b, store.root, store.storeId));
+    const known = bindingsToKeep(path);
+    const kept = known.filter((b) => !sameStore(b, store.root, store.storeId));
+    const earlier = new Map<string, EarlierVault>();
+    for (const old of known) {
+      if (kept.includes(old)) continue;
+      for (const one of [old, ...(Array.isArray(old.earlier) ? old.earlier : [])]) {
+        if (!isEarlierVault(one) || samePath(one.vault, identity.path)) continue;
+        // The same folder under a new path was moved, not replaced.
+        if (one.ino !== null && one.ino === identity.ino && !existsSync(one.vault)) continue;
+        earlier.set(one.vault, { vault: one.vault, ino: one.ino });
+      }
+    }
+    if (earlier.size > 0) binding = { ...bound, earlier: [...earlier.values()] };
     const bindings = [...kept, binding];
     atomicWriteFileSync(path, `${JSON.stringify({ bindings }, null, 2)}\n`);
   });
