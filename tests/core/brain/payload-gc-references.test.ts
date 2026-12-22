@@ -485,7 +485,25 @@ describe("payload gc with several vaults on one store", () => {
     });
     expect(result).toMatchObject({ orphans: [], unread: [] });
     expect(kept(sha)).toBe(true);
+    // Read, but it is not the vault that was bound.
+    expect(result.vaultsRead).not.toContain(place);
   });
+
+  test.skipIf(process.platform === "win32")(
+    "the same number on another disk is another folder",
+    () => {
+      switchMachine();
+      const sha = storePayload("QUJD");
+      const [second, third] = [vaultAt("second"), vaultAt("third")];
+      for (const vault of [third, second]) bind(vault);
+      const place = realpathSync(third);
+      const file = JSON.parse(readFileSync(vaultBindingPath(), "utf8")) as object;
+      const moved = JSON.stringify(file, (key, value: unknown) => (key === "dev" ? "1" : value));
+      writeFileSync(vaultBindingPath(), moved);
+      expect(gcOf(second).unread.map((gap) => gap.path)).toContain(place);
+      expect(kept(sha)).toBe(true);
+    },
+  );
 
   test.skipIf(process.platform === "win32")("a vault named through a link is read once", () => {
     switchMachine();

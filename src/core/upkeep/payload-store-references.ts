@@ -20,6 +20,8 @@
  * payloads it names are unknown, so none may be called unreferenced.
  */
 
+import { dirname, join } from "node:path";
+
 import { resolveVault } from "../config.ts";
 import { peekStateLayout } from "../state/layout.ts";
 import type { StorePartition } from "../store/constants.ts";
@@ -31,6 +33,7 @@ import { partitionDir, resolveConfiguredStoreRoot, vaultStoreRoot } from "../sto
 import {
   bindingFilesSetAside,
   realPathOf,
+  vaultBindingPath,
   vaultsBoundToStore,
 } from "../vault-adapter/vault-binding.ts";
 
@@ -141,6 +144,7 @@ export function outsideReferences(vault: string, configPath?: string): OutsideRe
       // bound to the store count, whichever one the caller named.
       const others = new Set<string>();
       const missing = new Set<string>();
+      const standIns = new Set<string>();
       const configured = resolveVault(configPath);
       if (configured !== null) others.add(realPathOf(configured));
       try {
@@ -149,7 +153,9 @@ export function outsideReferences(vault: string, configPath?: string): OutsideRe
           if (bound.gone !== null) {
             gaps.push({ path: bound.vault, reason: bound.gone, ignorable: true });
           }
-          // A folder that took the place of the bound one is read as well.
+          // A folder that took the place of the bound one is read as well,
+          // but it is not that vault.
+          if (bound.there && bound.gone !== null) standIns.add(realPathOf(bound.vault));
           if (bound.there) others.add(realPathOf(bound.vault));
           else missing.add(realPathOf(bound.vault));
         }
@@ -157,7 +163,7 @@ export function outsideReferences(vault: string, configPath?: string): OutsideRe
           gaps.push({
             path: "vault bindings",
             reason:
-              `a damaged list of bound vaults was set aside as ${file}, and a vault only it names ` +
+              `a damaged list of bound vaults was set aside as ${join(dirname(vaultBindingPath()), file)}, and a vault only it names ` +
               "is not known; delete it once every vault in it is bound again",
             ignorable: true,
           });
@@ -174,7 +180,7 @@ export function outsideReferences(vault: string, configPath?: string): OutsideRe
           root: other,
           label: other,
           partition: null,
-          isVault: true,
+          ...(standIns.has(other) ? {} : { isVault: true as const }),
           mustExist: true,
         });
       }

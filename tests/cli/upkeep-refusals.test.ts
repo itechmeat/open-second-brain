@@ -67,11 +67,12 @@ describe("a place the payload gc cannot read", () => {
     const file = payloadPath(store.vault, payloads[0]!.ref.replace(/^.*\/\//, ""));
     const old = new Date(Date.now() - PAYLOAD_GC_GRACE_MS - 60_000);
     utimesSync(file, old, old);
-    symlinkSync(join(store.parent, "gone"), join(store.vault, "Away"));
+    // A name the shell would change when it stood in double quotes.
+    symlinkSync(join(store.parent, "gone"), join(store.vault, "Away $HOME"));
 
     const text = await run(["brain", "payload", "gc", "--apply"]);
     expect(text.returncode).toBe(1);
-    expect(text.stderr).toContain("not read: Away: ");
+    expect(text.stderr).toContain("not read: Away $HOME: ");
     expect(text.stderr).toContain("nothing was removed");
 
     const json = await run(["brain", "payload", "gc", "--json"]);
@@ -80,13 +81,13 @@ describe("a place the payload gc cannot read", () => {
       ok: false,
       orphans: [],
       removed: [],
-      unread: [{ path: "Away" }],
+      unread: [{ path: "Away $HOME" }],
     });
     expect(existsSync(file)).toBe(true);
 
     // The way out is in the message, and it works.
-    expect(text.stderr).toContain('--ignore-unread "Away"');
-    const out = await run(["brain", "payload", "gc", "--apply", "--ignore-unread", "Away"]);
+    expect(text.stderr).toContain("--ignore-unread 'Away $HOME'");
+    const out = await run(["brain", "payload", "gc", "--apply", "--ignore-unread", "Away $HOME"]);
     expect(out.returncode).toBe(0);
     expect(existsSync(file)).toBe(false);
   });

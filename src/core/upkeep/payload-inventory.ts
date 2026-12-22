@@ -736,9 +736,10 @@ const isTextName = (name: string): boolean => {
 
 /**
  * Read the folder of `walk`. `roots` holds the real path of every folder
- * that has a walk of its own: one of those met below is left to it, and a
- * link into one adds nothing, so links cannot loop and no folder is read
- * twice. A link to a folder outside all of them is added to `walks`.
+ * that has a walk of its own: one of those met below is left to it. A link
+ * to a folder outside all of them is added to `walks`, and so is one into a
+ * folder such a walk passes over. Each folder added enters `roots`, so
+ * links cannot loop.
  */
 function walkTextFiles(walk: ReferenceWalk, roots: Set<string>, walks: ReferenceWalk[]): void {
   const linked = walk.at !== "";

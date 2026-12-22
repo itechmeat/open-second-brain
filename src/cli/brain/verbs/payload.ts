@@ -42,6 +42,7 @@ import {
   PayloadRefError,
   PayloadRegistry,
 } from "../../../core/brain/payload-registry.ts";
+import { shellWord, windowsShellWords } from "../../../core/shell-quote.ts";
 import { describeErrorChain } from "../../output.ts";
 import { brainVerbContext, CliError, fail, ok, okJson, parse } from "../helpers.ts";
 
@@ -224,13 +225,15 @@ function payloadGc(argv: string[]): number {
 /** What the operator can do about places the gc could not read. */
 function waysOut(unread: PayloadGcResult["unread"]): string {
   const own = unread.find((gap) => gap.ignorable);
+  const word = (path: string): string =>
+    process.platform === "win32" ? windowsShellWords(path).powershell : shellWord(path);
   const fixed = unread.some((gap) => !gap.ignorable && gap.path !== MORE_UNREAD);
   return (
     "Make each place readable and run it again" +
     (own === undefined
       ? ""
       : ", or, when you know that nothing there names a payload, name the place: " +
-        `--ignore-unread "${own.path}" (repeat it for each place)`) +
+        `--ignore-unread ${word(own.path)} (repeat it for each place)`) +
     (fixed ? ". `o2b brain doctor` tells more about a part of the brain store" : "")
   );
 }
