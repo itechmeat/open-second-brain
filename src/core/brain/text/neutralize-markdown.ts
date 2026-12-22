@@ -114,6 +114,29 @@ export interface MarkdownMarkerGrammar {
   readonly isInlineMarker: (line: string, lineNo: number) => boolean;
 }
 
+/** The marker grammar a writer of caller text takes from its caller. */
+export interface MarkerGrammarPort {
+  /** The marker grammar of the notes module, handed to the neutralizer. */
+  readonly markerGrammar: MarkdownMarkerGrammar;
+}
+
+/**
+ * Refuse by name, before any read or write, a value without the marker
+ * grammar: a writer that skipped the neutralizing for lack of it would
+ * leave a planted marker live.
+ */
+export function requireMarkerGrammar(value: unknown, consumer: string): void {
+  const grammar = (value as Partial<MarkerGrammarPort> | null | undefined)?.markerGrammar;
+  if (grammar === null || typeof grammar !== "object") {
+    throw new TypeError(`${consumer} requires markerGrammar from the caller`);
+  }
+  for (const member of ["isMarkerFenceInfo", "isInlineMarker"] as const) {
+    if (typeof grammar[member] !== "function") {
+      throw new TypeError(`${consumer} requires markerGrammar.${member} from the caller`);
+    }
+  }
+}
+
 /** The structure families the neutralizer escapes and the auditor counts,
  * plus the line-break token: the enforce-mode walk also folds unusual line
  * separators to `\n` before detection and records that rewrite here, so the

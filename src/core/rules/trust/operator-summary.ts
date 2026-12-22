@@ -146,7 +146,7 @@ export interface BuildOperatorSummaryOptions {
   ) => ReadonlyArray<{ readonly text: string; readonly rel: string }>;
   /**
    * The maintenance collector and the closed form of its scan failures,
-   * supplied by the caller (`OPERATOR_SUMMARY_MAINTENANCE`).
+   * supplied by the caller (`operatorSummaryMaintenance`).
    */
   readonly maintenance: OperatorSummaryMaintenance;
   /** The doctor pass, bound by entry composition. */

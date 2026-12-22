@@ -97,16 +97,21 @@ import { compositeScopeKey, scopeFromFrontmatter } from "../scope-key.ts";
 import { parseFrontmatterText } from "../vault.ts";
 import type { FrontmatterMap } from "../types.ts";
 import { memoryFromStore, storeMemoryRel } from "../store/read/memory-ids.ts";
-import { collectAllBasenames, requireBasenameReads } from "../brain/notes/record-reads.ts";
-import type { BasenameReadPolicy } from "../brain/notes/index.ts";
+import type {
+  BasenameReadPolicy,
+  NotesArtifactsGroup,
+  NotesPageIdsGroup,
+  NotesRecordReadsGroup,
+} from "../brain/notes/index.ts";
 import { LINT_CONSOLIDATE_KIND } from "../brain/policy/signals/lint-kinds.ts";
 import {
   createMergedLinkResolver,
+  MERGED_LINK_POLICY_MEMBERS,
+  type MergedLinkPolicy,
   type MergedLinkResolution,
   type MergedLinkResolver,
 } from "./lint-consolidate.ts";
 import { nextCommandField, type NextCommandField } from "../brain/next-step.ts";
-import { pageIdToPath, reportMergeChain } from "../brain/notes/page-meta/page-id.ts";
 import { brainDirs } from "../brain/paths.ts";
 import { loadSchemaPack } from "../claims/schema-pack.ts";
 import type { BrainSchemaVocabulary } from "../claims/schema-vocab.ts";
@@ -131,8 +136,7 @@ import {
   isLiveWikilinkSpan,
   normaliseWikilinkTarget,
 } from "../brain/wikilink.ts";
-import { ARTIFACT_MAX_BYTES } from "../paths/index.ts";
-import { validateArtifact } from "../brain/notes/write-session/validate.ts";
+import { ARTIFACT_MAX_BYTES, requirePolicyOperations } from "../paths/index.ts";
 import { PAGE_LINT_MAX_FINDINGS } from "../sources/distill/quote-verdict.ts";
 
 /** The additive JSON key every write surface carries the report in. */
@@ -339,10 +343,29 @@ export interface PageLintCandidateSkip {
  */
 export type NearDuplicateWideningStatus = "used" | "index_unavailable";
 
+/** The notes operations the lint of one page calls. */
+export type PageLintOperations = Pick<NotesPageIdsGroup, "pageIdToPath" | "reportMergeChain"> &
+  Pick<NotesArtifactsGroup, "validateArtifact">;
+
+/** Every notes operation {@link lintWrittenPages} takes from its caller. */
+export type PageLintPolicy = PageLintOperations &
+  BasenameReadPolicy &
+  Pick<NotesRecordReadsGroup, "collectAllBasenames"> &
+  MergedLinkPolicy;
+
+const PAGE_LINT_MEMBERS = Object.freeze([
+  "collectAllBasenames",
+  "storeRecordPages",
+  ...MERGED_LINK_POLICY_MEMBERS,
+  "pageIdToPath",
+  "reportMergeChain",
+  "validateArtifact",
+] as const satisfies ReadonlyArray<keyof PageLintPolicy>);
+
 /** How one call to {@link lintWrittenPages} is bounded. */
 export interface LintWrittenPagesOptions {
-  /** The page view of the store records the basename index reads from its caller. */
-  readonly policy: BasenameReadPolicy;
+  /** The notes operations the lint calls and the page view the basename index reads. */
+  readonly policy: PageLintPolicy;
   /**
    * The caller's reach. Required, never defaulted: a sibling page the
    * caller may not read is dropped before it is scored and before the
@@ -456,6 +479,8 @@ export interface NearDuplicateCandidate {
  * finding. A caller already holding the indexes can lint with them too.
  */
 export interface LintContext {
+  /** The notes operations the lint of one page calls. */
+  readonly notes: PageLintOperations;
   readonly basenames: ReadonlySet<string>;
   readonly vocabulary: BrainSchemaVocabulary;
   readonly mergedLinks: MergedLinkResolver;
@@ -540,7 +565,7 @@ const NOT_MERGED: MergedLinkResolution = Object.freeze({ canonical: null, unreso
 
 /** Whether `id` names a Brain page on disk the caller may not read. */
 function isWithheldPageId(vault: string, ctx: LintContext, id: string): boolean {
-  const path = pageIdToPath(vault, id);
+  const path = ctx.notes.pageIdToPath(vault, id);
   return path !== null && !ctx.readable(vaultRelative(path, vault));
 }
 
@@ -557,7 +582,7 @@ function isWithheldPageId(vault: string, ctx: LintContext, id: string): boolean 
 function mergedAtReach(vault: string, ctx: LintContext, target: string): MergedLinkResolution {
   const merged = ctx.mergedLinks.resolve(target);
   if (merged.canonical === null && merged.unresolvable === null) return merged;
-  const { visited } = reportMergeChain(vault, target);
+  const { visited } = ctx.notes.reportMergeChain(vault, target);
   const withheld = visited.findIndex((id) => isWithheldPageId(vault, ctx, id));
   if (withheld === -1) return merged;
   if (withheld === 0) return NOT_MERGED;
@@ -653,7 +678,10 @@ function lintOnePage(
   const out: PageLintFinding[] = [];
   const [meta, body] = parseFrontmatterText(raw);
   const schemaType = declaredSchemaType(meta);
-  for (const violation of validateArtifact(raw, { schemaType, vocabulary: ctx.vocabulary })) {
+  for (const violation of ctx.notes.validateArtifact(raw, {
+    schemaType,
+    vocabulary: ctx.vocabulary,
+  })) {
     out.push(finding("error", violation.code, page, violation.path, violation.message));
   }
   for (const target of distinctLinkTargets(raw)) {
@@ -839,7 +867,12 @@ export function lintWrittenPages(
   opts: LintWrittenPagesOptions,
 ): PageLintReport {
   // A fault of the caller, refused before the report below could hold it as one more failure.
-  requireBasenameReads(opts?.policy, "lintWrittenPages");
+  requirePolicyOperations(opts?.policy, PAGE_LINT_MEMBERS, "lintWrittenPages");
+  if (!((opts.policy.UNSTAGED_STATES as unknown) instanceof Set)) {
+    throw new TypeError(
+      "lintWrittenPages requires the policy value UNSTAGED_STATES from the caller",
+    );
+  }
   if (pages.length === 0) return emptyReport();
   let ctx: LintContext;
   try {
@@ -849,9 +882,10 @@ export function lintWrittenPages(
       collectNearDuplicateCandidates(vault, pages, opts.readable),
     );
     ctx = {
-      basenames: collectAllBasenames(vault, opts.policy),
+      notes: opts.policy,
+      basenames: opts.policy.collectAllBasenames(vault, opts.policy),
       vocabulary: loadSchemaPack(vault).vocabulary,
-      mergedLinks: createMergedLinkResolver(vault),
+      mergedLinks: createMergedLinkResolver(vault, opts.policy),
       nearDuplicateCandidates: nearDuplicates.index,
       ...(opts.extraCandidates !== undefined ? { extraCandidates: opts.extraCandidates } : {}),
       readable: opts.readable,

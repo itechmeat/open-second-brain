@@ -20,9 +20,9 @@ import {
   createProfile,
   listProfiles,
   switchProfile,
-  resolveActiveProfileVault,
 } from "../../../../src/core/brain/portability/profiles.ts";
 import { resolveVault } from "../../../../src/core/config.ts";
+import { resolveActiveProfileVault } from "../../../../src/core/paths/index.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 
@@ -220,12 +220,24 @@ describe("profile registry", () => {
         "portability",
         "profiles.ts",
       );
+      const paths = join(
+        import.meta.dir,
+        "..",
+        "..",
+        "..",
+        "..",
+        "src",
+        "core",
+        "paths",
+        "index.ts",
+      );
       const proc = Bun.spawn(
         [
           process.execPath,
           "-e",
           `const p = await import(${JSON.stringify(module)});` +
-            `const read = p.resolveActiveProfileVault(${JSON.stringify(configPath)});` +
+            `const { resolveActiveProfileVault } = await import(${JSON.stringify(paths)});` +
+            `const read = resolveActiveProfileVault(${JSON.stringify(configPath)});` +
             "let refused = false;" +
             `try { p.createProfile(${JSON.stringify(configPath)}, "work", ${JSON.stringify(home)}); } catch { refused = true; }` +
             "process.stdout.write(JSON.stringify({ read, refused }));",

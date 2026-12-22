@@ -14,7 +14,7 @@
  * property and the half that regresses silently is the other one.
  */
 
-import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { testMarkerGrammar, testRulePolicy } from "../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -322,6 +322,7 @@ describe("the remaining claims fire only where they hold", () => {
       expect(nothing.stdout).not.toContain(railLine("staged-captures-pending"));
 
       writeCaptureNote(vault, {
+        ...testMarkerGrammar,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         body: "an atomic idea to keep",
         provenance: { source: "telegram", sender: "100", capturedAt: "2026-07-19T12:00:02Z" },

@@ -40,13 +40,13 @@ import {
   info,
   ok,
   parse,
-  readSingleLine,
   resolveBrainAgent,
   usageError,
   requireBrainVaultFor,
   openRulePolicy,
   doctorReadOperations,
 } from "../helpers.ts";
+import { readSingleLine } from "../rollback-prompt.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";

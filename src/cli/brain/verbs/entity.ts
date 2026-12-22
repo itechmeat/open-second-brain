@@ -20,9 +20,9 @@ import {
   ok,
   okJson,
   parse,
-  readSingleLine,
   usageError,
 } from "../helpers.ts";
+import { readSingleLine } from "../rollback-prompt.ts";
 import { shellWord } from "../../cron-recipe.ts";
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
 

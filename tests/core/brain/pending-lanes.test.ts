@@ -55,7 +55,7 @@ import {
   stageForReview,
 } from "../../../src/core/brain/notes/pending/pending-lanes.ts";
 import { WRITE_REFUSAL_CODES, WriteRefusedError } from "../../../src/core/paths/index.ts";
-import { stagePendingSignal } from "../../../src/core/brain/pending.ts";
+import { stagePendingSignal } from "../../helpers/pending-signals.ts";
 
 let tmp: string;
 let vault: string;

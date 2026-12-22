@@ -390,6 +390,7 @@ describe("lintWrittenPages - nothing of the operator's filesystem crosses the wi
 describe("lintPagesWithContext - one page's failure is not the report's", () => {
   function throwingContext(reason: Error): LintContext {
     return {
+      notes: testRulePolicy,
       basenames: new Set<string>(),
       vocabulary: loadSchemaPack(vault).vocabulary,
       nearDuplicateCandidates: new Map<string, ReadonlyArray<NearDuplicateCandidate>>(),
@@ -939,6 +940,7 @@ describe("lintPagesWithContext - caller-supplied near-duplicate candidates", () 
       },
     ];
     const ctx: LintContext = {
+      notes: testRulePolicy,
       basenames: new Set<string>(),
       vocabulary: loadSchemaPack(vault).vocabulary,
       nearDuplicateCandidates: new Map([["Notes", candidates]]),
@@ -964,6 +966,7 @@ describe("lintPagesWithContext - caller-supplied near-duplicate candidates", () 
       },
     ];
     const ctx: LintContext = {
+      notes: testRulePolicy,
       basenames: new Set<string>(),
       vocabulary: loadSchemaPack(vault).vocabulary,
       nearDuplicateCandidates: new Map([["Notes", candidates]]),

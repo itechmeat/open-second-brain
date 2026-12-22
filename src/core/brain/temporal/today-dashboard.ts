@@ -25,7 +25,6 @@
  */
 
 import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
-import { NOTE_WALK_POLICY_MEMBERS } from "../notes/note-walk.ts";
 import { COLUMN_DONE, COLUMN_INBOX } from "../../board/constants.ts";
 import { buildBoard } from "../../board/projection.ts";
 import { boardHeld, configuredBoardStore } from "../../board/read.ts";
@@ -35,7 +34,12 @@ import { neutralizeSingleLine } from "../policy/untrusted-source.ts";
 import { listObligations } from "../../commitments/obligations.ts";
 import { listPledges, type PledgeListItem } from "../../commitments/pledges.ts";
 import { BRAIN_OBLIGATIONS_REL } from "../path-constants.ts";
-import { scanOpenLoops, type OpenLoopScan } from "../../commitments/open-loops.ts";
+import {
+  OPEN_LOOP_POLICY_MEMBERS,
+  scanOpenLoops,
+  type OpenLoopPolicy,
+  type OpenLoopScan,
+} from "../../commitments/open-loops.ts";
 import { isoSecond } from "../time.ts";
 import { buildActivityTimeline, type ActivityTimeline } from "./activity-timeline.ts";
 import { buildTimelineIndex } from "./build-index.ts";
@@ -44,7 +48,7 @@ import type { TemporalEvent, TimelineIndex } from "./types.ts";
 /** Options accepted by {@link buildTodayDashboard}. */
 export interface TodayDashboardOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../notes/index.ts").NoteWalkPolicy;
+  readonly policy: OpenLoopPolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string /** Platform directories of the host, for the note roots read. */;
   readonly platformDirsEnv: PlatformDirsEnv;
@@ -539,7 +543,7 @@ function renderDashboardText(
 export function buildTodayDashboard(vault: string, opts: TodayDashboardOptions): TodayDashboard {
   // Asked before the sections: a section that fails is reported empty,
   // which a missing operation of the caller must never read as.
-  requirePolicyOperations(opts?.policy, NOTE_WALK_POLICY_MEMBERS, "buildTodayDashboard");
+  requirePolicyOperations(opts?.policy, OPEN_LOOP_POLICY_MEMBERS, "buildTodayDashboard");
   const { lookbackDays, limit } = resolveWindowOptions(opts);
   const errors: TodayDashboardSectionError[] = [];
 

@@ -34,7 +34,6 @@ import { memoryFromStore, storePagesIn } from "../../rules/memory-pages.ts";
 import { brainDirsOf, brainManualPath, vaultRelative } from "../paths.ts";
 import { loadTemporalConfigSafe } from "../policy/config-exports.ts";
 import { brainConfigExists } from "../policy/load.ts";
-import { listProfiles } from "../portability/profiles.ts";
 import { buildReviewCandidates } from "../review-candidates.ts";
 import { describeManualRevisionAhead, manualRevisionAhead } from "../manifest.ts";
 import { buildTimelineIndex } from "./build-index.ts";
@@ -413,6 +412,11 @@ async function buildOperatorSnapshotBody(
   let activeProfile: string | null = null;
   if (opts.configPath !== undefined) {
     try {
+      const { listProfiles } = await (
+        await import("../portability/index.ts")
+      )
+        .openPortability()
+        .groups("profiles");
       activeProfile = listProfiles(opts.configPath).active;
     } catch {
       activeProfile = null;

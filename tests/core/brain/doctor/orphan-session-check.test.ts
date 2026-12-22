@@ -37,7 +37,6 @@ import type { UncertainEntry } from "../../../../src/core/integrity/index.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
-import { readAllLogRecords } from "../../../../src/core/brain/doctor/records.ts";
 import { readLogSnapshot } from "../../../../src/core/brain/notes/record-reads.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
@@ -92,7 +91,7 @@ function writeObservation(sessionRef: string | undefined): string {
   return result.path;
 }
 
-function issuesFor(logs: LogRecords = readAllLogRecords(vault)): ReadonlyArray<DoctorIssue> {
+function issuesFor(logs: LogRecords = readLogSnapshot(vault).records): ReadonlyArray<DoctorIssue> {
   const issues: DoctorIssue[] = [];
   const uncertain: UncertainEntry[] = [];
   orphanSessionCheck.run(
@@ -280,7 +279,9 @@ describe("an unreadable log day is uncertainty, not an orphan", () => {
   );
 });
 
-function uncertainFor(logs: LogRecords = readAllLogRecords(vault)): ReadonlyArray<UncertainEntry> {
+function uncertainFor(
+  logs: LogRecords = readLogSnapshot(vault).records,
+): ReadonlyArray<UncertainEntry> {
   const uncertain: UncertainEntry[] = [];
   orphanSessionCheck.run(
     {
@@ -295,7 +296,7 @@ function uncertainFor(logs: LogRecords = readAllLogRecords(vault)): ReadonlyArra
 }
 
 /** The log snapshot type the pass hands the check, as resolveContext builds it. */
-type LogRecords = ReturnType<typeof readAllLogRecords>;
+type LogRecords = ReturnType<typeof readLogSnapshot>["records"];
 
 describe("the ref grammar, as the repair shares it", () => {
   test("the identity half drops the session prefix; the turn half is named", () => {

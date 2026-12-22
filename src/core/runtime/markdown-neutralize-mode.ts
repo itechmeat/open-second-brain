@@ -53,13 +53,19 @@ export function resolveMarkdownNeutralizeMode(input: {
 
 /**
  * Resolve the gate's mode the way the write seams do: the live process env
- * over the machine config at its default discovery path. The one impure
+ * over the machine config at `configPath`, by default the one the process
+ * discovers. The one impure
  * wrapper, so the capture, distill, ingest and intake seams cannot drift
  * about where the inputs come from; each asks it at the point it resolved
  * the mode itself before, so a misconfigured value still throws before
  * that seam writes anything. Tests of the resolution drive the pure
  * {@link resolveMarkdownNeutralizeMode} instead.
  */
-export function resolveMarkdownNeutralizeModeForProcess(): MarkdownNeutralizeMode {
-  return resolveMarkdownNeutralizeMode({ env: process.env, config: discoverConfig().data });
+export function resolveMarkdownNeutralizeModeForProcess(
+  configPath?: string,
+): MarkdownNeutralizeMode {
+  return resolveMarkdownNeutralizeMode({
+    env: process.env,
+    config: discoverConfig(configPath).data,
+  });
 }

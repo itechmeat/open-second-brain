@@ -22,6 +22,7 @@ import { oneRecoveryPointGate } from "../../../src/core/snapshots/snapshot-gate.
 import { listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
 import { BANK_BUNDLE_SCHEMA_VERSION } from "../../../src/core/brain/portability/bundle.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 
 let vault: string;
 let configHome: string;
@@ -41,9 +42,9 @@ afterEach(() => {
 
 describe("createBrain", () => {
   test("exposes the bound vault", () => {
-    expect(createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE, testRulePolicy).vault).toBe(
-      vault,
-    );
+    expect(
+      createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE, testPortabilityPolicy).vault,
+    ).toBe(vault);
   });
 
   test("exportBank delegates to the bank exporter", () => {
@@ -52,7 +53,7 @@ describe("createBrain", () => {
       vault,
       defaultConfigPath(),
       () => SNAPSHOT_GATE,
-      testRulePolicy,
+      testPortabilityPolicy,
     ).exportBank();
     expect(bundle.schema).toBe(BANK_BUNDLE_SCHEMA_VERSION);
     expect(bundle.graph.nodes.some((n) => n.id === "Note")).toBe(true);
@@ -60,7 +61,12 @@ describe("createBrain", () => {
 
   test("exportGraph / importGraph round-trip through the façade", () => {
     writeFileSync(join(vault, "Note.md"), "---\ntitle: Note\n---\nlinks [[Other]].\n");
-    const brain = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE, testRulePolicy);
+    const brain = createBrain(
+      vault,
+      defaultConfigPath(),
+      () => SNAPSHOT_GATE,
+      testPortabilityPolicy,
+    );
     const graph = brain.exportGraph();
     const dest = mkdtempSync(join(tmpdir(), "o2b-sdk-dest-"));
     try {
@@ -68,7 +74,7 @@ describe("createBrain", () => {
         dest,
         defaultConfigPath(),
         () => SNAPSHOT_GATE,
-        testRulePolicy,
+        testPortabilityPolicy,
       ).importGraph(graph, {
         platformDirsEnv: processDirsEnv(),
         mode: "skip",
@@ -84,7 +90,7 @@ describe("createBrain", () => {
       vault,
       defaultConfigPath(),
       () => SNAPSHOT_GATE,
-      testRulePolicy,
+      testPortabilityPolicy,
     ).exportPreferencesJson();
     expect(out.schema).toBeDefined();
     expect(Array.isArray(out.preferences)).toBe(true);
@@ -98,7 +104,7 @@ describe("createBrain", () => {
       vault,
       configPath,
       () => oneRecoveryPointGate(() => ({ configPath })),
-      testRulePolicy,
+      testPortabilityPolicy,
     );
     mkdirSync(join(vault, "Articles"), { recursive: true });
     for (const name of ["a", "b"]) {
@@ -126,7 +132,12 @@ describe("createBrain", () => {
   });
 
   test("an ingest without options refuses by the platform directories it lacks", () => {
-    const brain = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE, testRulePolicy);
+    const brain = createBrain(
+      vault,
+      defaultConfigPath(),
+      () => SNAPSHOT_GATE,
+      testPortabilityPolicy,
+    );
     const input = { sourcePath: "Articles/x.md", summary: "summary x" };
     expect(() =>
       brain.ingestSource(
@@ -137,7 +148,12 @@ describe("createBrain", () => {
   });
 
   test("source CRUD lifecycle: ingest -> list -> get -> delete", () => {
-    const brain = createBrain(vault, defaultConfigPath(), () => SNAPSHOT_GATE, testRulePolicy);
+    const brain = createBrain(
+      vault,
+      defaultConfigPath(),
+      () => SNAPSHOT_GATE,
+      testPortabilityPolicy,
+    );
     // The source file must exist for the ingest to read as trusted
     // (GitHub #160); an absent one quarantines the entities it introduces.
     mkdirSync(join(vault, "Articles"), { recursive: true });
@@ -174,7 +190,7 @@ describe("createBrain", () => {
       vault,
       defaultConfigPath(),
       () => SNAPSHOT_GATE,
-      testRulePolicy,
+      testPortabilityPolicy,
     ).createNote({
       policy: testRulePolicy,
       path: "Notes/Sdk.md",
