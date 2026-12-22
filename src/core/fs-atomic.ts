@@ -198,12 +198,15 @@ function accessOf(target: string): Stats | null {
  * another group they would open the file to people the original was closed
  * to. Members of a group that is lost count as "others" from then on, so
  * others keep no right that group did not have. Never past the mode of the
- * original: where a step is refused the file stays narrower. An access list
+ * original: where a step is refused the file stays narrower. Only an
+ * original closed to its own owner opens, to the owner alone: what was just
+ * written must be readable to the one who wrote it. An access list
  * is not visible here; where a file has one, the group bits read are the
  * list's mask, and the group receives them.
  */
 function keepAccess(fd: number, original: Stats): void {
   let mode = original.mode & 0o777;
+  if ((mode & 0o400) === 0) mode |= PRIVATE_MODE;
   const own = fstatSync(fd);
   const sameOwner = own.uid === original.uid && own.gid === original.gid;
   if (

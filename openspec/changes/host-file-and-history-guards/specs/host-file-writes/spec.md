@@ -6,6 +6,10 @@
 
 On a system with file modes, a write through `atomicWriteFileSync` that names no mode SHALL leave an existing file with the mode and the group it had. Where the group cannot be kept, the group's rights SHALL be dropped, and others SHALL keep no right that group did not have. No temporary file of the write SHALL have a mode that grants its group or others more than the mode of the original. An access list is not carried over, and the group then receives the mask of that list.
 
+#### Scenario: A file closed to its own owner is rewritten
+- **WHEN** a file with mode 0000 is replaced by a write that names no mode
+- **THEN** its owner can read and write the new file, and its group and others still have no right
+
 #### Scenario: A private configuration is edited
 - **WHEN** Open Second Brain is installed into a host whose configuration has mode 0600, and uninstalled again
 - **THEN** the file has mode 0600 after each step, and so has every temporary file on the way
