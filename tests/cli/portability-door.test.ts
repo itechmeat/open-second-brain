@@ -6,7 +6,7 @@
  * within its pinned figure. A figure includes the eager closure of each
  * light door the command loads at its demand point, two files each for the
  * portability door and the rules door, an accepted load of the owned,
- * non-hot routes: no route loads more than two files beyond the base.
+ * non-hot routes: no route loads more files than on the base.
  */
 import {
   afterAll,
@@ -63,9 +63,6 @@ const portability = await openPortability().groups(
 
 const DOOR = "src/core/brain/portability/index.ts";
 const OPENER = "src/core/brain/portability/open.ts";
-
-/** The most an owned route may load beyond its base figure: the closure of one light door. */
-const DOOR_FLOOR = 2;
 
 /** Run a command in process, as the setup of a route, and return its output. */
 interface Run {
@@ -632,7 +629,7 @@ describe("the command routes of the portability door", () => {
         route.opens,
       ]);
       expect(trace.files.length).toBeLessThanOrEqual(route.pin);
-      expect(route.pin - route.base).toBeLessThanOrEqual(DOOR_FLOOR);
+      expect(route.pin).toBeLessThanOrEqual(route.base);
     });
   }
 });
