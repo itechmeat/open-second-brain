@@ -161,6 +161,14 @@ export function listResourceTemplates(): ReadonlyArray<ResourceTemplateDescripto
   return TEMPLATES;
 }
 
+/**
+ * Whether the reader behind `uri` renders the maintenance actions, so its
+ * caller adds the merge chain operations to the policy of the context.
+ */
+export function resourceReadsMergedLinks(uri: string): boolean {
+  return parseUri(uri).kind === "digestLatest";
+}
+
 export function readResource(ctx: ResourceContext, uri: string): ResourceContent {
   const parsed = parseUri(uri);
   switch (parsed.kind) {

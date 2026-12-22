@@ -106,6 +106,7 @@ Sections 0, 8 and 9 hold for every part and are ticked for the parts done so far
 - [x] 7.12 Lower the facts only other modules read and the vocabulary a table reads (design Decision 13 items 3 and 4), with the inventory of `tests/contract/kernel-doors.test.ts` and the change `notes-kernel-facts`.
 - [x] 7.13 The opener with its 19 groups, `tests/helpers/notes-groups.ts`, `tests/contract/notes-door.test.ts` and `tests/contract/notes-loads.test.ts`.
 - [x] 7.15 Archive `notes-kernel-facts` in the declaring pull request, which lands the last names it adds to the `kernel-doors` inventory, and run `openspec validate kernel-doors --type spec --strict`.
+- [x] 7.16 First group of the follow-up: the marker grammar, the note walk, the merged links and the link rewrite reach their seven synchronous importers from the caller, and nine recorded edges end (design Decision 14).
 - [ ] 7.14 The follow-up part: the 23 synchronous importers under `src/core/` take their notes operations from a value they already receive, with the required members checked first by a `TypeError` naming the member, and their recorded edges end (design Decision 13 item 9). The archive of 7.11 follows it.
 
 ## 8. Gates for every part

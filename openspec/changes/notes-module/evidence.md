@@ -207,3 +207,21 @@ Each was made in a disposable copy and gave its diagnostic: an inner import in `
 ## Records of this part
 
 `bun run boundaries:update -- --base HEAD` ends the eight R4 entries of the module and records what the declaration records (B1): the edges into the module from tests and from the 23 files of design Decision 13 item 9, and the line of the module. `bun run scripts/pack-manifest.ts --write` drops the deleted files and adds the door, the opener and the declaration. The OpenClaw bundle holds two of the kernel files that gained facts; it is built with Bun 1.4.4 in a clean copy with its own install, twice with the same bytes. The error text of a missing manual template is unchanged and still names the file that held the code before.
+
+## First group of the synchronous importers (design Decision 14)
+
+Measured against the tree of the declaration. The load comparison of `core/brain/notes` prints `findings 0`; its three added load points are the files that now load where a command or tool asks for them: the renderers of the upgrade plan, the dashboard of today and the monthly review. The importers under `src/` that keep a recorded edge fall from 23 to 16 and their edges from 29 to 20.
+
+| Route | Base files | Head files |
+| --- | --- | --- |
+| CLI `capture`, `distill` | 340, 353 | 340, 353 |
+| CLI `today`, `scan-citations`, `lint --consolidate` | 462, 415, 351 | 462, 415, 351 |
+| CLI `actions`, `page-dedup`, `page-dedup --apply` | 365, 329, 399 | 364, 325, 399 |
+| CLI `digest`, `summary` | 584, 1088 | 583, 1087 |
+| CLI `hygiene scan`, `hygiene apply`, `lifecycle correct` | 743, 762, 472 | 738, 760, 469 |
+| MCP `brain_distill_source` | 1618 | 1614 |
+| MCP `brain_brief` today, digest, operator | 1629, 1626, 1628 | 1629, 1622, 1624 |
+| MCP `brain_doctor`, `brain_status` | 1628, 1628 | 1624, 1622 |
+| MCP `brain_hygiene` scan and apply, `brain_lifecycle` correct | 1618, 1628, 1634 | 1612, 1625, 1631 |
+
+Every other command under `brain` loads two files fewer and every other tool six. `brain note` loads 421 files, and its time is unchanged: in four interleaved batches of 60 runs against two copies of the base, the median processor time of the head (124.0 to 125.5 milliseconds) lies inside the spread of the two copies (124.5 to 126.4). `capture`, `lint --consolidate` and `today` pay up to about one millisecond of processor time for the door and the opener. Exit code and answer of each route are those of the base. `tests/cli/notes-caller-routes.test.ts` and `tests/mcp/notes-caller-routes.test.ts` pin them; the poll of `telegram-capture` needs the network and is not traced, and it composes its grammar with the same helper as `capture`.

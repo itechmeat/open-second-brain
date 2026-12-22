@@ -106,7 +106,12 @@ import {
   type MergedLinkResolver,
 } from "./lint-consolidate.ts";
 import { nextCommandField, type NextCommandField } from "../brain/next-step.ts";
-import { pageIdToPath, reportMergeChain } from "../brain/notes/page-meta/page-id.ts";
+import {
+  MergeChainError,
+  pageIdToPath,
+  reportMergeChain,
+  resolveCanonicalId,
+} from "../brain/notes/page-meta/page-id.ts";
 import { brainDirs } from "../brain/paths.ts";
 import { loadSchemaPack } from "../claims/schema-pack.ts";
 import type { BrainSchemaVocabulary } from "../claims/schema-vocab.ts";
@@ -851,7 +856,7 @@ export function lintWrittenPages(
     ctx = {
       basenames: collectAllBasenames(vault, opts.policy),
       vocabulary: loadSchemaPack(vault).vocabulary,
-      mergedLinks: createMergedLinkResolver(vault),
+      mergedLinks: createMergedLinkResolver(vault, { MergeChainError, resolveCanonicalId }),
       nearDuplicateCandidates: nearDuplicates.index,
       ...(opts.extraCandidates !== undefined ? { extraCandidates: opts.extraCandidates } : {}),
       readable: opts.readable,

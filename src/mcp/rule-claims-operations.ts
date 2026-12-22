@@ -14,7 +14,11 @@ import type {
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
   SessionSubmitPolicy,
+  NotesMarkersGroup,
+  NotesRetargetGroup,
+  NotesWalkGroup,
 } from "../core/brain/notes/index.ts";
+import type { MergedLinkPolicy } from "../core/upkeep/lint-consolidate.ts";
 import type { RuleClaimsPort } from "../core/rules/index.ts";
 
 /** The claims door's operations, as the rule writers read them from their caller. */
@@ -84,15 +88,45 @@ export async function vaultMapOperations(): Promise<
   return { loadVaultMap: rules.loadVaultMap, resolveTokens: rules.resolveTokens };
 }
 
-/** The vault scope and the preference page writers a wikilink retarget reads. */
-export async function retargetOperations(): Promise<WikilinkRetargetPolicy> {
+/** The walk over the note roots and the marker reader a scan of the open loops runs. */
+export async function openLoopOperations(): Promise<
+  Pick<NotesWalkGroup, "buildNoteWalkRules" | "resolveNoteRoots" | "walkMarkdownFiles"> &
+    Pick<NotesMarkersGroup, "discoverMarkers">
+> {
+  const notes = await (
+    await import("../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("walk", "markers");
+  return {
+    buildNoteWalkRules: notes.buildNoteWalkRules,
+    resolveNoteRoots: notes.resolveNoteRoots,
+    walkMarkdownFiles: notes.walkMarkdownFiles,
+    discoverMarkers: notes.discoverMarkers,
+  };
+}
+
+/** The merge chain walk and its failure class the merged link pass reads. */
+export async function mergedLinkOperations(): Promise<MergedLinkPolicy> {
+  const notes = await (await import("../core/brain/notes/index.ts")).openNotes().groups("pageIds");
+  return {
+    MergeChainError: notes.MergeChainError,
+    resolveCanonicalId: notes.resolveCanonicalId,
+  };
+}
+
+/** The wikilink retarget, with the vault scope and the preference page writers it reads. */
+export async function retargetOperations(): Promise<WikilinkRetargetPolicy & NotesRetargetGroup> {
   const scope = await policyGroups("scope");
   const rules = await (
     await import("../core/rules/index.ts")
   )
     .openRules()
     .groups("preferencePages");
+  const notes = await (await import("../core/brain/notes/index.ts")).openNotes().groups("retarget");
   return {
+    basenameCollides: notes.basenameCollides,
+    retargetWikilinks: notes.retargetWikilinks,
     resolveVaultScopeAt: scope.resolveVaultScopeAt,
     matchScope: scope.matchScope,
     mayDescend: scope.mayDescend,

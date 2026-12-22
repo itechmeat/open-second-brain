@@ -63,6 +63,7 @@ import {
   removeRulesBlock,
   writeRulesBlock,
 } from "../../../core/install/rules-block.ts";
+import { renderUnifiedDiff } from "../../../core/diff.ts";
 import {
   brainVerbContext,
   fail,
@@ -71,7 +72,6 @@ import {
   openRulePolicy,
   parse,
   readSingleLine,
-  renderUnifiedDiff,
   resolveBrainAgent,
   usageError,
   writeJson,

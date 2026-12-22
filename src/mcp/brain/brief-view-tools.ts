@@ -36,17 +36,12 @@ import { selectEvents } from "../../core/brain/temporal/select-events.ts";
 import type { TimelineIndex } from "../../core/brain/temporal/types.ts";
 import { type ArtifactRef, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { PREF_ID_PREFIX } from "../../core/brain/wikilink.ts";
-import { buildTodayDashboard } from "../../core/brain/temporal/today-dashboard.ts";
 import { buildDailyBrief } from "../../core/brain/temporal/daily-brief.ts";
 import { buildWeeklySynthesis, weeklyBoard } from "../../core/brain/temporal/weekly-brief.ts";
 import { loadTemporalConfigSafe } from "../../core/brain/policy/config-exports.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import { renderDigest, type DigestFormat } from "../../core/delivery/digest.ts";
 import { dream } from "../../core/dream/dream.ts";
-import {
-  buildMonthlyReview,
-  normalizeMonthlyReviewMonth,
-} from "../../core/brain/temporal/monthly-review.ts";
 import {
   buildOperatorSummary,
   type SummaryDoctorPass,
@@ -77,7 +72,7 @@ import {
 import type { ProgressSink } from "../../core/brain/progress.ts";
 import { OPERATION } from "../../core/brain/policy/index.ts";
 import { storePagesIn } from "../../core/rules/memory-pages.ts";
-import { OPERATOR_SUMMARY_MAINTENANCE } from "../../core/upkeep/maintenance/collect.ts";
+import { operatorSummaryMaintenance } from "../../core/upkeep/maintenance/collect.ts";
 
 export const NO_TRIGGER_QUEUE_FAILURES: TriggerQueueFailures = Object.freeze({
   unreadable: Object.freeze([]),
@@ -230,7 +225,10 @@ export async function toolBrainDigest(
   // beside them already withhold. With no rule live the predicate is
   // absent and the render stays byte-identical to the unfiltered one.
   const restricted = contextReach(ctx) !== TRANSPORT_REACH.local;
-  const policy = await openRulePolicy();
+  const policy = {
+    ...(await openRulePolicy()),
+    ...(await (await import("../rule-claims-operations.ts")).mergedLinkOperations()),
+  };
   // The enforced ownership scope (null unless
   // `integrity.owner_scope_delivery` is `fail` with a resolved identity)
   // decides the snapshot boundary below, beside the reach.
@@ -490,6 +488,8 @@ export async function toolBrainMonthlyReview(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { buildMonthlyReview, normalizeMonthlyReviewMonth } =
+    await import("../../core/brain/temporal/monthly-review.ts");
   const monthRaw = args["month"];
   let month: string | undefined;
   if (monthRaw !== undefined && monthRaw !== null) {
@@ -615,7 +615,9 @@ export async function toolBrainOperatorSummary(
   const readable = readableAtContextReachOrUndefined(ctx);
   const summary = buildOperatorSummary(ctx.vault, {
     storePagesIn,
-    maintenance: OPERATOR_SUMMARY_MAINTENANCE,
+    maintenance: operatorSummaryMaintenance(
+      await (await import("../rule-claims-operations.ts")).mergedLinkOperations(),
+    ),
     doctorPass,
     ...(dreamSummary ? { dreamSummary } : {}),
     ...(topActionsN !== undefined ? { topActionsN } : {}),
@@ -689,7 +691,9 @@ export async function toolBrainToday(
     ...(await openRulePolicy()),
     ...(await (await import("../rule-claims-operations.ts")).policyGroups("scope")),
     ...(await (await import("../rule-claims-operations.ts")).vaultMapOperations()),
+    ...(await (await import("../rule-claims-operations.ts")).openLoopOperations()),
   };
+  const { buildTodayDashboard } = await import("../../core/brain/temporal/today-dashboard.ts");
   const dashboard = buildTodayDashboard(ctx.vault, {
     policy,
     configPath: ctx.configPath ?? defaultConfigPath(),

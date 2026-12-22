@@ -76,6 +76,7 @@ import {
 } from "../../../../src/core/rules/trust/untrusted-provenance.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { testMarkerGrammar } from "../../../helpers/rule-policy.ts";
 
 let vault: string;
 let configHome: string;
@@ -105,6 +106,7 @@ function distill(sourcePath: string): DistillSourceResult {
     vault,
     { sourcePath, claims: CLAIMS },
     {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       agent: "claude",
       now: NOW,
@@ -356,6 +358,7 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
         vault,
         { sourcePath: URL_SOURCE, claims: [{ text: PLANTED_CLAIM, block: "abc" }] },
         {
+          ...testMarkerGrammar,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -387,6 +390,7 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
           excerpt: "The sky is blue today",
         },
         {
+          ...testMarkerGrammar,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -407,6 +411,7 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
       vault,
       { sourcePath: URL_SOURCE, claims: [{ text: PLANTED_CLAIM, block: "abc" }] },
       {
+        ...testMarkerGrammar,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
@@ -427,6 +432,7 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
         vault,
         { sourcePath: URL_SOURCE, claims: [{ text: PLANTED_CLAIM }] },
         {
+          ...testMarkerGrammar,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -444,6 +450,7 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
         vault,
         { sourcePath: SOURCE, claims: [{ text: PLANTED_CLAIM }] },
         {
+          ...testMarkerGrammar,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           agent: "claude",
           now: NOW,
@@ -464,6 +471,7 @@ describe("distillSource - claim neutralization on the untrusted lane", () => {
           vault,
           { sourcePath: URL_SOURCE, claims: [{ text: "A claim" }] },
           {
+            ...testMarkerGrammar,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             agent: "claude",
             now: NOW,

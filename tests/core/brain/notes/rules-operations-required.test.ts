@@ -33,6 +33,9 @@ import {
   basenameCollides,
   retargetWikilinks,
 } from "../../../../src/core/brain/notes/wikilink-retarget.ts";
+import { scanCitations } from "../../../../src/core/brain/temporal/citations.ts";
+import { scanOpenLoops } from "../../../../src/core/commitments/open-loops.ts";
+import { renderDigest } from "../../../../src/core/delivery/digest.ts";
 import { buildTodayDashboard } from "../../../../src/core/brain/temporal/today-dashboard.ts";
 import { openClaims } from "../../../../src/core/claims/index.ts";
 import { captureSessionLifecycleEvent } from "../../../../src/core/brain/session-lifecycle.ts";
@@ -48,7 +51,15 @@ import { applyHygienePlan } from "../../../../src/core/upkeep/hygiene/apply.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigSnapshotGate } from "../../../../src/core/snapshots/snapshot-gate.ts";
-import { mergePage } from "../../../../src/core/upkeep/page-dedup.ts";
+import {
+  createMergedLinkResolver,
+  lintConsolidate,
+} from "../../../../src/core/upkeep/lint-consolidate.ts";
+import {
+  collectMaintenanceActions,
+  operatorSummaryMaintenance,
+} from "../../../../src/core/upkeep/maintenance/collect.ts";
+import { mergePage, patchWikilinks } from "../../../../src/core/upkeep/page-dedup.ts";
 import { lintWrittenPages } from "../../../../src/core/upkeep/page-lint.ts";
 import { auditStaleDependencies } from "../../../../src/core/upkeep/stale-dependency.ts";
 import { DECLARED_SKILL_PROPOSALS } from "../../../../src/core/surface/skill-proposals.ts";
@@ -123,6 +134,13 @@ const LINK_RETARGET = [
   "rewriteStorePreference",
   "storePreferencePages",
 ];
+/** What a scan of the open loops reads: the walk, its marker reader and what the walk reads. */
+const NOTE_WALK_RUN = ["buildNoteWalkRules", "resolveNoteRoots", "walkMarkdownFiles", ...NOTE_WALK];
+const OPEN_LOOPS = ["discoverMarkers", ...NOTE_WALK_RUN];
+const LINK_PATCH = ["retargetWikilinks", ...LINK_RETARGET];
+const PAGE_MERGE = ["setMergedInto", ...LINK_PATCH];
+const DOCUMENT_RETIRE = ["basenameCollides", ...LINK_PATCH];
+const MERGED_LINKS = ["MergeChainError", "resolveCanonicalId"];
 const ADVISORY_READS = [
   "signalPageRaw",
   "storePagesIn",
@@ -215,12 +233,18 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "mergePage",
-    members: LINK_RETARGET,
+    members: PAGE_MERGE,
     invoke: (policy) => mergePage(vault, "pref-b", "pref-a", defaultConfigPath(), policy),
   },
   {
+    name: "patchWikilinks",
+    members: LINK_PATCH,
+    // The same page twice: the refusal still comes before the early return.
+    invoke: (policy) => patchWikilinks(vault, defaultConfigPath(), "pref-b", "pref-b", policy),
+  },
+  {
     name: "applyDedupCandidates",
-    members: LINK_RETARGET,
+    members: PAGE_MERGE,
     invoke: (policy) =>
       applyDedupCandidates(
         vault,
@@ -231,7 +255,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "retireDocumentCopies",
-    members: [...LINK_RETARGET, ...SIGNAL_WRITER],
+    members: [...DOCUMENT_RETIRE, ...SIGNAL_WRITER],
     invoke: (policy) =>
       retireDocumentCopies(vault, [{ path: "Brain/x.md", canonical: "Brain/y.md" }], {
         policy,
@@ -279,8 +303,56 @@ const ENTRIES: ReadonlyArray<Entry> = [
     invoke: (policy) => tensionNoteWalk(policy),
   },
   {
+    name: "scanOpenLoops",
+    members: OPEN_LOOPS,
+    invoke: (policy) =>
+      scanOpenLoops(vault, {
+        policy,
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+      }),
+  },
+  {
+    name: "scanCitations",
+    members: NOTE_WALK_RUN,
+    invoke: (policy) =>
+      scanCitations(vault, {
+        policy,
+        configPath: defaultConfigPath(),
+        platformDirsEnv: processDirsEnv(),
+        agent: "a",
+      }),
+  },
+  {
+    name: "createMergedLinkResolver",
+    members: MERGED_LINKS,
+    invoke: (policy) => createMergedLinkResolver(vault, policy),
+  },
+  {
+    name: "lintConsolidate",
+    members: MERGED_LINKS,
+    invoke: (policy) => lintConsolidate(vault, { apply: true, policy }),
+  },
+  {
+    name: "collectMaintenanceActions",
+    members: MERGED_LINKS,
+    // Each scan is fail-soft: the refusal reaches the caller, not the observer.
+    invoke: (policy) => collectMaintenanceActions(vault, { policy, storePagesIn: () => [] }),
+  },
+  {
+    name: "operatorSummaryMaintenance",
+    members: MERGED_LINKS,
+    invoke: (policy) => operatorSummaryMaintenance(policy),
+  },
+  {
+    name: "collectDigestData",
+    members: MERGED_LINKS,
+    invoke: (policy) =>
+      renderDigest(vault, { policy, storePagesIn: () => [] }, defaultConfigPath()),
+  },
+  {
     name: "buildTodayDashboard",
-    members: NOTE_WALK,
+    members: OPEN_LOOPS,
     invoke: (policy) =>
       buildTodayDashboard(vault, {
         policy,
@@ -321,7 +393,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "applyHygienePlan",
-    members: [...new Set([...LINK_RETARGET, ...PREFERENCE_MERGE, ...SIGNAL_WRITER])],
+    members: [...new Set([...DOCUMENT_RETIRE, ...PREFERENCE_MERGE, ...SIGNAL_WRITER])],
     invoke: (policy) =>
       applyHygienePlan(
         vault,

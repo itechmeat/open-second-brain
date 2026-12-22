@@ -175,7 +175,26 @@ An importer under `src/core/` that calls a notes operation synchronously below i
 #### Scenario: The recorded importers
 
 - **WHEN** the D1 entries whose target lies in the module and whose file lies under `src/` are listed
-- **THEN** they name the 23 files of design Decision 13 item 9 and no other
+- **THEN** they name the 16 files design Decision 13 item 9 lists as staying and no other
+
+### Requirement: A synchronous importer takes notes operations from its caller
+
+A function of another module that reads a notes operation synchronously SHALL take it in a value it already receives and SHALL refuse, before any read or write, a value without a member it needs, with a `TypeError` naming the function and the member. A path that absorbs failures SHALL ask before it starts, so a missing member is never one more collected failure.
+
+#### Scenario: A member is missing
+
+- **WHEN** the open loop scan, the citation scan, the dashboard of today, the merged link pass, the maintenance collector, the digest, the page merge, the document retirement or the hygiene apply runs without one of its members
+- **THEN** it raises a `TypeError` naming that member, and no file changes
+
+#### Scenario: The marker grammar is missing
+
+- **WHEN** a capture, a distillation or a poll for captures runs without `markerGrammar`, or with one that lacks a reader
+- **THEN** it raises a `TypeError` naming what is missing, whatever the mode of the neutralizing gate, and nothing is fetched or written
+
+#### Scenario: The commands and tools above them
+
+- **WHEN** a command or tool that runs one of these functions is traced in a fresh process
+- **THEN** it takes the operations from the notes door where it runs, its answer is that of the base, and it loads no more files than before
 
 ### Requirement: Other entry points load nothing more
 

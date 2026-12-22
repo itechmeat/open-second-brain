@@ -3,7 +3,14 @@ import { resolveLinkOutputFormat } from "../../../core/config.ts";
 import { captureReportDelta, renderReportDelta } from "../../../core/brain/report-snapshot.ts";
 import { isoDate } from "../../../core/brain/time.ts";
 import { renderDigest, type RenderDigestOptions } from "../../../core/delivery/digest.ts";
-import { brainVerbContext, fail, parse, parseOptionalIsoDate, openRulePolicy } from "../helpers.ts";
+import {
+  brainVerbContext,
+  fail,
+  mergedLinkOperations,
+  parse,
+  parseOptionalIsoDate,
+  openRulePolicy,
+} from "../helpers.ts";
 import { storePagesIn } from "../../../core/rules/memory-pages.ts";
 
 export function parseWindow(raw: string): number {
@@ -45,7 +52,7 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
     sinceDate = new Date(until.getTime() - windowDays * 24 * 60 * 60 * 1000);
   }
   const opts: RenderDigestOptions = {
-    policy: await openRulePolicy(),
+    policy: { ...(await openRulePolicy()), ...(await mergedLinkOperations()) },
     storePagesIn,
     ...(sinceDate ? { since: sinceDate } : {}),
     ...(untilDate ? { until: untilDate } : {}),

@@ -1,7 +1,5 @@
 {"rule":"D1","file":"src/core/sources/answer-quotes/check.ts","target":"src/core/brain/policy/untrusted-source.ts"}
-{"rule":"D1","file":"src/core/sources/capture/capture-note.ts","target":"src/core/brain/notes/inline.ts"}
 {"rule":"D1","file":"src/core/sources/capture/capture-note.ts","target":"src/core/claims/schema-pack.ts"}
-{"rule":"D1","file":"src/core/sources/distill/distill-source.ts","target":"src/core/brain/notes/inline.ts"}
 {"rule":"D1","file":"src/core/sources/distill/distill-source.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
 {"rule":"D1","file":"src/core/sources/ingest/contract.ts","target":"src/core/claims/schema-pack.ts"}
 {"rule":"D1","file":"src/core/sources/ingest/extract-source.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}

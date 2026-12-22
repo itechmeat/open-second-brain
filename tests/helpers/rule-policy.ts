@@ -4,7 +4,8 @@
  * rulePolicy method of one policy handle, which stays open for the test
  * process, with the members of its scope and binding groups the notes
  * operations read, joined with the operations of the claims door and the
- * rules operations a notes caller takes from the groups of the rules door.
+ * rules operations a notes caller takes from the groups of the rules door
+ * and the notes operations other modules take from the notes door.
  */
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
@@ -24,6 +25,9 @@ import type {
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
 } from "../../src/core/brain/notes/note-walk.ts";
+import { openNotes } from "../../src/core/brain/notes/index.ts";
+import type { NotesGroupsOf } from "../../src/core/brain/notes/index.ts";
+import type { MarkerGrammarPort } from "../../src/core/brain/text/neutralize-markdown.ts";
 import type { RulesSignalsGroup } from "../../src/core/rules/index.ts";
 import { refuseDocumentDeny } from "../../src/core/rules/write-disposition.ts";
 
@@ -56,6 +60,27 @@ const rules = await openRules().groups(
   "vaultMap",
 );
 
+const notes = await openNotes().groups("markers", "pageIds", "retarget", "walk");
+
+/** The notes operations the synchronous functions of other modules read from their caller. */
+type NotesPortOperations = Pick<
+  NotesGroupsOf<"markers" | "pageIds" | "retarget" | "walk">,
+  | "MergeChainError"
+  | "basenameCollides"
+  | "buildNoteWalkRules"
+  | "discoverMarkers"
+  | "resolveCanonicalId"
+  | "resolveNoteRoots"
+  | "retargetWikilinks"
+  | "setMergedInto"
+  | "walkMarkdownFiles"
+>;
+
+/** The marker grammar of the notes module, as a writer of caller text takes it. */
+export const testMarkerGrammar: MarkerGrammarPort = {
+  markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
+};
+
 /** Every operation the notes files read from their caller. */
 type NotesCallerOperations = NoteBatchPolicy &
   NoteAdvisoryPolicy &
@@ -72,7 +97,8 @@ type NotesCallerOperations = NoteBatchPolicy &
 /** The policy and claims operations, as a caller passes them. */
 export const testRulePolicy: RuleCallerPort &
   PolicyGroupsOf<"scope" | "binding"> &
-  NotesCallerOperations = {
+  NotesCallerOperations &
+  NotesPortOperations = {
   ...(await policy.rulePolicy()),
   ...(await policy.groups("scope", "binding")),
   loadSchemaPack: claims.loadSchemaPack,
@@ -122,6 +148,15 @@ export const testRulePolicy: RuleCallerPort &
   writeSignal: rules.writeSignal,
   loadVaultMap: rules.loadVaultMap,
   resolveTokens: rules.resolveTokens,
+  MergeChainError: notes.MergeChainError,
+  basenameCollides: notes.basenameCollides,
+  buildNoteWalkRules: notes.buildNoteWalkRules,
+  discoverMarkers: notes.discoverMarkers,
+  resolveCanonicalId: notes.resolveCanonicalId,
+  resolveNoteRoots: notes.resolveNoteRoots,
+  retargetWikilinks: notes.retargetWikilinks,
+  setMergedInto: notes.setMergedInto,
+  walkMarkdownFiles: notes.walkMarkdownFiles,
 };
 
 /** The deny consult with the test policy bound at the fourth parameter. */

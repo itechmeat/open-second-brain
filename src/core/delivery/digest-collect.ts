@@ -28,7 +28,8 @@ import {
   PREFERENCE_ID_PREFIX,
   resolveOwnerScopeDelivery,
 } from "../rules/preferences-collect.ts";
-import { isPreferenceVisible } from "../paths/index.ts";
+import { isPreferenceVisible, requirePolicyOperations } from "../paths/index.ts";
+import { MERGED_LINK_POLICY_MEMBERS } from "../upkeep/lint-consolidate.ts";
 import { gatedOwnerScopeView } from "../brain/owner-scope-view.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
 import { memoryFolderPages } from "../rules/memory-pages.ts";
@@ -68,8 +69,9 @@ export function collectDigestData(
   refs: ArtifactRefView,
   storePagesIn: (vault: string, dir: string) => ReadonlyArray<{ readonly text: string }>,
   configPath: string,
-  policy: import("../brain/policy/index.ts").RulePolicyPort,
+  policy: import("./digest-types.ts").RenderDigestOptions["policy"],
 ): DigestData {
+  requirePolicyOperations(policy, MERGED_LINK_POLICY_MEMBERS, "collectDigestData");
   const sinceMs = since.getTime();
   const untilMs = until.getTime();
   const inWindow = (iso: string | null): boolean => {
@@ -269,6 +271,7 @@ export function collectDigestData(
     connection_health: computeConnectionHealth(vault, inbound, preferences, refs),
     actions: scopedRefs.keep(
       collectMaintenanceActions(vault, {
+        policy,
         onError: (e) => collectErrors.push(e),
         visible: scopedRefs.visible,
         withholdsPrivate: refs.withholdsPrivate === true,

@@ -10,7 +10,7 @@
  * report, never mutating and never throwing.
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { testMarkerGrammar, testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -136,6 +136,7 @@ const PLANTED_BODY = "quotes [[planted-note]] and a\n\n## Planted Heading\n";
 describe("plantedRowsCheck (the counting check)", () => {
   test("silent when nothing is planted", () => {
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "a clean capture",
       provenance: prov(),
@@ -146,6 +147,7 @@ describe("plantedRowsCheck (the counting check)", () => {
   test("one warning counting planted pages, naming capped paths", () => {
     for (let i = 0; i < 7; i++) {
       writeCaptureNote(vault, {
+        ...testMarkerGrammar,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         body: `capture ${i} [[planted-${i}]]`,
         provenance: prov(),
@@ -170,11 +172,13 @@ describe("plantedRowsCheck (the counting check)", () => {
 
   test("a page the caller may not read is neither named nor counted", () => {
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "visible [[a]]",
       provenance: prov(),
     });
     const hidden = writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "hidden [[b]]",
       provenance: prov("other"),
@@ -187,6 +191,7 @@ describe("plantedRowsCheck (the counting check)", () => {
 
   test("a staged copy identical to its publish target is counted once", () => {
     const note = writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "once [[a]]",
       provenance: prov(),
@@ -209,6 +214,7 @@ describe("plantedRowsCheck (the counting check)", () => {
     // without the writer-section exclusion a CLEAN capture reported its
     // own writer as planted.
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "a clean capture",
       provenance: prov(),
@@ -222,6 +228,7 @@ describe("plantedRowsCheck (the counting check)", () => {
     // else: planted rows in the caller's body count, and the writer's
     // own heading does not.
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "note [[planted-link]]\n\n## Planted Heading\n",
       provenance: prov(),
@@ -396,6 +403,7 @@ describe("plantedRowsCheck (the counting check)", () => {
         excerpt: "The sky is blue today",
       },
       {
+        ...testMarkerGrammar,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
@@ -416,6 +424,7 @@ describe("plantedRowsCheck (the counting check)", () => {
         claims: [{ text: "The [[planted]] claim", block: "abc" }],
       },
       {
+        ...testMarkerGrammar,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         agent: "claude",
         now: NOW,
@@ -516,6 +525,7 @@ describe("plantedRowsCheck (the counting check)", () => {
     // still be reported - dropping the staged copy in favor of a twin
     // the check then filters out would make BOTH disappear.
     const note = writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "twin [[a]]",
       provenance: prov(),
@@ -580,6 +590,7 @@ describe("plantedRowsCheck (the counting check)", () => {
 
   test("the finding names the population split and counts the third-party lanes", () => {
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "third [[a]]",
       provenance: prov(),
@@ -613,6 +624,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       // must match nothing - two unreadable pages are not the same page -
       // so the readable staged copy stays in the report.
       const note = writeCaptureNote(vault, {
+        ...testMarkerGrammar,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         body: "once [[a]]",
         provenance: prov(),
@@ -639,6 +651,7 @@ describe("plantedRowsCheck (the counting check)", () => {
     // A wikilink inside a python fence is inert; an o2b block's fence
     // lines are live structure the marker scanners consume.
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "```python\nx = '[[inert]]'\n```\n\nlive [[live-one]]\n",
       provenance: prov(),
@@ -648,6 +661,7 @@ describe("plantedRowsCheck (the counting check)", () => {
     expect(plan.planted[0]!.count).toBe(1);
     expect(plan.planted[0]!.kinds).toEqual(["wikilink"]);
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "```o2b\nkind: set\nnote: n\nfield: a\nvalue: b\n```\n",
       provenance: prov(),
@@ -660,6 +674,7 @@ describe("plantedRowsCheck (the counting check)", () => {
 
   test("the check never mutates and never throws over a NUL-byte page", () => {
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "planted [[a]]",
       provenance: prov(),
@@ -685,6 +700,7 @@ describe("plantedRowsCheck (the counting check)", () => {
     try {
       process.env[MARKDOWN_NEUTRALIZE_MODE_ENV] = "shadow";
       writeCaptureNote(vault, {
+        ...testMarkerGrammar,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         body: "planted [[a]]",
         provenance: prov(),
@@ -695,6 +711,7 @@ describe("plantedRowsCheck (the counting check)", () => {
       rmSync(join(vault, "Brain", "captures"), { recursive: true, force: true });
       delete process.env[MARKDOWN_NEUTRALIZE_MODE_ENV];
       writeCaptureNote(vault, {
+        ...testMarkerGrammar,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         body: "planted [[b]]",
         provenance: prov(),

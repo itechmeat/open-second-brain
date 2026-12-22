@@ -13,10 +13,9 @@
  * # Layout
  *
  *   - `./help-text.ts`        — `BRAIN_HELP` + per-verb `VERB_HELP`.
- *   - `./upgrade-render.ts`   — `renderUpgradePlanJson` (the row-level
- *                               projection; this barrel wraps it to add
- *                               the plan digest), `printUpgradePlanText`,
- *                               `renderUnifiedDiff`.
+ *   - `./upgrade-render.ts`   — `renderUpgradePlanJson` and
+ *                               `printUpgradePlanText`, loaded through
+ *                               `upgradeRenderers()` where a plan prints.
  *   - `./query-render.ts`     — text renderers for `brain query`.
  *   - `./rollback-prompt.ts`  — `diffSummary`, `readSingleLine`.
  *
@@ -32,7 +31,6 @@ import {
 } from "../../core/config.ts";
 import { formatLocalTimestamp } from "../../core/brain/present-time.ts";
 import { isoSecond } from "../../core/brain/time.ts";
-import type { UpgradePlan } from "../../core/maintenance/upgrade.ts";
 import { noVaultRoot } from "../../core/runtime/platform-dirs.ts";
 import { servedVault, configuredVaultMissing } from "../../core/store/store-only.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../../core/brain/policy/index.ts";
@@ -48,7 +46,14 @@ import type {
   PendingSignalReads,
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
+  NotesMarkersGroup,
+  NotesRetargetGroup,
+  NotesWalkGroup,
 } from "../../core/brain/notes/index.ts";
+import type { MarkerGrammarPort } from "../../core/brain/text/neutralize-markdown.ts";
+import type { MergedLinkPolicy } from "../../core/upkeep/lint-consolidate.ts";
+import type { PageMergePolicy } from "../../core/upkeep/page-dedup.ts";
+
 import type { RuleCallerPort, RulesSignalsGroup } from "../../core/rules/index.ts";
 
 import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";
@@ -59,7 +64,6 @@ import {
   resolveOptionalVault,
   vaultRequiredMessage,
 } from "../helpers.ts";
-import { renderUpgradePlanJson as renderUpgradePlanJsonRows } from "./upgrade-render.ts";
 
 // ── Vault resolution ────────────────────────────────────────────────────────
 
@@ -241,24 +245,15 @@ export { ISO_8601_RE, parseOptionalIsoDate } from "../coerce.ts";
 export { NO_VAULT_ERROR, normalizeFlagString, resolveOptionalVault } from "../helpers.ts";
 
 export { BRAIN_HELP, MAINTENANCE_USAGE, VERB_HELP } from "./help-text.ts";
-export { printUpgradePlanText, renderUnifiedDiff } from "./upgrade-render.ts";
 
 /**
- * The plan JSON an operator reads, with its seal (t_18fda844): the
- * digest carried from `--dry-run` to `--apply` via `--approval-digest`
- * (`brain upgrade --apply` requires it in non-interactive mode and
- * verifies it against the freshly computed plan, exactly as
- * import-claude-memory's does), so what lands is what was reviewed.
- * Emitted unconditionally - a `planUpgrade` result is always sealed -
- * and the row projection stays in `./upgrade-render.ts` (imported above
- * under an alias); the barrel is where the seal becomes visible, because
- * this is the module every verb imports its renderers through.
+ * The renderers of the upgrade plan, loaded by the one command that
+ * prints a plan: no other command pays for them or the diff they read.
  */
-export function renderUpgradePlanJson(
-  plan: UpgradePlan,
-): ReturnType<typeof renderUpgradePlanJsonRows> & { digest: string } {
-  return { ...renderUpgradePlanJsonRows(plan), digest: plan.digest };
+export function upgradeRenderers(): Promise<typeof import("./upgrade-render.ts")> {
+  return import("./upgrade-render.ts");
 }
+
 export {
   renderQueryPreferenceText,
   renderQueryRuleTopicText,
@@ -324,15 +319,85 @@ export async function vaultMapOperations(): Promise<
   return { loadVaultMap: rules.loadVaultMap, resolveTokens: rules.resolveTokens };
 }
 
-/** The vault scope and the preference page writers a wikilink retarget reads. */
-export async function retargetOperations(): Promise<WikilinkRetargetPolicy> {
+/** The marker grammar a writer of caller text neutralizes with. */
+export async function markerGrammarOperation(): Promise<MarkerGrammarPort> {
+  const notes = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("markers");
+  return { markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR };
+}
+
+/** The walk over the note roots a citation scan runs. */
+export async function noteWalkOperations(): Promise<
+  Pick<NotesWalkGroup, "buildNoteWalkRules" | "resolveNoteRoots" | "walkMarkdownFiles">
+> {
+  const notes = await (await import("../../core/brain/notes/index.ts")).openNotes().groups("walk");
+  return {
+    buildNoteWalkRules: notes.buildNoteWalkRules,
+    resolveNoteRoots: notes.resolveNoteRoots,
+    walkMarkdownFiles: notes.walkMarkdownFiles,
+  };
+}
+
+/** The walk over the note roots and the marker reader a scan of the open loops runs. */
+export async function openLoopOperations(): Promise<
+  Pick<NotesWalkGroup, "buildNoteWalkRules" | "resolveNoteRoots" | "walkMarkdownFiles"> &
+    Pick<NotesMarkersGroup, "discoverMarkers">
+> {
+  const notes = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("walk", "markers");
+  return {
+    buildNoteWalkRules: notes.buildNoteWalkRules,
+    resolveNoteRoots: notes.resolveNoteRoots,
+    walkMarkdownFiles: notes.walkMarkdownFiles,
+    discoverMarkers: notes.discoverMarkers,
+  };
+}
+
+/** The merge chain walk and its failure class the merged link pass reads. */
+export async function mergedLinkOperations(): Promise<MergedLinkPolicy> {
+  const notes = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("pageIds");
+  return {
+    MergeChainError: notes.MergeChainError,
+    resolveCanonicalId: notes.resolveCanonicalId,
+  };
+}
+
+/** What a page merge reads: the merge pointer write and the link rewrite. */
+export async function pageMergeOperations(): Promise<PageMergePolicy> {
+  const { setMergedInto } = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("pageIds");
+  return { ...(await retargetOperations()), setMergedInto };
+}
+
+/** The wikilink retarget, with the vault scope and the preference page writers it reads. */
+export async function retargetOperations(): Promise<WikilinkRetargetPolicy & NotesRetargetGroup> {
   const scope = await policyGroups("scope");
   const rules = await (
     await import("../../core/rules/index.ts")
   )
     .openRules()
     .groups("preferencePages");
+  const notes = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .groups("retarget");
   return {
+    basenameCollides: notes.basenameCollides,
+    retargetWikilinks: notes.retargetWikilinks,
     resolveVaultScopeAt: scope.resolveVaultScopeAt,
     matchScope: scope.matchScope,
     mayDescend: scope.mayDescend,
