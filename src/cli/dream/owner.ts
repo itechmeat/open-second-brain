@@ -29,6 +29,7 @@ import { cmdRun, DREAM_RUN_USAGE } from "./run.ts";
 import { cmdStatus, DREAM_STATUS_USAGE } from "./status.ts";
 import { ConfigReadError, resolveVault } from "../../core/config.ts";
 import {
+  DreamOwnerCoverageUnreadableError,
   releaseDreamOwner,
   takeDreamOwner,
   type DreamOwnerTakeResult,
@@ -122,6 +123,7 @@ export function dreamOwnerStatusJson(status: DreamOwnerStatus): Record<string, u
     owner: status.owner,
     is_owner: status.isOwner,
     pending: status.pending,
+    release_blocked: status.releaseBlocked,
     own_request: status.ownRequest,
     released_to: status.releasedTo,
     unsettled: status.unsettled,
@@ -215,6 +217,9 @@ function ownerUnderConfig({ flags, positional }: ParsedArgs): number {
     try {
       result = releaseDreamOwner(store, writer);
     } catch (err) {
+      if (err instanceof DreamOwnerCoverageUnreadableError) {
+        return refuse(err.message, json, { reason: "unreadable-coverage" });
+      }
       if (!isLockContention(err)) throw err;
       return refuse(err instanceof Error ? err.message : String(err), json, {
         reason: "lock-busy",

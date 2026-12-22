@@ -36,10 +36,12 @@ import { join } from "node:path";
 import {
   BANK_BUNDLE_SCHEMA_VERSION,
   exportBankBundle,
-  importBankBundle,
   type BankBundle,
-  type BankImportResult,
 } from "../../../../src/core/brain/portability/bundle.ts";
+import {
+  importBankBundle,
+  type BankImportResult,
+} from "../../../../src/core/brain/portability/bundle-import.ts";
 import {
   PREFERENCE_FIELDS_NOT_RESTORED,
   PREFERENCE_RESTORE_FAILURE,

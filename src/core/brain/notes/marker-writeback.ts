@@ -45,6 +45,7 @@ import {
 } from "../../paths/index.ts";
 import { readFileSync } from "node:fs";
 
+import { isViewPageText } from "../../fs-atomic.ts";
 import { sanitiseTextField } from "../../redactor.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { appendLogEvent } from "../log.ts";
@@ -327,7 +328,9 @@ export async function applyMarkerWritebacks(
       // Before any read of the target: a refused target is reported, not
       // thrown, so one marker naming Brain machinery or a path outside the
       // declared write binding cannot abort the markers after it.
-      const refusal = governanceRefusal(vault, resolvedPath, opts.configPath, opts.policy);
+      const refusal = isViewPageText(content)
+        ? `${file} is a page of the human view, written by the view writer only; move the marker to a note`
+        : governanceRefusal(vault, resolvedPath, opts.configPath, opts.policy);
       if (refusal !== null) {
         entries.push(
           makeEntry({

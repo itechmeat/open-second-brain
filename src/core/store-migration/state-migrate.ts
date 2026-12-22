@@ -80,6 +80,7 @@ import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
 import { requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
 import { linkBelow, realpathInsideVault } from "../path-safety.ts";
 import { assertNoMigrationInProgress } from "../migration-gate.ts";
@@ -1177,7 +1178,28 @@ function readManifest(manifestPath: string): MigrationManifest {
         "the manifest from a backup",
     );
   }
+  for (const { relative_path: path } of manifest.entries) {
+    if (isMovedPath(path)) continue;
+    throw new StateMigrationError(
+      `the migration manifest at ${manifestPath} names ${JSON.stringify(path)}, which no migration ` +
+        `moves: a migration takes no Markdown file outside ${BRAIN_ROOT_REL}/ and nothing outside ` +
+        "the vault. Restore the manifest from a backup",
+    );
+  }
   return manifest;
+}
+
+/**
+ * Whether a migration can have moved `path`. The digest of a manifest says
+ * that it is whole, not who wrote it, and a rollback creates what it names:
+ * a Markdown file outside `Brain/` is a note of the user or a page of the
+ * human view, and no declared surface.
+ */
+function isMovedPath(path: string): boolean {
+  // A backslash parts folders on Windows only; elsewhere a name may hold one.
+  const parts = path.split(sep === "/" ? "/" : /[\\/]/u);
+  if (parts.some((part) => ["", ".", ".."].includes(part))) return false;
+  return parts[0] === BRAIN_ROOT_REL || !/\.md(?:[. ]*|:.*)$/iu.test(path);
 }
 
 /** The three answers a path can give when asked for its digest. */

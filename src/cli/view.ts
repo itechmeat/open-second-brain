@@ -334,6 +334,7 @@ function cmdAccept(argv: ReadonlyArray<string>): number {
     applied = applyLargeEdit(store, page, id, {
       agent: resolveAgentName(configPath),
       vault: vault ?? null,
+      ...(configPath !== undefined ? { configPath } : {}),
     });
   } catch (err) {
     if (!(err instanceof Error) || isViewFailure(err)) throw err;

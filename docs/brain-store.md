@@ -415,9 +415,13 @@ so once.
 A view folder inside the vault belongs to the view writer: the note tools
 (`brain_create_note`, `brain_update_note`, `brain_append_note`, the write
 batch and the note and folder lifecycle) refuse a path in it, as they refuse
-`Brain/`, because an edit of a view page is read back as yours. When the view
-folder is the vault root, only the view's own pages, their conflict copies and
-`history/` are refused.
+`Brain/`, because an edit of a view page is read back as yours. The commands
+that import pages, export to a path you name, normalize links or write markers
+into notes refuse such a page too, or pass it over, and the path is compared
+without regard to letter case, to the Unicode form it is written in, or to a
+link it goes through. When the view folder is the vault root, only the view's
+own pages, their conflict copies and `history/` are refused. A page that holds
+the view's own id line is not overwritten by another writer, wherever it lies.
 
 ### The vault board
 
@@ -801,7 +805,8 @@ folder, none of them synced:
 2. `pulse/watch.log`: the service's log, its last 200 lines: the start,
    each machine config value it ignored, each change it wrote with the
    record's time, the arrival time, the page rewrite time and the snapshot
-   time, a partial read, the renumbers it appended, a wake, a failed check,
+   time, a partial read, the renumbers it appended or why the store refuses
+   them (once), a wake, a failed check,
    a start by a session, the stop.
 3. `pulse/watch-run.log`: the error output of a service that `o2b brain
    pulse open` or a session start started in the background, appended; at

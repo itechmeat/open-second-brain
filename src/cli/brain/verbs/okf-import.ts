@@ -1,5 +1,6 @@
 import { importOkfBundle, readOkfBundle } from "../../../core/brain/portability/okf.ts";
-import { brainVerbContext, fail, parse } from "../helpers.ts";
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { brainVerbContext, fail, parse, viewGuardOperations } from "../helpers.ts";
 
 /**
  * `o2b brain okf-import <dir> [--trusted]` — read an Open Knowledge
@@ -17,7 +18,7 @@ export async function cmdBrainOkfImport(argv: string[]): Promise<number> {
     vault: { type: "string" },
     trusted: { type: "boolean" },
   });
-  const { vault } = brainVerbContext(flags);
+  const { vault, config: configPath } = brainVerbContext(flags);
   const dir = positional[0];
   if (dir === undefined) {
     return fail("usage: o2b brain okf-import <bundle-dir> [--trusted]");
@@ -25,7 +26,12 @@ export async function cmdBrainOkfImport(argv: string[]): Promise<number> {
 
   try {
     const parsed = readOkfBundle(dir);
-    const result = importOkfBundle(vault, parsed, { trusted: flags["trusted"] === true });
+    const result = importOkfBundle(vault, parsed, {
+      policy: await viewGuardOperations(),
+      platformDirsEnv: processDirsEnv(),
+      configPath,
+      trusted: flags["trusted"] === true,
+    });
     const provenance = result.foreign ? " (foreign producer; provenance stamped)" : "";
     process.stdout.write(
       `imported ${result.written.length} page(s) in ${result.mode} mode${provenance}; ` +

@@ -18,7 +18,7 @@
 import { permissionWarningSinkFor } from "../runtime/permission-warnings.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { DestructiveSnapshotGate } from "./types.ts";
-import type { CreateNoteInput, CreateNoteResult } from "./notes/index.ts";
+import type { CreateNoteInput, CreateNoteResult, NoteViewGuardPolicy } from "./notes/index.ts";
 import { createNote } from "./notes/create-note.ts";
 import type { ExportedPreferencesJson, LlmsTxtExport } from "./portability/export.ts";
 import {
@@ -26,12 +26,8 @@ import {
   exportPreferencesLlmsTxt,
   exportPreferencesLlmsTxtDetailed,
 } from "./portability/export.ts";
-import {
-  type BankBundle,
-  type BankImportResult,
-  exportBankBundle,
-  importBankBundle,
-} from "./portability/bundle.ts";
+import { type BankBundle, exportBankBundle } from "./portability/bundle.ts";
+import { type BankImportResult, importBankBundle } from "./portability/bundle-import.ts";
 import {
   type GraphImportMode,
   type GraphImportResult,
@@ -100,7 +96,10 @@ export interface BrainSdk {
   buildOkfBundle(): OkfBundle;
   writeOkfBundle(dir: string, bundle: OkfBundle, opts?: { force?: boolean }): void;
   readOkfBundle(dir: string): ParsedOkfBundle;
-  importOkf(bundle: ParsedOkfBundle, opts?: OkfImportOptions): OkfImportResult;
+  importOkf(
+    bundle: ParsedOkfBundle,
+    opts: Omit<OkfImportOptions, "policy" | "configPath">,
+  ): OkfImportResult;
 
   // Source-backed writes + reads.
   ingestSource(input: IngestSourceInput, opts: IngestSourceOptions): IngestSourceResult;
@@ -124,7 +123,7 @@ export function createBrain(
   vault: string,
   configPath: string,
   snapshotGateForCall: () => DestructiveSnapshotGate,
-  policy: import("../rules/index.ts").RuleCallerPort,
+  policy: import("../rules/index.ts").RuleCallerPort & NoteViewGuardPolicy,
 ): BrainSdk {
   return {
     vault,
@@ -148,7 +147,7 @@ export function createBrain(
     buildOkfBundle: () => buildOkfBundle(vault),
     writeOkfBundle: (dir, bundle, opts) => writeOkfBundle(dir, bundle, opts ?? {}),
     readOkfBundle: (dir) => readOkfBundle(dir),
-    importOkf: (bundle, opts) => importOkfBundle(vault, bundle, opts ?? {}),
+    importOkf: (bundle, opts) => importOkfBundle(vault, bundle, { ...opts, policy, configPath }),
 
     ingestSource: (input, opts) =>
       ingestSource(vault, input, snapshotGateForCall(), {

@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { BOARD_RECORD_KINDS } from "../../../src/core/board/constants.ts";
 import { allRecords, catchUp } from "../../../src/core/view/catch-up.ts";
 import { listReplacedVersions } from "../../../src/core/view/recover.ts";
-import { isFamilyFile, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
+import { DAY_MS, isFamilyFile, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
 
 let bed: BoardBed | undefined;
 afterEach(() => {
@@ -120,6 +120,29 @@ describe("15.5a plain edits and conflict copies", () => {
     expect(
       listReplacedVersions(b.a, "board.md", b.now).filter((v) => v.text === edited).length,
     ).toBe(1);
+  });
+
+  test("the same text typed again later is kept again, and recover lists it", () => {
+    const b = rendered("o2b-board-restore-later-");
+    const edited = `${b.read("board.md")}\n- [ ] typed\n`;
+    const listed = (text: string) =>
+      listReplacedVersions(b.a, "board.md", b.now).filter((v) => v.text === text).length;
+    const typeInto = (text: string): void => {
+      writeFileSync(pageOf(b), text);
+      b.pass();
+    };
+    typeInto(edited);
+    // Past the days recover lists.
+    b.tick(40 * DAY_MS);
+    b.pass();
+    expect(listed(edited)).toBe(0);
+    typeInto(edited);
+    expect(listed(edited)).toBe(1);
+    // After another edit, on the same day.
+    typeInto("another text\n");
+    typeInto(edited);
+    expect(listed(edited)).toBe(2);
+    expect(listReplacedVersions(b.a, "board.md", b.now)[0]!.text).toBe(edited);
   });
 
   test("an edited project page is written again, nothing derived from it", () => {

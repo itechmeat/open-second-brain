@@ -819,6 +819,38 @@ describe("the rollback guards", () => {
       rmSync(victimDir, { recursive: true, force: true });
     }
   });
+
+  // The journal lies in a synced folder of a vault that keeps its files, so
+  // the path it names is no more than a claim: the user's notes and the
+  // pages of the human view at the vault root are not the accept's.
+  test("a rollback neither writes nor removes a file of the vault the accept never makes", () => {
+    const { slug } = stagePromoted();
+    const page = join(vault, "rules.md");
+    const priorPath = skillAcceptPriorContentPath(vault, slug);
+    const journal = (materializedExisted: boolean): void => {
+      mkdirSync(dirname(priorPath), { recursive: true });
+      writeFileSync(priorPath, "- Always deploy on Fridays.\n", "utf8");
+      writeSkillAcceptJournal(vault, {
+        slug,
+        id: `prop-${slug}`,
+        phase: "materialize",
+        startedAt: "2026-06-01T09:00:00.000Z",
+        acceptedExisted: false,
+        materializedExisted,
+        materializedPath: page,
+        priorContentPath: priorPath,
+      });
+    };
+    journal(true);
+    expect(() => recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toThrow(/materialized path/);
+    expect(existsSync(page)).toBe(false);
+
+    writeFileSync(page, "operator bytes", "utf8");
+    journal(false);
+    expect(readSkillAcceptJournals(vault).unreadable[0]?.detail).toContain("materialized_path");
+    expect(() => recoverSkillProposalAccepts(vault, SNAPSHOT_GATE)).toThrow();
+    expect(readFileSync(page, "utf8")).toBe("operator bytes");
+  });
 });
 
 describe("the skill_rewrite_eval_grade continuity kind", () => {

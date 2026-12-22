@@ -52,7 +52,7 @@ import {
   restorePreferences,
 } from "../../../../src/core/brain/portability/preference-restore.ts";
 import { importVaultGraph } from "../../../../src/core/brain/portability/graph.ts";
-import { importBankBundle } from "../../../../src/core/brain/portability/bundle.ts";
+import { importBankBundle } from "../../../../src/core/brain/portability/bundle-import.ts";
 import { REDACTION_PLACEHOLDER } from "../../../../src/core/redactor.ts";
 
 let dest: string;

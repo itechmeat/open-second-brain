@@ -318,10 +318,10 @@ function planUnderLock(
     clock(),
     work === null ? NO_STANDING : standingVerdicts(work),
   );
-  const { fold, candidates, settings } = question;
+  const { fold, candidates, settings, signals } = question;
   const answers = work === null ? null : acceptedAnswers(work, question);
   const verdicts = mergeVerdicts(standingAsVerdicts(question.standing), answers?.verdicts);
-  const plan = planTopics(fold, candidates, settings, clock(), verdicts);
+  const plan = planTopics(fold, candidates, settings, clock(), verdicts, signals.captures);
   /** Ids written per answered subject (`<operation>:<subject>`). */
   const written = new Map<string, string[]>();
   const wrote = (key: string, id: string): void => {

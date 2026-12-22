@@ -140,12 +140,29 @@ function withWindowsSharingRetry(op, seams, beforeAttempt) {
     }
   }
 }
+function isViewPageText(text) {
+  return VIEW_PAGE_LINE_RE.test(text);
+}
+function isViewPageFile(path) {
+  if (!path.toLowerCase().endsWith(".md"))
+    return false;
+  try {
+    return isViewPageText(readFileSync(path, "utf8"));
+  } catch {
+    return false;
+  }
+}
+function assertNotViewPage(target) {
+  if (isViewPageFile(target))
+    throw new ViewPageWriteError(target);
+}
 function atomicWriteFileSync(target, contents, opts = {}) {
   const expected = opts.expectBefore;
   if (expected !== undefined)
     assertExpectedBefore(target, expected);
   if (opts.skipIfUnchanged && isUnchanged(target, contents))
     return false;
+  assertNotViewPage(target);
   withTempFile(target, contents, (tmpPath) => {
     if (expected !== undefined)
       assertExpectedBefore(target, expected);
@@ -216,6 +233,7 @@ function atomicWriteText(targetPath, candidate, opts = {}) {
   if (opts.skipIfUnchanged && isUnchanged(targetPath, candidate))
     return false;
   const deadline = opts.deadline;
+  assertNotViewPage(targetPath);
   withTempFile(targetPath, candidate, (tmpPath) => {
     if (deadline === undefined) {
       renameWithRetry(tmpPath, targetPath);
@@ -276,9 +294,19 @@ function withTempFile(target, contents, commit, mode = 420, flushDir, exactMode 
     throw err;
   }
 }
-var WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, COPY_CHUNK_BYTES, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, NAME_MAX_BYTES = 255;
+var WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, VIEW_PAGE_LINE_RE, ViewPageWriteError, COPY_CHUNK_BYTES, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, NAME_MAX_BYTES = 255;
 var init_fs_atomic = __esm(() => {
   WINDOWS_TRANSIENT_RENAME_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
+  VIEW_PAGE_LINE_RE = /^\uFEFF?[ \t]*<!-- open-second-brain-view store=\S+ page=/mu;
+  ViewPageWriteError = class ViewPageWriteError extends Error {
+    code = "VIEW_PAGE";
+    path;
+    constructor(path) {
+      super(`${basename(path)} is a page of the human view, written by the view writer only: ` + "a change there would count as the owner's edit. The write was refused and the page " + "left as it is; record the change with the tool of what the page shows");
+      this.name = "ViewPageWriteError";
+      this.path = path;
+    }
+  };
   COPY_CHUNK_BYTES = 1024 * 1024;
   FileDriftError = class FileDriftError extends Error {
     code = FILE_DRIFT_CODE;
@@ -10736,11 +10764,12 @@ function writeMarker(root, device, strict = false) {
     return true;
   }, strict);
 }
+function namedVault(context) {
+  return context.vault !== undefined ? context.vault : resolveVault(context.configPath);
+}
 function vaultOf(context) {
-  if (context.vault !== undefined)
-    return context.vault;
   try {
-    return resolveVault(context.configPath);
+    return namedVault(context);
   } catch {
     return null;
   }
@@ -11693,7 +11722,7 @@ function refusalHolder(gate) {
   HOLDERS.set(key, { at: now, holder });
   return holder;
 }
-var HOLDER_PROBES, GATE_FILE = "migration-gate.json", PROGRESS_FILE = "migration-gate-progress.json", MIGRATION_GATE_NEXT_COMMAND = "o2b brain migrate-store --resume", ROLLBACK_GATE_NEXT_COMMAND = "o2b brain migrate-store --rollback", REMOVAL_GATE_NEXT_COMMAND = "o2b brain migrate-store --remove-legacy", GATE_RUN_KIND, RUN_NAME, RUN_COMMAND, GATE_RETRY, GATE_HOLDER, FORCE_RELEASE_GATE_COMMAND = "o2b brain migrate-store --force-release-gate", MigrationInProgressError, resolveCount = 0, statCount = 0, READ_ATTEMPTS = 3, READ_RETRY_MS = 25, UNREADABLE_GATE, holderScope = null, NAMES, NAMES_LIMIT = 64, HOLDER_TTL_MS = 5000, HOLDERS, JUDGE, REFUSALS;
+var HOLDER_PROBES, GATE_FILE = "migration-gate.json", PROGRESS_FILE = "migration-gate-progress.json", MIGRATION_GATE_NEXT_COMMAND = "o2b brain migrate-store --resume", ROLLBACK_GATE_NEXT_COMMAND = "o2b brain migrate-store --rollback", REMOVAL_GATE_NEXT_COMMAND = "o2b brain migrate-store --remove-legacy", GATE_RUN_KIND, RUN_NAME, RUN_COMMAND, GATE_RETRY, GATE_HOLDER, FORCE_RELEASE_GATE_COMMAND = "o2b brain migrate-store --force-release-gate", NOTHING_WRITTEN = "the write was refused and nothing was written", MigrationInProgressError, resolveCount = 0, statCount = 0, READ_ATTEMPTS = 3, READ_RETRY_MS = 25, UNREADABLE_GATE, holderScope = null, NAMES, NAMES_LIMIT = 64, HOLDER_TTL_MS = 5000, HOLDERS, JUDGE, REFUSALS;
 var init_migration_gate = __esm(() => {
   init_fs_atomic();
   init_platform_dirs2();
@@ -11773,7 +11802,7 @@ var init_migration_gate = __esm(() => {
         remedy = "Try again when it has finished";
         next = null;
       }
-      super(`${what}; the write was refused and nothing was written. ${remedy}`);
+      super(`${what}; ${NOTHING_WRITTEN}. ${remedy}`);
       this.gate = gate;
       this.kind = kind;
       this.holder = holder;
@@ -13708,8 +13737,12 @@ function assertStoreTargetNotFrozen(storeStateDir, storeId) {
   throw new VaultFrozenError(vaultFrozenNotice(noVaultRoot(), marker), marker);
 }
 var init_content_write_gates = __esm(() => {
+  init_path_constants();
+  init_migration_gate();
   init_freeze_gate();
   init_platform_dirs2();
+  init_layout2();
+  init_store_only();
 });
 
 // src/core/store/relocation-marker.ts
@@ -15083,6 +15116,9 @@ function appendStoreRecords(store, records, context) {
     placed.push([record, raised]);
   }
   try {
+    if (context.sharedOnly === true && placed.some(([, at]) => at !== "shared")) {
+      throw new SharedOnlyWriteError;
+    }
     for (const [, at] of placed) {
       if (!store.partitions.has(at))
         throw new PartitionUnavailableError(at, store.root);
@@ -15145,7 +15181,7 @@ function dualWrite(build, context = {}) {
     recordFailure(err);
   }
 }
-var EMPTY_STATUS, warned, handles, failedPlacement;
+var SharedOnlyWriteError, EMPTY_STATUS, warned, handles, failedPlacement;
 var init_dual_write = __esm(() => {
   init_vault_of_store();
   init_fs_atomic();
@@ -15160,6 +15196,12 @@ var init_dual_write = __esm(() => {
   init_private_region();
   init_store_open();
   init_store_paths();
+  SharedOnlyWriteError = class SharedOnlyWriteError extends Error {
+    constructor() {
+      super("these records are read from the shared partition only, and a private operation or a " + "<private> region would send them to the private one, so nothing was written");
+      this.name = "SharedOnlyWriteError";
+    }
+  };
   EMPTY_STATUS = Object.freeze({
     failures: 0,
     skipped_no_device: 0,
@@ -15296,6 +15338,8 @@ function failureOf(err) {
     return "root-inside-vault";
   if (err instanceof PartitionUnavailableError)
     return "partition-unavailable";
+  if (err instanceof SharedOnlyWriteError)
+    return "shared-only";
   if (err instanceof StoreIdentityMismatchError)
     return "store-identity";
   return "store-error";
@@ -15432,6 +15476,7 @@ var init_store_write = __esm(() => {
     "no-device": "Set `device_id` in the machine config, or O2B_DEVICE_ID, to lowercase letters, digits " + "and hyphens.",
     "root-inside-vault": "Point `store_root` in the machine config (or OPEN_SECOND_BRAIN_STORE_ROOT) at a " + "directory outside the vault.",
     "partition-unavailable": "Sync that partition's folder of the store to this machine, or make the write from a " + "machine that holds it.",
+    "shared-only": "Make the write outside the private operation, and keep private text out of it: every " + "machine reads these records.",
     "store-identity": "If the store or this machine's device id was changed on purpose, run `o2b init` to bind " + "this machine to the store again; otherwise restore the store this machine was bound to.",
     "store-error": "Run `o2b brain doctor` for the store's state, then retry."
   });

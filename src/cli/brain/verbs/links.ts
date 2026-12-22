@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
+import { atomicWriteFileSync, isViewPageText } from "../../../core/fs-atomic.ts";
 import { defaultConfigPath, resolveWikiLinkFormat } from "../../../core/config.ts";
 import {
   isWikiLinkFormat,
@@ -92,6 +92,9 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
     for (const file of files) {
       if (!file.relPath.startsWith(pathPrefix)) continue;
       const before = readFileSync(file.absPath, "utf8");
+      // The human view renders its own pages: a link rewritten there would
+      // be read back as the owner's edit.
+      if (isViewPageText(before)) continue;
       const result = normalizeWikilinks(before, mode, knownIndex);
       if (result.changed === 0 && result.ambiguous.length === 0) continue;
       changes.push({

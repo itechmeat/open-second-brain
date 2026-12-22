@@ -148,6 +148,9 @@ export interface GateFault {
   readonly code?: string;
 }
 
+/** How a refusal says that the refused write left nothing behind. */
+export const NOTHING_WRITTEN = "the write was refused and nothing was written";
+
 /** A write refused because a migration of its vault holds this machine's gate. */
 export class MigrationInProgressError extends Error {
   override readonly name = "MigrationInProgressError";
@@ -225,7 +228,7 @@ export class MigrationInProgressError extends Error {
       // stopped run only; beside a live one it is refused.
       next = null;
     }
-    super(`${what}; the write was refused and nothing was written. ${remedy}`);
+    super(`${what}; ${NOTHING_WRITTEN}. ${remedy}`);
     this.kind = kind;
     this.holder = holder;
     this.progress = progress;

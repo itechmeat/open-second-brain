@@ -10,10 +10,13 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { appendLogEvent } from "../../../../src/core/brain/log.ts";
 import {
   buildOkfBundle,
-  importOkfBundle,
+  importOkfBundle as importBundle,
   readOkfBundle,
   writeOkfBundle,
 } from "../../../../src/core/brain/portability/okf.ts";
@@ -32,6 +35,20 @@ import { StoreUnavailableError } from "../../../../src/core/store/read/protectio
 import { copySharedLogIntoPrivate, logShardsOf } from "../../store/fixtures/log-shards.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { switchDevice } from "../store-only/fixtures.ts";
+
+/** What a writer of pages reads from its caller to ask the view folder guard. */
+const guard = {
+  policy: testRulePolicy,
+  platformDirsEnv: processDirsEnv(),
+  configPath: defaultConfigPath(),
+};
+
+/** The import as a caller runs it, with the view folder guard. */
+const importOkfBundle = (
+  into: string,
+  bundle: Parameters<typeof importBundle>[1],
+  opts: Partial<Parameters<typeof importBundle>[2]> = {},
+) => importBundle(into, bundle, { ...guard, ...opts });
 
 let env: StoreEnv;
 

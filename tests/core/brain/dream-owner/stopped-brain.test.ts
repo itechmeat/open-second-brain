@@ -1,0 +1,203 @@
+/**
+ * What a refused or stopped pass leaves behind (change
+ * `dream-release-coverage`): a migration that holds this machine refuses a
+ * pass with no vault as well, a pass that met it only under the pass lock,
+ * and every change of the work queue. A refused pass spends no claim, hands
+ * no role over, starts no worker and records no failed day.
+ */
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+
+import {
+  assertDreamOwner,
+  maintainDreamOwner,
+  underDreamPassLock,
+} from "../../../../src/core/dream/owner/gate.ts";
+import {
+  claimSeen,
+  readDreamOwner,
+  takeDreamOwner,
+} from "../../../../src/core/dream/owner/owner.ts";
+import { dreamOwnerStatus } from "../../../../src/core/dream/owner/status.ts";
+import {
+  cancelWork,
+  dreamQueueOn,
+  produceWork,
+  retryWork,
+  takeWork,
+} from "../../../../src/core/dream/queue/queue.ts";
+import { writeReplayRecord } from "../../../../src/core/dream/replay/pass.ts";
+import {
+  assertNoMigrationInProgress,
+  holdMigrationGate,
+  releaseMigrationGate,
+} from "../../../../src/core/migration-gate.ts";
+import * as o2bCommand from "../../../../src/core/maintenance/o2b-command.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
+import { dreamDayCheck } from "../../../helpers/dream-assembly.ts";
+import { runCli } from "../../../helpers/run-cli.ts";
+import { treeEntries } from "../../../helpers/vault-digest.ts";
+import { makeTriggerFixture, type TriggerFixture } from "../dream-trigger/fixture.ts";
+
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+const RUN = "rollback-20261201T120000000Z";
+const HELD = "holds this machine's migration gate";
+const human = { writer: "o2b", authority: "human" as const };
+
+let f: TriggerFixture;
+let vault: string;
+
+/** `served`: the pass has a vault, or runs on the store alone. */
+function brain(served: "vault" | "store"): void {
+  f = makeTriggerFixture(served === "vault" ? { layout: "vault" } : {});
+  vault = f.vault ?? join(f.tmp, "other-vault");
+  mkdirSync(vault, { recursive: true });
+}
+const stop = () => holdMigrationGate(vault, RUN);
+const run = (...args: string[]) =>
+  runCli(["dream", ...args], { env: { OPEN_SECOND_BRAIN_CONFIG: f.configPath } });
+const digest = () => Object.fromEntries(treeEntries(f.storeRoot));
+
+beforeEach(() => brain("vault"));
+afterEach(() => {
+  releaseMigrationGate(vault, RUN);
+  f.cleanup();
+});
+
+describe("a migration holds this machine", () => {
+  test("a pass with no vault is refused before its first write", async () => {
+    f.cleanup();
+    brain("store");
+    stop();
+    const before = digest();
+    const res = await run("run", "--no-vault");
+    expect(res.returncode).toBe(1);
+    expect(res.stderr).toContain(HELD);
+    expect(digest()).toEqual(before);
+  });
+
+  test("a refused pass hands no role over, and the first look after the stop does", async () => {
+    takeDreamOwner(f.store("dev-b"), "codex", { ...human, force: false });
+    stop();
+    const before = digest();
+    const res = await run("run");
+    expect(res.stderr).toContain(HELD);
+    expect(dreamOwnerStatus(f.vault, { look: true }, f.configPath).releasedTo).toBeNull();
+    expect(maintainDreamOwner(f.vault, f.configPath)).toBeNull();
+    expect(digest()).toEqual(before);
+    releaseMigrationGate(vault, RUN);
+    expect(maintainDreamOwner(f.vault, f.configPath)).toBe("dev-b");
+  });
+
+  test("a refused pass does not spend the one catch-up of a fresh claim", async () => {
+    f.cleanup();
+    f = makeTriggerFixture({ layout: "vault", owner: null });
+    vault = f.vault!;
+    takeDreamOwner(f.store("dev-a"), "claude", { ...human, force: false });
+    const seen = () => claimSeen(f.store("dev-a"), readDreamOwner(f.store("dev-a")));
+    stop();
+    expect((await run("run")).stderr).toContain(HELD);
+    expect(seen()).toBe(false);
+    releaseMigrationGate(vault, RUN);
+    expect((await run("run")).stderr).toContain("waits one catch-up");
+    expect(seen()).toBe(true);
+  });
+
+  test("no worker is started, and no day is recorded as failed", async () => {
+    const spawn = spyOn(o2bCommand, "spawnSelfDetached").mockImplementation((() => ({
+      pid: 0,
+    })) as unknown as typeof o2bCommand.spawnSelfDetached);
+    try {
+      stop();
+      expect(dreamDayCheck(f.config())).toMatchObject({ started: false });
+      await run("run");
+      await runCli(["brain", "dream", "--vault", vault]);
+      expect(spawn).not.toHaveBeenCalled();
+      expect(f.record()?.failures ?? 0).toBe(0);
+      expect(f.record()?.retry_at ?? null).toBeNull();
+      expect(f.record()?.last_run ?? null).toBeNull();
+      releaseMigrationGate(vault, RUN);
+      expect(dreamDayCheck(f.config())).toMatchObject({ started: true });
+    } finally {
+      spawn.mockRestore();
+    }
+  });
+
+  test("the work queue takes no change", () => {
+    const queue = dreamQueueOn(f.store("dev-a"), {
+      vault: f.vault,
+      writer: "o2b",
+      configPath: f.configPath,
+    });
+    const item = (subject: string) =>
+      produceWork(queue, {
+        operation: "rollup-summary",
+        subject,
+        occurrence: `2026-12-01/${subject}`,
+        input: subject,
+        prompt_version: "1",
+        schema_version: "1",
+        answer_schema: { type: "text" },
+        after: [],
+        resources: [],
+        evidence: ["ev"],
+        payload: { tier: "week", produces: "month", prompt: "Summarise.", target_path: "x.md" },
+        sources: ["shared"],
+      });
+    const { id } = item("one");
+    stop();
+    const before = digest();
+    expect(() => item("two")).toThrow(HELD);
+    expect(() => takeWork(queue, { run: "r1" })).toThrow(HELD);
+    expect(() => cancelWork(queue, id, "test")).toThrow(HELD);
+    expect(() => retryWork(queue, id)).toThrow(HELD);
+    expect(digest()).toEqual(before);
+  });
+});
+
+test("a migration that began while the pass lock was waited for refuses the pass", () => {
+  const gate = assertDreamOwner(f.vault, { live: true, configPath: f.configPath });
+  stop();
+  let ran = false;
+  expect(() =>
+    underDreamPassLock(f.vault, gate as Exclude<typeof gate, { status: "preview" }>, () => {
+      ran = true;
+    }),
+  ).toThrow("nothing was written by this dream operation");
+  expect(ran).toBe(false);
+});
+
+test("a pass stopped after its first write does not say that nothing was written", () => {
+  const gate = assertDreamOwner(f.vault, { live: true, configPath: f.configPath });
+  let message = "";
+  try {
+    underDreamPassLock(f.vault, gate as Exclude<typeof gate, { status: "preview" }>, () => {
+      stop();
+      assertNoMigrationInProgress(vault);
+    });
+  } catch (err) {
+    message = (err as Error).message;
+  }
+  expect(message).toContain("what dream wrote before it stays");
+  expect(message).not.toContain("nothing was written");
+});
+
+test("a migration that began during a pass stops it at its next replay record", () => {
+  const pass = {
+    store: f.store("dev-a"),
+    vault: f.vault,
+    run: "run",
+    writer: "o2b",
+    now: new Date(),
+    owner: "dev-a",
+    configPath: f.configPath,
+  };
+  const day = "2026-12-01";
+  writeReplayRecord(pass, "dream-window-plan", { day, window: day });
+  stop();
+  const before = digest();
+  expect(() => writeReplayRecord(pass, "dream-coverage", { day, window: day })).toThrow(HELD);
+  expect(digest()).toEqual(before);
+});

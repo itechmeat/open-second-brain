@@ -19,8 +19,11 @@ import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { appendBrainNote } from "../../../src/core/brain/notes/note.ts";
 import { createNote } from "../../../src/core/brain/notes/create-note.ts";
 import { applyNoteRevert } from "../../../src/core/brain/notes/revert.ts";
-import { exportBankBundle, importBankBundle } from "../../../src/core/brain/portability/bundle.ts";
+import { exportBankBundle } from "../../../src/core/brain/portability/bundle.ts";
+import { importBankBundle } from "../../../src/core/brain/portability/bundle-import.ts";
 import { exportVaultGraph, importVaultGraph } from "../../../src/core/brain/portability/graph.ts";
+import { uninstallKnowledgePack } from "../../../src/core/brain/portability/knowledge-pack.ts";
+import { importOkfBundle } from "../../../src/core/brain/portability/okf.ts";
 import { restorePreferences } from "../../../src/core/brain/portability/preference-restore.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import { writePreferenceTxn } from "../../../src/core/rules/preference-txn.ts";
@@ -151,6 +154,14 @@ const WRITERS: ReadonlyArray<Writer> = [
     name: "importVaultGraph",
     seed: seedPreference,
     write: (vault) => importVaultGraph(vault, exportVaultGraph(vault), NONE),
+  },
+  {
+    name: "importOkfBundle",
+    write: (vault) => importOkfBundle(vault, { pages: [] } as never, NONE),
+  },
+  {
+    name: "uninstallKnowledgePack",
+    write: (vault) => uninstallKnowledgePack(vault, "team", {} as never, NONE),
   },
   { name: "restorePreferences", write: (vault) => restorePreferences(vault, [PREFERENCE], NONE) },
   {

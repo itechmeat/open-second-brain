@@ -37,6 +37,7 @@ import {
 import { requireNextStep } from "../brain/next-step.ts";
 import {
   clearSkillAcceptJournal,
+  isAcceptTargetInVault,
   listSkillAcceptJournals,
   removeSkillAcceptJournalFile,
   writeSkillAcceptJournal,
@@ -1586,15 +1587,20 @@ function restorePriorSkillContent(vault: string, journal: SkillAcceptJournalEntr
   }
   // The target is a journal-supplied string, read from the same
   // agent-writable file as the source above, so it gets the same distrust
-  // (review security M4): a restore may only land inside the vault or the
-  // skills root the materialize step itself resolved - the root the
-  // journal records, else the default resolution for a legacy marker that
-  // names none. A hand-edited journal is not a recovery input.
+  // (review security M4): a restore may only land on a file the accept can
+  // have written in the vault (`isAcceptTargetInVault`), or in the skills
+  // root the materialize step itself resolved - the root the journal
+  // records, else the default resolution for a legacy marker that names
+  // none. A hand-edited journal is not a recovery input.
   const skillsRoot = journal.skillsRoot ?? resolveSkillsRoot(vault, undefined);
-  if (!isLexicallyInside(target, vault) && !isLexicallyInside(target, skillsRoot)) {
+  const allowed = isLexicallyInside(target, vault)
+    ? isAcceptTargetInVault(target, vault)
+    : isLexicallyInside(target, skillsRoot);
+  if (!allowed) {
     throw new Error(
       `skill proposal accept rollback for '${journal.slug}' refuses the journal's materialized ` +
-        `path ${target}: a restore target must resolve inside the vault or the skills root ` +
+        `path ${target}: a restore target must be a file the accept writes in the vault, or ` +
+        `resolve inside the skills root ` +
         `(${skillsRoot}); a hand-edited journal is not a recovery input. ` +
         `Journal retained for recovery: ${skillAcceptJournalPath(vault, journal.slug)}`,
     );

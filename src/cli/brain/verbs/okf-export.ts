@@ -5,6 +5,7 @@ import {
   OKF_INDEX_FILENAME,
   OKF_MANIFEST_FILENAME,
   renderIndex,
+  OKF_PAGE_DIRS,
   renderOkfManifest,
   writeOkfBundle,
   type OkfBundle,
@@ -22,7 +23,7 @@ import {
   egressContentClassSplit,
   redactForEgress,
 } from "../../../core/egress/guard.ts";
-import { brainVerbContext, fail, parse } from "../helpers.ts";
+import { assertDestinationOutsideView, brainVerbContext, fail, parse } from "../helpers.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 
 /**
@@ -113,6 +114,7 @@ export async function cmdBrainOkfExport(argv: string[]): Promise<number> {
   }
   // A destination the caller names is no way past a migration gate.
   assertDestinationOutsideGatedVault(out);
+  await assertDestinationOutsideView(out, "folder", OKF_PAGE_DIRS);
   const classPolicy = { contentClass: { include: flags["include-prompt-derived"] === true } };
 
   try {

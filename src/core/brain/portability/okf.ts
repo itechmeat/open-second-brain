@@ -74,7 +74,13 @@ import {
   isInBrainLane,
   isUnderBrainRoot,
 } from "../paths.ts";
-import { isoSecondAt } from "../../paths/index.ts";
+import {
+  isoSecondAt,
+  requirePlatformDirsEnv,
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+} from "../../paths/index.ts";
+import type { NoteViewGuardPolicy } from "../notes/index.ts";
 import { vaultDisplayName } from "../manifest.ts";
 import { ORIGIN_CHANNEL_FIELD, isOriginChannelStamp } from "../../origin-channel.ts";
 import { contentClassCreationStamp } from "../../sources/provenance/content-class.ts";
@@ -141,6 +147,8 @@ const CLASS_DIR: Readonly<Record<OkfPageClass, string>> = {
   query: "queries",
   reference: "references",
 };
+/** The folders a bundle keeps its pages in. */
+export const OKF_PAGE_DIRS: ReadonlyArray<string> = Object.freeze(Object.values(CLASS_DIR));
 
 /** `kind:` values that route a page to `queries/`. */
 const QUERY_KINDS: ReadonlySet<string> = new Set(["query", "brain-report", "report"]);
@@ -1419,6 +1427,12 @@ export function readOkfBundle(dir: string): ParsedOkfBundle {
 }
 
 export interface OkfImportOptions {
+  /** The view folder guard, asked for each page before it is written. */
+  readonly policy: NoteViewGuardPolicy;
+  /** Platform directories of the host, for the guard. */
+  readonly platformDirsEnv: PlatformDirsEnv;
+  /** The machine config that names the view folder. */
+  readonly configPath: string;
   /**
    * When true, write each page directly to its recorded vault-relative
    * path (a true round-trip). When false (default), stage every page
@@ -1689,8 +1703,10 @@ function importFrontmatter(
 export function importOkfBundle(
   vault: string,
   bundle: ParsedOkfBundle,
-  opts: OkfImportOptions = {},
+  opts: OkfImportOptions,
 ): OkfImportResult {
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "importOkfBundle");
+  requirePolicyOperations(opts.policy, ["viewFolderRefusalWith"], "importOkfBundle");
   // Lane write guard: the vault identity guard on an unswitched machine.
   // Every page this import writes lands in the user's vault (OKF Review/
   // or a trusted user path), so a store-only machine runs the vault
@@ -1719,6 +1735,19 @@ export function importOkfBundle(
       abs = ensureInsideVault(join(vault, targetRel), vault);
     } catch (exc) {
       errors.push({ path: targetRel, message: (exc as Error).message ?? String(exc) });
+      continue;
+    }
+    // A page of the human view is the view writer's, a missing one too: the
+    // view would read an imported page as the owner's edit.
+    const viewRefusal = opts.policy.viewFolderRefusalWith(
+      vault,
+      targetRel,
+      "an OKF import",
+      opts.platformDirsEnv,
+      { configPath: opts.configPath },
+    );
+    if (viewRefusal !== null) {
+      errors.push({ path: targetRel, message: viewRefusal });
       continue;
     }
     if (!trusted && lanePageExists(vault, abs)) {

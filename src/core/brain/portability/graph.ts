@@ -33,12 +33,18 @@ import {
 } from "../../graph/frontmatter-relations.ts";
 import { REDACTION_PLACEHOLDER } from "../../redactor.ts";
 import { BRAIN_ROOT_REL, ensureInsideVault, isUnderBrainRoot } from "../paths.ts";
-import { realVaultRelative } from "../../path-safety.ts";
+import { isViewPageFile } from "../../fs-atomic.ts";
+import { realVaultRelative, toPosix } from "../../path-safety.ts";
 import { loadVaultMap, resolveTokens } from "./role-tokens.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 import { renderStub } from "../wikilink.ts";
-import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
+import type { NoteViewGuardPolicy } from "../notes/index.ts";
+import {
+  requirePlatformDirsEnv,
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+} from "../../paths/index.ts";
 
 export const GRAPH_VERSION = "1";
 
@@ -218,10 +224,11 @@ export function importVaultGraph(
     platformDirsEnv: PlatformDirsEnv;
     configPath: string;
     mode?: GraphImportMode;
-    policy: import("../../rules/gates/role-tokens.ts").VaultMapPolicy;
+    policy: import("../../rules/gates/role-tokens.ts").VaultMapPolicy & NoteViewGuardPolicy;
   },
 ): GraphImportResult {
   requirePlatformDirsEnv(opts?.platformDirsEnv, "importVaultGraph");
+  requirePolicyOperations(opts.policy, ["viewFolderRefusalWith"], "importVaultGraph");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   const mode: GraphImportMode = opts.mode ?? "skip";
@@ -233,6 +240,10 @@ export function importVaultGraph(
     rejected: [],
   };
 
+  const isViewPath = (rel: string): boolean =>
+    opts.policy.viewFolderRefusalWith(vault, rel, "a graph import", opts.platformDirsEnv, {
+      configPath: opts.configPath,
+    }) !== null;
   const vaultMap = loadVaultMap(vault, opts.platformDirsEnv, opts.configPath, opts.policy);
   // Guard the container shape: a non-array `nodes` (string, object, scalar)
   // from untrusted JSON would otherwise throw or mis-iterate. Per-entry
@@ -292,6 +303,16 @@ export function importVaultGraph(
       landsAt = null;
     }
     if (landsAt === null || isUnderBrainRoot(landsAt)) {
+      result.rejected.push(node.path);
+      continue;
+    }
+    // A page of the human view is the view writer's, a missing one too: the
+    // view would read an imported page as the owner's edit.
+    const named = toPosix(relative(vault, path));
+    if (
+      [named, landsAt].some((rel) => isViewPath(rel)) ||
+      (mode !== "skip" && isViewPageFile(path))
+    ) {
       result.rejected.push(node.path);
       continue;
     }

@@ -22,6 +22,7 @@ import {
   redactForEgress,
 } from "../../../core/egress/guard.ts";
 import {
+  assertDestinationOutsideView,
   brainVerbContext,
   fail,
   info,
@@ -89,6 +90,7 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
   const force = flags["force"] === true;
 
   if (exportPath !== undefined) {
+    await assertDestinationOutsideView(exportPath);
     if (existsSync(exportPath) && !force)
       return fail(`${exportPath} exists; pass --force to overwrite`);
     const { storePagesIn } = await (

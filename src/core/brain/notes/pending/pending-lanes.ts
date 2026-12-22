@@ -618,7 +618,11 @@ function signalWrites(
   throw new TypeError("a resolved signal requires the policy operation routeSignalState");
 }
 
-export type PendingLaneApplyOptions = PendingResolutionWrites & PendingResolver;
+export type PendingLaneApplyOptions = PendingResolutionWrites &
+  PendingResolver & {
+    /** What an applied note asks before it is published, a preview included. */
+    readonly viewGuard?: PendingViewGuard;
+  };
 
 /** Who resolves the entry. */
 interface PendingResolver {
@@ -633,6 +637,23 @@ interface PendingResolver {
   readonly via?: PermissionSubject["via"];
   /** Where a warning about the resolution row goes; the standard error of the process when absent. */
   readonly warn?: NotesWarningSink;
+}
+
+/** The view folder guard of the caller, which knows the machine config it judges by. */
+export interface PendingViewGuard {
+  /** Why `relPath` is not `surface`'s to write, or `null` when it is free. */
+  viewFolderRefusal(vault: string, relPath: string, surface: string): string | null;
+}
+
+/** Refuse a note whose publish target is a page of the human view, a missing one too. */
+function assertTargetOutsideView(
+  vault: string,
+  target: string,
+  guard: PendingViewGuard | undefined,
+): void {
+  requirePolicyOperations(guard, ["viewFolderRefusal"], "applyPendingLane");
+  const refusal = guard!.viewFolderRefusal(vault, target, "the review queue");
+  if (refusal !== null) throw new PendingTargetPathError(refusal, target);
 }
 
 export interface PendingLaneApplyResult {
@@ -772,6 +793,8 @@ export function applyPendingLane(
       target,
     );
   }
+  // Only a note names its target: the other lanes publish under `Brain/`.
+  if (laneOfId(id) === REVIEW_LANE.notes) assertTargetOutsideView(vault, target, opts.viewGuard);
   if (lanePageExists(vault, dest)) throw new PendingApplyConflictError(id, dest);
   if (dryRun) return { id, path: dest, dryRun: true };
 

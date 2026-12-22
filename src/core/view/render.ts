@@ -35,6 +35,7 @@
 
 import { readPulseSnapshot, refreshPulse } from "../pulse/snapshot.ts";
 import { PartitionUnavailableError } from "../store/appender.ts";
+import { assertStoreContentWrite } from "../store/content-write-gates.ts";
 import { renderBoardFamily } from "./board-family.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { textCarriesPrivateRegion, valueCarriesPrivateRegion } from "../store/private-region.ts";
@@ -98,12 +99,14 @@ import {
   type PageModel,
 } from "./pages.ts";
 import {
+  assertEditsAdmitted,
   bytesSum,
   clearIntent,
   heartbeat,
   ingestedSinceLastRender,
   recoveryOnlyVersions,
   ingestVersion,
+  keptAlready,
   lastRender,
   loadBase,
   ownSums,
@@ -391,9 +394,15 @@ function ingest(
   // Bytes once kept for recovery only (refused, kept whole from a page of
   // an earlier version, or found where no render had been) stay so,
   // whatever renders came since: they are never read as an edit again.
+  // On the page itself, later, they are the owner's once more and are kept
+  // once more, so the newest kept version is the one the owner made last;
+  // a conflict copy of them is an old delivery.
   const sum = bytesSum(text);
   const kept = recoveryOnlyVersions(ctx.read, page).get(sum);
-  if (kept !== undefined) {
+  if (
+    kept !== undefined &&
+    (reason === "conflict-copy" || keptAlready(ctx.read, page, sum, nowOf(ctx)))
+  ) {
     return {
       records: 0,
       isPrivate: kept.partition === "private",
@@ -410,15 +419,15 @@ function ingest(
   // Bytes no render stood under (a page or a copy met before the page's
   // first render) are never read either: kept for recovery only.
   const reviewed =
-    base === null || reason === "foreign"
+    kept !== undefined || base === null || reason === "foreign"
       ? null
       : reviewedEdits(page, pageLines(base.text), base.keys, pageLines(text), {
           earlierVersion: base.ownFixedWords !== true,
         });
-  const detail = reviewed?.detail ?? null;
+  const detail = reviewed?.detail ?? kept?.refused ?? null;
   const outcome: VersionOutcome =
     reviewed === null
-      ? { kept: true }
+      ? { kept: true, ...(kept !== undefined && detail !== null ? { refused: detail } : {}) }
       : reviewed.refusal !== null
         ? { kept: true, ...(detail !== null ? { refused: detail } : {}) }
         : { read: reviewed.records };
@@ -428,7 +437,7 @@ function ingest(
   return {
     records: done.records,
     isPrivate: done.partition === "private",
-    refused: reviewed !== null && reviewed.refusal !== null,
+    refused: kept !== undefined || (reviewed !== null && reviewed.refusal !== null),
     ...(detail !== null ? { detail } : {}),
   };
 }
@@ -555,15 +564,32 @@ function renderPageAttempts(
       clearIntent(ctx.store, page);
       continue;
     }
-    if (outcome.status === "placed") {
-      ctx.read = withOwnRecord(ctx.read, "shared", writeRender(ctx.store, intent, ctx.options));
-    }
-    clearIntent(ctx.store, page);
     const replaced = outcome.replaced;
     const raced =
       hasContent(replaced) &&
       (disk === null || !replaced.equals(disk)) &&
-      !ownSums(ctx.read, page).has(bytesSum(replaced));
+      !own.has(bytesSum(replaced)) &&
+      !(outcome.status === "placed" && replaced.equals(bytes));
+    if (raced && outcome.status === "placed") {
+      try {
+        assertEditsAdmitted(ctx.options);
+        assertStoreContentWrite(ctx.options.vault);
+      } catch (err) {
+        // A stopped brain takes no edit: the raced page goes back under its
+        // name, and no render is recorded over it.
+        const back = replacePage(path, replaced, bytes);
+        if (back.status === "placed") {
+          back.discard();
+          outcome.discard();
+        }
+        clearIntent(ctx.store, page);
+        throw err;
+      }
+    }
+    if (outcome.status === "placed") {
+      ctx.read = withOwnRecord(ctx.read, "shared", writeRender(ctx.store, intent, ctx.options));
+    }
+    clearIntent(ctx.store, page);
     if (raced) {
       const done = ingest(ctx, page, base, replaced.toString("utf8"), "race");
       ingested += done.records;
