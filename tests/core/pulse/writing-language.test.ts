@@ -51,7 +51,10 @@ import {
 import { withChangeText } from "./fixtures/change-text.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  PULSE_VIEW_OPERATIONS,
+} from "../../../src/core/maintenance/pulse-operations.ts";
 
 const DEVICE = "dev-a";
 const stores: TestStore[] = [];
@@ -444,6 +447,7 @@ function documentBoard(prefix: string) {
           configPath: config,
           now: Date.now,
           host: pulseDispatcherHost(),
+          settings: PULSE_HOST_FACTS,
         }),
       ).toBe(0);
       const calls = commandCalls(out) as unknown as Document[];

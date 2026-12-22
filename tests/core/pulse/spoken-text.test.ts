@@ -94,7 +94,10 @@ import { readPulseSnapshot230 } from "./fixtures/snapshot-230-reader.ts";
 import { linesSessionRejection240 } from "./fixtures/lines-record-240-reader.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  PULSE_VIEW_OPERATIONS,
+} from "../../../src/core/maintenance/pulse-operations.ts";
 
 // ---------------------------------------------------------------------------
 // The rule
@@ -1846,6 +1849,7 @@ describe("the change command's document", () => {
       configPath: config,
       now: Date.now,
       host: pulseDispatcherHost(),
+      settings: PULSE_HOST_FACTS,
     });
 
   test("a line change carries the sentence of its write: in the queue and in the document", async () => {

@@ -78,13 +78,15 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/install/integrations.ts": 1,
   "src/core/install/ownership-measure.ts": 3,
   "src/core/install/payload.ts": 1,
+  // The start of the pulse board's dispatcher and the environment the board
+  // is given: both read it at the call, which the shared process routes.
+  "src/core/maintenance/detached-launcher.ts": 1,
+  "src/core/maintenance/pulse-operations.ts": 1,
   "src/core/maintenance/ensure-current.ts": 2,
   "src/core/maintenance/o2b-command.ts": 3,
   "src/core/project-history/partner/codegraph.ts": 1,
   "src/core/runtime/platform-dirs.ts": 1,
   "src/core/runtime/run-program.ts": 1,
-  "src/core/pulse/handler.ts": 1,
-  "src/core/pulse/trigger.ts": 1,
   "src/core/pages/pulse/watch.ts": 1,
   "src/core/reliability/command-bridge.ts": 1,
   "src/core/search/brain-store/catch-up.ts": 1,

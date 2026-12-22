@@ -6,6 +6,7 @@
  * "Hosts without hooks follow the rule from the instructions"), through
  * the MCP server in-process.
  */
+import { PULSE_SETTINGS } from "../helpers/pulse-settings.ts";
 import {
   type RuntimeCapabilityWindow,
   TOOL_SCOPE,
@@ -1306,7 +1307,7 @@ describe("the relayed display name (change pulse-project-names, D8)", () => {
         vault: env.vault,
         configPath: env.configPath,
         agent: "owner",
-        forgetDreamOwnerCheck: () => {},
+        settings: PULSE_SETTINGS,
       }),
     ).toMatchObject({ kind: "saved" });
     const answer = await relayed(turns, [nameChange("My App")]);
@@ -1365,7 +1366,7 @@ describe("the relayed display name (change pulse-project-names, D8)", () => {
             vault: env.vault,
             configPath: env.configPath,
             agent: "owner",
-            forgetDreamOwnerCheck: () => {},
+            settings: PULSE_SETTINGS,
           });
           if (arrived.kind !== "saved") throw new Error(JSON.stringify(arrived));
           return original(store, key, names, ctx);

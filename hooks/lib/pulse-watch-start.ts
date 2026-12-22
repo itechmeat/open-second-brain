@@ -35,6 +35,7 @@
  */
 
 import { automatedRun } from "./automated-run.ts";
+import { readDeviceId } from "../../src/core/config.ts";
 import { isChildSession, openPulseStore } from "../../src/core/pulse/handler.ts";
 import { pulseViewWriterRole } from "../../src/core/pulse/snapshot.ts";
 import { runningPulseWatch } from "../../src/core/pages/pulse/watch-state.ts";
@@ -95,13 +96,13 @@ export function startPulseWatchAtSessionStart(
     if (pulseWatchAutoOff(process.env)) return answer("off");
     // The one rule of a child session the board's hooks apply, and the
     // subagent rule of the session-end hook.
-    if (isChildSession()) return answer("child");
+    if (isChildSession(process.env)) return answer("child");
     if (typeof session.agentId === "string" && session.agentId.length > 0) {
       return answer("subagent");
     }
     if (automatedRun(process.env)) return answer("automated");
     if (pulseWatchUnitInstalled(processDirsEnv())) return answer("unit");
-    const opened = openPulseStore(configPath);
+    const opened = openPulseStore(configPath, { deviceId: readDeviceId });
     if (opened.store === null) return answer("no-store");
     const store = opened.store;
     let web = true;

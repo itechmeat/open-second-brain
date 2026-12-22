@@ -127,7 +127,11 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  */
 
 import { sessionStamp } from "../../src/core/delivery/agent-context/session-identity.ts";
-import { discoverConfig, resolvePulseAskCheckEnabled } from "../../src/core/config.ts";
+import {
+  discoverConfig,
+  readDeviceId,
+  resolvePulseAskCheckEnabled,
+} from "../../src/core/config.ts";
 import {
   askVerdictConfig,
   askVerdictMode,
@@ -700,7 +704,7 @@ export async function pulseAskVerdict(
       import("../../src/core/pulse/handler.ts"),
       import("../../src/core/pulse/snapshot.ts"),
     ]);
-    const store = openPulseStore(configPath).store;
+    const store = openPulseStore(configPath, { deviceId: readDeviceId }).store;
     if (store === null) return null;
     const snapshot = readPulseSnapshot(store);
     if (snapshot === null) return null;

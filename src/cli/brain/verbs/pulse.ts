@@ -54,7 +54,10 @@ import {
   testPulseCommand,
 } from "../../../core/pulse/trigger-run.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  PULSE_VIEW_OPERATIONS,
+} from "../../../core/maintenance/pulse-operations.ts";
 import { cmdPulseOpen, cmdPulseWatch } from "./pulse-watch.ts";
 import type { McpSharedOps } from "../../mcp-shared.ts";
 import { cmdPulseAdopt, cmdPulseMove, cmdPulseName, cmdPulseOrder } from "./pulse-owner.ts";
@@ -119,12 +122,13 @@ async function cmdTrigger(argv: ReadonlyArray<string>): Promise<number> {
     (await import("../../../core/runtime/pulse-command.ts")).pulseDispatcherHost();
   if (sub === "run") {
     if (rest.length > 0) return usageError(TRIGGER_USAGE);
-    const opened = openPulseStore(configPath);
+    const opened = openPulseStore(configPath, PULSE_HOST_FACTS);
     if (opened.store === null) return fail(`pulse trigger run: ${opened.cause}`);
     return await runPulseDispatcher(opened.store, {
       configPath,
       now: Date.now,
       host: await dispatcherHost(),
+      settings: PULSE_HOST_FACTS,
     });
   }
   if (sub !== "test") return usageError(TRIGGER_USAGE);
@@ -138,8 +142,13 @@ async function cmdTrigger(argv: ReadonlyArray<string>): Promise<number> {
   }
   const { flags, positional } = parsed;
   if (positional.length > 0) return usageError(TRIGGER_USAGE);
-  const opened = openPulseStore(configPath);
-  const tested = await testPulseCommand(opened.store, configPath, await dispatcherHost());
+  const opened = openPulseStore(configPath, PULSE_HOST_FACTS);
+  const tested = await testPulseCommand(
+    opened.store,
+    configPath,
+    await dispatcherHost(),
+    PULSE_HOST_FACTS,
+  );
   if (tested.kind === "no-command") {
     return fail(
       `pulse trigger test: no pulse_command is set in the machine config (${configPath})`,
@@ -377,8 +386,8 @@ export async function cmdBrainPulse(
   if (first === "trigger") return await cmdTrigger(argv.slice(1));
   if (first === "watch") return await cmdPulseWatch(argv.slice(1), loadMcpShared);
   if (first === "open") return await cmdPulseOpen(argv.slice(1));
-  if (first === "order") return cmdPulseOrder(argv.slice(1));
-  if (first === "name") return cmdPulseName(argv.slice(1));
+  if (first === "order") return await cmdPulseOrder(argv.slice(1));
+  if (first === "name") return await cmdPulseName(argv.slice(1));
   if (first === "adopt") return cmdPulseAdopt(argv.slice(1));
   if (first === "move") return cmdPulseMove(argv.slice(1));
   const sub = first === undefined || first.startsWith("--") ? "list" : first;

@@ -6,6 +6,7 @@
  * makes a sentence up is asked to restate it with the owner's exact one.
  */
 
+import { PULSE_HOST_FACTS } from "../../core/maintenance/pulse-operations.ts";
 import { homedir } from "node:os";
 
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
@@ -33,6 +34,7 @@ export async function ownerQuoteOfSession(
       harness: ctx.ruleScope?.harness ?? null,
       home: callerEnv()[process.platform === "win32" ? "USERPROFILE" : "HOME"] || homedir(),
       sessions: BOARD_HOST.sessions,
+      host: PULSE_HOST_FACTS,
       ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
     });
     if (transcript === null) return undefined;

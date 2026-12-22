@@ -85,7 +85,8 @@ export function pulseWatchModule(opts: PulseWatchModuleOptions): SharedWatchModu
 
   const run = async (): Promise<WatchModuleState> => {
     const { openPulseStore } = await import("../../pulse/handler.ts");
-    const opened = openPulseStore(opts.configPath);
+    const { PULSE_VIEW_OPERATIONS } = await import("../../maintenance/pulse-operations.ts");
+    const opened = openPulseStore(opts.configPath, PULSE_VIEW_OPERATIONS.host);
     if (opened.store === null) {
       if (opts.mode === "held") {
         throw new WatchModuleConfigError(
@@ -116,7 +117,6 @@ export function pulseWatchModule(opts: PulseWatchModuleOptions): SharedWatchModu
       }
     }
     const watch = await import("../../pages/pulse/watch.ts");
-    const { PULSE_VIEW_OPERATIONS } = await import("../../maintenance/pulse-operations.ts");
     let started: Awaited<ReturnType<typeof watch.startPulseWatch>>;
     try {
       started = await watch.startPulseWatch(store, {

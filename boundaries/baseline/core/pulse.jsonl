@@ -1,5 +1,0 @@
-{"rule":"C2","file":"src/core/pulse/handler.ts","count":1}
-{"rule":"C2","file":"src/core/pulse/trigger.ts","count":1}
-{"rule":"D1","file":"src/core/pulse/project-names.ts","target":"src/core/brain/policy/settings-names.ts"}
-{"rule":"D1","file":"src/core/pulse/project-names.ts","target":"src/core/brain/policy/settings-store-commit.ts"}
-{"rule":"D1","file":"src/core/pulse/project-order.ts","target":"src/core/brain/policy/settings-write.ts"}

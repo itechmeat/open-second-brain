@@ -10,6 +10,7 @@
  * servers are this test process and a child process it starts and ends.
  */
 
+import { PULSE_HOST_FACTS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { homedir } from "node:os";
 import { spawnSync } from "node:child_process";
@@ -114,7 +115,7 @@ const PROBES = {
   alive: processAlive,
   identity: (pid: number, timeoutMs: number) => processStartIdentity(pid, timeoutMs),
   processFacts: (pid: number, identity: string) =>
-    namedServerFacts(readProcessFacts(pid, identity), USER),
+    namedServerFacts(readProcessFacts(pid, identity), USER, PULSE_HOST_FACTS),
 };
 
 /** The count with the runtime probes supplied and optional test overrides. */
@@ -286,8 +287,9 @@ describe("the count's bounds", () => {
           `const { processAlive } = await import(${JSON.stringify(join(dirname(MODULE), "..", "runtime", "process-alive.ts"))});` +
           `const { ownAccount, processStartIdentity, readProcessFacts } = await import(${JSON.stringify(join(dirname(MODULE), "..", "runtime", "process-identity.ts"))});` +
           `const { namedServerFacts } = await import(${JSON.stringify(join(dirname(MODULE), "outdated-facts.ts"))});` +
+          `const { PULSE_HOST_FACTS } = await import(${JSON.stringify(join(dirname(MODULE), "..", "maintenance", "pulse-operations.ts"))});` +
           `const { homedir } = await import("node:os");` +
-          `const user = { home: homedir(), account: ownAccount() }; const probes = { user, alive: processAlive, identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs), processFacts: (pid, identity) => namedServerFacts(readProcessFacts(pid, identity), user) };` +
+          `const user = { home: homedir(), account: ownAccount() }; const probes = { user, alive: processAlive, identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs), processFacts: (pid, identity) => namedServerFacts(readProcessFacts(pid, identity), user, PULSE_HOST_FACTS) };` +
           `process.stdout.write(JSON.stringify(countOutdatedServers(${JSON.stringify(store)}, ${now}, probes)));`,
       ],
       { stdout: "pipe", stderr: "ignore", env: { ...process.env } },

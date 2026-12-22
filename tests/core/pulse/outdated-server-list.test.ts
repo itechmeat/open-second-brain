@@ -7,6 +7,7 @@
  * table. Names only: never a path, a command line or a session id.
  */
 
+import { PULSE_HOST_FACTS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { closeSync, mkdirSync, openSync, readSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
@@ -56,7 +57,8 @@ const processServerFacts = (
   pid: number,
   recorded: string,
   { home, ...options }: ProcessFactsOptions & { readonly home: string },
-): OutdatedServerFacts => namedServerFacts(readProcessFacts(pid, recorded, options), userAt(home));
+): OutdatedServerFacts =>
+  namedServerFacts(readProcessFacts(pid, recorded, options), userAt(home), PULSE_HOST_FACTS);
 
 const NOW = Date.parse("2026-12-01T12:00:00.000Z");
 
@@ -307,9 +309,11 @@ describe("names, never paths", () => {
     const repo = join(root, "repo-name");
     mkdirSync(join(repo, ".git"), { recursive: true });
     mkdirSync(join(repo, "src"));
-    expect(serverProjectName(join(repo, "src"), null, homedir())).toBe("repo-name");
-    expect(serverProjectName(root, null, homedir())).toBeNull();
-    expect(serverProjectName(null, null, homedir())).toBeNull();
+    expect(serverProjectName(join(repo, "src"), null, homedir(), PULSE_HOST_FACTS)).toBe(
+      "repo-name",
+    );
+    expect(serverProjectName(root, null, homedir(), PULSE_HOST_FACTS)).toBeNull();
+    expect(serverProjectName(null, null, homedir(), PULSE_HOST_FACTS)).toBeNull();
   });
 
   test.skipIf(process.platform !== "linux")(
@@ -453,12 +457,12 @@ describe("the user's name is never shown for the home folder", () => {
     const home = fakeHome();
     mkdirSync(join(home, ".git"));
     mkdirSync(join(home, "notes"));
-    expect(serverProjectName(home, null, home)).toBeNull();
-    expect(serverProjectName(join(home, "notes"), null, home)).toBeNull();
+    expect(serverProjectName(home, null, home, PULSE_HOST_FACTS)).toBeNull();
+    expect(serverProjectName(join(home, "notes"), null, home, PULSE_HOST_FACTS)).toBeNull();
     // A repository the user named after themself, away from the home folder: their choice.
     const elsewhere = join(home, "code", "alice");
     mkdirSync(join(elsewhere, ".git"), { recursive: true });
-    expect(serverProjectName(elsewhere, null, home)).toBe("alice");
+    expect(serverProjectName(elsewhere, null, home, PULSE_HOST_FACTS)).toBe("alice");
   });
 
   test("a worktree of a repository at the home folder names no project", () => {
@@ -469,7 +473,7 @@ describe("the user's name is never shown for the home folder", () => {
     const worktree = join(mkTemp("o2b-outdated-wt-"), "wt");
     mkdirSync(worktree);
     writeFileSync(join(worktree, ".git"), `gitdir: ${gitdir}\n`);
-    expect(serverProjectName(worktree, null, home)).toBeNull();
+    expect(serverProjectName(worktree, null, home, PULSE_HOST_FACTS)).toBeNull();
   });
 
   test("a folder named as the user is not named; the home folder is ~", () => {

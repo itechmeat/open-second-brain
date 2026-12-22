@@ -75,12 +75,10 @@ import { atomicWriteText } from "../fs-atomic.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { holderLivenessOf, type HolderLiveness } from "../store/holder-liveness.ts";
 import { PULSE_OUTDATED_SERVERS_DIR, PULSE_STATE_DIR } from "./constants.ts";
-import {
-  NO_SERVER_FACTS,
-  serverHostName,
-  type OutdatedServerFacts,
-  type PulseUser,
-} from "./outdated-facts.ts";
+import { NO_SERVER_FACTS, serverHostName, type PulseUser } from "./outdated-facts.ts";
+import type { OutdatedServerCount, OutdatedServerFacts, OutdatedServerRow } from "./types.ts";
+
+export type { OutdatedServerCount, OutdatedServerRow };
 
 /** The format of a mark. */
 export const OUTDATED_MARK_FORMAT = 1;
@@ -102,38 +100,6 @@ export const OUTDATED_MARK_CHECK_DEADLINE_MS = 2_000;
 
 /** The most servers a check names, of those it counts: the page lists them. */
 export const OUTDATED_SERVERS_NAMED_MAX = 50;
-
-/**
- * One server a check counted, as the page names it: what its mark holds,
- * and for a mark of an earlier release, which holds none of the facts,
- * what the process table tells (`outdated-facts.ts`).
- */
-export interface OutdatedServerRow extends OutdatedServerFacts {
-  readonly pid: number;
-  /** The version the server runs. */
-  readonly running: string;
-  /** The version installed when it was refused. */
-  readonly installed: string;
-  /** When it was first refused, an ISO instant: the mark's time. */
-  readonly refused_at: string;
-}
-
-/** What a check found: the live refused servers, and whether the count is exact. */
-export interface OutdatedServerCount {
-  /** The marks that count, the unjudged live ones by their time. */
-  readonly count: number;
-  /**
-   * The servers counted, at most {@link OUTDATED_SERVERS_NAMED_MAX}, by
-   * project, folder and process id; fewer than {@link count} past that.
-   */
-  readonly servers: ReadonlyArray<OutdatedServerRow>;
-  /**
-   * True unless the check read the whole folder within its entry cap,
-   * judged every mark and met no deadline: the servers are then at least
-   * {@link count}, and unknown at zero.
-   */
-  readonly atLeast: boolean;
-}
 
 /** No folder, or nothing in it that counts. */
 export const NO_OUTDATED_SERVERS: OutdatedServerCount = Object.freeze({

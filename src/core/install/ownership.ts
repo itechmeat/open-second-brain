@@ -592,6 +592,11 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "nothing outside the vault or the brain store",
   ],
   [
+    "src/core/maintenance/pulse-operations.ts",
+    "it hands the pulse board the home folder only to compare a working folder with it, so a " +
+      "dotfiles home names no project; it writes nothing outside the vault or the brain store",
+  ],
+  [
     "src/mcp/brain/pulse-tools.ts",
     "it reads the home folder only to find the calling session's own log for a relayed rename " +
       "of the pulse board (design D3), whose quote it looks for; it reads that log and writes " +

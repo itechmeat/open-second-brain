@@ -45,7 +45,7 @@ import { dirname, isAbsolute, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { findVaultPointer } from "../../core/paths/index.ts";
-import { discoverConfig, machineConfiguredVault } from "../../core/config.ts";
+import { discoverConfig, machineConfiguredVault, readDeviceId } from "../../core/config.ts";
 import { atomicWriteText } from "../../core/fs-atomic.ts";
 import { isDir as isDirectory } from "../../core/fs-utils.ts";
 import {
@@ -909,7 +909,7 @@ const RESTART_ANSWER_WAIT_MS = 10_000;
  * `unknown`. Never throws.
  */
 export function pulseWatchNeedOf(configPath: string): PulseWatchNeed {
-  const opened = openPulseStore(configPath);
+  const opened = openPulseStore(configPath, { deviceId: readDeviceId });
   if (opened.store === null) {
     return { need: "no", reason: "this machine is not on the brain store" };
   }
@@ -1413,7 +1413,7 @@ export function pulseWatchUpkeepOnMachine(options: {
     const dirs = processDirsEnv();
     const uid = typeof process.getuid === "function" ? process.getuid() : null;
     return pulseWatchUpkeep({
-      store: openPulseStore(configPath).store,
+      store: openPulseStore(configPath, { deviceId: readDeviceId }).store,
       configPath,
       dirs,
       uid,
@@ -1472,7 +1472,7 @@ const UNIT_ANSWER_WAIT_MS = 3000;
  * Never throws.
  */
 function serviceAnswersWithin(configPath: string, waitMs: number): boolean {
-  const opened = openPulseStore(configPath);
+  const opened = openPulseStore(configPath, { deviceId: readDeviceId });
   if (opened.store === null) return false;
   const end = Date.now() + waitMs;
   for (;;) {
@@ -1515,7 +1515,7 @@ export function pulseWatchUninstall(configPath: string): PulseWatchUninstall {
     need: { need: "no", reason: "o2b uninstall --apply-local" },
   });
   lines.push(unit.detail);
-  const opened = openPulseStore(configPath);
+  const opened = openPulseStore(configPath, { deviceId: readDeviceId });
   if (opened.store === null) {
     lines.push(
       `this machine's store cannot be opened (${opened.cause}); a service of that store, if one ` +

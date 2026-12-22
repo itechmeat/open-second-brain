@@ -20,7 +20,6 @@
  * error.
  */
 
-import { forgetDreamOwnerCheck } from "../../../core/dream/trigger/forget.ts";
 import { defaultConfigPath, resolveAgentName, resolveVault } from "../../../core/config.ts";
 import {
   PULSE_OUTSIDE_GROUP,
@@ -48,7 +47,11 @@ import {
   type PulseOrderContext,
 } from "../../../core/pulse/project-order.ts";
 import { readSettingsRecords } from "../../../core/pulse/snapshot.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  PULSE_VIEW_OPERATIONS,
+  pulseSettingsOperations,
+} from "../../../core/maintenance/pulse-operations.ts";
 import type { StoreHandle } from "../../../core/store/store-open.ts";
 import type { FlagsSchema } from "../../argparse.ts";
 import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";
@@ -138,7 +141,7 @@ function parsed(
 /** The store and the owner's write context of a subcommand. */
 interface Owner {
   readonly store: StoreHandle;
-  readonly ctx: PulseOrderContext;
+  readonly ctx: Omit<PulseOrderContext, "settings">;
   /** Print a refusal (exit 1), as JSON with `--json`. */
   readonly refused: (reason: string, message: string) => number;
 }
@@ -146,7 +149,7 @@ interface Owner {
 /** The owner of a write subcommand, or the exit code of its refusal (off the store, a child session). */
 function owner(sub: string, json: boolean): Owner | number {
   const configPath = defaultConfigPath();
-  const opened = openPulseStore(configPath);
+  const opened = openPulseStore(configPath, PULSE_HOST_FACTS);
   if (opened.store === null) return fail(`pulse ${sub}: ${opened.cause}`);
   const store = opened.store;
   const refused = (reason: string, message: string): number =>
@@ -159,7 +162,6 @@ function owner(sub: string, json: boolean): Owner | number {
       vault: resolveVault(configPath),
       configPath,
       agent: resolveAgentName(configPath),
-      forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(configPath),
     },
     refused,
   };
@@ -168,7 +170,7 @@ function owner(sub: string, json: boolean): Owner | number {
 const ORDER_USAGE = "usage: o2b brain pulse order <project>... | --clear [--json]";
 
 /** `order <project>...` and `order --clear` (change pulse-project-order, design D4). */
-export function cmdPulseOrder(argv: ReadonlyArray<string>): number {
+export async function cmdPulseOrder(argv: ReadonlyArray<string>): Promise<number> {
   const args = parsed("order", argv);
   if (typeof args === "number") return args;
   const { flags, positional } = args;
@@ -180,9 +182,11 @@ export function cmdPulseOrder(argv: ReadonlyArray<string>): number {
   const { store, ctx, refused } = by;
   const w = PULSE_STRINGS;
   // The owner's own word, as every write of the verb: a child session writes nothing.
-  if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
+  if (isChildSession(PULSE_HOST_FACTS.env()))
+    return refused("child-session", PULSE_STRINGS.childSession);
+  const write = { ...ctx, settings: await pulseSettingsOperations(ctx) };
   if (clear) {
-    if (clearPulseProjectOrder(store, ctx).kind === "other-store") {
+    if (clearPulseProjectOrder(store, write).kind === "other-store") {
       return refused("other-store", w.orderOtherStore);
     }
     if (json) okJson({ status: "ok", order: [] });
@@ -207,7 +211,7 @@ export function cmdPulseOrder(argv: ReadonlyArray<string>): number {
   const done = writePulseProjectOrder(
     store,
     named.map((p) => p.id),
-    ctx,
+    write,
   );
   if (done.kind === "incomplete") return refused("incomplete-read", w.orderIncomplete(done.shards));
   if (done.kind === "other-store") return refused("other-store", w.orderOtherStore);
@@ -227,7 +231,7 @@ const NAME_USAGE =
  * resolves it, the name trimmed once and checked by the rule of a name,
  * then written by the board's writer of a name.
  */
-export function cmdPulseName(argv: ReadonlyArray<string>): number {
+export async function cmdPulseName(argv: ReadonlyArray<string>): Promise<number> {
   const args = parsed("name", argv);
   if (typeof args === "number") return args;
   const { flags, positional } = args;
@@ -238,7 +242,8 @@ export function cmdPulseName(argv: ReadonlyArray<string>): number {
   if (typeof by === "number") return by;
   const { store, ctx, refused } = by;
   const w = PULSE_STRINGS;
-  if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
+  if (isChildSession(PULSE_HOST_FACTS.env()))
+    return refused("child-session", PULSE_STRINGS.childSession);
   const [arg, raw] = positional as [string, string | undefined];
   // The name's own rule first: it needs no board.
   const name = raw === undefined ? null : pulseTrimName(raw);
@@ -255,10 +260,11 @@ export function cmdPulseName(argv: ReadonlyArray<string>): number {
     return refused("not-a-project", w.nameNotAProject(arg));
   }
   const { key, letters } = project;
+  const write = { ...ctx, settings: await pulseSettingsOperations(ctx) };
   const done: PulseNameWrite =
     name === null
-      ? clearPulseProjectName(store, key, ctx)
-      : writePulseProjectName(store, key, name, ctx);
+      ? clearPulseProjectName(store, key, write)
+      : writePulseProjectName(store, key, name, write);
   switch (done.kind) {
     case "invalid":
       return refused("invalid-name", w.nameInvalid(done.problem));
@@ -331,7 +337,8 @@ export function cmdPulseAdopt(argv: ReadonlyArray<string>): number {
   if (typeof by === "number") return by;
   const { store, ctx, refused } = by;
   const w = PULSE_STRINGS;
-  if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
+  if (isChildSession(PULSE_HOST_FACTS.env()))
+    return refused("child-session", PULSE_STRINGS.childSession);
   const [rawKey, rawTarget] = positional as [string, string];
   const key = rawKey.toLowerCase();
   // A partial view cannot tell an unknown key or project from one in a shard not read.
@@ -398,7 +405,8 @@ export function cmdPulseMove(argv: ReadonlyArray<string>): number {
   if (typeof by === "number") return by;
   const { store, ctx, refused } = by;
   const w = PULSE_STRINGS;
-  if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
+  if (isChildSession(PULSE_HOST_FACTS.env()))
+    return refused("child-session", PULSE_STRINGS.childSession);
   const [rawToken, rawTarget] = positional as [string, string];
   const done = movePulseItem(store, rawToken, rawTarget, { ...ctx, view: PULSE_VIEW_OPERATIONS });
   switch (done.kind) {

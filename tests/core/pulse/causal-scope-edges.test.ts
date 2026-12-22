@@ -48,7 +48,10 @@ import {
   transitionRec,
 } from "./fixtures/records.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  PULSE_VIEW_OPERATIONS,
+} from "../../../src/core/maintenance/pulse-operations.ts";
 
 const DEVICE = "dev-a";
 
@@ -89,7 +92,12 @@ function holdDispatcher(): void {
 }
 
 const dispatch = (): Promise<number> =>
-  runPulseDispatcher(handle, { configPath: config, now: Date.now, host: pulseDispatcherHost() });
+  runPulseDispatcher(handle, {
+    configPath: config,
+    now: Date.now,
+    host: pulseDispatcherHost(),
+    settings: PULSE_HOST_FACTS,
+  });
 
 const caller = {
   project: repoProject("alpha"),

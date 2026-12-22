@@ -37,7 +37,10 @@ import { pulseSessionEnd } from "../src/core/pulse/handler.ts";
 import { pulseEarlierProjectOf, pulseProjectOf } from "../src/core/pulse/identity.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { deviceHookAuditDir } from "../src/core/view/auto-render.ts";
-import { PULSE_VIEW_OPERATIONS } from "../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  PULSE_VIEW_OPERATIONS,
+} from "../src/core/maintenance/pulse-operations.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
@@ -94,8 +97,8 @@ async function main(): Promise<void> {
         typeof payload.cwd === "string" && payload.cwd.length > 0 ? payload.cwd : process.cwd();
       pulseSessionEnd({
         caller: {
-          project: pulseProjectOf(cwd, vault),
-          earlier: pulseEarlierProjectOf(cwd, vault),
+          project: pulseProjectOf(cwd, vault, PULSE_HOST_FACTS),
+          earlier: pulseEarlierProjectOf(cwd, vault, PULSE_HOST_FACTS),
           session,
           authority: "agent",
         },

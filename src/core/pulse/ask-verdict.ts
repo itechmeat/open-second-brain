@@ -46,7 +46,7 @@ import type {
   PulseModelConfigOperations,
   PulseModelOperations,
 } from "./model-operations.ts";
-import { requireMembers } from "./required.ts";
+import { requireMembers } from "./view-operations.ts";
 
 export { fencedLineMask } from "./ask-prose.ts";
 

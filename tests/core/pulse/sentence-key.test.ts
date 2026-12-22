@@ -83,7 +83,10 @@ import {
   transitionRec,
 } from "./fixtures/records.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  PULSE_VIEW_OPERATIONS,
+} from "../../../src/core/maintenance/pulse-operations.ts";
 
 const DEVICE = "dev-a";
 const stores: TestStore[] = [];
@@ -386,6 +389,7 @@ function handlerBoard() {
           configPath: config,
           now: Date.now,
           host: pulseDispatcherHost(),
+          settings: PULSE_HOST_FACTS,
         }),
       ).toBe(0);
       const calls = commandCalls(out);
@@ -889,7 +893,7 @@ describe("every row of the per-op table, on a real change", () => {
     const { handle, config } = machineStore("o2b-sentence-sample-");
     const out = join(dirname(handle.root), "calls.jsonl");
     writeMachineConfig(config, { pulse_command: commandLine(out) });
-    const result = await testPulseCommand(handle, config, pulseDispatcherHost());
+    const result = await testPulseCommand(handle, config, pulseDispatcherHost(), PULSE_HOST_FACTS);
     expect(result.kind).toBe("ran");
     expectRow(rowOf("the sample of `trigger test`"), commandCalls(out)[0]!.changes[0]);
   });
@@ -964,6 +968,7 @@ describe("every row of the per-op table, on a real change", () => {
         configPath: config,
         now: Date.now,
         host: pulseDispatcherHost(),
+        settings: PULSE_HOST_FACTS,
       }),
     ).toBe(0);
     const document = commandCalls(out)[0]! as unknown as {

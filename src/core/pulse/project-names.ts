@@ -17,12 +17,6 @@
 
 import { join } from "node:path";
 
-import {
-  storeCommit,
-  storeCommitPrivate,
-  type StoreChange,
-} from "../brain/policy/settings-store-commit.ts";
-import { BrainSettingError, resolveSettingName } from "../brain/policy/settings-names.ts";
 import { SETTING_PULSE_PROJECT_NAMES } from "../store/constants.ts";
 import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
@@ -31,7 +25,9 @@ import { readPulseRecords } from "./fold.ts";
 import { pulseNameEntry, pulseNameProblem, pulseNameRefusal, pulseTrimName } from "./name-rule.ts";
 import { pulseProjectNamesOf } from "./project-name-read.ts";
 import { pulseOwnerSettingsContext, settingsWriteTo } from "./project-order.ts";
+import type { PulseSettingsOperations } from "./settings-operations.ts";
 import { readSettingsRecords } from "./snapshot.ts";
+import { requireMembers } from "./view-operations.ts";
 import { pokePulseWake } from "./wake-signal.ts";
 
 export {
@@ -54,8 +50,26 @@ export interface PulseNameContext {
   readonly configPath: string;
   /** The name stamped on the settings record. */
   readonly agent: string;
-  /** Forget the dream day check's cached look; forwarded to the settings write. Required. */
-  readonly forgetDreamOwnerCheck: () => void;
+  /** The settings writes bound to the store the board was read from. */
+  readonly settings: PulseNameSettings;
+}
+
+/** The settings operations a write of a name uses. */
+export type PulseNameSettings = Pick<
+  PulseSettingsOperations,
+  "writeStoreSettingEntries" | "storeSettingEntriesPrivate" | "BrainSettingError"
+>;
+
+/** Refuse, by name and before any read, settings operations a write of a name lacks. */
+export function requirePulseNameSettings(
+  operation: string,
+  settings: PulseNameSettings | undefined,
+): void {
+  requireMembers(operation, settings, [
+    "writeStoreSettingEntries",
+    "storeSettingEntriesPrivate",
+    "BrainSettingError",
+  ]);
 }
 
 /** What a write of a display name did; nothing is written unless `saved` or `cleared`. */
@@ -76,10 +90,10 @@ export type PulseNameWrite =
   | { readonly kind: "busy" };
 
 /** The settings change of one entry of `pulse.project_names`. */
-const entryChange = (text: string, present: boolean): StoreChange => ({
-  target: resolveSettingName(SETTING_PULSE_PROJECT_NAMES),
-  value: null,
-  entry: { text, present },
+const entryChange = (entry: string, present: boolean) => ({
+  name: SETTING_PULSE_PROJECT_NAMES,
+  entry,
+  present,
 });
 
 /**
@@ -111,7 +125,7 @@ export function pulseNameWriteCheck(
   if (inForce === name) return { kind: "unchanged", key, name };
   if (!settingsWriteTo(store, ctx)) return { kind: "other-store" };
   const change = entryChange(name === null ? key : pulseNameEntry(key, name), name !== null);
-  if (storeCommitPrivate(pulseOwnerSettingsContext(store, ctx), [change])) {
+  if (ctx.settings.storeSettingEntriesPrivate(pulseOwnerSettingsContext(store, ctx), [change])) {
     return {
       kind: "private",
       message:
@@ -144,9 +158,9 @@ export function pulseNameWriteLocked(
     trimmed !== null,
   );
   try {
-    storeCommit(pulseOwnerSettingsContext(store, ctx), [change]);
+    ctx.settings.writeStoreSettingEntries(pulseOwnerSettingsContext(store, ctx), [change]);
   } catch (err) {
-    if (err instanceof BrainSettingError && err.code === "private_setting_value") {
+    if (err instanceof ctx.settings.BrainSettingError && err.code === "private_setting_value") {
       return { kind: "private", message: err.message };
     }
     throw err;
@@ -213,12 +227,12 @@ export function pulseNamesWriteLocked(
   const inForce = staged ?? trimmed.at(-1) ?? "";
   if (written.length === 0) return { kind: "unchanged", key, name: inForce, outcomes };
   try {
-    storeCommit(
+    ctx.settings.writeStoreSettingEntries(
       pulseOwnerSettingsContext(store, ctx),
       written.map((name) => entryChange(pulseNameEntry(key, name), true)),
     );
   } catch (err) {
-    if (err instanceof BrainSettingError && err.code === "private_setting_value") {
+    if (err instanceof ctx.settings.BrainSettingError && err.code === "private_setting_value") {
       return { kind: "private", message: err.message };
     }
     throw err;

@@ -1,3 +1,4 @@
+import { PULSE_SETTINGS } from "../../helpers/pulse-settings.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The owner's order of the projects (change pulse-project-order, design
@@ -95,6 +96,7 @@ const settingsCtx = (authority: "human" | "agent") => ({
   vault: null,
   authority,
   agent: "owner",
+  settings: PULSE_SETTINGS,
   forgetDreamOwnerCheck: () => {},
   configPath: defaultConfigPath(),
 });
@@ -203,7 +205,7 @@ describe("every reader follows the order", () => {
     orderAs([ids["gamma"]!, "outside", ids["alpha"]!], {
       vault: null,
       agent: "owner",
-      forgetDreamOwnerCheck: () => {},
+      settings: PULSE_SETTINGS,
       configPath: defaultConfigPath(),
     });
     const snapshot = refreshed();
@@ -242,7 +244,7 @@ describe("every reader follows the order", () => {
     orderAs(["outside", ids["beta"]!], {
       vault: null,
       agent: "owner",
-      forgetDreamOwnerCheck: () => {},
+      settings: PULSE_SETTINGS,
       configPath: defaultConfigPath(),
     });
     const snapshot = refreshed();
@@ -262,7 +264,7 @@ describe("every reader follows the order", () => {
     const written = orderAs(["unknown-id", ids["beta"]!, ids["beta"]!], {
       vault: null,
       agent: "owner",
-      forgetDreamOwnerCheck: () => {},
+      settings: PULSE_SETTINGS,
       configPath: defaultConfigPath(),
     });
     expect(written).toEqual({ kind: "saved", order: [ids["beta"]!] });
@@ -282,7 +284,7 @@ describe("every reader follows the order", () => {
       orderAs(["unknown-id"], {
         vault: null,
         agent: "owner",
-        forgetDreamOwnerCheck: () => {},
+        settings: PULSE_SETTINGS,
         configPath: defaultConfigPath(),
       }),
     ).toEqual({
@@ -297,7 +299,7 @@ describe("every reader follows the order", () => {
     orderAs(["outside", ids["gamma"]!], {
       vault: null,
       agent: "owner",
-      forgetDreamOwnerCheck: () => {},
+      settings: PULSE_SETTINGS,
       configPath: defaultConfigPath(),
     });
     const written = refreshed();
@@ -324,7 +326,7 @@ describe("every reader follows the order", () => {
     orderAs(["old:notes", ids["gamma"]!], {
       vault: null,
       agent: "owner",
-      forgetDreamOwnerCheck: () => {},
+      settings: PULSE_SETTINGS,
       configPath: defaultConfigPath(),
     });
     const records = readStreamRecords(store.root, "shared", { stream: "settings" }).records;
@@ -391,7 +393,7 @@ describe("a write sees the whole board of its own store (findings 2 and 5)", () 
     const written = orderAs([ids["gamma"]!, "outside"], {
       vault: null,
       agent: "owner",
-      forgetDreamOwnerCheck: () => {},
+      settings: PULSE_SETTINGS,
       configPath: defaultConfigPath(),
     });
     expect(written.kind).toBe("incomplete");
@@ -405,7 +407,7 @@ describe("a write sees the whole board of its own store (findings 2 and 5)", () 
       const written = orderAs([ids["gamma"]!], {
         vault: null,
         agent: "owner",
-        forgetDreamOwnerCheck: () => {},
+        settings: PULSE_SETTINGS,
         configPath: defaultConfigPath(),
       });
       expect(written.kind).toBe("other-store");
@@ -432,7 +434,7 @@ describe("a group written by 2.2.0 and never adopted has a place of its own", ()
     const written = orderAs(["old:notes", "outside", ids["alpha"]!, "old:gone"], {
       vault: null,
       agent: "owner",
-      forgetDreamOwnerCheck: () => {},
+      settings: PULSE_SETTINGS,
       configPath: defaultConfigPath(),
     });
     expect(written).toEqual({ kind: "saved", order: ["old:notes", "outside", ids["alpha"]!] });
@@ -455,7 +457,7 @@ describe("a group written by 2.2.0 and never adopted has a place of its own", ()
     orderAs(["old:notes", ids["beta"]!], {
       vault: null,
       agent: "owner",
-      forgetDreamOwnerCheck: () => {},
+      settings: PULSE_SETTINGS,
       configPath: defaultConfigPath(),
     });
     raise("notes", "first write of the notes project");
@@ -474,7 +476,7 @@ describe("a group written by 2.2.0 and never adopted has a place of its own", ()
     orderAs(["old:notes", ids["beta"]!, ids["alpha"]!], {
       vault: null,
       agent: "owner",
-      forgetDreamOwnerCheck: () => {},
+      settings: PULSE_SETTINGS,
       configPath: defaultConfigPath(),
     });
     // A write of project alpha from the folder whose 2.2.0 key is notes adopts the group into alpha.

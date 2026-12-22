@@ -12,6 +12,7 @@
  *    is written to either partition, since the board reads `shared` only
  *    and a private operation writes nothing there.
  */
+import { PULSE_SETTINGS } from "../../helpers/pulse-settings.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -280,7 +281,7 @@ describe("a board write inside a private operation", () => {
       vault: null,
       configPath: a.config,
       agent: "owner",
-      forgetDreamOwnerCheck: () => undefined,
+      settings: PULSE_SETTINGS,
     };
     const ctx = { configPath: a.config, agent: "owner", view: PULSE_VIEW_OPERATIONS };
     expect({

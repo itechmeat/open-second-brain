@@ -29,17 +29,9 @@
 import { mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  PULSE_COMMAND_TIMEOUT_MS,
-  PULSE_COMMAND_WINDOW_MS,
-  resolvePulseCommand,
-  resolvePulseCommandTimeoutMs,
-  resolvePulseCommandWindowMs,
-} from "../config.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { processAlive } from "../runtime/process-alive.ts";
 import {
   PULSE_ITEM_KINDS,
   PULSE_REFRESH_LOCK,
@@ -56,8 +48,9 @@ import {
   pulseOneLine,
 } from "./constants.ts";
 import type { PulseDispatcherHost } from "./dispatcher-host.ts";
+import type { PulseCommandSettings, PulseDispatchHost } from "./host-facts.ts";
 import { PULSE_STRINGS, pulseGroupLabel, type PulseStrings } from "./i18n.ts";
-import type { PulseLaunchOperations } from "./view-operations.ts";
+import { rethrowMissingOperation, type PulseLaunchOperations } from "./view-operations.ts";
 import { parseSpelling, resolveSpelling } from "./resolver.ts";
 import { leftOutLine, type LeftOut } from "./causal-scope.ts";
 import { spokenOfChange, spokenSummaryOf } from "./text-shape.ts";
@@ -930,16 +923,19 @@ export function writeTriggerState(path: string, state: PulseTriggerState): void 
 }
 
 /** How long a beat stays fresh: the window plus the time limit plus a grace. */
-function freshBeatMs(configPath: string | undefined): number {
+function freshBeatMs(configPath: string | undefined, host: PulseCommandSettings): number {
   try {
     return (
-      resolvePulseCommandWindowMs(configPath) +
-      resolvePulseCommandTimeoutMs(configPath) +
+      host.pulseCommandWindowMs(configPath) +
+      host.pulseCommandTimeoutMs(configPath) +
       PULSE_TRIGGER_GRACE_MS
     );
-  } catch {
+  } catch (err) {
+    rethrowMissingOperation(err);
     return (
-      PULSE_COMMAND_WINDOW_MS.fallback + PULSE_COMMAND_TIMEOUT_MS.fallback + PULSE_TRIGGER_GRACE_MS
+      host.pulseCommandDefaultsMs.window +
+      host.pulseCommandDefaultsMs.timeout +
+      PULSE_TRIGGER_GRACE_MS
     );
   }
 }
@@ -951,8 +947,13 @@ function beatAge(holder: PulseTriggerHolder, now: number): number {
 }
 
 /** Whether `holder`'s beat is at most the window plus the time limit plus the grace old. */
-function freshBeat(holder: PulseTriggerHolder, now: number, configPath?: string): boolean {
-  return beatAge(holder, now) <= freshBeatMs(configPath);
+function freshBeat(
+  holder: PulseTriggerHolder,
+  now: number,
+  configPath: string | undefined,
+  host: PulseCommandSettings,
+): boolean {
+  return beatAge(holder, now) <= freshBeatMs(configPath, host);
 }
 
 /**
@@ -968,10 +969,11 @@ function freshBeat(holder: PulseTriggerHolder, now: number, configPath?: string)
 export function dispatcherRuns(
   state: PulseTriggerState | null,
   now: number,
-  configPath?: string,
+  configPath: string | undefined,
+  host: PulseDispatchHost,
 ): boolean {
-  if (state === null || !processAlive(state.pid)) return false;
-  return freshBeat(state, now, configPath);
+  if (state === null || !host.alive(state.pid)) return false;
+  return freshBeat(state, now, configPath, host);
 }
 
 /**
@@ -991,9 +993,10 @@ export function dispatcherTrulyRuns(
   now: number,
   configPath: string | undefined,
   host: Pick<PulseDispatcherHost, "alive" | "liveness">,
+  settings: PulseCommandSettings,
 ): boolean {
   if (!host.alive(holder.pid)) return false;
-  const bound = freshBeatMs(configPath);
+  const bound = freshBeatMs(configPath, settings);
   const age = beatAge(holder, now);
   if (age <= bound) return true;
   if (age > 2 * bound) return false;
@@ -1014,11 +1017,15 @@ export type ConfiguredCommand =
  * leaves everything for the next entry point, as the operator's command
  * may well be set behind the failure.
  */
-export function configuredPulseCommand(configPath: string | undefined): ConfiguredCommand {
+export function configuredPulseCommand(
+  configPath: string | undefined,
+  host: Pick<PulseCommandSettings, "pulseCommand">,
+): ConfiguredCommand {
   try {
-    const command = resolvePulseCommand(configPath);
+    const command = host.pulseCommand(configPath);
     return command === undefined ? { kind: "none" } : { kind: "command", command };
   } catch (err) {
+    rethrowMissingOperation(err);
     return { kind: "unreadable", reason: messageOf(err) };
   }
 }
@@ -1035,6 +1042,7 @@ function startDispatcher(
   configPath: string | undefined,
   previous: PulseTriggerState | null,
   launch: PulseLaunchOperations,
+  host: Pick<PulseDispatchHost, "alive">,
 ): void {
   const files = pulseTriggerFiles(store);
   // The dispatcher this one starts over, when its pid is still alive (its
@@ -1042,7 +1050,7 @@ function startDispatcher(
   // dispatcher itself was started over: the new start checks it exactly.
   let replaces: PulseTriggerHolder | undefined;
   if (previous !== null) {
-    replaces = processAlive(previous.pid)
+    replaces = host.alive(previous.pid)
       ? { pid: previous.pid, started: previous.started, beat_at: previous.beat_at }
       : previous.replaces;
   }
@@ -1052,9 +1060,7 @@ function startDispatcher(
       {
         stderrLog: files.errors,
         // The dispatcher reads the machine config this refresh read.
-        ...(configPath !== undefined
-          ? { env: { ...process.env, OPEN_SECOND_BRAIN_CONFIG: configPath } }
-          : {}),
+        ...(configPath !== undefined ? { configPath } : {}),
       },
     );
     writeTriggerState(files.state, {
@@ -1067,6 +1073,7 @@ function startDispatcher(
       ...(previous?.command !== undefined ? { command: previous.command } : {}),
     });
   } catch (err) {
+    rethrowMissingOperation(err);
     appendPulseTriggerLog(
       store,
       `could not start the change command dispatcher: ${messageOf(err)}`,
@@ -1092,6 +1099,8 @@ export interface QueueChangesInput {
   readonly earlier: EarlierQueueContext;
   /** The host launch operations of the dispatcher. */
   readonly launch: PulseLaunchOperations;
+  /** The settings of the change command and the probe of the dispatcher. */
+  readonly host: PulseDispatchHost;
 }
 
 /**
@@ -1110,7 +1119,7 @@ export interface QueueChangesInput {
  * it (it could not read the queue either). Never throws.
  */
 export function queuePulseChanges(store: StoreHandle, input: QueueChangesInput): void {
-  const configured = configuredPulseCommand(input.configPath);
+  const configured = configuredPulseCommand(input.configPath, input.host);
   if (configured.kind === "none") return;
   const files = pulseTriggerFiles(store);
   // Every change a rule left out is named, with its count and its reason,
@@ -1181,8 +1190,8 @@ export function queuePulseChanges(store: StoreHandle, input: QueueChangesInput):
   }
   if (configured.kind === "unreadable") return;
   const state = readTriggerState(files.state);
-  if (!dispatcherRuns(state, input.now, input.configPath)) {
-    startDispatcher(store, input.now, input.configPath, state, input.launch);
+  if (!dispatcherRuns(state, input.now, input.configPath, input.host)) {
+    startDispatcher(store, input.now, input.configPath, state, input.launch, input.host);
   }
 }
 
@@ -1196,6 +1205,8 @@ export interface CheckQueueInput {
   readonly locked: boolean;
   /** The host launch operations of the dispatcher. */
   readonly launch: PulseLaunchOperations;
+  /** The settings of the change command and the probe of the dispatcher. */
+  readonly host: PulseDispatchHost;
 }
 
 /**
@@ -1230,14 +1241,14 @@ export function checkPulseQueue(store: StoreHandle, input: CheckQueueInput): voi
     return (
       state !== null &&
       state.command !== undefined &&
-      !dispatcherRuns(state, input.now, input.configPath)
+      !dispatcherRuns(state, input.now, input.configPath, input.host)
     );
   };
   try {
     if (!queued()) {
       statSync(files.state);
       const state = readTriggerState(files.state);
-      if (state === null || dispatcherRuns(state, input.now, input.configPath)) return;
+      if (state === null || dispatcherRuns(state, input.now, input.configPath, input.host)) return;
       if (state.command === undefined) {
         // A dispatcher that died with nothing queued and no command left
         // running: the file names nothing to serve or to stop.
@@ -1246,7 +1257,7 @@ export function checkPulseQueue(store: StoreHandle, input: CheckQueueInput): voi
           if (
             again !== null &&
             again.command === undefined &&
-            !dispatcherRuns(again, input.now, input.configPath)
+            !dispatcherRuns(again, input.now, input.configPath, input.host)
           )
             rmSync(files.state, { force: true });
         };
@@ -1255,19 +1266,21 @@ export function checkPulseQueue(store: StoreHandle, input: CheckQueueInput): voi
         return;
       }
     }
-    if (dispatcherRuns(readTriggerState(files.state), input.now, input.configPath)) return;
+    if (dispatcherRuns(readTriggerState(files.state), input.now, input.configPath, input.host))
+      return;
     const startUnlessServed = (): void => {
       if (!queued() && !leftCommand()) return;
       const state = readTriggerState(files.state);
-      if (dispatcherRuns(state, input.now, input.configPath)) return;
+      if (dispatcherRuns(state, input.now, input.configPath, input.host)) return;
       // Read here, where a process would start: a dispatcher started for a
       // config that cannot be read would only log the failure and leave.
-      if (configuredPulseCommand(input.configPath).kind === "unreadable") return;
-      startDispatcher(store, input.now, input.configPath, state, input.launch);
+      if (configuredPulseCommand(input.configPath, input.host).kind === "unreadable") return;
+      startDispatcher(store, input.now, input.configPath, state, input.launch, input.host);
     };
     if (input.locked) startUnlessServed();
     else withLocalLock(files.lock, startUnlessServed, input.budgetMs);
-  } catch {
+  } catch (err) {
+    rethrowMissingOperation(err);
     // a busy lock or an unreadable state: the next entry point checks again
   }
 }

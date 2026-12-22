@@ -55,7 +55,11 @@ import type { PulseChangeInput } from "../../core/pulse/outcomes.ts";
 import { PULSE_REPLACES_MAX } from "../../core/pulse/replace-plan.ts";
 import { readCallerTranscript } from "../../core/pulse/rename.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  PULSE_VIEW_OPERATIONS,
+  pulseSettingsOperations,
+} from "../../core/maintenance/pulse-operations.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
@@ -276,11 +280,11 @@ function callerOf(ctx: ServerContext): PulseCaller {
   const dir = ctx.ruleScope?.workspaceDir ?? null;
   const vault = contextVault(ctx);
   return {
-    project: pulseProjectOf(dir, vault),
+    project: pulseProjectOf(dir, vault, PULSE_HOST_FACTS),
     // The 2.2.0 key of the same folder, whose old group a write adopts (design D4.3).
-    folderKey: pulseFolderKeyOf(dir, vault),
+    folderKey: pulseFolderKeyOf(dir, vault, PULSE_HOST_FACTS),
     // The group an earlier release gave the folder, kept while the board holds it.
-    earlier: pulseEarlierProjectOf(dir, vault),
+    earlier: pulseEarlierProjectOf(dir, vault, PULSE_HOST_FACTS),
     ...(agent !== undefined ? { agent } : {}),
     session,
     authority: "agent",
@@ -306,6 +310,7 @@ async function transcriptFor(ctx: ServerContext, input: PulseWriteInput) {
     harness: ctx.ruleScope?.harness ?? null,
     home: homeDir(),
     sessions: BOARD_HOST.sessions,
+    host: PULSE_HOST_FACTS,
     ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
   });
 }
@@ -323,11 +328,16 @@ async function toolBrainPulse(ctx: ServerContext, args: Record<string, unknown>)
   const input = writeInput(args);
   const transcript = await transcriptFor(ctx, input);
   const caller = callerOf(ctx);
+  // A relayed display name is the one change that writes a setting.
+  const settings = (input.changes ?? []).some((c) => c.action === "name")
+    ? { settings: await pulseSettingsOperations({ vault: contextVault(ctx), ...configPath }) }
+    : {};
   return pulseWrite(
     {
       caller: transcript === undefined ? caller : { ...caller, transcript },
       ...configPath,
       view: PULSE_VIEW_OPERATIONS,
+      ...settings,
       vault: contextVault(ctx),
     },
     input,

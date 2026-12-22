@@ -36,6 +36,7 @@ import {
   readProcessFacts,
 } from "../../runtime/process-identity.ts";
 import { holderLiveness, type HolderProbes } from "../../store/holder-liveness.ts";
+import type { PulsePlaceHost } from "../../pulse/host-facts.ts";
 import { namedServerFacts } from "../../pulse/outdated-facts.ts";
 import {
   countOutdatedServers,
@@ -222,13 +223,13 @@ export function pulseWatchServiceRuns(
  * outdated servers of this machine, read under the page lock with the
  * runtime probes of the process table.
  */
-export function pulsePageHost(): {
+export function pulsePageHost(host: PulsePlaceHost): {
   readonly servedAddress: (store: Pick<StoreHandle, "deviceStateDir">) => string | null;
   readonly outdatedServers: (store: Pick<StoreHandle, "deviceStateDir">) => OutdatedServerCount;
 } {
   return {
     servedAddress: (store) => servedPulseWebAddress(store),
-    outdatedServers: (store) => countOutdatedServers(store, Date.now(), outdatedServerProbes()),
+    outdatedServers: (store) => countOutdatedServers(store, Date.now(), outdatedServerProbes(host)),
   };
 }
 
@@ -237,13 +238,13 @@ export function pulsePageHost(): {
  * outdated-server count runs with, shared by the page host and the watch
  * service so both count, and remove, the same marks.
  */
-export function outdatedServerProbes(): OutdatedCountOptions {
+export function outdatedServerProbes(host: PulsePlaceHost): OutdatedCountOptions {
   const user = { home: processDirsEnv().home, account: ownAccount() };
   return {
     user,
     alive: processAlive,
     identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
-    processFacts: (pid, identity) => namedServerFacts(readProcessFacts(pid, identity), user),
+    processFacts: (pid, identity) => namedServerFacts(readProcessFacts(pid, identity), user, host),
   };
 }
 

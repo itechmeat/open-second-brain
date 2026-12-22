@@ -45,19 +45,12 @@ import { realpathSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 
 import { findVaultPointer, MissingOperationError } from "../paths/index.ts";
+import type { PulsePlaceHost } from "./host-facts.ts";
 import { pulseProjectAt } from "./identity.ts";
+import type { OutdatedServerFacts } from "./types.ts";
+import { requireMembers, rethrowMissingOperation } from "./view-operations.ts";
 
-/** What the page names of one outdated server besides its versions. */
-export interface OutdatedServerFacts {
-  /** The host that runs the server ("Claude Code", "Codex"), `null` when unknown. */
-  readonly host: string | null;
-  /** The project of its working folder as the board names projects, `null` when none. */
-  readonly project: string | null;
-  /** The last part of its working folder, `~` for the home folder, `null` when unknown. */
-  readonly folder: string | null;
-  /** When its process started, an ISO instant, `null` when unknown. */
-  readonly started: string | null;
-}
+export type { OutdatedServerFacts };
 
 /** No fact known. */
 export const NO_SERVER_FACTS: OutdatedServerFacts = Object.freeze({
@@ -171,15 +164,22 @@ export function serverProjectName(
   dir: string | null,
   vault: string | null,
   home: string,
+  host: PulsePlaceHost,
 ): string | null {
+  requireMembers("serverProjectName", host, [
+    "homeDir",
+    "repositoryRoot",
+    "repositoryRootNameBefore",
+  ]);
   try {
-    const place = pulseProjectAt(dir, vault);
+    const place = pulseProjectAt(dir, vault, host);
     if (place === null || place.project === "outside") return null;
     if (home !== "" && place.root !== null && realFolder(place.root) === realFolder(home)) {
       return null;
     }
     return place.project.name;
-  } catch {
+  } catch (err) {
+    rethrowMissingOperation(err);
     return null;
   }
 }
@@ -206,9 +206,13 @@ function inAssociatedFolder(dir: string): boolean {
  * unknown: the repository's, and none inside an associated folder, which
  * names its project only for the vault it is associated with.
  */
-function projectWithoutVault(dir: string | null, home: string): string | null {
+function projectWithoutVault(
+  dir: string | null,
+  home: string,
+  host: PulsePlaceHost,
+): string | null {
   if (dir === null || attempt(() => inAssociatedFolder(realFolder(dir))) !== false) return null;
-  return serverProjectName(dir, null, home);
+  return serverProjectName(dir, null, home, host);
 }
 
 /** What `read` gives, `null` when it cannot be read. */
@@ -226,11 +230,15 @@ function attempt<T>(read: () => T): T | null {
  * the parent's program, the folder by its last part, the project by the
  * repository, and nothing that names `user`.
  */
-export function namedServerFacts(raw: RawServerFacts | null, user: PulseUser): OutdatedServerFacts {
+export function namedServerFacts(
+  raw: RawServerFacts | null,
+  user: PulseUser,
+  host: PulsePlaceHost,
+): OutdatedServerFacts {
   if (raw === null) return NO_SERVER_FACTS;
   return {
     host: serverHostName(raw.parentProgram, user),
-    project: projectWithoutVault(raw.cwd, user.home),
+    project: projectWithoutVault(raw.cwd, user.home, host),
     folder: serverFolderName(raw.cwd, user),
     started: raw.started,
   };

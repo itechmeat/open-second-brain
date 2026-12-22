@@ -82,7 +82,10 @@ import {
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { deviceHookAuditDir } from "../src/core/view/auto-render.ts";
-import { PULSE_VIEW_OPERATIONS } from "../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  PULSE_VIEW_OPERATIONS,
+} from "../src/core/maintenance/pulse-operations.ts";
 import { isContextEventName } from "./lib/context-events.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import {
@@ -168,7 +171,7 @@ function boardReply(
 ): string | null {
   const prompt = typeof payload.prompt === "string" ? payload.prompt : "";
   try {
-    const opened = openPulseStore();
+    const opened = openPulseStore(undefined, PULSE_HOST_FACTS);
     if (opened.store === null) return null; // not on the store: the board is not here
     const replies = replyLines(prompt);
     let refreshed;
@@ -204,10 +207,10 @@ function boardReply(
     const text = renderReplyContext(
       snapshot,
       index,
-      pulseGroupOf(cwd, vault, pulseKnownIn(snapshot)),
+      pulseGroupOf(cwd, vault, PULSE_HOST_FACTS, pulseKnownIn(snapshot)),
       replies,
       { measure: room.measure, ceiling: room.ceiling },
-      pulseFolderKeyOf(cwd, vault),
+      pulseFolderKeyOf(cwd, vault, PULSE_HOST_FACTS),
     );
     // The last guard, as every hook applies it.
     // The context is built within the same ceiling, so the guard cuts nothing.

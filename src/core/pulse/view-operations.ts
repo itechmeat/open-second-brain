@@ -6,9 +6,10 @@
  * board importing the view.
  */
 
+import { MissingOperationError } from "../paths/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import type { OutdatedServerCount } from "./outdated-marks.ts";
-import type { PulseSnapshot } from "./types.ts";
+import type { PulseHostFacts } from "./host-facts.ts";
+import type { OutdatedServerCount, PulseSnapshot } from "./types.ts";
 
 /** The snapshot on disk at this moment, or `null` when there is none to render. */
 export type CurrentPulseSnapshot = () => PulseSnapshot | null;
@@ -39,6 +40,12 @@ export type PulsePageOutcome =
 
 /** What one detached launch of a pulse child takes. */
 export interface PulseLaunchOptions {
+  /**
+   * The machine config the child reads: it then starts with the environment
+   * of this moment and that path in it. Absent: with what `env` names, else
+   * with the environment as it is.
+   */
+  readonly configPath?: string;
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly stderrLog?: string;
   readonly appendStderrLog?: boolean;
@@ -111,21 +118,51 @@ export interface PulseViewOperations {
   readonly outdatedServers: (store: Pick<StoreHandle, "deviceStateDir">) => OutdatedServerCount;
   /** The loader of the board page step a dream or worker pass runs. */
   readonly boardPage: BoardPageStepLoader;
+  /** What the board reads of its process and machine. */
+  readonly host: PulseHostFacts;
 }
 
-/** A required view-operations input was absent. */
-export class PulseViewOperationsError extends TypeError {
-  constructor(operation: string) {
-    super(`${operation}: the pulse view operations are required from the caller`);
-    this.name = "PulseViewOperationsError";
+/** A required view operation was absent. */
+export class PulseViewOperationsError extends MissingOperationError {
+  constructor(operation: string, member?: string) {
+    super(
+      `${operation}: the pulse view operations are required from the caller` +
+        (member === undefined ? "" : `; ${member} is missing`),
+    );
   }
 }
 
-/** A required launch-operations input was absent. */
-export class PulseLaunchOperationsError extends TypeError {
-  constructor(operation: string) {
-    super(`${operation}: the pulse launch operations are required from the caller`);
-    this.name = "PulseLaunchOperationsError";
+/** A required launch operation was absent. */
+export class PulseLaunchOperationsError extends MissingOperationError {
+  constructor(operation: string, member?: string) {
+    super(
+      `${operation}: the pulse launch operations are required from the caller` +
+        (member === undefined ? "" : `; ${member} is missing`),
+    );
+  }
+}
+
+/** The first of `members` the record lacks, `null` when it holds them all. */
+function lacking(record: object, members: ReadonlyArray<string>): string | null {
+  const held = record as Readonly<Record<string, unknown>>;
+  return members.find((member) => held[member] === undefined || held[member] === null) ?? null;
+}
+
+const isRecord = (value: unknown): value is object => typeof value === "object" && value !== null;
+
+/**
+ * Refuse, by name, a `record` that is missing or lacks one of `members`: the
+ * check an entry of the board makes of what its caller passes, before it
+ * reads, writes or starts anything.
+ */
+export function requireMembers<T extends object, K extends keyof T & string>(
+  consumer: string,
+  record: T | null | undefined,
+  members: ReadonlyArray<K>,
+): void {
+  const missing = isRecord(record) ? lacking(record, members) : (members[0] ?? "a record");
+  if (missing !== null) {
+    throw new MissingOperationError(`${consumer} requires ${missing} from the caller`);
   }
 }
 
@@ -134,16 +171,45 @@ export function requirePulseLaunchOperations(
   launch: PulseLaunchOperations | undefined,
   operation: string,
 ): PulseLaunchOperations {
-  if (launch === undefined || launch === null) throw new PulseLaunchOperationsError(operation);
+  if (!isRecord(launch)) throw new PulseLaunchOperationsError(operation);
+  const missing = lacking(launch, ["o2bCommand", "spawnSelfDetached"]);
+  if (missing !== null) throw new PulseLaunchOperationsError(operation, missing);
   return launch;
 }
 
-/** `view`, or a named refusal before any read, write or effect. */
+/** The view members a refresh of the board uses. */
+const REFRESH_VIEW: ReadonlyArray<keyof PulseViewOperations> = ["renderPage", "refreshPage"];
+
+/** The host facts a refresh of the board uses: the change command and its dispatcher. */
+const REFRESH_HOST: ReadonlyArray<keyof PulseHostFacts> = [
+  "alive",
+  "pulseCommand",
+  "pulseCommandTimeoutMs",
+  "pulseCommandWindowMs",
+  "pulseCommandDefaultsMs",
+];
+
+/**
+ * `view`, or a named refusal before any read, write or effect: what a
+ * refresh of the board uses, and the further members `uses` names.
+ */
 export function requirePulseViewOperations(
   view: PulseViewOperations | undefined,
   operation: string,
+  uses: {
+    readonly view?: ReadonlyArray<keyof PulseViewOperations>;
+    readonly host?: ReadonlyArray<keyof PulseHostFacts>;
+  } = {},
 ): PulseViewOperations {
-  if (view === undefined || view === null) throw new PulseViewOperationsError(operation);
+  if (!isRecord(view)) throw new PulseViewOperationsError(operation);
+  const missing = lacking(view, [...REFRESH_VIEW, ...(uses.view ?? [])]);
+  if (missing !== null) throw new PulseViewOperationsError(operation, missing);
   requirePulseLaunchOperations(view.launch, operation);
+  requireMembers(operation, view.host, [...REFRESH_HOST, ...(uses.host ?? [])]);
   return view;
+}
+
+/** Throw `err` again when it names a member the caller did not pass: it is never another answer. */
+export function rethrowMissingOperation(err: unknown): void {
+  if (err instanceof MissingOperationError) throw err;
 }

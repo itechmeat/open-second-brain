@@ -35,7 +35,10 @@ import { noDesktopReason } from "../../../core/pages/desktop.ts";
 import { boardMachineSettings } from "../../../core/board/machine-settings.ts";
 import { openerProgram, openTarget } from "../../../core/pages/opener.ts";
 import { openPulseStore } from "../../../core/pulse/handler.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  PULSE_VIEW_OPERATIONS,
+} from "../../../core/maintenance/pulse-operations.ts";
 import {
   pulseWatchStatus,
   spawnPulseWatch,
@@ -123,7 +126,7 @@ function cmdStatus(argv: ReadonlyArray<string>): number {
   }
   if (parsed.positional.length > 0) return usageError(WATCH_USAGE);
   const configPath = defaultConfigPath();
-  const opened = openPulseStore(configPath);
+  const opened = openPulseStore(configPath, PULSE_HOST_FACTS);
   if (opened.store === null) return notOnStore("watch status", opened.cause);
   const status = pulseWatchStatus(opened.store, configPath);
   if (parsed.flags["json"]) {
@@ -213,7 +216,7 @@ async function cmdRun(
 ): Promise<number> {
   if (argv.length > 0) return usageError(WATCH_USAGE);
   const configPath = defaultConfigPath();
-  const opened = openPulseStore(configPath);
+  const opened = openPulseStore(configPath, PULSE_HOST_FACTS);
   // A start that fails on its configuration exits with the one code its
   // unit does not restart on (`PULSE_WATCH_CONFIG_EXIT`).
   if (opened.store === null) {
@@ -302,7 +305,7 @@ async function servingStatus(
 export async function cmdPulseOpen(argv: ReadonlyArray<string>): Promise<number> {
   if (argv.length > 0) return usageError(OPEN_USAGE);
   const configPath = defaultConfigPath();
-  const opened = openPulseStore(configPath);
+  const opened = openPulseStore(configPath, PULSE_HOST_FACTS);
   if (opened.store === null) return notOnStore("open", opened.cause);
   const store = opened.store;
   if (!readPulseWebSettings(configPath).enabled) {

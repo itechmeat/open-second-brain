@@ -1529,6 +1529,7 @@ function queueChanges(
     now,
     earlier,
     launch: options.view.launch,
+    host: options.view.host,
     ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
   });
 }
@@ -1596,6 +1597,7 @@ function checkQueue(
     now: options.now(),
     locked,
     launch: options.view.launch,
+    host: options.view.host,
     ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
     ...(deadline !== undefined ? { budgetMs: remaining(deadline) } : {}),
   });

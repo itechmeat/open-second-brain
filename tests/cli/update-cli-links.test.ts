@@ -324,7 +324,8 @@ describe.skipIf(process.platform !== "linux")("o2b update and the watch unit", (
           "bun",
           "-e",
           `const { openPulseStore } = await import(${JSON.stringify(join(installed, "src", "core", "pulse", "handler.ts"))});` +
-            "process.stdout.write(openPulseStore().store?.deviceStateDir ?? '');",
+            `const { PULSE_HOST_FACTS } = await import(${JSON.stringify(join(installed, "src", "core", "maintenance", "pulse-operations.ts"))});` +
+            "process.stdout.write(openPulseStore(undefined, PULSE_HOST_FACTS).store?.deviceStateDir ?? '');",
         ],
         { env: runEnv, cwd: installed },
       );

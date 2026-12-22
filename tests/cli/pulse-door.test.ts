@@ -6,6 +6,7 @@
  * equal those of the original functions, with this machine holding the
  * view writer role and with the role switched to another machine.
  */
+import { PULSE_SETTINGS } from "../helpers/pulse-settings.ts";
 import {
   afterAll,
   afterEach,
@@ -28,7 +29,10 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  PULSE_VIEW_OPERATIONS,
+} from "../../src/core/maintenance/pulse-operations.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
@@ -154,7 +158,7 @@ function ownerOrderCtx(fx: Fixture): PulseOrderContext {
     vault: fx.vault,
     configPath: fx.config,
     agent: "owner-agent",
-    forgetDreamOwnerCheck: () => {},
+    settings: PULSE_SETTINGS,
   };
 }
 
@@ -163,7 +167,7 @@ function ownerNameCtx(fx: Fixture): PulseNameContext {
     vault: fx.vault,
     configPath: fx.config,
     agent: "owner-agent",
-    forgetDreamOwnerCheck: () => {},
+    settings: PULSE_SETTINGS,
   };
 }
 
@@ -564,7 +568,7 @@ describe("writes equal to the board's function", () => {
     const result = await cli(a, ["trigger", "test", "--json"]);
     expect({ code: result.returncode, stderr: result.stderr }).toEqual({ code: 0, stderr: "" });
     const direct = await withEnvAsync(b.env, () =>
-      testPulseCommand(b.handle, b.config, pulseDispatcherHost()),
+      testPulseCommand(b.handle, b.config, pulseDispatcherHost(), PULSE_HOST_FACTS),
     );
     expect(direct.kind).toBe("ran");
     if (direct.kind !== "ran") return;
@@ -602,6 +606,7 @@ describe("writes equal to the board's function", () => {
         configPath: b.config,
         now: Date.now,
         host: pulseDispatcherHost(),
+        settings: PULSE_HOST_FACTS,
       }),
     );
     expect(direct).toBe(0);

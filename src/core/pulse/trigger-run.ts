@@ -39,7 +39,6 @@
 import { rmSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { resolvePulseCommandTimeoutMs, resolvePulseCommandWindowMs } from "../config.ts";
 import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import {
@@ -49,6 +48,8 @@ import {
   PULSE_TRIGGER_TEST_BUFFER,
 } from "./constants.ts";
 import type { PulseCommandRun, PulseDispatcherHost } from "./dispatcher-host.ts";
+import type { PulseCommandSettings } from "./host-facts.ts";
+import { requireMembers } from "./view-operations.ts";
 import { PULSE_FIXED_LANGUAGE, PULSE_STRINGS, pulseGroupLabel } from "./i18n.ts";
 import { pulseSnapshotIndex, pulseSnapshotPath, readPulseSnapshot } from "./snapshot.ts";
 import {
@@ -281,6 +282,7 @@ const removeQuietly = (path: string): void => rmSync(path, { force: true });
 function limits(
   store: StoreHandle,
   configPath: string | undefined,
+  settings: PulseCommandSettings,
   logged: Set<string>,
 ): { readonly timeoutMs: number; readonly windowMs: number } {
   const ignored = (key: string) => (raw: string) => {
@@ -293,10 +295,28 @@ function limits(
     );
   };
   return {
-    timeoutMs: resolvePulseCommandTimeoutMs(configPath, ignored("pulse_command_timeout_ms")),
-    windowMs: resolvePulseCommandWindowMs(configPath, ignored("pulse_command_window_ms")),
+    timeoutMs: settings.pulseCommandTimeoutMs(configPath, ignored("pulse_command_timeout_ms")),
+    windowMs: settings.pulseCommandWindowMs(configPath, ignored("pulse_command_window_ms")),
   };
 }
+
+/** Every member a dispatcher uses of its host, checked before it reads anything. */
+const DISPATCHER_HOST: ReadonlyArray<keyof PulseDispatcherHost> = [
+  "pid",
+  "alive",
+  "startIdentity",
+  "liveness",
+  "onStop",
+  "runCommand",
+  "stopCommandTree",
+];
+
+const COMMAND_SETTINGS: ReadonlyArray<keyof PulseCommandSettings> = [
+  "pulseCommand",
+  "pulseCommandTimeoutMs",
+  "pulseCommandWindowMs",
+  "pulseCommandDefaultsMs",
+];
 
 /** What {@link runPulseDispatcher} takes. */
 export interface DispatcherOptions {
@@ -305,6 +325,8 @@ export interface DispatcherOptions {
   readonly now: () => number;
   /** The host operations of the dispatcher's process, from the command line. */
   readonly host: PulseDispatcherHost;
+  /** The operator's settings of the change command. */
+  readonly settings: PulseCommandSettings;
 }
 
 type Step =
@@ -342,7 +364,9 @@ export async function runPulseDispatcher(
   store: StoreHandle,
   options: DispatcherOptions,
 ): Promise<number> {
-  const { host } = options;
+  const { host, settings } = options;
+  requireMembers("runPulseDispatcher", host, DISPATCHER_HOST);
+  requireMembers("runPulseDispatcher", settings, COMMAND_SETTINGS);
   const files = pulseTriggerFiles(store);
   // Paid here, in the background, never on a write.
   const started = host.startIdentity(host.pid);
@@ -355,10 +379,10 @@ export async function runPulseDispatcher(
       // the queue. One the starting refresh judged stale (its pid alive) is
       // named in `replaces`; when it truly runs, it gets the file back.
       if (state !== null && state.pid !== host.pid) {
-        if (dispatcherTrulyRuns(state, now, options.configPath, host)) return "done";
+        if (dispatcherTrulyRuns(state, now, options.configPath, host, settings)) return "done";
       } else if (state?.replaces !== undefined && state.replaces.pid !== host.pid) {
         const other = state.replaces;
-        if (dispatcherTrulyRuns(other, now, options.configPath, host)) {
+        if (dispatcherTrulyRuns(other, now, options.configPath, host, settings)) {
           // The holder runs on, and so does the command the file named
           // for it: both go back.
           writeTriggerState(files.state, {
@@ -375,7 +399,7 @@ export async function runPulseDispatcher(
       // one: no command runs here yet, so the one named is left over, and
       // is stopped before this dispatcher's first run.
       if (state !== null) stopLeftCommand(host, store, state, now);
-      const configured = configuredPulseCommand(options.configPath);
+      const configured = configuredPulseCommand(options.configPath, settings);
       if (configured.kind === "unreadable") {
         // Nothing is removed: the operator's command may be set behind the
         // read failure, and the next entry point checks again.
@@ -532,7 +556,7 @@ export async function runPulseDispatcher(
         // The command, its limit and its window are read again before each
         // step: a command removed meanwhile ends the dispatcher and its
         // queue; a config that cannot be read ends the dispatcher alone.
-        const configured = configuredPulseCommand(options.configPath);
+        const configured = configuredPulseCommand(options.configPath, settings);
         if (configured.kind === "unreadable") {
           removeQuietly(files.state);
           appendPulseTriggerLog(store, UNREADABLE_CONFIG_LINE(configured.reason), now);
@@ -545,7 +569,7 @@ export async function runPulseDispatcher(
           return { kind: "exit" };
         }
         const command = configured.command;
-        const { timeoutMs, windowMs } = limits(store, options.configPath, logged);
+        const { timeoutMs, windowMs } = limits(store, options.configPath, settings, logged);
         // The beat names this dispatcher alone: the command left over (stopped
         // above) and the dispatcher this one replaced are dropped with it.
         writeTriggerState(files.state, {
@@ -646,16 +670,19 @@ export async function testPulseCommand(
   store: StoreHandle | null,
   configPath: string | undefined,
   host: Pick<PulseDispatcherHost, "runCommand">,
+  settings: PulseCommandSettings,
 ): Promise<PulseCommandTest> {
-  const configured = configuredPulseCommand(configPath);
+  requireMembers("testPulseCommand", host, ["runCommand"]);
+  requireMembers("testPulseCommand", settings, COMMAND_SETTINGS);
+  const configured = configuredPulseCommand(configPath, settings);
   // A config that cannot be read answers as one that sets no command: the
   // verb refuses such a config before it comes here, with the read failure.
   if (configured.kind !== "command") return { kind: "no-command" };
   const command = configured.command;
   const timeoutMs =
     store === null
-      ? resolvePulseCommandTimeoutMs(configPath)
-      : limits(store, configPath, new Set()).timeoutMs;
+      ? settings.pulseCommandTimeoutMs(configPath)
+      : limits(store, configPath, settings, new Set()).timeoutMs;
   const now = isoOf(Date.now());
   const snapshot = store === null ? null : readPulseSnapshot(store);
   // The sample change (change pulse-spoken-name): the fields every change

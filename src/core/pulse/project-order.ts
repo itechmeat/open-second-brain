@@ -15,18 +15,16 @@
  * service's wake channel, so an open page follows at once.
  */
 
-import {
-  setBrainSetting,
-  unsetBrainSetting,
-  type BrainSettingsWriteContext,
-} from "../brain/policy/settings-write.ts";
 import { realpathSync } from "node:fs";
 
+import { MissingOperationError } from "../paths/index.ts";
 import { SETTING_PULSE_PROJECT_ORDER } from "../store/constants.ts";
 import { protectionStore } from "../store/read/protection-store.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { foldPulse, readPulseRecords } from "./fold.ts";
 import { knownProjectOrder } from "./group-order.ts";
+import type { PulseSettingsOperations } from "./settings-operations.ts";
+import { requireMembers } from "./view-operations.ts";
 import { pokePulseWake } from "./wake-signal.ts";
 
 export {
@@ -42,8 +40,8 @@ export interface PulseOrderContext {
   readonly configPath: string;
   /** The name stamped on the settings record. */
   readonly agent: string;
-  /** Forget the dream day check's cached look; forwarded to the settings write. Required. */
-  readonly forgetDreamOwnerCheck: () => void;
+  /** The settings writes bound to the store the board was read from. */
+  readonly settings: Pick<PulseSettingsOperations, "setBrainSetting" | "unsetBrainSetting">;
 }
 
 /** What a write of the order did. */
@@ -96,13 +94,18 @@ export function settingsWriteTo(
  */
 export const pulseOwnerSettingsContext = (
   store: StoreHandle,
-  ctx: PulseOrderContext,
-): BrainSettingsWriteContext => ({
+  ctx: Pick<PulseOrderContext, "vault" | "configPath" | "agent">,
+): Parameters<PulseSettingsOperations["setBrainSetting"]>[0] & { readonly store: StoreHandle } => ({
   vault: ctx.vault,
   configPath: ctx.configPath,
   authority: "human",
   agent: ctx.agent,
-  forgetDreamOwnerCheck: ctx.forgetDreamOwnerCheck,
+  // The day check of dream reads one setting the board never writes.
+  forgetDreamOwnerCheck: () => {
+    throw new MissingOperationError(
+      "a write of the pulse board's settings does not carry forgetDreamOwnerCheck",
+    );
+  },
   store,
 });
 
@@ -115,6 +118,7 @@ export function writePulseProjectOrder(
   ids: ReadonlyArray<string>,
   ctx: PulseOrderContext,
 ): PulseOrderWrite {
+  requireMembers("writePulseProjectOrder", ctx.settings, ["setBrainSetting"]);
   // A partial view of the board cannot tell a project it does not see from
   // one that is gone: nothing is filtered from it, and nothing is written.
   const read = readPulseRecords(store);
@@ -123,7 +127,9 @@ export function writePulseProjectOrder(
   const order = knownProjectOrder(fold, ids);
   if (order.length === 0) return { kind: "empty" };
   if (!settingsWriteTo(store, ctx)) return { kind: "other-store" };
-  setBrainSetting(pulseOwnerSettingsContext(store, ctx), SETTING_PULSE_PROJECT_ORDER, [...order]);
+  ctx.settings.setBrainSetting(pulseOwnerSettingsContext(store, ctx), SETTING_PULSE_PROJECT_ORDER, [
+    ...order,
+  ]);
   pokePulseWake(store.deviceStateDir);
   return { kind: "saved", order };
 }
@@ -133,8 +139,12 @@ export function clearPulseProjectOrder(
   store: StoreHandle,
   ctx: PulseOrderContext,
 ): PulseOrderWrite {
+  requireMembers("clearPulseProjectOrder", ctx.settings, ["unsetBrainSetting"]);
   if (!settingsWriteTo(store, ctx)) return { kind: "other-store" };
-  unsetBrainSetting(pulseOwnerSettingsContext(store, ctx), SETTING_PULSE_PROJECT_ORDER);
+  ctx.settings.unsetBrainSetting(
+    pulseOwnerSettingsContext(store, ctx),
+    SETTING_PULSE_PROJECT_ORDER,
+  );
   pokePulseWake(store.deviceStateDir);
   return { kind: "cleared" };
 }

@@ -6,10 +6,24 @@
  */
 
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
 
 import { boardHtmlPath, BOARD_HTML_REFRESH_MIN_MS } from "../pages/html-paths.ts";
-import { readDeviceId, VIEW_TARGET_HOST } from "../config.ts";
+import {
+  discoverConfig,
+  PULSE_COMMAND_TIMEOUT_MS,
+  PULSE_COMMAND_WINDOW_MS,
+  readDeviceId,
+  resolveAgentName,
+  resolvePulseCommand,
+  resolvePulseCommandTimeoutMs,
+  resolvePulseCommandWindowMs,
+  VIEW_TARGET_HOST,
+} from "../config.ts";
 import type { BoardPages } from "../board/board-pages.ts";
+import { repositoryRoot, repositoryRootNameBefore } from "../fs/index.ts";
+import type { PulseHostFacts } from "../pulse/host-facts.ts";
+import type { PulseSettingsOperations } from "../pulse/settings-operations.ts";
 import type { PulseSnapshot } from "../pulse/types.ts";
 import type {
   BoardPageStep,
@@ -18,6 +32,7 @@ import type {
   PulseViewOperations,
 } from "../pulse/view-operations.ts";
 import { pulsePageHost } from "../pages/pulse/watch-state.ts";
+import { processAlive } from "../runtime/process-alive.ts";
 import { inspectStore, type StoreHandle } from "../store/store-open.ts";
 import { deviceStateDirFor, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import {
@@ -76,7 +91,47 @@ const BOARD_PAGE_LOADER: BoardPageStepLoader = {
   },
 };
 
-const PAGE_HOST = pulsePageHost();
+/**
+ * What the board reads of this process and machine. Every value is read when
+ * the board asks for it; in the shared process `process.env` is the one of
+ * the connection being served.
+ */
+export const PULSE_HOST_FACTS: PulseHostFacts = Object.freeze({
+  env: () => process.env,
+  homeDir: () => homedir(),
+  agentName: resolveAgentName,
+  deviceId: readDeviceId,
+  config: discoverConfig,
+  pulseCommand: resolvePulseCommand,
+  pulseCommandTimeoutMs: resolvePulseCommandTimeoutMs,
+  pulseCommandWindowMs: resolvePulseCommandWindowMs,
+  pulseCommandDefaultsMs: Object.freeze({
+    timeout: PULSE_COMMAND_TIMEOUT_MS.fallback,
+    window: PULSE_COMMAND_WINDOW_MS.fallback,
+  }),
+  repositoryRoot,
+  repositoryRootNameBefore,
+  // Loaded when a transcript is looked for: no hook that renders the board needs it.
+  claudeSessionRoots: async (input) => {
+    const { resolveSessionRootsFor, SESSION_RUNTIME_ID } = await import("../runtime/host-facts.ts");
+    return resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, input).map((root) => root.path);
+  },
+  alive: processAlive,
+} satisfies PulseHostFacts);
+
+/**
+ * The settings writes of the board's names and order, loaded by the one
+ * caller that is about to write a name or the order.
+ */
+export async function pulseSettingsOperations(context: {
+  readonly vault: string | null;
+  readonly configPath: string;
+}): Promise<PulseSettingsOperations> {
+  const { openPolicy } = await import("../brain/policy/index.ts");
+  return await openPolicy(context).boardSettings();
+}
+
+const PAGE_HOST = pulsePageHost(PULSE_HOST_FACTS);
 
 const OPERATIONS: PulseViewOperations = {
   renderPage: (snapshot: PulseSnapshot) => renderPulsePage(snapshot),
@@ -88,6 +143,7 @@ const OPERATIONS: PulseViewOperations = {
   servedAddress: PAGE_HOST.servedAddress,
   outdatedServers: PAGE_HOST.outdatedServers,
   boardPage: BOARD_PAGE_LOADER,
+  host: PULSE_HOST_FACTS,
 };
 
 /** The view and launch operations the pulse board and its watch service receive. */

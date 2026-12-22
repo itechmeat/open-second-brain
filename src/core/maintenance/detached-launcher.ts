@@ -39,6 +39,13 @@ export function hostDetachedLauncher(): DetachedCommandLauncher {
 /** The host launch operations of the pulse board's change command and watch service. */
 export const HOST_PULSE_LAUNCH: PulseLaunchOperations = Object.freeze({
   o2bCommand: () => launchPort().command(),
-  spawnSelfDetached: (argv: ReadonlyArray<string>, options: PulseLaunchOptions) =>
-    launchPort().spawnDetached(argv, options),
+  spawnSelfDetached: (argv: ReadonlyArray<string>, options: PulseLaunchOptions) => {
+    const { configPath, ...rest } = options;
+    return launchPort().spawnDetached(
+      argv,
+      configPath === undefined
+        ? rest
+        : { ...rest, env: { ...(rest.env ?? process.env), OPEN_SECOND_BRAIN_CONFIG: configPath } },
+    );
+  },
 });

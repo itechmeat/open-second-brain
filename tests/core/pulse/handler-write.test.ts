@@ -39,7 +39,10 @@ import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { appendForeignItem, appendHeldItem } from "./fixtures/foreign-item.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  PULSE_VIEW_OPERATIONS,
+} from "../../../src/core/maintenance/pulse-operations.ts";
 
 const DEVICE = "dev-a";
 const mkTemp = tempDirs();
@@ -191,7 +194,7 @@ describe("the store", () => {
   test("every record goes to shared, also from an unlinked folder and on a shared-only store", () => {
     const folder = join(mkTemp("o2b-pulse-unlinked-"), "Unlinked Repo");
     mkdirSync(join(folder, ".git"), { recursive: true });
-    const project = pulseProjectOf(folder, null);
+    const project = pulseProjectOf(folder, null, PULSE_HOST_FACTS);
     expect(project).toEqual({ origin: "repository", name: "Unlinked Repo", key: "unlinked-repo" });
     raised(notice("from an unlinked repository"), { ...agent(), project });
     expect(records("shared").map((r) => r.kind)).toEqual(["pulse-project", "pulse-raise"]);

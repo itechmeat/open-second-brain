@@ -1,3 +1,5 @@
+import { PULSE_HOST_FACTS } from "../../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_SETTINGS } from "../../../helpers/pulse-settings.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * A second process for the display name tests: it waits for the go file,
@@ -20,7 +22,7 @@ while (!existsSync(go)) {
   if (Date.now() > deadline) process.exit(2);
   Bun.sleepSync(2);
 }
-const opened = openPulseStore();
+const opened = openPulseStore(undefined, PULSE_HOST_FACTS);
 if (opened.store === null) {
   process.stderr.write(`${opened.cause}\n`);
   process.exit(3);
@@ -28,7 +30,7 @@ if (opened.store === null) {
 const written = writePulseProjectName(opened.store, key, name, {
   vault: null,
   agent: "owner",
-  forgetDreamOwnerCheck: () => {},
+  settings: PULSE_SETTINGS,
   configPath: defaultConfigPath(),
 });
 process.stdout.write(`${JSON.stringify(written)}\n`);

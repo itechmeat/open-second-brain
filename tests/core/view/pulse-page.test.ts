@@ -109,7 +109,10 @@ import { appendForeignItem } from "../pulse/fixtures/foreign-item.ts";
 import { snapshotOfRecords } from "../pulse/fixtures/board-store.ts";
 import { withChangeText } from "../pulse/fixtures/change-text.ts";
 import { repoProject } from "../pulse/fixtures/project.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  PULSE_VIEW_OPERATIONS,
+} from "../../../src/core/maintenance/pulse-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -290,8 +293,8 @@ describe("the view writer writes the page", () => {
     mkdirSync(linked, { recursive: true });
     mkdirSync(join(repo, ".git"), { recursive: true });
     writeFileSync(join(linked, ".o2b-vault.json"), JSON.stringify({ vault }));
-    const linkedProject = pulseProjectOf(linked, vault);
-    const repoProjectOf = pulseProjectOf(join(repo, "src"), vault);
+    const linkedProject = pulseProjectOf(linked, vault, PULSE_HOST_FACTS);
+    const repoProjectOf = pulseProjectOf(join(repo, "src"), vault, PULSE_HOST_FACTS);
     expect(linkedProject).toMatchObject({ origin: "association", key: "alpha-app" });
     expect(repoProjectOf).toMatchObject({ origin: "repository", key: "beta-tools" });
     raise("Linked project item", { group: linkedProject });

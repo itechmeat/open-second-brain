@@ -27,7 +27,10 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  PULSE_VIEW_OPERATIONS,
+} from "../../src/core/maintenance/pulse-operations.ts";
 import { callerEnv } from "../../src/core/runtime/connection-context.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
@@ -193,9 +196,9 @@ function toolCall(fx: Fixture): PulseCall {
   const vault = fx.harness.vault;
   const dir = fx.workspaceDir;
   const caller: PulseCaller = {
-    project: pulseProjectOf(dir, vault),
-    folderKey: pulseFolderKeyOf(dir, vault),
-    earlier: pulseEarlierProjectOf(dir, vault),
+    project: pulseProjectOf(dir, vault, PULSE_HOST_FACTS),
+    folderKey: pulseFolderKeyOf(dir, vault, PULSE_HOST_FACTS),
+    earlier: pulseEarlierProjectOf(dir, vault, PULSE_HOST_FACTS),
     agent: "owner-agent",
     session: pulseSessionOf(callerEnv(), null),
     authority: "agent",

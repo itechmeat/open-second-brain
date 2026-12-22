@@ -71,6 +71,7 @@ import {
   type InstalledVerdict,
 } from "../core/install/installed-version.ts";
 import { classifyOrigin, installOrigin } from "../core/install/origin.ts";
+import { PULSE_HOST_FACTS } from "../core/maintenance/pulse-operations.ts";
 import { openPulseStore } from "../core/pulse/handler.ts";
 import { serverFolderName, serverProjectName } from "../core/pulse/outdated-facts.ts";
 import {
@@ -427,7 +428,7 @@ export class StaleServerGuard {
    */
   #keepMark(refusal: VersionRefusal): void {
     try {
-      const store = openPulseStore(this.#configPath).store;
+      const store = openPulseStore(this.#configPath, PULSE_HOST_FACTS).store;
       if (store === null || outdatedServerMarkExists(store, process.pid)) return;
       writeOutdatedServerMark(store, {
         format: OUTDATED_MARK_FORMAT,
@@ -439,7 +440,7 @@ export class StaleServerGuard {
         // What the pulse page names of this server, so the owner can tell
         // which session to restart (`outdated-facts.ts`): no path, only names.
         client: this.#client,
-        project: serverProjectName(this.#workspaceDir, this.#vault, this.#home),
+        project: serverProjectName(this.#workspaceDir, this.#vault, this.#home, PULSE_HOST_FACTS),
         folder: serverFolderName(this.#workspaceDir, {
           home: this.#home,
           account: ownAccount(),

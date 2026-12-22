@@ -121,7 +121,6 @@ import { boardForBrowser } from "./web-board.ts";
 import type { PulseWebBoardBody } from "./web-page.ts";
 import { startPulseWeb, type PulseWebStart } from "./web-port.ts";
 import { writePulseProjectOrder } from "../../pulse/project-order.ts";
-import { forgetDreamOwnerCheck } from "../../dream/trigger/forget.ts";
 import { pulseMarkSeen } from "../../pulse/seen.ts";
 import {
   PulseWebRevision,
@@ -302,7 +301,10 @@ function hasDisplaced(snapshot: PulseSnapshot): boolean {
  * takes no write, leaves the renumbers to the next check.
  */
 export function runWatchTick(store: StoreHandle, options: WatchTickOptions): WatchTick {
-  const view = requirePulseViewOperations(options.view, "runWatchTick");
+  const view = requirePulseViewOperations(options.view, "runWatchTick", {
+    view: ["pageFile"],
+    host: ["agentName"],
+  });
   const { configPath } = options;
   const refreshOptions = {
     now: options.now,
@@ -329,7 +331,7 @@ export function runWatchTick(store: StoreHandle, options: WatchTickOptions): Wat
   let renumberProblem: string | null = null;
   if (hasDisplaced(result.snapshot)) {
     try {
-      renumbered = pulseRenumberDisplaced(store, configPath);
+      renumbered = pulseRenumberDisplaced(store, configPath, view.host);
     } catch (err) {
       // A refused append must not keep the board from the page: the reason
       // is the check's answer, and anything but a refusal of the store ends it.
@@ -744,7 +746,10 @@ export async function startPulseWatch(
   store: StoreHandle,
   options: PulseWatchOptions,
 ): Promise<PulseWatchStart> {
-  const view = requirePulseViewOperations(options.view, "startPulseWatch");
+  const view = requirePulseViewOperations(options.view, "startPulseWatch", {
+    view: ["pageFile", "pageLocation"],
+    host: ["agentName", "homeDir", "repositoryRoot", "repositoryRootNameBefore"],
+  });
   const { configPath } = options;
   const clock = options.clock ?? SYSTEM_WATCH_CLOCK;
   const files = pulseWatchFiles(store);
@@ -1028,6 +1033,9 @@ export async function startPulseWatch(
     if (body === null) throw new Error("the board has not been read whole yet");
     return body;
   };
+  // The settings writes of the order, loaded before the listener can take one.
+  const { openPolicy } = await import("../../brain/policy/index.ts");
+  const settings = await openPolicy({ vault: null, configPath }).boardSettings();
   // The page's first write (change pulse-project-order, design D3): the
   // owner's order of the projects through the settings path, then a check
   // at once, as on a byte of the wake channel, so the stream announces it.
@@ -1037,7 +1045,7 @@ export async function startPulseWatch(
         vault: resolveVault(configPath),
         configPath,
         agent: resolveAgentName(configPath),
-        forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(configPath),
+        settings,
       });
       woken = true;
       waiting?.abort();
@@ -1158,7 +1166,7 @@ export async function startPulseWatch(
       // The marks of the servers that cannot write the board (design D7.5):
       // counted, the ones that do not count removed; a changed count is on
       // the Markdown page and in the web page's document at once.
-      const outdated = countOutdatedServers(store, at, outdatedServerProbes());
+      const outdated = countOutdatedServers(store, at, outdatedServerProbes(view.host));
       const outdatedChanged =
         outdatedServers !== null &&
         (outdated.count !== outdatedServers.count || outdated.atLeast !== outdatedServers.atLeast);

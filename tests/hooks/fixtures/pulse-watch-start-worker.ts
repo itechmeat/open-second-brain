@@ -7,6 +7,7 @@
  * The store, the device and the machine config come from its environment;
  * its one argument, when given, is the payload's `agent_id`.
  */
+import { PULSE_HOST_FACTS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { startPulseWatchAtSessionStart } from "../../../hooks/lib/pulse-watch-start.ts";
 import { openPulseStore } from "../../../src/core/pulse/handler.ts";
 import { pulseWatchFiles, readPulseWatchState } from "../../../src/core/pages/pulse/watch-state.ts";
@@ -19,7 +20,7 @@ const { outcome, pid } = startPulseWatchAtSessionStart(
   agentId === undefined ? {} : { agentId },
 );
 const ms = performance.now() - started;
-const opened = openPulseStore();
+const opened = openPulseStore(undefined, PULSE_HOST_FACTS);
 const stateAtReturn =
   opened.store === null
     ? null

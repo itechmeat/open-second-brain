@@ -42,8 +42,6 @@ import type { SessionHost } from "../paths/index.ts";
 import { checkCaptureQuote, type SessionIntakeSource } from "../board/intake.ts";
 import { claudeSessionRootsSetting } from "../board/machine-settings.ts";
 import { locateQuote, readSessionTurns, type SessionTurnsRead } from "../board/provenance.ts";
-import { discoverConfig } from "../config.ts";
-import { resolveSessionRootsFor, SESSION_RUNTIME_ID } from "../runtime/host-facts.ts";
 import {
   PULSE_OUTSIDE_GROUP,
   PULSE_QUOTE_MAX,
@@ -51,10 +49,12 @@ import {
   type PulseAuthority,
 } from "./constants.ts";
 import type { PulseFold } from "./fold.ts";
+import type { PulseHostFacts } from "./host-facts.ts";
 import type { ChangeRefusal, PlannedRecord, PulseChangeInput } from "./outcomes.ts";
 import { ownerRenameCommand } from "./owner-command.ts";
 import type { FoldedProject } from "./projects.ts";
 import { isPulseLetters } from "./records.ts";
+import { requireMembers, rethrowMissingOperation } from "./view-operations.ts";
 
 export type { SessionTurnsRead };
 
@@ -79,19 +79,19 @@ export async function readCallerTranscript(input: {
   readonly home: string;
   readonly configPath?: string;
   readonly sessions: SessionHost;
+  readonly host: Pick<PulseHostFacts, "config" | "claudeSessionRoots">;
 }): Promise<SessionTurnsRead | null> {
+  requireMembers("readCallerTranscript", input, ["env", "home", "sessions"]);
+  requireMembers("readCallerTranscript", input.host, ["config", "claudeSessionRoots"]);
   if (input.harness !== "claude-code") return null;
   const id = input.env[CLAUDE_CODE_SESSION_ENV]?.trim() ?? "";
   if (!SESSION_FILE_ID_RE.test(id)) return null;
-  const roots = resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, {
+  const roots = await input.host.claudeSessionRoots({
     home: input.home,
     env: input.env,
-    claudeSessionRoots: extraSessionRoots(input.env, input.configPath),
+    claudeSessionRoots: extraSessionRoots(input.env, input.configPath, input.host),
   });
-  const path = sessionLogPath(
-    roots.map((root) => root.path),
-    `${id}.jsonl`,
-  );
+  const path = sessionLogPath(roots, `${id}.jsonl`);
   return path === null ? null : await readSessionTurns(path, input.sessions);
 }
 
@@ -104,10 +104,12 @@ export async function readCallerTranscript(input: {
 function extraSessionRoots(
   env: Readonly<Record<string, string | undefined>>,
   configPath: string | undefined,
+  host: Pick<PulseHostFacts, "config">,
 ): ReadonlyArray<string> {
   try {
-    return claudeSessionRootsSetting(discoverConfig(configPath).data, env).roots;
-  } catch {
+    return claudeSessionRootsSetting(host.config(configPath).data, env).roots;
+  } catch (err) {
+    rethrowMissingOperation(err);
     return claudeSessionRootsSetting({}, env).roots;
   }
 }
