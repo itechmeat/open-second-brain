@@ -97,14 +97,15 @@ describe("codeRegions", () => {
       [[0, "~~~\n[[in]]\n~~~".length]],
     ],
   ])("%s", (_name, text, expected) => {
-    expect(codeRegions(text)).toEqual(expected);
+    expect(codeRegions(text)).toEqual(expected as Array<[number, number]>);
   });
 
   test("a fence that leaves its blockquote is not a region", () => {
     const text = "> ~~~\n> [[in]]\n\n> ~~~\n> [[out]]\n> ~~~";
     const start = text.indexOf("~~~", text.indexOf("[[in]]"));
     const end = text.lastIndexOf("~~~") + "~~~".length;
-    expect(codeRegions(text)).toEqual([[start, end]]);
+    const regions: Array<[number, number]> = [[start, end]];
+    expect(codeRegions(text)).toEqual(regions);
     expect(extractWikilinks(text)).toEqual(["in"]);
   });
 
@@ -112,7 +113,8 @@ describe("codeRegions", () => {
     const text = "- a\n  - b\n\n    ~~~\n    [[in]]\n    ~~~\n[[out]]";
     const start = text.indexOf("~~~");
     const end = text.lastIndexOf("~~~") + "~~~".length;
-    expect(codeRegions(text)).toEqual([[start, end]]);
+    const regions: Array<[number, number]> = [[start, end]];
+    expect(codeRegions(text)).toEqual(regions);
     expect(extractWikilinks(text)).toEqual(["out"]);
   });
 
@@ -122,11 +124,12 @@ describe("codeRegions", () => {
     const fenceStart = text.indexOf("~~~");
     const fenceEnd = text.indexOf("~~~", fenceStart + 3) + 3;
     const y = text.indexOf("`y`");
-    expect(codeRegions(text)).toEqual([
+    const regions: Array<[number, number]> = [
       [x, x + 3],
       [fenceStart, fenceEnd],
       [y, y + 3],
-    ]);
+    ];
+    expect(codeRegions(text)).toEqual(regions);
   });
 
   test("an unclosed backtick run leaves the links after it unmasked", () => {
