@@ -58,6 +58,7 @@ import {
   type StoreStream,
 } from "../store/constants.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
+import { readClock } from "../store/clock-store.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
@@ -258,6 +259,8 @@ export function runTopicPlanning(
   const clock = options.now ?? Date.now;
   const before = planningGate(store, options);
   if (!before.ok) return before.report;
+  // A clock that cannot stamp the plan's records refuses the pass before it plans.
+  readClock(store.deviceStateDir, store.device);
   const wait = Math.max(resolveLockWaitBudgetMs(), PLAN_LOCK_WAIT_MS);
   return withLocalLock(
     topicPlanLockTarget(store),

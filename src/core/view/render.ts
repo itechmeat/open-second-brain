@@ -36,6 +36,7 @@
 import { withConfigFile } from "../paths/index.ts";
 import { readPulseSnapshot, refreshPulse } from "../pulse/snapshot.ts";
 import { PartitionUnavailableError } from "../store/appender.ts";
+import { readClock } from "../store/clock-store.ts";
 import { assertStoreContentWrite } from "../store/content-write-gates.ts";
 import { renderBoardFamily } from "./board-family.ts";
 import { withLocalLock } from "../store/local-lock.ts";
@@ -838,6 +839,9 @@ export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewP
   const state = foldViewWriter(settings);
   if (state.writer === null) return { status: "no-writer" };
   if (state.writer !== store.device) return { status: "not-writer", writer: state.writer };
+  // A page is written before its record: a clock that cannot stamp the
+  // record refuses the pass here, or the page would read as a human edit.
+  readClock(store.deviceStateDir, store.device);
   const to = releaseIfRequested(store, state, options);
   if (to !== null) return { status: "released", to };
   if (!claimSettled(store, state)) return { status: "waiting-for-claim" };

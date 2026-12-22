@@ -52,6 +52,11 @@ function put(rel: string, text: string): void {
 async function damagedStore(): Promise<string> {
   const init = await cli(["init", "--json"]);
   expect(init.returncode).toBe(0);
+  return damageClock();
+}
+
+/** Damage the saved clock of dev-a in the store there is; returns its path. */
+function damageClock(): string {
   const { store_id: id } = JSON.parse(readFileSync(join(root, "shared", "store.json"), "utf8"));
   const clock = join(parent, "state", "open-second-brain", "stores", id, "clock", "dev-a.json");
   mkdirSync(dirname(clock), { recursive: true });
@@ -59,13 +64,46 @@ async function damagedStore(): Promise<string> {
   return clock;
 }
 
-test("a command that raises the clock names the way out in one line, not a stack trace", async () => {
-  await damagedStore();
-  put(SHARD.replace("events", "settings"), line({ device: "dev-a", physical: AHEAD, id: 1 }));
-  const r = await runCli(["dream", "owner"], { env: env(), stdin: "" });
-  expect(r.returncode).toBe(1);
-  expect(r.stderr).toContain("o2b store clock restore");
-  expect(r.stderr.trimEnd().split("\n")).toHaveLength(1);
+describe("a read command over a damaged clock", () => {
+  const run = (args: ReadonlyArray<string>, extra: Record<string, string> = {}) =>
+    runCli(args, { env: { ...env(), ...extra }, stdin: "" });
+
+  test("answers, and says once on stderr what is damaged and the way out", async () => {
+    const clock = await damagedStore();
+    put(SHARD.replace("events", "settings"), line({ device: "dev-a", physical: AHEAD, id: 1 }));
+    for (const args of [
+      ["dream", "owner"],
+      ["dream", "status"],
+      ["view", "writer"],
+    ]) {
+      const r = await run(args);
+      expect({ args, code: r.returncode }).toEqual({ args, code: 0 });
+      expect(r.stdout).not.toBe("");
+      expect(r.stderr.trimEnd().split("\n")).toHaveLength(1);
+      expect(r.stderr).toContain("o2b store clock restore");
+    }
+    expect(readFileSync(clock, "utf8")).toBe("half a clo");
+  });
+
+  test("the owner status names the damaged clock as what holds a hand-over back", async () => {
+    expect((await cli(["init", "--json"])).returncode).toBe(0);
+    const peer = {
+      O2B_DEVICE_ID: "dev-b",
+      XDG_STATE_HOME: join(parent, "state-b"),
+      LOCALAPPDATA: join(parent, "state-b"),
+    };
+    expect((await run(["dream", "owner", "--here", "--agent", "one"])).returncode).toBe(0);
+    expect((await run(["dream", "owner", "--here", "--agent", "two"], peer)).returncode).toBe(0);
+    const clock = damageClock();
+    const r = await run(["dream", "owner", "--json"]);
+    expect(r.returncode).toBe(0);
+    const status = JSON.parse(r.stdout);
+    expect(status.released_to).toBeNull();
+    expect(status.pending).toMatchObject({ device: "dev-b" });
+    expect(status.release_blocked).toContain("o2b store clock restore");
+    expect(status.release_blocked).not.toContain(parent);
+    expect(readFileSync(clock, "utf8")).toBe("half a clo");
+  });
 });
 
 describe("store clock restore", () => {

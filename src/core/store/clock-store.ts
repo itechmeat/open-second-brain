@@ -20,7 +20,9 @@
  * cannot be read right now (EBUSY, EPERM, EACCES from an antivirus or
  * indexer handle on Windows) is an error for the same reason: the write
  * fails rather than the saved clock, and the remote stamps it absorbed,
- * being reset.
+ * being reset. An observation is made by a read, and a read is answered:
+ * over a damaged file it saves nothing and says so once
+ * ({@link observeClock}).
  *
  * Reading is receiving. Every shard read raises an in-process floor for
  * its store (`clock-floor.ts`, called by `reader.ts`), and the next tick
@@ -54,6 +56,7 @@ import {
   receiveHlc,
   receiveRaises,
   StoreClockDamagedError,
+  unusableStamp,
   type Hlc,
 } from "../store-engine/index.ts";
 import { withLocalLock } from "./local-lock.ts";
@@ -172,7 +175,7 @@ function update(
     const local = readSavedClock(deviceStateDir, device) ?? HLC_ZERO;
     const out = step(local);
     entry = local;
-    if (keep(local)) {
+    if (keep(local) && unusableStamp(out) === null) {
       replaceClock(path, `${JSON.stringify({ hlc: formatHlc(out) })}\n`);
       entry = out;
     }
@@ -186,29 +189,73 @@ function update(
 }
 
 /**
+ * The damaged clock files this process has already spoken of. Read commands
+ * read many shards, and a server lives for days: one line is enough.
+ */
+const toldDamaged = new Set<string>();
+
+function tellDamagedOnce(path: string): void {
+  if (toldDamaged.has(path)) return;
+  toldDamaged.add(path);
+  try {
+    process.stderr.write(
+      `Open Second Brain: the saved clock of this device is damaged (${path} does not read as a ` +
+        "clock). Reading goes on; every write to the brain store is refused until " +
+        "`o2b store clock restore` sets the clock again.\n",
+    );
+  } catch {
+    // stderr closed: nothing left to tell
+  }
+}
+
+/**
+ * Whether the saved clock of `device` can stamp a write: `false` only for a
+ * damaged file. For a read that would write on the way, and puts it off.
+ */
+export function savedClockReads(deviceStateDir: string, device: string): boolean {
+  try {
+    readSavedClock(deviceStateDir, device);
+    return true;
+  } catch (err) {
+    if (err instanceof StoreClockDamagedError) return false;
+    throw err;
+  }
+}
+
+/**
  * Receive rule, persisted: raise the local clock after ingesting `remote`.
  * The file is written only when `remote` raises the saved clock
  * (`receiveRaises`): a stamp at or behind it is already ordered before
  * every later tick, and a reader that observes the same newest record on
  * every read (a dream session's server) then pays a lock and a read, not
  * an atomic write, per read.
+ *
+ * Over a damaged file nothing is saved, the file keeps its bytes and the
+ * answer is `null`: the read that observes goes on. No order is lost by it,
+ * since no write is stamped before the clock is restored from the records.
  */
 export function observeClock(
   deviceStateDir: string,
   device: string,
   remote: Hlc,
   now: WallClock = systemWallClock,
-): Hlc {
+): Hlc | null {
   let wall = 0;
-  return update(
-    deviceStateDir,
-    device,
-    (local) => {
-      wall = now();
-      return receiveHlc(local, remote, wall);
-    },
-    (local) => receiveRaises(local, remote, wall),
-  );
+  try {
+    return update(
+      deviceStateDir,
+      device,
+      (local) => {
+        wall = now();
+        return receiveHlc(local, remote, wall);
+      },
+      (local) => receiveRaises(local, remote, wall),
+    );
+  } catch (err) {
+    if (!(err instanceof StoreClockDamagedError)) throw err;
+    tellDamagedOnce(err.path);
+    return null;
+  }
 }
 
 /** What {@link raiseLostClock} did. */
@@ -222,10 +269,12 @@ export interface RaisedClock {
 /**
  * Set the clock of `device` to `floor`, or leave a higher one. The one
  * write that replaces a damaged clock file, for `clock-restore.ts`, which
- * derives the floor. The damaged bytes are copied beside the file first,
+ * derives the floor and has it checked here once more. The damaged bytes are copied beside the file first,
  * never moved: a stop in between leaves the refusal, not a missing clock.
  */
 export function raiseLostClock(deviceStateDir: string, device: string, floor: Hlc): RaisedClock {
+  const fault = unusableStamp(floor);
+  if (fault !== null) throw new RangeError(`the clock was not set: ${fault}`);
   const path = clockFilePath(deviceStateDir, device);
   let kept: string | null = null;
   const clock = withLocalLock(path, () => {

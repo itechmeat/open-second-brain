@@ -23,7 +23,7 @@ import { clockFilePath, observeClock, readClock } from "../../../src/core/store/
  */
 function tickClock(root: string, device: string, now: () => number): Hlc {
   const local = readClock(root, device) ?? HLC_ZERO;
-  return observeClock(root, device, sendHlc(local, now()), now);
+  return observeClock(root, device, sendHlc(local, now()), now)!;
 }
 
 describe("hlc text form", () => {
@@ -131,16 +131,14 @@ describe("persisted device clock", () => {
     expect(compareHlc(reply, { physical: 7_000, counter: 2 })).toBeGreaterThan(0);
   });
 
-  test("a damaged clock file refuses a tick and an observation, and keeps its bytes", () => {
+  test("a damaged clock file refuses a tick, saves no observation, and keeps its bytes", () => {
     const path = clockFilePath(root, "dev-c");
     mkdirSync(dirname(path), { recursive: true });
     for (const text of ["", "{not json", "null", '{"hlc":"5"}', '{"hlc":5}']) {
       writeFileSync(path, text);
       expect(() => tickClock(root, "dev-c", () => 777)).toThrow("o2b store clock restore");
       const remote = { physical: 9_000, counter: 0 };
-      expect(() => observeClock(root, "dev-c", remote, () => 777)).toThrow(
-        "o2b store clock restore",
-      );
+      expect(observeClock(root, "dev-c", remote, () => 777)).toBeNull();
       expect(readFileSync(path, "utf8")).toBe(text);
     }
   });

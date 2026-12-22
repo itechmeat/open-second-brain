@@ -243,12 +243,10 @@ describe("a store that does not read whole", () => {
 });
 
 describe("the older clock code", () => {
-  test("an observation over a damaged clock is refused and the file keeps its bytes", () => {
+  test("an observation over a damaged clock saves nothing and the file keeps its bytes", () => {
     damage("half a clo");
     const remote = { physical: NOW + 1, counter: 0 };
-    expect(() => observeClock(store.deviceStateDir, "dev-a", remote, () => NOW)).toThrow(
-      StoreClockDamagedError,
-    );
+    expect(observeClock(store.deviceStateDir, "dev-a", remote, () => NOW)).toBeNull();
     expect(readFileSync(clock, "utf8")).toBe("half a clo");
     expect(existsSync(`${clock}.lock`)).toBe(false);
   });
