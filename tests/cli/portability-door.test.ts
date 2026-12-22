@@ -6,7 +6,7 @@
  * within its pinned figure. A figure includes the eager closure of each
  * light door the command loads at its demand point, two files each for the
  * portability door and the rules door, an accepted load of the owned,
- * non-hot routes: no route loads more than two files beyond the base.
+ * non-hot routes: no route loads more files than on the base.
  */
 import {
   afterAll,
@@ -36,6 +36,7 @@ import { defaultConfigSnapshotGate } from "../../src/core/snapshots/snapshot-gat
 import { compress } from "../../src/core/text/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runInProcess } from "../helpers/in-process-cli.ts";
+import { processEnvCopy } from "../helpers/run-cli.ts";
 import { testPortabilityPolicy as policy } from "../helpers/portability-policy.ts";
 import { traceCliRoute } from "../helpers/route-load-trace.ts";
 import {
@@ -64,9 +65,6 @@ const portability = await openPortability().groups(
 
 const DOOR = "src/core/brain/portability/index.ts";
 const OPENER = "src/core/brain/portability/open.ts";
-
-/** The most an owned route may load beyond its base figure: the closure of one light door. */
-const DOOR_FLOOR = 2;
 
 /** Run a command in process, as the setup of a route, and return its output. */
 interface Run {
@@ -604,7 +602,7 @@ function runnerOf(f: Fixture): Run {
   const full: Run["full"] = (args) =>
     withEnv(f, async () => {
       const result = await runInProcess(main, [...args], {
-        env: { ...(process.env as Record<string, string>) },
+        env: processEnvCopy(),
         cwd: f.root,
       });
       expect([args.join(" "), result.returncode, result.stderr]).toEqual([
@@ -640,7 +638,7 @@ describe("the command routes of the portability door", () => {
         route.opens,
       ]);
       expect(trace.files.length).toBeLessThanOrEqual(route.pin);
-      expect(route.pin - route.base).toBeLessThanOrEqual(DOOR_FLOOR);
+      expect(route.pin).toBeLessThanOrEqual(route.base);
     });
   }
 });

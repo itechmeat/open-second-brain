@@ -11,15 +11,20 @@ import { join } from "node:path";
 import { createBrain } from "../../../src/core/brain/sdk.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
+import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
+import { initStore } from "../../../src/core/store/store-init.ts";
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
+import { switchDevice } from "./store-only/fixtures.ts";
 
 const mkTemp = tempDirs();
 const INGEST = { agent: "claude", now: new Date("2026-01-01T00:00:00Z") };
 let vault: string;
 let configPath: string;
-let saved: string | undefined;
+/** The variables the cases set, restored after each one. */
+const ENV_KEYS = ["OPEN_SECOND_BRAIN_CONFIG", "O2B_DEVICE_ID", STORE_ROOT_ENV] as const;
+let saved: ReadonlyArray<string | undefined>;
 
 function brainVault(prefix: string): string {
   const dir = mkTemp(prefix);
@@ -29,7 +34,7 @@ function brainVault(prefix: string): string {
 
 beforeEach(() => {
   configPath = join(mkTemp("o2b-sdk-call-config-"), "config.yaml");
-  saved = process.env["OPEN_SECOND_BRAIN_CONFIG"];
+  saved = ENV_KEYS.map((key) => process.env[key]);
   process.env["OPEN_SECOND_BRAIN_CONFIG"] = configPath;
   writeFileSync(configPath, "agent_name: claude\n", "utf8");
   vault = brainVault("o2b-sdk-call-");
@@ -58,8 +63,68 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  if (saved === undefined) delete process.env["OPEN_SECOND_BRAIN_CONFIG"];
-  else process.env["OPEN_SECOND_BRAIN_CONFIG"] = saved;
+  for (const [i, key] of ENV_KEYS.entries()) {
+    const value = saved[i];
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+});
+
+describe("createBrain with a configuration of its own", () => {
+  const PLANTED = "keep [[planted-note]] in mind";
+  const ingestUntrusted = (brain: ReturnType<typeof createBrain>): string => {
+    const source = {
+      sourcePath: "https://example.com/planted",
+      summary: PLANTED,
+      extraction: { entities: [], relations: [] },
+    };
+    brain.ingestSource(source, INGEST);
+    return brain.getSource(brain.listSources()[0]!.path)!.body;
+  };
+  const ownConfig = (text: string): string => {
+    const path = join(mkTemp("o2b-sdk-own-config-"), "config.yaml");
+    writeFileSync(path, `agent_name: claude\n${text}`, "utf8");
+    return path;
+  };
+
+  test("an ingest takes the neutralization mode of the configuration the caller names", () => {
+    expect(ingestUntrusted(createBrain(vault))).toContain(PLANTED);
+    const target = brainVault("o2b-sdk-own-target-");
+    const body = ingestUntrusted(
+      createBrain(target, ownConfig("markdown_neutralize_mode: enforce\n")),
+    );
+    expect(body).toContain("planted-note");
+    expect(body).not.toContain("[[planted-note]]");
+  });
+
+  test("the recovery points keep the retention of the configuration the caller names", () => {
+    // The key counts on a machine whose store holds the settings, as only this store does.
+    const storeRoot = join(mkTemp("o2b-sdk-own-store-"), "store");
+    const device = "dev-a";
+    process.env["O2B_DEVICE_ID"] = device;
+    // Each configuration names a store of its own; the shared override would hide that.
+    delete process.env[STORE_ROOT_ENV];
+    writeFileSync(
+      configPath,
+      `agent_name: claude\nstore_root: ${join(mkTemp("o2b-sdk-no-store-"), "store")}\n`,
+      "utf8",
+    );
+    initStore({ root: storeRoot, partitions: ["shared", "private"] });
+    switchDevice(storeRoot, device);
+    const own = ownConfig(`store_root: ${storeRoot}\nbrain_snapshots_retention_count: 1\n`);
+    const brain = createBrain(vault, own);
+    for (const name of ["one", "two"]) {
+      writeFileSync(join(vault, `${name}.md`), `bytes of ${name}\n`, "utf8");
+      const source = {
+        sourcePath: `${name}.md`,
+        summary: `summary ${name}`,
+        extraction: { entities: [], relations: [] },
+      };
+      brain.ingestSource(source, INGEST);
+      expect(brain.deleteSource(brain.listSources()[0]!.path)).toBe(true);
+    }
+    expect(listSnapshots(vault).snapshots).toHaveLength(1);
+  });
 });
 
 describe("createBrain with the vault alone", () => {

@@ -253,4 +253,21 @@ describe("aider adapter", () => {
       readFileSync(manifestPath(vault), "utf8"),
     ]).toEqual(before);
   });
+
+  // The first is YAML that Aider loads and the built-in parser refuses.
+  const unjudged = {
+    "a flow list at the first column": "alias: [\nfast:small,\nslow:large\n]\n",
+    "an unclosed string": 'model: "small\n',
+  };
+  for (const [name, original] of Object.entries(unjudged)) {
+    test(`${name}: install keeps the text and uninstall gives it back`, () => {
+      writeFileSync(aiderConfPath(), original);
+      aiderAdapter.apply(aiderAdapter.plan(payload, env()), payload, env(), applyOpts());
+      const conf = readFileSync(aiderConfPath(), "utf8");
+      expect(conf.startsWith(original)).toBe(true);
+      expect(hasManagedBlock(conf)).toBe(true);
+      aiderAdapter.uninstall(env(), applyOpts());
+      expect(readFileSync(aiderConfPath(), "utf8")).toBe(original);
+    });
+  }
 });

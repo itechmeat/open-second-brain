@@ -69,7 +69,7 @@ The tar files `src/core/snapshots/tar-*.ts` SHALL lie in `core/snapshots`, as `c
 
 ### Requirement: The door exports its opener and types
 
-The door SHALL export the value `openPortability` and types, and nothing else, types by whole `export type` statements. Every operation that source files outside the module use SHALL be a member of exactly one group of the handle. No group SHALL hold a binding of another module or a name only tests use.
+The door SHALL export the value `openPortability` and types, and nothing else, types by whole `export type` statements. Every operation that source files outside the module use, except those that only the recorded edges of the in-process SDK and the explorer builder take, SHALL be a member of exactly one group of the handle. No group SHALL hold a binding of another module or a name only tests use.
 
 #### Scenario: Public inventory
 
@@ -107,7 +107,12 @@ The handlers of the 13 commands and 2 MCP tools that the module registers, and e
 #### Scenario: An owned command
 
 - **WHEN** any command registered by the module runs in process with an isolated environment
-- **THEN** its handler file resolves no module file other than the door, and the result equals the result of the same door call; for `explorer`, whose document a recorded edge builds, the notice of the reserved rules does
+- **THEN** its handler file resolves no module file other than the door, and the result equals the result of the same door call; the handler of `brain codec` resolves no module file, and its result equals that of the `core/text` door
+
+#### Scenario: The explorer export
+
+- **WHEN** `brain explorer --export` runs in process with an isolated environment
+- **THEN** a recorded edge builds the document, and the notice of the reserved rules equals the one the door returns
 
 #### Scenario: An owned tool
 
@@ -135,7 +140,7 @@ The handlers of the 13 commands and 2 MCP tools that the module registers, and e
 
 ### Requirement: Declaring the module adds no module code at startup
 
-Declaring the module and moving importers to its door SHALL NOT make any existing load point of rule D6 load more files. `src/core/config.ts` SHALL load no file of the module. No hook and no route of another module SHALL load more files than before; an owned command SHALL load at most two more, and each owned command and tool SHALL stay within its pin.
+Declaring the module and moving importers to its door SHALL NOT make any existing load point of rule D6 load more files. `src/core/config.ts` SHALL load no file of the module. No hook and no route of another module SHALL load more files than before; an owned command SHALL load no more than before, and each owned command and tool SHALL stay within its pin.
 
 #### Scenario: Load points compared with the base
 
@@ -145,12 +150,12 @@ Declaring the module and moving importers to its door SHALL NOT make any existin
 #### Scenario: A static door import in a shared dispatcher
 
 - **WHEN** the profile command imports the door statically
-- **THEN** the load point of the `vault` dispatcher gains inner files of the module, and the comparison names them and exits 1
+- **THEN** the load point of the `vault` dispatcher gains the opener of the module, and the comparison names it and exits 1
 
 #### Scenario: Owned routes at their pins
 
 - **WHEN** each owned command and tool runs in a fresh process under the resolve tracer
-- **THEN** it loads no more source files than its pin, and only `project list`, `project status` and `sources` load more than on the base
+- **THEN** it loads no more source files than its pin, and no pin is above the figure of the base
 
 ### Requirement: Timestamps come from an explicit instant
 
@@ -260,7 +265,7 @@ By default, a rule that carries a privacy deny marker or the remote-deny visibil
 #### Scenario: The personal backup override
 
 - **WHEN** the same vault is exported as a bank bundle with the personal backup override `includeReserved`
-- **THEN** the rule is carried and no denial is reported
+- **THEN** the rule is carried, the bundle has no `preferences_omitted`, and the result names the rule in `reserved`
 
 #### Scenario: Private log events
 
@@ -315,7 +320,7 @@ The module SHALL have no import of the policy, claims or notes doors or of their
 
 ### Requirement: Refusals stay inside the module
 
-A function of the module SHALL assert every required member of the caller's `policy` value before any read or write and throw a `TypeError` naming the missing member; no catch SHALL turn a missing member into a default. No refusal SHALL depend on a function or a fact the caller supplies: the module runs the injection detector itself and checks the trial window it reads.
+A function of the module SHALL assert every required member of the caller's `policy` value before any read or write and throw a `TypeError` naming the missing member; no catch SHALL turn a missing member into a default. The module SHALL run the prompt injection detector itself, and SHALL refuse an invalid trial window that the settings operation returns before it writes anything.
 
 #### Scenario: A policy value without a required member
 
@@ -325,7 +330,12 @@ A function of the module SHALL assert every required member of the caller's `pol
 #### Scenario: A permissive trial window
 
 - **WHEN** the policy value's `loadBrainConfig` returns a trial window that is not a positive integer
-- **THEN** the restore is refused before any row is written
+- **THEN** a restore is refused before any row is written, and a bank import before any page is written
+
+#### Scenario: Settings that cannot be loaded
+
+- **WHEN** the policy value's `loadBrainConfig` throws
+- **THEN** the restore takes the shipped trial window, and the rule transaction still decides whether each row is written
 
 #### Scenario: An injection pattern in a pack
 
