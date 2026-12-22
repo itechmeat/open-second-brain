@@ -9,6 +9,8 @@ The store migration keeps its progress and its copies in files on the device. Se
 3. A restore followed links out of the vault and gave restored secrets the mode of their source.
 4. One marker, watermark and throttle file served every vault of a store, so one vault's work replaced or delayed another's.
 5. A store of a format this release does not know was opened and written to.
+6. Copies and comparisons read whole files into memory, so a file of several gigabytes could not be moved.
+7. A Brain snapshot failed when a lock file vanished between its listing and its archive, and a page renamed in that moment was left out without a word.
 
 ## What Changes
 
@@ -17,12 +19,15 @@ The store migration keeps its progress and its copies in files on the device. Se
 3. Restores check every place for links before they write, and secret folders are restricted to their owner before a secret lands, on Windows too.
 4. The marker, the watermark and the throttle are kept per vault. The single files of earlier releases still count.
 5. A store of a newer or unknown format is refused before any write.
+6. Files are copied, hashed and compared in steps of a fixed size.
+7. A snapshot lists the tree again when a lock or an entry vanished under it, and still fails when a content file is gone from its archive or cannot be read.
 
 ## Capabilities
 
 ### New Capabilities
 
 - `store-migration-state-files`: what a cut, damaged, shared or newer state file does to the commands that read it.
+- `brain-snapshot-walk`: what a snapshot does when the tree changes while it is listed.
 
 ### Modified Capabilities
 
@@ -30,4 +35,4 @@ The store migration keeps its progress and its copies in files on the device. Se
 
 ## Impact
 
-`src/core/store-migration/`, `src/core/store-engine/identity.ts`, `src/core/store/`, `src/core/rules/gates/legacy-archive.ts`, `src/core/runtime/device-config.ts`, the text report of the migration command, and `docs/brain-store.md`. No setting or command changes. The per-vault files have new names in the device-local migration folder; an earlier release does not read them.
+`src/core/store-migration/`, `src/core/store-engine/identity.ts`, `src/core/store/`, `src/core/rules/gates/legacy-archive.ts`, `src/core/runtime/device-config.ts`, `src/core/snapshots/`, the text report of the migration command, and `docs/brain-store.md`. No setting or command changes. The per-vault files have new names in the device-local migration folder; an earlier release does not read them.

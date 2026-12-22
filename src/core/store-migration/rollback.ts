@@ -87,6 +87,7 @@ import {
   entryAt,
   filesCutShort,
   journalScopeFor,
+  prepareCopiesFolder,
   readMigrationBackup,
   refuseLinkedPlaces,
   restoreMigrationBackups,
@@ -287,8 +288,24 @@ function readRestoreRecord(dir: string, runId: string): RestoreRecord | null {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
   }
-  const record = JSON.parse(text) as RestoreRecord;
-  return record.run_id === runId ? record : null;
+  let record: RestoreRecord | null = null;
+  try {
+    record = JSON.parse(text) as RestoreRecord | null;
+  } catch {
+    // cut short: judged below
+  }
+  if (typeof record?.run_id === "string") return record.run_id === runId ? record : null;
+  // Read as the first note of a stopped rollback: what looks half copied is
+  // copied aside again before it is taken out, and earlier copies are named.
+  const [first] = existsSync(join(dir, ROLLBACK_KEPT_DIR))
+    ? readdirSync(join(dir, ROLLBACK_KEPT_DIR)).toSorted()
+    : [];
+  return {
+    run_id: runId,
+    stopped: true,
+    cleared: false,
+    legacy_tree_kept: first === undefined ? null : join(dir, ROLLBACK_KEPT_DIR, first),
+  };
 }
 
 function writeRestoreRecord(dir: string, record: RestoreRecord): RestoreRecord {
@@ -463,6 +480,7 @@ function dropHalfRestored(
   brainRoot: string,
   migrationStarted: string,
   record: RestoreRecord,
+  protectToOwner: OwnerProtection,
 ): RestoreRecord {
   if (record.cleared) return record;
   const brain = join(vault, BRAIN_ROOT_REL);
@@ -476,7 +494,7 @@ function dropHalfRestored(
     });
   let noted = record;
   if (cut.length > 0 && (record.stopped || madeAnew())) {
-    const kept = keepLegacyTree(vault, dir, record.legacy_tree_kept);
+    const kept = keepLegacyTree(vault, dir, record.legacy_tree_kept, protectToOwner);
     noted = writeRestoreRecord(dir, { ...record, legacy_tree_kept: kept });
     for (const rel of cut) rmSync(join(brain, rel), { force: true, maxRetries: 5, retryDelay: 50 });
   }
@@ -751,6 +769,7 @@ function guardLateImport(
   dir: string,
   late: TransitionResult,
   earlier: string | null,
+  protectToOwner: OwnerProtection,
 ): string | null {
   if (!late.converged) {
     throw new RollbackRefusedError(
@@ -765,7 +784,7 @@ function guardLateImport(
         "machine that holds every partition, or bring the missing partition here first",
     );
   }
-  return late.unparseable === 0 ? earlier : keepLegacyTree(vault, dir, earlier);
+  return late.unparseable === 0 ? earlier : keepLegacyTree(vault, dir, earlier, protectToOwner);
 }
 
 const keptPath = (dir: string): string =>
@@ -775,8 +794,14 @@ const keptPath = (dir: string): string =>
  * Copy the legacy tree aside into the migration folder, beside the copy this
  * rollback took `earlier`; returns the path the report names, the first one's.
  */
-function keepLegacyTree(vault: string, dir: string, earlier: string | null): string {
+function keepLegacyTree(
+  vault: string,
+  dir: string,
+  earlier: string | null,
+  protectToOwner: OwnerProtection,
+): string {
   const first = earlier ?? keptPath(dir);
+  prepareCopiesFolder(join(dir, ROLLBACK_KEPT_DIR), protectToOwner);
   cpSync(join(vault, BRAIN_ROOT_REL), freeName(first), { recursive: true, verbatimSymlinks: true });
   return first;
 }
@@ -794,6 +819,7 @@ function keepEdited(
   dir: string,
   restored: RollbackState,
   extract: () => ReturnType<typeof extractSnapshotToTemp>,
+  protectToOwner: OwnerProtection,
 ): {
   readonly state: () => RollbackState;
   readonly beforeReplace: BeforeReplace;
@@ -815,6 +841,7 @@ function keepEdited(
     const copy = join(into, ...inBrain);
     // Replaced twice in one replay: the first copy is the edit.
     if (existsSync(copy)) return;
+    prepareCopiesFolder(join(dir, ROLLBACK_KEPT_DIR), protectToOwner);
     mkdirSync(dirname(copy), { recursive: true });
     cpSync(path, copy);
     state = { ...state, legacy_tree_kept: first };
@@ -990,14 +1017,27 @@ export function rollbackMigration(
       );
       const extracted = extractSnapshot(vault, backup.snapshot, snapshotCopyIn(backup));
       try {
-        noted = dropHalfRestored(vault, dir, extracted.brainRoot, migration.started_at, noted);
+        noted = dropHalfRestored(
+          vault,
+          dir,
+          extracted.brainRoot,
+          migration.started_at,
+          noted,
+          options.protectToOwner,
+        );
         const late = importLateLegacyWrites(vault, store, options.agent, vaultId, {
           waitMs: GATED_IMPORT_WAIT_MS,
         });
         // Every held shard reads in full before anything is restored; the
         // records are read once the tree is restored, record by record.
         refuseUnseen(unseenHeldShards(store), "nothing was restored");
-        const legacyTreeKept = guardLateImport(vault, dir, late, noted.legacy_tree_kept);
+        const legacyTreeKept = guardLateImport(
+          vault,
+          dir,
+          late,
+          noted.legacy_tree_kept,
+          options.protectToOwner,
+        );
         noted = writeRestoreRecord(dir, { ...noted, legacy_tree_kept: legacyTreeKept });
         const restored_files = restoreBrain(vault, extracted.brainRoot);
         const restored_backups = restoreMigrationBackups(vault, backup, options.protectToOwner);
@@ -1022,8 +1062,15 @@ export function rollbackMigration(
       "the restored tree waits for a resumed rollback",
     );
     const replayed: string[] = [];
-    const kept = keepEdited(vault, dir, state, () =>
-      extractSnapshot(vault, backup.snapshot, snapshotCopyIn(backup)),
+    // A cut state lost where the tree was copied; the restore record still says it.
+    const treeKept =
+      state.legacy_tree_kept ?? readRestoreRecord(dir, migration.run_id)?.legacy_tree_kept ?? null;
+    const kept = keepEdited(
+      vault,
+      dir,
+      { ...state, legacy_tree_kept: treeKept },
+      () => extractSnapshot(vault, backup.snapshot, snapshotCopyIn(backup)),
+      options.protectToOwner,
     );
     edits = kept;
     // Read back from the scratch in fold order, one record at a time.

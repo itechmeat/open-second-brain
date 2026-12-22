@@ -20,11 +20,14 @@
  */
 
 import {
+  closeSync,
   copyFileSync,
   lstatSync,
   mkdirSync,
   readdirSync,
+  openSync,
   readFileSync,
+  readSync,
   readlinkSync,
   realpathSync,
   rmSync,
@@ -588,6 +591,11 @@ export function readSyncCopiesArchive(migrationDir: string): SyncCopiesArchive |
   }
 }
 
+/** Make the folder of copies `dir`, open to its owner alone as every copy on this machine. */
+export function prepareCopiesFolder(dir: string, protectToOwner: OwnerProtection): void {
+  ensureOwnerOnlyRoot(dir, protectToOwner);
+}
+
 /** Every entry of the tree at `root`, itself first, a folder before what it holds. */
 export function* entriesOf(root: string, rel = ""): IterableIterator<string> {
   yield rel;
@@ -612,9 +620,57 @@ export function sameEntry(a: string, b: string): boolean {
   if (two === undefined) return false;
   if (one.isDirectory()) return two.isDirectory();
   if (one.isSymbolicLink()) return two.isSymbolicLink() && readlinkSync(a) === readlinkSync(b);
-  return (
-    one.isFile() && two.isFile() && one.size === two.size && readFileSync(a).equals(readFileSync(b))
-  );
+  if (!one.isFile() || !two.isFile() || one.size !== two.size) return false;
+  return compareFiles(a, b) === "same";
+}
+
+/** Bytes of each file held at a time by {@link compareFiles}, whatever their size. */
+const COMPARE_CHUNK_BYTES = 1024 * 1024;
+
+/** Fill `buffer` from `fd`; the bytes read, fewer only at the end of the file. */
+function readChunk(fd: number, buffer: Buffer): Buffer {
+  let filled = 0;
+  while (filled < buffer.length) {
+    const read = readSync(fd, buffer, filled, buffer.length - filled, null);
+    if (read === 0) break;
+    filled += read;
+  }
+  return buffer.subarray(0, filled);
+}
+
+/**
+ * Compare the file `found` with `whole`, in steps: the same bytes, `whole`
+ * cut short (its beginning, or that and zeros where a tail was never
+ * written), or something else.
+ */
+function compareFiles(found: string, whole: string): "same" | "cut" | "other" {
+  const one = openSync(found, "r");
+  try {
+    const two = openSync(whole, "r");
+    try {
+      const [a, b] = [
+        Buffer.allocUnsafe(COMPARE_CHUNK_BYTES),
+        Buffer.allocUnsafe(COMPARE_CHUNK_BYTES),
+      ];
+      let zeros = false;
+      for (;;) {
+        const [bytes, wanted] = [readChunk(one, a), readChunk(two, b)];
+        if (bytes.length > wanted.length) return "other";
+        let from = 0;
+        if (!zeros && !bytes.equals(wanted.subarray(0, bytes.length))) {
+          zeros = true;
+          from = bytes.findIndex((byte, i) => byte !== wanted[i]);
+        }
+        if (zeros && bytes.subarray(from).some((byte) => byte !== 0)) return "other";
+        if (bytes.length < wanted.length) return "cut";
+        if (bytes.length < a.length) return zeros ? "cut" : "same";
+      }
+    } finally {
+      closeSync(two);
+    }
+  } finally {
+    closeSync(one);
+  }
 }
 
 /** Whether every entry of the tree at `a` is in the tree at `b` as it is in `a`. */
@@ -639,10 +695,7 @@ export function filesCutShort(
     const [found, full] = [join(root, rel), join(whole, rel)];
     const [one, two] = [lstatSync(found), entryAt(full)];
     if (!one.isFile() || two?.isFile() !== true || one.size > two.size || skip(rel)) continue;
-    const [bytes, wanted] = [readFileSync(found), readFileSync(full)];
-    if (bytes.equals(wanted)) continue;
-    const differs = bytes.findIndex((byte, i) => byte !== wanted[i]);
-    if (differs === -1 || bytes.subarray(differs).every((byte) => byte === 0)) cut.push(rel);
+    if (compareFiles(found, full) === "cut") cut.push(rel);
   }
   return cut;
 }

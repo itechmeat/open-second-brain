@@ -308,7 +308,8 @@ function moveAcross(from: string, to: string, staging: string, replaced: string)
     if (sameEntry(source, target)) continue;
     if (lstatSync(target, { throwIfNoEntry: false }) !== undefined) {
       const aside = freeName(join(replaced, rel));
-      mkdirSync(dirname(aside), { recursive: true });
+      // The replaced version may be a secret whose folder is its owner's alone.
+      mkdirSync(dirname(aside), { recursive: true, mode: 0o700 });
       renameWithRetry(target, aside);
     }
     const stat = lstatSync(source);

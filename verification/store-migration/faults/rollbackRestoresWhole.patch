@@ -1,6 +1,6 @@
 --- a/src/core/store-migration/rollback.ts
 +++ b/src/core/store-migration/rollback.ts
-@@ -968,7 +968,7 @@
+@@ -995,7 +995,7 @@
      const scope = journalScopeFor(vault, store.device, dir, vaultId);
      let state = readState(dir, () => deviceSwitchedHere(store, store.device));
      const resumed = state?.restored === true;

@@ -8,4 +8,6 @@
 - [x] 6. Rollback record, journal, log rows and snapshot copies that survive a cut
 - [x] 7. Refusal on an unreadable removal marker or journal
 - [x] 8. `docs/brain-store.md`, declared write sites and seeded faults
-- [ ] 9. Archive the change
+- [x] 9. Copies, hashes and comparisons in steps
+- [x] 10. A snapshot that survives a vanished lock and misses no renamed page
+- [ ] 11. Archive the change

@@ -12,6 +12,7 @@ import {
   readFileSync,
   readlinkSync,
   rmSync,
+  statSync,
   symlinkSync,
   truncateSync,
   writeFileSync,
@@ -26,7 +27,12 @@ import {
   readMigrationBackup,
   restoreMigrationBackups,
 } from "../../../src/core/store-migration/backup.ts";
-import { migrationDir, readMigrationState } from "../../../src/core/store-migration/journal.ts";
+import {
+  migrationDir,
+  readMigrationState,
+  ROLLBACK_RESTORE_FILE,
+  ROLLBACK_STATE_FILE,
+} from "../../../src/core/store-migration/journal.ts";
 import { LEGACY_TREE_REMOVED_KIND } from "../../../src/core/store-migration/migration-records.ts";
 import {
   RollbackRefusedError,
@@ -265,6 +271,29 @@ test("the copy of the tree is named by the error of a stopped run and the report
   expect(readFileSync(join(result.legacy_tree_kept!, ...PAGE.split("/")), "utf8")).toBe(half);
 });
 
+for (const torn of ["", '{"run_id":"mig', "null"]) {
+  test(`a restore record that reads ${JSON.stringify(torn)} loses neither the tree nor its copy`, () => {
+    const m = migrated();
+    cutInHalf(join(m.brain, ...PAGE.split("/")));
+    const half = readFileSync(join(m.brain, ...PAGE.split("/")), "utf8");
+    leaveDeadGate(m);
+    faults = stopFs(2, [m.brain]);
+    expect(() => rollback(m.a.vault)).toThrow(STOPPED);
+    faults.restore();
+    faults = null;
+    const dir = migrationDir(m.a.store());
+    writeFileSync(join(dir, ROLLBACK_RESTORE_FILE), torn);
+    if (process.platform !== "win32") {
+      expect(statSync(join(dir, "rollback-kept")).mode & 0o777).toBe(0o700);
+    }
+
+    const result = rollback(m.a.vault);
+
+    expectRestored(m, result);
+    expect(readFileSync(join(result.legacy_tree_kept!, ...PAGE.split("/")), "utf8")).toBe(half);
+  });
+}
+
 test("a stop while a backed-up file is put back leaves the file that was there", () => {
   const m = migrated();
   const backup = readMigrationBackup(migrationDir(m.a.store()))!;
@@ -432,6 +461,16 @@ describe("a rollback stopped after the tree was restored", () => {
         .join("")
         .split("written since").length,
     ).toBe(2);
+  });
+
+  test("a state record cut short still names the copy, and the edits are kept", () => {
+    const m = changedSince();
+    stopBeforePages(m);
+    editPages(m);
+    truncateSync(join(migrationDir(m.a.store()), ROLLBACK_STATE_FILE), 9);
+    const result = rollback(m.a.vault);
+    expect(text(m, PAGE)).toContain(STORED);
+    expect(keptText(result, PAGE)).toBe(edited(m, PAGE));
   });
 
   test("a page that already holds the version of the store is no edit", () => {

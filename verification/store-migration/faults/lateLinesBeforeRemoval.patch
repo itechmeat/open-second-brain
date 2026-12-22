@@ -1,6 +1,6 @@
 --- a/src/core/store-migration/removal.ts
 +++ b/src/core/store-migration/removal.ts
-@@ -753,7 +753,7 @@
+@@ -754,7 +754,7 @@
    const journal = join(migrationDir(store), REMOVAL_JOURNAL);
    // Held back: the item is in no store this machine writes, and the tree
    // would be its only copy. A resumed removal puts back what it moved.
@@ -9,7 +9,7 @@
      if (resumed !== null) putBack(vault, resumed.archive, journal, catalogue);
      return heldBackRefusal(
        store,
-@@ -790,7 +790,7 @@
+@@ -791,7 +791,7 @@
      identityOf: vault,
      ...(options.archiveImportHooks !== undefined ? { hooks: options.archiveImportHooks } : {}),
    });

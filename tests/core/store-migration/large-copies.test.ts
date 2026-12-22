@@ -12,6 +12,8 @@ import { basename, dirname, join } from "node:path";
 import { atomicCopyFileSync, isFileDrift } from "../../../src/core/fs-atomic.ts";
 import { sha256HexOfFile } from "../../../src/core/integrity/index.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { buildManifest } from "../../../src/core/brain/manifest.ts";
+import { filesCutShort, sameEntry } from "../../../src/core/store-migration/backup.ts";
 import { migrationCatalogue } from "../../../src/core/store-migration/catalogue.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { placeVaultFiles } from "../../../src/core/store-migration/local-state.ts";
@@ -127,6 +129,52 @@ describe("large files are copied in steps", () => {
       expect(placeVaultFiles(vault, migrationCatalogue(vault)).placed).toHaveLength(1);
     });
     expect(sha256HexOfFile(join(vault, "skills", "one", LARGE))).toBe(digest);
+    expect(steps).toEqual([]);
+  });
+});
+
+describe("large files are compared in steps", () => {
+  const CHUNK = 1024 * 1024;
+  /** Write the large file, changed by `change`, under `folder`. */
+  const variant = (folder: string, change: (bytes: Buffer) => Buffer): string => {
+    const path = join(dir, folder, LARGE);
+    writeLarge(path);
+    fs.writeFileSync(path, change(fs.readFileSync(path)));
+    return path;
+  };
+  const withByte = (at: number, value: number) => (bytes: Buffer) => {
+    bytes[at] = value;
+    return bytes;
+  };
+  const zeroFrom = (at: number) => (bytes: Buffer) => bytes.fill(0, at);
+  const cases: ReadonlyArray<readonly [string, (b: Buffer) => Buffer, boolean, boolean]> = [
+    ["the same bytes", (b) => b, true, false],
+    ["one other byte in the last step", withByte(SIZE - 2, 0xaa), false, false],
+    ["cut at a step", (b) => b.subarray(0, CHUNK), false, true],
+    ["cut inside a step", (b) => b.subarray(0, CHUNK + 5), false, true],
+    ["empty", (b) => b.subarray(0, 0), false, true],
+    ["a tail of zeros from an earlier step", zeroFrom(CHUNK + 5), false, true],
+    ["zeros, then an edit", (b) => withByte(SIZE - 1, 1)(zeroFrom(CHUNK)(b)), false, false],
+    ["shorter with an edit", (b) => withByte(7, 0xaa)(b).subarray(0, CHUNK * 2), false, false],
+  ];
+  for (const [name, change, same, cut] of cases) {
+    test(name, () => {
+      const whole = variant("whole", (bytes) => bytes);
+      const found = variant("found", change);
+      let answers: unknown;
+      const steps = wholeFileSteps(() => {
+        answers = [sameEntry(found, whole), filesCutShort(dirname(found), dirname(whole))];
+      });
+      expect(answers).toEqual([same, cut ? [LARGE] : []]);
+      expect(steps).toEqual([]);
+    });
+  }
+
+  test("the manifest of a snapshot", () => {
+    const sha256 = writeLarge(join(dir, "Brain", LARGE));
+    const steps = wholeFileSteps(() => {
+      expect(buildManifest(join(dir, "Brain")).files[LARGE]).toEqual({ sha256, size: SIZE });
+    });
     expect(steps).toEqual([]);
   });
 });

@@ -13,15 +13,20 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * `draft.tmp` is archived and comes back. The sidecar manifest applies the
  * same rule. A listed member that vanishes before tar reads it lets the
  * snapshot list the tree again only when it was an empty lock file; a
- * content file, an unknown lock with content included, still fails it.
+ * content file, an unknown lock with content included, still fails it. A
+ * lock that could not be read when it was listed (Windows refuses to open one
+ * its holder is removing) counts as such a lock. An entry gone between the
+ * listing of its folder and its own look makes the tree listed again, so a
+ * page renamed meanwhile is in the archive under its new name.
  *
  * The race is made deterministic from outside the product: the snapshot
  * runs in a child process whose PATH starts with a `tar` shim that, the
  * first time it runs, does what another writer would (removes or renames a
  * file), then runs the real tar. POSIX only (the shim is a shell script).
  */
-import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import * as fs from "node:fs";
 import {
   chmodSync,
   existsSync,
@@ -31,6 +36,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -46,7 +52,7 @@ import { createSnapshot } from "../../../src/core/snapshots/snapshot.ts";
 import { acquireLockSync } from "../../../src/core/brain/sync-lockfile.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { IS_WINDOWS } from "../../helpers/platform.ts";
+import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 import { extractSnapshotArchive, listSnapshotArchive } from "../../helpers/snapshot-archive.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 
@@ -258,6 +264,39 @@ describe("a member that vanishes between listing and tar", () => {
     expect(members(r.path!)).not.toContain("Brain/inbox/note.md.lock");
   });
 
+  test.skipIf(CHMOD_CANNOT_DENY)("a lock that could not be read when listed", () => {
+    const lock = join(brain, "metrics", "index.dev.jsonl.lock");
+    mkdirSync(join(brain, "metrics"), { recursive: true });
+    acquireLockSync(join(brain, "metrics", "index.dev.jsonl"));
+    chmodSync(lock, 0o000);
+
+    const r = snapshotInChild(shimPath(`rm -f '${lock}'`));
+
+    expect(r.error).toBeUndefined();
+    expect(members(r.path!)).not.toContain("Brain/metrics/index.dev.jsonl.lock");
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)("a content file that cannot be read fails the snapshot", () => {
+    const note = join(brain, "inbox", "note.md");
+    writeFileSync(note, "content\n");
+    chmodSync(note, 0o000);
+
+    const r = snapshotInChild(process.env["PATH"] ?? "");
+
+    expect(r.ok).toBe(false);
+    expect(r.error).toContain("note.md");
+  });
+
+  test.skipIf(IS_WINDOWS)("an empty lock directory with no target yet", () => {
+    const lock = join(brain, "later.lock");
+    mkdirSync(lock);
+
+    const r = snapshotInChild(shimPath(`rmdir '${lock}'`));
+
+    expect(r.error).toBeUndefined();
+    expect(members(r.path!)).not.toContain("Brain/later.lock");
+  });
+
   test.skipIf(IS_WINDOWS)("an unknown lock file with content fails the snapshot", () => {
     const lock = join(brain, "inbox", "note.md.lock");
     writeFileSync(lock, "mine\n");
@@ -290,5 +329,62 @@ describe("a member that vanishes between listing and tar", () => {
 
     expect(r.error).toBeUndefined();
     expect(members(r.path!)).toContain("Brain/new.md");
+  });
+});
+
+describe("an entry that vanishes while the tree is walked", () => {
+  /** Snapshot the vault, running `then` right after each listing of `Brain/inbox`. */
+  function snapshotWhile(then: (listing: number) => void): string[] {
+    const { readdirSync } = fs;
+    let listings = 0;
+    const spy = spyOn(fs, "readdirSync").mockImplementation(((path: unknown, ...rest: never[]) => {
+      const names = (readdirSync as (...a: unknown[]) => unknown)(path, ...rest);
+      if (Buffer.isBuffer(path) && path.toString().endsWith("/Brain/inbox")) then((listings += 1));
+      return names;
+    }) as never);
+    try {
+      return members(createSnapshot(vault, "dream-walk", DREAM, defaultConfigPath()).path);
+    } finally {
+      spy.mockRestore();
+    }
+  }
+  const inbox = (name: string): string => join(brain, "inbox", name);
+
+  test("a lock and an atomic temp are left out, with no second listing", () => {
+    const held = acquireLockSync(inbox("index.dev.jsonl"));
+    const temp = inbox(".note.md.4242.1700000000000.ab12.tmp");
+    writeFileSync(temp, "half");
+    writeFileSync(inbox("note.md"), "note\n");
+    let listings = 0;
+
+    const listed = snapshotWhile((n) => {
+      listings = n;
+      if (n > 1) return;
+      held.release();
+      rmSync(temp);
+    });
+
+    expect(listings).toBe(1);
+    expect(listed.filter((m) => /\.(?:lock|tmp)$/.test(m))).toEqual([]);
+    expect(listed).toContain("Brain/inbox/note.md");
+  });
+
+  test("a page renamed meanwhile is archived under its new name", () => {
+    writeFileSync(inbox("old.md"), "page\n");
+
+    const listed = snapshotWhile((n) => {
+      if (n === 1) renameSync(inbox("old.md"), inbox("a-new.md"));
+    });
+
+    expect(listed).toContain("Brain/inbox/a-new.md");
+    expect(listed).not.toContain("Brain/inbox/old.md");
+  });
+
+  test("content that vanishes in every listing fails the snapshot and is named", () => {
+    writeFileSync(inbox("page-0.md"), "page\n");
+
+    expect(() =>
+      snapshotWhile((n) => renameSync(inbox(`page-${n - 1}.md`), inbox(`page-${n}.md`))),
+    ).toThrow(/Brain\/inbox\/page-\d\.md vanished/);
   });
 });

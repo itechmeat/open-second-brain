@@ -4,7 +4,7 @@
 
 ### Requirement: An unreadable record is never read as an absent one
 
-A command that finds the backup manifest, the removal marker, the removal journal or the rollback record of this machine unreadable SHALL NOT act as if there were none. The migration SHALL take its backup again. The rollback and the removal SHALL refuse with the name of the file and the next step, or go on from what the other records say. Hooks SHALL keep working.
+A command that finds the backup manifest, the removal marker, the removal journal, the rollback record or the restore record of this machine unreadable SHALL NOT act as if there were none. The migration SHALL take its backup again. The rollback and the removal SHALL refuse with the name of the file and the next step, or go on from what the other records say. Hooks SHALL keep working.
 
 #### Scenario: The backup manifest is cut
 
@@ -21,9 +21,14 @@ A command that finds the backup manifest, the removal marker, the removal journa
 - **WHEN** the rollback is run again
 - **THEN** it finishes without restoring the tree a second time
 
+#### Scenario: The restore record is cut
+
+- **WHEN** a rollback stopped during its restore is run again and its restore record cannot be read
+- **THEN** it finishes, and its report names the copy of the tree the stopped run made
+
 ### Requirement: A copy lands whole or not at all
 
-A skill, a token map, a state file or a restored file SHALL be published under its name only once all of it is written. A line appended after a cut one SHALL stand on a line of its own.
+A skill, a token map, a state file or a restored file SHALL be published under its name only once all of it is written. A line appended after a cut one SHALL stand on a line of its own. Copying, hashing and comparing a file SHALL take memory that does not grow with the file.
 
 #### Scenario: The disk refuses the write part way
 

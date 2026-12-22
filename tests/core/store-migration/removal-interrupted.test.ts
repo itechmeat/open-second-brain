@@ -13,6 +13,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -209,7 +210,10 @@ test("on one volume, a root sync created again is merged into the archive", () =
   expectRemoved(r, result, new Map([...r.before, [PAGE, edit]]));
   if (!result.removed) throw new Error("not removed");
   // The replaced version is kept, and the report names where.
-  expect(readFileSync(at(result.replaced!, PAGE), "utf8")).toBe(r.before.get(PAGE)!);
+  const kept = at(result.replaced!, PAGE);
+  expect(readFileSync(kept, "utf8")).toBe(r.before.get(PAGE)!);
+  // A folder of secrets may be among them: the new folders are their owner's alone.
+  if (process.platform !== "win32") expect(statSync(dirname(kept)).mode & 0o777).toBe(0o700);
 });
 
 test("a removal across volumes stopped at points all through it, twice, then finished", () => {
