@@ -248,7 +248,11 @@ async function scenario(
   const { writeSignal } = await import("../src/core/rules/signal.ts");
   const { writePreference } = await import("../src/core/rules/preference.ts");
   const { openPolicy } = await import("../src/core/brain/policy/index.ts");
-  const claims = await import("../src/core/claims/index.ts");
+  const claims = await (
+    await import("../src/core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("guards", "schemaPack");
   const policy = {
     ...(await openPolicy({ vault: null, configPath: places.config }).rulePolicy()),
     loadSchemaPack: claims.loadSchemaPack,

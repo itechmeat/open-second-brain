@@ -10,6 +10,7 @@ import { permissionWarningSinkFor } from "../../../core/runtime/permission-warni
 import { resolveSearchConfig } from "../../../core/search/search-config.ts";
 import { formatStampMismatch } from "../../../core/integrity/index.ts";
 import { isStoreOnly } from "../../../core/store/store-only.ts";
+import { SCHEMA_VOCAB_CATEGORIES } from "../../../core/paths/index.ts";
 import { fail, parse, resolveBrainVault } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
@@ -94,22 +95,6 @@ async function runBrainSchema(
   reportReads: SchemaReportReads,
   mutationHost: SchemaMutationHost,
 ): Promise<number> {
-  const {
-    applySchemaAdminMutations,
-    assessSchemaPackIntegrity,
-    buildSchemaGraph,
-    buildSchemaLint,
-    buildSchemaReport,
-    buildSchemaStats,
-    buildSchemaSyncResult,
-    explainSchemaToken,
-    parseSchemaMutationPayloads,
-    previewSchemaMutations,
-    reviewSchemaOrphans,
-    SCHEMA_ADOPT_ONLY_UNSWITCHED,
-    SCHEMA_PACK_INTEGRITY,
-    SCHEMA_VOCAB_CATEGORIES,
-  } = await import("../../../core/claims/index.ts");
   const subcommands = new Set([
     "report",
     "stats",
@@ -146,6 +131,22 @@ async function runBrainSchema(
   } catch (exc) {
     return fail(`schema failed: ${(exc as Error).message ?? exc}`);
   }
+
+  const {
+    applySchemaAdminMutations,
+    assessSchemaPackIntegrity,
+    buildSchemaGraph,
+    buildSchemaLint,
+    buildSchemaReport,
+    buildSchemaStats,
+    buildSchemaSyncResult,
+    explainSchemaToken,
+    parseSchemaMutationPayloads,
+    previewSchemaMutations,
+    reviewSchemaOrphans,
+    SCHEMA_ADOPT_ONLY_UNSWITCHED,
+    SCHEMA_PACK_INTEGRITY,
+  } = await (await import("../../../core/claims/index.ts")).openClaims().groups("schemaAdmin");
 
   try {
     switch (subcommand) {

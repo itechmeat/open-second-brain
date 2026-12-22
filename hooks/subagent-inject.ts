@@ -454,7 +454,11 @@ async function main(): Promise<void> {
   // The lessons digest may render on demand inside the synchronous
   // assembly, which reads the dead ends: the claims door loads here, at
   // the entry, and its reader is passed in.
-  const { listDeadEnds } = await import("../src/core/claims/index.ts");
+  const { listDeadEnds } = await (
+    await import("../src/core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("deadEnds");
   const carrier = composeCarrierPayload(
     vault,
     workspaceDir,

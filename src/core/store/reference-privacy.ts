@@ -42,7 +42,7 @@ import {
   laneRefMatch,
   resolveArtifactRef,
 } from "../brain/artifact-ref-resolve.ts";
-import { resolveNotePath } from "../brain/note-path.ts";
+import { resolveNotePath } from "../paths/index.ts";
 import { BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL } from "../brain/path-constants.ts";
 import {
   preferencePath,

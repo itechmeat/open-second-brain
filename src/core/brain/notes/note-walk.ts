@@ -37,7 +37,11 @@ import { readdirSync, statSync, type Dirent } from "node:fs";
 import { join, sep } from "node:path";
 
 import { BRAIN_ROOT_REL } from "../paths.ts";
-import type { TensionNoteWalk } from "../../claims/index.ts";
+import type {
+  ClaimsAttributesGroup,
+  ClaimsDerivedFactsGroup,
+  TensionNoteWalk,
+} from "../../claims/index.ts";
 import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 import type {
   PolicyBindingGroup,
@@ -136,7 +140,7 @@ export type PendingResolutionPolicy = PendingPageResolutionPolicy &
 
 /** The attribute operations of the claims door a marker write-back reads from its caller. */
 export type NoteAttributePolicy = Pick<
-  typeof import("../../claims/index.ts"),
+  ClaimsAttributesGroup,
   | "assignNoteAttribute"
   | "AttributeVocabularyError"
   | "readAttributes"
@@ -145,7 +149,7 @@ export type NoteAttributePolicy = Pick<
 
 /** The derived-fact operations and the rule writers a routed fact marker reads from its caller. */
 export type FactMarkerPolicy = Pick<
-  typeof import("../../claims/index.ts"),
+  ClaimsDerivedFactsGroup,
   "deriveFact" | "DeriveFactError" | "parseDeriveFactInput"
 > &
   Pick<RulesPreferencesGroup, "resolvePreferenceSlug" | "writePreference"> &

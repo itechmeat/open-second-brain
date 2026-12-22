@@ -46,14 +46,14 @@ const OWNED: ReadonlyArray<{
     name: "moc-audit",
     args: ["brain", "moc-audit", "hub", "--json"],
     exitCode: 1,
-    pin: 448,
+    pin: 447,
     base: 445,
   },
   {
     name: "bridges accept",
     args: ["brain", "bridges", "accept", "alpha.md", "beta.md", "--json"],
     exitCode: 0,
-    pin: 686,
+    pin: 636,
     base: 645,
   },
   {
@@ -61,14 +61,14 @@ const OWNED: ReadonlyArray<{
     name: "bridges list",
     args: ["brain", "bridges", "list", "--json"],
     exitCode: 0,
-    pin: 635,
+    pin: 633,
     base: 645,
   },
 ];
 
 /** The unowned command at the same demand point, pinned at its measured figure. */
 const INBOX_DRAIN_ARGS = ["brain", "inbox-drain", "--json"] as const;
-const INBOX_DRAIN_PIN = 607;
+const INBOX_DRAIN_PIN = 568;
 /** Its figure before the demand point. */
 const INBOX_DRAIN_BASE = 633;
 

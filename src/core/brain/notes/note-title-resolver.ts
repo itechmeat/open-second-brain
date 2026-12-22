@@ -26,10 +26,13 @@
  * bytes, so it passes no cap.
  */
 
-import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
+import {
+  requirePolicyOperations,
+  resolveNotePath,
+  type PlatformDirsEnv,
+} from "../../paths/index.ts";
 import { sep } from "node:path";
 
-import { resolveNotePath } from "../note-path.ts";
 import { ANCHORED_WIKILINK_RE, normaliseWikilinkTarget } from "../wikilink.ts";
 import {
   NOTE_WALK_POLICY_MEMBERS,
