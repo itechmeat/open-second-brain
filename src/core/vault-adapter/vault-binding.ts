@@ -307,7 +307,7 @@ export function vaultsBoundToStore(root: string, storeId: string | null): BoundV
       // Some file systems get another number with each mount.
       gone =
         "its disk has another number than when the vault was bound to this brain store; " +
-        "bind it again if it is the same vault";
+        "if it is the same vault, bind it again, and the vault in use after it";
     }
     return { vault, gone, there };
   });
