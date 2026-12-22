@@ -28,12 +28,6 @@ import { existsSync } from "node:fs";
 import { BRAVE_API_KEY_ENV, TAVILY_API_KEY_ENV } from "../sources/research/research.ts";
 import { resolveTelegramBotToken } from "../config.ts";
 import { pathIsInside, realpathInsideVault } from "../path-safety.ts";
-import {
-  invalidSecretReferenceBody,
-  isSecretReferenceValue,
-  parseSecretReference,
-  storeSecretName,
-} from "../brain/secrets/secret-ref.ts";
 import type {
   ResolvedSearchConfig,
   SearchConfigOperations,
@@ -49,8 +43,15 @@ import {
   type OutboundServiceId,
   type SearchIndexVerdict,
 } from "./ownership.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import { MissingOperationError, type PlatformDirsEnv } from "../paths/index.ts";
+import type { OwnerProtection } from "../paths/index.ts";
+import {
+  MissingOperationError,
+  invalidSecretReferenceBody,
+  isSecretReferenceValue,
+  parseSecretReference,
+  storeSecretName,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 
 export interface MeasureDataOwnershipOptions {
   readonly protectToOwner: OwnerProtection;

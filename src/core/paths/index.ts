@@ -23,7 +23,19 @@ export {
   resolveNotePathIn,
 } from "./context.ts";
 export type { NoteContext, TimeContext } from "./context.ts";
-export { SecretReferenceError, isSecretReferenceValue } from "./secret-reference.ts";
+export {
+  SECRET_STORE_KEYFILE_MISSING_CODE,
+  SECRET_STORE_LOCKED_CODE,
+  SECRET_STORE_PASSPHRASE_ENV,
+  SecretReferenceError,
+  SecretStoreKeyfileMissingError,
+  SecretStoreLockedError,
+  invalidSecretReferenceBody,
+  isSecretReferenceValue,
+  parseSecretReference,
+  storeSecretName,
+} from "./secret-reference.ts";
+export type { SecretReference } from "./secret-reference.ts";
 export { WRITE_LANE } from "./freeze-lane.ts";
 export type { WriteLane } from "./freeze-lane.ts";
 export { HARNESS_ID, HARNESS_IDS, isHarnessId } from "./harness.ts";
@@ -307,6 +319,18 @@ export { BRAIN_LOG_EVENT_KIND } from "./log-event-kinds.ts";
 export { BRAIN_SIGNAL_SIGN } from "./signal-sign.ts";
 export type { BrainSignalSign } from "./signal-sign.ts";
 export type { ResolvedBrainHealthConfig } from "./health-defaults.ts";
+export type { ResolvedBrainInstallConfig } from "./policy-vocabulary.ts";
+export {
+  BRAIN_CONFIG_SCHEMA_VERSION,
+  BRAIN_INSTALL_DEFAULTS,
+  INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT,
+  INSTALL_HOOK_TIMEOUT_SECONDS_MAX,
+  INSTALL_HOOK_TIMEOUT_SECONDS_MIN,
+  INSTALL_TOOL_PROFILE_DEFAULT,
+  INSTALL_TOOL_PROFILE_NAMES,
+  assertNoYamlUnsafeChars,
+  formatPrimaryAgentYamlValue,
+} from "./policy-vocabulary.ts";
 export {
   STANDING_RULES_MAX_CHARS_DEFAULT,
   STANDING_RULES_MAX_CHARS_MIN,

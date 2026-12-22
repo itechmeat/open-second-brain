@@ -38,6 +38,7 @@ import {
 } from "../../../src/core/install/host-probe.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../../../src/core/install/json-merge.ts";
 import type { InstallEnv } from "../../../src/core/install/types.ts";
+import { loadInstallBlockSafe } from "../../helpers/install-settings.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 
@@ -56,6 +57,7 @@ function envFor(extra: Readonly<Record<string, string>> = {}): InstallEnv {
     cwd: "/srv/projects/example",
     env: { PATH: "/usr/bin", ...extra },
     now: new Date("2026-08-16T09:00:00.000Z"),
+    loadInstallBlockSafe,
   };
 }
 

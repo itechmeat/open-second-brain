@@ -9,6 +9,7 @@ import { Writable } from "node:stream";
 
 import { registerAllAdapters } from "../../src/core/install/adapters/all.ts";
 import { buildInstallEnv } from "../../src/core/install/env.ts";
+import { loadInstallBlockSafe } from "./install-settings.ts";
 import { buildPayload } from "../../src/core/install/payload.ts";
 import type {
   ApplyOpts,
@@ -65,6 +66,7 @@ export function hostRun(root: string, config: ReadonlyArray<string> = []): HostR
   const facts = [`vault: "${vault}"`, 'agent_name: "claude-vps"', 'timezone: "UTC"', ...config];
   writeFileSync(configPath, `${facts.join("\n")}\n`);
   const env = buildInstallEnv({
+    loadInstallBlockSafe,
     vault,
     configPath,
     home,

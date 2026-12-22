@@ -64,6 +64,7 @@ import {
 import { buildPayload } from "../../src/core/install/payload.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { loadInstallBlockSafe } from "../helpers/install-settings.ts";
 
 /** Deterministic 32-hex key so `vault://<hex>` is stable across runs. */
 const SECRET = fakeCredential("0123456789abcdef", "0123456789abcdef");
@@ -360,6 +361,7 @@ function stageCodexInstall(home: string, vault: string): InstallEnv {
     cwd: home,
     env: { VAULT_AGENT_NAME: STAGE_AGENT, VAULT_TIMEZONE: STAGE_TIMEZONE },
     now: new Date(),
+    loadInstallBlockSafe,
   };
   const payload = buildPayload({ vault, agent_name: STAGE_AGENT, timezone: STAGE_TIMEZONE });
   setCodexRunner({
@@ -403,7 +405,11 @@ describe("view=hosts", () => {
     // health cannot become two that disagree. The env is built through
     // `buildInstallEnv` - the constructor `o2b install` now shares - so
     // splitting that constructor again fails here.
-    const env = buildInstallEnv({ vault: sandbox.vault, configPath: sandbox.configPath });
+    const env = buildInstallEnv({
+      vault: sandbox.vault,
+      configPath: sandbox.configPath,
+      loadInstallBlockSafe,
+    });
     const policy = { protectToOwner: restrictToOwner, configPath: sandbox.configPath };
     const direct = defaultRegistry.list().map((adapter) => adapter.verify(env));
     const { payload } = await callWiring({ view: "hosts" });

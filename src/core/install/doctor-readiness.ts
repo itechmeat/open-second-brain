@@ -102,7 +102,7 @@ import {
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "./json-merge.ts";
 import { parseJsoncObject } from "./jsonc.ts";
 import { readManifest } from "./manifest.ts";
-import { buildInstallEnv } from "./env.ts";
+import { buildInstallEnv, openInstallBlockReader } from "./env.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
 import { buildPayload } from "./payload.ts";
 import { defaultRegistry } from "./registry.ts";
@@ -114,7 +114,7 @@ import type {
   WritebackContractShadow,
 } from "../brain/notes/index.ts";
 import type { InstallEnv, ManifestEntry } from "./types.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../paths/index.ts";
 import {
   resolveDefaultConfigPath,
   type PlatformDirsEnv,
@@ -764,7 +764,7 @@ async function decisionModelVerdict(opts: ReadinessOptions): Promise<ReadinessVe
  * against - a disagreement there would make the two verdicts describe two
  * different machines.
  */
-function installEnvFor(opts: ReadinessOptions): InstallEnv {
+async function installEnvFor(opts: ReadinessOptions): Promise<InstallEnv> {
   // InstallEnv.env is a defined-only string map; drop any undefined values
   // that a raw `process.env` snapshot may carry.
   const rawEnv = opts.env ?? process.env;
@@ -778,6 +778,7 @@ function installEnvFor(opts: ReadinessOptions): InstallEnv {
     home: opts.home ?? process.env["HOME"] ?? opts.vault,
     cwd: opts.cwd ?? process.cwd(),
     env: cleanEnv,
+    loadInstallBlockSafe: await openInstallBlockReader(),
   });
 }
 
@@ -801,7 +802,7 @@ export async function probeRuntimeAdapterWiring(opts: ReadinessOptions): Promise
   if (targets.length === 0) {
     return { status: READINESS_STATUS.fail, detail: "no runtime adapters registered" };
   }
-  const env = installEnvFor(opts);
+  const env = await installEnvFor(opts);
   let payload;
   try {
     payload = buildPayload({
@@ -824,6 +825,7 @@ export async function probeRuntimeAdapterWiring(opts: ReadinessOptions): Promise
     try {
       adapter.plan(payload, env);
     } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       return {
         status: READINESS_STATUS.fail,
         detail: `adapter '${target}' failed to plan: ${(err as Error).message}`,
@@ -874,7 +876,7 @@ export async function probeInstalledRuntimes(opts: ReadinessOptions): Promise<Re
   if (adapters.length === 0) {
     return { status: READINESS_STATUS.fail, detail: "no runtime adapters registered" };
   }
-  const env = installEnvFor(opts);
+  const env = await installEnvFor(opts);
   const broken: string[] = [];
   const unmeasured: string[] = [];
   const installed: string[] = [];
@@ -885,6 +887,7 @@ export async function probeInstalledRuntimes(opts: ReadinessOptions): Promise<Re
     try {
       result = adapter.verify(env);
     } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       unmeasured.push(`${adapter.target}: ${flattenReason((err as Error).message)}`);
       continue;
     }
@@ -1065,7 +1068,7 @@ export async function probeRegisteredCommands(opts: ReadinessOptions): Promise<R
       }),
     };
   }
-  const env = installEnvFor(opts);
+  const env = await installEnvFor(opts);
   const context: CommandProbeContext = { env: env.env, cwd: env.cwd };
   const rows = installs.map((entry) => registeredCommandRow(entry, context));
   const counts = countByStatus(rows.map((row) => row.status));
@@ -2024,6 +2027,7 @@ export async function runReadinessProbes(
       try {
         verdict = await withReadinessTimeout(() => probe.fn(opts), timeoutMs, probe.name);
       } catch (err) {
+        if (err instanceof MissingOperationError) throw err;
         // Neither arm has heard from the surface: one budget elapsed, one
         // probe body threw. Both are reported as what they are - a
         // measurement that did not complete - with the cause in the detail.

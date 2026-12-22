@@ -24,6 +24,7 @@ import {
 import { readManifest } from "../../../../src/core/install/manifest.ts";
 import { deepJsonEquals } from "../../../../src/core/install/payload-host.ts";
 import type { InstallEnv, McpServerEntry } from "../../../../src/core/install/types.ts";
+import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 
 let vault: string;
 let home: string;
@@ -70,6 +71,7 @@ function env() {
     cwd: home,
     env: { VAULT_AGENT_NAME: "a", VAULT_TIMEZONE: "UTC" },
     now: new Date("2026-06-10T12:00:00.000Z"),
+    loadInstallBlockSafe,
   };
 }
 

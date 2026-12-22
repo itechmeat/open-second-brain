@@ -48,6 +48,7 @@ import {
   sessionStart,
   type Machine,
 } from "./fixtures/update-machine.ts";
+import { claimViewWriter } from "../../src/core/view/writer.ts";
 
 const DEVICE = "dev-vault-a";
 const FAKE_AGENT = join(import.meta.dir, "..", "helpers", "fake-dream-agent.ts");
@@ -136,7 +137,11 @@ async function ownedMachine(): Promise<Owned> {
   const configPath = m.env["OPEN_SECOND_BRAIN_CONFIG"]!;
 
   asMachine(m, () => {
-    const created = ensureBrainStore({ configPath, dreamOwnerFor: { vault: m.vault } });
+    const created = ensureBrainStore({
+      claimViewWriter,
+      configPath,
+      dreamOwnerFor: { vault: m.vault },
+    });
     expect(created.root).toBe(join(m.vault, STORE_VAULT_DIR));
     try {
       assertDreamOwner(m.vault, { live: true, configPath });

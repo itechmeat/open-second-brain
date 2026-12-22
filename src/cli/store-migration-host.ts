@@ -16,7 +16,7 @@ export function storeMigrationHost(): StoreMigrationHost {
   return {
     protectToOwner: restrictToOwner,
     createStore: (options) => {
-      ensureBrainStore(options);
+      ensureBrainStore({ ...options, claimViewWriter });
     },
     runUpgrade: (vault, options) => runSelfHealUpgrade(vault, options),
     claimViewWriter: (store, options) => claimViewWriter(store, options),

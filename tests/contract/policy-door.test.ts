@@ -6,7 +6,7 @@
  * synthetic consumer in a temporary directory.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 
@@ -155,7 +155,13 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "resolveWriteBinding",
     "writeBindingAdmits",
   ],
-  settingReads: ["loadIntegrityConfigSafe", "readBrainSettingsFromStore", "readSettingsInStore"],
+  settingReads: [
+    "loadBrainConfig",
+    "loadInstallBlockSafe",
+    "loadIntegrityConfigSafe",
+    "readBrainSettingsFromStore",
+    "readSettingsInStore",
+  ],
   checkpoint: ["throwIfAborted"],
 };
 
@@ -356,5 +362,23 @@ describe("the door of core/brain/policy", () => {
     ).toBe("defaults");
     handle.close();
     await expect(handle.groups("scope")).rejects.toThrow(/closed/);
+  });
+
+  test("the setting reads answer what the settings file declares and refuse one that does not parse", async () => {
+    const reads = await openPolicy({ vault: null, configPath: "unused" }).groups("settingReads");
+    const vault = mkTemp("o2b-policy-door-reads-");
+    const config = join(vault, "config.yaml");
+    writeFileSync(config, `vault: "${vault}"\n`);
+    expect(reads.loadInstallBlockSafe(vault, config)).toBeUndefined();
+    expect(reads.loadBrainConfig(vault, config)).not.toHaveProperty("install");
+
+    mkdirSync(join(vault, "Brain"));
+    const settings = join(vault, "Brain", "_brain.yaml");
+    writeFileSync(settings, "schema_version: 1\ninstall:\n  hook_timeout_seconds: 25\n");
+    expect(reads.loadInstallBlockSafe(vault, config)).toEqual({ hook_timeout_seconds: 25 });
+    expect(reads.loadBrainConfig(vault, config).install).toEqual({ hook_timeout_seconds: 25 });
+
+    writeFileSync(settings, "schema_version: 1\ninstall:\n  hook_timeout_seconds: 0\n");
+    expect(() => reads.loadInstallBlockSafe(vault, config)).toThrow(/hook_timeout_seconds/);
   });
 });

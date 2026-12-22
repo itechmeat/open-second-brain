@@ -31,6 +31,7 @@ import {
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../../../../src/core/install/json-merge.ts";
 import { INSTALL_TARGET_ID, INSTALL_TARGET_IDS } from "../../../../src/core/runtime/host-facts.ts";
 import type { InstallEnv } from "../../../../src/core/install/types.ts";
+import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 
 let vault: string;
 let home: string;
@@ -58,6 +59,7 @@ function env(overrides: Record<string, string> = {}): InstallEnv {
     cwd: home,
     env: { VAULT_AGENT_NAME: "claude-vps", VAULT_TIMEZONE: "UTC", ...overrides },
     now: new Date("2026-11-02T12:00:00.000Z"),
+    loadInstallBlockSafe,
   };
 }
 

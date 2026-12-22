@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9065947 bytes
-# Maximum unpacked size: 31028036 bytes
+# Maximum packed size: 9068275 bytes
+# Maximum unpacked size: 31035819 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -122,7 +122,6 @@ skills/schema-author/SKILL.md
 src/cli/advisory-rail.ts
 src/cli/aider.ts
 src/cli/argparse.ts
-src/cli/bootstrap/index.ts
 src/cli/bootstrap/receipt.ts
 src/cli/bootstrap/run.ts
 src/cli/bootstrap/targets.ts

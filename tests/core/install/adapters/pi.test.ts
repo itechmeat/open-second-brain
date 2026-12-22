@@ -17,6 +17,7 @@ import { piAdapter } from "../../../../src/core/install/adapters/pi.ts";
 import { buildPayload } from "../../../../src/core/install/payload.ts";
 import { readManifest } from "../../../../src/core/install/manifest.ts";
 import { InstallError } from "../../../../src/core/install/types.ts";
+import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 
 let vault: string;
 let home: string;
@@ -41,7 +42,14 @@ afterEach(() => {
 });
 
 function env() {
-  return { vault, home, cwd: home, env: {}, now: new Date("2026-05-20T12:00:00.000Z") };
+  return {
+    vault,
+    home,
+    cwd: home,
+    env: {},
+    now: new Date("2026-05-20T12:00:00.000Z"),
+    loadInstallBlockSafe,
+  };
 }
 
 function applyOpts(overrides: Record<string, unknown> = {}) {

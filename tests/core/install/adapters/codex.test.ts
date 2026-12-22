@@ -45,6 +45,7 @@ import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../../../../src/core/install/json-
 import { readManifest } from "../../../../src/core/install/manifest.ts";
 import { buildPayload, launcherCommand } from "../../../../src/core/install/payload.ts";
 import type { InstallEnv, McpPayload } from "../../../../src/core/install/types.ts";
+import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 
 let vault: string;
 let home: string;
@@ -75,6 +76,7 @@ function env(overrides: Record<string, string> = {}): InstallEnv {
     cwd: home,
     env: { VAULT_AGENT_NAME: "claude-vps", VAULT_TIMEZONE: "UTC", ...overrides },
     now: new Date("2026-08-16T12:00:00.000Z"),
+    loadInstallBlockSafe,
   };
 }
 

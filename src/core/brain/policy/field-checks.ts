@@ -10,13 +10,6 @@
 
 import { BrainConfigError } from "./errors.ts";
 
-/**
- * Bytes the small `_brain.yaml` subset cannot round-trip: the writer
- * quotes strings but implements no escape sequences, so a value carrying
- * one of these could be written and then read back as something else.
- */
-const YAML_STRING_REJECTED_CHARS = ['"', "\\", "\n", "\r"] as const;
-
 export function describe(value: unknown): string {
   if (value === null) return "null";
   if (value === undefined) return "undefined";
@@ -25,28 +18,8 @@ export function describe(value: unknown): string {
   return `${typeof value}(${JSON.stringify(value)})`;
 }
 
-/**
- * Reject a string that the `_brain.yaml` writer could not emit verbatim.
- * `hint` names the shape the field does accept and is appended to the
- * message, so a path field and an agent-id field each point at their own
- * remedy.
- */
-export function assertNoYamlUnsafeChars(
-  value: string,
-  field: string,
-  source: string | null,
-  hint: string,
-): void {
-  for (const bad of YAML_STRING_REJECTED_CHARS) {
-    if (value.includes(bad)) {
-      throw new BrainConfigError(
-        `contains a disallowed character ${JSON.stringify(bad)}; ${hint}`,
-        field,
-        source,
-      );
-    }
-  }
-}
+/** The check of the characters `_brain.yaml` cannot carry is a fact of the kernel. */
+export { assertNoYamlUnsafeChars } from "../../paths/index.ts";
 
 /**
  * Narrow a raw config value to a plain object, or throw a field-named

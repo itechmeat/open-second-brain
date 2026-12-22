@@ -27,16 +27,28 @@ import { ulidFromSeed } from "../store/ulid.ts";
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../brain/vault-identity.ts";
 import { legacyLogSeed } from "../brain/vault-seed.ts";
+import { requirePolicyOperations } from "../paths/index.ts";
 import { STORE_PARTITIONS } from "../store/constants.ts";
 import { initStore, StoreInitRefusal } from "../store/store-init.ts";
 import { bindStoreIdentity } from "../store/store-identity.ts";
 import { inspectStore, openStore, StoreOpenError } from "../store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
-import { claimViewWriter } from "../view/writer.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { claimDreamOwnerOnCreate } from "../dream/owner/create.ts";
 
+/**
+ * The claim of the view writer role (`claimViewWriter` of the view), which
+ * the caller supplies: install keeps no edge into the view, and creating a
+ * store is synchronous.
+ */
+export type ViewWriterClaim = (
+  store: ReturnType<typeof openStore>,
+  options: { readonly agent: string },
+) => { readonly claimed: true } | { readonly claimed: false; readonly writer: string | null };
+
 export interface EnsureBrainStoreOptions {
+  /** Claims the view writer role for the machine that creates the store. */
+  readonly claimViewWriter: ViewWriterClaim;
   /** The machine config the store root and the device id come from. */
   readonly configPath?: string;
   /**
@@ -70,7 +82,9 @@ export interface EnsureBrainStoreResult {
  * init` reports: a store root inside the vault, an unreadable machine
  * config, a store that cannot be read, a filesystem error.
  */
-export function ensureBrainStore(options: EnsureBrainStoreOptions = {}): EnsureBrainStoreResult {
+export function ensureBrainStore(options: EnsureBrainStoreOptions): EnsureBrainStoreResult {
+  // Named before anything is read, so a store is never made without its writer.
+  requirePolicyOperations(options, ["claimViewWriter"], "the creation of a brain store");
   // One reading of the vault for the root and the id it seeds.
   const vault = resolveVault(options.configPath);
   const resolved = resolveConfiguredStoreRoot(options.configPath, vault);
@@ -92,7 +106,7 @@ export function ensureBrainStore(options: EnsureBrainStoreOptions = {}): EnsureB
   // The claim resolves (and on a first init mints) the device id, so it
   // runs before the binding: otherwise the store this call made would be
   // bound to no device until a later init.
-  const viewWriter = claimOnCreate(root, options.configPath);
+  const viewWriter = claimOnCreate(root, options);
   const dreamOwner =
     options.dreamOwnerFor !== undefined &&
     isNewBrain(options.dreamOwnerFor.vault, options.configPath)
@@ -169,7 +183,7 @@ function isNewBrain(vault: string | null, configPath: string | undefined): boole
 
 function claimOnCreate(
   root: string,
-  configPath: string | undefined,
+  { claimViewWriter, configPath }: EnsureBrainStoreOptions,
 ): { claimed: boolean; message: string } {
   try {
     const device = resolveDeviceId(configPath);

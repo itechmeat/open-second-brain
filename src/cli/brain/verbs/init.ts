@@ -1,5 +1,7 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { bootstrapBrain, type BootstrapBrainResult } from "../../../core/install/init.ts";
+import { MissingOperationError } from "../../../core/paths/index.ts";
+import { claimViewWriter } from "../../../core/view/writer.ts";
 import { computeBrainStatus } from "../../../core/delivery/status.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
@@ -45,11 +47,13 @@ export async function cmdBrainInit(argv: string[]): Promise<number> {
     result = bootstrapBrain(vault, {
       force: Boolean(flags["force"]),
       configPath: config,
+      claimViewWriter,
       starter: Boolean(flags["starter"]),
       ...(primaryAgent !== undefined ? { primaryAgent } : {}),
       ...(starterPath !== undefined ? { starterPath } : {}),
     });
   } catch (exc) {
+    if (exc instanceof MissingOperationError) throw exc;
     return fail(`failed to initialize Brain: ${(exc as Error).message ?? exc}`);
   }
 

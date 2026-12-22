@@ -5,6 +5,7 @@ import { grokMcpServers } from "../../../src/core/install/grok-asset.ts";
 import { HOST_PAYLOAD_TARGETS, payloadForHost } from "../../../src/core/install/payload-host.ts";
 import { buildPayload, cliArgs } from "../../../src/core/install/payload.ts";
 import type { InstallOrigin } from "../../../src/core/install/origin.ts";
+import { loadInstallBlockSafe } from "../../helpers/install-settings.ts";
 
 // Paths only: nothing here touches the file system.
 const scratch = join(tmpdir(), "registry-command");
@@ -96,6 +97,7 @@ describe("registry command payload", () => {
       cwd: scratch,
       env: {},
       now: new Date(),
+      loadInstallBlockSafe,
       origin,
     };
     for (const target of HOST_PAYLOAD_TARGETS) {
@@ -122,6 +124,7 @@ describe("registry command payload", () => {
       cwd: scratch,
       env: {},
       now: new Date(),
+      loadInstallBlockSafe,
       origin,
     };
     for (const target of HOST_PAYLOAD_TARGETS) {

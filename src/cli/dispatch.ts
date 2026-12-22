@@ -90,17 +90,9 @@ import { VaultUnexaminableError } from "../core/vault-unexaminable.ts";
 import type { AdvisoryStream } from "./advisory-rail.ts";
 import { renderHelp, renderUsage } from "./help-render.ts";
 import { ownsInternalJson, wantsJsonFlag } from "./json-helpers.ts";
-import {
-  installCli,
-  renderInstallResult,
-  renderUninstallResult,
-  uninstallCli,
-} from "./install-cli.ts";
 import { windowsPathHint } from "./windows-path-hint.ts";
 import { cmdVersion } from "./version.ts";
-import { planUninstall, renderPlan } from "./uninstall.ts";
 import { CLI_COMMAND_MANIFEST, manifestForJson } from "./command-manifest.ts";
-import { COMPLETION_SHELLS, isCompletionShell, renderCompletions } from "./completions.ts";
 import { CLI_TRANSPORT_REACH } from "./transport-reach.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import {
@@ -251,12 +243,14 @@ async function ensureStoreAndReport(
   vault: string | null,
 ): Promise<EnsureBrainStoreResult | null> {
   const { ensureBrainStore } = await import("../core/install/init-store.ts");
+  const { claimViewWriter } = await import("../core/view/writer.ts");
   let store: EnsureBrainStoreResult;
   try {
     // A store created here is a new brain unless the vault holds a legacy
     // tree: it claims the dream owner role for this device.
-    store = ensureBrainStore({ configPath, dreamOwnerFor: { vault } });
+    store = ensureBrainStore({ configPath, claimViewWriter, dreamOwnerFor: { vault } });
   } catch (exc) {
+    if (exc instanceof MissingOperationError) throw exc;
     process.stderr.write(
       `error: failed to create the brain store: ${(exc as Error).message ?? exc}\n`,
     );
@@ -1401,7 +1395,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
   // is dispatched through the same switch-case-visible `mcp` command, so
   // the manifest census stays untouched.
   if (argv[0] === "token") {
-    const { handleMcpTokenCommand } = await import("./bootstrap/index.ts");
+    const { handleMcpTokenCommand } = await import("./bootstrap/token-cli.ts");
     return await handleMcpTokenCommand(argv.slice(1));
   }
   // The shared MCP process's own verbs (`serve`, `status`, `drain`):
@@ -1707,6 +1701,7 @@ export async function runMcpProbe(args: {
 
 async function cmdInstallCli(argv: string[]): Promise<number> {
   const { flags } = parseFlags(argv, { bindir: { type: "string" } });
+  const { installCli, renderInstallResult } = await import("./install-cli.ts");
   const result = await installCli({ bindir: flags["bindir"] as string | undefined });
   process.stdout.write(renderInstallResult(result));
   const pathHint = windowsPathHint(result.bindir);
@@ -1760,6 +1755,7 @@ async function cmdUninstall(argv: string[]): Promise<number> {
     : null;
   // A service that still runs keeps its configuration: nothing machine-local
   // is removed under it, and the run exits non-zero.
+  const { planUninstall, renderPlan } = await import("./uninstall.ts");
   const plan = planUninstall({
     configPath: config,
     applyLocal: Boolean(flags["apply-local"]) && watch?.serviceStillRuns !== true,
@@ -1772,6 +1768,7 @@ async function cmdUninstall(argv: string[]): Promise<number> {
   for (const line of watch?.lines ?? []) process.stdout.write(`${line}\n`);
   let returnCode = watch?.serviceStillRuns === true ? 1 : 0;
   if (flags["remove-cli"]) {
+    const { renderUninstallResult, uninstallCli } = await import("./install-cli.ts");
     const result = uninstallCli();
     process.stdout.write("\n" + renderUninstallResult(result));
     if (result.errors.length > 0) returnCode = 1;
@@ -1866,7 +1863,7 @@ function cmdHelp(argv: ReadonlyArray<string>): number {
   return 0;
 }
 
-function cmdCompletions(argv: ReadonlyArray<string>): number {
+async function cmdCompletions(argv: ReadonlyArray<string>): Promise<number> {
   // The shell is named either way: `--shell zsh`, the form the manifest
   // declares and the reference shows, or the positional `zsh`.
   // A list, so a second `--shell` is counted and refused rather than
@@ -1874,6 +1871,8 @@ function cmdCompletions(argv: ReadonlyArray<string>): number {
   const { flags, positional } = parseFlags(argv, { shell: { type: "string-array" } });
   const named = Array.isArray(flags["shell"]) ? flags["shell"] : [];
   const shells = [...named, ...positional];
+  const { COMPLETION_SHELLS, isCompletionShell, renderCompletions } =
+    await import("./completions.ts");
   if (shells.length !== 1) {
     process.stderr.write(
       `error: completions requires one shell, as --shell <name> or a positional name (${COMPLETION_SHELLS.join("|")})\n`,
@@ -1940,7 +1939,7 @@ export async function dispatchCommand(command: string, rest: string[]): Promise<
       case "install":
         return await (await import("./install/install.ts")).cmdInstall(rest);
       case "bootstrap":
-        return await (await import("./bootstrap/index.ts")).cmdBootstrap(rest);
+        return await (await import("./bootstrap/run.ts")).cmdBootstrap(rest);
       case "update":
         return await (await import("./update.ts")).cmdUpdate(rest);
       case "uninstall":
@@ -1952,7 +1951,7 @@ export async function dispatchCommand(command: string, rest: string[]): Promise<
       case "help":
         return cmdHelp(rest);
       case "completions":
-        return cmdCompletions(rest);
+        return await cmdCompletions(rest);
       // A string literal like every sibling case, and not the constant
       // the entry point matches the root flag's synonym through
       // (`main.ts`): `tests/cli/manifest-completeness.test.ts` reads this

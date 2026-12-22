@@ -42,7 +42,11 @@ import { readSingleLine } from "../brain/rollback-prompt.ts";
 import type { LaneConsentVerdict } from "../../core/brain/policy/index.ts";
 import { defaultConfigPath, discoverConfig, resolveVault } from "../../core/config.ts";
 import { defaultRegistry } from "../../core/install/registry.ts";
-import { VAULT_NOT_CONFIGURED_REASON, buildInstallEnv } from "../../core/install/env.ts";
+import {
+  VAULT_NOT_CONFIGURED_REASON,
+  buildInstallEnv,
+  openInstallBlockReader,
+} from "../../core/install/env.ts";
 import { assertNotRunnerCache } from "../../core/install/origin.ts";
 // The canonical adapter set registers itself into `defaultRegistry` at
 // module-load time via this barrel (single source of the adapter list).
@@ -208,10 +212,11 @@ export function resolveInstallVault(explicitVault: string | null, configPath: st
  * resolution: `--vault` then the canonical resolver, and the `--config`
  * the whole run is parameterised by.
  */
-function installEnvForArgs(args: ParsedInstallArgs): InstallEnv {
+async function installEnvForArgs(args: ParsedInstallArgs): Promise<InstallEnv> {
   return buildInstallEnv({
     vault: resolveInstallVault(args.vault, args.config),
     configPath: args.config,
+    loadInstallBlockSafe: await openInstallBlockReader(),
   });
 }
 
@@ -317,8 +322,8 @@ export async function cmdInstall(argv: string[]): Promise<number> {
   return await runTarget(args);
 }
 
-function runDetect(args: ParsedInstallArgs): number {
-  const env = installEnvForArgs(args);
+async function runDetect(args: ParsedInstallArgs): Promise<number> {
+  const env = await installEnvForArgs(args);
   const results = defaultRegistry.detectAll(env);
   if (args.json) {
     process.stdout.write(renderDetectJson(results));
@@ -364,7 +369,7 @@ function resolveTarget(value: string): InstallTargetId | null {
  * refusals are usage refusals, and each one names the flag and the
  * spelling it wanted.
  */
-function runFriction(args: ParsedInstallArgs): number {
+async function runFriction(args: ParsedInstallArgs): Promise<number> {
   const wantsDiff = args.base !== null || args.compare !== null;
   if (wantsDiff && args.target !== null) {
     process.stderr.write(
@@ -387,7 +392,7 @@ function runFriction(args: ParsedInstallArgs): number {
     if (value !== null && resolveTarget(value) === null) return refuseUnknownTarget(flag, value);
   }
 
-  const env = installEnvForArgs(args);
+  const env = await installEnvForArgs(args);
   let payload;
   try {
     payload = loadPayload(args, env);
@@ -475,7 +480,7 @@ function augmentPlanWithInstructionStep(
 async function runTarget(args: ParsedInstallArgs): Promise<number> {
   const adapter = defaultRegistry.get(args.target!);
   if (!adapter) return refuseUnknownTarget("--target", args.target!);
-  const env = installEnvForArgs(args);
+  const env = await installEnvForArgs(args);
   if (args.apply) {
     try {
       assertNotRunnerCache(env.origin);
@@ -701,7 +706,7 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
 }
 
 async function runCheck(args: ParsedInstallArgs): Promise<number> {
-  const env = installEnvForArgs(args);
+  const env = await installEnvForArgs(args);
   // `verify()` reads the per-vault sidecar manifest. With an unset vault,
   // every adapter would silently report "not-installed" off a bogus path
   // and the operator gets no signal that the vault is unconfigured.

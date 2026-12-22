@@ -34,7 +34,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { renameWithRetry } from "../../fs-atomic.ts";
 import { stampKey } from "../../fs/index.ts";
-import { normalizeAgentArgument } from "../../agent-identity.ts";
+import { normalizeAgentArgument } from "../../paths/index.ts";
 import { appendAuditRecord } from "../../reliability/audit.ts";
 import { SECRET_CUSTODY_AUDIT_DIR } from "../audit-dirs.ts";
 import { brainDirsForWrite } from "../paths.ts";

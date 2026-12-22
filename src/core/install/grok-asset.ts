@@ -19,7 +19,7 @@
 
 import { join } from "node:path";
 
-import { INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT } from "../brain/policy/blocks/install.ts";
+import { INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT } from "../paths/index.ts";
 import { payloadWithRuntimeIdentity, runtimeAgentNameFromPayload } from "./payload-host.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "./json-merge.ts";
 import type { GrokMcpEntry } from "./grok-config.ts";
