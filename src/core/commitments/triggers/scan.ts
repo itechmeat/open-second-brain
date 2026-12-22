@@ -4,6 +4,7 @@
  * findings through the adapters, and persists deduped triggers.
  */
 
+import { MissingOperationError } from "../../paths/index.ts";
 import { buildRetentionReview } from "../../rules/retention.ts";
 import { collisionCandidates, detectAgentCollisions } from "../../claims/truth/collision.ts";
 import { readClaimEvents } from "../../claims/truth/store.ts";
@@ -66,7 +67,8 @@ export function scanTriggers(vault: string, opts: ScanTriggersOptions): ScanTrig
     if (doctor.semantic_health !== undefined) {
       candidates.push(...candidatesFromHealth(doctor.semantic_health));
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
     // semantic health unavailable - skip the source
   }
   try {

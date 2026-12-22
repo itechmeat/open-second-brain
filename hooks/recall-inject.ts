@@ -408,8 +408,10 @@ async function main(): Promise<void> {
     let record = (decision: RecallInjectDecision, details: HookDetails = {}): void =>
       auditDecision(vault, decision, details);
     recordExpiry = () => record({ kind: "error", fault: RECALL_INJECT_FAULT.hookCeilingExceeded });
+    const { caps, invalid } = resolveRecallInjectCaps(configPath);
     let searchOperations: SearchConfigOperations;
     let configMembers: Pick<SearchGroupsOf<"config">, "SEARCH_CONFIG_MEMBERS">;
+    let retriever: ReturnType<typeof defaultRecallRetriever>;
     try {
       const search = (await import("../src/core/search/index.ts")).openSearch();
       const members = await search.groups("recallTelemetry", "config");
@@ -419,20 +421,7 @@ async function main(): Promise<void> {
       // The retriever's own group, loaded here so that its load is not paid
       // out of the retrieval budget. An empty prompt retrieves nothing.
       if (prompt.trim().length > 0) await search.crossVault();
-    } catch (exc) {
-      record(recallLoadError(exc));
-      return;
-    }
-
-    const sessionId = isRealSessionId(payload.session_id) ? payload.session_id : null;
-    const { caps, invalid } = resolveRecallInjectCaps(configPath);
-    const { sets: delivered, ledgerRead } = deliveredSetsFor(vault, configPath, sessionId);
-    const sliceConfig = slicesFor(vault);
-
-    const decisionFilter = await decisionFilterFor(configPath, vault);
-    const decision = await decideRecallInject(
-      prompt,
-      defaultRecallRetriever(
+      retriever = defaultRecallRetriever(
         configPath,
         vault,
         restrictToOwner,
@@ -441,27 +430,36 @@ async function main(): Promise<void> {
         reindexStartInput(),
         configMembers,
         caps.maxNotes,
-      ),
-      {
-        ...caps,
-        ...(decisionFilter !== undefined
-          ? {
-              decisionFilter,
-              // The decision wait ends at half the ceiling: on a hung
-              // provider the brief goes out without the model's filter
-              // instead of being lost to the ceiling.
-              decisionWaitLeftMs: () => decisionWaitMs(ceilingMs, Date.now() - startedAt),
-            }
-          : {}),
-        ...(sliceConfig.slices.length > 0
-          ? {
-              slices: sliceConfig.slices,
-              sliceRetriever: sliceRetrieverFor(configPath, vault, searchOperations, configMembers),
-            }
-          : {}),
-        ...delivered,
-      },
-    );
+      );
+    } catch (exc) {
+      record(recallLoadError(exc));
+      return;
+    }
+
+    const sessionId = isRealSessionId(payload.session_id) ? payload.session_id : null;
+    const { sets: delivered, ledgerRead } = deliveredSetsFor(vault, configPath, sessionId);
+    const sliceConfig = slicesFor(vault);
+
+    const decisionFilter = await decisionFilterFor(configPath, vault);
+    const decision = await decideRecallInject(prompt, retriever, {
+      ...caps,
+      ...(decisionFilter !== undefined
+        ? {
+            decisionFilter,
+            // The decision wait ends at half the ceiling: on a hung
+            // provider the brief goes out without the model's filter
+            // instead of being lost to the ceiling.
+            decisionWaitLeftMs: () => decisionWaitMs(ceilingMs, Date.now() - startedAt),
+          }
+        : {}),
+      ...(sliceConfig.slices.length > 0
+        ? {
+            slices: sliceConfig.slices,
+            sliceRetriever: sliceRetrieverFor(configPath, vault, searchOperations, configMembers),
+          }
+        : {}),
+      ...delivered,
+    });
     const hookDetails = {
       ...(invalid.length > 0 ? { config_invalid: invalid } : {}),
       ...(sliceConfig.invalid ? { slices_config: "invalid" } : {}),

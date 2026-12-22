@@ -2,9 +2,9 @@
 
 ## Catches around a call that takes a port
 
-Each of the 57 catches rethrows `MissingOperationError` before it answers; everything else is absorbed as the second column says. The third column names the proof:
+Each of the 59 catches rethrows `MissingOperationError` before it answers; everything else is absorbed as the second column says. The third column names the proof:
 
-- `pair`: `tests/contract/search-refusals.test.ts` raises a missing operation and an ordinary failure behind the catch.
+- `pair`: `tests/contract/search-refusals.test.ts` raises a missing operation and an ordinary failure behind the catch; for the trigger scan and the rerank fit `tests/core/brain/trigger-scan.test.ts` and `tests/core/search/rerank-fit-check.test.ts` do.
 - `refusal`: `tests/contract/search-operations-required.test.ts` leaves a member out and requires the refusal; `refusal and absorbed` holds the absorbed failure there too.
 - `list`: the place cannot be made to fail from outside without a production seam, because it composes its operations itself or the failing open has no parameter. The number of rethrowing catches per file is pinned in `tests/contract/search-refusals.test.ts`, and the composers are held complete by `tests/contract/search-config-composers.test.ts`.
 
@@ -30,6 +30,7 @@ Each rethrow was removed in turn in a scratch copy. The behaviour cases fail for
 | `src/core/brain/surprisal.ts`, `scoreSignalNovelty` | no novelty for any signal | pair |
 | `src/core/brain/temporal/operator-snapshot.ts`, the index | the index reads as absent | pair |
 | `src/core/brain/temporal/operator-snapshot.ts`, the doctor pass | the snapshot names the failed probe | pair |
+| `src/core/commitments/triggers/scan.ts`, the semantic health | the scan goes on without that source | pair |
 | `src/core/delivery/anticipatory-cache.ts`, `refreshAnticipatoryCache` | `refreshed: false` | pair |
 | `src/core/delivery/store-status.ts`, `indexBlock` | the index block holds an error text | refusal |
 | `src/core/install/doctor-readiness.ts`, `probeEmbeddingProvider` | a failed probe with the message | pair |
@@ -58,6 +59,7 @@ Each rethrow was removed in turn in a scratch copy. The behaviour cases fail for
 | `src/core/search/pipeline/store-open.ts`, the last open | a `SearchError` with both messages | pair |
 | `src/core/search/post-write-refresh.ts`, `readIndexEvidence` | an unreadable index | refusal and absorbed |
 | `src/core/search/post-write-refresh.ts`, `claimPostWriteRefresh` | `not_claimed` with the message | pair |
+| `src/core/search/rerank-fit-check.ts`, a sampled query | the query gives no signal | pair |
 | `src/core/search/search-config.ts`, the expansion of a registered provider | a provider that is not registered; the custody refusals leave by name as before | pair |
 | `src/core/search/search.ts`, `measureIndexBehind` | an unmeasured count | pair |
 | `src/core/search/self-heal.ts`, `healIndex` | a rebuild after a failed upgrade | list |
