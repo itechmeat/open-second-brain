@@ -458,15 +458,19 @@ export function restoreMigrationBackups(vault: string, backup: MigrationBackup):
     const parts = row.path.split("/");
     const target = join(vault, ...parts);
     const temp = join(dirname(target), `.${basename(target)}.${process.pid}.${Date.now()}.0.tmp`);
-    copyInto(join(backup.dir, FILES_DIR, ...parts), temp);
-    if (sha256File(temp) !== row.sha256) {
+    try {
+      copyInto(join(backup.dir, FILES_DIR, ...parts), temp);
+      if (sha256File(temp) !== row.sha256) {
+        throw new MigrationBackupError(`the restored ${row.path} does not match its backup`);
+      }
+      // The backup is readable by its owner only; the file keeps the mode it has.
+      const there = lstatSync(target, { throwIfNoEntry: false });
+      if (there?.isFile() === true) chmodSync(temp, there.mode & 0o777);
+      renameWithRetry(temp, target);
+    } catch (error) {
       rmSync(temp, { force: true });
-      throw new MigrationBackupError(`the restored ${row.path} does not match its backup`);
+      throw error;
     }
-    // The backup is readable by its owner only; the file keeps the mode it has.
-    const there = lstatSync(target, { throwIfNoEntry: false });
-    if (there?.isFile() === true) chmodSync(temp, there.mode & 0o777);
-    renameWithRetry(temp, target);
   }
   return backup.files.length;
 }

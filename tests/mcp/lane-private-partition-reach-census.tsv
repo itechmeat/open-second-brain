@@ -399,7 +399,7 @@ src/core/store-migration/brain-settings.ts::appendSchemaBaseline::appendRecord	n
 src/core/store-migration/brain-settings.ts::importBrainSettings::appendRecord	no-lane-decision	-	3
 src/core/store-migration/exporters.ts::exportLogEvent::appendFileSync	no-lane-decision	-	1
 src/core/store-migration/exporters.ts::remove::rmSync	no-lane-decision	-	1
-src/core/store-migration/exporters.ts::write::writeFileSync	primitive	a write helper: the caller match is a lane writer or a name collision; the decision is judged at the callers' rows	1
+src/core/store-migration/exporters.ts::write::atomicWriteFileSync	primitive	a write helper: the caller match is a lane writer or a name collision; the decision is judged at the callers' rows	2
 src/core/store-migration/incremental-reads.ts::saveIncrementalReads::atomicWriteFileSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/store-migration/journal.ts::appendJournalRows::appendFileSync	no-lane-decision	-	1
 src/core/store-migration/journal.ts::clearRollbackRecord::rmSync	no-lane-decision	-	3
@@ -417,7 +417,7 @@ src/core/store-migration/removal.ts::removeUnderGate::atomicWriteFileSync	not-re
 src/core/store-migration/removal.ts::removeUnderGate::rmSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	2
 src/core/store-migration/retire-adopted.ts::retireAdoptedLaneEntries::appendRecord	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
 src/core/store-migration/rollback.ts::dropHalfRestored::rmSync	no-lane-decision	-	1
-src/core/store-migration/rollback.ts::restoreBrain::rmSync	no-lane-decision	-	3
+src/core/store-migration/rollback.ts::restoreBrain::rmSync	no-lane-decision	-	4
 src/core/store-migration/rollback.ts::rollbackMigration::appendFileSync	no-lane-decision	-	2
 src/core/store-migration/rollback.ts::rollbackMigration::appendRecord	no-lane-decision	-	1
 src/core/store-migration/rollback.ts::writeRestoreRecord::atomicWriteFileSync	no-lane-decision	-	1

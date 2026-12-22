@@ -18,6 +18,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { BRAIN_RESTORE_STAGING_PREFIX } from "../../../src/core/brain/path-constants.ts";
 import { writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { migrationGatePath, readMigrationGate } from "../../../src/core/migration-gate.ts";
 import {
@@ -272,8 +273,24 @@ test("a stop while a backed-up file is put back leaves the file that was there",
   expect(() => restoreMigrationBackups(m.a.vault, backup)).toThrow(STOPPED);
   faults.restore();
   faults = null;
-  const now = legacyTree(m.brain);
-  for (const [rel, text] of before) expect([rel, now.get(rel)]).toEqual([rel, text]);
+  // Nor is a copy of the backup, which may hold a secret, left beside it.
+  expect([...legacyTree(m.brain)]).toEqual([...before]);
+});
+
+test("a restore whose staging copy fails leaves the tree, and no half copy, in the vault", () => {
+  const m = migrated();
+  const before = legacyTree(m.brain);
+  const real = fs.cpSync;
+  const spy = spyOn(fs, "cpSync").mockImplementation(((...args: Parameters<typeof fs.cpSync>) => {
+    real(...args);
+    if (String(args[1]).includes(BRAIN_RESTORE_STAGING_PREFIX)) throw new Error(STOPPED);
+  }) as never);
+  try {
+    expect(() => rollback(m.a.vault)).toThrow(STOPPED);
+  } finally {
+    spy.mockRestore();
+  }
+  expect([...legacyTree(m.brain)]).toEqual([...before]);
 });
 
 test.skipIf(process.platform === "win32")("a relative link is restored as it was", () => {
@@ -295,7 +312,7 @@ test("a tree another device removed is not rebuilt when a stop took the vault id
   expect(() => rollback(m.a.vault)).toThrow(RollbackRefusedError);
 });
 
-describe("a rollback stopped at each change of the restore, twice, then finished", () => {
+describe("a rollback stopped at points all through the restore, twice, then finished", () => {
   for (const edit of [false, true]) {
     test(edit ? "an edit between the runs survives" : "nothing else changes", () => {
       let reached = 0;
@@ -352,17 +369,20 @@ describe("a rollback stopped after the tree was restored", () => {
     const afterReplayed = (): never => {
       throw new Error(STOPPED);
     };
-    expect(() => rollback(m.a.vault, { hooks: { afterReplayed } })).toThrow(STOPPED);
+    // The fixture has a line no import reads, so the tree was kept: the error says where.
+    expect(() => rollback(m.a.vault, { hooks: { afterReplayed } })).toThrow(
+      /stopped by the test.*kept in .*rollback-kept/,
+    );
     expect(text(m, PAGE)).toBe(m.before.get(PAGE)!);
   };
 
   /** Stopped right after the changed preference was written back. */
   const stopAfterPage = (m: Migrated): void => {
-    const real = fs.writeFileSync;
-    const spy = spyOn(fs, "writeFileSync").mockImplementation(((...args: unknown[]) => {
-      (real as (...a: unknown[]) => void)(...args);
-      if (String(args[0]) === path(m, PAGE)) throw new Error(STOPPED);
-    }) as never);
+    const real = fs.renameSync;
+    const spy = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      real(from, to);
+      if (String(to) === path(m, PAGE)) throw new Error(STOPPED);
+    });
     try {
       expect(() => rollback(m.a.vault)).toThrow(STOPPED);
     } finally {
@@ -419,6 +439,48 @@ describe("a rollback stopped after the tree was restored", () => {
     const result = rollback(m.a.vault);
     expect(text(m, PAGE)).toContain(STORED);
     expect(existsSync(editsOf(result))).toBe(false);
+  });
+
+  test("a stop in the middle of writing a page back leaves the page whole", () => {
+    const m = changedSince();
+    const writeFile = fs.writeFileSync;
+    const write = fs.writeSync;
+    const half = (text: string): string => text.slice(0, Math.floor(text.length / 2));
+    // Whichever call writes the page: half of it reaches the disk, then the run stops.
+    const spies = [
+      spyOn(fs, "writeFileSync").mockImplementation(((file: string, data: string) => {
+        if (!String(data).includes(STORED)) return writeFile(file, data);
+        writeFile(file, half(data));
+        throw new Error(STOPPED);
+      }) as never),
+      spyOn(fs, "writeSync").mockImplementation(((fd: number, data: Buffer, ...rest: number[]) => {
+        const text = Buffer.from(data).toString("utf8");
+        if (!text.startsWith("---") || !text.includes(STORED)) {
+          return (write as (...a: unknown[]) => number)(fd, data, ...rest);
+        }
+        write(fd, half(text));
+        throw new Error(STOPPED);
+      }) as never),
+    ];
+    try {
+      expect(() => rollback(m.a.vault)).toThrow(STOPPED);
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+    expect(text(m, PAGE)).toBe(m.before.get(PAGE)!);
+    const result = rollback(m.a.vault);
+    expect(text(m, PAGE)).toContain(STORED);
+    expect(existsSync(editsOf(result))).toBe(false);
+  });
+
+  test("an edit that changes no field, a comment, is kept before the page is replaced", () => {
+    const m = changedSince();
+    stopBeforePages(m);
+    const commented = m.before.get(PAGE)!.replace("---\n", "---\n# a comment of mine\n");
+    m.a.write(`Brain/${PAGE}`, commented);
+    const result = rollback(m.a.vault);
+    expect(text(m, PAGE)).toContain(STORED);
+    expect(keptText(result, PAGE)).toBe(commented);
   });
 
   test("an edit of a page already written back is kept, and named after another stop", () => {

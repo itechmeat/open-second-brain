@@ -87,6 +87,7 @@ import {
   journalScopeFor,
   readMigrationBackup,
   restoreMigrationBackups,
+  sameEntry,
   snapshotCopyIn,
   type MigrationBackup,
 } from "./backup.ts";
@@ -263,6 +264,13 @@ function writeRestoreRecord(dir: string, record: RestoreRecord): RestoreRecord {
   return record;
 }
 
+/** Where the unfinished rollback of `runId` copied the tree or its edited pages, or null. */
+function keptSoFar(dir: string, runId: string): string | null {
+  return (
+    readState(dir)?.legacy_tree_kept ?? readRestoreRecord(dir, runId)?.legacy_tree_kept ?? null
+  );
+}
+
 /** The journal line a record gets before its write; its id alone follows the write. */
 const STARTED_PREFIX = "start ";
 /** The tail a start line names for a shard that had no chained row yet. */
@@ -321,12 +329,18 @@ function restoreBrain(vault: string, brainRoot: string): number {
     (name) => !BRAIN_SNAPSHOT_EXCLUDED_ENTRIES.includes(name),
   );
   mkdirSync(staging);
-  for (const name of entries) {
-    // Verbatim: a relative link would else name the extraction folder, gone soon.
-    cpSync(join(brainRoot, name), join(staging, name), {
-      recursive: true,
-      verbatimSymlinks: true,
-    });
+  try {
+    for (const name of entries) {
+      // Verbatim: a relative link would else name the extraction folder, gone soon.
+      cpSync(join(brainRoot, name), join(staging, name), {
+        recursive: true,
+        verbatimSymlinks: true,
+      });
+    }
+  } catch (error) {
+    // Nothing of the tree was deleted yet: leave no half copy of it in the vault.
+    rmSync(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    throw error;
   }
   for (const name of readdirSync(brain)) {
     if (BRAIN_SNAPSHOT_EXCLUDED_ENTRIES.includes(name) || join(brain, name) === staging) continue;
@@ -497,8 +511,6 @@ interface ReplayPlan {
    * entry's or a preference's own records only).
    */
   readonly folded: StoreRecord[];
-  /** Whether the tree holds the item `key` (a page's vault-relative path) as it was imported. */
-  asImported(key: string): boolean;
 }
 
 /**
@@ -561,7 +573,6 @@ function recordsToReplay(
   // Reading the restored tree left its garbage (`gc-hint.ts`).
   gcHint();
   const absent = scratch.map();
-  const imported = scratch.map();
   const unmarked = scratch.map();
   const entities = scratch.map();
   const folded: StoreRecord[] = [];
@@ -580,7 +591,6 @@ function recordsToReplay(
     if (mark !== null) {
       const own = sameJournalVault(markVault(scope, mark.vault, record), scope.vault);
       if (!own || !items.has(`${mark.key}\u0000${mark.sum}`)) absent.set(key, held);
-      else imported.set(mark.key, "");
       return;
     }
     if (copyNamesOtherVault(scope, record)) {
@@ -616,7 +626,6 @@ function recordsToReplay(
       }
     },
     folded,
-    asImported: (key) => imported.has(key),
   };
 }
 
@@ -680,29 +689,36 @@ function keepLegacyTree(vault: string, dir: string, earlier: string | null): str
 
 /**
  * What a resumed rollback does before its replay replaces a page of the
- * tree an earlier run restored: a page that is neither as it was imported
- * nor what the replay writes is an edit made in between, and is copied to
- * `dir/rollback-kept` first, noted before it is replaced so that a run
- * stopped here names it too. The version of the store is written back:
- * half a page an earlier run was writing looks like an edit as well.
+ * tree an earlier run restored: a page that holds neither the bytes of the
+ * snapshot nor what the replay writes is an edit made in between, and is
+ * copied to `dir/rollback-kept` first, noted before it is replaced so that a
+ * run stopped here names it too. The version of the store is written back.
+ * The snapshot is extracted once a page needs it; `close` removes it.
  */
 function keepEdited(
   vault: string,
   dir: string,
   restored: RollbackState,
-  plan: ReplayPlan,
-): { readonly state: () => RollbackState; readonly beforeReplace: BeforeReplace } {
+  extract: () => ReturnType<typeof extractSnapshotToTemp>,
+): {
+  readonly state: () => RollbackState;
+  readonly beforeReplace: BeforeReplace;
+  readonly close: () => void;
+} {
   let state = restored;
+  let snapshot: ReturnType<typeof extractSnapshotToTemp> | null = null;
   let into: string | null = null;
   const beforeReplace = (path: string, next: string | null): void => {
     if (entryAt(path)?.isFile() !== true) return;
     if (next !== null && readFileSync(path, "utf8") === next) return;
     const rel = relative(vault, path).split(sep);
-    if (plan.asImported(rel.join("/"))) return;
+    snapshot ??= extract();
+    // Below the folder as below `Brain/`, where a copy of the whole tree has it.
+    const inBrain = rel.slice(1);
+    if (sameEntry(path, join(snapshot.brainRoot, ...inBrain))) return;
     const first = state.legacy_tree_kept ?? keptPath(dir);
     into ??= freeName(first);
-    // Below the folder as below `Brain/`, where a copy of the whole tree has it.
-    const copy = join(into, ...rel.slice(1));
+    const copy = join(into, ...inBrain);
     // Replaced twice in one replay: the first copy is the edit.
     if (existsSync(copy)) return;
     mkdirSync(dirname(copy), { recursive: true });
@@ -710,7 +726,7 @@ function keepEdited(
     state = { ...state, legacy_tree_kept: first };
     writeState(dir, state);
   };
-  return { state: () => state, beforeReplace };
+  return { state: () => state, beforeReplace, close: () => snapshot?.cleanup() };
 }
 
 /** What a rollback checked before it took the gate, read again once it holds it. */
@@ -817,6 +833,7 @@ export function rollbackMigration(
   holdGateFor(vault, gateRun);
   recordMigrationGateProgress(gateRun, "restoring the legacy tree from the migration snapshot");
   let failure: { readonly error: unknown } | null = null;
+  let edits: ReturnType<typeof keepEdited> | null = null;
   // The maps with an entry per legacy item (the restored tree's items and
   // contents) move to a temporary file once they grow (`spill-map.ts`).
   const scratch = new MigrationScratch(
@@ -870,16 +887,10 @@ export function rollbackMigration(
           restored_backups,
           legacy_tree_kept: legacyTreeKept,
         };
-      } catch (error) {
-        // The run may never be resumed: what was taken out is named now.
-        if (noted.legacy_tree_kept !== null && error instanceof Error) {
-          error.message += `; the legacy tree as it stood is kept in ${noted.legacy_tree_kept}`;
-        }
-        throw error;
+        writeState(dir, state);
       } finally {
         extracted.cleanup();
       }
-      writeState(dir, state);
     }
 
     // A resumed rollback reads them now; the tree it restored waits.
@@ -891,7 +902,10 @@ export function rollbackMigration(
       "the restored tree waits for a resumed rollback",
     );
     const replayed: string[] = [];
-    const edits = keepEdited(vault, dir, state, plan);
+    const kept = keepEdited(vault, dir, state, () =>
+      extractSnapshot(vault, backup.snapshot, snapshotCopyIn(backup)),
+    );
+    edits = kept;
     // Read back from the scratch in fold order, one record at a time.
     function* exported(): IterableIterator<StoreRecord> {
       for (const { record } of plan.absent()) if (EXPORTED_KINDS.has(record.kind)) yield record;
@@ -902,7 +916,7 @@ export function rollbackMigration(
       { records: exported(), all: plan.folded },
       {
         ...replayJournal(dir),
-        ...(resumed ? { beforeReplace: edits.beforeReplace } : {}),
+        ...(resumed ? { beforeReplace: kept.beforeReplace } : {}),
         onStart: (record, tail) => {
           appendFileSync(
             join(dir, ROLLBACK_JOURNAL),
@@ -959,12 +973,18 @@ export function rollbackMigration(
       refused,
       unswitched,
       device_tokens_aside: tokensAside,
-      legacy_tree_kept: edits.state().legacy_tree_kept ?? null,
+      legacy_tree_kept: kept.state().legacy_tree_kept ?? null,
     };
   } catch (error) {
+    // The run may never be resumed: what it copied aside is named now.
+    const kept = keptSoFar(dir, checked.migration.run_id);
+    if (kept !== null && error instanceof Error) {
+      error.message += `; what stood in the legacy tree is kept in ${kept}`;
+    }
     failure = { error };
     throw error;
   } finally {
+    edits?.close();
     scratch.close();
     releaseGateAfter(vault, gateRun, failure);
   }

@@ -105,6 +105,12 @@ const UNARCHIVED_OUTSIDE: RecoverabilityFacts = Object.freeze({
   blastRadius: Object.freeze({ outsideBrainRoot: true }),
 });
 
+/** No archive behind it, and the bytes are inside the Brain tree and outside it. */
+const UNARCHIVED_BRAIN_AND_OUTSIDE: RecoverabilityFacts = Object.freeze({
+  recoveryPoint: false,
+  blastRadius: Object.freeze({ brainTopLevel: true, outsideBrainRoot: true }),
+});
+
 /** No archive behind it, and the bytes are the derived SQLite store. */
 const UNARCHIVED_DERIVED_STORE: RecoverabilityFacts = Object.freeze({
   recoveryPoint: false,
@@ -787,7 +793,7 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
     },
     "src/core/store-migration/backup.ts": {
       calls: ["renameSync", "rmSync"],
-      recovery: UNARCHIVED_OUTSIDE,
+      recovery: UNARCHIVED_BRAIN_AND_OUTSIDE,
       reason:
         "removes the test-restore scratch folder, old backup snapshots beyond the current one and stale sync-copy files in the device-local migration folder; a rollback renames a backed-up file, checked by hash, over its place in the vault; the verified current backup and manifest stay.",
     },

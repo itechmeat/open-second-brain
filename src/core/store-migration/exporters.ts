@@ -36,11 +36,13 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
-  writeFileSync,
+  statSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { canonicalJson } from "../integrity/index.ts";
 import { containedRecordPath } from "../record-path.ts";
 
@@ -154,10 +156,12 @@ function brainPath(vault: string, rel: unknown): string | null {
  */
 export type BeforeReplace = (path: string, next: string | null) => void;
 
+/** Atomic: a stop leaves the page as it was or as `text`. A link and the file's mode are kept. */
 function write(path: string, text: string, before?: BeforeReplace): void {
   before?.(path, text);
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, text);
+  const there = statSync(path, { throwIfNoEntry: false });
+  if (there === undefined) atomicWriteFileSync(path, text);
+  else atomicWriteFileSync(realpathSync(path), text, { mode: there.mode & 0o777 });
 }
 
 function remove(path: string, before: BeforeReplace | undefined): void {
