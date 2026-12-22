@@ -235,8 +235,11 @@ function updateMarker(change: (known: Set<string>) => boolean, strict = false): 
   }
 }
 
-/** Switches seen in this process, so a switched machine reads its store once. */
-const seenSwitched = new Set<string>();
+/**
+ * Switches seen in this process, so a switched machine reads its store once,
+ * each with the marker's stamp when it was last known to hold.
+ */
+const seenSwitched = new Map<string, string>();
 
 function writeMarker(root: string, device: string, strict = false): void {
   const key = markerKey(root, device);
@@ -255,7 +258,7 @@ function writeMarker(root: string, device: string, strict = false): void {
  */
 export function recordSwitchMarker(root: string, device: string): void {
   writeMarker(root, device, true);
-  seenSwitched.add(markerKey(root, device));
+  seenSwitched.set(markerKey(root, device), switchMarkerStamp());
 }
 
 /**
@@ -302,16 +305,20 @@ function configuredSwitchKey(configPath?: string): { root: string; device: strin
 
 /**
  * Whether the sticky marker (or this process) names `key` switched. The
- * memory of this process yields to a marker that can be read and no longer
- * names it: another process rolled the machine back. An absent or
- * unreadable marker takes nothing back.
+ * memory of this process yields to a marker that changed since and does not
+ * name it: another process rolled the machine back. An absent or unreadable
+ * marker takes nothing back, and neither does one this process could not
+ * write its switch to.
  */
 function markedKey(key: string): boolean {
   const stamp = switchMarkerStamp();
-  if (markerRead?.stamp !== stamp) markerRead = { stamp, named: readMarkerFile() };
+  // A failed read is not kept: the file may be readable at the next look.
+  if (markerRead?.stamp !== stamp || markerRead.named === null) {
+    markerRead = { stamp, named: readMarkerFile() };
+  }
   const { named } = markerRead;
-  if (named?.has(key) === true) seenSwitched.add(key);
-  else if (named !== null) seenSwitched.delete(key);
+  if (named?.has(key) === true) seenSwitched.set(key, stamp);
+  else if (named !== null && seenSwitched.get(key) !== stamp) seenSwitched.delete(key);
   return seenSwitched.has(key);
 }
 
@@ -351,8 +358,8 @@ function isSwitched(context: StoreOnlyContext, options: StoreOnlyOptions): boole
     switched = false;
   }
   if (switched && options.persistSwitch !== false) {
-    seenSwitched.add(key);
     writeMarker(root, device);
+    seenSwitched.set(key, switchMarkerStamp());
   }
   return switched;
 }
@@ -541,10 +548,15 @@ export function isStoreOnly(
  * layout (design D11 "Rollback"), so an unreadable store must no longer
  * answer store-only for it. Unlike a write of the marker, a clear that
  * fails throws (a lock that stays busy, a failed write): a rollback must
- * not report success while the marker still names the device.
+ * not report success while the marker still names the device. The marker is
+ * written also when it does not name the device, so that another process
+ * that knows the switch from the store alone sees a change and looks again.
  */
 export function clearSwitchMarker(root: string, device: string): void {
   const key = markerKey(root, device);
   seenSwitched.delete(key);
-  updateMarker((known) => known.delete(key), true);
+  updateMarker((known) => {
+    known.delete(key);
+    return true;
+  }, true);
 }

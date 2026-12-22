@@ -27,10 +27,12 @@
  * inventing a reason it did not read.
  *
  * The same holds for a marker nobody can look at (a folder this account
- * may not enter, a link loop, a failing disk): only a look that proves
- * nothing is there reads as absent. That refusal names the place to make
- * readable, since a brain that was never frozen meets it too and has no
- * freeze to lift.
+ * may not enter, a failing disk): only a look that proves nothing is there
+ * reads as absent. That refusal names the place to make readable, since a
+ * brain that was never frozen meets it too and has no freeze to lift. A link
+ * at the marker's place that leads nowhere (a loop, a target that is gone)
+ * stops writes as well, and there `unfreeze` is the way out: it removes the
+ * link.
  *
  * ## The two lanes
  *
@@ -41,7 +43,7 @@
  * log appender and the freeze's own marker writer.
  */
 
-import { readFileSync, statSync } from "node:fs";
+import { lstatSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 
 import { stampOfStats, stampVouches, type FileStamp } from "../fs/index.ts";
@@ -76,6 +78,9 @@ const SITE = "brain.freeze";
  * for whoever hits it, including the operator who set it.
  */
 export const FREEZE_NEXT_COMMAND = "o2b brain unfreeze";
+
+/** The command that names the place to make readable, when the marker cannot be examined. */
+const EXAMINE_NEXT_COMMAND = "o2b brain doctor";
 
 /**
  * The reason reported when the marker is present and could not be read.
@@ -199,7 +204,11 @@ export class VaultFrozenError extends Error {
     this.frozen_at = marker.frozen_at;
     this.by = marker.by;
     this.reason = marker.reason;
-    this.next_command = FREEZE_NEXT_COMMAND;
+    // Unfreezing cannot remove a marker behind a place this account may not enter.
+    this.next_command =
+      freezeMarkerUnexamined(marker) && !freezeMarkerBrokenLink(marker)
+        ? EXAMINE_NEXT_COMMAND
+        : FREEZE_NEXT_COMMAND;
   }
 }
 
@@ -264,14 +273,32 @@ export function resetFreezeMarkerCache(): void {
 /** Errors of a look that prove no marker is at the path. */
 const ABSENT_CODES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR", "ENAMETOOLONG"]);
 
+/** How the reason of a marker that is a link nobody can follow begins. */
+const BROKEN_LINK_REASON = `${FREEZE_MARKER_UNREADABLE_REASON} (broken link, `;
+
+const codeOf = (err: unknown): string => (err as NodeJS.ErrnoException | null)?.code ?? "unknown";
+
 /** The marker a failed look stands for: none when the failure proves absence, else a freeze. */
 function markerOfFailedLook(err: unknown): FreezeMarker | null {
-  const code = (err as NodeJS.ErrnoException | null)?.code ?? "unknown";
+  const code = codeOf(err);
   if (ABSENT_CODES.has(code)) return null;
   return Object.freeze({
     ...UNREADABLE_MARKER,
     reason: `${FREEZE_MARKER_UNREADABLE_REASON} (${code})`,
   });
+}
+
+/**
+ * Whether anything stands, or may stand, at `path`, the place of a marker:
+ * false only when the look proves nothing is there. A link counts, whatever
+ * it leads to.
+ */
+export function freezeMarkerMayStandAt(path: string): boolean {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+  } catch (err) {
+    return !ABSENT_CODES.has(codeOf(err));
+  }
 }
 
 /**
@@ -283,6 +310,22 @@ export function freezeMarkerUnexamined(marker: FreezeMarker): boolean {
   return (
     marker.frozen_at === "" && marker.reason.startsWith(`${FREEZE_MARKER_UNREADABLE_REASON} (`)
   );
+}
+
+/**
+ * Whether an unexamined `marker` is a link at the marker's own place that
+ * cannot be followed, which `unfreeze` removes.
+ */
+export function freezeMarkerBrokenLink(marker: FreezeMarker): boolean {
+  return marker.frozen_at === "" && marker.reason.startsWith(BROKEN_LINK_REASON);
+}
+
+/** What makes writing go on past a marker that cannot be examined, worded once. */
+export function unexaminedMarkerRemedy(marker: FreezeMarker): string {
+  return freezeMarkerBrokenLink(marker)
+    ? `It is a link that cannot be followed: \`${FREEZE_NEXT_COMMAND}\` removes the link, and writing goes on`
+    : "Make its folder and every folder above it readable for this account, and writing goes on " +
+        `unless the vault is frozen; then \`${FREEZE_NEXT_COMMAND}\` lifts it`;
 }
 
 /** Parse the marker's bytes, or report the unreadable collapse. */
@@ -315,17 +358,29 @@ function markerAt(path: string): FreezeMarker | null {
   // an absent marker is the steady state, and the throwing form built and
   // discarded one Error, with its stack, per guarded write. The `catch`
   // stays because the option suppresses ENOENT only: every other stat
-  // failure (EACCES, ELOOP) is a freeze nobody can read, not an absence.
+  // failure (EACCES) is a freeze nobody can read, not an absence. The look
+  // does not follow a link, or one whose target is gone would read as absent.
   // Taken before the stat, so it is no later than the read of the bytes.
   const readAtMs = Date.now();
   let stat;
   try {
     // bigint: the inode compared below is exact on Windows too (NTFS ids
     // exceed 2^53; `fs-identity.ts`).
-    stat = statSync(path, { bigint: true, throwIfNoEntry: false });
+    stat = lstatSync(path, { bigint: true, throwIfNoEntry: false });
   } catch (err) {
     MARKER_STAMPS.delete(path);
     return markerOfFailedLook(err);
+  }
+  if (stat?.isSymbolicLink() === true) {
+    try {
+      stat = statSync(path, { bigint: true });
+    } catch (err) {
+      MARKER_STAMPS.delete(path);
+      return Object.freeze({
+        ...UNREADABLE_MARKER,
+        reason: `${BROKEN_LINK_REASON}${codeOf(err)})`,
+      });
+    }
   }
   if (stat === undefined) {
     MARKER_STAMPS.delete(path);
@@ -404,16 +459,8 @@ function peekedMarker(pending: () => ReturnType<typeof pendingStateSources>): Fr
   for (const source of sources) {
     const rel = relative(source.to, target);
     if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) continue;
-    const copy = join(source.from, rel);
-    let present: boolean;
-    try {
-      present = statSync(copy, { throwIfNoEntry: false }) !== undefined;
-    } catch (err) {
-      const unexamined = markerOfFailedLook(err);
-      if (unexamined !== null) return unexamined;
-      present = false;
-    }
-    if (present) return parseMarker(copy);
+    const copy = markerAt(join(source.from, rel));
+    if (copy !== null) return copy;
   }
   return null;
 }
@@ -428,9 +475,8 @@ export function vaultFrozenNotice(vault: string, marker: FreezeMarker): Degradat
       path: resolve(vault),
       detail:
         `refusing to write: the freeze marker ${BRAIN_INTERNAL_STATE_REL}/${FROZEN_MARKER_FILE} ` +
-        `cannot be examined (${why}), so this vault counts as frozen. Make its folder and every ` +
-        "folder above it readable for this account (`o2b brain doctor` names the place), and " +
-        `writing goes on unless the vault is frozen; then \`${FREEZE_NEXT_COMMAND}\` lifts it`,
+        `cannot be examined (${why}), so this vault counts as frozen. ` +
+        `${unexaminedMarkerRemedy(marker)}. \`${EXAMINE_NEXT_COMMAND}\` names the place`,
     });
   }
   return degradationNotice({

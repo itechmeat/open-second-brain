@@ -5,17 +5,23 @@
  * format, or an older identity file without the field, opens as before.
  */
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { readFreezeMarker, resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { openPolicy } from "../../../src/core/brain/policy/index.ts";
+import { defaultConfigPath } from "../../../src/core/config.ts";
+import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { initPreflight } from "../../../src/core/store-engine/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import {
   inspectStore,
   openStore,
   readStoreId,
-  StoreOpenError,
+  StoreFormatError,
+  StoreIdentityError,
 } from "../../../src/core/store/store-open.ts";
+import { recordSwitchMarker } from "../../../src/core/store/store-only.ts";
 import { configuredStoreLocationFacts } from "../../../src/core/store/store-location.ts";
 import { runAutoTransition } from "../../../src/core/store-migration/auto-transition.ts";
 import { runMigration } from "../store-migration/fixtures/migrate.ts";
@@ -51,11 +57,19 @@ function setFormat(format: unknown): void {
   }
 }
 
-const tree = (): string[] => (readdirSync(a.storeRoot, { recursive: true }) as string[]).toSorted();
+/** Every entry of the store with its bytes, so a line added to a shard shows too. */
+const tree = (): string[] =>
+  (readdirSync(a.storeRoot, { recursive: true }) as string[]).toSorted().map((rel) => {
+    const path = join(a.storeRoot, rel);
+    return statSync(path).isFile() ? `${rel}\u0000${readFileSync(path, "utf8")}` : rel;
+  });
 
 for (const format of [2, 99, "next", null, -1, 0, 0.5]) {
   test(`format ${JSON.stringify(format)}: refused before any write, with what to do`, () => {
     const handle = a.store();
+    // The automatic import runs on a switched machine only.
+    recordSwitchMarker(handle.root, handle.device);
+    writeFileSync(join(a.vault, "Brain", "inbox", "late.md"), "---\nid: late\n---\nA late page.\n");
     setFormat(format);
     const before = tree();
     const shared = join(a.storeRoot, "shared");
@@ -69,9 +83,9 @@ for (const format of [2, 99, "next", null, -1, 0, 0.5]) {
     ]) {
       expect(read).toThrow(/format .*update Open Second Brain/);
     }
-    expect(() => openStore({ root: a.storeRoot, device: "dev-a" })).toThrow(StoreOpenError);
+    expect(() => openStore({ root: a.storeRoot, device: "dev-a" })).toThrow(StoreFormatError);
+    expect(() => readStoreId(shared)).toThrow(StoreFormatError);
     expect(() => initPreflight(a.storeRoot, ["shared"])).toThrow(/update Open Second Brain/);
-    expect(tree()).toEqual(before);
     // Status and the automatic import report it; neither throws.
     expect(configuredStoreLocationFacts().error).toContain("update Open Second Brain");
     expect(
@@ -81,10 +95,20 @@ for (const format of [2, 99, "next", null, -1, 0, 0.5]) {
         agent: "t",
         vaultId: null,
         trigger: "session-start",
-      }).status,
-    ).toBeString();
+      }),
+    ).toEqual({ status: "error", error: expect.stringContaining("update Open Second Brain") });
+    expect(tree()).toEqual(before);
   });
 }
+
+test("an identity file that holds no object is named as one with no store id", () => {
+  const path = join(a.storeRoot, "shared", "store.json");
+  for (const text of ["null", "7", "[]"]) {
+    writeFileSync(path, text);
+    expect(() => readStoreId(join(a.storeRoot, "shared"))).toThrow(StoreIdentityError);
+    expect(() => readStoreId(join(a.storeRoot, "shared"))).toThrow(path);
+  }
+});
 
 for (const hook of ["active-inject", "view-render"]) {
   test(`the ${hook} hook of a switched machine survives a newer store and writes nothing`, async () => {
@@ -108,6 +132,21 @@ for (const hook of ["active-inject", "view-render"]) {
     expect(readdirSync(join(a.vault, "Brain"), { recursive: true })).toHaveLength(legacy);
   });
 }
+
+test("a frozen switched machine stays frozen once another machine raised the store's format", async () => {
+  expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+  a.use();
+  const { freezeVault } = await openPolicy({
+    vault: a.vault,
+    configPath: defaultConfigPath(),
+    deviceProvider: () => "dev-a",
+  }).freeze();
+  freezeVault({ agent: "@operator", reason: "maintenance" });
+  setFormat(2);
+  forgetMachineStateCache();
+  resetFreezeMarkerCache();
+  expect(readFreezeMarker(a.vault)?.reason).toBe("maintenance");
+});
 
 for (const format of [1, undefined]) {
   test(`format ${String(format)}: opens and takes records`, () => {

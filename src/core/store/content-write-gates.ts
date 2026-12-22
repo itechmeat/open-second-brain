@@ -29,10 +29,16 @@ import { join, resolve } from "node:path";
 
 import { BRAIN_INTERNAL_STATE_REL, BRAIN_ROOT_REL } from "../brain/path-constants.ts";
 import { pathPresent } from "../fs/index.ts";
-import { assertNoMigrationInProgress, migrationGateRefuses } from "../migration-gate.ts";
+import {
+  assertNoMigrationInProgress,
+  migrationGateRefuses,
+  MigrationInProgressError,
+} from "../migration-gate.ts";
+import { withConfigFile } from "../paths/index.ts";
 import {
   assertVaultNotFrozen,
   assertVaultNotFrozenPeeked,
+  freezeMarkerMayStandAt,
   FROZEN_MARKER_FILE,
   readStoreFreezeMarkerPeeked,
   vaultFrozenNotice,
@@ -76,14 +82,29 @@ export function assertStoreNativeWrite(
   ) {
     assertNoMigrationInProgress(root);
   }
+  // The full check finds this machine's state by the default config: the one
+  // the caller named has to be that for its time.
+  const assertNotFrozen = (): void =>
+    withConfigFile(context.configPath, () => assertStoreContentWrite(root));
   if (mayBeAt(root, join(root, BRAIN_ROOT_REL))) {
-    if (mayBeAt(root, markerIn(root))) assertStoreContentWrite(root);
+    if (freezeMarkerMayStandAt(markerIn(root))) assertNotFrozen();
     return;
   }
   // The state of a vault with no pages, kept before its store existed or since.
   const fresh = freshVaultRel(root);
   const kept = [deviceStateDir(configuredStoreId(context.configPath)), deviceStateDir(null)];
-  if (kept.some((dir) => mayBeAt(root, markerIn(join(dir, fresh))))) assertStoreContentWrite(root);
+  if (kept.some((dir) => freezeMarkerMayStandAt(markerIn(join(dir, fresh))))) assertNotFrozen();
+}
+
+/**
+ * Whether `err`, or the failure a store write wrapped, is the refusal of a
+ * stopped brain: a freeze or a migration, which ends without a repair.
+ */
+export function isContentStop(err: unknown): boolean {
+  const cause = err instanceof Error ? err.cause : undefined;
+  return [err, cause].some(
+    (e) => e instanceof VaultFrozenError || e instanceof MigrationInProgressError,
+  );
 }
 
 /** Whether something is, or may be, at `path`: a place that cannot be examined asks the full check. */

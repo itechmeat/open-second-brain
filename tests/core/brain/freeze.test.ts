@@ -185,10 +185,16 @@ describe("unfreezing", () => {
     expect(events("unfreeze")[0]!["reason"]).toBe(FREEZE_MARKER_UNREADABLE_REASON);
   });
 
-  test.skipIf(IS_WINDOWS)("lifts a marker that is a link loop, by removing the link", () => {
+  test.skipIf(IS_WINDOWS).each([
+    ["a link loop", (path: string) => path],
+    ["a link whose target is gone", (path: string) => `${path}.gone`],
+  ] as const)("lifts a marker that is %s, by removing the link", (_name, target) => {
     const path = frozenMarkerPath(vault);
     mkdirSync(dirname(path), { recursive: true });
-    symlinkSync(path, path);
+    symlinkSync(target(path), path);
+    expect(() =>
+      freezeVault(vault, { agent: "@operator", deviceProvider: () => "laptop", now: AT }),
+    ).toThrow(/removes the link/);
     expect(unfreezeVault(vault, { agent: "@operator", now: AT }).changed).toBe(true);
     expect(readFreezeMarker(vault)).toBeNull();
   });

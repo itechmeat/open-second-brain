@@ -29,6 +29,7 @@ import {
   freezeMarkerUnexamined,
   frozenMarkerPath,
   readFreezeMarker,
+  unexaminedMarkerRemedy,
 } from "../freeze-marker.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
@@ -49,8 +50,7 @@ export const frozenVaultCheck: DoctorCheck = {
         path,
         message:
           `the freeze marker ${path} cannot be examined (${marker.reason}), so every content ` +
-          "write is refused as on a frozen vault. Make its folder and every folder above it " +
-          `readable for this account; if the vault is frozen, \`${FREEZE_NEXT_COMMAND}\` lifts it`,
+          `write is refused as on a frozen vault. ${unexaminedMarkerRemedy(marker)}`,
       } satisfies DoctorIssue);
       return;
     }
