@@ -225,8 +225,12 @@ function payloadGc(argv: string[]): number {
 /** What the operator can do about places the gc could not read. */
 function waysOut(unread: PayloadGcResult["unread"]): string {
   const own = unread.find((gap) => gap.ignorable);
-  const word = (path: string): string =>
-    process.platform === "win32" ? windowsShellWords(path).powershell : shellWord(path);
+  const word = (path: string): string => {
+    if (process.platform !== "win32") return shellWord(path);
+    const { cmd, powershell } = windowsShellWords(path);
+    if (cmd === powershell) return powershell;
+    return `${powershell} in PowerShell${cmd === null ? "" : `, ${cmd} in cmd.exe`}`;
+  };
   const fixed = unread.some((gap) => !gap.ignorable && gap.path !== MORE_UNREAD);
   return (
     "Make each place readable and run it again" +

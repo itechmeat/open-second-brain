@@ -145,6 +145,7 @@ export function outsideReferences(vault: string, configPath?: string): OutsideRe
       const others = new Set<string>();
       const missing = new Set<string>();
       const standIns = new Set<string>();
+      const intact = new Set<string>();
       const configured = resolveVault(configPath);
       if (configured !== null) others.add(realPathOf(configured));
       try {
@@ -155,7 +156,7 @@ export function outsideReferences(vault: string, configPath?: string): OutsideRe
           }
           // A folder that took the place of the bound one is read as well,
           // but it is not that vault.
-          if (bound.there && bound.gone !== null) standIns.add(realPathOf(bound.vault));
+          if (bound.there) (bound.gone === null ? intact : standIns).add(realPathOf(bound.vault));
           if (bound.there) others.add(realPathOf(bound.vault));
           else missing.add(realPathOf(bound.vault));
         }
@@ -180,7 +181,7 @@ export function outsideReferences(vault: string, configPath?: string): OutsideRe
           root: other,
           label: other,
           partition: null,
-          ...(standIns.has(other) ? {} : { isVault: true as const }),
+          ...(standIns.has(other) && !intact.has(other) ? {} : { isVault: true as const }),
           mustExist: true,
         });
       }

@@ -500,8 +500,24 @@ describe("payload gc with several vaults on one store", () => {
       const file = JSON.parse(readFileSync(vaultBindingPath(), "utf8")) as object;
       const moved = JSON.stringify(file, (key, value: unknown) => (key === "dev" ? "1" : value));
       writeFileSync(vaultBindingPath(), moved);
-      expect(gcOf(second).unread.map((gap) => gap.path)).toContain(place);
+      const gap = gcOf(second).unread.find(({ path }) => path === place);
+      expect(gap?.reason).toContain("bind it again if it is the same vault");
       expect(kept(sha)).toBe(true);
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "a bound vault counts as read when another one's path now leads to it",
+    () => {
+      switchMachine();
+      storePayload("QUJD");
+      const [second, third] = [vaultAt("second"), vaultAt("third")];
+      for (const vault of [third, second]) bind(vault);
+      const place = realpathSync(second);
+      rmSync(third, { recursive: true });
+      symlinkSync(second, third);
+      const result = gc(false);
+      expect(result.vaultsRead.map((vault) => realpathSync(vault))).toContain(place);
     },
   );
 

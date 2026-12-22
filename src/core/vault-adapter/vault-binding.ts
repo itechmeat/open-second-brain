@@ -301,8 +301,13 @@ export function vaultsBoundToStore(root: string, storeId: string | null): BoundV
     let gone: string | null = null;
     if (!there) {
       gone = "it is a vault bound to this brain store, and it is not there now";
-    } else if (now !== null && (differs(ino, now.ino) || differs(dev, now.dev))) {
+    } else if (now !== null && differs(ino, now.ino)) {
       gone = "another folder is there now than the vault bound to this brain store";
+    } else if (now !== null && differs(dev, now.dev)) {
+      // Some file systems get another number with each mount.
+      gone =
+        "its disk has another number than when the vault was bound to this brain store; " +
+        "bind it again if it is the same vault";
     }
     return { vault, gone, there };
   });
