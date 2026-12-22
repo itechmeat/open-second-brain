@@ -1,0 +1,321 @@
+# Design
+
+## Context
+
+`src/core/topics/` folds topic records into topics, serves the changes a person or an agent asks for, lets a note join a topic, and lets the nightly pass group and route records with the help of closed questions. The catalogue gives it layer `domain` and tier 1, after `core/dream` and before the board, the pulse board and the view.
+
+M is a measurement on the branch of the search module, P a projection. Task 0.2 repeats them on the merged base.
+
+| Fact | Figure |
+| --- | --- |
+| Files, lines | 29, 9191 (M) |
+| Files above 700 lines | 5: `planning.ts` 1110, `decide-operations.ts` 1004, `plan.ts` 937, `fold.ts` 871, `actions.ts` 757 (M) |
+| Declared modules it imports | 7: policy, secrets, decision model, paths, rules, store engine, text (M) |
+| Inner files of declared modules it imports | 7: `config-exports.ts` of policy, `owner-protection.ts` of secrets, `scoped-rule-key.ts` of rules, and `contract.ts`, `questions.ts`, `questions-topics.ts`, `topic-operation-vocabulary.ts` of the decision model (M) |
+| Host files it imports | 2: `src/core/config.ts`, `src/core/runtime/platform-dirs.ts` (M) |
+| Files of a later module, shims, planned files outside the root | 0 (M) |
+| Other source files it imports | 47, among them 24 under `src/core/store/`, 12 of the dream, 1 of store migration and the 2 host files (M) |
+| Carried baseline entries | 10, all of D1 (M) |
+| Names and edges from outside | 96 names; 269 edges; 88 test files import inner files (M) |
+| `require`, reads of `process`, child processes, dynamic imports | none (M) |
+| State at module level | the memo `HEAD_TOKENS` in `plan.ts`, a `WeakMap` keyed by a folded topic (M) |
+| Effect at load | `decide-operations.ts` registers eight work operations: the seven closed questions and `topic-wording` (M) |
+| Cycles | the unit is in the one large cycle of units; no line of `boundaries/cycle-cuts.jsonl` names it (M) |
+| Catch blocks | 15 (M) |
+
+**Loads on the base (M).** The files under `src/` a fresh process resolved on the fixture of the route tests. The last two columns count the files of the two units among them.
+
+| Route | All | Topics | Dream |
+| --- | --- | --- | --- |
+| `topic list`, `review`, `create`, `show` | 422 each | 19 | 18 |
+| `brain digest` | 550 | 16 | 18 |
+| `brain note` | 409 | 5 | 17 |
+| `brain note --topic` | 434 | 21 | 18 |
+| `brain dream`, live and dry | 829 | 22 | 64 |
+| `dream run` | 824 | 22 | 67 |
+| `dream status`, `dream queue` | 804 each | 22 | 67 |
+| `brain doctor` | 993 | 14 | 33 |
+| `brain status` | 1038 | 14 | 58 |
+| `store status` | 538 | 2 | 13 |
+| `view render` | 433 | 10 | 0 |
+| `brain_topic`, `brain_storage` | 1496 | 28 | 72 |
+| `brain_note` | 1499 | 28 | 72 |
+| `brain_dream` | 1503 | 28 | 72 |
+| `brain_brief` with the digest view | 1510 | 28 | 72 |
+| `o2b://topic/{id}` | 1504 | 28 | 70 |
+| `o2b://digest/latest` | 1510 | 28 | 70 |
+
+`topic show` and `brain note --topic` were traced with an id and a name the fixture lacks, so both end in a refusal. `brain maintenance run` loaded 918 files and ended with exit code 1, because the index step found its lock taken. Task 0.2 traces the three on their successful path.
+
+The static closures of seven hooks hold topic files: `active-inject` 6, `neighbour-updates` 5, `pulse-reply` 10, `pulse-session-end` 10, `session-capture` 4, `stop-log-guardrail` 10 and `view-render` 10 (M).
+
+**Commands.** `bun run boundaries:measure -- --module core/topics` prints the files, the edges and their classes. `bun run boundaries:measure -- --save <dir> --base origin/main` saves the load sets and the graph. `tests/helpers/route-load-trace.ts` traces a route, a tool, a resource or a hook. `rg -n 'catch' src/core/topics` lists the catch blocks.
+
+## What the earlier version said and why it changed
+
+| Earlier text | Now | Reason |
+| --- | --- | --- |
+| The door exports about 45 values, and consumers import them | The door exports an opener, types and load-time constants | Every accepted door is light. A door with values loads the whole unit at each consumer |
+| A `TopicsContext` for every function, and no file takes a configuration path | A function names the inputs it reads. The configuration path stays an explicit parameter | The accepted modules keep it. The context would change 12 files of the board and 14 of the view while their own changes are open |
+| Topics follow the operations list of their caller | The registry stays in the dream; topics register by an explicit call | `dream-door` keeps the registry |
+| The seven request builders lie in the topic operations | They lie in `queue/decision-executor.ts` of the dream and stay there | They never moved; `decide-questions.ts` holds the text and the use of an answer only. The requirement about their requests is dropped |
+| The closed questions import the dream door inside the call | A composer loads it before the pass | No dynamic import stands inside an operation that writes |
+| A route may gain up to 75 files | No route gains a file | The rule of the series |
+| A digest without a topics context renders no topic section | It is refused by the name of the missing operation | A section that disappears is a hidden failure |
+| The digest resource needs an asynchronous request handler | `readResource` is asynchronous already and takes the group | An earlier change made it so |
+| A characterization test is to be written | `tests/contract/topics-characterization.test.ts` exists | An earlier change wrote it |
+| One pull request after nine named changes | Two, and part 1 starts now | Only the dream is still open |
+
+## Decision 1. Two parts, and what each one accepts
+
+Part 1 changes behaviour in four places and dependencies in the rest. Part 2 moves consumers and declares. The parts have different preconditions, so one pull request would hold all of it back until the dream is declared.
+
+The template asks for one kind of work per pull request. So each correction is a commit of its own, comes before the seams, and depends on none of them. If the owner of the merge wants them sooner, the four commits with G5 and G6 are a complete change.
+
+| | Part 1 | Part 2 |
+| --- | --- | --- |
+| Accepted when | every row of Decision 2 has a passing test that failed once without its guard; the listing prints no `host` line and no `inner` line; no load set grows | the listing prints `level declared` and no `inner`, `host`, `later` or `shim` line; the door test, the route pins and the promises pass |
+| A violation that must fail | a static value import of the dream in `planning.ts`; a rejected signal in a request; a composer without one member | a value export of `actions.ts` in the door; a static import of a group file in `src/cli/topic.ts`; a tier that differs from the catalogue |
+
+**Why not declare before the dream.** The unit imports 12 files of the dream. Declared first, they would be 12 exceptions, and the declaration of the dream would have to remove them in its own pull request (rule M2).
+
+| Step of the template | Here |
+| --- | --- |
+| Admission, measurement | Context, task 0.2 |
+| Cuts | Decisions 3 to 6, part 1 |
+| Door and handle | Decision 8 |
+| Declaration, exceptions, catalogue | Decision 9 |
+| Consumers | Decision 8 |
+| Contract page, promises | Decision 10 |
+| Loads | Decision 7 |
+| Acceptance | section 9 of the tasks |
+
+## Decision 2. The promises and the tests that hold them
+
+**Held today.** Each guard was removed once in a disposable copy, and the named test failed.
+
+| Promise | Guard in | Test |
+| --- | --- | --- |
+| A caller below local reach sees and changes no private topic | `read.ts` | `tests/mcp/brain-topic.test.ts`, "below local reach a private topic does not exist" |
+| It sees no shared record that carries a private region | `read.ts` | same file, "a shared topic record that carries a private region is withheld" |
+| It cannot claim human authority | `actions.ts` | same file, "below local reach human authority is refused and nothing is written" |
+| It gets topic text fenced | `actions.ts` | same file, "every topic text of list and show is fenced" |
+| It gets no text of a held signal made private later | `held-records.ts` | `topic-page-records.test.ts`, "a signal made private later is listed at local reach and withheld below it" |
+| The held listing shows no signal the product forgot | `held-records.ts` | same file, "the held listing never shows a signal the product forgot" |
+| The status counts leave private records out | `plan-outcome.ts` | `record-project-review.test.ts`, `record-project-topics.test.ts` |
+| A record captured as private becomes a private topic only | `candidates.ts` | `decide-privacy-matrix.test.ts`; `planning.test.ts`, "a cluster of private records becomes a private topic" |
+| A private region reaches no title, goal or provider | `candidates.ts` | `decide-privacy-and-owner.test.ts` |
+| An edit of a private item, a move of a private record and an undo of a private record stay private | `write.ts` | `brain-topic.test.ts`, `brain-note-topic.test.ts` |
+| A malformed change writes nothing | `records.ts` | `tests/core/topics/write.test.ts`, `brain-topic.test.ts` |
+| A change over an unreadable shard writes nothing, and no path is named below local reach | `write.ts` | `brain-topic.test.ts`, "a partly unreadable topics shard" |
+| A route the user took back is not taken again | `plan.ts` | `decide-topic-route.test.ts`, "a blocked topic is never offered as an option" |
+| Quarantined records count toward no topic | the planning read | `decide-topic-new.test.ts` |
+| A pass past its deadline writes no topic | `planning.ts` | `dream-topics.test.ts`, "a pass whose deadline passes while it waits for the planning lock writes no topic" |
+
+**Held twice.** Removing one guard changes no result, because a second one stands behind it. Both stay.
+
+| Promise | Guards | Test |
+| --- | --- | --- |
+| Only the device of the dream owner plans | the gate before the lock and under it, and the read of the role before the first write | `planning-queue.test.ts`, "only the dream owner's device plans" and "a forced takeover that lands after the gate" |
+| A dry pass writes no topic | the pass calls no step on a dry run, and the step returns early | none for the second guard; G10 |
+
+**Corrected here.** Each was reproduced on scratch data. The correction and its test are one slice.
+
+| Id | Today | Correction |
+| --- | --- | --- |
+| C1 | `topicCandidates` drops only a removed signal. A signal that was rejected, or made private by a later lifecycle record, is still routed and grouped as a shared one. Its text is copied into a shared `dream-work-item` and may be sent to a hosted provider | The planning read keeps the lifecycle records, and the candidates follow the signal fold: a rejected signal is no candidate, a private one is a private candidate. When a lifecycle record is pending or unreadable, planning and the questions report an incomplete read |
+| C2 | `topic list` and `show` drop what an unreadable shard held. The list is short with exit code 0, and `show` answers that no such topic exists | Both answers carry `incomplete: true`, and the command ends with the code an incomplete review has. A `show` that finds nothing in a partial read is refused with a text that says the topics could not be read in full. Below local reach no shard is named |
+| C3 | `topic-wording` answers an unreadable state with an input hash and no `unavailable`, so a stale item passes the recheck | It answers `unavailable: true`, as the seven closed questions do |
+| C4 | On a machine that has not switched to the store, the freeze marker belongs to the vault or to the fresh machine state. The admission of the store looks at the store only, so a topic change goes through while `brain feedback` is refused | `writeTopicEvents` calls `assertStoreContentWrite` with the vault of its caller, or with none, before it reads or writes |
+
+C4 does not change `brain note` without a topic. Its log event belongs to the audit lane, which a freeze leaves open by design. With a topic the note is written and the answer says that it was not attached, with the freeze as the reason.
+
+**Without a test.** The test comes first. A failure is a finding, stated here before a slice goes on. For G1 to G4 and G10 the guard was removed and the present tests stayed green.
+
+| Id | Promise | Test to write |
+| --- | --- | --- |
+| G1 | A pass whose topic records changed since it read them writes nothing | a second writer between the read and the fence |
+| G2 | Planning over an unreadable or pending record plans nothing | one case for a topic shard, a log shard and a pending body |
+| G3 | Planning over an unreadable queue plans nothing | a queue shard that cannot be read, skipped where permissions do not hold |
+| G4 | A question over an unreadable state is unavailable, for all eight operations | the recheck of each |
+| G5 | A freeze refuses every topic change in the three layouts of the machine state | create, attach by note, a completion through the board |
+| G6 | A rejected, private or removed signal causes no shared work item, no request to a hosted provider and no shared route | C1, with a rejection through the review lane |
+| G7 | Two vaults in one process stay apart, for changes, reads, planning and questions | the order A, B, A |
+| G8 | `dream run --config` and `topic --config` read and write only the named store while the environment names another | two stores compared byte by byte |
+| G9 | While a store migration holds its gate, a topic change goes to the store and to no file of the vault, and the pass is refused | records the present behaviour, which stays |
+| G10 | The topic step of a dry pass writes nothing by itself | the step called with a dry run |
+| G11 | An entry of a private lane cannot be put into a topic | an assign that names one; an existing test that covers it is named instead |
+
+Secrets: the unit holds none. It passes `protectToOwner` to the executors, which require it.
+
+## Decision 3. Names that need no port
+
+| Names | Taken today from | Home |
+| --- | --- | --- |
+| `scopedRuleKey` in `fold.ts`, `records.ts`, `topic-names.ts` | an inner file of rules | the `core/text` door, which exports it |
+| type `OwnerProtection` in `decide-auto.ts` | an inner file of secrets | type import of the `core/paths` door |
+| types of `contract.ts` and `TopicUse` | inner files of the decision model | type imports of its door |
+| `TOPIC_ACTIONS`, `TOPIC_RECORD_ACTION_KINDS` | `actions.ts` | `constants.ts` of the unit, which imports nothing |
+| types of the dream | inner files | type imports of its door, in part 2 |
+
+The tool table reads the two lists and `TOPIC_STATUSES` while it is built. With all three in `constants.ts` it needs no operation of topics at load.
+
+## Decision 4. Ports
+
+There is no common container. A function names with `Pick` what it reads. No member is optional and none has a default.
+
+| Port | Members | Used by | Passed by |
+| --- | --- | --- | --- |
+| T1 host facts | the device, the agent, the platform folders | `decide-auto.ts`, `planning.ts`, `plan-outcome.ts` | the commands, the tools, the lane and the status block |
+| T2 budget | the model budget of the pass, as a value resolved from the settings of the vault | `decide-auto.ts` | the same callers |
+| T3 facts of the questions | from `questions`: `BUILTIN_USE_THRESHOLDS`; from `topicQuestions`: `EVENT_KIND_OPTIONS`, `TOPIC_DECISION_LIMITS`, `TOPIC_SAME_QUESTIONS`, `TOPIC_USE_QUESTION_VERSION`; from `operations`: `CLOSED_OPERATIONS`, `THRESHOLD_NAME`, `isClosedOperation`, `operationOfUse`, `useOfOperation` | `decide-operations.ts`, `verdicts.ts`, `planning.ts` | the composer, from the three groups of the decision model |
+| T4 work of the dream | `dreamQueueOn`, `readDreamWork`, `readDreamWorkLater`, `produceWorkBatch`, `closeDuplicateWork`, `markAppliedByPlanning`, `recheckAccepted`, `dreamWorkItemBody`, `dreamWorkInputHash`, `askedAgainOccurrence`, `DreamQueueIncompleteSnapshotError`, `DREAM_WORK_LIFE_OVER_NOTE`, `readDreamOwner` | `planning.ts`, `decide-operations.ts`, `decide-auto.ts` | the composer |
+| T5 executors | `assertDreamOwner`, `runDecisionExecutor`, `runAgentExecutor`, `RELEASE_EGRESS_REFUSED`, `RELEASE_SHADOW` | `decide-auto.ts` | the composer |
+| T6 registry | `registerDreamWorkOperation`, `dreamWorkOperation` | the registration | the composer, the doctor, and the commands and the server of the queue |
+| T7 standing work | `readDreamWorkAt` | the merge hints of the review | the callers of the review |
+
+**The composer.** `src/core/topics/dream-operations.ts` holds `loadTopicPassOperations` for T3 to T6 and `loadTopicReviewOperations` for T7 with the facts `verdicts.ts` needs. It is the only file of the unit that loads values of the dream or the decision model. In part 1 it loads files of the dream by literal dynamic imports, since the dream has no door yet; in part 2 it opens the door, and no other file changes.
+
+**The step stays synchronous.** The pass calls its steps inside one synchronous run. `topicDreamPassStep(operations)` closes over members its caller has awaited, and `dreamPassHost` in `dream-pass-steps.ts` takes them as a parameter. `dreamPassHostAtStart` is asynchronous and loads them itself, so its two callers do not change.
+
+**The registration.** `registerTopicWorkOperations` registers the eight operations in their present order. A name that is registered already is left as it is, so a server can call it for every request. That is safe because an operation is a function of code alone and takes its store from the context of the queue. The doctor, `dream status`, `dream queue`, the executor server and every pass call it. `surface-registrations.test.ts` today loads a file and looks at the registry; it then runs the surface and compares the whole list with the one recorded on the base.
+
+**The configuration.** A function that reads or writes takes the path as a required parameter. `undefined` keeps its meaning, the configuration of the process, because callers on recorded edges pass it today. An undo command names a path only when the caller named one, which the characterization test holds.
+
+## Decision 5. How a missing operation surfaces
+
+The rules of the neighbouring modules hold. An entry checks every member it needs in its first statement, before any `try`, early answer, read or write, and raises `MissingOperationError` through the helpers of the `core/paths` door. A catch around a call that takes a port rethrows that error first. A caller that absorbs failures checks what it hands over before its block.
+
+| Catch | Absorbs today | Rule |
+| --- | --- | --- |
+| `decide-auto.ts`, the whole of `prepareClosedQuestions` | everything, answered as no questions | entry and rethrow |
+| `decide-auto.ts`, the budget | a settings error, answered as the default budget | leaves with T2; the caller keeps that answer |
+| `planning.ts`, `runAutoTopicPlanning` | everything, answered as an error report | entry and rethrow |
+| `planning.ts`, two catches around the plan and the marks of the queue | a failed write, answered with what landed | rethrow |
+| `planning.ts`, a batch of records | nothing: it keeps the records that landed and throws | none: no port inside |
+| `decide-operations.ts`, the merge hints | everything, answered as no hints | entry in the review, and rethrow |
+| `plan-outcome.ts`, write and read | everything, answered as no outcome | entry before the block |
+| `note-topic.ts`, three catches | a store that cannot be judged, a name, a failed assignment | entry before the note is written |
+| `dream-topic-step.ts`, the deadline | nothing: the stop of the pass is kept for the report | none: no port inside |
+| `writer-state.ts`, two reads of a device file | an absent file | none: no port inside |
+| callers: the doctor loop, the maintenance lane, `brain summary`, the status block | an error line or a missing section | check before the block |
+
+Two early answers count as well: a pass without a store and a device without an id return before a port is used. The check stands before them.
+
+## Decision 6. The files after part 1
+
+One file is new: `dream-operations.ts`. Four small files that have one importer, or that are always loaded with their neighbour, join it. Their only purpose apart was size, and each saves the file that the door brings.
+
+| File | Change |
+| --- | --- |
+| `verdicts.ts` | takes the standing verdicts, their form for the planner and the merge hints from `decide-operations.ts`; the hints read the queue through T7 |
+| `decide-questions.ts`, `wording-operation.ts` | join `decide-operations.ts`, which stays below its present length (P) |
+| `decide-produce.ts` | joins `decide-auto.ts`, its only importer; about 430 lines (P) |
+| `undo-fold.ts` | joins `fold.ts`, its only importer; about 910 lines (P) |
+
+`planning.ts` and `plan.ts` are not cut: each is one algorithm, and no load or port asks for it. The unit has 26 files after part 1 and 28 after part 2.
+
+## Decision 7. Loads
+
+A measured set replaces every projection. A pin is the measured figure, and no pin is raised.
+
+| Point | Leaves | Arrives |
+| --- | --- | --- |
+| `topic` except `review`, `brain note --topic` | `decide-operations.ts` with the questions and the wording, `verdict-writes.ts` where only it is used, `catch-up.ts`, `undo-fold.ts` and the queue files no other import holds. The static closure of `src/cli/topic.ts` loses 12 files, that of `note-topic.ts` 77 (P) | the door, its opener |
+| `topic review`, `brain digest` | the same questions; 8 files of the static closure of the digest (P) | the door, its opener, the composer |
+| `brain dream`, `dream run`, `dream status`, `dream queue`, the lane | the 4 joined files, and the inner file of policy where nothing else loads it | the door, its opener, the composer |
+| `brain doctor` | 3 joined files, those its set holds | the door, its opener, the composer |
+| The MCP entry | every topic file that only the tools hold | the door, its opener, `constants.ts` |
+| The hooks | `undo-fold.ts` | nothing |
+
+1. `topic` keeps files of the dream after this change, because `src/cli/topic.ts` loads the registrations of the board for their effect. `task-board-door` owns that import.
+2. The margin of the doctor is zero. If a total rises above the base, the slice stops and the design names a further file that leaves; the pin does not move.
+3. C4 adds an import of `src/core/store/content-write-gates.ts`, which the appender of the store loads today at every point that loads `write.ts`.
+4. A module declared later than this text is imported statically only where its door is light and the total stays. Otherwise its value becomes a member of the composer.
+5. `accepted-loads.json` lists each arriving file per point with its reason. It names no hook.
+
+## Decision 8. The door
+
+`index.ts` exports `openTopics`, the types, and three values a table reads while it loads: `TOPIC_ACTIONS`, `TOPIC_RECORD_ACTION_KINDS` and `TOPIC_STATUSES`. The door of search has the same form. Its static closure is `index.ts`, `open.ts` and `constants.ts`.
+
+`openTopics()` is synchronous, reads nothing and holds no state.
+
+| Group | Members | First user |
+| --- | --- | --- |
+| `actions` | `runTopicAction`, `TopicActionError`, `TopicWriteError`, `topicRefusalCode` | `topic`, `brain_topic`, `o2b://topic/{id}` |
+| `note` | `planNoteTopic`, `attachNoteToTopic`, `NoteTopicError` | `brain note`, `brain_note` |
+| `review` | `readTopicReview`, `renderTopicReview` | the three callers of the digest |
+| `questions` | `prepareClosedQuestions`, `decideBudgetWithin` | `brain dream`, `dream run`, `brain_dream`, the lane |
+| `step` | `topicDreamPassStep` | the callers of `dreamPassHost` |
+| `work` | `registerTopicWorkOperations` | the doctor, `dream status`, `dream queue`, the executor server |
+| `dreamOperations` | `loadTopicPassOperations`, `loadTopicReviewOperations` | every caller that needs T3 to T7 |
+
+A group exists when a consumer of this change uses it. The board, the pulse board and the view add the groups of folds, pages and the writer role in their own changes, where their loads are measured.
+
+**The digest.** `renderDigest` is synchronous. Its callers are the command, the brief view and the reader of the digest resource. The first two are asynchronous; the third is called by `readResource`, which is. They await `review` and the review operations and pass the members. A digest without them is refused by name.
+
+**The topic resource.** Its reader is synchronous and needs `TopicActionError` for its test of a refusal. `readResource` awaits `actions` and passes the class.
+
+**Recorded edges.** They get disposition 3 of the graduation template: the door, when their own module is declared. Their type imports move to the door now.
+
+| Importers | Values |
+| --- | --- |
+| 12 files of `src/core/board/` | reads, folds, `writeTopicEvents`, the writer role, constants |
+| 14 files of `src/core/view/` | the same, the held records and `runTopicShow` |
+| `src/core/pulse/snapshot.ts` | `foldViewWriter` |
+| 3 files of `src/core/repairs/` | constants and the fold |
+| `heads.ts`, `topic-tail.ts` and `store-status.ts` of `src/core/delivery/` | constants, the outcome of the last planning |
+| `src/core/brain/doctor/review-obligation-check.ts` | the titles of decisions |
+| `hooks/lib/agent-context-blocks.ts`, `hooks/neighbour-updates.ts` | `readTopicsOf`; see open question 1 |
+| `scripts/store-golden.ts` and the test files | as recorded |
+
+`topic show` is served by `runTopicShowWithPage` of the view. It stays an edge of the command to the view.
+
+## Decision 9. The declaration
+
+`module.json` has layer `domain`, tier 1 and no `forbidExternal`: store files the unit imports reach host files that start processes, so a promise about them would be false. `allow` is what the listing prints. Expected: `core/decision-model`, `core/dream`, `core/paths`, `core/store-engine` and `core/text`, and `core/store-migration` if it is declared by then. Policy, secrets and rules leave.
+
+The exceptions fall from 47 to about 34 (P): the 12 files of the dream and the 2 host files leave, and the freeze gate of C4 arrives. `src/core/brain/delivery-shaping.ts` and `src/core/brain/record-origin.ts` have no planned owner and take the form "a module claims this file". The catalogue row is changed to the measured `allow`. Two rows of `docs/module-store-remainder.md` name topics, the six topic settings and `state-digest.ts`; the same pull request settles them.
+
+## Decision 10. Contract page and tests
+
+`docs/modules/core/topics.md` has at most 80 lines and seven promises:
+
+1. The same records give the same topics in any order and with repetitions (`tests/core/topics/fold-property.test.ts`).
+2. A caller below local reach cannot see or change what is private.
+3. What comes from private input stays private, and what the owner rejected or made private is not asked about in shared records.
+4. A change is applied as records or refused with nothing written, under a freeze as well.
+5. A name never opens a topic; a note joins one open topic of its project or none.
+6. A choice the user took back is not made again, and only the device of the dream owner plans.
+7. An incomplete read is said, never shown as a complete one.
+
+Exceptions on the page: S1, the memo of head words, until the fold a topic belongs to holds it; C1, the reach of the caller read from the scope of the store, until the store door takes it as a value; C1, a configuration path of `undefined`, until the board, the pulse board, the view and the lane are declared.
+
+| Test | Holds |
+| --- | --- |
+| `tests/contract/topics-door.test.ts` | inventory, closure, group members, the dynamic imports, recorded edges |
+| `tests/contract/topics-loads.test.ts` | the files of each group in a fresh process |
+| `tests/contract/topics-promises.test.ts` | the seven promises through the door |
+| `tests/contract/topics-two-vaults.test.ts` | G7 |
+| `tests/contract/topics-operations.test.ts` | every member of the composer is the binding of its owner, and every missing member is refused |
+| `tests/cli/topics-routes.test.ts`, `tests/mcp/topics-routes.test.ts` | the routes of the context, each with its outcome and its pin |
+
+Existing tests change an import or a call only where a signature or a path changed. No assertion is weakened.
+
+## Risks
+
+| Risk | Answer |
+| --- | --- |
+| C1 changes which records join a topic on an existing brain | Only rejected and private signals change. Nothing written before is removed, and the change log says that work items of the past keep their text |
+| A shared topic already holds a signal that became private | The assignment stays. The held listing withholds the text below local reach today |
+| C2 changes the exit code of a list over a damaged store | The answer is still printed; the change log names it |
+| A surface forgets the registration | The test runs each surface and compares set and order |
+| Two changes of the series edit the same command files | `tasks.md` names the files each slice shares |
+| The dream changes a name of its door | Only the composer reads it |
+
+## Open questions
+
+1. The two hooks read topics synchronously before they answer, and a dynamic import would add the door files to them. They keep their edges until a measured change says otherwise.
+2. Text of a rejected or private signal that was copied into shared work items before C1 stays there. Whether a repair removes it is a decision of its own.
+3. The board registers its operations by an effect at load, beside the explicit call of topics. `task-board-door` decides its form.
+4. The digest resource passes no configuration, so under a server started with another configuration it may read the topics of the store the process names. This was read in the code and not run. It stays as it is here.
