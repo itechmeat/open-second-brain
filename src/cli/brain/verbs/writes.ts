@@ -21,6 +21,7 @@ import {
   okJson,
   parse,
   usageError,
+  viewGuardOperations,
 } from "../helpers.ts";
 import { shellWord } from "../../cron-recipe.ts";
 import { withDestructiveSnapshot } from "../../../core/snapshots/snapshot-gate.ts";
@@ -406,7 +407,7 @@ async function revert(
   try {
     return digest === null
       ? printPlan(planNoteRevert, vault, selector, json)
-      : printApply({ applyNoteRevert, NOTE_REVERT_ACTION }, vault, selector, digest, json);
+      : await printApply({ applyNoteRevert, NOTE_REVERT_ACTION }, vault, selector, digest, json);
   } catch (err) {
     // The code first, then the sentence: an operator scripting around
     // this reads one token, and the rest of the line is for the human.
@@ -485,7 +486,7 @@ function printPlan(
   return 0;
 }
 
-function printApply(
+async function printApply(
   {
     applyNoteRevert,
     NOTE_REVERT_ACTION,
@@ -494,7 +495,7 @@ function printApply(
   selector: NoteRevertSelector,
   digest: string,
   json: boolean,
-): number {
+): Promise<number> {
   const result = applyNoteRevert(
     vault,
     selector,
@@ -502,6 +503,7 @@ function printApply(
     (vault, reason, op, opts) =>
       withDestructiveSnapshot(vault, reason, op, { ...opts, configPath: defaultConfigPath() }),
     {
+      policy: await viewGuardOperations(),
       platformDirsEnv: processDirsEnv(),
     },
   );

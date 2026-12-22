@@ -256,6 +256,7 @@ export async function toolBrainNote(
       : attachNoteToTopic(topicPlan, res.record_id, {
           ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
           agent: res.agent,
+          servedVault: vault,
         });
   return {
     logged_at: res.logged_at,

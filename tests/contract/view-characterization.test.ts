@@ -33,6 +33,7 @@ import {
   VIEW_PASS_HOST,
 } from "../../src/core/maintenance/pulse-operations.ts";
 import { sha256Hex } from "../../src/core/integrity/index.ts";
+import { vaultFile } from "../../src/core/store-migration/transition-watermark.ts";
 import { card, writeSource } from "../core/board/fixtures/projection.ts";
 import {
   open as openBoard,
@@ -471,7 +472,10 @@ describe("a configured folder inside the store", () => {
     expect(error).toContain("is inside the brain store");
     expect(error).toContain(join(env.root, "shared", "view"));
     expect(
-      readFileSync(join(store.deviceStateDir, "migration", "transition-watermark.json"), "utf8"),
+      readFileSync(
+        join(store.deviceStateDir, "migration", vaultFile("transition-watermark", vault)),
+        "utf8",
+      ),
     ).toBe('{"files":{},"devices":[]}\n');
     expect(existsSync(join(store.deviceStateDir, "migration", "incremental-reads.json"))).toBe(
       true,

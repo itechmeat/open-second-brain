@@ -26,7 +26,7 @@
 import { legacyVaultOf } from "../brain/no-vault.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { Authority } from "../store/constants.ts";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { openReceiptBatch } from "../commitments/decisions/receipts.ts";
@@ -65,7 +65,12 @@ import {
   type BrainPreference,
   type BrainRetiredReason,
 } from "../brain/types.ts";
-import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
+import {
+  atomicWriteFileSync,
+  isFileAlreadyExists,
+  renameWithRetry,
+  unlinkWithRetry,
+} from "../fs-atomic.ts";
 import { parseFrontmatter, parseFrontmatterText } from "../vault.ts";
 import {
   routeSignalState,
@@ -657,49 +662,118 @@ interface HeldPreferences {
   readonly mark: EventsMark | null;
 }
 
-/** The page with its `id` line naming `id`; every other byte of the text stays. */
+/** An `id` line as the frontmatter parser accepts it: indented, or with a space before the colon. */
+const ID_LINE_RE = /^([ \t]*id[ \t]*:)[^\r\n]*/gm;
+
+/** The page with its frontmatter's `id` line naming `id`; the rest of the text stays as it is. */
 function withSignalId(text: string, id: string): string {
-  const renamed = text.replace(/^id:[^\r\n]*/m, () => `id: ${id}`);
-  if (parseFrontmatterText(renamed)[0]["id"] !== id) {
-    throw new Error("its frontmatter has no id line that can be changed");
+  // The parser decides which line counts: the last one of the frontmatter,
+  // never one of the body.
+  for (const line of text.matchAll(ID_LINE_RE)) {
+    const end = line.index + line[0].length;
+    const renamed = `${text.slice(0, line.index)}${line[1]} ${id}${text.slice(end)}`;
+    if (parseFrontmatterText(renamed)[0]["id"] === id) return renamed;
   }
-  return renamed;
+  throw new Error("its frontmatter has no id line that can be changed");
+}
+
+/** Why a planned free name cannot be used after all. */
+const NAME_TAKEN = "the name was taken since the scan";
+
+/** Why a page that was given its new id does not get its new name. */
+const PAGE_CHANGED = "the page changed while it was renamed";
+
+/** Remove a claimed name while it is still the empty page the claim made. */
+function releaseSignalName(path: string): void {
+  if (existsSync(path) && statSync(path).size === 0) unlinkWithRetry(path);
+}
+
+/** The page under its new id and name; the signal as planned when it needs none. */
+function settleSignalName<T extends { readonly id: string; readonly path: string }>(
+  vault: string,
+  sig: T,
+): T {
+  if (basename(sig.path) === `${sig.id}.md`) return sig;
+  try {
+    const text = readFileSync(sig.path, "utf8");
+    // A page renamed by hand carries the planned id already.
+    if (parseFrontmatterText(text)[0]["id"] === sig.id) return sig;
+    const path = join(brainDirs(vault).inbox, `${sig.id}.md`);
+    const mode = statSync(sig.path).mode & 0o7777;
+    const renamed = withSignalId(text, sig.id);
+    // An empty page claims the name, so the signal itself never has two.
+    try {
+      closeSync(openSync(path, "wx", mode));
+    } catch (err) {
+      if (!isFileAlreadyExists(err)) throw err;
+      throw new Error(NAME_TAKEN, { cause: err });
+    }
+    let rewritten = false;
+    try {
+      atomicWriteFileSync(sig.path, renamed, { expectBefore: text, mode, exactMode: true });
+      rewritten = true;
+      renameWithRetry(sig.path, path, {}, () => {
+        if (existsSync(path) && statSync(path).size > 0) throw new Error(NAME_TAKEN);
+        // Another writer's page has not the new id: it stays where it is, and
+        // nothing of this pass is left in it to restore.
+        if (readFileSync(sig.path, "utf8") !== renamed) {
+          rewritten = false;
+          throw new Error(PAGE_CHANGED);
+        }
+      });
+    } catch (err) {
+      try {
+        try {
+          if (rewritten) {
+            atomicWriteFileSync(sig.path, text, { expectBefore: renamed, mode, exactMode: true });
+          }
+        } finally {
+          releaseSignalName(path);
+        }
+      } catch (rollbackErr) {
+        throw new Error(
+          `${(err as Error).message}; the rename could not be rolled back: ${(rollbackErr as Error).message}`,
+          { cause: err },
+        );
+      }
+      throw err;
+    }
+    return { ...sig, path };
+  } catch (err) {
+    throw new Error(
+      `dream: signal ${basename(sig.path)} could not be renamed to ${sig.id}: ${(err as Error).message}`,
+      { cause: err },
+    );
+  }
 }
 
 /**
  * Give each planned signal the scan named afresh (`withFreeSignalIds`) its
  * new page in the inbox, id and file name alike, before a rule cites it.
- * The id changes first, then the name, each in one step: a pass stopped
- * between the two leaves one page, and the next one moves it by its id.
- * A page that cannot be renamed stops the pass here, before any rule is
- * written: a rule must not cite an id no signal has.
+ * An empty page claims the name exclusively, the id changes, and one rename
+ * puts the signal over the claim: a pass stopped at any point leaves one
+ * page of the signal and at most the empty claim, which a scan reports as
+ * unreadable. After the id changed, the next pass moves a consumed signal by
+ * its id; an archived one keeps the file name it has, as every archive does.
+ *
+ * A consumed signal that cannot be renamed stops the pass here, before any
+ * rule is written: a rule must not cite an id no signal has. No rule cites
+ * a signal that is only archived, so that one is reported and stays in the
+ * inbox, as every failed archive move does.
  */
 function settleSignalNames(vault: string | null, plan: PlanState): void {
   if (vault === null || signalsStoreOnly(vault)) return;
-  const settle = <T extends { readonly id: string; readonly path: string }>(
-    moves: Map<string, T>,
-  ): void => {
-    for (const [key, sig] of moves) {
-      if (basename(sig.path) === `${sig.id}.md`) continue;
-      try {
-        const text = readFileSync(sig.path, "utf8");
-        // A page renamed by hand carries the planned id already.
-        if (parseFrontmatterText(text)[0]["id"] === sig.id) continue;
-        const path = join(brainDirs(vault).inbox, `${sig.id}.md`);
-        if (existsSync(path)) throw new Error("the name was taken since the scan");
-        atomicWriteFileSync(sig.path, withSignalId(text, sig.id), { expectBefore: text });
-        renameWithRetry(sig.path, path);
-        moves.set(key, { ...sig, path });
-      } catch (err) {
-        throw new Error(
-          `dream: signal ${basename(sig.path)} could not be renamed to ${sig.id}: ${(err as Error).message}`,
-          { cause: err },
-        );
-      }
+  for (const [key, sig] of plan.signalsToMove) {
+    plan.signalsToMove.set(key, settleSignalName(vault, sig));
+  }
+  for (const [key, sig] of plan.signalsToArchive) {
+    try {
+      plan.signalsToArchive.set(key, settleSignalName(vault, sig));
+    } catch (err) {
+      plan.signalsToArchive.delete(key);
+      process.stderr.write(`warning: ${(err as Error).message}; left in the inbox\n`);
     }
-  };
-  settle(plan.signalsToMove);
-  settle(plan.signalsToArchive);
+  }
 }
 
 /**

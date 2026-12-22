@@ -21,6 +21,7 @@ import { createNote } from "../../../src/core/brain/notes/create-note.ts";
 import { applyNoteRevert } from "../../../src/core/brain/notes/revert.ts";
 import { exportBankBundle, importBankBundle } from "../../../src/core/brain/portability/bundle.ts";
 import { exportVaultGraph, importVaultGraph } from "../../../src/core/brain/portability/graph.ts";
+import { openPortability } from "../../../src/core/brain/portability/index.ts";
 import { restorePreferences } from "../../../src/core/brain/portability/preference-restore.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import { writePreferenceTxn } from "../../../src/core/rules/preference-txn.ts";
@@ -34,6 +35,10 @@ import { tempDirs } from "../../helpers/temp-dir.ts";
 import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 
 const { REPAIR_CONFIRM_PHRASE, runRepairLane } = await openLinkGraph().repairLane();
+const { importOkfBundle, uninstallKnowledgePack } = await openPortability().groups(
+  "knowledgePack",
+  "okf",
+);
 
 const mkTemp = tempDirs();
 
@@ -158,6 +163,14 @@ const WRITERS: ReadonlyArray<Writer> = [
     name: "importVaultGraph",
     seed: seedPreference,
     write: (vault) => importVaultGraph(vault, exportVaultGraph(vault), NONE),
+  },
+  {
+    name: "importOkfBundle",
+    write: (vault) => importOkfBundle(vault, { pages: [] } as never, NONE),
+  },
+  {
+    name: "uninstallKnowledgePack",
+    write: (vault) => uninstallKnowledgePack(vault, "team", {} as never, NONE),
   },
   { name: "restorePreferences", write: (vault) => restorePreferences(vault, [PREFERENCE], NONE) },
   {

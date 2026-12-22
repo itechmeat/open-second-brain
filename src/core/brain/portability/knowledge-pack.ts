@@ -38,7 +38,12 @@
  * writes it; the CLI verb is `knowledge-pack` so the two never share a name.
  */
 
-import { isoSecondAt, requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
+import {
+  isoSecondAt,
+  requirePlatformDirsEnv,
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+} from "../../paths/index.ts";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, type Dirent } from "node:fs";
 import { join, posix, relative } from "node:path";
@@ -104,6 +109,7 @@ import {
   type OkfManifest,
   type OkfPage,
   type ParsedOkfBundle,
+  type ViewFolderGuardPort,
 } from "./okf.ts";
 import {
   formatKnowledgePackStamp,
@@ -136,12 +142,22 @@ const INSTALLED_PACK_MEMBERS: ReadonlyArray<keyof InstalledPackPort> = Object.fr
   "memoryFolderPages",
 ]);
 
+/** The operations an uninstall reads from its caller. */
+type UninstallPolicy = InstalledPackPort & ViewFolderGuardPort;
+
+/** Every member of {@link UninstallPolicy}, checked before the first read. */
+const UNINSTALL_MEMBERS: ReadonlyArray<keyof UninstallPolicy> = Object.freeze([
+  ...INSTALLED_PACK_MEMBERS,
+  "viewFolderRefusalWith",
+]);
+
 /** The operations an install reads from its caller. */
-export type PackInstallPolicy = PackReadPort & PreferenceRestorePolicy;
+export type PackInstallPolicy = PackReadPort & PreferenceRestorePolicy & ViewFolderGuardPort;
 
 /** Every member of {@link PackInstallPolicy}, checked before the first read or write. */
 const PACK_INSTALL_MEMBERS: ReadonlyArray<keyof PackInstallPolicy> = Object.freeze([
   "memoryPageNamed",
+  "viewFolderRefusalWith",
   ...PREFERENCE_RESTORE_MEMBERS,
 ]);
 
@@ -1121,6 +1137,9 @@ export function installKnowledgePack(
   });
 
   const pages = importOkfBundle(vault, pack.okf, {
+    policy: opts.policy,
+    platformDirsEnv: opts.platformDirsEnv,
+    configPath,
     trusted: false,
     now,
     provenance: { [KNOWLEDGE_PACK_FIELD]: stamp },
@@ -1363,7 +1382,9 @@ export type KnowledgePackKeptReason =
   /** The page was promoted out of the review lane by an operator. */
   | "promoted"
   /** The page is still staged, but its content changed since install. */
-  | "edited";
+  | "edited"
+  /** The page lies in the human view folder, which the view writer alone changes. */
+  | "view_page";
 
 export interface KnowledgePackUninstallPlan {
   readonly name: string;
@@ -1391,8 +1412,12 @@ export interface KnowledgePackUninstallPlan {
 }
 
 export interface UninstallKnowledgePackOptions {
-  /** The folder reader the uninstall reads from its caller. */
-  readonly policy: InstalledPackPort;
+  /** The folder reader of the scan, and the view folder guard asked for each staged page. */
+  readonly policy: UninstallPolicy;
+  /** Platform directories of the host, for the guard. */
+  readonly platformDirsEnv: PlatformDirsEnv;
+  /** The machine config that names the view folder. */
+  readonly configPath: string;
   /** Required true to delete; absent = dry run. */
   readonly confirm?: boolean;
   readonly now?: Date;
@@ -1407,9 +1432,10 @@ export interface UninstallKnowledgePackOptions {
  * pages still staged under `OKF Review/`. Kept and reported: a preference
  * that has gained evidence in this vault (the same "a shared fold is
  * reported, never deleted" line `forget-source` draws for foreign
- * evidence), a page an operator promoted out of the review lane, and a
+ * evidence), a page an operator promoted out of the review lane, a
  * staged page whose content changed since install (its body or authored
- * frontmatter no longer match the fingerprint the installer recorded).
+ * frontmatter no longer match the fingerprint the installer recorded), and
+ * a page in the human view folder.
  * The destructive snapshot archives `Brain/` only, so a staged page is
  * deleted only when its content is what re-installing the pack restores.
  * A confirmed run removes behind the destructive-snapshot gate and
@@ -1421,9 +1447,10 @@ export function uninstallKnowledgePack(
   snapshotGate: DestructiveSnapshotGate,
   opts: UninstallKnowledgePackOptions,
 ): KnowledgePackUninstallPlan {
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "uninstallKnowledgePack");
   // Before the fail-soft folder read of the scan: a plan of the staged
   // pages alone would leave the pack's rules behind.
-  requirePolicyOperations(opts?.policy, INSTALLED_PACK_MEMBERS, "uninstallKnowledgePack");
+  requirePolicyOperations(opts.policy, UNINSTALL_MEMBERS, "uninstallKnowledgePack");
   if (!isKnowledgePackName(name)) {
     throw new KnowledgePackError(`invalid pack name ${JSON.stringify(name)}`);
   }
@@ -1435,6 +1462,10 @@ export function uninstallKnowledgePack(
   // from it, so a confirmed run removes a rule only while that same read
   // is whole and still the store's current one.
   const fold = memoryEntities({ vault });
+  const inView = (path: string): boolean =>
+    opts.policy.viewFolderRefusalWith(vault, path, "a pack uninstall", opts.platformDirsEnv, {
+      configPath: opts.configPath,
+    }) !== null;
   const remove: KnowledgePackInstalledEntry[] = [];
   const kept: { entry: KnowledgePackInstalledEntry; reason: KnowledgePackKeptReason }[] = [];
   for (const entry of scanInstalled(vault, opts.policy)) {
@@ -1445,6 +1476,8 @@ export function uninstallKnowledgePack(
       kept.push({ entry, reason: "promoted" });
     } else if (entry.kind === "page" && entry.edited) {
       kept.push({ entry, reason: "edited" });
+    } else if (entry.kind === "page" && inView(entry.path)) {
+      kept.push({ entry, reason: "view_page" });
     } else {
       remove.push(entry);
     }

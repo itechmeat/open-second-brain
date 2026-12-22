@@ -8,7 +8,7 @@ import type {
  * Shared CLI utilities used across subcommand modules.
  */
 
-import { basename, dirname, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 
 import { resolveVault } from "../core/config.ts";
 import { isViewPageFile, ViewPageWriteError } from "../core/fs-atomic.ts";
@@ -262,11 +262,15 @@ const MARKDOWN_FILE_RE = /\.md(?:[. ]*|:.*)$/iu;
  * page of the human view, present or missing, or, with `folder`, a folder
  * of the view: the view would read the export as the owner's edit. A file
  * that is no Markdown page is none of the view's inputs and is not judged.
+ * `holds` names the folders an export makes in its destination: each is
+ * judged as the destination is.
  */
 export async function assertDestinationOutsideView(
   destination: string,
   kind: "file" | "folder" = "file",
+  holds: ReadonlyArray<string> = [],
 ): Promise<void> {
+  for (const name of holds) await assertDestinationOutsideView(join(destination, name), kind);
   const path = resolve(destination);
   const host = processDirsEnv();
   if (kind === "file") {

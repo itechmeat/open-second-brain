@@ -27,6 +27,11 @@ The dream owner's device SHALL write a release only when no line of its coverage
 - **WHEN** the owner covers one more window after the line that cannot be read
 - **THEN** the next release is written and names that window
 
+#### Scenario: A body arrives while the release looks
+
+- **WHEN** the body of the last coverage record arrives between two looks of one release
+- **THEN** the release names that window or is refused, and never names an earlier one
+
 #### Scenario: A plan body is missing
 
 - **WHEN** the body of a window plan never arrives and every coverage record can be read

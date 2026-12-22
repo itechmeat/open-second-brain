@@ -70,6 +70,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     values: [
       "OKF_INDEX_FILENAME",
       "OKF_MANIFEST_FILENAME",
+      "OKF_PAGE_DIRS",
       "buildLog",
       "buildOkfBundleFromPages",
       "collectOkfPages",
@@ -132,7 +133,7 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
 };
 
-const MEMBER_COUNT = 44;
+const MEMBER_COUNT = 45;
 const TYPE_COUNT = 18;
 /** Names only tests take from a module file. */
 const PRIVATE_NAMES = ["probeOriginReach", "stripOkfMachinery"] as const;

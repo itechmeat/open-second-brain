@@ -95,7 +95,7 @@ const CASES: ReadonlyArray<{
   },
   {
     name: "installKnowledgePack",
-    members: ["memoryPageNamed", ...PREFERENCE_RESTORE_MEMBERS],
+    members: ["memoryPageNamed", "viewFolderRefusalWith", ...PREFERENCE_RESTORE_MEMBERS],
     run: (vault, policy) =>
       installKnowledgePack(
         vault,
@@ -111,9 +111,14 @@ const CASES: ReadonlyArray<{
   },
   {
     name: "uninstallKnowledgePack",
-    members: ["memoryFolderPages"],
+    members: ["memoryFolderPages", "viewFolderRefusalWith"],
     run: (vault, policy) =>
-      uninstallKnowledgePack(vault, "some-pack", SNAPSHOT_GATE, { policy, confirm: true }),
+      uninstallKnowledgePack(vault, "some-pack", SNAPSHOT_GATE, {
+        policy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: join(vault, "config.yaml"),
+        confirm: true,
+      }),
   },
 ];
 

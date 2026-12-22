@@ -13,8 +13,9 @@
  * surfaced as exit 2 (not a silent no-op).
  */
 
+import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
-import type { NotesPendingGroup } from "../../../core/brain/notes/index.ts";
+import type { NotesPendingGroup, PendingViewGuard } from "../../../core/brain/notes/index.ts";
 import { REVIEW_LANE, REVIEW_LANES, isReviewLane } from "../../../core/brain/policy/write-gate.ts";
 import {
   brainVerbContext,
@@ -27,6 +28,7 @@ import {
   pendingSignalReads,
   pendingPageOperations,
   pendingResolutionOperations,
+  viewGuardOperations,
 } from "../helpers.ts";
 
 /** The `--lane` values, in registry order plus the all-lane wildcard. */
@@ -141,6 +143,16 @@ async function resolutionWrites(
   };
 }
 
+/** The view folder guard an applied note asks, judged by the machine config of the command. */
+async function viewGuard(configPath: string): Promise<PendingViewGuard> {
+  const { viewFolderRefusalWith } = await viewGuardOperations();
+  const host = processDirsEnv();
+  return {
+    viewFolderRefusal: (vault, relPath, surface) =>
+      viewFolderRefusalWith(vault, relPath, surface, host, { configPath }),
+  };
+}
+
 async function pendingApply(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
@@ -148,20 +160,19 @@ async function pendingApply(argv: string[]): Promise<number> {
     json: { type: "boolean" },
   });
   if (positional.length < 1) return usageError("brain pending apply requires an <id> argument");
-  const { vault } = brainVerbContext(flags);
+  const { vault, config: configPath } = brainVerbContext(flags);
   const dryRun = flags["dry-run"] === true;
+  const id = positional[0]!;
   const { PendingSignalNotFoundError, applyPendingLane, laneOfId } = await (
     await import("../../../core/brain/notes/index.ts")
   )
     .openNotes()
     .pending();
   try {
-    const res = applyPendingLane(
-      vault,
-      positional[0]!,
-      defaultConfigSnapshotGate(),
-      await resolutionWrites(laneOfId, positional[0]!, dryRun),
-    );
+    const res = applyPendingLane(vault, id, defaultConfigSnapshotGate(), {
+      ...(await resolutionWrites(laneOfId, id, dryRun)),
+      ...(laneOfId(id) === REVIEW_LANE.notes ? { viewGuard: await viewGuard(configPath) } : {}),
+    });
     // `status` is the one field that distinguishes the preview from the
     // move, so a caller reading JSON cannot mistake one for the other.
     if (flags["json"]) {

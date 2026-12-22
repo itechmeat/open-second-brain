@@ -709,6 +709,7 @@ export async function packInstallOperations(): Promise<PackInstallPolicy> {
   return {
     ...(await openRulePolicy()),
     ...(await packReadOperations()),
+    ...(await viewGuardOperations()),
     BrainCollisionError: rules.BrainCollisionError,
     noRevisionRewind: rules.noRevisionRewind,
     writePreferenceTxn: rules.writePreferenceTxn,

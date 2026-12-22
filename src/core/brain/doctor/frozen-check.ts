@@ -24,7 +24,12 @@
  * The reason field says which it was.
  */
 
-import { readFreezeMarker, FREEZE_NEXT_COMMAND, frozenMarkerPath } from "../freeze-marker.ts";
+import {
+  FREEZE_NEXT_COMMAND,
+  freezeMarkerUnexamined,
+  frozenMarkerPath,
+  readFreezeMarker,
+} from "../freeze-marker.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 
@@ -36,6 +41,19 @@ export const frozenVaultCheck: DoctorCheck = {
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
     const marker = readFreezeMarker(ctx.vault);
     if (marker === null) return;
+    if (freezeMarkerUnexamined(marker)) {
+      const path = frozenMarkerPath(ctx.vault);
+      out.issues.push({
+        severity: "warning",
+        code: VAULT_FROZEN_CODE,
+        path,
+        message:
+          `the freeze marker ${path} cannot be examined (${marker.reason}), so every content ` +
+          "write is refused as on a frozen vault. Make its folder and every folder above it " +
+          `readable for this account; if the vault is frozen, \`${FREEZE_NEXT_COMMAND}\` lifts it`,
+      } satisfies DoctorIssue);
+      return;
+    }
     const who = marker.by === "" ? "an unnamed agent" : marker.by;
     const when = marker.frozen_at === "" ? "an unrecorded time" : marker.frozen_at;
     const why = marker.reason === "" ? "no reason given" : marker.reason;

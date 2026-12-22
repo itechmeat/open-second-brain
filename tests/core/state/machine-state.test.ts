@@ -6,12 +6,14 @@
  * backup-class copies are restored there once.
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { VaultEscapeError } from "../../../src/core/path-safety.ts";
 import { deviceLocalStateRoot, freshVaultStateRoot } from "../../../src/core/state/layout.ts";
 import {
+  adoptConflictFolders,
   forgetMachineStateCache,
   isMachineStateRelocated,
   machineStatePath,
@@ -22,6 +24,7 @@ import { appendRecord } from "../../../src/core/store/appender.ts";
 import { DEVICE_SWITCHED_KIND, isStoreOnly } from "../../../src/core/store/store-only.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
+import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 
 let env: StoreEnv | undefined;
@@ -163,6 +166,46 @@ describe("backup-class restore", () => {
     forgetMachineStateCache();
     machineStatePath(env.vault, ".open-second-brain", "install.lock.json");
     expect(existsSync(lock)).toBe(false);
+  });
+
+  const LEDGER = ".open-second-brain/install.lock.json";
+
+  test("a copy an earlier release left cut is kept aside and replaced", () => {
+    env = makeStoreEnv("o2b-machine-state-");
+    backedUp(env, LEDGER, "whole ledger");
+    switchDevice(env);
+    const live = join(deviceLocalStateRoot(), LEDGER);
+    mkdirSync(join(live, ".."), { recursive: true });
+    writeFileSync(live, "whole");
+    forgetMachineStateCache();
+    machineStateRoot(env.vault);
+    expect(readFileSync(live, "utf8")).toBe("whole ledger");
+    const [conflicts] = adoptConflictFolders();
+    expect(readFileSync(join(conflicts!.folder, "cut-restore", LEDGER), "utf8")).toBe("whole");
+  });
+
+  test.skipIf(IS_WINDOWS)("a restore the disk refuses part way leaves no cut file as state", () => {
+    env = makeStoreEnv("o2b-machine-state-");
+    const text = "x".repeat(64 * 1024);
+    backedUp(env, LEDGER, text);
+    switchDevice(env);
+    const live = join(deviceLocalStateRoot(), LEDGER);
+    const fixtures = join(import.meta.dir, "..", "store-migration", "fixtures");
+    const run = spawnSync(
+      "bash",
+      [
+        join(fixtures, "cut-write.sh"),
+        process.execPath,
+        join(fixtures, "cut-write-child.ts"),
+      ].concat(["restore", env.vault]),
+      { env: process.env, encoding: "utf8" },
+    );
+    expect(run.status, run.stderr).toBe(0);
+    expect(existsSync(live)).toBe(false);
+    // With room again, the next process restores the whole file.
+    forgetMachineStateCache();
+    machineStateRoot(env.vault);
+    expect(readFileSync(live, "utf8")).toBe(text);
   });
 
   test("a live copy is never overwritten by its backup", () => {

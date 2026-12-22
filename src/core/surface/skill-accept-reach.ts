@@ -14,6 +14,7 @@
  * local caller recovers and discards as before.
  */
 
+import { skillAcceptJournalPath } from "../state/machine-state-paths.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import {
   listSkillAcceptJournals,
@@ -32,10 +33,18 @@ export function recoverableAcceptJournals(vault: string): ReadonlyArray<SkillAcc
 }
 
 /**
- * The paths of the unreadable markers a discard removes: none below local
- * reach, every unreadable marker at local reach.
+ * The paths of the markers a discard removes: none below local reach; at
+ * local reach every unreadable marker, and every readable one `refused`
+ * says a recovery on this machine will not act on.
  */
-export function discardableAcceptJournalPaths(vault: string): ReadonlyArray<string> {
+export function discardableAcceptJournalPaths(
+  vault: string,
+  refused: (entry: SkillAcceptJournalEntry) => boolean,
+): ReadonlyArray<string> {
   if (privateWithheld()) return [];
-  return readSkillAcceptJournals(vault).unreadable.map((entry) => entry.path);
+  const state = readSkillAcceptJournals(vault);
+  return [
+    ...state.unreadable.map((entry) => entry.path),
+    ...state.entries.filter(refused).map((entry) => skillAcceptJournalPath(vault, entry.slug)),
+  ];
 }

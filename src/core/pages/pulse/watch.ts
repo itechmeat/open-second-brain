@@ -299,10 +299,26 @@ function hasDisplaced(snapshot: PulseSnapshot): boolean {
 }
 
 /**
+ * Whether the store refuses an append for now: a freeze, a migration, a
+ * partition this machine does not hold, or records a private operation
+ * keeps out of `shared`. Any other failure (no space, no access, no
+ * device, another store) is a fault of the machine and not one to wait out.
+ */
+function isStoreRefusal(err: unknown): err is Error {
+  const cause = err instanceof StoreWriteError ? err.cause : err;
+  return (
+    cause instanceof VaultFrozenError ||
+    cause instanceof MigrationInProgressError ||
+    (err instanceof StoreWriteError &&
+      (err.reason === "partition-unavailable" || err.reason === "shared-only"))
+  );
+}
+
+/**
  * One check of the board (see the module docblock). Throws what the
- * store's reads throw; a board lock busy past its wait, a freeze, a running
- * migration or a store that takes no write leaves the renumbers to the next
- * check.
+ * store's reads throw, and any failure of a renumber but these: a board lock
+ * busy past its wait and a refusal of the store ({@link isStoreRefusal})
+ * leave the renumbers to the next check.
  */
 export function runWatchTick(store: StoreHandle, options: WatchTickOptions): WatchTick {
   const view = requirePulseViewOperations(options.view, "runWatchTick");
@@ -336,12 +352,7 @@ export function runWatchTick(store: StoreHandle, options: WatchTickOptions): Wat
     } catch (err) {
       // A refused append must not keep the board from the page: the reason
       // is the check's answer, and anything but a refusal of the store ends it.
-      if (
-        err instanceof StoreWriteError ||
-        err instanceof VaultFrozenError ||
-        err instanceof MigrationInProgressError
-      )
-        renumberProblem = err.message;
+      if (isStoreRefusal(err)) renumberProblem = err.message;
       else if (!(err instanceof LockBusyError)) throw err;
     }
     if (renumbered > 0) {

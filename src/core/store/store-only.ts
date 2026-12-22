@@ -36,7 +36,7 @@
  * switched use {@link deviceSwitchedHere}, which reads the same marker.
  */
 
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
@@ -161,14 +161,33 @@ function markerPath(): string {
   return join(storesStateDir(processDirsEnv()), SWITCH_MARKER_FILE);
 }
 
+/**
+ * The sticky marker as it is now: what a memory of this machine's switch is
+ * checked against. The marker is only ever replaced through a rename, so a
+ * change always shows in these fields.
+ */
+export function switchMarkerStamp(): string {
+  const path = markerPath();
+  try {
+    const stat = statSync(path, { bigint: true, throwIfNoEntry: false });
+    if (stat !== undefined) {
+      return `${path}\u0000${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
+    }
+  } catch {
+    // Said as absent: a marker that cannot be read takes no switch back.
+  }
+  return `${path}\u0000absent`;
+}
+
 function markerKey(root: string, device: string): string {
   return `${root}\u0000${device}`;
 }
 
-function readMarker(): Set<string> {
+/** What the marker names, or null when it is absent or cannot be read. */
+function readMarkerFile(): Set<string> | null {
   try {
     const parsed = JSON.parse(readFileSync(markerPath(), "utf8")) as { switched?: unknown };
-    if (!Array.isArray(parsed.switched)) return new Set();
+    if (!Array.isArray(parsed.switched)) return null;
     return new Set(
       parsed.switched
         .filter(
@@ -181,9 +200,16 @@ function readMarker(): Set<string> {
         .map((e) => markerKey(e.root, e.device)),
     );
   } catch {
-    return new Set();
+    return null;
   }
 }
+
+function readMarker(): Set<string> {
+  return readMarkerFile() ?? new Set();
+}
+
+/** The marker as last parsed, for {@link markedKey}. */
+let markerRead: { readonly stamp: string; readonly named: Set<string> | null } | null = null;
 
 /**
  * Change the marker under its device-local lock, so two processes never
@@ -274,12 +300,19 @@ function configuredSwitchKey(configPath?: string): { root: string; device: strin
   }
 }
 
-/** Whether the sticky marker (or this process) names `key` switched. */
+/**
+ * Whether the sticky marker (or this process) names `key` switched. The
+ * memory of this process yields to a marker that can be read and no longer
+ * names it: another process rolled the machine back. An absent or
+ * unreadable marker takes nothing back.
+ */
 function markedKey(key: string): boolean {
-  if (seenSwitched.has(key)) return true;
-  if (!readMarker().has(key)) return false;
-  seenSwitched.add(key);
-  return true;
+  const stamp = switchMarkerStamp();
+  if (markerRead?.stamp !== stamp) markerRead = { stamp, named: readMarkerFile() };
+  const { named } = markerRead;
+  if (named?.has(key) === true) seenSwitched.add(key);
+  else if (named !== null) seenSwitched.delete(key);
+  return seenSwitched.has(key);
 }
 
 /**

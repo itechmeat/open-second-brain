@@ -41,18 +41,18 @@ import {
   migrationGatePath,
   readMigrationGate,
 } from "../../../src/core/migration-gate.ts";
-import { migrateStore, removeLegacy, rollback } from "./fixtures/outcome.ts";
+import { migrateStore, removeLegacy, rollback, removeLegacyTree } from "./fixtures/outcome.ts";
 import { MigrationGateBusyError } from "../../../src/core/store-migration/quiesce.ts";
 import {
   LEGACY_ARCHIVE_DIR,
   readRemovalInProgress,
-  removeLegacyTree,
 } from "../../../src/core/store-migration/removal.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { readRemovalMarker, sameVaultPath } from "../../../src/core/rules/gates/legacy-archive.ts";
 import { RollbackRefusedError } from "../../../src/core/store-migration/rollback.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { setSilenceDays } from "./fixtures/silence.ts";
+import { STOPPED, stopFs } from "./fixtures/stopped-fs.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
@@ -317,17 +317,20 @@ describe("removing the legacy tree", () => {
       LEGACY_ARCHIVE_DIR,
       first.toISOString().replace(/[:.]/g, "-"),
     );
-    // `Brain` cannot move: something already sits at its archive place.
-    mkdirSync(join(archive, "Brain", "blocker"), { recursive: true });
-    expect(() =>
-      removeLegacyTree(a.vault, a.store(), { agent: "t", force: true, now: first }),
-    ).toThrow();
+    // Stopped once the first root is in the archive, before `Brain` moves.
+    const faults = stopFs(1, [archive]);
+    try {
+      expect(() =>
+        removeLegacyTree(a.vault, a.store(), { agent: "t", force: true, now: first }),
+      ).toThrow(STOPPED);
+    } finally {
+      faults.restore();
+    }
     expect(existsSync(join(a.vault, ".open-second-brain"))).toBe(false);
     expect(readRemovalInProgress(a.store())?.archive).toBe(archive);
     // Half removed: a rollback would rebuild half a tree.
     expect(() => rollback(a.vault)).toThrow(RollbackRefusedError);
 
-    rmSync(join(archive, "Brain"), { recursive: true, force: true });
     const done = removeLegacyTree(a.vault, a.store(), {
       agent: "t",
       force: true,
@@ -358,7 +361,11 @@ describe("removing the legacy tree", () => {
     a.use();
     expect(runMigration(a.vault, FAST).ok).toBe(true);
     const journal = join(migrationDir(a.store()), "removal.json");
-    const other = { vault: join(fleet.parent, "other-vault"), at: "x", archive: "y" };
+    const other = {
+      vault: join(fleet.parent, "other-vault"),
+      at: "2026-11-08T10:00:00.000Z",
+      archive: join(fleet.parent, "legacy-archive", "2026-11-08T10-00-00-000Z"),
+    };
     writeFileSync(journal, `${JSON.stringify(other)}\n`);
     expect(() => removeLegacy(a.vault, { force: true })).toThrow(/unfinished/);
     expect(readRemovalInProgress(a.store())?.vault).toBe(other.vault);

@@ -11,20 +11,45 @@ A page of the human view whose edits are read back as the owner's SHALL be writt
 - **WHEN** the view folder is the vault root and an agent creates, updates or appends to `rules.md`, `about-me.md`, `decisions.md` or a year page, alone or in a batch, in any letter case
 - **THEN** the call is refused as a write into the human view folder, and the next render reads no edit
 
+#### Scenario: A server started with a configuration of its own
+
+- **WHEN** the caller of a note tool names a configuration whose view folder differs from the one of the environment's configuration
+- **THEN** the pages of the folder the caller's configuration names are refused, also one that does not exist yet, and so is a folder move into it or of a folder that holds it
+
 #### Scenario: An import that names a page
 
-- **WHEN** a graph or a bank bundle holds a node whose path is a page of the view
-- **THEN** the node is reported as rejected, and the other nodes are imported
+- **WHEN** a graph, a bank bundle, an Open Knowledge Format bundle, trusted or staged for review, or a knowledge pack holds an entry whose path is a page of the view, present or missing
+- **THEN** the entry is reported as rejected, and the others are imported
+
+#### Scenario: An approved note of the review queue
+
+- **WHEN** a queued note names a page of the view, and the user applies it or previews the apply
+- **THEN** the command refuses by name, nothing is published, and the note stays in the queue
+
+#### Scenario: A revert or a pack uninstall that names a page
+
+- **WHEN** `o2b brain writes revert --apply` would restore or remove a page of the view, or a pack uninstall would remove one
+- **THEN** the page is neither brought back nor removed, the report names it, and the other files are carried out
 
 #### Scenario: An export to a page
 
-- **WHEN** a command exports to a path that is a page of the view, or to a folder of its pages
+- **WHEN** a command exports to a path that is a page of the view, to a folder of its pages, to a link that leads to one, or to a folder whose own subfolder is the view
 - **THEN** it is refused before anything is written
 
 #### Scenario: A user's own note beside the pages
 
-- **WHEN** the view folder is the vault root and an agent writes `topics/plan.md`, which is no page of the view
+- **WHEN** the view folder is the vault root and an agent or an import writes `topics/plan.md`, which is no page of the view
 - **THEN** the write goes on
+
+#### Scenario: A journal of an interrupted skill accept that names a page
+
+- **WHEN** the journal of an interrupted skill accept names a file of the vault that is neither in `Brain/` nor a skill page, and the accept is rolled back
+- **THEN** the rollback refuses by name, and the file is neither written nor removed
+
+#### Scenario: A state manifest that names a page
+
+- **WHEN** `o2b state rollback` reads a manifest that names a Markdown file outside `Brain/`, or a path that leaves the vault
+- **THEN** it refuses by name before anything goes back
 
 ### Requirement: The guard follows the page, not its spelling
 

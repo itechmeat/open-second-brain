@@ -25,11 +25,10 @@ import { readMigrationBackup } from "../../../src/core/store-migration/backup.ts
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { MIGRATION_STREAM } from "../../../src/core/store-migration/migration-records.ts";
 import { runMigration } from "./fixtures/migrate.ts";
-import { migrateStore, removeLegacy } from "./fixtures/outcome.ts";
+import { migrateStore, removeLegacy, removeLegacyTree } from "./fixtures/outcome.ts";
 import {
   LEGACY_ARCHIVE_DIR,
   readRemovalInProgress,
-  removeLegacyTree,
 } from "../../../src/core/store-migration/removal.ts";
 import {
   removedLines,
@@ -38,6 +37,7 @@ import {
 } from "../../../src/cli/brain/verbs/migrate-store-forms.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { setSilenceDays } from "./fixtures/silence.ts";
+import { STOPPED, stopFs } from "./fixtures/stopped-fs.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
@@ -445,12 +445,17 @@ describe("a machine whose tree left by sync", () => {
       LEGACY_ARCHIVE_DIR,
       first.toISOString().replace(/[:.]/g, "-"),
     );
-    // The leftovers cannot move: something already sits at their archive place.
-    mkdirSync(join(archive, ".open-second-brain", "blocker"), { recursive: true });
-    expect(() => removeLegacyTree(b.vault, b.store(), { agent: "t", now: first })).toThrow();
+    // Stopped once the leftovers are in the archive, before that is recorded.
+    const faults = stopFs(1, [archive]);
+    try {
+      expect(() => removeLegacyTree(b.vault, b.store(), { agent: "t", now: first })).toThrow(
+        STOPPED,
+      );
+    } finally {
+      faults.restore();
+    }
     expect(readRemovalInProgress(b.store())?.tree_already_left).toBe(true);
 
-    rmSync(join(archive, ".open-second-brain"), { recursive: true, force: true });
     const done = removeLegacyTree(b.vault, b.store(), {
       agent: "t",
       now: new Date("2026-11-19T11:00:00.000Z"),

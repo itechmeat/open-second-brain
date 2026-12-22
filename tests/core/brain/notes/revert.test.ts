@@ -50,12 +50,14 @@ import {
   applyNoteRevert,
   planNoteRevert,
 } from "../../../../src/core/brain/notes/revert.ts";
+import { VIEW_TARGET_ENV } from "../../../../src/core/paths/index.ts";
 import { writeImagePath } from "../../../../src/core/state/machine-state-paths.ts";
 import { listSnapshots } from "../../../../src/core/snapshots/snapshot.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { sha256Hex } from "../../../../src/core/integrity/digest.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../../../../src/core/brain/types.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 
 const SEED = "agent-seed";
@@ -353,6 +355,7 @@ describe("applyNoteRevert", () => {
     const plan = planNoteRevert(vault, { agent: A });
 
     const result = applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date(at(9)),
       agent: REVERTER,
@@ -382,6 +385,7 @@ describe("applyNoteRevert", () => {
     const plan = planNoteRevert(vault, { agent: A });
 
     applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date(at(9)),
       agent: REVERTER,
@@ -404,6 +408,7 @@ describe("applyNoteRevert", () => {
     let thrown: unknown;
     try {
       applyNoteRevert(vault, { agent: A }, stale, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date(at(9)),
         configPath,
@@ -426,6 +431,7 @@ describe("applyNoteRevert", () => {
     let thrown: unknown;
     try {
       applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date(at(9)),
         configPath,
@@ -448,6 +454,7 @@ describe("applyNoteRevert", () => {
     writeFileSync(writeImagePath(vault, sha256Hex("v0")), "not v0 any more");
 
     const result = applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date(at(9)),
       configPath,
@@ -470,6 +477,7 @@ describe("applyNoteRevert", () => {
 
     expect(() =>
       applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date(at(9)),
         configPath,
@@ -483,6 +491,7 @@ describe("applyNoteRevert", () => {
     seedTwoUpdatesByA();
     const first = planNoteRevert(vault, { agent: A });
     applyNoteRevert(vault, { agent: A }, first.digest, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date(at(9)),
       agent: REVERTER,
@@ -495,6 +504,7 @@ describe("applyNoteRevert", () => {
     expect(second.entries[0]!.hash_to).toBe(sha256Hex("v2"));
 
     applyNoteRevert(vault, { agent: REVERTER }, second.digest, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date(at(10)),
       agent: "agent-second-reverter",
@@ -580,6 +590,7 @@ describe("a target the plan cannot resolve", () => {
       let result;
       try {
         result = applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
         });
       } finally {
@@ -595,4 +606,51 @@ describe("a target the plan cannot resolve", () => {
       expect(readFileSync(join(vault, "notes/two/B.md"), "utf8")).toBe("w1");
     },
   );
+});
+
+test("a revert neither brings back nor removes a page, and carries out the rest", () => {
+  // The view folder is the vault root, so a decisions year page is the view's.
+  const savedView = process.env[VIEW_TARGET_ENV];
+  process.env[VIEW_TARGET_ENV] = vault;
+  try {
+    const text = "- Always deploy on Fridays.\n";
+    const record = (target: string, before: string | null, after: string | null, at: string) =>
+      recordNoteWrite(vault, {
+        op: after === null ? NOTE_WRITE_OP.revert : NOTE_WRITE_OP.create,
+        target,
+        before: before === null ? null : { bytes: before },
+        after: after === null ? null : { bytes: after },
+        timestamp: at,
+        agent: after === null ? "remover" : "writer",
+        platformDirsEnv: processDirsEnv(),
+        configPath: configPath,
+      });
+    const revert = (agent: string) =>
+      applyNoteRevert(vault, { agent }, planNoteRevert(vault, { agent }).digest, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: configPath,
+      });
+    storeBeforeImage(vault, text);
+    // Written and removed as notes, before the view folder came to the vault root.
+    for (const target of ["decisions/2024.md", "Notes/kept.md"]) {
+      record(target, null, text, "2026-11-01T08:00:00Z");
+      record(target, text, null, "2026-11-01T09:00:00Z");
+    }
+    const restored = revert("remover");
+    expect(restored.applied.map((entry) => entry.target)).toEqual(["Notes/kept.md"]);
+    expect(restored.failed.map((entry) => entry.target)).toEqual(["decisions/2024.md"]);
+    expect(restored.failed[0]!.reason).toContain("human view folder");
+    expect(existsSync(join(vault, "decisions", "2024.md"))).toBe(false);
+
+    mkdirSync(join(vault, "decisions"), { recursive: true });
+    writeFileSync(join(vault, "decisions", "2023.md"), text);
+    record("decisions/2023.md", null, text, "2026-11-01T10:00:00Z");
+    const removed = revert("writer");
+    expect(removed.failed.map((entry) => entry.target)).toContain("decisions/2023.md");
+    expect(readFileSync(join(vault, "decisions", "2023.md"), "utf8")).toBe(text);
+  } finally {
+    if (savedView === undefined) delete process.env[VIEW_TARGET_ENV];
+    else process.env[VIEW_TARGET_ENV] = savedView;
+  }
 });

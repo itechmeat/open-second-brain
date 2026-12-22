@@ -2219,7 +2219,8 @@ the device-local state disk room for it, about the size of the journal.
 
 The legacy tree stays in the vault. If the run is interrupted,
 `o2b brain migrate-store --resume` continues without importing anything
-twice. If verification finds a gap, the legacy tree is left untouched and
+twice; when the backup the run took can no longer be read, it takes the
+backup again before it goes on. If verification finds a gap, the legacy tree is left untouched and
 the report names each missing item. If a run that is gone (a crash, a
 closed terminal) still holds the gate, writes stay refused and the refusal
 says so: the next start resumes an automatic migration, or run
@@ -2371,8 +2372,34 @@ migration records) stay in the store, and the report lists them. Ledger
 rows written after the switch (idempotency receipts, continuity, truth
 claims and the other ledgers) are not written back either: they stay in
 the store only, so the old release does not see them, and the report
-warns with their count per ledger (`ledger_rows_kept` in `--json`). An
-interrupted rollback resumes without writing anything twice. Doctor on that
+warns with their count per ledger (`ledger_rows_kept` in `--json`). A
+record another process writes while the rollback runs is written back too.
+One that arrives in the last moment stays in the store: the report names it
+(`only_in_store` in `--json`), and you write it again or run the migration
+again. An interrupted rollback resumes without writing anything twice, whatever point
+of the restore it stopped at. Files that a rollback of 2.6.4 or earlier left
+half copied are taken out and restored whole from the snapshot; the tree as
+it stood is kept first, and the report names the copy (`legacy_tree_kept`
+in `--json`), so an edit made in between is not lost. A rollback stopped
+again still names it, and a later copy is beside it with a number added.
+Once the tree is restored, a resumed rollback only writes the store's records
+back: pages you added in between stay, a page you deleted may come back, and
+a page you edited that a record of the store has to replace is copied to the
+same place first, by its path in the vault, and named the same way.
+So is a backed-up file outside `Brain/`, such as a key, that was changed or made
+again since the switch, before its backup replaces it, and a file of `Brain/`
+that no import carries (an accepted skill, `_brain.yaml`, a sync conflict copy)
+and an older machine changed. The MCP token map of the machine goes back into
+the vault, so a token revoked since the switch stays revoked; when the vault's
+map changed too, the machine's is set aside and named (`device_tokens_aside`).
+When the place of a
+backed-up file in the vault is reached through a link, no backed-up file is
+put back and the rollback stops with the path: replace the link with a plain
+folder or file, then roll back again. A damaged snapshot archive is kept as
+`<name>.damaged` and a copy of it is used. When the record of a removal of
+the legacy tree is there and cannot be read, the rollback refuses, names the
+file and says what to do with it: rename it, never delete it, since it may
+belong to another vault of the store. Doctor on that
 machine reports `migration-available` again; to switch again, run
 `o2b brain migrate-store` once more.
 
@@ -2392,6 +2419,19 @@ it waits for, each with the date of its last evidence of life:
 ```sh
 o2b brain migrate-store --remove-legacy
 ```
+
+An interrupted removal is finished by running the same command again, also
+when the archive is on another volume than the vault, or when sync brought
+the tree back in the meantime. A version of a file it has to replace is kept
+beside the archive, in the folder of the same name ending in `.replaced`,
+and the report names that folder (`replaced` in `--json`), also when the
+tree has to go back into the vault. When an error refuses the command run
+again, the error message names the folder. It refuses, and moves nothing, while a
+file in the vault is its archived version cut short: that is half a copy or
+your own edit, and the message says how to keep either.
+It also refuses while a folder it had moved is neither in the vault nor in the
+archive (the archive was deleted, or its drive is not connected): put the
+archive back, or follow the message to go on without it.
 
 `o2b store device list` shows every device the store knows: its id, its
 last record, and whether it switched, is still on the `legacy` layout, or
@@ -3030,10 +3070,10 @@ that come from the store, the migration and the view:
 | `store-missing` | No store exists at the configured root. | Run `o2b init` (or `o2b store init`) on the first machine; on other machines check `store_root` and wait for sync. |
 | `store-outside-vault` | The store sits at the per-user folder where 2.0.0 put it, outside the vault, so no other machine can receive its records. Nothing moves it by itself. The last refusal of the move command, if any, is named too. | Close every agent session on the machine, then run `o2b store move-into-vault` (`--dry-run` first shows the plan). |
 | `store-late-writes` | After the store moved into the vault, a process of an older release wrote to the old folder; those records wait there. | Close every agent session on the machine, then run `o2b store move-into-vault --carry`. |
-| `store-root-invalid` | The store root cannot be used: it is inside the vault anywhere but the reserved `.open-second-brain-store/` folder, a partition's `store.json` does not parse, or it holds partitions of two different stores. A caller below local reach (a remote MCP client) sees only that the store could not be opened, without the file or the store ids. | Remove `store_root` (the vault folder is then used) or point it outside the vault, keep only one store's partitions under it, and restore a `store.json` that does not parse from sync or a backup. |
+| `store-root-invalid` | The store root cannot be used: it is inside the vault anywhere but the reserved `.open-second-brain-store/` folder, a partition's `store.json` does not parse or names a store format this release does not know, or it holds partitions of two different stores. A caller below local reach (a remote MCP client) sees only that the store could not be opened, without the file or the store ids. | Remove `store_root` (the vault folder is then used) or point it outside the vault, keep only one store's partitions under it, and restore a `store.json` that does not parse from sync or a backup. For an unknown store format, update Open Second Brain on this machine. |
 | `store-partition-lost` | A partition this machine has held (it opened or initialised it here) no longer shows its `store.json`. The store is not opened: every protection fails closed and every store write is refused, because the partition's records cannot be read. | Restore that partition's `store.json` from sync or a backup. To stop holding `private` on this machine on purpose, stop syncing its folder, remove the folder, then run `o2b store partition leave private` (it needs `shared/store.json`, so restore `shared` first when both are lost); `shared` can only be restored. |
 | `store-device-state-foreign` | The device-local state directory holds entries of other devices: it was put into a sync folder. | Remove it from the sync tool, sync only `shared/` and `private/`, then delete the other devices' entries in it. |
-| `machine-state-adopt-conflicts` | When this machine switched, two fresh vaults held a machine-state file with different bytes; the first vault's copy is live and the other is kept in the `adopt-conflicts/` folder the finding names, with the file count. | Compare each kept file with the live copy at the same path, copy over what is still needed, then delete the folder. |
+| `machine-state-adopt-conflicts` | When this machine switched, two fresh vaults held a machine-state file with different bytes; the first vault's copy is live and the other is kept in the `adopt-conflicts/` folder the finding names, with the file count. A folder `cut-restore/` in it holds state files an earlier release left cut short; the whole copy from the backup is live. | Compare each kept file with the live copy at the same path, copy over what is still needed, then delete the folder. |
 | `store-mode-loose` | Store files or folders are readable by other accounts on this machine. | Run the `chmod -R go-rwx` command the finding prints. |
 | `store-partition-unreadable`, `store-shard-unreadable` | A partition or a shard could not be read, often while a sync client holds the file. | Run doctor again after sync settles; if it persists, check file permissions. |
 | `store-shard-tail-held` | The last line of another device's shard is incomplete (a crash in an append, or a partial sync copy). | Usually nothing: the next append by that device starts a new line. Check that device's sync if it lasts. |

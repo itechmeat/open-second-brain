@@ -4,11 +4,20 @@
  * leaves such an idea staged, and the privacy restamp passes the page by.
  */
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { assertDestinationOutsideView } from "../../../src/cli/helpers.ts";
+import { openPortability } from "../../../src/core/brain/portability/index.ts";
 import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { planPrivacyMarkerRestamp } from "../../../src/core/brain/privacy-marker-restamp.ts";
 import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../src/core/commitments/obligations.ts";
@@ -24,9 +33,21 @@ import { evaluateIngestAdmission } from "../../../src/core/upkeep/storage/gate.t
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { linkGraphSettings } from "../../helpers/policy-capabilities.ts";
+import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 import { testMarkerGrammar, testRulePolicy } from "../../helpers/rule-policy.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 
+const {
+  OKF_PAGE_DIRS,
+  installKnowledgePack,
+  readKnowledgePack,
+  sealKnowledgePack,
+  selectKnowledgePack,
+  uninstallKnowledgePack,
+  writeOkfBundle,
+} = await openPortability().groups("knowledgePack", "okf");
+/** The review folder an untrusted import stages its pages in. */
+const OKF_REVIEW_REL = "OKF Review";
 const { createIdeaHubStager } = await openLinkGraph().hubs();
 
 const PAGE = "<!-- open-second-brain-view store=S page=rules.md -->\n\n# Rules\n\n- A rule.\n";
@@ -65,6 +86,8 @@ test("an export refuses a page of the view, present or missing, wherever the vie
     ["o2b-memory", "o2b-memory"],
     ["o2b-memory", "o2b-memory/topics"],
     [".", "topics"],
+    [".", "history"],
+    [".", "topics/plan"],
   ] as const) {
     process.env[VIEW_TARGET_ENV] = join(vault, view);
     await expect(assertDestinationOutsideView(join(vault, folder), "folder")).rejects.toThrow(
@@ -73,6 +96,25 @@ test("an export refuses a page of the view, present or missing, wherever the vie
   }
   await assertDestinationOutsideView(join(vault, "exports"), "folder");
 });
+
+test("a bundle is not exported around a view in one of its page folders", async () => {
+  process.env[VIEW_TARGET_ENV] = join(vault, "bundle", "concepts");
+  const refused = assertDestinationOutsideView(join(vault, "bundle"), "folder", OKF_PAGE_DIRS);
+  await expect(refused).rejects.toThrow(/human view folder/);
+  await assertDestinationOutsideView(join(vault, "exports"), "folder", OKF_PAGE_DIRS);
+});
+
+test.skipIf(process.platform === "win32")(
+  "a link to a folder of the view is that folder",
+  async () => {
+    process.env[VIEW_TARGET_ENV] = vault;
+    mkdirSync(join(vault, "topics"));
+    symlinkSync(join(vault, "topics"), join(vault, "linked"));
+    await expect(assertDestinationOutsideView(join(vault, "linked"), "folder")).rejects.toThrow(
+      /human view folder/,
+    );
+  },
+);
 
 test("a page of another machine's view is refused by its own id line", async () => {
   process.env[VIEW_TARGET_ENV] = "none";
@@ -124,4 +166,57 @@ test("the privacy restamp names a page it passes over and stamps the rest", () =
   expect(result.updated).toBe(1);
   expect(result.skipped.map((skip) => skip.path)).toEqual(["rules.md"]);
   expect(readFileSync(join(vault, "rules.md"), "utf8")).toBe(marked + PAGE);
+});
+
+/** What a writer reads from its caller to ask the guard. */
+const guard = () => ({
+  policy: testPortabilityPolicy,
+  platformDirsEnv: processDirsEnv(),
+  configPath: defaultConfigPath(),
+});
+
+/** A pack that holds one note, `rules.md`. */
+function packOfRulesNote() {
+  const from = join(vault, "pack-source");
+  mkdirSync(join(from, "Brain"), { recursive: true });
+  writeFileSync(join(from, "rules.md"), "---\ntitle: Rules\n---\nA note.\n");
+  const selected = selectKnowledgePack(from, ["rules.md"], { policy: testPortabilityPolicy });
+  const sealed = sealKnowledgePack({
+    name: "team",
+    version: "1",
+    selection: selected.selection,
+    okfManifest: selected.okfManifest,
+    pageFiles: selected.pageFiles,
+    preferences: [],
+  });
+  const dir = join(vault, "pack");
+  writeOkfBundle(dir, { manifest: selected.okfManifest, files: sealed.files });
+  return readKnowledgePack(dir);
+}
+
+test("a pack neither stages nor removes a page when the view is the review folder", () => {
+  const rules = `${OKF_REVIEW_REL}/rules.md`;
+  const pack = packOfRulesNote();
+  const install = () => installKnowledgePack(vault, pack, guard(), defaultConfigPath()).pages;
+  const uninstall = (confirm: boolean) =>
+    uninstallKnowledgePack(vault, "team", SNAPSHOT_GATE, { ...guard(), confirm });
+
+  process.env[VIEW_TARGET_ENV] = join(vault, OKF_REVIEW_REL);
+  const refused = install();
+  expect(refused.written).toEqual([]);
+  expect(refused.errors[0]!.message).toContain("human view folder");
+
+  // Staged while the view stood elsewhere; the view was moved here later.
+  process.env[VIEW_TARGET_ENV] = "none";
+  expect(install().written).toEqual([rules]);
+  expect(uninstall(false).remove.map((entry) => entry.path)).toEqual([rules]);
+  process.env[VIEW_TARGET_ENV] = join(vault, OKF_REVIEW_REL);
+  const kept = uninstall(true);
+  expect(kept.kept.map(({ entry, reason }) => [entry.path, reason])).toEqual([
+    [rules, "view_page"],
+  ]);
+  expect(kept.deleted).toEqual([]);
+  expect(existsSync(join(vault, rules))).toBe(true);
+  process.env[VIEW_TARGET_ENV] = "none";
+  expect(uninstall(true).deleted).toEqual([rules]);
 });

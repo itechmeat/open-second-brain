@@ -102,11 +102,10 @@ export async function cmdBrainOkfExport(argv: string[]): Promise<number> {
   }
   // A destination the caller names is no way past a migration gate.
   assertDestinationOutsideGatedVault(out);
-  await assertDestinationOutsideView(out, "folder");
-  const classPolicy = { contentClass: { include: flags["include-prompt-derived"] === true } };
   const {
     OKF_INDEX_FILENAME,
     OKF_MANIFEST_FILENAME,
+    OKF_PAGE_DIRS,
     buildLog,
     buildOkfBundleFromPages,
     collectOkfPages,
@@ -118,6 +117,8 @@ export async function cmdBrainOkfExport(argv: string[]): Promise<number> {
   )
     .openPortability()
     .groups("okf");
+  await assertDestinationOutsideView(out, "folder", OKF_PAGE_DIRS);
+  const classPolicy = { contentClass: { include: flags["include-prompt-derived"] === true } };
 
   try {
     // The split runs over the pages the walk collected, and the bundle

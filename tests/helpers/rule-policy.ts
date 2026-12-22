@@ -10,6 +10,7 @@
  */
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { openClaims } from "../../src/core/claims/index.ts";
 import type { PolicyGroupsOf } from "../../src/core/brain/policy/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
@@ -35,7 +36,7 @@ import type {
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
 } from "../../src/core/brain/notes/note-walk.ts";
-import type { NotesGroupsOf } from "../../src/core/brain/notes/index.ts";
+import type { NotesGroupsOf, PendingViewGuard } from "../../src/core/brain/notes/index.ts";
 import type { MarkerGrammarPort } from "../../src/core/brain/text/neutralize-markdown.ts";
 import type { RecordReads } from "../../src/core/search/query.ts";
 import { recordReads } from "./search-ports.ts";
@@ -227,6 +228,12 @@ export const testRulePolicy: RuleCallerPort &
   validateArtifact: notes.validateArtifact,
   walkMarkdownFiles: notes.walkMarkdownFiles,
 };
+
+/** What an applied note of the review queue asks its caller for. */
+export const testViewGuard = (): PendingViewGuard => ({
+  viewFolderRefusal: (vault, relPath, surface) =>
+    rules.viewFolderRefusalWith(vault, relPath, surface, processDirsEnv()),
+});
 
 /** The deny consult with the test policy bound at the fourth parameter. */
 export function refuseDocumentDenyWithTestPolicy(

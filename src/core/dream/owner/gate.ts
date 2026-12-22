@@ -194,7 +194,9 @@ export function lookAtDreamOwner(
   const state = readDreamOwner(store, options.now);
   if (dreamStopped(null)) return { state, released: null, settled: claimSeen(store, state) };
   const released = releaseIfRequested(store, state, writer);
-  const current = readDreamOwner(store, options.now);
+  // Read again only when a request was pending: without one nothing was
+  // written and no lock was waited for.
+  const current = state.pending === null ? state : readDreamOwner(store, options.now);
   const settled = current.owner?.device === store.device ? claimSettled(store, current) : true;
   return { state: current, released, settled };
 }

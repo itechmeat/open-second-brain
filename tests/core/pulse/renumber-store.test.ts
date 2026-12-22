@@ -13,7 +13,15 @@
  *    and a private operation writes nothing there.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  chmodSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { openPolicy } from "../../../src/core/brain/policy/index.ts";
@@ -43,6 +51,7 @@ import { StoreWriteError } from "../../../src/core/store/store-write.ts";
 import { VIEW_PULSE_PAGE } from "../../../src/core/view/constants.ts";
 import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import { switchDevice } from "../brain/store-only/fixtures.ts";
@@ -218,6 +227,25 @@ describe("a displaced item on a frozen store", () => {
     expect(await until(() => recordsOfKind(d.machine, PULSE_RENUMBER_KIND).length > 0)).toBe(true);
     expect(await until(() => d.log().includes("renumbered "))).toBe(true);
   });
+});
+
+// `chmod` denies nothing to root or on Windows.
+test.skipIf(CHMOD_CANNOT_DENY)("a renumber the store has no access for fails the check", () => {
+  const d = displacedMachine();
+  const folder = join(d.machine.root, "shared", "pulse");
+  for (const name of readdirSync(folder, { recursive: true })) {
+    const path = join(folder, `${name}`);
+    if (statSync(path).isFile()) chmodSync(path, 0o400);
+  }
+  const before = recordsOn(d.machine).length;
+  expect(() =>
+    runWatchTick(d.store, {
+      view: PULSE_VIEW_OPERATIONS,
+      now: Date.now,
+      configPath: d.env.configPath,
+    }),
+  ).toThrow(StoreWriteError);
+  expect(recordsOn(d.machine)).toHaveLength(before);
 });
 
 describe("a board write inside a private operation", () => {

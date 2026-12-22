@@ -11,7 +11,7 @@ Three faults of the pulse board could put records where no board reads them, or 
 ## What Changes
 
 1. A renumber goes to the store the board was read from, as every other board record does.
-2. A renumber the store refuses waits. The rest of the check runs, the page and the web page follow the board, the service's log names the reason once, and the first check that can append it does.
+2. A renumber the store refuses (a freeze, a migration, a partition this machine does not hold, a record that may not go to `shared`) waits; any other failure still ends the check. The rest of the check runs, the page and the web page follow the board, the service's log names the reason once, and the first check that can append it does.
 3. A board write inside a private operation is refused by name before anything is written. It is not moved to `shared`: a private operation's records never leave `private`, and the board is `shared` only.
 
 ## Capabilities

@@ -57,6 +57,7 @@ export type {
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
 } from "./note-walk.ts";
+export type { PendingViewGuard } from "./pending/pending-lanes.ts";
 export type { LogRecord, LogSnapshot, UnreadableLogDay } from "./record-reads.ts";
 export type { NoteRevertEntry, NoteRevertSelector } from "./revert.ts";
 export type { ScaffoldStubInput, ScaffoldStubResult } from "./scaffold-stub.ts";

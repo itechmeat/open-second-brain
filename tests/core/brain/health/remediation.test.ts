@@ -12,7 +12,16 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -226,6 +235,41 @@ describe("harden-permissions (D2)", () => {
     expect(outcome.applied.some((s) => s.action === "harden-permissions")).toBe(true);
     // File is untouched under dry-run.
     expect(statSync(wideFile).mode & 0o777).toBe(0o644);
+  });
+
+  test("a folder replaced by a link after the plan: its target keeps its mode", () => {
+    if (!posix) return;
+    const { preferences } = brainDirs(vault);
+    const outside = mkdtempSync(join(tmpdir(), "o2b-remediation-outside-"));
+    try {
+      writeFileSync(join(preferences, "wide.md"), "x", "utf8");
+      chmodSync(join(preferences, "wide.md"), 0o644);
+      const plan = planRemediation(
+        {
+          ...allFindings,
+          driftedSlugs: [],
+          widePermissions: collectWidePermissions(vault, { platform: "linux" }),
+        },
+        { stepCap: 10 },
+      );
+      renameSync(preferences, `${preferences}.moved`);
+      for (const folder of [outside, join(vault, "own-notes")]) {
+        mkdirSync(folder, { recursive: true });
+        const file = join(folder, "wide.md");
+        writeFileSync(file, "x", "utf8");
+        chmodSync(file, 0o644);
+        symlinkSync(folder, preferences);
+        const outcome = applyRemediation(vault, plan, {
+          platformDirsEnv: processDirsEnv(),
+          dryRun: false,
+        });
+        expect(statSync(file).mode & 0o777).toBe(0o644);
+        expect(outcome.skipped.map((s) => s.target)).toContain("Brain/preferences/wide.md");
+        rmSync(preferences);
+      }
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 
   test("re-running after a chmod is idempotent (no new findings)", () => {

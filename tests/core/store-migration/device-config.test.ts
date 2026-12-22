@@ -5,8 +5,9 @@
  * authenticates a token minted before the migration; a rollback makes the
  * per-vault token map authoritative again.
  */
-import { afterEach, describe, expect, test } from "bun:test";
-import { appendFileSync, existsSync, readFileSync, rmSync, statSync } from "node:fs";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -16,10 +17,10 @@ import {
 } from "../../../src/core/brain/secrets/token-store.ts";
 import { tokenStorePath } from "../../../src/core/brain/secrets/store.ts";
 import { readBrainSettingsFromStore } from "../../../src/core/brain/policy/settings-source.ts";
-import { runMigration } from "./fixtures/migrate.ts";
+import { MIGRATION_STEP, runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
 import { deviceTokenStorePath, resolveMcpToken } from "../../../src/core/serving/token-source.ts";
-import { makeFleet, type Fleet } from "./fixtures/fleet.ts";
+import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 
@@ -173,5 +174,94 @@ describe("the migration's device config", () => {
     if (process.platform !== "win32") {
       expect(statSync(tokenStorePath(a.vault, restrictToOwner)).mode & 0o777).toBe(0o600);
     }
+  });
+});
+
+describe("a revoked token stays revoked", () => {
+  const NAMES = ["mcp_token_one", "mcp_token_two"] as const;
+
+  /** A machine whose vault holds two tokens. */
+  function minted(): { a: Machine; device: string; materials: string[] } {
+    fleet = makeFleet(["dev-a"]);
+    const a = fleet.machine("dev-a");
+    a.use();
+    rmSync(join(a.vault, ".open-second-brain", "secrets", "keyfile"));
+    const materials = NAMES.map(
+      (name) =>
+        mintAgentToken(a.vault, name, name, defaultConfigPath(), restrictToOwner).tokenMaterial,
+    );
+    return { a, device: deviceTokenStorePath(defaultConfigPath()), materials };
+  }
+  const revoke = (a: Machine, name: string): void => {
+    expect(revokeAgentToken(a.vault, name, defaultConfigPath(), restrictToOwner)).toBe(true);
+  };
+  /** Which of the tokens the vault's server accepts now. */
+  const accepted = (a: Machine, materials: string[]): boolean[] =>
+    materials.map(
+      (material) =>
+        resolveMcpToken(
+          { protectToOwner: restrictToOwner, vault: a.vault, configPath: defaultConfigPath() },
+          material,
+        ) !== null,
+    );
+  test("when the migration stopped at the note of the copy", () => {
+    const { a, device, materials } = minted();
+    const real = fs.renameSync;
+    const spy = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      if (String(to).endsWith("device-tokens.json")) throw new Error("stopped");
+      real(from, to);
+    });
+    try {
+      expect(() => runMigration(a.vault, FAST)).toThrow("stopped");
+    } finally {
+      spy.mockRestore();
+    }
+    a.use();
+    expect(runMigration(a.vault, { ...FAST, resume: true }).ok).toBe(true);
+    revoke(a, NAMES[0]);
+    rollback(a.vault);
+    expect(accepted(a, materials)).toEqual([false, true]);
+    expect(existsSync(device)).toBe(false);
+  });
+
+  test("when it was revoked between a stop after the copy and the run again", () => {
+    const { a, device, materials } = minted();
+    const atStep = (step: string): void => {
+      if (step === MIGRATION_STEP.migrationDone) throw new Error("stopped");
+    };
+    expect(() => runMigration(a.vault, { ...FAST, hooks: { atStep } })).toThrow("stopped");
+    a.use();
+    expect(existsSync(device)).toBe(true);
+    revoke(a, NAMES[0]);
+    expect(runMigration(a.vault, { ...FAST, resume: true }).ok).toBe(true);
+    expect(accepted(a, materials)).toEqual([false, true]);
+    // The rollback's backup is older than the revocation.
+    rollback(a.vault);
+    expect(accepted(a, materials)).toEqual([false, true]);
+  });
+
+  test("when the same map was on the device before the migration, which stays", () => {
+    const { a, device, materials } = minted();
+    copyFileSync(tokenStorePath(a.vault, restrictToOwner), device);
+    expect(runMigration(a.vault, FAST).ok).toBe(true);
+    revoke(a, NAMES[0]);
+    rollback(a.vault);
+    expect(accepted(a, materials)).toEqual([false, true]);
+    expect(existsSync(device)).toBe(true);
+  });
+
+  test("when the rollback stops right after the switch was cleared", () => {
+    const { a, device, materials } = minted();
+    expect(runMigration(a.vault, FAST).ok).toBe(true);
+    revoke(a, NAMES[0]);
+    const afterSwitchCleared = (): never => {
+      throw new Error("stopped");
+    };
+    expect(() => rollback(a.vault, { hooks: { afterSwitchCleared } })).toThrow("stopped");
+    a.use();
+    expect(accepted(a, materials)).toEqual([false, true]);
+    expect(rollback(a.vault).device_tokens_aside).toBeNull();
+    expect(accepted(a, materials)).toEqual([false, true]);
+    expect(existsSync(device)).toBe(false);
   });
 });

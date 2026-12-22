@@ -935,6 +935,7 @@ export async function noteLifecycle(
   const viewPage = (rel: string): boolean =>
     input.policy.viewFolderRefusalWith(vault, rel, "the note tools", input.platformDirsEnv, {
       editable: true,
+      configPath: input.configPath,
     }) !== null;
   const probe = retargetWikilinks(
     vault,

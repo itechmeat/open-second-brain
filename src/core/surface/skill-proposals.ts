@@ -37,8 +37,11 @@ import {
 import { requireNextStep } from "../brain/next-step.ts";
 import {
   clearSkillAcceptJournal,
+  isAcceptTargetInVault,
   listSkillAcceptJournals,
   removeSkillAcceptJournalFile,
+  skillAcceptProof,
+  SkillAcceptUnprovenError,
   writeSkillAcceptJournal,
   type SkillAcceptJournalEntry,
 } from "./skill-accept-journal.ts";
@@ -1378,8 +1381,10 @@ export function recoverSkillProposalAccepts(
 }
 
 /**
- * Delete every accept-journal marker that cannot be parsed, returning the
- * paths removed in the order they were found.
+ * Delete every accept-journal marker that cannot be parsed, and every one
+ * a recovery here refuses because it would change a file outside the vault
+ * on the marker's word alone ({@link SkillAcceptUnprovenError}), returning
+ * the paths removed.
  *
  * This is the ONE mechanical exit in this pair, and it is deliberately not
  * automatic: it runs when an operator asks for it, never inside an accept.
@@ -1395,7 +1400,11 @@ export function discardUnreadableSkillAcceptJournals(vault: string): ReadonlyArr
   assertLaneWrite(vault);
   const lock = acquireAcceptLock(vault);
   try {
-    const discarded = discardableAcceptJournalPaths(vault);
+    const discarded = discardableAcceptJournalPaths(
+      vault,
+      (journal) =>
+        !acceptCommitted(vault, journal) && skillAcceptProof(vault, journal) === "unproven",
+    );
     for (const path of discarded) removeSkillAcceptJournalFile(vault, path);
     return Object.freeze(discarded);
   } finally {
@@ -1492,6 +1501,14 @@ function resolveOutstandingAccepts(
   );
 }
 
+/** Whether the sequence passed its commit point: the pending copy is gone. */
+function acceptCommitted(vault: string, journal: SkillAcceptJournalEntry): boolean {
+  return (
+    journal.phase === "commit" &&
+    !lanePageExists(vault, skillProposalPendingPath(vault, journal.slug))
+  );
+}
+
 /**
  * Roll one journaled sequence back or forward.
  *
@@ -1504,15 +1521,20 @@ function resolveSkillAccept(
   journal: SkillAcceptJournalEntry,
   snapshotGate: DestructiveSnapshotGate,
 ): SkillAcceptRecoveryAction {
-  const committed =
-    journal.phase === "commit" &&
-    !lanePageExists(vault, skillProposalPendingPath(vault, journal.slug));
-
-  if (!committed) {
+  if (!acceptCommitted(vault, journal)) {
+    // Judged before anything is undone: a refusal leaves the whole sequence
+    // for the machine that started it.
+    const proof = skillAcceptProof(vault, journal);
+    if (proof === "unproven") {
+      throw new SkillAcceptUnprovenError(
+        skillAcceptJournalPath(vault, journal.slug),
+        journal.materializedPath ?? "",
+      );
+    }
     if (!journal.acceptedExisted) {
       removeLanePage(vault, skillProposalAcceptedPath(vault, journal.slug), snapshotGate);
     }
-    if (!journal.materializedExisted) {
+    if (!journal.materializedExisted && proof === "proven") {
       // The recorded path, never a re-derived one: a `mature_page` accept
       // materializes under the skills root, which the slug does not name.
       const target = journal.materializedPath ?? procedurePath(vault, journal.slug);
@@ -1528,7 +1550,7 @@ function resolveSkillAccept(
           // Non-empty or already gone; either way nothing more to undo.
         }
       }
-    } else if (journal.priorContentPath !== undefined) {
+    } else if (journal.materializedExisted && journal.priorContentPath !== undefined) {
       // The incumbent EXISTED and a scored rewrite may have replaced its
       // bytes mid-sequence: restore the captured incumbent body. This is
       // the one rollback in the module that restores CONTENT, not just
@@ -1586,15 +1608,20 @@ function restorePriorSkillContent(vault: string, journal: SkillAcceptJournalEntr
   }
   // The target is a journal-supplied string, read from the same
   // agent-writable file as the source above, so it gets the same distrust
-  // (review security M4): a restore may only land inside the vault or the
-  // skills root the materialize step itself resolved - the root the
-  // journal records, else the default resolution for a legacy marker that
-  // names none. A hand-edited journal is not a recovery input.
+  // (review security M4): a restore may only land on a file the accept can
+  // have written in the vault (`isAcceptTargetInVault`), or in the skills
+  // root the materialize step itself resolved - the root the journal
+  // records, else the default resolution for a legacy marker that names
+  // none. A hand-edited journal is not a recovery input.
   const skillsRoot = journal.skillsRoot ?? resolveSkillsRoot(vault, undefined);
-  if (!isLexicallyInside(target, vault) && !isLexicallyInside(target, skillsRoot)) {
+  const allowed = isLexicallyInside(target, vault)
+    ? isAcceptTargetInVault(target, vault)
+    : isLexicallyInside(target, skillsRoot);
+  if (!allowed) {
     throw new Error(
       `skill proposal accept rollback for '${journal.slug}' refuses the journal's materialized ` +
-        `path ${target}: a restore target must resolve inside the vault or the skills root ` +
+        `path ${target}: a restore target must be a file the accept writes in the vault, or ` +
+        `resolve inside the skills root ` +
         `(${skillsRoot}); a hand-edited journal is not a recovery input. ` +
         `Journal retained for recovery: ${skillAcceptJournalPath(vault, journal.slug)}`,
     );

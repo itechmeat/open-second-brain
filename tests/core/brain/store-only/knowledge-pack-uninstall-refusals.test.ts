@@ -31,7 +31,7 @@ import {
   readKnowledgePack,
   sealKnowledgePack,
   selectKnowledgePack,
-  uninstallKnowledgePack,
+  uninstallKnowledgePack as uninstallPack,
 } from "../../../../src/core/brain/portability/knowledge-pack.ts";
 import { writeOkfBundle } from "../../../../src/core/brain/portability/okf.ts";
 import { loadPreference, writePreference } from "../../../../src/core/rules/preference.ts";
@@ -40,6 +40,21 @@ import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
+
+/** What a writer of pages reads from its caller to ask the view folder guard. */
+const guard = {
+  policy: testRulePolicy,
+  platformDirsEnv: processDirsEnv(),
+  configPath: defaultConfigPath(),
+};
+
+/** The uninstall as a caller runs it, with the view folder guard. */
+const uninstallKnowledgePack = (
+  from: string,
+  name: string,
+  gate: Parameters<typeof uninstallPack>[2],
+  opts: Partial<Parameters<typeof uninstallPack>[3]> = {},
+) => uninstallPack(from, name, gate, { ...guard, ...opts });
 
 let env: StoreEnv | undefined;
 afterEach(() => {

@@ -46,6 +46,7 @@
 
 import {
   requirePlatformDirsEnv,
+  requirePolicyOperations,
   type PlatformDirsEnv,
   NOTE_WRITE_OP,
   NOTE_REVERT_ERROR,
@@ -62,6 +63,7 @@ import type { BrainLogParseWarning } from "../log.ts";
 import { BRAIN_ROOT_REL, ensureInsideVault } from "../paths.ts";
 import { writeImagePath } from "../../state/machine-state-paths.ts";
 import type { DestructiveSnapshotGate } from "./destructive-effects.ts";
+import type { NoteViewGuardPolicy } from "./note-walk.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import { listNoteWrites, type NoteWriteRecord } from "./write-log.ts";
@@ -278,11 +280,13 @@ export interface PlanNoteRevertOptions {
 
 /** How an apply attributes the `revert` writes it records. */
 export interface ApplyNoteRevertOptions extends Omit<PlanNoteRevertOptions, "withholdsPrivate"> {
-  /** Platform directories of the host, for the writing agent read. */
+  /** Platform directories of the host, for the guard and the writing agent read. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The view folder guard, asked for each target before it is written or removed. */
+  readonly policy: NoteViewGuardPolicy;
   /** Caller-asserted identity; defaults to the resolved agent name. */
   readonly agent?: string;
-  /** Config file that names the writing agent, threaded to the record. */
+  /** Config file that names the view folder and the writing agent, threaded to the record. */
   readonly configPath?: string;
 }
 
@@ -614,6 +618,7 @@ export function applyNoteRevert(
 ): NoteRevertApplyResult {
   // Before the vault guard, which may settle device-local state.
   requirePlatformDirsEnv(opts?.platformDirsEnv, "applyNoteRevert");
+  requirePolicyOperations(opts.policy, ["viewFolderRefusalWith"], "applyNoteRevert");
   // Through the vault adapter (design D14 items 8, 13): a vault is
   // required, and the vault identity guard holds.
   assertNoteVaultForWrite(vault, "note revert");
@@ -681,6 +686,16 @@ export function applyNoteRevert(
         // which is what the destructive-site census reads.
         try {
           const abs = ensureInsideVault(join(vault, entry.target), vault);
+          // The target comes from the log: a note then, a page of the human
+          // view by now when the view folder was moved over it.
+          const viewRefusal = opts.policy.viewFolderRefusalWith(
+            vault,
+            entry.target,
+            "a note revert",
+            opts.platformDirsEnv,
+            opts.configPath !== undefined ? { configPath: opts.configPath } : {},
+          );
+          if (viewRefusal !== null) throw new Error(viewRefusal);
           const current = readCurrent(abs);
           if (entry.action === NOTE_REVERT_ACTION.delete) {
             // The plan proved the bytes are the ones the newest selected

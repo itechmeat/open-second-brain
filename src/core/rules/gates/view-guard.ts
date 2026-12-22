@@ -239,6 +239,19 @@ function pathInView(
     : null;
 }
 
+/** {@link pathInView} of the place `relPath` reaches through the links on its way, itself included. */
+function landingInView(
+  vault: string,
+  relPath: string,
+  dir: string | null,
+  opts: ViewFolderQuery,
+): string | null {
+  if (dir === null || relPath === "") return null;
+  const landing = realOrResolved(join(vault, relPath));
+  if (landing === join(realOrResolved(vault), relPath)) return null;
+  return pathInView(dirname(landing), basename(landing), dir, opts);
+}
+
 /** The comparable spelling of `relPath` below the view folder `viewRel` that holds it. */
 function spelledInside(viewRel: string, relPath: string): string {
   const path = [...openedSpellings(relPath)].at(-1)!;
@@ -258,7 +271,7 @@ export function viewFolderRefusalFor(
   dir: string | null,
   opts: ViewFolderQuery = {},
 ): string | null {
-  const inside = pathInView(vault, relPath, dir, opts);
+  const inside = pathInView(vault, relPath, dir, opts) ?? landingInView(vault, relPath, dir, opts);
   if (inside === null) return null;
   if (opts.editable === true && (isBoardFamilyPath("", inside) || !isInViewFolder("", inside))) {
     return null;
