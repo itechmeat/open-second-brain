@@ -987,7 +987,7 @@ registerDreamWorkOperation({
   validate: (answer) => wordingRejection(answer.value),
   currentInput(item: DreamWorkItem, context: DreamWorkContext): DreamWorkInput | null {
     const state = readTopicQuestionState(context.store, context.now, context.reads);
-    if (state === null) return { input_hash: item.body.input_hash, partition: "private" };
+    if (state === null) return { unavailable: true, input_hash: item.body.input_hash };
     const entry = wordingGroups(state).find((g) => g.group.key === item.body.subject);
     if (entry === undefined) return null;
     return {
