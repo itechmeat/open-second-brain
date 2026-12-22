@@ -291,7 +291,7 @@ The column "Leaves" counts files before a group the point really uses loads some
 | Route | Base, of it dream (M) | May arrive |
 | --- | --- | --- |
 | `brain dream`, live, dry and `--step`; `brain_dream` | 845, 64; 1579, 70 | L, D, P, N: at most 14 files (P). Of the 87 that leave, those of the staged forms and of the queue reports stay away |
-| `brain dream --stage`, `--list-staged` | 825, traced in a fixture that refuses them; task 0.2 traces a form that succeeds | as above |
+| `brain dream stage`, `list` | 829 on the base, 820 on the head | as above |
 | `dream run` | 840, 67 | as above |
 | `dream status`, `owner`, `queue`, `agent` | 820, 67 | L, D, P, N of the decision model; 91 leave |
 | `brain summary`; `brain_brief` when it runs its dry pass | 1009, 58; the second is traced in task 0.2 | L, D, P, N; rules and notes are loaded there today, so at most 8 (P) |

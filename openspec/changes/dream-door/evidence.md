@@ -67,7 +67,7 @@ Against the saved base the measurement reports 665 load points, 41 files that ar
 
 ## Pins of the commands, and times (task 6.5)
 
-`tests/cli/dream-routes.test.ts` pins 22 commands. Each loads as many files as before or fewer: a pass 825 in place of 829, the status of the owner 725 in place of 804, a change of the primary agent 374 in place of 407, a note 383 in place of 409. The two pins of `brain doctor` and `brain health` still hold the plan file, because the check of rule hygiene takes one function of it by a recorded edge.
+`tests/cli/dream-routes.test.ts` pins 24 commands. Each loads as many files as before or fewer: a pass 825 in place of 829, the status of the owner 725 in place of 804, a change of the primary agent 374 in place of 407, a note 383 in place of 409. The two pins of `brain doctor` and `brain health` still hold the plan file, because the check of rule hygiene takes one function of it by a recorded edge.
 
 The pins of the other modules that had slack are lowered to the measured figure in 15 files; none was exceeded. The tools of the server load 41 files fewer than their pins allowed at most.
 
@@ -186,7 +186,12 @@ The seventh promise, two brains in one process, fails with the claims not kept a
 
 ## Reports (tasks 0.3 and 9.3)
 
-The commands of the daily pass ran on the base and on the head with one fixed clock, on a new brain in files and on a new store: both forms of `brain dream` with `--dry-run`, `--step scan`, `--stage` and `--list-staged`, `dream run`, `dream status`, `dream owner`, `dream queue`, `dream agent`, `brain summary`, `brain maintenance status`, `brain doctor`, `brain settings set dream.auto`, and the rejection of a rule, over days with signals, a day with none and forty days later. 39 commands on files and 40 on the store print the same text, errors and exit codes. Compared without identifiers, times, hashes and durations. Both runs leave the same number of files (928 and 935). Files that differ were listed up to eight on each side: records and blobs that carry times, identifiers and hashes; their bodies were not compared field by field. Eight of the commands end in a refusal, the same on both sides, among them the staged forms: no staged bundle was applied in this run. `dream-stage-lifecycle.test.ts` and promise 5 hold that path.
+The commands of the daily pass ran on the base and on the head with one fixed clock and were compared without identifiers, times, hashes and durations. Every command prints the same text and errors and ends with the same exit code.
+
+- On a new brain in files, 39 commands, and on a new store, 40: `brain dream` with `--dry-run`, `--step scan` and alone, `dream run`, `dream status`, `dream owner`, `dream queue`, `dream agent`, `brain summary`, `brain maintenance status`, `brain doctor`, a rejection, over days with signals, a day with none and forty days later.
+- On a new brain in files, 29 commands: `brain dream stage`, `list`, `validate`, `apply` and `discard`, the last after a stage that changes nothing, `settings set dream.auto` with `false` and `true` and the status after each, the refused first pass of a fresh claim, the pass of the next day, `brain maintenance run` and `brain summary --json`.
+
+The first run leaves 928 and 935 files on both sides. In the second every folder of the brain and its state holds the same number; only the cache Bun keeps of the files it loaded is smaller on the head, 851 against 857. The files themselves carry times and identifiers and were not compared field by field. Not compared this way: `store init` with an owner, `brain_brief`, and the tools, whose answers the tests hold.
 
 ## The protocol (tasks 7.1 to 7.6)
 
