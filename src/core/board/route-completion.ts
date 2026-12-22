@@ -30,8 +30,8 @@
  * identity, the actor, the agent and the evidence or the user's words; the
  * page of the pledge or obligation gains nothing from the board.
  *
- * Nothing throws after the completion landed (review of WP3 and WP5,
- * finding 5): a `board-done` write that the board writer refuses or that
+ * Only a missing operation of the caller throws after the completion landed
+ * (review of WP3 and WP5, finding 5): a `board-done` write that the board writer refuses or that
  * throws leaves the item done, and the answer is
  * `{ done: true, groundsNotRecorded }`, naming why the grounds could not
  * be recorded. A retry answers `already-done`, so the grounds of that
@@ -46,7 +46,7 @@ import {
   ObligationOccurrenceDone,
 } from "../commitments/obligations.ts";
 import { fulfillPledge, PledgeAlreadyFulfilledError, PledgeError } from "../commitments/pledges.ts";
-import { requireBoardHost, type BoardHost } from "../paths/index.ts";
+import { MissingOperationError, requireBoardHost, type BoardHost } from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { AUTHORITY_FIELD, type Authority } from "../store/constants.ts";
 import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
@@ -152,7 +152,8 @@ function laneRefusal(err: unknown): CompleteItemAnswer | null {
 /**
  * The `board-done` grounds of a completion that succeeded (design D5.5):
  * `null` when written, else the line that names why they were not. A
- * refusal or a throw of the writer leaves the completion done.
+ * refusal or a throw of the writer leaves the completion done; a missing
+ * operation of the caller is thrown on.
  */
 function writeGrounds(
   vault: string | null,
@@ -182,6 +183,8 @@ function writeGrounds(
     if ("written" in written) return null;
     return `${GROUNDS_NOT_RECORDED} (${written.refused}: ${written.message})`;
   } catch (err) {
+    // A function the caller did not hand over is no grounds lost: it is refused by name.
+    if (err instanceof MissingOperationError) throw err;
     return `${GROUNDS_NOT_RECORDED} (${err instanceof Error ? err.message : String(err)})`;
   }
 }

@@ -21,6 +21,7 @@ import { completeItem } from "../../../src/core/board/route-completion.ts";
 import { completeObligation, showObligation } from "../../../src/core/commitments/obligations.ts";
 import { showPledge } from "../../../src/core/commitments/pledges.ts";
 import { isoDate } from "../../../src/core/brain/time.ts";
+import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import {
   clearOriginChannel,
   ORIGIN_CHANNEL,
@@ -285,6 +286,23 @@ describe("a card", () => {
 });
 
 describe("the completion grounds", () => {
+  test("an operation missing while the grounds are written is refused by name, never answered as done without grounds", () => {
+    const e = setup("o2b-route-grounds-missing-");
+    const p = pledge(e.vault, "Send the draft", shift(5));
+    const o = obligation(e.vault, "Water plants", "weekly", TODAY);
+    const source = {
+      ...OWN_STORE,
+      openWriter: () => {
+        throw new MissingOperationError("openWriter requires the clock of the store");
+      },
+    };
+    for (const identity of [`pledge:${p}`, `obligation:${o}@${TODAY}`]) {
+      expect(() => completeItem(e.vault, identity, { ...human, source })).toThrow(
+        MissingOperationError,
+      );
+    }
+  });
+
   test("a routed completion writes one private board-done; the pages gain no line from the board", () => {
     const e = setup("o2b-route-grounds-");
     const p = pledge(e.vault, "Send the draft", shift(5));
