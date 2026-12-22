@@ -347,6 +347,20 @@ A pin is lowered where files leave and is never raised.
 | `brain_doctor`, `brain_health`, `brain_status` | 1606, 1606, 1609 | 1530, 1528, 1550 |
 | `brain_hygiene`, `brain_maintenance`, `brain_storage`, `brain_watchdog` | 1585, 1584, 1584, 1584 | 1531, 1516, 1509, 1509 |
 
+**After the final merge of both corrections and the declaration.** 35 routes were traced on five trees: the main branch, each correction alone, this branch before the merges and this branch with them. No route gained a file. The commands lost 9 to 11 files, ten of them the files of the launcher and its installation, which one of the corrections took off these routes, and every tool lost `src/core/search/paths.ts`, which the storage file of the index took over. Total source files (M):
+
+| Route | Main | Before the merges | Head |
+| --- | --- | --- | --- |
+| `brain storage`, `watchdog` | 359, 358 | 350, 349 | 339, 338 |
+| `search` | 865 | 807 | 796 |
+| `brain doctor`, `health`, `status` | 1064, 1033, 1106 | 985, 952, 1034 | 975, 942, 1024 |
+| `brain hygiene scan`, `maintenance status` | 725, 984 | 528, 519 | 517, 509 |
+| `brain payload list`, `payload gc` | 381, 381 | 382, 382 | 371, 371 |
+| `brain_storage`, `brain_watchdog`, `brain_doctor` | 1582, 1582, 1602 | 1420, 1420, 1441 | 1419, 1419, 1440 |
+| `brain_write_session` that submits | not traced | 1427 | 1426 |
+
+The pins of the command and tool routes hold the measured figures of the head. A tool call still loads the payload scan, because `payload-checks.ts` of the doctor imports it statically; the second change ends that import by taking the group `payloads` through the operations of its caller. A remote read of a payload takes the group `payloadReach` and adds no file.
+
 ## Decision 7. The doors
 
 `index.ts` exports the opener and types. `open.ts` has `groups` and one method per group, each with literal relative dynamic imports.
