@@ -179,6 +179,9 @@ export function initStore(location: StoreLocation, options: InitStoreOptions): I
   if (requested.length === 0) {
     throw new TypeError("store init needs at least one partition");
   }
+  if (typeof options.newStoreId !== "function") {
+    throw new TypeError("newStoreId must be a function");
+  }
   const candidate = options.storeId ?? options.newStoreId();
   if (!isUlid(candidate)) {
     throw new TypeError(`store id "${String(candidate)}" is not a ULID`);
