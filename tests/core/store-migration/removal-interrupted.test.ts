@@ -16,9 +16,15 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
+import { AUTO_STORE_MIGRATION_ENV } from "../../../src/core/config.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
+import {
+  autoRemovalNoticeFor,
+  runAutoLegacyRemoval,
+  type AutoRemovalState,
+} from "../../../src/core/store-migration/auto-removal.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import {
   LEGACY_ARCHIVE_DIR,
@@ -30,14 +36,22 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
-import { cutInHalf, filesBelow, stopFs, treeOf, type StoppedFs } from "./fixtures/stopped-fs.ts";
+import {
+  cutInHalf,
+  filesBelow,
+  STOPPED,
+  stopFs,
+  treeOf,
+  type StoppedFs,
+} from "./fixtures/stopped-fs.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const AT = "2026-11-08T10:00:00.000Z";
 const PAGE = "Brain/preferences/pref-open.md";
+const INDEX = ".open-second-brain/brain.sqlite";
 const LATE = "Brain/inbox/2026-11-08-secret.md";
-/** Every how many changes a run is stopped; 1 stops at every one. */
+/** Every how many changes a run is stopped, to bound the time; 1 stops at every one. */
 const STEP = 17;
 const ROOTS = ["Brain", ".open-second-brain"];
 
@@ -84,7 +98,7 @@ function remove(r: Ready, stopAt = 0): { result: RemovalResult | null; stopped: 
       now: new Date(AT),
     });
   } catch (error) {
-    if (!faults.stopped()) throw error;
+    if (!String(error).includes(STOPPED)) throw error;
   }
   const stopped = faults.stopped();
   faults.restore();
@@ -155,14 +169,16 @@ describe("what a removal of an earlier release left when it stopped", () => {
 
   test("an index started again empty in the vault does not stop the removal", () => {
     const r = ready();
-    const index = ".open-second-brain/brain.sqlite";
-    const old = r.before.get(index)!;
+    const old = r.before.get(INDEX)!;
     expect(old.length).toBeGreaterThan(0);
     mkdirSync(r.archive, { recursive: true });
     renameSync(join(r.a.vault, ".open-second-brain"), join(r.archive, ".open-second-brain"));
     journal(r);
-    r.a.write(index, "");
+    r.a.write(INDEX, "");
     expectRemoved(r, remove(r).result);
+    // Neither index is kept: a rebuild recreates it.
+    const kept = filesBelow(dirname(r.archive));
+    expect(kept.filter((path) => basename(path) === "brain.sqlite")).toEqual([]);
   });
 
   test("a page edited in the vault since keeps its edit and the archived version", () => {
@@ -178,7 +194,25 @@ describe("what a removal of an earlier release left when it stopped", () => {
   });
 });
 
-test("a removal across volumes stopped at each change, twice, then finished", () => {
+test("on one volume, a root sync created again is merged into the archive", () => {
+  const r = ready();
+  mkdirSync(r.archive, { recursive: true });
+  for (const top of ROOTS) renameSync(join(r.a.vault, top), join(r.archive, top));
+  journal(r);
+  const edit = r.before.get(PAGE)!.replace("Open rule", "Open rule edited since");
+  r.a.write(PAGE, edit);
+  const result = removeLegacyTree(r.a.vault, r.a.store(), {
+    agent: "t",
+    force: true,
+    now: new Date(AT),
+  });
+  expectRemoved(r, result, new Map([...r.before, [PAGE, edit]]));
+  if (!result.removed) throw new Error("not removed");
+  // The replaced version is kept, and the report names where.
+  expect(readFileSync(at(result.replaced!, PAGE), "utf8")).toBe(r.before.get(PAGE)!);
+});
+
+test("a removal across volumes stopped at points all through it, twice, then finished", () => {
   const whole = ready();
   const { result } = remove(whole);
   expectRemoved(whole, result);
@@ -232,7 +266,7 @@ describe("a tree put back into the vault across volumes", () => {
     return { ...r, before };
   };
 
-  test("stopped at each change, twice, then run again", () => {
+  test("stopped at points all through it, twice, then run again", () => {
     let reached = 0;
     for (let step = 1; ; step += STEP) {
       const r = heldBack();
@@ -259,8 +293,17 @@ describe("a tree put back into the vault across volumes", () => {
   test("a page written in the vault since stays, beside the version it replaced", () => {
     const r = heldBack();
     r.a.write(PAGE, "written since\n");
-    expect(remove(r).result).toMatchObject({ removed: false, reason: "held-back" });
-    expect(lost(r, new Map([...r.before, [PAGE, "written since\n"]]))).toEqual([]);
+    // An index started again meanwhile: the one it replaces is not kept.
+    r.a.write(INDEX, "");
+    // Half a copy the stopped run was making is not left behind either.
+    writeFileSync(`${r.archive}.partial`, "half");
+    const result = remove(r).result;
+    expect(result).toMatchObject({ removed: false, reason: "held-back" });
+    if (result?.removed !== false || result.reason !== "held-back") throw new Error("not held");
+    expect(readFileSync(at(result.replaced!, PAGE), "utf8")).toBe(r.before.get(PAGE)!);
+    expect(filesBelow(result.replaced!).map((path) => basename(path))).toEqual([basename(PAGE)]);
+    expect(existsSync(`${r.archive}.partial`)).toBe(false);
+    expect(lost(r, new Map([...r.before, [PAGE, "written since\n"]]))).toEqual([INDEX]);
     const kept = filesBelow(dirname(r.archive)).map((path) => readFileSync(path, "utf8"));
     expect(kept).toContain(r.before.get(PAGE)!);
   });
@@ -272,6 +315,32 @@ describe("a tree put back into the vault across volumes", () => {
     expect(() => remove(r)).toThrow(/move them back by hand/);
     expect(readFileSync(at(r.a.vault, PAGE), "utf8")).toBe("written since\n");
     expect(lost(r)).toEqual([]);
+  });
+
+  test("an automatic removal that cannot put the tree back records what it replaced", () => {
+    const r = heldBack();
+    r.a.write(PAGE, "written since\n");
+    r.a.write(LATE, r.before.get(LATE)!);
+    const replaced = `${r.archive}.replaced`;
+    const earlier = at(replaced, PAGE);
+    mkdirSync(dirname(earlier), { recursive: true });
+    writeFileSync(earlier, "replaced by the stopped run\n");
+    // The test preload turns the automatic migration, and with it the removal, off.
+    const setting = process.env[AUTO_STORE_MIGRATION_ENV];
+    process.env[AUTO_STORE_MIGRATION_ENV] = "true";
+    let state: AutoRemovalState | null;
+    try {
+      state = runAutoLegacyRemoval(r.a.vault, { now: new Date(AT) });
+    } finally {
+      if (setting === undefined) delete process.env[AUTO_STORE_MIGRATION_ENV];
+      else process.env[AUTO_STORE_MIGRATION_ENV] = setting;
+    }
+    expect(state).toMatchObject({ outcome: "refused", replaced });
+    expect(state!.reason).toMatch(/move them back by hand/);
+    // The notice names the folder once, beside the clipped reason.
+    const message = autoRemovalNoticeFor(state!, new Date(AT), true)!.message;
+    expect(message.split(replaced)).toHaveLength(2);
+    expect(existsSync(earlier)).toBe(true);
   });
 
   test("a page an earlier release put back by half refuses, and changes nothing", () => {

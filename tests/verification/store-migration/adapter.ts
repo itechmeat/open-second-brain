@@ -456,14 +456,22 @@ function rollbackJournalLines(dir: string): string[] {
   return readFileSync(join(dir, ROLLBACK_JOURNAL_FILE), "utf8").split("\n").filter(Boolean);
 }
 
-/** The errors a rename onto an occupied destination raises, by platform. */
-const MOVE_REFUSED_CODES: ReadonlyArray<string> = ["ENOTEMPTY", "EEXIST", "ENOTDIR", "EPERM"];
+/** The errors a move onto a blocked destination raises, by platform. */
+const MOVE_REFUSED_CODES: ReadonlyArray<string> = ["EEXIST", "ENOTDIR"];
+
+/** Where a removal keeps what it replaces in `archive`. */
+export const replacedOf = (archive: string): string => `${archive}.replaced`;
+
 /**
- * The file that marks an occupied archive destination in replay and property checks.
- * The destination is a non-empty directory: renaming onto an occupied directory
- * is refused on every platform, while Windows replaces a file at that path.
+ * A collision that stops the move of `Brain`: a file has its place in the
+ * archive, and a second one the folder the first would be kept in. The
+ * taken place alone stops nothing: the move sets the file aside.
  */
-export const COLLISION_FILE = "collide.txt";
+export function blockDestination(archive: string, text: string): void {
+  mkdirSync(archive, { recursive: true });
+  writeFileSync(join(archive, "Brain"), text);
+  writeFileSync(replacedOf(archive), text);
+}
 
 function countRowsInLog(vault: string, needle: string): number {
   return countOccurrences(readAllText(join(vault, "Brain", "log")), needle);
@@ -1027,12 +1035,12 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
             at.toISOString().replace(/[:.]/g, "-"),
           );
           if (action === "deliver" && choice === "collide") {
-            mkdirSync(join(archive, "Brain"), { recursive: true });
-            writeFileSync(join(archive, "Brain", COLLISION_FILE), "destination-exists");
+            blockDestination(archive, "destination-exists");
             return;
           }
           if (action === "deliver" && choice === "clear") {
-            rmSync(join(archive, "Brain"), { recursive: true, force: true });
+            rmSync(join(archive, "Brain"), { force: true });
+            rmSync(replacedOf(archive), { force: true });
             return;
           }
           if (action === "attempt" && choice === "remove") {
@@ -1412,7 +1420,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
             at.toISOString().replace(/[:.]/g, "-"),
           );
           const vaultRoots = roots.filter((r) => existsSync(join(a.vault, r)));
-          const blocked = existsSync(join(archive, "Brain", COLLISION_FILE)) ? "Brain" : "none";
+          const blocked = existsSync(replacedOf(archive)) ? "Brain" : "none";
           const archiveRoots = archivedRoots(a.vault, archive, roots).filter(
             (root) => !(root === "Brain" && blocked === "Brain"),
           );

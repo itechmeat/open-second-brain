@@ -383,12 +383,12 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   // --- The brain store migration (task 2.3) -----------------------------
   "src/core/store-migration/exporters.ts": {
     categories: [C.appendOnlyLedger, C.retentionDelete, C.machineArtifact],
-    calls: ["appendFileSync", "rmSync", "writeFileSync"],
+    calls: ["appendFileSync", "rmSync"],
     reason:
       "the rollback's legacy exporters write store records back into the legacy layout on purpose: " +
-      "signal and record-lane pages, preference pages rewritten from their fold, pinned context, and " +
-      "one appended row per log event in this device's own day shard; a page whose fold removed it " +
-      "is deleted. They run only under the migration gate during a rollback.",
+      "signal and record-lane pages, preference pages rewritten from their fold, pinned context (whole " +
+      "pages through the shared atomic write), and one appended row per log event in this " +
+      "device's own day shard; a page whose fold removed it is deleted. They run only under the migration gate during a rollback.",
   },
   "src/core/store-migration/removal.ts": {
     categories: [C.archiveTransfer, C.lifecycleMove],
@@ -417,9 +417,11 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
     reason:
       "the rollback replaces Brain/ with the migration snapshot's extracted tree (the snapshot " +
       "folders kept), staged in Brain/ first and renamed into place; files an interrupted restore " +
-      "left cut short are removed once the tree is copied aside. It keeps its per-record replay " +
-      "journal in the device-local migration folder, and its restore state there through the " +
-      "shared atomic writer. A snapshot archive that does not extract is set aside for a copy.",
+      "left cut short are removed once the tree is copied aside, and a resumed replay copies a " +
+      "page edited in between aside before it writes over it. It keeps its per-record replay " +
+      "journal in the device-local migration folder, and its restore record and state there " +
+      "through the shared atomic writer. A snapshot archive that does not extract is set aside " +
+      "for a copy.",
   },
   "src/core/store-migration/backup.ts": {
     categories: [C.archiveTransfer, C.machineArtifact, C.retentionDelete],
@@ -444,7 +446,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/fs-atomic.ts": {
     categories: [C.sharedWriterItself],
-    calls: ["linkSync", "renameSync", "unlinkSync", "writeSync"],
+    calls: ["chmodSync", "linkSync", "renameSync", "unlinkSync", "writeSync"],
     reason:
       "this module IS the atomic-write pipeline every other site routes through; " +
       "the raw calls are its implementation of temp-file plus link(2)/rename(2).",
@@ -1906,8 +1908,14 @@ const DIRECT_WRITE_ROWS = 99;
  * 131 -> 132: `src/core/store-migration/rollback.ts` publishes its
  * device-local state record through the shared atomic writer instead of
  * `writeFileSync`.
+ * 129 -> 130: `src/core/store-migration/rollback.ts` notes what a
+ * rollback found before it touches the tree, for the run that resumes it, in
+ * the device-local migration folder with the shared atomic writer.
+ * 130 -> 131: `src/core/store-migration/exporters.ts` writes the pages a
+ * rollback brings back through the shared atomic writer, so a stop leaves a
+ * page whole.
  */
-const SHARED_HELPER_ROWS = 132;
+const SHARED_HELPER_ROWS = 133;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2220,8 +2228,14 @@ const UNSTAMPED_DIRECT_ROWS = 98;
  * state copies, custody and machine state and no note.
  * 127 -> 128: the rollback's state record, in the device-local migration
  * folder and no note.
+ * 125 -> 126: `src/core/store-migration/rollback.ts` notes what a
+ * rollback found before it touches the tree, for the run that resumes it, in
+ * the device-local migration folder with the shared atomic writer.
+ * 126 -> 127: `src/core/store-migration/exporters.ts` writes the pages a
+ * rollback brings back through the shared atomic writer, so a stop leaves a
+ * page whole.
  */
-const UNSTAMPED_SHARED_ROWS = 128;
+const UNSTAMPED_SHARED_ROWS = 129;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

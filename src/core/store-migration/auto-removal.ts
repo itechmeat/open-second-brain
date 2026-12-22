@@ -49,6 +49,7 @@ import {
   readRemovalInProgress,
   RemovalJournalError,
   removeEmptyLegacyRoots,
+  RemovalStoppedError,
   type RemovalResult,
 } from "./removal.ts";
 import { sameVaultPath } from "../rules/gates/legacy-archive.ts";
@@ -110,6 +111,8 @@ export interface AutoRemovalState {
   readonly in_flight?: boolean;
   readonly reason?: string;
   readonly archive?: string;
+  /** Where a removal keeps the versions of files its move replaced; carried until the tree left. */
+  readonly replaced?: string;
   /** Local day (YYYY-MM-DD) the waiting line was last shown at a session start. */
   readonly shown_day?: string;
   /** The line about a finished removal was shown. */
@@ -311,9 +314,21 @@ export function startAutoLegacyRemoval(
   return true;
 }
 
-/** What a new record keeps of the last one: when the waiting line was shown. */
-function carried(last: AutoRemovalState | null): Pick<AutoRemovalState, "shown_day"> {
-  return last?.shown_day !== undefined ? { shown_day: last.shown_day } : {};
+/** What a new record keeps of the last one: when the waiting line was shown, and a kept folder. */
+function carried(last: AutoRemovalState | null): Pick<AutoRemovalState, "shown_day" | "replaced"> {
+  return {
+    ...(last?.shown_day !== undefined ? { shown_day: last.shown_day } : {}),
+    ...carriedFolder(last),
+  };
+}
+
+/** The kept folder of removals that did not finish: a finished one named its own. */
+function carriedFolder(last: AutoRemovalState | null): Pick<AutoRemovalState, "replaced"> {
+  return last?.outcome === "removed" ? {} : keptIn(last?.replaced);
+}
+
+function keptIn(replaced: string | undefined): Pick<AutoRemovalState, "replaced"> {
+  return replaced === undefined ? {} : { replaced };
 }
 
 function messageOf(err: unknown): string {
@@ -322,7 +337,9 @@ function messageOf(err: unknown): string {
 
 /** The record of one removal answer. */
 function stateOf(result: RemovalResult, at: string): AutoRemovalState {
-  if (result.removed) return { at, outcome: "removed", archive: result.archive };
+  if (result.removed) {
+    return { at, outcome: "removed", archive: result.archive, ...keptIn(result.replaced) };
+  }
   switch (result.reason) {
     case "no-legacy-tree":
       return { at, outcome: "nothing" };
@@ -345,6 +362,7 @@ function stateOf(result: RemovalResult, at: string): AutoRemovalState {
       return {
         at,
         outcome: "refused",
+        ...keptIn(result.replaced),
         reason:
           `${result.held_back} legacy item(s) belong to the ${result.missing.join(", ")} ` +
           "partition of the brain store, which this machine does not hold",
@@ -493,11 +511,19 @@ export function runAutoLegacyRemoval(
         state = stateOf(result, at);
       }
     } catch (err) {
-      state = { at, outcome: "refused", reason: messageOf(err) };
+      const stopped = err instanceof RemovalStoppedError ? err : null;
+      state = {
+        at,
+        outcome: "refused",
+        ...keptIn(stopped?.replaced),
+        reason: stopped?.summary ?? messageOf(err),
+      };
     }
     // The waiting line keeps its day; a new removal is announced anew.
     const recorded: AutoRemovalState =
-      state.outcome === "removed" ? state : { ...carried(last), ...state };
+      state.outcome === "removed"
+        ? { ...carriedFolder(last), ...state }
+        : { ...carried(last), ...state };
     writeState(vault, recorded);
     options.progress?.(`the automatic removal of the legacy tree: ${recorded.outcome}`);
     return recorded;
@@ -532,8 +558,16 @@ function describeDevice(d: AutoRemovalPendingDevice): string {
 export function removedClause(state: AutoRemovalState): string {
   return (
     "the legacy Brain/ tree out of the vault, since every device that wrote it has switched " +
-    `or is retired (its archive is ${printable(reportableText(state.archive ?? ""))})`
+    `or is retired (its archive is ${printable(reportableText(state.archive ?? ""))}` +
+    `${replacedClause(state)})`
   );
+}
+
+/** Where the versions of files a move replaced are kept, as a clause, or nothing. */
+function replacedClause(state: AutoRemovalState): string {
+  if (state.replaced === undefined) return "";
+  const folder = printable(reportableText(state.replaced));
+  return `; versions of files the move replaced are kept in ${folder}`;
 }
 
 /** One session-start line about the legacy tree, and whether it was a waiting line. */
@@ -608,7 +642,7 @@ export function autoRemovalNoticeFor(
       code: "legacy_tree_refused",
       severity: "warning",
       message:
-        `The legacy Brain/ tree stays in the vault: ${clipped}. After that is fixed it leaves ` +
+        `The legacy Brain/ tree stays in the vault: ${clipped}${replacedClause(state)}. After that is fixed it leaves ` +
         `by itself, or run ${REMOVE_LEGACY_COMMAND}.`,
       clause: "",
     };

@@ -180,6 +180,14 @@ describe("the session line", () => {
     expect(autoRemovalNoticeFor(removed, T0, false)?.code).toBe("legacy_tree_removed");
     expect(autoRemovalNoticeFor({ ...removed, shown_removed: true }, T0, false)).toBeNull();
   });
+
+  test("the folder of the versions a move replaced is named, however long the reason is", () => {
+    const replaced = "/state/legacy-archive/2026-11-08.replaced";
+    for (const outcome of ["removed", "refused"] as const) {
+      const state = { at: T0.toISOString(), outcome, reason: "r".repeat(300), replaced };
+      expect(autoRemovalNoticeFor(state, T0, true)?.message).toContain(replaced);
+    }
+  });
 });
 
 describe("a vault whose cohort is two machines", () => {
@@ -322,6 +330,27 @@ describe("a vault whose cohort is two machines", () => {
     const state = runAutoLegacyRemoval(a.vault, { now: after(HOUR) });
     expect(state?.outcome).toBe("removed");
     expect(readRemovalInProgress(a.store())).toBeNull();
+  });
+
+  test("a folder an unfinished removal kept is carried on, a finished one's is not", () => {
+    fleet = makeFleet(["dev-a", "dev-b"]);
+    const a = fleet.machine("dev-a");
+    a.use();
+    expect(runMigration(a.vault, FAST).ok).toBe(true);
+    setSilenceDays(a, 0);
+    const dir = autoMigrationStateDir(a.vault);
+    mkdirSync(dir, { recursive: true });
+    const replaced = "/state/legacy-archive/2026-11-08.replaced";
+    for (const [outcome, carried] of [
+      ["refused", replaced],
+      ["removed", undefined],
+    ] as const) {
+      const last = { at: T0.toISOString(), outcome, replaced };
+      writeFileSync(join(dir, "legacy-removal.json"), JSON.stringify(last));
+      const next = runAutoLegacyRemoval(a.vault, { now: T0 });
+      expect(next).toMatchObject({ outcome: "pending" });
+      expect(next?.replaced).toBe(carried);
+    }
   });
 
   test("a lock a worker left without its claim is taken over, not waited on forever", () => {

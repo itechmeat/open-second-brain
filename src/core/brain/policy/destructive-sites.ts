@@ -105,6 +105,12 @@ const UNARCHIVED_OUTSIDE: RecoverabilityFacts = Object.freeze({
   blastRadius: Object.freeze({ outsideBrainRoot: true }),
 });
 
+/** No archive behind it, and the bytes are inside the Brain tree and outside it. */
+const UNARCHIVED_BRAIN_AND_OUTSIDE: RecoverabilityFacts = Object.freeze({
+  recoveryPoint: false,
+  blastRadius: Object.freeze({ brainTopLevel: true, outsideBrainRoot: true }),
+});
+
 /** No archive behind it, and the bytes are the derived SQLite store. */
 const UNARCHIVED_DERIVED_STORE: RecoverabilityFacts = Object.freeze({
   recoveryPoint: false,
@@ -787,9 +793,9 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
     },
     "src/core/store-migration/backup.ts": {
       calls: ["rmSync"],
-      recovery: UNARCHIVED_OUTSIDE,
+      recovery: UNARCHIVED_BRAIN_AND_OUTSIDE,
       reason:
-        "removes the test-restore scratch folder, old backup snapshots beyond the current one and stale sync-copy files in the device-local migration folder; the verified current backup and manifest stay.",
+        "removes the test-restore scratch folder, old backup snapshots beyond the current one and stale sync-copy files in the device-local migration folder; a rollback puts a backed-up file, checked by hash, in its place in the vault through the shared atomic copy; the verified current backup and manifest stay.",
     },
     "src/core/runtime/device-config.ts": {
       calls: ["renameSync", "rmSync"],
@@ -807,7 +813,7 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       calls: ["rmSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
-        "clears the rollback state and rollback replay journal in the device-local migration folder once a rollback ended; these are machine-local migration records outside every vault.",
+        "clears the rollback state, restore record and replay journal in the device-local migration folder once a rollback ended; these are machine-local migration records outside every vault.",
     },
     "src/core/store-migration/move-into-vault.ts": {
       calls: ["rmSync"],

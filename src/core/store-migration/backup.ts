@@ -28,6 +28,7 @@ import {
   readlinkSync,
   realpathSync,
   rmSync,
+  type Stats,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
@@ -467,8 +468,10 @@ export function refuseLinkedPlaces(vault: string, places: ReadonlyArray<string>)
 
 /**
  * Put every backed-up file back at its vault path, verified by hash before
- * it replaces anything; a linked place refuses before the first file. The
- * secret folders are restricted to their owner before a secret lands.
+ * it replaces anything; a linked place refuses before the first file, and a
+ * stop leaves each file whole, as the restored tree holds it. The secret
+ * folders are restricted to their owner before a secret lands; any other
+ * file keeps the mode it has, since the backup is readable by its owner only.
  */
 export function restoreMigrationBackups(
   vault: string,
@@ -495,7 +498,8 @@ export function restoreMigrationBackups(
     if (secret) mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
     const present = secret ? undefined : lstatSync(target, { throwIfNoEntry: false });
     atomicCopyFileSync(source, target, {
-      mode: present === undefined ? 0o600 : present.mode & 0o777,
+      mode: present?.isFile() === true ? present.mode & 0o777 : 0o600,
+      exactMode: true,
     });
   }
   return backup.files.length;
@@ -592,9 +596,19 @@ export function* entriesOf(root: string, rel = ""): IterableIterator<string> {
   for (const name of readdirSync(path).toSorted()) yield* entriesOf(root, join(rel, name));
 }
 
+/** What stands at `path`, or undefined: nothing, or a file where a folder of the path would be. */
+export function entryAt(path: string): Stats | undefined {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOTDIR") return undefined;
+    throw error;
+  }
+}
+
 /** Whether `a` and `b` hold the same: two folders, two equal links or files of equal bytes. */
 export function sameEntry(a: string, b: string): boolean {
-  const [one, two] = [lstatSync(a), lstatSync(b, { throwIfNoEntry: false })];
+  const [one, two] = [lstatSync(a), entryAt(b)];
   if (two === undefined) return false;
   if (one.isDirectory()) return two.isDirectory();
   if (one.isSymbolicLink()) return two.isSymbolicLink() && readlinkSync(a) === readlinkSync(b);
@@ -612,14 +626,19 @@ export function treeWithin(a: string, b: string): boolean {
 /**
  * The files of the tree at `root` that are their namesake in `whole` cut
  * short, or of its length with a tail never written: what a copy into the
- * live tree leaves when it stops in the middle of a file.
+ * live tree leaves when it stops in the middle of a file. A file `skip`
+ * names is not read.
  */
-export function filesCutShort(root: string, whole: string): string[] {
+export function filesCutShort(
+  root: string,
+  whole: string,
+  skip: (rel: string) => boolean = () => false,
+): string[] {
   const cut: string[] = [];
   for (const rel of entriesOf(root)) {
     const [found, full] = [join(root, rel), join(whole, rel)];
-    const [one, two] = [lstatSync(found), lstatSync(full, { throwIfNoEntry: false })];
-    if (!one.isFile() || two?.isFile() !== true || one.size > two.size) continue;
+    const [one, two] = [lstatSync(found), entryAt(full)];
+    if (!one.isFile() || two?.isFile() !== true || one.size > two.size || skip(rel)) continue;
     const [bytes, wanted] = [readFileSync(found), readFileSync(full)];
     if (bytes.equals(wanted)) continue;
     const differs = bytes.findIndex((byte, i) => byte !== wanted[i]);

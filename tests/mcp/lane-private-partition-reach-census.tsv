@@ -2,7 +2,7 @@
 # One row per <file>::<function>::<primitive>, tab-separated: key, class, note, reviewed calls (the
 # number of calls of the primitive in the function when the row was reviewed; a call added later
 # fails the test until the row is reviewed again). Kept true by
-# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 264
+# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 259
 # lane-private-partition-reach-census.test.ts; the classes are listed there.
 src/core/audit/attestation/record.ts::writeAttestationRecord::atomicCreateFileSyncExclusive	no-lane-decision	-	1
 src/core/audit/attestation/record.ts::writeStoreAttestation::storeWrite	no-lane-decision	-	1
@@ -399,17 +399,12 @@ src/core/store-migration/backup.ts::takeMigrationBackups::atomicWriteFileSync	no
 src/core/store-migration/backup.ts::verifyRestore::rmSync	no-lane-decision	-	2
 src/core/store-migration/brain-settings.ts::appendSchemaBaseline::appendRecord	no-lane-decision	-	1
 src/core/store-migration/brain-settings.ts::importBrainSettings::appendRecord	no-lane-decision	-	3
-src/core/store-migration/exporters.ts::exportLaneEntries::rmSync	no-lane-decision	-	1
 src/core/store-migration/exporters.ts::exportLogEvent::appendFileSync	no-lane-decision	-	1
-src/core/store-migration/exporters.ts::exportPreferences::rmSync	no-lane-decision	-	2
-src/core/store-migration/exporters.ts::exportPreferences::writeFileSync	no-lane-decision	-	1
-src/core/store-migration/exporters.ts::exportSignals::rmSync	no-lane-decision	-	1
-src/core/store-migration/exporters.ts::forgetSignalPage::rmSync	no-lane-decision	-	1
-src/core/store-migration/exporters.ts::removeSignalPageOf::rmSync	no-lane-decision	-	1
-src/core/store-migration/exporters.ts::write::writeFileSync	primitive	a write helper: the caller match is a lane writer or a name collision; the decision is judged at the callers' rows	1
+src/core/store-migration/exporters.ts::remove::rmSync	no-lane-decision	-	1
+src/core/store-migration/exporters.ts::write::atomicWriteFileSync	primitive	a write helper: the caller match is a lane writer or a name collision; the decision is judged at the callers' rows	1
 src/core/store-migration/incremental-reads.ts::saveIncrementalReads::atomicWriteFileSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/store-migration/journal.ts::appendJournalRows::appendFileSync	no-lane-decision	-	1
-src/core/store-migration/journal.ts::clearRollbackRecord::rmSync	no-lane-decision	-	2
+src/core/store-migration/journal.ts::clearRollbackRecord::rmSync	no-lane-decision	-	3
 src/core/store-migration/journal.ts::writeMigrationState::atomicWriteFileSync	no-lane-decision	-	1
 src/core/store-migration/lane-id-repair.ts::repairLaneEntryIds::atomicWriteFileSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/store-migration/lane-id-repair.ts::repairLaneEntryIds::storeWrite	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
@@ -428,11 +423,11 @@ src/core/store-migration/retire-adopted.ts::retireAdoptedLaneEntries::appendReco
 src/core/store-migration/rollback.ts::dropHalfRestored::rmSync	no-lane-decision	-	1
 src/core/store-migration/rollback.ts::extractSnapshot::atomicCopyFileSync	no-lane-decision	puts a copy of the snapshot archive in the place of a damaged one; no lane is read for it	1
 src/core/store-migration/rollback.ts::extractSnapshot::rmSync	no-lane-decision	takes back a copy of the snapshot archive that does not extract either; no lane is read for it	1
-src/core/store-migration/rollback.ts::restoreBrain::rmSync	no-lane-decision	-	3
+src/core/store-migration/rollback.ts::restoreBrain::rmSync	no-lane-decision	-	4
 src/core/store-migration/rollback.ts::rollbackMigration::appendFileSync	no-lane-decision	-	1
 src/core/store-migration/rollback.ts::rollbackMigration::appendRecord	no-lane-decision	-	1
-src/core/store-migration/rollback.ts::rollbackMigration::atomicWriteFileSync	no-lane-decision	the state of the rollback in the device-local migration folder; no lane is read for it	1
-src/core/store-migration/rollback.ts::rollbackMigration::rmSync	no-lane-decision	-	2
+src/core/store-migration/rollback.ts::writeRestoreRecord::atomicWriteFileSync	no-lane-decision	-	1
+src/core/store-migration/rollback.ts::writeState::atomicWriteFileSync	no-lane-decision	-	1
 src/core/store-migration/spill-map.ts::removeScratchFile::rmSync	primitive	a helper of the store, the file system, a lock, machine state, the view render, the search index or the store migration: what it writes is fixed by its arguments or read from the whole store itself; the reads listed are ancestors' decisions about other writes, judged at their own rows	1
 src/core/store-migration/transition-watermark.ts::writeJson::writeFileSync	primitive	a write helper: the caller match is a lane writer or a name collision; the decision is judged at the callers' rows	1
 src/core/store-migration/worker-log.ts::beginWorkerLogAttempt::writeFileSync	no-lane-decision	-	1

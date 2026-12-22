@@ -8,6 +8,7 @@ import {
   chmodSync,
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -191,7 +192,7 @@ describe("the store rollback's backup restore", () => {
   });
 });
 
-test.skipIf(IS_WINDOWS)("the pinned page is not written back through a link", () => {
+test.skipIf(IS_WINDOWS)("the pinned page takes the place of a link whose file is gone", () => {
   const a = switched();
   const record = appendRecord(a.store(), {
     partition: "shared",
@@ -204,6 +205,33 @@ test.skipIf(IS_WINDOWS)("the pinned page is not written back through a link", ()
   const pinned = join(a.vault, "Brain", "pinned.md");
   rmSync(pinned, { force: true });
   symlinkSync(outside, pinned);
+  const refused = exportRecords(
+    a.vault,
+    "dev-a",
+    { records: [record], all: [record] },
+    { done: new Set(), started: new Map(), onStart: () => {}, onRecord: () => {} },
+  );
+  expect(existsSync(outside)).toBe(false);
+  expect(refused).toEqual([]);
+  expect(lstatSync(pinned).isFile()).toBe(true);
+});
+
+test.skipIf(IS_WINDOWS)("a log event is not appended through a link whose file is gone", () => {
+  const a = switched();
+  const record = appendRecord(a.store(), {
+    partition: "shared",
+    stream: "events",
+    kind: "log-event",
+    agent: "t",
+    body: {
+      authority: "agent",
+      timestamp: "2031-01-02T03:04:05.000Z",
+      event_type: "note",
+      body: {},
+    },
+  }).record;
+  const outside = join(dirname(a.vault), "outside.jsonl");
+  symlinkSync(outside, join(a.vault, "Brain", "log", "2031-01-02.dev-a.jsonl"));
   const refused = exportRecords(
     a.vault,
     "dev-a",
