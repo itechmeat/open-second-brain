@@ -41,6 +41,7 @@ import {
   requireBacklinkIndex,
 } from "./resources-shared.ts";
 import { withPrivateShown } from "../core/store/caller-reach.ts";
+import type { TopicReviewOperations } from "../core/topics/verdicts.ts";
 
 /**
  * Vault-relative paths of the two generated digest files, the probes the
@@ -161,6 +162,7 @@ export function readDigestLatest(
   ctx: ResourceContext,
   uri: string,
   view: RequestView,
+  topicReview: TopicReviewOperations,
 ): ResourceContent {
   const { buildBacklinkIndex, storePagesIn } = requireBacklinkIndex(ctx, "readDigestLatest");
   const { MergeChainError, resolveCanonicalId } = ctx.policy;
@@ -171,6 +173,7 @@ export function readDigestLatest(
     {
       policy: { ...ctx.policy, buildBacklinkIndex, ...(mergedLinks as MergedLinkPolicy) },
       storePagesIn,
+      topicReview,
       format: "markdown",
       ...(view.refs.filtersNothing ? {} : { readable: view.refs.visible }),
       ...(view.refs.withholdsPrivate === true ? { withholdsPrivate: true } : {}),

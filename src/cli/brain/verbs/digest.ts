@@ -2,6 +2,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveLinkOutputFormat } from "../../../core/config.ts";
 import { captureReportDelta, renderReportDelta } from "../../../core/brain/report-snapshot.ts";
 import { isoDate } from "../../../core/brain/time.ts";
+import { MissingOperationError } from "../../../core/paths/index.ts";
 import { renderDigest, type RenderDigestOptions } from "../../../core/delivery/digest.ts";
 import {
   brainVerbContext,
@@ -59,6 +60,9 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
       ...(await mergedLinkOperations()),
     },
     storePagesIn,
+    topicReview: await (
+      await import("../../../core/topics/dream-operations.ts")
+    ).loadTopicReviewOperations(),
     ...(sinceDate ? { since: sinceDate } : {}),
     ...(untilDate ? { until: untilDate } : {}),
     format: flags["json"] ? "json" : "markdown",
@@ -72,6 +76,7 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
   try {
     result = renderDigest(vault, opts, defaultConfigPath());
   } catch (exc) {
+    if (exc instanceof MissingOperationError) throw exc;
     return fail(`digest failed: ${(exc as Error).message ?? exc}`);
   }
 

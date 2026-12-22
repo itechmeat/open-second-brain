@@ -29,7 +29,7 @@ import {
   pendingDreamDigest,
   withQuietQuestions,
 } from "../../../src/core/delivery/digest-brief.ts";
-import { renderDigest } from "../../../src/core/delivery/digest.ts";
+import { renderDigest } from "../../helpers/topic-review.ts";
 import { buildMorningBrief } from "../../../src/core/brain/temporal/morning-brief.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { recordNoticeDelivered } from "../../../hooks/lib/board-session.ts";

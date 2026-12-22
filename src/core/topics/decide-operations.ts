@@ -22,12 +22,7 @@ import {
   type DreamWorkInput,
   type DreamWorkReads,
 } from "../dream/queue/operations.ts";
-import {
-  readDreamWork,
-  readDreamWorkAt,
-  readDreamWorkLater,
-  type ProduceSpec,
-} from "../dream/queue/queue.ts";
+import { readDreamWork, readDreamWorkLater, type ProduceSpec } from "../dream/queue/queue.ts";
 import "../dream/queue/rollup-work.ts";
 import { dreamWorkInputHash } from "../dream/queue/records.ts";
 import type { DreamWorkState } from "../dream/queue/fold.ts";
@@ -68,7 +63,6 @@ import {
   type TopicCandidate,
 } from "./candidates.ts";
 import { TOPIC_ROUTE_LIFE } from "./constants.ts";
-import { DECIDE_ASKS } from "./decide-questions.ts";
 import { decisionTitlesOfCatchUp } from "./decision-titles.ts";
 import { foldTopics, type TopicFold, type TopicState } from "./fold.ts";
 import {
@@ -78,8 +72,8 @@ import {
   type PlanSettings,
   type TopicPlan,
 } from "./plan.ts";
-import { judgedHistoryNotes } from "./verdict-writes.ts";
 import {
+  DECIDE_ASKS,
   itemIdOf,
   TOPIC_WORDING_OPERATION,
   TOPIC_WORDING_PROMPT,
@@ -87,8 +81,13 @@ import {
   wordingInputHash,
   wordingRejection,
   type WordingGroup,
-} from "./wording-operation.ts";
-import type { TopicVerdictBody, TopicVerdicts } from "./verdicts.ts";
+} from "./decide-questions.ts";
+import {
+  judgedHistoryNotes,
+  standingAsVerdicts,
+  standingVerdicts,
+  type StandingVerdicts,
+} from "./verdicts.ts";
 
 // ----- Names -------------------------------------------------------------
 
@@ -107,18 +106,6 @@ import {
   type ClosedOperation,
   type ClosedUse,
 } from "../decision-model/topic-operation-vocabulary.ts";
-
-/** The effect marker of an answer that decided nothing (design D5). */
-export const ABSTAINED = "abstained";
-/** Effect markers of decisions that write no record of their own (design D2). */
-export const STANDING_MARK = Object.freeze({
-  veto: "veto",
-  /** An approved group that waits for its wording (change `dream-launched-agent`). */
-  approved: "approved",
-  none: "none",
-  same: "same",
-  different: "different",
-});
 
 // ----- Answer values -------------------------------------------------------
 
@@ -185,37 +172,6 @@ export function closedAnswerRejection(value: unknown, item: DreamWorkItem): stri
 
 // ----- The state questions are asked about ------------------------------------
 
-/**
- * Verdicts that hold in every later pass with no record of their own
- * (design D2): read from finished items of the queue.
- */
-export interface StandingVerdicts {
-  /** Records a confident `none` route keeps free. */
-  readonly none: ReadonlyMap<string, TopicVerdictBody>;
-  /** Group keys a `topic-new` answer vetoed. */
-  readonly vetoes: ReadonlyMap<string, TopicVerdictBody>;
-  /** Group key to how many members the group had when it was vetoed. */
-  readonly vetoSizes: ReadonlyMap<string, number>;
-  /** Group keys a `topic-new` answer approved, whose topic waits for its wording. */
-  readonly approvals: ReadonlyMap<string, TopicVerdictBody>;
-  /** Pair hints from `topic-same` answers, the newest per pair. */
-  readonly same: TopicVerdicts["sameTopics"];
-  /**
-   * Records whose routing question ended undecided: dropped at the end of
-   * its life, or answered too unsure to decide (abstained).
-   */
-  readonly expired: ReadonlySet<string>;
-}
-
-export const NO_STANDING: StandingVerdicts = {
-  none: new Map(),
-  vetoes: new Map(),
-  vetoSizes: new Map(),
-  approvals: new Map(),
-  same: [],
-  expired: new Set(),
-};
-
 /** What every closed question is built from: one read of the store. */
 export interface TopicQuestionState {
   readonly fold: TopicFold;
@@ -235,146 +191,6 @@ export interface TopicQuestionState {
   readonly plan: TopicPlan;
   /** The moment the state is read for: records dated after it are future-dated. */
   readonly nowMs: number;
-}
-
-/** The verdict body of an answer value. */
-export function verdictOfAnswer(
-  use: ClosedUse,
-  value: { readonly provider: string; readonly model: string },
-  confidence: number,
-): TopicVerdictBody {
-  return {
-    use,
-    model: value.model,
-    provider: value.provider,
-    version: TOPIC_USE_QUESTION_VERSION[use],
-    mode: "enforce",
-    confidence,
-  };
-}
-
-/**
- * The standing verdicts of the queue's finished closed items: about each
- * subject the one settled last stands. They are read in the order they
- * were settled, not in the queue's order: an asking again sorts after
- * the bare asking of a later input, so the queue's order would let an
- * older verdict replace a newer one.
- */
-export function standingVerdicts(state: DreamWorkState): StandingVerdicts {
-  const none = new Map<string, TopicVerdictBody>();
-  const vetoes = new Map<string, TopicVerdictBody>();
-  const vetoSizes = new Map<string, number>();
-  const approvals = new Map<string, TopicVerdictBody>();
-  const same = new Map<string, TopicVerdicts["sameTopics"][number]>();
-  const expired = new Set<string>();
-  const settled = [...state.items.values()]
-    .filter((item) => item.settled_seq !== null)
-    .toSorted((a, b) => a.settled_seq! - b.settled_seq!);
-  for (const item of settled) {
-    if (
-      item.state === "closed" &&
-      item.body.operation === "topic-route" &&
-      item.closed?.note === DREAM_WORK_LIFE_OVER_NOTE
-    ) {
-      expired.add(item.body.subject);
-      continue;
-    }
-    if (item.state !== "finished" || item.answer === null || item.applied === null) continue;
-    const mark = item.applied.effects[0];
-    const value = item.answer.value as Record<string, unknown>;
-    const op = item.body.operation;
-    if (op === "topic-route") {
-      // A later answer for the record replaces an earlier one. An answer
-      // too unsure to decide (abstained) ends the question as its life's
-      // end does: the record is free to group, and is not asked again.
-      if (mark === STANDING_MARK.none) {
-        none.set(item.body.subject, verdictOfAnswer("topic_route", value as never, conf(value)));
-        expired.delete(item.body.subject);
-      } else if (mark === ABSTAINED) {
-        expired.add(item.body.subject);
-      } else {
-        none.delete(item.body.subject);
-        expired.delete(item.body.subject);
-      }
-    } else if (op === "topic-new") {
-      vetoes.delete(item.body.subject);
-      approvals.delete(item.body.subject);
-      const verdict = verdictOfAnswer("topic_new", value as never, conf(value));
-      if (mark === STANDING_MARK.veto) {
-        vetoes.set(item.body.subject, verdict);
-        const members = item.body.payload["members"];
-        if (Array.isArray(members)) vetoSizes.set(item.body.subject, members.length);
-      } else if (mark === STANDING_MARK.approved) approvals.set(item.body.subject, verdict);
-    } else if (op === "topic-same") {
-      if (mark !== STANDING_MARK.same && mark !== STANDING_MARK.different) continue;
-      const [a, b] = item.body.subject.split("..") as [string, string];
-      same.set(item.body.subject, {
-        a,
-        b,
-        option: mark,
-        verdict: {
-          ...verdictOfAnswer("topic_same", value as never, conf(value)),
-          version: Number(item.body.prompt_version),
-        },
-      });
-    }
-  }
-  return { none, vetoes, vetoSizes, approvals, same: [...same.values()], expired };
-}
-
-function conf(value: Record<string, unknown>): number {
-  const c = value["confidence"] ?? value["p"];
-  return typeof c === "number" ? c : 0;
-}
-
-/**
- * The merge hints of `topic-same` answers that stand, read from the queue
- * of the store at `root` over `partitions` without writing anything (the
- * topic review, from the brief and from the topic tool).
- */
-export function standingMergeHints(
-  root: string,
-  partitions: ReadonlySet<StorePartition>,
-): TopicVerdicts["sameTopics"] | null {
-  try {
-    const work = readDreamWorkAt(root, partitions);
-    return work.unreadable.length > 0 ? null : standingVerdicts(work).same;
-  } catch {
-    return null;
-  }
-}
-
-/** The standing verdicts as the planner reads them. */
-export function standingAsVerdicts(standing: StandingVerdicts): TopicVerdicts {
-  return {
-    routes: new Map(
-      [...standing.none].map(([record, verdict]) => [
-        record,
-        { topic: null, privateInput: false, verdict },
-      ]),
-    ),
-    kinds: new Map(),
-    vetoes: new Map<
-      string,
-      { readonly verdict: TopicVerdictBody; readonly veto: boolean; readonly members?: number }
-    >([
-      ...[...standing.approvals].map(([key, verdict]) => [key, { verdict, veto: false }] as const),
-      ...[...standing.vetoes].map(([key, verdict]) => {
-        const members = standing.vetoSizes.get(key);
-        return [
-          key,
-          { verdict, veto: true, ...(members !== undefined ? { members } : {}) },
-        ] as const;
-      }),
-    ]),
-    wordings: new Map(),
-    sameTopics: standing.same,
-    resolutions: new Map(),
-    completions: [],
-    hidden: new Map(),
-    kept: new Map(),
-    expiredRoutes: standing.expired,
-  };
 }
 
 /** The shared notes the history question is asked about. */
@@ -566,7 +382,7 @@ export class TopicQuestionReader {
     return topicQuestionStateFrom(
       this.#base,
       nowMs,
-      () => standingVerdicts(queue.fold()),
+      () => standingVerdicts(queue.fold(), { DREAM_WORK_LIFE_OVER_NOTE }),
       this.#kept,
     );
   }
@@ -598,7 +414,7 @@ export function readTopicQuestionState(
   if (!completeRead(read)) return null;
   const queue = readDreamWork(store, { now: nowMs });
   if (queue.unreadable.length > 0) return null;
-  return topicQuestionStateOf(read, nowMs, standingVerdicts(queue));
+  return topicQuestionStateOf(read, nowMs, standingVerdicts(queue, { DREAM_WORK_LIFE_OVER_NOTE }));
 }
 
 // ----- Building the questions -----------------------------------------------------

@@ -3,5 +3,4 @@
 {"rule":"D1","file":"src/core/topics/decide-operations.ts","target":"src/core/decision-model/questions-topics.ts"}
 {"rule":"D1","file":"src/core/topics/decide-operations.ts","target":"src/core/decision-model/topic-operation-vocabulary.ts"}
 {"rule":"D1","file":"src/core/topics/planning.ts","target":"src/core/decision-model/questions.ts"}
-{"rule":"D1","file":"src/core/topics/verdicts.ts","target":"src/core/decision-model/contract.ts"}
 {"rule":"D1","file":"src/core/topics/verdicts.ts","target":"src/core/decision-model/questions-topics.ts"}

@@ -14,7 +14,12 @@ import { sharedSettingsOf } from "./settings.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
 import { reviewTopics, type TopicReview } from "./plan.ts";
 import { readTopicsOf } from "./read.ts";
-import { standingMergeHints } from "./decide-operations.ts";
+import {
+  requireTopicOperations,
+  standingMergeHints,
+  TOPIC_REVIEW_MEMBERS,
+  type TopicReviewOperations,
+} from "./verdicts.ts";
 import type { TopicFold } from "./fold.ts";
 import { plainText } from "../text/index.ts";
 
@@ -26,7 +31,12 @@ export interface TopicReviewRead {
 }
 
 /** The review of the store the machine config at `configPath` names; `null` without one. */
-export function readTopicReview(nowMs: number, configPath?: string): TopicReviewRead | null {
+export function readTopicReview(
+  nowMs: number,
+  configPath: string | undefined,
+  operations: TopicReviewOperations,
+): TopicReviewRead | null {
+  requireTopicOperations(operations, TOPIC_REVIEW_MEMBERS, "the topic review");
   const store = configuredStore(configPath);
   if (store === null || !store.partitions.has("shared")) return null;
   const read = readTopicsOf(store);
@@ -36,7 +46,7 @@ export function readTopicReview(nowMs: number, configPath?: string): TopicReview
   if (unreadable.length > 0) return unasked;
   const quietDays = settingValue(sharedSettingsOf(store), SETTING_TOPIC_QUIET_DAYS) as number;
   // The merge hints that stand in the dream work queue (`topic-same`).
-  const hints = standingMergeHints(store.root, read.partitions);
+  const hints = standingMergeHints(store.root, read.partitions, operations);
   if (hints === null) return unasked;
   return { review: reviewTopics(fold, nowMs, quietDays, hints), fold };
 }

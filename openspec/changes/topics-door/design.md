@@ -168,7 +168,7 @@ The tool table reads the two lists and `TOPIC_STATUSES` while it is built. With 
 
 ## Decision 4. Ports
 
-There is no common container. A function names with `Pick` what it reads. No member is optional and none has a default.
+There is no common container. A function names with `Pick` what it reads. No member is optional and none has a default. `runTopicAction` serves fifteen actions and only `review` reads T7: there the set is one field of the context, and `review` without it, or without a member of it, is refused by name.
 
 | Port | Members | Used by | Passed by |
 | --- | --- | --- | --- |
@@ -186,7 +186,7 @@ There is no common container. A function names with `Pick` what it reads. No mem
 
 **The registration.** `registerTopicWorkOperations` registers the eight operations in their present order. A name that is registered already is left as it is, so a server can call it for every request. That is safe because an operation is a function of code alone and takes its store from the context of the queue. The doctor, `dream status`, `dream queue`, `dream owner`, `brain_dream_owner`, the executor server and every pass call it. `dream owner` has the operations today only because it imports the other two commands. The three commands become asynchronous; a synchronous reader, such as the doctor, is called after its asynchronous caller awaited the registration.
 
-`decide-operations.ts` also loads `queue/rollup-work.ts` of the dream for its effect. That import leaves with T6: the status view, the pass and the server of the queue load the file themselves. The merge hints need no registration: the fold of the queue reads the traits of an operation for readiness, order and review only, never for a finished item of `topic-same`. A test holds that.
+`decide-operations.ts` also loads `queue/rollup-work.ts` of the dream for its effect. That import leaves with T6: the status view, the pass and the server of the queue load the file themselves. The merge hints need no registration: the fold of the queue reads the traits of an operation for readiness, order and review only, never for a finished item of `topic-same`. `tests/contract/topics-operations.test.ts` holds that in a process that registered none.
 
 `tests/core/brain/dream-queue/surface-registrations.test.ts` today loads a file and looks at the registry; it then runs the surface and compares the whole list with the one recorded on the base.
 
@@ -237,6 +237,8 @@ A measured set replaces every projection. A pin is the measured figure, and no p
 | `brain doctor` | the 2 joined files its set holds, `verdict-writes.ts` | the door, its opener, the composer |
 | The MCP entry | every topic file that only the tools hold | the door, its opener, `constants.ts` |
 | The hooks | `undo-fold.ts` | nothing |
+
+Measured after sections 2 and 3, against the merged corrections: `topic list`, `create` and `show` 421 to 409, `topic review` 421 to 410, `brain note --topic` 439 to 427, `brain digest` 549 to 542, `brain doctor`, `brain status` and `brain summary` two files less, the commands of the dream and every MCP route one file less, `brain_brief` with the digest view and `o2b://digest/latest` unchanged at 1509. The only file that arrived is `dream-operations.ts`, at the review and the digests (M).
 
 1. `topic` keeps files of the dream after this change, because `src/cli/topic.ts` loads the registrations of the board for their effect. `task-board-door` owns that import.
 2. The margin of the doctor is zero. If a total rises above the base, the slice stops and the design names a further file that leaves; the pin does not move.

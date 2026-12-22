@@ -22,7 +22,8 @@ import {
   STANDING_MARK,
   standingAsVerdicts,
   standingVerdicts,
-} from "../../../src/core/topics/decide-operations.ts";
+} from "../../../src/core/topics/verdicts.ts";
+import { topicReview } from "../../helpers/topic-review.ts";
 import { dreamWorkReceipt } from "../../../src/core/dream/queue/records.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { planTopics } from "../../../src/core/topics/plan.ts";
@@ -119,7 +120,7 @@ test("the queue's closes at the end of a routing question's life stand as expire
     owner: [c],
     now: T0 + 1000,
   });
-  expect([...standingVerdicts(state).expired]).toEqual(["rec-1"]);
+  expect([...standingVerdicts(state, topicReview).expired]).toEqual(["rec-1"]);
 });
 
 test("a record that names its topic is never asked about, even when this read lacks the topic", () => {
@@ -163,7 +164,7 @@ test("a routing answer too unsure to decide ends the question: the record stands
     now: T0 + 1000,
   });
   expect(state.items.get(unsure.body["id"] as string)!.state).toBe("finished");
-  expect([...standingVerdicts(state).expired]).toEqual(["rec-1"]);
+  expect([...standingVerdicts(state, topicReview).expired]).toEqual(["rec-1"]);
 });
 
 /** An item of `operation` about `subject` answered with `value` and marked `effect` at `at`. */
@@ -244,7 +245,7 @@ test("the newest verdict about a subject stands, whatever the queue's sort puts 
     T0 + 50_000,
   );
   const state = foldDreamWork({ work: work([...older, ...newer]), owner: [c], now: T0 + 100_000 });
-  const verdicts = standingVerdicts(state);
+  const verdicts = standingVerdicts(state, topicReview);
   expect(verdicts.approvals.has("g1")).toBe(true);
   expect(verdicts.vetoes.has("g1")).toBe(false);
 });
@@ -282,5 +283,5 @@ test("a routing question's later end of life replaces an earlier route answer as
     owner: [c],
     now: T0 + 100_000,
   });
-  expect(standingVerdicts(state).expired.has("rec-1")).toBe(true);
+  expect(standingVerdicts(state, topicReview).expired.has("rec-1")).toBe(true);
 });

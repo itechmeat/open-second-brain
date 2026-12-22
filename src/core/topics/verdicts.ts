@@ -11,8 +11,8 @@
  * informational there (it never changes precedence).
  */
 
-import type { DecisionResponse } from "../decision-model/contract.ts";
-import { TOPIC_USE_QUESTION_VERSION, type TopicUse } from "../decision-model/questions-topics.ts";
+import type { DecisionResponse, TopicUse } from "../decision-model/index.ts";
+import { TOPIC_USE_QUESTION_VERSION } from "../decision-model/questions-topics.ts";
 
 /**
  * The `verdict` field of a store record a dream-time use wrote in
@@ -20,6 +20,36 @@ import { TOPIC_USE_QUESTION_VERSION, type TopicUse } from "../decision-model/que
  */
 export type { TopicVerdictBody } from "../dream/topic-plan-types.ts";
 import type { TopicVerdictBody } from "../dream/topic-plan-types.ts";
+import type { DreamWorkState } from "../dream/queue/fold.ts";
+import { MissingOperationError } from "../paths/index.ts";
+import type { StorePartition } from "../store/constants.ts";
+import type { StoreRecord } from "../store/envelope.ts";
+
+/** What the topic review reads from the dream; its caller hands it over (`dream-operations.ts`). */
+export interface TopicReviewOperations {
+  readonly readDreamWorkAt: typeof import("../dream/queue/queue.ts").readDreamWorkAt;
+  readonly DREAM_WORK_LIFE_OVER_NOTE: string;
+}
+
+export const TOPIC_REVIEW_MEMBERS = Object.freeze([
+  "readDreamWorkAt",
+  "DREAM_WORK_LIFE_OVER_NOTE",
+] as const satisfies ReadonlyArray<keyof TopicReviewOperations>);
+
+/** Refuse a call without one of the operations it needs, by the name of the missing one. */
+export function requireTopicOperations(
+  operations: unknown,
+  members: ReadonlyArray<string>,
+  consumer: string,
+): void {
+  for (const member of members) {
+    if ((operations as Record<string, unknown> | null | undefined)?.[member] === undefined) {
+      throw new MissingOperationError(
+        `${consumer} requires the topic operation ${member} from the caller`,
+      );
+    }
+  }
+}
 
 /**
  * Build the `verdict` field for a store record a dream-time use wrote in
@@ -200,4 +230,207 @@ export function emptyTopicVerdicts(): TopicVerdicts {
     hidden: new Map(),
     kept: new Map(),
   };
+}
+
+// ----- Verdicts that stand in the queue ---------------------------------------
+
+/** The effect marker of an answer that decided nothing (design D5). */
+export const ABSTAINED = "abstained";
+/** Effect markers of decisions that write no record of their own (design D2). */
+export const STANDING_MARK = Object.freeze({
+  veto: "veto",
+  /** An approved group that waits for its wording (change `dream-launched-agent`). */
+  approved: "approved",
+  none: "none",
+  same: "same",
+  different: "different",
+});
+
+/**
+ * Verdicts that hold in every later pass with no record of their own
+ * (design D2): read from finished items of the queue.
+ */
+export interface StandingVerdicts {
+  /** Records a confident `none` route keeps free. */
+  readonly none: ReadonlyMap<string, TopicVerdictBody>;
+  /** Group keys a `topic-new` answer vetoed. */
+  readonly vetoes: ReadonlyMap<string, TopicVerdictBody>;
+  /** Group key to how many members the group had when it was vetoed. */
+  readonly vetoSizes: ReadonlyMap<string, number>;
+  /** Group keys a `topic-new` answer approved, whose topic waits for its wording. */
+  readonly approvals: ReadonlyMap<string, TopicVerdictBody>;
+  /** Pair hints from `topic-same` answers, the newest per pair. */
+  readonly same: TopicVerdicts["sameTopics"];
+  /**
+   * Records whose routing question ended undecided: dropped at the end of
+   * its life, or answered too unsure to decide (abstained).
+   */
+  readonly expired: ReadonlySet<string>;
+}
+
+export const NO_STANDING: StandingVerdicts = {
+  none: new Map(),
+  vetoes: new Map(),
+  vetoSizes: new Map(),
+  approvals: new Map(),
+  same: [],
+  expired: new Set(),
+};
+
+/** The verdict body of an answer value. */
+export function verdictOfAnswer(
+  use: TopicUse,
+  value: { readonly provider: string; readonly model: string },
+  confidence: number,
+): TopicVerdictBody {
+  return {
+    use,
+    model: value.model,
+    provider: value.provider,
+    version: TOPIC_USE_QUESTION_VERSION[use],
+    mode: "enforce",
+    confidence,
+  };
+}
+
+/**
+ * The standing verdicts of the queue's finished closed items: about each
+ * subject the one settled last stands. They are read in the order they
+ * were settled, not in the queue's order: an asking again sorts after
+ * the bare asking of a later input, so the queue's order would let an
+ * older verdict replace a newer one.
+ */
+export function standingVerdicts(
+  state: DreamWorkState,
+  { DREAM_WORK_LIFE_OVER_NOTE }: Pick<TopicReviewOperations, "DREAM_WORK_LIFE_OVER_NOTE">,
+): StandingVerdicts {
+  const none = new Map<string, TopicVerdictBody>();
+  const vetoes = new Map<string, TopicVerdictBody>();
+  const vetoSizes = new Map<string, number>();
+  const approvals = new Map<string, TopicVerdictBody>();
+  const same = new Map<string, TopicVerdicts["sameTopics"][number]>();
+  const expired = new Set<string>();
+  const settled = [...state.items.values()]
+    .filter((item) => item.settled_seq !== null)
+    .toSorted((a, b) => a.settled_seq! - b.settled_seq!);
+  for (const item of settled) {
+    if (
+      item.state === "closed" &&
+      item.body.operation === "topic-route" &&
+      item.closed?.note === DREAM_WORK_LIFE_OVER_NOTE
+    ) {
+      expired.add(item.body.subject);
+      continue;
+    }
+    if (item.state !== "finished" || item.answer === null || item.applied === null) continue;
+    const mark = item.applied.effects[0];
+    const value = item.answer.value as Record<string, unknown>;
+    const op = item.body.operation;
+    if (op === "topic-route") {
+      // A later answer for the record replaces an earlier one. An answer
+      // too unsure to decide (abstained) ends the question as its life's
+      // end does: the record is free to group, and is not asked again.
+      if (mark === STANDING_MARK.none) {
+        none.set(item.body.subject, verdictOfAnswer("topic_route", value as never, conf(value)));
+        expired.delete(item.body.subject);
+      } else if (mark === ABSTAINED) {
+        expired.add(item.body.subject);
+      } else {
+        none.delete(item.body.subject);
+        expired.delete(item.body.subject);
+      }
+    } else if (op === "topic-new") {
+      vetoes.delete(item.body.subject);
+      approvals.delete(item.body.subject);
+      const verdict = verdictOfAnswer("topic_new", value as never, conf(value));
+      if (mark === STANDING_MARK.veto) {
+        vetoes.set(item.body.subject, verdict);
+        const members = item.body.payload["members"];
+        if (Array.isArray(members)) vetoSizes.set(item.body.subject, members.length);
+      } else if (mark === STANDING_MARK.approved) approvals.set(item.body.subject, verdict);
+    } else if (op === "topic-same") {
+      if (mark !== STANDING_MARK.same && mark !== STANDING_MARK.different) continue;
+      const [a, b] = item.body.subject.split("..") as [string, string];
+      same.set(item.body.subject, {
+        a,
+        b,
+        option: mark,
+        verdict: {
+          ...verdictOfAnswer("topic_same", value as never, conf(value)),
+          version: Number(item.body.prompt_version),
+        },
+      });
+    }
+  }
+  return { none, vetoes, vetoSizes, approvals, same: [...same.values()], expired };
+}
+
+function conf(value: Record<string, unknown>): number {
+  const c = value["confidence"] ?? value["p"];
+  return typeof c === "number" ? c : 0;
+}
+
+/**
+ * The merge hints of `topic-same` answers that stand, read from the queue
+ * of the store at `root` over `partitions` without writing anything (the
+ * topic review, from the brief and from the topic tool). `null` when they
+ * cannot be read in full.
+ */
+export function standingMergeHints(
+  root: string,
+  partitions: ReadonlySet<StorePartition>,
+  operations: TopicReviewOperations,
+): TopicVerdicts["sameTopics"] | null {
+  requireTopicOperations(operations, TOPIC_REVIEW_MEMBERS, "standingMergeHints");
+  try {
+    const work = operations.readDreamWorkAt(root, partitions);
+    return work.unreadable.length > 0 ? null : standingVerdicts(work, operations).same;
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
+    return null;
+  }
+}
+
+/** The standing verdicts as the planner reads them. */
+export function standingAsVerdicts(standing: StandingVerdicts): TopicVerdicts {
+  return {
+    routes: new Map(
+      [...standing.none].map(([record, verdict]) => [
+        record,
+        { topic: null, privateInput: false, verdict },
+      ]),
+    ),
+    kinds: new Map(),
+    vetoes: new Map<
+      string,
+      { readonly verdict: TopicVerdictBody; readonly veto: boolean; readonly members?: number }
+    >([
+      ...[...standing.approvals].map(([key, verdict]) => [key, { verdict, veto: false }] as const),
+      ...[...standing.vetoes].map(([key, verdict]) => {
+        const members = standing.vetoSizes.get(key);
+        return [
+          key,
+          { verdict, veto: true, ...(members !== undefined ? { members } : {}) },
+        ] as const;
+      }),
+    ]),
+    wordings: new Map(),
+    sameTopics: standing.same,
+    resolutions: new Map(),
+    completions: [],
+    hidden: new Map(),
+    kept: new Map(),
+    expiredRoutes: standing.expired,
+  };
+}
+
+/** The notes a stored `history-verdict` of `shared` already judges (kept or hidden). */
+export function judgedHistoryNotes(shared: ReadonlyArray<StoreRecord>): Set<string> {
+  const judged = new Set<string>();
+  for (const record of shared) {
+    if (record.kind === "history-verdict" && typeof record.body["record"] === "string") {
+      judged.add(record.body["record"]);
+    }
+  }
+  return judged;
 }

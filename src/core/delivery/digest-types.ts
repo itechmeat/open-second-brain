@@ -26,6 +26,8 @@ export interface RenderDigestOptions {
   readonly policy: import("../brain/policy/index.ts").RulePolicyPort &
     Pick<import("../brain/link-graph/index.ts").BacklinkIndexPort, "buildBacklinkIndex"> &
     import("../upkeep/lint-consolidate.ts").MergedLinkPolicy;
+  /** What the topic section reads the standing merge verdicts with. */
+  readonly topicReview: import("../topics/verdicts.ts").TopicReviewOperations;
   /** Inclusive lower bound. Defaults to `until - 24h`. */
   readonly since?: Date;
   /** Exclusive upper bound. Defaults to `new Date()`. */

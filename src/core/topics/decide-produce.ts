@@ -41,7 +41,7 @@ import {
 } from "../dream/queue/constants.ts";
 import { RELEASE_EGRESS_REFUSED, RELEASE_SHADOW } from "../dream/queue/decision-executor.ts";
 import type { DreamWorkItem } from "../dream/queue/fold.ts";
-import { TOPIC_WORDING_OPERATION, wordingProduceSpec } from "./wording-operation.ts";
+import { TOPIC_WORDING_OPERATION, wordingProduceSpec } from "./decide-questions.ts";
 import {
   CLOSED_OPERATIONS,
   closedProduceSpec,

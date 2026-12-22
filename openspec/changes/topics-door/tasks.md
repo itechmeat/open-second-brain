@@ -80,9 +80,9 @@ Each is one commit that depends on no seam. 2.1 to 2.4 are merged from the chang
 ## 3. Names and files (design Decisions 3 and 6)
 
 - [x] 3.1 `scopedRuleKey` comes from the `core/text` door; `undo-fold.ts` joins `records.ts`.
-- [ ] 3.2 The two lists of actions move to `constants.ts`.
-- [ ] 3.3 The standing verdicts and `judgedHistoryNotes` move to `verdicts.ts`; `wording-operation.ts` joins `decide-questions.ts`. Tests change paths only.
-- [ ] 3.4 T7. The merge hints take the reader of the queue; `loadTopicReviewOperations` passes it at the review of the command, of the tool and at the three callers of the digest. The handler of `brain_topic` becomes asynchronous. Compare the load sets of `topic list`, `brain note --topic` and `brain digest`: each shrinks.
+- [x] 3.2 The two lists of actions move to `constants.ts`.
+- [x] 3.3 Written together with 3.4, since `plan.ts` loads `verdicts.ts` on routes that load no file of the dream. The standing verdicts and `judgedHistoryNotes` move to `verdicts.ts`; `wording-operation.ts` joins `decide-questions.ts`. Tests change paths only.
+- [x] 3.4 T7. The merge hints take the reader of the queue; `loadTopicReviewOperations` passes it at the review of the command, of the tool and at the three callers of the digest. The handler of `brain_topic` becomes asynchronous. Compare the load sets of `topic list`, `brain note --topic` and `brain digest`: each shrinks.
 
 ## 4. Ports (design Decision 4)
 
@@ -93,7 +93,7 @@ Each slice begins with the failing cases of a missing member and brings the catc
 - [ ] 4.3 T3 in the composer. Compare questions, thresholds and records with the base through a fake provider.
 - [ ] 4.4 T4 and T5. The step takes its operations from `dreamPassHost`.
 - [ ] 4.5 T6. The explicit registration at every surface, `dream owner` and `brain_dream_owner` among them; the effect import of `queue/rollup-work.ts` leaves; `tests/core/brain/dream-queue/surface-registrations.test.ts` runs the surfaces and compares set and order with 0.3. The callers of `runDoctor` are the commands, the tools and the repair file; each awaits the registration before the call.
-- [ ] 4.6 `tests/contract/topics-operations.test.ts`. No file but the composer has a value edge to the dream or the decision model.
+- [ ] 4.6 `tests/contract/topics-operations.test.ts`; its part for T7 came with 3.4. No file but the composer has a value edge to the dream or the decision model.
 
 ## 5. Refusals and acceptance of part 1 (design Decision 5)
 

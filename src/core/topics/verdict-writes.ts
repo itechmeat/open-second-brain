@@ -33,7 +33,6 @@ import type { TopicFold } from "./fold.ts";
 import type { TopicPlan } from "./plan.ts";
 import { TOPIC_TEXT_MAX } from "./records.ts";
 import type { TopicVerdicts } from "./verdicts.ts";
-import type { StoreRecord } from "../store/envelope.ts";
 
 /** The `append` closure of `planUnderLock`, with its stream argument. */
 export type PlanAppend = (
@@ -57,17 +56,6 @@ export interface VerdictWriteCounts {
   hidden: number;
   /** `history-verdict` records from `human_readable` verdicts that keep a note. */
   kept: number;
-}
-
-/** The notes a stored `history-verdict` of `shared` already judges (kept or hidden). */
-export function judgedHistoryNotes(shared: ReadonlyArray<StoreRecord>): Set<string> {
-  const judged = new Set<string>();
-  for (const record of shared) {
-    if (record.kind === "history-verdict" && typeof record.body["record"] === "string") {
-      judged.add(record.body["record"]);
-    }
-  }
-  return judged;
 }
 
 /** The `event_kind` option key to the record kind (and log class) it writes. */

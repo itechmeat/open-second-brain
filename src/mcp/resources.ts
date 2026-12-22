@@ -195,7 +195,12 @@ export async function readResource(ctx: ResourceContext, uri: string): Promise<R
     case "lessons":
       return readLessons(ctx, uri, requestView(ctx));
     case "digestLatest":
-      return readDigestLatest(ctx, uri, requestView(ctx));
+      return readDigestLatest(
+        ctx,
+        uri,
+        requestView(ctx),
+        await (await import("../core/topics/dream-operations.ts")).loadTopicReviewOperations(),
+      );
     case "status":
       return readStatus(ctx, uri);
     case "preference":

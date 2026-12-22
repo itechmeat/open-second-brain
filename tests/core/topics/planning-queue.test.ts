@@ -18,6 +18,7 @@ import {
 import { readTopicQuestionState } from "../../../src/core/topics/decide-operations.ts";
 import { produceTopicQuestions } from "../../../src/core/topics/decide-produce.ts";
 import { readTopicReview } from "../../../src/core/topics/review.ts";
+import { topicReview } from "../../helpers/topic-review.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import { runTopicPlanning } from "../../../src/core/topics/planning.ts";
 import { takeDreamOwner } from "../../../src/core/dream/owner/owner.ts";
@@ -333,11 +334,15 @@ describe("standing verdicts", () => {
       fake((id) => (id.startsWith("pair_") ? "same" : undefined)),
     );
     plan(f);
-    const read = readTopicReview(f.still(), f.configPath);
+    const read = readTopicReview(f.still(), f.configPath, topicReview);
     expect(read?.review.merges.map((m) => [m.topics, m.judged])).toEqual([[[a, b], "same"]]);
     const viaTool = await runTopicAction(
       { action: "review" },
-      { configPath: f.configPath, now: f.still },
+      {
+        reviewOperations: topicReview,
+        configPath: f.configPath,
+        now: f.still,
+      },
     );
     expect(JSON.stringify(viaTool)).toContain('"judged":"same"');
   });

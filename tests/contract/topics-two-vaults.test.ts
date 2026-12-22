@@ -11,6 +11,7 @@ import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { runTopicAction } from "../../src/core/topics/actions.ts";
 import { attachNoteToTopic, planNoteTopic } from "../../src/core/topics/note-topic.ts";
 import { readTopicReview, renderTopicReview } from "../../src/core/topics/review.ts";
+import { topicReview } from "../helpers/topic-review.ts";
 import { runTopicShowWithPage } from "../../src/core/view/topic-show.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { closedFixture, type ClosedFixture } from "../core/topics/fixtures/closed-fixture.ts";
@@ -114,7 +115,7 @@ function told(f: ClosedFixture): unknown {
       .items()
       .map((item) => [item.body.operation, item.state])
       .toSorted(),
-    review: renderTopicReview(readTopicReview(f.still(), f.configPath)),
+    review: renderTopicReview(readTopicReview(f.still(), f.configPath, topicReview)),
   };
 }
 

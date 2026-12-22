@@ -14,9 +14,10 @@ import {
   closedQuestion,
   operationOfUse,
   readTopicQuestionState,
-  standingMergeHints,
   useOfOperation,
 } from "../../../src/core/topics/decide-operations.ts";
+import { standingMergeHints } from "../../../src/core/topics/verdicts.ts";
+import { topicReview } from "../../helpers/topic-review.ts";
 import { DREAM_TOPIC_USES } from "../../../src/core/decision-model/questions-topics.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import * as streamRead from "../../../src/core/store/read/stream-read.ts";
@@ -183,7 +184,7 @@ test("standing merge hints are unavailable when a queue shard is unreadable", ()
     },
   );
   try {
-    expect(standingMergeHints(f.a.root, f.a.partitions)).toBeNull();
+    expect(standingMergeHints(f.a.root, f.a.partitions, topicReview)).toBeNull();
   } finally {
     spy.mockRestore();
   }

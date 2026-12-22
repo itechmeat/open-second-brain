@@ -28,7 +28,7 @@ import {
 } from "../../../../src/core/dream/replay/window.ts";
 import { scanBrain } from "../../../../src/core/dream/dream-scan.ts";
 import { setExpiration } from "../../../../src/core/rules/expiration-set.ts";
-import { renderDigest } from "../../../../src/core/delivery/digest.ts";
+import { renderDigest } from "../../../helpers/topic-review.ts";
 import { computeAgentSummary } from "../../../../src/core/delivery/digest-agent-summary.ts";
 import { collectEvidenceForSlug } from "../../../../src/core/rules/evidence-read.ts";
 import { collectPreferenceRows } from "../../../../src/core/brain/portability/export.ts";

@@ -17,7 +17,8 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { renderDigest, type DigestJson } from "../../src/core/delivery/digest.ts";
+import { type DigestJson } from "../../src/core/delivery/digest.ts";
+import { renderDigest } from "../helpers/topic-review.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
 import {

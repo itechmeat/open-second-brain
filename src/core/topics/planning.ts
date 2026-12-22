@@ -38,7 +38,7 @@
  * nothing twice.
  */
 
-import { TOPIC_WORDING_OPERATION, wordingInputHash } from "./wording-operation.ts";
+import { TOPIC_WORDING_OPERATION, wordingInputHash } from "./decide-questions.ts";
 import { join } from "node:path";
 
 import { readDeviceId, resolveAgentName } from "../config.ts";
@@ -92,16 +92,20 @@ export type {
   TopicShortfall,
 } from "../dream/topic-plan-types.ts";
 import {
+  ABSTAINED,
   emptyTopicVerdicts,
+  judgedHistoryNotes,
   legacyTopicGroupKey,
+  NO_STANDING,
+  STANDING_MARK,
+  standingAsVerdicts,
+  standingVerdicts,
   topicGroupKey,
+  verdictOfAnswer,
   type TopicVerdicts,
 } from "./verdicts.ts";
-import {
-  judgedHistoryNotes,
-  writeVerdictRecords,
-  type VerdictWriteCounts,
-} from "./verdict-writes.ts";
+import { writeVerdictRecords, type VerdictWriteCounts } from "./verdict-writes.ts";
+import { DREAM_WORK_LIFE_OVER_NOTE } from "../dream/queue/constants.ts";
 import { readDreamOwner } from "../dream/owner/owner.ts";
 import type { DreamWorkState } from "../dream/queue/fold.ts";
 import {
@@ -113,19 +117,13 @@ import {
 } from "../dream/queue/queue.ts";
 import { BUILTIN_USE_THRESHOLDS } from "../decision-model/questions.ts";
 import {
-  ABSTAINED,
   closedInputHash,
   closedQuestion,
   isClosedOperation,
-  NO_STANDING,
-  STANDING_MARK,
   wordingGroups,
   THRESHOLD_NAME,
-  standingAsVerdicts,
-  standingVerdicts,
   topicQuestionStateOf,
   useOfOperation,
-  verdictOfAnswer,
   type TopicQuestionState,
 } from "./decide-operations.ts";
 
@@ -316,7 +314,7 @@ function planUnderLock(
   const question = topicQuestionStateOf(
     read,
     clock(),
-    work === null ? NO_STANDING : standingVerdicts(work),
+    work === null ? NO_STANDING : standingVerdicts(work, { DREAM_WORK_LIFE_OVER_NOTE }),
   );
   const { fold, candidates, settings, signals } = question;
   const answers = work === null ? null : acceptedAnswers(work, question);

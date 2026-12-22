@@ -306,6 +306,13 @@ export async function handleTopicSubcommand(argv: ReadonlyArray<string>): Promis
     const session = writerSessionKey({ env: process.env });
     const context = {
       humanRequest: true,
+      ...(input.action === "review"
+        ? {
+            reviewOperations: await (
+              await import("../core/topics/dream-operations.ts")
+            ).loadTopicReviewOperations(),
+          }
+        : {}),
       ...(configPath !== undefined ? { configPath } : {}),
       ...(session !== null ? { session } : {}),
     };

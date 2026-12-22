@@ -10,7 +10,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { renameSync } from "node:fs";
 import { join } from "node:path";
 
-import { renderDigest } from "../../../../src/core/delivery/digest.ts";
+import { renderDigest } from "../../../helpers/topic-review.ts";
 import { dream } from "../../../helpers/dream.ts";
 import { dreamReplayCheck } from "../../../../src/core/brain/doctor/dream-replay-check.ts";
 import { inboxArchivableCheck } from "../../../../src/core/brain/doctor/inbox-archive-check.ts";

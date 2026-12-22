@@ -239,12 +239,16 @@ export async function toolBrainDigest(
     defaultConfigPath(),
     policy,
   ).enforcedScope;
+  const topicReview = await (
+    await import("../../core/topics/dream-operations.ts")
+  ).loadTopicReviewOperations();
   const renderFor = (renderFormat: DigestFormat, readable?: (rel: string) => boolean) =>
     renderDigest(
       ctx.vault,
       {
         policy,
         storePagesIn,
+        topicReview,
         ...(since ? { since } : {}),
         until: effectiveUntil,
         format: renderFormat,

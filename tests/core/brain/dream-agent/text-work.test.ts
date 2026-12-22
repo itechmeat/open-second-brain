@@ -27,7 +27,7 @@ import { produceTopicQuestions } from "../../../../src/core/topics/decide-produc
 import {
   TOPIC_WORDING_OPERATION,
   wordingRejection,
-} from "../../../../src/core/topics/wording-operation.ts";
+} from "../../../../src/core/topics/decide-questions.ts";
 import { parseFrontmatterText } from "../../../../src/core/vault.ts";
 import { homeEnv } from "../../../helpers/platform.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
