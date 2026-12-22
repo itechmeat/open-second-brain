@@ -432,8 +432,14 @@ function spellingsIn(file: string, names: ReadonlyArray<string>): Spellings {
 /** A call of a member on `policy`, whitespace and line breaks allowed around the dot. */
 const PORT_CALL = /(?<![A-Za-z0-9_$])policy\s*\.\s*([A-Za-z0-9_$]+)\s*\(/g;
 
-/** A member of `policy` passed on as a value: an argument or a property value. */
-const PORT_VALUE = /[(,:]\s*(?:[A-Za-z0-9_$]+\.)?policy\.([A-Za-z0-9_$]+)\s*(?=[,)}\]])/g;
+/** A member of `policy` used as a value, in every value position a name is read in and before the `:` of a ternary, wrapped or not. */
+const PORT_VALUE = new RegExp(
+  `${VALUE_HEAD}(?:[A-Za-z0-9_$]+\\s*\\.\\s*)*policy\\s*\\.\\s*([A-Za-z0-9_$]+)(?:${VALUE_TAIL}|\\s*(?=:))`,
+  "gm",
+);
+
+/** The members destructured from `policy`: `const { a, b: c } = opts.policy;`. */
+const PORT_DESTRUCTURE = /\{([^{}]*)\}\s*=\s*(?:[A-Za-z0-9_$]+\s*\.\s*)*policy\s*(?=[;,)]|$)/gm;
 
 /** The names a function's code lines call: plain names and `ns.name` pairs. */
 function calledNames(
@@ -468,8 +474,15 @@ function calledNames(
   // A member of the caller's port called on the `policy` the function
   // receives, read over the joined code so a call the formatter splits
   // before its `.member(` still counts.
-  for (const m of codes.join("\n").matchAll(PORT_CALL)) port.add(m[1]!);
-  for (const m of codes.join("\n").matchAll(PORT_VALUE)) port.add(m[1]!);
+  const joined = codes.join("\n");
+  for (const m of joined.matchAll(PORT_CALL)) port.add(m[1]!);
+  for (const m of joined.matchAll(PORT_VALUE)) port.add(m[1]!);
+  for (const m of joined.matchAll(PORT_DESTRUCTURE)) {
+    for (const member of m[1]!.split(",")) {
+      const name = /^\s*([A-Za-z0-9_$]+)/.exec(member)?.[1];
+      if (name !== undefined) port.add(name);
+    }
+  }
   return { plain, ns, port };
 }
 
@@ -580,7 +593,10 @@ function notesPortOf(src: string): NotesPort {
   const claims = new Set<string>();
   let declarations: string;
   try {
-    declarations = readFileSync(join(src, "core", "brain", "notes", "note-walk.ts"), "utf8");
+    declarations = readFileSync(
+      join(src, "core", "brain", "notes", "note-walk.ts"),
+      "utf8",
+    ).replace(COMMENT, "");
   } catch {
     return { rules, claims };
   }
@@ -589,7 +605,6 @@ function notesPortOf(src: string): NotesPort {
     for (const member of m[2]!.matchAll(/"([A-Za-z0-9_$]+)"/g)) into.add(member[1]!);
   }
   const rest = declarations
-    .replace(COMMENT, "")
     .replace(/^import type \{[^}]*\} from "[^"]+";$/gm, "")
     .replace(NOTES_PORT_PICK, "");
   const unread = NOTES_PORT_SOURCE.exec(rest);
