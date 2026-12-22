@@ -7,7 +7,7 @@
  * guard gives a page write, before its first write.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { runBoardAction } from "../../../src/core/board/actions.ts";
@@ -27,6 +27,7 @@ import { openRules } from "../../../src/core/rules/index.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import { topicDreamPassStep } from "../../../src/core/topics/dream-topic-step.ts";
+import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { changedPaths, treeEntries } from "../../helpers/vault-digest.ts";
 import { humanContext } from "../board/fixtures/actions.ts";
@@ -246,6 +247,17 @@ describe("a brain that keeps its pages", () => {
       ];
     });
     expect(wrote).toEqual(all.map(([writer]) => [writer, !idle.has(String(writer))]));
+  });
+
+  test.skipIf(IS_WINDOWS)("a marker that cannot be looked at stops them as a page write", () => {
+    brain();
+    const path = join(env.vault, "Brain", ".state", "frozen.json");
+    mkdirSync(dirname(path), { recursive: true });
+    symlinkSync(path, path);
+    const page = caught(() => assertVaultIdentityForWrite(env.vault));
+    expect(page.message).toContain("cannot be examined");
+    expect(caught(() => topic("A house", "personal")).message).toBe(page.message);
+    expect(caught(() => card(env.vault, "Pay the rent")).message).toBe(page.message);
   });
 
   test("a gate held for another vault refuses nothing", () => {
