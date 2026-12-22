@@ -5,7 +5,7 @@ import { appendAuditRecord, type AuditRecord } from "../reliability/audit.ts";
 import { WATCHDOG_AUDIT_DIR } from "../brain/audit-dirs.ts";
 import { watchdogFallbackAuditDir } from "../audit/attestation/store-facts.ts";
 import type { PolicyUpkeepSettingsGroup } from "../brain/policy/index.ts";
-import { resolveConfiguredIndexPath } from "../search/paths.ts";
+import { resolveConfiguredIndexPath } from "../store/index-location.ts";
 import {
   BRAIN_CONFIG_FILE,
   BRAIN_INBOX_REL,

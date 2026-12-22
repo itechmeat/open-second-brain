@@ -91,7 +91,6 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/search/embeddings/provider-resolve.ts": 1,
   "src/core/search/search-config.ts": 1,
   "src/core/search/indexer.ts": 2,
-  "src/core/search/paths.ts": 1,
   "src/core/search/pipeline/relational-arm.ts": 3,
   "src/core/search/provider-consent.ts": 1,
   "src/core/search/semantic-phase.ts": 1,

@@ -12,7 +12,7 @@
 import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 import { peekEmbeddingAbiSync } from "./store/embedding-abi.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
-import { resolveConfiguredIndexPath } from "./paths.ts";
+import { resolveConfiguredIndexPath } from "../store/index-location.ts";
 
 /**
  * The reader of the index stamp on the machine `dirs` describes. It

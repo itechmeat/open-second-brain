@@ -29,7 +29,7 @@ import { basename, dirname, join, sep } from "node:path";
 
 import { DERIVED_STORE_DIR, DERIVED_STORE_FILE } from "../../../src/core/brain/path-constants.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
-import { resolveIndexPath } from "../../../src/core/search/paths.ts";
+import { resolveIndexPath } from "../../../src/core/store/index-location.ts";
 import { STATE_SURFACES } from "../../../src/core/state/surfaces.ts";
 import {
   STORAGE_SURFACE,

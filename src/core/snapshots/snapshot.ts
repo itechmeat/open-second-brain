@@ -126,7 +126,7 @@ import { extractTarArchive } from "./tar-extract.ts";
 import { readTarMemberNames, type TarMemberName, type TarRead } from "./tar-names.ts";
 import { classifyRecoverability, type RecoverabilityVerdict } from "../paths/index.ts";
 import { sha256HexOfFile } from "../integrity/index.ts";
-import { resolveConfiguredIndexPath } from "../search/paths.ts";
+import { resolveConfiguredIndexPath } from "../store/index-location.ts";
 import { compareKey, foldsCase, isStoreFamilyEntry } from "../search/store-family.ts";
 
 export { isStoreFamilyEntry };

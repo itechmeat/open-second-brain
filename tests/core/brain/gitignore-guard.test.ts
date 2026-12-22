@@ -525,7 +525,6 @@ const DECLARED_SITES: ReadonlyMap<string, string> = new Map([
   ],
   ["core/install/manifest.ts", "install lockfile under the store, spelled as a join literal"],
   ["core/maintenance/self-heal-upgrade-state.ts", "self-heal upgrade state under the store"],
-  ["core/search/paths.ts", "composes the brain.sqlite path under the store from the constants"],
   ["core/state/surfaces.ts", "state surfaces census over the store"],
   [
     "core/store-migration/upgrade-state.ts",

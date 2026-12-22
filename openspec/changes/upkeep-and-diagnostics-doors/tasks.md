@@ -90,7 +90,7 @@ The tests extend files that exist where one fits, so that one isolated test edit
 ## 2. Names, storage fact and read groups (Decisions 3 and 4)
 
 - [x] 2.1.1 Move `src/core/search/brain-store/location.ts` with the three constants of the location to `src/core/store/index-location.ts`, point its importers at it and remove it. The location tests keep every assertion. Trace `brain storage`, `brain watchdog` and one search.
-- [ ] 2.1.2 Move the contents of `src/core/search/paths.ts` to the same file, point the importers at it and remove it. Its importer `src/core/snapshots/snapshot.ts` is changed by the corrections `host-file-and-history-guards` and `migration-torn-files`, so this step follows their merge, and with it the comment of `src/core/state/surfaces.ts` that names the former file. The snapshot tests keep every assertion. Trace the same three routes.
+- [x] 2.1.2 Move the contents of `src/core/search/paths.ts` to the same file, point the importers at it and remove it. Its importer `src/core/snapshots/snapshot.ts` is changed by the corrections `host-file-and-history-guards` and `migration-torn-files`, so this step follows their merge, and with it the comment of `src/core/state/surfaces.ts` that names the former file. The snapshot tests keep every assertion. Trace the same three routes.
 - [x] 2.2 Move the names of Decision 3 into the three files of `core/paths` and export them. A test compares each value with the one used before. Remove the files Decision 3 names.
 - [x] 2.3 Point the help text, the hook library and the table of tool errors at the door. Trace `brain help`, the hygiene hook both stopped at a gate and past every gate, and one tool.
 - [x] 2.4 Remove the forwarders of the policy errors and of the repairs, point the value importers of the owner protection at the door, take the time names from the door in the eight files Decision 3 lists, and point `vault-scope/index.ts` at `load.ts`. Trace `brain help`, `brain page-dedup`, `brain doctor` and the hygiene hook past its gates: each total falls.
@@ -103,7 +103,7 @@ The tests extend files that exist where one fits, so that one isolated test edit
 - [x] 3.3 Pass `resolveConflict` and `snapshotGate` from the callers.
 - [x] 3.4 Convert the three shared files and `custom-tasks.ts`, and pass the runner and `maintenanceEmbeddings` from the maintenance command and tool. The tests of the custom commands keep their assertions on names, limits, environment and redaction, and run through the host file.
 - [x] 3.5.1 Extend the composers for commands and tools. The module listing shows no carried line of C2 or C3 for upkeep, and one `inner` and one `host` line.
-- [ ] 3.5.2 Neither line is left. The `host` line (`src/core/config.ts`, imported by `init-store.ts`) ended with 3.6; the `inner` line (`src/core/search/paths.ts`) ends with 2.1.2.
+- [x] 3.5.2 Neither line is left. The `host` line (`src/core/config.ts`, imported by `init-store.ts`) ended with 3.6; the `inner` line (`src/core/search/paths.ts`) ends with 2.1.2.
 - [x] 3.6 Take the move of `init-store.ts` to `src/core/install/` from the merged change `init-store-home`, and measure the module after it: no `host` line is left.
 
 ## 4. Refusals of upkeep (Decision 5)

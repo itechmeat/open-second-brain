@@ -20,7 +20,7 @@ import {
   NoIndexLocationError,
   resolveConfiguredIndexPath,
   resolveIndexPath,
-} from "../../../src/core/search/paths.ts";
+} from "../../../src/core/store/index-location.ts";
 import {
   STORE_IDENTITY_FILE,
   STORE_ROOT_CONFIG_KEY,
