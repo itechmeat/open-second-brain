@@ -36,6 +36,7 @@ import { defaultConfigSnapshotGate } from "../../src/core/snapshots/snapshot-gat
 import { compress } from "../../src/core/text/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runInProcess } from "../helpers/in-process-cli.ts";
+import { processEnvCopy } from "../helpers/run-cli.ts";
 import { testPortabilityPolicy as policy } from "../helpers/portability-policy.ts";
 import { traceCliRoute } from "../helpers/route-load-trace.ts";
 import {
@@ -593,7 +594,7 @@ function runnerOf(f: Fixture): Run {
   const full: Run["full"] = (args) =>
     withEnv(f, async () => {
       const result = await runInProcess(main, [...args], {
-        env: { ...(process.env as Record<string, string>) },
+        env: processEnvCopy(),
         cwd: f.root,
       });
       expect([args.join(" "), result.returncode, result.stderr]).toEqual([
