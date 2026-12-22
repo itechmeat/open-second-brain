@@ -532,9 +532,13 @@ function writeTokenStore(
 ): void {
   const path = writePath(vault, configPath, protectToOwner);
   const tmp = `${path}.tmp`;
-  writeFileSync(tmp, JSON.stringify(file, null, 2) + "\n", { mode: 0o600 });
+  // Restricted while it is empty: the folder of the machine config is not
+  // the secrets folder. Asked for anew each time, since a restriction is
+  // remembered by path and this is another file.
+  writeFileSync(tmp, "", { mode: 0o600 });
+  protectToOwner(tmp, "file", process.platform, true);
+  writeFileSync(tmp, JSON.stringify(file, null, 2) + "\n");
   renameWithRetry(tmp, path);
-  if (process.platform === "win32") protectToOwner(path, "file");
   // The writer is the one reader whose cache must not survive its own
   // write: dropping the entry makes the next resolve re-stat, so an
   // in-process rotation takes effect even where the filesystem's mtime

@@ -20,6 +20,7 @@ import { tmpdir } from "node:os";
 import { basename, delimiter, join } from "node:path";
 
 import type { OwnerProtection } from "../../../src/core/paths/index.ts";
+import { mintAgentToken } from "../../../src/core/brain/secrets/token-store.ts";
 import { createOwnerOnly } from "../../../src/core/runtime/device-config.ts";
 import {
   listsOneEntry,
@@ -125,6 +126,26 @@ describe("the token map of this device", () => {
       expect(readdirSync(join(dir, "config"))).toEqual([]);
     });
   }
+
+  test("each new map is restricted while it is empty, not after it has its name", () => {
+    const vault = join(dir, "vault");
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    const seen: string[] = [];
+    const protect = Object.assign(
+      (path: string, kind: string, _platform?: string, force?: boolean): boolean => {
+        if (basename(path).startsWith("mcp-tokens.json.")) {
+          seen.push(`${kind} ${statSync(path).size} ${force === true}`);
+        }
+        return true;
+      },
+      { warn: () => {} },
+    ) as unknown as OwnerProtection;
+    for (const name of ["mcp_token_one", "mcp_token_two"]) {
+      mintAgentToken(vault, name, "agent-a", join(dir, "config.yaml"), protect);
+    }
+    // A restriction is remembered by path, so the second file asks for its own.
+    expect(seen).toEqual(["file 0 true", "file 0 true"]);
+  });
 
   test("a map already there stays", () => {
     writeFileSync(target, "mine");

@@ -34,7 +34,6 @@ import {
   renameSync,
   rmSync,
   statSync,
-  writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -207,13 +206,12 @@ export function placeDeviceTokens(
 /** Replace `target` with the bytes of `source`, owner-only, through a temp name. */
 function writeOwnerOnlyOver(source: string, target: string): void {
   const temp = `${target}.rollback-${randomBytes(6).toString("hex")}`;
-  writeFileSync(temp, readFileSync(source), { mode: 0o600, flag: "wx" });
+  createOwnerOnly(source, temp, restrictToOwner);
   try {
     renameWithRetry(temp, target);
   } finally {
     rmSync(temp, { force: true });
   }
-  if (process.platform === "win32") restrictToOwner(target, "file");
 }
 
 /** The token map in the vault, as a rollback found it. */
