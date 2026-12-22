@@ -80,3 +80,17 @@ An edit of a file of the vault board that repeats the text of an earlier one SHA
 
 - **WHEN** a sync tool brings the edited bytes back right after the render that replaced them
 - **THEN** they are stored once
+
+### Requirement: A refused edit made again is offered again
+
+A version kept for recovery only that the owner makes again on the page, after a newer kept version or past its days, SHALL be kept again with the reason it was refused for. `o2b view accept` SHALL offer such a large edit with its counts over the page as it is now. It SHALL never be read as an edit by itself, and a conflict copy of it SHALL not take the place of a newer kept edit.
+
+#### Scenario: A large edit after a newer edit
+
+- **WHEN** a large edit was refused, the owner then reworded a line, and the owner makes the same large edit again
+- **THEN** the render refuses it, `o2b view accept` offers it, and no rule is retired until the owner applies it
+
+#### Scenario: An old conflict copy
+
+- **WHEN** a newer large edit is offered and a sync tool brings back a conflict copy of an older refused one
+- **THEN** the newer edit is still the one offered

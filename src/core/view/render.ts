@@ -106,6 +106,7 @@ import {
   ingestedSinceLastRender,
   recoveryOnlyVersions,
   ingestVersion,
+  keptAlready,
   lastRender,
   loadBase,
   ownSums,
@@ -393,9 +394,15 @@ function ingest(
   // Bytes once kept for recovery only (refused, kept whole from a page of
   // an earlier version, or found where no render had been) stay so,
   // whatever renders came since: they are never read as an edit again.
+  // On the page itself, later, they are the owner's once more and are kept
+  // once more, so the newest kept version is the one the owner made last;
+  // a conflict copy of them is an old delivery.
   const sum = bytesSum(text);
   const kept = recoveryOnlyVersions(ctx.read, page).get(sum);
-  if (kept !== undefined) {
+  if (
+    kept !== undefined &&
+    (reason === "conflict-copy" || keptAlready(ctx.read, page, sum, nowOf(ctx)))
+  ) {
     return {
       records: 0,
       isPrivate: kept.partition === "private",
@@ -412,15 +419,15 @@ function ingest(
   // Bytes no render stood under (a page or a copy met before the page's
   // first render) are never read either: kept for recovery only.
   const reviewed =
-    base === null || reason === "foreign"
+    kept !== undefined || base === null || reason === "foreign"
       ? null
       : reviewedEdits(page, pageLines(base.text), base.keys, pageLines(text), {
           earlierVersion: base.ownFixedWords !== true,
         });
-  const detail = reviewed?.detail ?? null;
+  const detail = reviewed?.detail ?? kept?.refused ?? null;
   const outcome: VersionOutcome =
     reviewed === null
-      ? { kept: true }
+      ? { kept: true, ...(kept !== undefined && detail !== null ? { refused: detail } : {}) }
       : reviewed.refusal !== null
         ? { kept: true, ...(detail !== null ? { refused: detail } : {}) }
         : { read: reviewed.records };
@@ -430,7 +437,7 @@ function ingest(
   return {
     records: done.records,
     isPrivate: done.partition === "private",
-    refused: reviewed !== null && reviewed.refusal !== null,
+    refused: kept !== undefined || (reviewed !== null && reviewed.refusal !== null),
     ...(detail !== null ? { detail } : {}),
   };
 }
