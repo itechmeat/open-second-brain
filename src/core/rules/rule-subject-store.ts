@@ -19,6 +19,7 @@ import {
   PREFERENCE_SET_KIND,
   type StorePartition,
 } from "../store/constants.ts";
+import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import { foldPreferences, type PreferenceState } from "../store/fold-preferences.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
@@ -193,6 +194,7 @@ export function writeRuleSubjectRecords(
   context: { readonly vault?: string | null; readonly configPath?: string } = {},
 ): void {
   if (writes.length === 0) return;
+  assertStoreNativeWrite(context);
   // One write per partition: an operation never mixes shared and private.
   const isPrivate = (w: RuleSubjectWrite): boolean =>
     w.private === true || w.partition === "private";

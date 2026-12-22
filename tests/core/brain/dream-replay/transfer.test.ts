@@ -8,23 +8,31 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, renameSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, renameSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 import { dream } from "../../../helpers/dream.ts";
 import { maintainDreamOwner, assertDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
-import { claimDreamOwner, takeDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
+import {
+  claimDreamOwner,
+  releaseDreamOwner,
+  takeDreamOwner,
+} from "../../../../src/core/dream/owner/owner.ts";
 import { foldReplayLedgers } from "../../../../src/core/dream/replay/ledgers.ts";
 import { replayStatus } from "../../../../src/core/dream/replay/status-view.ts";
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
 import { writePreference } from "../../../../src/core/rules/preference.ts";
 import { readStreamRecords } from "../../../../src/core/store/read/stream-read.ts";
+import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import {
   makeDreamReplayFixture,
   type DreamReplayFixture,
 } from "../../../helpers/dream-replay-fixtures.ts";
 import { at, dateOf } from "../../../helpers/dream-replay-scenarios.ts";
+import { partitionDir } from "../../../../src/core/store/store-paths.ts";
+import type { DoctorFindings } from "../../../../src/core/brain/doctor/check.ts";
+import { dreamReplayCheck } from "../../../../src/core/brain/doctor/dream-replay-check.ts";
 import { switchDevice } from "../store-only/fixtures.ts";
 
 let fx: DreamReplayFixture | null = null;
@@ -224,6 +232,25 @@ describe("dream replay: an owner transfer", () => {
     expect(windowsBy(f, "dev-b")).toEqual([dateOf(6), dateOf(7)]);
   });
 
+  test("settings that cannot be read make the status and doctor say unknown, not that nothing waits", () => {
+    const f = ownedBrain();
+    transfer(f);
+    const settings = join(partitionDir(f.storeRoot, "shared"), "settings", "dev-a");
+    appendFileSync(join(settings, readdirSync(settings)[0]!), "no record\nnor this\n");
+    expect(
+      readStreamRecords(f.storeRoot, "shared", { stream: "settings" }).unreadable,
+    ).not.toHaveLength(0);
+    asDevice(f, "dev-b", () => {
+      const status = replayStatus(f.vault, { now: end(7) });
+      expect(status.available ? "" : status.message).toContain(
+        "the settings stream is incomplete here (shared/settings/dev-a/",
+      );
+      const out: DoctorFindings = { issues: [], uncertain: [] };
+      dreamReplayCheck.run({ vault: f.vault, now: end(7) } as never, out);
+      expect(out.issues.map((i) => i.message).join("\n")).toContain("waits for sync is unknown");
+    });
+  });
+
   test("coverage from the old owner that arrives later folds to the highest day, one effect each", () => {
     const f = ownedBrain();
     const aside = join(f.parent, "unsynced");
@@ -254,5 +281,98 @@ describe("dream replay: an owner transfer", () => {
         .map((r) => r.body["day"]),
     );
     expect([...rules]).toEqual([dateOf(1)]);
+  });
+});
+
+describe("dream replay: the role after a release", () => {
+  const storeOf = (f: DreamReplayFixture, device: string) =>
+    openStore({ root: f.storeRoot, device });
+
+  /** dev-b takes the role on what has synced: the release, and not dev-a's coverage. */
+  function takeUnsynced(f: DreamReplayFixture, how: "nobody" | "dev-b"): string {
+    if (how === "dev-b") transfer(f);
+    else releaseDreamOwner(storeOf(f, "dev-a"), human);
+    const aside = join(f.parent, "unsynced");
+    moveReplayShards(f.storeRoot, aside);
+    if (how === "nobody") take(f, false);
+    return aside;
+  }
+  const take = (f: DreamReplayFixture, force: boolean) =>
+    asDevice(f, "dev-b", () => takeDreamOwner(storeOf(f, "dev-b"), "codex", { ...human, force }));
+  /** One live pass on dev-b, after the look a fresh claim waits. */
+  const pass = (f: DreamReplayFixture) =>
+    asDevice(f, "dev-b", () => {
+      try {
+        assertDreamOwner(f.vault, { live: true });
+      } catch {
+        // first look: unsettled
+      }
+      return dream(f.vault, {
+        platformDirsEnv: processDirsEnv(),
+        now: end(7),
+        configPath: defaultConfigPath(),
+      });
+    });
+  const waiting = (f: DreamReplayFixture) =>
+    asDevice(f, "dev-b", () => {
+      const status = replayStatus(f.vault, { now: end(7) });
+      return status.available ? status.waitingForSync : null;
+    });
+
+  test("a device that takes a role released to nobody waits for the window it names", () => {
+    const f = ownedBrain();
+    const aside = takeUnsynced(f, "nobody");
+    expect(pass(f).windows?.outcome).toBe("waiting-for-sync");
+    expect(windowsBy(f, "dev-b")).toEqual([]);
+    expect(waiting(f)).toContain(dateOf(5));
+    moveReplayShards(aside, f.storeRoot);
+    pass(f);
+    expect(windowsBy(f, "dev-b")).toEqual([dateOf(6), dateOf(7)]);
+  });
+
+  for (const how of ["nobody", "dev-b"] as const) {
+    test(`released to ${how} by a device that is gone for good, --here --force goes on`, () => {
+      const f = ownedBrain();
+      takeUnsynced(f, how);
+      expect(waiting(f)).toContain("o2b dream owner --here --force");
+      expect(take(f, true).status).toBe("forced");
+      expect(waiting(f)).toBeNull();
+      expect(pass(f).windows?.outcome).toBeUndefined();
+      expect(windowsBy(f, "dev-b")).not.toEqual([]);
+      const status = asDevice(f, "dev-b", () => replayStatus(f.vault, { now: end(7) }));
+      expect(status.available && status.forced).toBe(true);
+      // Nothing is left to force.
+      expect(take(f, false).status).toBe("already-owner");
+    });
+  }
+
+  test("a device that already covered a later window does not start to wait", () => {
+    const f = ownedBrain();
+    takeUnsynced(f, "nobody");
+    appendRecord(storeOf(f, "dev-b"), {
+      partition: "shared",
+      stream: "dream-replay",
+      kind: "dream-coverage",
+      agent: "o2b",
+      body: { day: dateOf(6), window: dateOf(6), admission: "" },
+    });
+    expect(waiting(f)).toBeNull();
+  });
+
+  test("a private part the old owner never sent stops only a role taken without force", () => {
+    const f = ownedBrain();
+    f.append("dream-admission", {
+      day: dateOf(6),
+      window: dateOf(6),
+      positions: [],
+      gaps: [],
+      late: [],
+      clamped: [],
+      private_part: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+    });
+    transfer(f);
+    expect(waiting(f)).toContain("the private part");
+    take(f, true);
+    expect(waiting(f)).toBeNull();
   });
 });

@@ -17,9 +17,9 @@ import { readTopicQuestionState } from "../../../../src/core/topics/decide-opera
 import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
 import { TOPIC_ASSIGN_KIND } from "../../../../src/core/topics/constants.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { plan } from "../../topics/fixtures/closed-run.ts";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { agentFixture, AGENT_TEXT, type AgentFixture } from "./fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
@@ -212,6 +212,59 @@ describe("closed questions nobody else answers", () => {
       provider: "custom",
       model: "fake-model-1",
     });
+  }, 60_000);
+});
+
+describe("the environment of a session", () => {
+  test("names the config the pass was given, not the one of the environment", async () => {
+    x.text("a");
+    const seen = join(x.f.m.parent, "seen-config.txt");
+    const command = {
+      label: "custom",
+      preset: null,
+      program: process.execPath,
+      args: [
+        "-e",
+        `require("node:fs").writeFileSync(${JSON.stringify(seen)}, JSON.stringify([process.env.OPEN_SECOND_BRAIN_CONFIG, JSON.parse(process.argv[1])]))`,
+        "{mcp_args_json}",
+        "{mcp_config}",
+        "{prompt}",
+      ],
+    };
+    x.verify(command);
+    await runAgentExecutor(x.f.queue, x.owner(), {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      // As `--config ./config.yaml` hands it on; the agent has a folder of its own.
+      configPath: relative(process.cwd(), x.f.configPath),
+      env: x.env(command, {
+        OPEN_SECOND_BRAIN_DREAM_AGENT_BUDGET_MS: "30000",
+        OPEN_SECOND_BRAIN_CONFIG: join(x.f.m.parent, "another-brain.yaml"),
+      }),
+    });
+    const [config, serverArgs] = JSON.parse(readFileSync(seen, "utf8")) as [string, string[]];
+    expect(config).toBe(x.f.configPath);
+    expect(serverArgs[serverArgs.indexOf("--config") + 1]).toBe(x.f.configPath);
+  }, 60_000);
+});
+
+describe("the files of a run", () => {
+  // They hold the session's token and leases. Windows ignores file modes, so
+  // the folder is handed to the host's owner restriction before any of them.
+  test("their folder is restricted to the owner while it is still empty", async () => {
+    x.text("a");
+    const dir = dreamRunsDir(x.f.a.deviceStateDir);
+    const seen: string[] = [];
+    const protect = Object.assign(
+      (path: string, kind: string) => {
+        if (path === dir) seen.push(`${kind}: ${readdirSync(path).join(",")}`);
+        return true;
+      },
+      { warn: () => {} },
+    ) as unknown as typeof restrictToOwner;
+    const result = await run("answer", {}, { protectToOwner: protect });
+    expect(result.status).toBe("ran");
+    expect(seen[0]).toBe("directory: ");
   }, 60_000);
 });
 

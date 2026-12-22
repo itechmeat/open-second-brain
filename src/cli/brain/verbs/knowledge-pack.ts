@@ -22,6 +22,7 @@ import { permissionWarningSinkFor } from "../../../core/runtime/permission-warni
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import type { KnowledgePackPreview } from "../../../core/brain/portability/index.ts";
 import {
+  assertDestinationOutsideView,
   brainVerbContext,
   fail,
   info,
@@ -94,6 +95,7 @@ async function exportPack(argv: string[]): Promise<number> {
   const { EGRESS_OUTCOME, EGRESS_REDACTION_NOTICE, redactForEgress } = egress;
   // A destination the caller names is no way past a migration gate.
   assertDestinationOutsideGatedVault(out);
+  await assertDestinationOutsideView(out, "folder");
   const select = (flags["select"] as string[] | undefined) ?? [];
 
   const { sealKnowledgePack, selectKnowledgePack, writeOkfBundle } = await (

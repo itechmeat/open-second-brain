@@ -40,7 +40,7 @@ import { DREAM_OWNER_KINDS, type DreamOwner } from "../owner/fold.ts";
 import { foldSettings, settingValue } from "../../store/fold-settings.ts";
 import { DREAM_OWNER_HERE_COMMAND } from "../owner/constants.ts";
 import type { BoardHost } from "../../paths/index.ts";
-import { assertDreamOwnerOn, recheckDreamOwner } from "../owner/gate.ts";
+import { assertDreamMayWrite, assertDreamOwnerOn, recheckDreamOwner } from "../owner/gate.ts";
 import { withDreamPassLock } from "../owner/owner.ts";
 import {
   DREAM_QUEUE_LOCK,
@@ -357,12 +357,15 @@ function entry<T>(
   fn: (step: Step) => T,
   budgetMs: number = DREAM_WORK_LOCK_BUDGET_MS,
 ): T {
+  assertDreamMayWrite(queue.vault);
   const initialOwner = gate(queue);
   const target = join(queue.store.deviceStateDir, DREAM_QUEUE_STATE_DIR, DREAM_QUEUE_LOCK);
   const mutate = () =>
     withQueueLock(
       target,
       () => {
+        // Both may have changed while the locks were waited for.
+        assertDreamMayWrite(queue.vault);
         const owner = recheckDreamOwner(
           {
             status: "owner",
@@ -764,7 +767,11 @@ class Step {
   /**
    * Reread the item's input. Returns the item when it still holds; closes
    * it (cancelled when the subject is gone, superseded by a successor
-   * for a changed input) and returns what happened otherwise.
+   * for a changed input) and returns what happened otherwise. A shared
+   * item whose input a private record now stands behind is a changed
+   * input even when its text is the same: the successor is private, so no
+   * executor is handed the text as shared. A device that does not hold
+   * the private partition cancels it.
    */
   recheck(
     item: DreamWorkItem,
@@ -781,7 +788,12 @@ class Step {
       this.close(item, "cancelled", "subject gone", null, "agent");
       return { status: "cancelled" };
     }
-    if (input.input_hash === item.body.input_hash) return { status: "current" };
+    const madePrivate = item.partition !== "private" && input.partition === "private";
+    if (madePrivate && !this.store.partitions.has("private")) {
+      this.close(item, "cancelled", "the input is private now", null, "agent");
+      return { status: "cancelled" };
+    }
+    if (input.input_hash === item.body.input_hash && !madePrivate) return { status: "current" };
     const identity = {
       operation: item.body.operation,
       subject: item.body.subject,
@@ -802,7 +814,7 @@ class Step {
     // in one take costs one fold, not one per item. What this step wrote
     // as items is known by id.
     const known = this.#state ?? this.#base();
-    if (known.items.get(successor.id)?.state === "closed") {
+    if (successor.id === item.id || known.items.get(successor.id)?.state === "closed") {
       for (let attempt = 1; ; attempt += 1) {
         const reopened = {
           ...identity,
@@ -815,9 +827,7 @@ class Step {
         }
       }
     }
-    const partition =
-      item.partition === "private" || input.partition === "private" ? "private" : item.partition;
-    this.produce(successor, partition);
+    this.produce(successor, madePrivate ? "private" : item.partition);
     this.close(item, "superseded", "the input changed", successor.id, "agent");
     return { status: "superseded", successor: successor.id };
   }

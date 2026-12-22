@@ -21,6 +21,14 @@
  */
 
 import { readDeviceId, resolveAgentName, VIEW_TARGET_HOST } from "../../config.ts";
+import {
+  assertNoMigrationInProgress,
+  MigrationInProgressError,
+  NOTHING_WRITTEN,
+  readMigrationGate,
+} from "../../migration-gate.ts";
+import { assertStoreContentWrite } from "../../store/content-write-gates.ts";
+import { VaultFrozenError } from "../../store/freeze-gate.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { purgeLostBoardHtml } from "../../store/partition-leave.ts";
 import {
@@ -33,11 +41,13 @@ import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
 import { DREAM_NOT_OWNER_CODE, DREAM_OWNER_HERE_COMMAND } from "./constants.ts";
 import type { DreamOwner, DreamOwnerState } from "./fold.ts";
 import {
+  claimSeen,
   claimSettled,
   DreamOwnerPartitionUnavailableError,
   DreamOwnerSettingsUnreadableError,
   readDreamOwner,
   releaseIfRequested,
+  withDreamPassLock,
 } from "./owner.ts";
 
 /** Why a live pass was refused. */
@@ -173,7 +183,8 @@ export type DreamOwnerGate =
  * Look at the role (the owner's device hands a pending request over) and
  * report what this device is. The look is the "catch-up" of the claim
  * settle rule: the gate, the status command and the background
- * maintenance run it.
+ * maintenance run it. On a stopped brain it only reads: no role is handed
+ * over, and a claim's one catch-up is not spent.
  */
 export function lookAtDreamOwner(
   store: StoreHandle,
@@ -181,6 +192,7 @@ export function lookAtDreamOwner(
 ): { readonly state: DreamOwnerState; readonly released: string | null; settled: boolean } {
   const writer = { writer: resolveAgentName(options.configPath), ...nowOf(options) };
   const state = readDreamOwner(store, options.now);
+  if (dreamStopped(null)) return { state, released: null, settled: claimSeen(store, state) };
   const released = releaseIfRequested(store, state, writer);
   const current = readDreamOwner(store, options.now);
   const settled = current.owner?.device === store.device ? claimSettled(store, current) : true;
@@ -225,6 +237,86 @@ function unknownOwner(err: unknown, device: string): unknown {
 }
 
 /**
+ * The first check of everything a live pass writes: a frozen vault, and a
+ * store migration, its rollback or the removal of its legacy tree holding
+ * this machine's gate, refuse (`VaultFrozenError`,
+ * `MigrationInProgressError`). It stands where every dream write comes
+ * through: the owner gate, the start of what runs under the pass lock
+ * ({@link underDreamPassLock}), every change of the work queue and every
+ * replay record.
+ *
+ * With no vault the pass writes the store alone, which a migration of any
+ * vault of this machine fills or empties, so any held gate refuses it.
+ */
+export function assertDreamMayWrite(vault: string | null): void {
+  const gated = vault ?? readMigrationGate()?.vault ?? null;
+  if (gated !== null) {
+    try {
+      assertNoMigrationInProgress(gated);
+    } catch (err) {
+      throw withWords(err, BEFORE_FIRST_WRITE);
+    }
+  }
+  assertStoreContentWrite(vault);
+}
+
+/** Whether `err` is the refusal of a stopped brain ({@link assertDreamMayWrite}). */
+export function isDreamStop(err: unknown): boolean {
+  return err instanceof MigrationInProgressError || err instanceof VaultFrozenError;
+}
+
+/** Whether {@link assertDreamMayWrite} would refuse now. */
+export function dreamStopped(vault: string | null): boolean {
+  try {
+    assertDreamMayWrite(vault);
+    return false;
+  } catch (err) {
+    if (isDreamStop(err)) return true;
+    throw err;
+  }
+}
+
+/** True of the refused pass alone: a command may have filled the queue before it. */
+const BEFORE_FIRST_WRITE = `${NOTHING_WRITTEN} by this dream operation`;
+
+/** `err`, with what a migration's refusal says was written put as `words`. */
+function withWords(err: unknown, words: string): unknown {
+  if (err instanceof MigrationInProgressError) {
+    err.message = err.message
+      .replace(BEFORE_FIRST_WRITE, NOTHING_WRITTEN)
+      .replace(NOTHING_WRITTEN, words);
+  }
+  return err;
+}
+
+/**
+ * Run `fn`, the writing part of a live pass or step that `gate` let through,
+ * under the pass lock of this device (none where the brain has no store).
+ * What the gate found may have changed while the lock was waited for: a
+ * freeze or a migration that began since, or a release that moved the role,
+ * refuses here, before the first write. `fn` gets the owner as of now.
+ */
+export function underDreamPassLock<T>(
+  vault: string | null,
+  gate: Exclude<DreamOwnerGate, { status: "preview" }>,
+  fn: (owner: DreamOwner | null) => T,
+): T {
+  const run = (): T => {
+    assertDreamMayWrite(vault);
+    let owner: DreamOwner | null = null;
+    if (gate.status === "owner") owner = recheckDreamOwner(gate);
+    else if (gate.store !== null) recheckUnboundDreamOwner(gate.store);
+    try {
+      return fn(owner);
+    } catch (err) {
+      // A migration that began while `fn` ran: earlier writes were made.
+      throw withWords(err, "the write was refused, and what dream wrote before it stays");
+    }
+  };
+  return gate.store === null ? run() : withDreamPassLock(gate.store, run);
+}
+
+/**
  * The gate. Throws {@link DreamNotOwnerError} for a live call on a device
  * that may not run one; otherwise reports what it found.
  */
@@ -233,6 +325,8 @@ export function assertDreamOwner(
   options: DreamOwnerGateOptions,
 ): DreamOwnerGate {
   if (!options.live) return { status: "preview" };
+  // Before the look below, which may hand the role over or settle a claim.
+  assertDreamMayWrite(vault);
   const opened = openDreamOwnerStore(vault, options.configPath);
   if (opened.store === null) return { status: "unbound", store: null };
   return assertDreamOwnerOn(opened.store, options);

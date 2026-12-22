@@ -11,7 +11,7 @@ import {
   egressContentClassSplit,
   redactForEgress,
 } from "../../../core/egress/guard.ts";
-import { brainVerbContext, fail, parse } from "../helpers.ts";
+import { assertDestinationOutsideView, brainVerbContext, fail, parse } from "../helpers.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 
 /**
@@ -102,6 +102,7 @@ export async function cmdBrainOkfExport(argv: string[]): Promise<number> {
   }
   // A destination the caller names is no way past a migration gate.
   assertDestinationOutsideGatedVault(out);
+  await assertDestinationOutsideView(out, "folder");
   const classPolicy = { contentClass: { include: flags["include-prompt-derived"] === true } };
   const {
     OKF_INDEX_FILENAME,

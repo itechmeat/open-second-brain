@@ -39,7 +39,13 @@ type Policy = typeof testPortabilityPolicy;
 
 const ROWS = ["legacyMemoryPage", "storeMemoryPages", "parsePreferenceMeta"];
 const SOURCES = ["memoryFolderPages", "parseSignalPage"];
-const GRAPH = ["loadVaultMap", "resolveTokens", "getBrainSettingAt", "carryOverBrainSetting"];
+const GRAPH = [
+  "loadVaultMap",
+  "resolveTokens",
+  "getBrainSettingAt",
+  "carryOverBrainSetting",
+  "viewFolderRefusalWith",
+];
 const PACK = { preferences: [], okf: { pages: [] } } as never;
 
 const CASES: ReadonlyArray<{

@@ -48,6 +48,7 @@ export type {
   NoteBatchPolicy,
   NoteRootsPolicy,
   NoteTargetPolicy,
+  NoteViewGuardPolicy,
   NoteWalkFile,
   NoteWalkPolicy,
   PendingPageResolutionPolicy,

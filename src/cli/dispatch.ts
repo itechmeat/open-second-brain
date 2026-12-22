@@ -78,6 +78,7 @@ import type { McpSignalDrainHandle } from "./mcp-drain.ts";
 import { installMcpFaultGuard } from "./mcp-fault-guard.ts";
 import { callerCwd } from "../core/runtime/connection-context.ts";
 import {
+  assertDestinationOutsideView,
   NoVaultConfiguredError,
   normalizeFlagString,
   requireVault,
@@ -90,17 +91,9 @@ import { VaultUnexaminableError } from "../core/vault-unexaminable.ts";
 import type { AdvisoryStream } from "./advisory-rail.ts";
 import { renderHelp, renderUsage } from "./help-render.ts";
 import { ownsInternalJson, wantsJsonFlag } from "./json-helpers.ts";
-import {
-  installCli,
-  renderInstallResult,
-  renderUninstallResult,
-  uninstallCli,
-} from "./install-cli.ts";
 import { windowsPathHint } from "./windows-path-hint.ts";
 import { cmdVersion } from "./version.ts";
-import { planUninstall, renderPlan } from "./uninstall.ts";
 import { CLI_COMMAND_MANIFEST, manifestForJson } from "./command-manifest.ts";
-import { COMPLETION_SHELLS, isCompletionShell, renderCompletions } from "./completions.ts";
 import { CLI_TRANSPORT_REACH } from "./transport-reach.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import {
@@ -112,6 +105,7 @@ import {
   assertDestinationOutsideGatedVault,
   MigrationInProgressError,
 } from "../core/migration-gate.ts";
+import { VaultFrozenError } from "../core/store/freeze-gate.ts";
 
 // Wire the named-secret resolver port (see the import above).
 installNamedSecretResolver({ resolveNamedSecret });
@@ -934,6 +928,7 @@ async function cmdExportConfig(argv: string[]): Promise<number> {
   const output = String(flags["output"]);
   // A destination the caller names is no way past a migration gate.
   assertDestinationOutsideGatedVault(output);
+  await assertDestinationOutsideView(output);
   try {
     mkdirSync(resolve(output, ".."), { recursive: true });
     writeFileSync(output, JSON.stringify(verdict.payload, sortedReplacer, 2) + "\n", "utf8");
@@ -1707,6 +1702,7 @@ export async function runMcpProbe(args: {
 
 async function cmdInstallCli(argv: string[]): Promise<number> {
   const { flags } = parseFlags(argv, { bindir: { type: "string" } });
+  const { installCli, renderInstallResult } = await import("./install-cli.ts");
   const result = await installCli({ bindir: flags["bindir"] as string | undefined });
   process.stdout.write(renderInstallResult(result));
   const pathHint = windowsPathHint(result.bindir);
@@ -1760,6 +1756,7 @@ async function cmdUninstall(argv: string[]): Promise<number> {
     : null;
   // A service that still runs keeps its configuration: nothing machine-local
   // is removed under it, and the run exits non-zero.
+  const { planUninstall, renderPlan } = await import("./uninstall.ts");
   const plan = planUninstall({
     configPath: config,
     applyLocal: Boolean(flags["apply-local"]) && watch?.serviceStillRuns !== true,
@@ -1772,6 +1769,7 @@ async function cmdUninstall(argv: string[]): Promise<number> {
   for (const line of watch?.lines ?? []) process.stdout.write(`${line}\n`);
   let returnCode = watch?.serviceStillRuns === true ? 1 : 0;
   if (flags["remove-cli"]) {
+    const { renderUninstallResult, uninstallCli } = await import("./install-cli.ts");
     const result = uninstallCli();
     process.stdout.write("\n" + renderUninstallResult(result));
     if (result.errors.length > 0) returnCode = 1;
@@ -1866,7 +1864,7 @@ function cmdHelp(argv: ReadonlyArray<string>): number {
   return 0;
 }
 
-function cmdCompletions(argv: ReadonlyArray<string>): number {
+async function cmdCompletions(argv: ReadonlyArray<string>): Promise<number> {
   // The shell is named either way: `--shell zsh`, the form the manifest
   // declares and the reference shows, or the positional `zsh`.
   // A list, so a second `--shell` is counted and refused rather than
@@ -1874,6 +1872,8 @@ function cmdCompletions(argv: ReadonlyArray<string>): number {
   const { flags, positional } = parseFlags(argv, { shell: { type: "string-array" } });
   const named = Array.isArray(flags["shell"]) ? flags["shell"] : [];
   const shells = [...named, ...positional];
+  const { COMPLETION_SHELLS, isCompletionShell, renderCompletions } =
+    await import("./completions.ts");
   if (shells.length !== 1) {
     process.stderr.write(
       `error: completions requires one shell, as --shell <name> or a positional name (${COMPLETION_SHELLS.join("|")})\n`,
@@ -1952,7 +1952,7 @@ export async function dispatchCommand(command: string, rest: string[]): Promise<
       case "help":
         return cmdHelp(rest);
       case "completions":
-        return cmdCompletions(rest);
+        return await cmdCompletions(rest);
       // A string literal like every sibling case, and not the constant
       // the entry point matches the root flag's synonym through
       // (`main.ts`): `tests/cli/manifest-completeness.test.ts` reads this
@@ -2001,6 +2001,7 @@ export async function dispatchCommand(command: string, rest: string[]): Promise<
     if (exc instanceof MigrationInProgressError) {
       return reportMigrationRefusal(exc, command, rest);
     }
+    if (exc instanceof VaultFrozenError) return reportFrozenRefusal(exc, rest);
     if (exc instanceof ConfigReadError) {
       return reportConfigReadError(exc, command, rest);
     }
@@ -2055,6 +2056,33 @@ function reportMigrationRefusal(
           code: "migration_in_progress",
           error: exc.message,
           retry: exc.retry,
+          next_command: exc.next_command,
+        },
+        sortedReplacer,
+        2,
+      ) + "\n",
+    );
+  }
+  return 1;
+}
+
+/**
+ * A write a freeze refused and its verb did not report: exit 1 and one
+ * error line, as a refusal of the migration gate, and for a --json caller
+ * the same object with what the freeze marker says.
+ */
+function reportFrozenRefusal(exc: VaultFrozenError, rest: string[]): number {
+  process.stderr.write(`error: ${exc.message}\n`);
+  if (wantsJsonFlag(rest)) {
+    process.stdout.write(
+      JSON.stringify(
+        {
+          ok: false,
+          code: "vault_frozen",
+          error: exc.message,
+          frozen_at: exc.frozen_at,
+          by: exc.by,
+          reason: exc.reason,
           next_command: exc.next_command,
         },
         sortedReplacer,

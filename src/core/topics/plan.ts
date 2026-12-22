@@ -746,7 +746,9 @@ export function reviewTopics(
  * is still unassigned, the topic still exists and is active, the route is
  * not blocked, the group has the same leader. Without a verdict
  * a routing question or a qualifying group waits: it is listed in `asks`
- * and nothing is decided for it.
+ * and nothing is decided for it. `captures` are the signal captures of the
+ * caller's read, those of a forgotten signal included (by default the
+ * captures among `candidates`).
  */
 export function planTopics(
   fold: TopicFold,
@@ -754,11 +756,12 @@ export function planTopics(
   settings: PlanSettings,
   nowMs: number,
   verdicts?: TopicVerdicts,
+  captures?: ReadonlySet<string>,
 ): TopicPlan {
   const ordered = candidates.toSorted(byRecordOrder);
   // The signal captures: an item a model derived from one is a rule
   // re-labelled, never topic text.
-  const rules = new Set(candidates.filter((c) => c.kind === "signal").map((c) => c.id));
+  const rules = captures ?? new Set(candidates.filter((c) => c.kind === "signal").map((c) => c.id));
   const active = [...fold.topics.values()]
     .filter(isActive)
     .toSorted((a, b) => a.createdAt - b.createdAt || compareCodeUnits(a.id, b.id))
