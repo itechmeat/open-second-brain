@@ -288,9 +288,7 @@ test("below local reach a gap in the private partition changes no finding", () =
   expect(told[0]!.message).not.toContain("store/");
 });
 
-const POSIX_USER = process.platform !== "win32" && process.getuid?.() !== 0;
-
-test.skipIf(!POSIX_USER)(
+test.skipIf(CHMOD_CANNOT_DENY)(
   "below local reach an unreadable payload only private records name changes no finding",
   () => {
     switchMachine();

@@ -43,7 +43,7 @@ The system SHALL list and remove payloads under the same machine config it count
 
 ### Requirement: An incomplete count removes nothing
 
-The system SHALL call no payload unreferenced while a place that may name one could not be read. `o2b brain payload gc` SHALL then name each such place with a reason, remove nothing and exit 1.
+The system SHALL call no payload unreferenced while a place that may name one could not be read. `o2b brain payload gc` SHALL then name each such place with a reason, remove nothing and exit 1. With no payload stored it SHALL read nothing, name no place and exit 0.
 
 #### Scenario: Unreadable page or folder
 
