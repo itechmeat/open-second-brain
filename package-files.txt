@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9024682 bytes
-# Maximum unpacked size: 30819374 bytes
+# Maximum packed size: 9034888 bytes
+# Maximum unpacked size: 30855815 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1219,6 +1219,7 @@ src/core/fs-identity.ts
 src/core/fs-lock.ts
 src/core/fs-stamp.ts
 src/core/fs-utils.ts
+src/core/fs/compare-files.ts
 src/core/fs/fs-identity.ts
 src/core/fs/fs-stamp.ts
 src/core/fs/git-discovery.ts
