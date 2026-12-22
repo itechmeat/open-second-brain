@@ -192,7 +192,7 @@ function coveredOf(value: unknown): CoveredWindow | null {
 
 const WAITS = "dream waits for sync";
 
-/** {@link WAITS} on the owner's device, where a forced claim ends the wait. */
+/** {@link WAITS} where force ends it: on the owner's device, or after a release to nobody. */
 const OWNER_WAITS =
   `${WAITS} (if the previous owner is gone for good, ` +
   `\`${DREAM_OWNER_HERE_COMMAND} --force\` here goes on without it)`;
@@ -219,6 +219,8 @@ export function waitForSync(
   const { root, device } = store;
   const owner = ownerState(root, options.whole);
   const isOwner = owner.owner?.device === device;
+  // A claim on a brain that never had an owner ends no wait (`takeDreamOwner`).
+  const forceEnds = isOwner || (owner.owner === null && owner.released !== null);
   if (store.partitions.has("private")) {
     const own = (window: string) => state.admissions.get(window)?.device === device;
     const lost = state.unmergedParts.filter(own);
@@ -231,7 +233,7 @@ export function waitForSync(
     if (state.unmergedParts.length > 0 && !owner.forced) {
       return (
         `the private part of the admission of ${state.unmergedParts.join(", ")} has not synced ` +
-        `here yet; ${isOwner ? OWNER_WAITS : WAITS}`
+        `here yet; ${forceEnds ? OWNER_WAITS : WAITS}`
       );
     }
   }

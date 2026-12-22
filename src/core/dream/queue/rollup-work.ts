@@ -30,7 +30,8 @@ import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../../vault.ts";
 import type { StorePartition } from "../../store/constants.ts";
-import { readPreferences } from "../../store/read/preferences.ts";
+import { isPrivateFrontmatter } from "../../store/private-page.ts";
+import { readPreferences, readRetired } from "../../store/read/preferences.ts";
 import { preferencePageProse } from "../../rules/preference-body.ts";
 import {
   lanePagesInStore,
@@ -87,7 +88,10 @@ function validate(answer: { readonly value?: unknown; readonly text?: string }):
   return null;
 }
 
-/** Write the accepted note with its author; nothing when the same note is there. */
+/**
+ * Write the accepted note with its author; nothing when the same note is
+ * there, unless it is shared and has to be private now.
+ */
 function apply(
   item: DreamWorkItem,
   answer: { readonly text?: string; readonly agent: string; readonly model: string },
@@ -113,21 +117,22 @@ function apply(
   const vault = laneVaultRoot(context.vault);
   const abs = join(vault, target);
   const inStore = lanePagesInStore(vault, context.configPath);
+  // Asked again here, on a repeated apply too: a fact may have been made
+  // private after the answer was accepted, or after the note was written.
+  const isPrivate = item.partition === "private" || inputPrivate(item, context);
+  const done = (existing: Readonly<Record<string, unknown>> | undefined): boolean =>
+    existing?.["written_by_item"] === item.id && (!isPrivate || isPrivateFrontmatter(existing));
   if (inStore) {
-    const existing = readLanePage(vault, abs, context.configPath);
-    if (existing?.frontmatter["written_by_item"] === item.id) return [target];
+    if (done(readLanePage(vault, abs, context.configPath)?.frontmatter)) return [target];
   } else if (context.vault === null) {
     throw new Error("rollup-summary: no vault to write the note in");
   }
   if (existsSync(abs)) {
     if (!inStore) {
       const [existing] = parseFrontmatterText(readFileSync(abs, "utf8"));
-      if (existing["written_by_item"] === item.id) return [target];
+      if (done(existing)) return [target];
     }
   }
-  // Asked again here: a fact may have been made private after the answer was accepted.
-  const isPrivate =
-    item.partition === "private" || currentInput(item, context)?.partition === "private";
   const fields = isPrivate ? { ...authored, visibility: "private" } : authored;
   if (inStore) {
     writeLanePage(vault, abs, fields, body, {
@@ -142,10 +147,10 @@ function apply(
   return [target];
 }
 
-/** The fact ids the store holds now, and which of them are private. */
-function factIndex(context: DreamWorkContext): Map<string, boolean> {
+/** The active (or the retired) fact ids the store holds now, and which of them are private. */
+function factIndex(context: DreamWorkContext, retired = false): Map<string, boolean> {
   return new Map(
-    readPreferences(
+    (retired ? readRetired : readPreferences)(
       {
         vault: context.vault,
         ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
@@ -155,20 +160,42 @@ function factIndex(context: DreamWorkContext): Map<string, boolean> {
   );
 }
 
+/**
+ * Whether a fact is private now. A retired fact keeps the privacy it had; one
+ * the store does not hold is private (design D5: the partition that leaks
+ * nothing). The retired facts are read only once one is asked for.
+ */
+function factPrivacy(context: DreamWorkContext): (id: string) => boolean {
+  const active = factIndex(context);
+  let retired: Map<string, boolean> | null = null;
+  return (id) => active.get(id) ?? (retired ??= factIndex(context, true)).get(id) ?? true;
+}
+
+/**
+ * Whether the note of `item` has to be private: a private record stands
+ * behind something it was written from. The facts of the item itself count,
+ * those retired since included, since its text was written about them all.
+ */
+function inputPrivate(item: DreamWorkItem, context: DreamWorkContext): boolean {
+  if (rungOf(item) === "fact") return item.body.evidence.some(factPrivacy(context));
+  return currentInput(item, context)?.partition === "private";
+}
+
 /** The input of an item a private fact or a private lower item stands behind now. */
 const MADE_PRIVATE = Object.freeze({ partition: "private" as const });
 
 /**
  * Whether a private record stands behind one of the items `ids`: a private
- * item, or a fact that is private now, however many rungs below. A finished
- * item is never replaced, so its own partition does not tell.
+ * item, or a fact that is private now ({@link factPrivacy}), however many
+ * rungs below. A finished item is never replaced, so its own partition does
+ * not tell.
  */
 function privateBehind(
   ids: ReadonlyArray<string>,
   items: ReadonlyMap<string, DreamWorkItem>,
   context: DreamWorkContext,
 ): boolean {
-  const facts = factIndex(context);
+  const isPrivate = factPrivacy(context);
   const seen = new Set<string>();
   const open = [...ids];
   for (let id = open.pop(); id !== undefined; id = open.pop()) {
@@ -178,7 +205,7 @@ function privateBehind(
     if (item === undefined) continue;
     if (item.partition === "private") return true;
     if (rungOf(item) !== "fact") open.push(...item.body.evidence);
-    else if (item.body.evidence.some((fact) => facts.get(fact) === true)) return true;
+    else if (item.body.evidence.some(isPrivate)) return true;
   }
   return false;
 }
@@ -214,7 +241,9 @@ function currentInput(
   };
   const evidence = [...new Set(item.body.evidence.map(resolve))];
   if (evidence.length === 0) return null;
-  const made = privateBehind(evidence, state.items, context) ? MADE_PRIVATE : {};
+  // A successor that is not here went to a partition this device does not hold.
+  const unseen = evidence.some((id) => !item.body.evidence.includes(id) && !state.items.has(id));
+  const made = unseen || privateBehind(evidence, state.items, context) ? MADE_PRIVATE : {};
   if (
     evidence.length === item.body.evidence.length &&
     evidence.every((id, i) => id === item.body.evidence[i])

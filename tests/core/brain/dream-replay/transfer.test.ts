@@ -360,9 +360,11 @@ describe("dream replay: the role after a release", () => {
   test("force on a brain that never had an owner is a plain claim, which waits one catch-up", () => {
     const f = makeDreamReplayFixture();
     fx = f;
-    expect(takeDreamOwner(storeOf(f, "dev-a"), "claude", { ...human, force: true }).status).toBe(
-      "taken",
-    );
+    const taken = takeDreamOwner(storeOf(f, "dev-a"), "claude", { ...human, force: true });
+    expect(taken).toMatchObject({
+      status: "taken",
+      warning: expect.stringContaining("no release to force past"),
+    });
   });
 
   test("a device that already covered a later window does not start to wait", () => {
@@ -375,6 +377,26 @@ describe("dream replay: the role after a release", () => {
       agent: "o2b",
       body: { day: dateOf(6), window: dateOf(6), admission: "" },
     });
+    expect(waiting(f)).toBeNull();
+  });
+
+  test("a private part that waits after a release to nobody names the way out, not before one", () => {
+    const f = ownedBrain();
+    f.append("dream-admission", {
+      day: dateOf(6),
+      window: dateOf(6),
+      positions: [],
+      gaps: [],
+      late: [],
+      clamped: [],
+      private_part: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+    });
+    // Another device holds the role: a move by force is not for this one.
+    expect(waiting(f)).toContain("dream waits for sync");
+    expect(waiting(f)).not.toContain("--force");
+    releaseDreamOwner(storeOf(f, "dev-a"), human);
+    expect(waiting(f)).toContain("o2b dream owner --here --force");
+    take(f, true);
     expect(waiting(f)).toBeNull();
   });
 

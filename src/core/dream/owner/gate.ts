@@ -23,12 +23,13 @@
 import { readDeviceId, resolveAgentName, VIEW_TARGET_HOST } from "../../config.ts";
 import {
   assertNoMigrationInProgress,
+  GATE_RETRY,
   MigrationInProgressError,
   NOTHING_WRITTEN,
   readMigrationGate,
 } from "../../migration-gate.ts";
 import { assertStoreContentWrite } from "../../store/content-write-gates.ts";
-import { VaultFrozenError } from "../../store/freeze-gate.ts";
+import { FREEZE_NEXT_COMMAND, VaultFrozenError } from "../../store/freeze-gate.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { purgeLostBoardHtml } from "../../store/partition-leave.ts";
 import {
@@ -79,6 +80,16 @@ export class DreamNotOwnerError extends Error {
     this.owner = owner === null ? null : { device: owner.device, agent: owner.agent };
     this.device = device;
   }
+}
+
+/**
+ * A staged bundle whose pass is done and whose archiving a freeze or a
+ * migration stopped. A class of its own, so that a caller which answers a
+ * recorded migration refusal itself (the MCP server) keeps this message: the
+ * plain refusal says that nothing was written.
+ */
+export class DreamBundleNotArchivedError extends Error {
+  override readonly name = "DreamBundleNotArchivedError";
 }
 
 function notOwnerMessage(
@@ -291,9 +302,13 @@ export function dreamStopReason(vault: string | null): string | null {
     return null;
   } catch (err) {
     if (err instanceof VaultFrozenError) {
-      return `the brain is frozen here, and \`${err.next_command}\` lifts that`;
+      return err.next_command === FREEZE_NEXT_COMMAND
+        ? `the brain is frozen here, and \`${err.next_command}\` lifts that`
+        : "the freeze marker cannot be examined, so the brain counts as frozen here; " +
+            `\`${err.next_command}\` names the place to make readable`;
     }
     if (err instanceof MigrationInProgressError) {
+      if (err.retry === GATE_RETRY.recover) return stuckGateReason(err);
       return (
         "a store migration, its rollback or the removal of its legacy tree holds this machine; " +
         "the first look after it ends releases the role"
@@ -301,6 +316,27 @@ export function dreamStopReason(vault: string | null): string | null {
     }
     throw err;
   }
+}
+
+/** {@link dreamStopReason} for a migration gate that does not open by itself. */
+function stuckGateReason(err: MigrationInProgressError): string {
+  if (err.next_command === null) {
+    return (
+      "this machine's migration gate cannot be read, so a store migration may hold it; fix the " +
+      "permissions of its file, or remove the file if no migration is running"
+    );
+  }
+  if (err.fault !== null) {
+    return (
+      "this machine's migration gate is damaged, so a store migration may hold it; if no " +
+      `migration is running, \`${err.next_command}\` opens it`
+    );
+  }
+  return (
+    "a store migration, its rollback or the removal of its legacy tree stopped without finishing " +
+    `and still holds this machine; \`${err.next_command}\` continues it, and the first look ` +
+    "after it ends releases the role"
+  );
 }
 
 /** True of the refused pass alone: a command may have filled the queue before it. */

@@ -69,6 +69,11 @@ The device that becomes the owner after a release SHALL run no window until the 
 - **WHEN** a device runs `o2b dream owner --here --force` while a release left the brain without an owner
 - **THEN** it becomes the owner and its next pass does not wait for the window that release names
 
+#### Scenario: Force on a brain that never had an owner
+
+- **WHEN** a device runs `o2b dream owner --here --force` on a brain that never had an owner
+- **THEN** it becomes the owner by a plain claim, and the command says that nothing was forced
+
 #### Scenario: The forced owner gives the role up
 
 - **WHEN** a device that took the role by force releases it to nobody
@@ -107,11 +112,18 @@ A pass refused on a stopped brain SHALL NOT hand the owner role over, spend the 
 
 - **WHEN** a request is pending and the owner's device looks at the role while the brain is stopped
 - **THEN** the owner status and the doctor name the stop as the reason the request stays pending
+- **AND** for a stop that does not end by itself they name what ends it
+- **AND** `o2b dream owner --release` and `--here --force`, the explicit moves, still move the role
 
 #### Scenario: The migration began between a staged pass and its archive
 
 - **WHEN** the pass of `o2b brain dream apply` is done and moving the bundle is refused
-- **THEN** the error says that the bundle was applied and how to remove it
+- **THEN** the error says that the bundle was applied and how to remove it, from the command and from the tool
+
+#### Scenario: The role moved between a staged pass and its archive
+
+- **WHEN** the pass of `o2b brain dream apply` is done and another device holds the role before the bundle is moved
+- **THEN** the refusal keeps the code `dream_not_owner`, says that the bundle was applied and names the device to remove it on
 
 #### Scenario: The migration began during the pass
 

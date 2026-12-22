@@ -28,6 +28,7 @@ import {
   dreamDayRecordStamp,
   dreamOwnerCheckForgotten,
 } from "../core/dream/trigger/check.ts";
+import { DreamBundleNotArchivedError } from "../core/dream/owner/gate.ts";
 import type { ConfigDiscovery } from "../core/types.ts";
 import { emitMcpRouteLatency, type McpRouteStatus } from "../core/brain/mcp-route-metrics.ts";
 import { createRouteScope } from "../core/route-scope.ts";
@@ -589,9 +590,13 @@ export class MCPServer {
     gateRefusal: MigrationInProgressError | null = null,
   ): unknown {
     // A store migration running on this machine refuses like a freeze,
-    // also when the handler reported the refusal as an error of its own.
+    // also when the handler reported the refusal as an error of its own;
+    // a bundle that was applied and only not archived says so itself.
     if (exc instanceof MigrationInProgressError) return migrationInProgressRefusal(tool.name, exc);
-    if (gateRefusal !== null && !(exc instanceof VaultFrozenError)) {
+    if (
+      gateRefusal !== null &&
+      !(exc instanceof VaultFrozenError || exc instanceof DreamBundleNotArchivedError)
+    ) {
       return migrationInProgressRefusal(tool.name, gateRefusal);
     }
     if (!(exc instanceof VaultFrozenError) || this.vault === null) return exc;

@@ -35,7 +35,8 @@ anything.
    hands over the next time it looks (a pass, `o2b dream owner`, a session
    start). `--here --force` takes the role at once when the old owner is
    lost; `--release` gives it up. A frozen brain, or one a store migration
-   holds, hands nothing over until that ends. A release names the last day this
+   holds, grants no pending request until that ends; `--release` and
+   `--here --force` still move the role. A release names the last day this
    device covered, so it is refused while a line that may hold a later day
    cannot be read: the refusal names the file, a pending request stays
    pending. In either case `o2b dream owner` and doctor say why. Restore or sync the

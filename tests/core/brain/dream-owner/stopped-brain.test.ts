@@ -6,7 +6,7 @@
  * no role over, starts no worker and records no failed day.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { frozenMarkerPath } from "../../../../src/core/brain/freeze-marker.ts";
@@ -18,25 +18,32 @@ import {
 import {
   claimSeen,
   readDreamOwner,
+  releaseDreamOwner,
   takeDreamOwner,
 } from "../../../../src/core/dream/owner/owner.ts";
 import { dreamOwnerStatus } from "../../../../src/core/dream/owner/status.ts";
 import {
+  approveWork,
   cancelWork,
   dreamQueueOn,
   produceWork,
+  rejectWork,
   retryWork,
   takeWork,
 } from "../../../../src/core/dream/queue/queue.ts";
 import { writeReplayRecord } from "../../../../src/core/dream/replay/pass.ts";
 import {
   assertNoMigrationInProgress,
+  FORCE_RELEASE_GATE_COMMAND,
   holdMigrationGate,
+  migrationGatePath,
   releaseMigrationGate,
+  ROLLBACK_GATE_NEXT_COMMAND,
 } from "../../../../src/core/migration-gate.ts";
 import * as o2bCommand from "../../../../src/core/maintenance/o2b-command.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { dreamDayCheck } from "../../../helpers/dream-assembly.ts";
+import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { treeEntries } from "../../../helpers/vault-digest.ts";
 import { makeTriggerFixture, type TriggerFixture } from "../dream-trigger/fixture.ts";
@@ -78,6 +85,48 @@ test("a frozen brain hands no role over, and the status says so", () => {
   expect(status.releasedTo).toBeNull();
   expect(status.releaseBlocked).toContain("o2b brain unfreeze");
   expect(status.releaseBlocked).not.toContain(f.tmp);
+  // The explicit move is no pass: it goes through on a stopped brain.
+  expect(releaseDreamOwner(f.store("dev-a"), human).status).toBe("released");
+});
+
+test.skipIf(CHMOD_CANNOT_DENY)("a freeze marker nobody can look at is not called a freeze", () => {
+  takeDreamOwner(f.store("dev-b"), "codex", { ...human, force: false });
+  const folder = dirname(frozenMarkerPath(vault));
+  mkdirSync(folder, { recursive: true });
+  chmodSync(folder, 0);
+  try {
+    const status = dreamOwnerStatus(f.vault, { look: true }, f.configPath);
+    expect(status.releaseBlocked).toContain("cannot be examined");
+    expect(status.releaseBlocked).toContain("o2b brain doctor");
+    expect(status.releaseBlocked).not.toContain("lifts");
+    expect(status.releaseBlocked).not.toContain(f.tmp);
+  } finally {
+    chmodSync(folder, 0o700);
+  }
+});
+
+test("a migration gate that does not open by itself is reported with what opens it", () => {
+  takeDreamOwner(f.store("dev-b"), "codex", { ...human, force: false });
+  const path = migrationGatePath();
+  const blocked = () => {
+    const reason = dreamOwnerStatus(f.vault, { look: true }, f.configPath).releaseBlocked;
+    expect(reason).not.toContain(f.tmp);
+    return reason;
+  };
+  stop();
+  // A run whose process is gone.
+  const gate = { vault, run_id: RUN, since: "2026-12-01T12:00:00Z", pid: 2 ** 31 - 2 };
+  writeFileSync(path, JSON.stringify(gate));
+  expect(blocked()).toContain(ROLLBACK_GATE_NEXT_COMMAND);
+  writeFileSync(path, "no gate");
+  expect(blocked()).toContain(FORCE_RELEASE_GATE_COMMAND);
+  rmSync(path);
+  mkdirSync(path);
+  try {
+    expect(blocked()).toContain("cannot be read");
+  } finally {
+    rmSync(path, { recursive: true });
+  }
 });
 
 test("a migration of another vault stops neither the release nor a pass here", () => {
@@ -183,6 +232,8 @@ describe("a migration holds this machine", () => {
     expect(() => takeWork(queue, { run: "r1" })).toThrow(HELD);
     expect(() => cancelWork(queue, id, "test")).toThrow(HELD);
     expect(() => retryWork(queue, id)).toThrow(HELD);
+    expect(() => approveWork(queue, id)).toThrow(HELD);
+    expect(() => rejectWork(queue, id, "test")).toThrow(HELD);
     expect(digest()).toEqual(before);
   });
 });

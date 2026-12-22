@@ -40,7 +40,7 @@ import {
 } from "../../../../src/core/dream/queue/rollup-work.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
-import { writePreference } from "../../../../src/core/rules/preference.ts";
+import { moveToRetired, writePreference } from "../../../../src/core/rules/preference.ts";
 import { applySalienceGate, gateSalience } from "../../../../src/core/dream/salience-gate.ts";
 import type { RollupLadderPlan } from "../../../../src/core/dream/rollup-ladder.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
@@ -82,6 +82,13 @@ function seed(slug: string, visibility?: ReadonlyArray<string>): void {
       configPath: defaultConfigPath(),
     },
   );
+}
+
+function retire(slug: string): void {
+  moveToRetired(vault, join(vault, "Brain", "preferences", `pref-${slug}.md`), "rebutted", {
+    now: NOW,
+    retired_by: "[[test]]",
+  });
 }
 
 function store(): StoreHandle {
@@ -510,6 +517,76 @@ describe("produceRollupWork", () => {
     expect(readLanePage(vault, target, configPath)?.frontmatter["visibility"]).toContain("private");
   });
 
+  /** The visibility of the first item's note. */
+  const noteVisibility = () =>
+    readLanePage(vault, join(vault, String(items()[0]!.body.payload["target_path"])), configPath)
+      ?.frontmatter["visibility"];
+
+  test("a note written before its item was marked applied is made private when it is applied again", () => {
+    seed("a");
+    produceRollupWork(queue(), {
+      plan: plan(["fact"], 1),
+      admittedIds: ["pref-a"],
+      day: "2026-11-20",
+    });
+    const id = acceptNext();
+    // The first apply ended between the note and the applied record.
+    const item = items()[0]!;
+    const context = { store: store(), vault, configPath, now: NOW.getTime() };
+    dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.apply(item, item.answer!, context);
+    expect(noteVisibility()).toBeUndefined();
+    seed("a", ["private"]);
+    expect(applyAccepted(queue())).toEqual({ applied: [id], failed: [] });
+    expect(noteVisibility()).toContain("private");
+  });
+
+  for (const [was, visibility, partition] of [
+    ["shared", undefined, "shared"],
+    ["private", ["private"], "private"],
+  ] as const) {
+    test(`a fact that was ${was} when it retired leaves its note and the item above it ${partition}`, () => {
+      seed("a");
+      seed("b");
+      produceRollupWork(queue(), {
+        plan: plan(["fact", "rollup"], 1),
+        admittedIds: ["pref-a", "pref-b"],
+        day: "2026-11-20",
+      });
+      const id = acceptNext();
+      if (visibility !== undefined) seed("a", visibility);
+      retire("a");
+      expect(applyAccepted(queue())).toEqual({ applied: [id], failed: [] });
+      expect(noteVisibility() ?? "shared").toContain(partition);
+      const taken = takeWork(queue(), { run: "r2" }).item!;
+      expect(taken.partition).toBe(partition);
+    });
+  }
+
+  test("a fact the store does not hold makes the item above it private", () => {
+    seed("a");
+    const q = queue();
+    const fact = queueModule.produceWork(q, {
+      operation: ROLLUP_SUMMARY_OPERATION,
+      subject: "lower",
+      occurrence: "2026-11-20/000001",
+      input: ["pref-gone"],
+      prompt_version: "1",
+      schema_version: "1",
+      answer_schema: { type: "text" },
+      after: [],
+      resources: [],
+      evidence: ["pref-a", "pref-gone"],
+      payload: { tier: "fact" },
+      sources: ["shared"],
+    });
+    const above = { ...items()[0]!, body: { ...items()[0]!.body, evidence: [fact.id] } };
+    above.body.payload = { tier: "rollup" };
+    const context = { store: store(), vault, configPath, now: NOW.getTime() };
+    expect(
+      dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(above, context),
+    ).toMatchObject({ partition: "private" });
+  });
+
   test("a fact made private below a finished item makes the item above it private", () => {
     seed("a");
     produceRollupWork(queue(), {
@@ -575,6 +652,7 @@ describe("produceRollupWork", () => {
   });
 
   test("a superseded lower item keeps its resolved identity in higher-rung evidence", () => {
+    seed("b");
     const q = queue();
     const rungSpec = (
       tier: "fact" | "rollup",
@@ -633,6 +711,33 @@ describe("produceRollupWork", () => {
         day: "2026-11-20",
       }).produced,
     ).toBe(0);
+    // A successor this device does not hold is one of the private partition.
+    const close = {
+      item: successor.id,
+      reason: "superseded",
+      note: "input changed",
+      successor: "dw-not-held-here",
+      authority: "agent",
+    };
+    appendRecord(
+      store(),
+      {
+        partition: "shared",
+        stream: DREAM_WORK_STREAM,
+        kind: DREAM_WORK_CLOSED_KIND,
+        agent: "o2b",
+        body: close,
+      },
+      { now: () => NOW.getTime() + 200 },
+    );
+    expect(
+      dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(currentHigher, {
+        store: store(),
+        vault,
+        configPath,
+        now: NOW.getTime(),
+      }),
+    ).toMatchObject({ evidence: ["dw-not-held-here"], partition: "private" });
   });
 });
 

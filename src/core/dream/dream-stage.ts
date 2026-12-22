@@ -45,6 +45,8 @@ import { requireDreamHost, type DreamHost } from "./dream-types.ts";
 import { assertNoWindowsBehind } from "./replay/behind.ts";
 import {
   assertDreamOwner,
+  DreamBundleNotArchivedError,
+  DreamNotOwnerError,
   type DreamOwnerGate,
   isDreamStop,
   underDreamPassLock,
@@ -700,12 +702,28 @@ function applyUnderConfig(
   try {
     return withStagedOwnerLock(vault, gate, archive);
   } catch (err) {
-    if (!isDreamStop(err)) throw err;
     // The pass above is done, so the refusal's own words, that nothing was
-    // written, would be false here.
-    throw new Error(
+    // written or that the pass was refused, would be false here.
+    const applied =
       `dream bundle ${runId} was applied and its changes stay; only moving it out of ` +
-        "Brain/dream/staged/ was refused, because the brain was frozen or a store migration took " +
+      "Brain/dream/staged/ was refused, because ";
+    if (err instanceof DreamNotOwnerError) {
+      const why =
+        err.reason === "ownership-changed"
+          ? "the dream owner role moved meanwhile"
+          : "this device could not confirm the dream owner role any more";
+      const where =
+        err.owner === null
+          ? "on a device that may run live dream passes"
+          : `on ${err.owner.device}, the dream owner`;
+      err.message =
+        `${applied}${why}. Do not apply it again: remove it with ` +
+        `\`o2b brain dream discard ${runId}\` ${where}`;
+      throw err;
+    }
+    if (!isDreamStop(err)) throw err;
+    throw new DreamBundleNotArchivedError(
+      `${applied}the brain was frozen or a store migration took ` +
         `this machine meanwhile. Do not apply it again: once writing goes on, remove it with ` +
         `\`o2b brain dream discard ${runId}\``,
       { cause: err },

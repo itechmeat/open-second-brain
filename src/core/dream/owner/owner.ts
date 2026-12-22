@@ -194,6 +194,12 @@ const GOES_ON_WARNING =
   "dream goes on from the windows this device holds; days a previous owner covered that " +
   "have not arrived here may be evaluated again";
 
+/** What a claim says when force was asked for on a brain that never had an owner. */
+const NOTHING_FORCED_WARNING =
+  "this brain never had a dream owner, so there was no release to force past, and this is a " +
+  "plain claim; if dream still waits for sync after it, run " +
+  `\`${DREAM_OWNER_HERE_COMMAND} --force\` again`;
+
 export type DreamOwnerTakeResult =
   | { readonly status: "already-owner"; readonly state: DreamOwnerState }
   | {
@@ -227,13 +233,13 @@ export function takeDreamOwner(
   if (owner === null) {
     // Force has something to end only after a release: the wait for the
     // window it names. A claim on a brain that never had an owner waits its
-    // one catch-up all the same.
+    // one catch-up all the same, and says that nothing was forced.
     const force = options.force && state.released !== null;
     return {
       status: force ? "forced" : "taken",
       previous: null,
       record: writeClaim(store, agent, force, options),
-      warning: force ? GOES_ON_WARNING : null,
+      warning: force ? GOES_ON_WARNING : options.force ? NOTHING_FORCED_WARNING : null,
     };
   }
   const previous = { device: owner.device, agent: owner.agent };
