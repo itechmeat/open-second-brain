@@ -109,7 +109,7 @@
         "`brain file-context` searches the index with a file's basename and stem; skips files under 1500 bytes"
       ],
       "limits": [
-        "A git ingest run reads at most the 1000 newest commits by default",
+        "A git ingest run reads at most 1000 commits by default; an incremental run leaves the rest to the next one",
         "`note-history` reads the vault's own git repository on each call and stores nothing",
         "`architect` states module relations only from manifest dependencies; it does no import-graph analysis"
       ],

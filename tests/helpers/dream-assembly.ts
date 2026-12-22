@@ -13,6 +13,7 @@ import * as step from "../../src/core/dream/dream-step.ts";
 import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { hostDetachedLauncher } from "../../src/core/maintenance/detached-launcher.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { o2bCommand } from "../../src/core/maintenance/o2b-command.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
 import { runHealEnrichment } from "../../src/core/upkeep/heal-run.ts";
@@ -112,12 +113,17 @@ export function runAgentExecutor(
 
 export function checkDreamAgent(
   command: Parameters<typeof agentCheck.checkDreamAgent>[0],
-  options: Omit<Parameters<typeof agentCheck.checkDreamAgent>[1], "o2bCommand"> & {
+  options: Omit<
+    Parameters<typeof agentCheck.checkDreamAgent>[1],
+    "o2bCommand" | "protectToOwner"
+  > & {
+    protectToOwner?: Parameters<typeof agentCheck.checkDreamAgent>[1]["protectToOwner"];
     o2bCommand?: Parameters<typeof agentCheck.checkDreamAgent>[1]["o2bCommand"];
   },
 ): ReturnType<typeof agentCheck.checkDreamAgent> {
   return agentCheck.checkDreamAgent(command, {
     ...options,
+    protectToOwner: options.protectToOwner ?? restrictToOwner,
     o2bCommand: options.o2bCommand ?? o2bCommand,
   });
 }

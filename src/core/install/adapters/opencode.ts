@@ -43,7 +43,7 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { HOST_FILE_WRITE, atomicWriteFileSync, hostFileExists } from "../../fs-atomic.ts";
 import { createJsonMcpAdapter } from "./_json-mcp.ts";
 import { payloadWithRuntimeIdentity } from "../identity.ts";
 import {
@@ -95,8 +95,17 @@ function configPath(env: InstallEnv): string {
   const jsonc = join(dir, JSONC_FILENAME);
   // `.jsonc` is the config only when it is the only file present; with
   // both (or neither) the `.json` file keeps today's behavior.
-  if (existsSync(jsonc) && !existsSync(join(dir, CONFIG_FILENAME))) return jsonc;
+  if (hasEntry(jsonc) && !hasEntry(join(dir, CONFIG_FILENAME))) return jsonc;
   return join(dir, CONFIG_FILENAME);
+}
+
+/** Whether the file is there; one that cannot be looked at, its folder being away, counts. */
+function hasEntry(path: string): boolean {
+  try {
+    return hostFileExists(path);
+  } catch {
+    return true;
+  }
 }
 
 function legacyConfigPath(env: InstallEnv): string {
@@ -395,7 +404,7 @@ function applyViaEditor(
   }
   const contentChanged = next !== state.raw;
   if (!opts.dryRun && contentChanged) {
-    atomicWriteFileSync(path, next);
+    atomicWriteFileSync(path, next, HOST_FILE_WRITE);
   }
 
   // Re-apply with byte-identical content: keep the previous
@@ -551,7 +560,7 @@ function uninstallViaEditor(
       "o2b uninstall --target opencode --apply --force-from-snippet",
     );
   }
-  if (!existsSync(path)) {
+  if (!hostFileExists(path)) {
     skipped.push([path, "config file no longer present"]);
     if (!opts.dryRun) removeEntry(env.vault, "opencode");
     return { target: "opencode", removed_keys, removed_paths, skipped };
@@ -577,7 +586,7 @@ function uninstallViaEditor(
     throw refusable(e, path);
   }
   if (!opts.dryRun && next !== raw) {
-    atomicWriteFileSync(path, next);
+    atomicWriteFileSync(path, next, HOST_FILE_WRITE);
   }
   if (!opts.dryRun) removeEntry(env.vault, "opencode");
   return { target: "opencode", removed_keys, removed_paths, skipped };
@@ -707,7 +716,7 @@ function migrateLegacyMcpJson(env: InstallEnv, opts: ApplyOpts): void {
       rmSync(path);
       return;
     }
-    atomicWriteFileSync(path, JSON.stringify(root, null, 2) + "\n");
+    atomicWriteFileSync(path, JSON.stringify(root, null, 2) + "\n", HOST_FILE_WRITE);
   } catch {
     // Unreadable or unparseable legacy file: not ours to interpret.
   }

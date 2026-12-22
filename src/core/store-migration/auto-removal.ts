@@ -31,6 +31,7 @@
 
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { errorMessage } from "../strings.ts";
 
 import { resolveAutoLegacyRemoval } from "../config.ts";
 import {
@@ -48,6 +49,8 @@ import {
   legacyRootPresent,
   readRemovalInProgress,
   removeEmptyLegacyRoots,
+  RemovalStoppedError,
+  replacedByUnfinishedRemoval,
   type RemovalResult,
 } from "./removal.ts";
 import { sameVaultPath } from "../rules/gates/legacy-archive.ts";
@@ -109,6 +112,8 @@ export interface AutoRemovalState {
   readonly in_flight?: boolean;
   readonly reason?: string;
   readonly archive?: string;
+  /** Where a removal keeps the versions of files its move replaced; carried until the tree left. */
+  readonly replaced?: string;
   /** Local day (YYYY-MM-DD) the waiting line was last shown at a session start. */
   readonly shown_day?: string;
   /** The line about a finished removal was shown. */
@@ -310,18 +315,28 @@ export function startAutoLegacyRemoval(
   return true;
 }
 
-/** What a new record keeps of the last one: when the waiting line was shown. */
-function carried(last: AutoRemovalState | null): Pick<AutoRemovalState, "shown_day"> {
-  return last?.shown_day !== undefined ? { shown_day: last.shown_day } : {};
+/** What a new record keeps of the last one: when the waiting line was shown, and a kept folder. */
+function carried(last: AutoRemovalState | null): Pick<AutoRemovalState, "shown_day" | "replaced"> {
+  return {
+    ...(last?.shown_day !== undefined ? { shown_day: last.shown_day } : {}),
+    ...carriedFolder(last),
+  };
 }
 
-function messageOf(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
+/** The kept folder of removals that did not finish: a finished one named its own. */
+function carriedFolder(last: AutoRemovalState | null): Pick<AutoRemovalState, "replaced"> {
+  return last?.outcome === "removed" ? {} : keptIn(last?.replaced);
+}
+
+function keptIn(replaced: string | undefined): Pick<AutoRemovalState, "replaced"> {
+  return replaced === undefined ? {} : { replaced };
 }
 
 /** The record of one removal answer. */
 function stateOf(result: RemovalResult, at: string): AutoRemovalState {
-  if (result.removed) return { at, outcome: "removed", archive: result.archive };
+  if (result.removed) {
+    return { at, outcome: "removed", archive: result.archive, ...keptIn(result.replaced) };
+  }
   switch (result.reason) {
     case "no-legacy-tree":
       return { at, outcome: "nothing" };
@@ -344,6 +359,7 @@ function stateOf(result: RemovalResult, at: string): AutoRemovalState {
       return {
         at,
         outcome: "refused",
+        ...keptIn(result.replaced),
         reason:
           `${result.held_back} legacy item(s) belong to the ${result.missing.join(", ")} ` +
           "partition of the brain store, which this machine does not hold",
@@ -372,6 +388,7 @@ function recordsInFlight(
     outcome: "pending",
     in_flight: true,
     pending: found.devices.map((device) => ({ device, last_evidence: null })),
+    ...keptIn(replacedByUnfinishedRemoval(vault, store)),
     reason: found.reasons.join("; "),
   };
 }
@@ -402,7 +419,7 @@ function publishOwnSwitchCut(vault: string, options: RunAutoLegacyRemovalOptions
     writeOwnCutCheck(vault, { at: now.toISOString(), done: true });
   } catch (err) {
     writeOwnCutCheck(vault, { at: now.toISOString(), done: false });
-    options.progress?.(`could not record this device's migration cut: ${messageOf(err)}`);
+    options.progress?.(`could not record this device's migration cut: ${errorMessage(err)}`);
   }
 }
 
@@ -450,7 +467,7 @@ export function runAutoLegacyRemoval(
       return null;
     }
   } catch (err) {
-    options.progress?.(`the automatic removal could not take its lock: ${messageOf(err)}`);
+    options.progress?.(`the automatic removal could not take its lock: ${errorMessage(err)}`);
     return null;
   }
   try {
@@ -490,16 +507,24 @@ export function runAutoLegacyRemoval(
         state = stateOf(result, at);
       }
     } catch (err) {
-      state = { at, outcome: "refused", reason: messageOf(err) };
+      const stopped = err instanceof RemovalStoppedError ? err : null;
+      state = {
+        at,
+        outcome: "refused",
+        ...keptIn(stopped?.replaced),
+        reason: stopped?.summary ?? errorMessage(err),
+      };
     }
     // The waiting line keeps its day; a new removal is announced anew.
     const recorded: AutoRemovalState =
-      state.outcome === "removed" ? state : { ...carried(last), ...state };
+      state.outcome === "removed"
+        ? { ...carriedFolder(last), ...state }
+        : { ...carried(last), ...state };
     writeState(vault, recorded);
     options.progress?.(`the automatic removal of the legacy tree: ${recorded.outcome}`);
     return recorded;
   } catch (err) {
-    options.progress?.(`the automatic removal failed: ${messageOf(err)}`);
+    options.progress?.(`the automatic removal failed: ${errorMessage(err)}`);
     return null;
   } finally {
     try {
@@ -529,8 +554,16 @@ function describeDevice(d: AutoRemovalPendingDevice): string {
 export function removedClause(state: AutoRemovalState): string {
   return (
     "the legacy Brain/ tree out of the vault, since every device that wrote it has switched " +
-    `or is retired (its archive is ${printable(reportableText(state.archive ?? ""))})`
+    `or is retired (its archive is ${printable(reportableText(state.archive ?? ""))}` +
+    `${replacedClause(state)})`
   );
+}
+
+/** Where the versions of files a move replaced are kept, as a clause, or nothing. */
+function replacedClause(state: AutoRemovalState): string {
+  if (state.replaced === undefined) return "";
+  const folder = printable(reportableText(state.replaced));
+  return `; versions of files the move replaced are kept in ${folder}`;
 }
 
 /** One session-start line about the legacy tree, and whether it was a waiting line. */
@@ -579,7 +612,7 @@ export function autoRemovalNoticeFor(
       message:
         `The legacy Brain/ tree stays in the vault until ${whose}. They travel with the ` +
         `vault's sync, in the hidden ${STORE_VAULT_DIR}/ folder; the tree leaves by itself ` +
-        `once they are here.${why}`,
+        `once they are here${replacedClause(state)}.${why}`,
       clause: "",
     };
   }
@@ -594,7 +627,8 @@ export function autoRemovalNoticeFor(
         `The legacy Brain/ tree stays in the vault until ${one ? "device" : "devices"} ` +
         `${devices} ${one ? "runs" : "run"} Open Second Brain 2.0 or later: update ` +
         `${one ? "that machine" : "each of those machines"} and the tree leaves by itself (or, ` +
-        "for a machine that is gone for good, run o2b store device retire <device>).",
+        "for a machine that is gone for good, run o2b store device retire <device>)" +
+        `${replacedClause(state)}.`,
       clause: "",
     };
   }
@@ -605,7 +639,7 @@ export function autoRemovalNoticeFor(
       code: "legacy_tree_refused",
       severity: "warning",
       message:
-        `The legacy Brain/ tree stays in the vault: ${clipped}. After that is fixed it leaves ` +
+        `The legacy Brain/ tree stays in the vault: ${clipped}${replacedClause(state)}. After that is fixed it leaves ` +
         `by itself, or run ${REMOVE_LEGACY_COMMAND}.`,
       clause: "",
     };

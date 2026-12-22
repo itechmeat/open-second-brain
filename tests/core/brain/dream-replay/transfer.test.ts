@@ -8,7 +8,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, renameSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, renameSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 import { dream } from "../../../helpers/dream.ts";
@@ -25,6 +25,9 @@ import {
   type DreamReplayFixture,
 } from "../../../helpers/dream-replay-fixtures.ts";
 import { at, dateOf } from "../../../helpers/dream-replay-scenarios.ts";
+import { partitionDir } from "../../../../src/core/store/store-paths.ts";
+import type { DoctorFindings } from "../../../../src/core/brain/doctor/check.ts";
+import { dreamReplayCheck } from "../../../../src/core/brain/doctor/dream-replay-check.ts";
 import { switchDevice } from "../store-only/fixtures.ts";
 
 let fx: DreamReplayFixture | null = null;
@@ -222,6 +225,25 @@ describe("dream replay: an owner transfer", () => {
       });
     });
     expect(windowsBy(f, "dev-b")).toEqual([dateOf(6), dateOf(7)]);
+  });
+
+  test("settings that cannot be read make the status and doctor say unknown, not that nothing waits", () => {
+    const f = ownedBrain();
+    transfer(f);
+    const settings = join(partitionDir(f.storeRoot, "shared"), "settings", "dev-a");
+    appendFileSync(join(settings, readdirSync(settings)[0]!), "no record\nnor this\n");
+    expect(
+      readStreamRecords(f.storeRoot, "shared", { stream: "settings" }).unreadable,
+    ).not.toHaveLength(0);
+    asDevice(f, "dev-b", () => {
+      const status = replayStatus(f.vault, { now: end(7) });
+      expect(status.available ? "" : status.message).toContain(
+        "the settings stream is incomplete here (shared/settings/dev-a/",
+      );
+      const out: DoctorFindings = { issues: [], uncertain: [] };
+      dreamReplayCheck.run({ vault: f.vault, now: end(7) } as never, out);
+      expect(out.issues.map((i) => i.message).join("\n")).toContain("waits for sync is unknown");
+    });
   });
 
   test("coverage from the old owner that arrives later folds to the highest day, one effect each", () => {

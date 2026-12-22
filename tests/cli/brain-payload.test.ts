@@ -117,10 +117,12 @@ describe("o2b brain payload list and gc", () => {
     const dry = await runCli(["brain", "payload", "gc"], { env: env() });
     expect(dry.returncode).toBe(0);
     expect(dry.stdout).toContain("--apply");
+    expect(dry.stdout).toContain(`vaults read: ${vault}\n`);
     expect(existsSync(orphanFile)).toBe(true);
 
     const applied = await runCli(["brain", "payload", "gc", "--apply", "--json"], { env: env() });
     expect(applied.returncode).toBe(0);
+    expect(JSON.parse(applied.stdout)).toMatchObject({ vaults_read: [vault] });
     const result = JSON.parse(applied.stdout) as { removed: string[]; snapshot: string | null };
     expect(result.removed).toHaveLength(1);
     expect(result.snapshot).toStartWith("payload-gc-");

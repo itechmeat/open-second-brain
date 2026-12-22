@@ -52,6 +52,7 @@ export async function cmdBrainAuthoredAtBackfill(argv: string[]): Promise<number
       scanned: result.scanned,
       updated: result.updated,
       candidates: result.candidates.map((c) => ({ path: c.path, authored_at: c.authoredAt })),
+      skipped: result.skipped,
     });
     return 0;
   }
@@ -69,5 +70,6 @@ export async function cmdBrainAuthoredAtBackfill(argv: string[]): Promise<number
   for (const c of result.candidates) {
     info(`  ${c.path}: authored_at=${c.authoredAt}`);
   }
+  for (const s of result.skipped) info(`  skipped ${s.path}: ${s.reason}`);
   return 0;
 }

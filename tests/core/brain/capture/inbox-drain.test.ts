@@ -455,6 +455,7 @@ describe("the drain's ingest route under a capacity cap", () => {
     });
     writeCaptureNote(vault, {
       ...testMarkerGrammar,
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "a standalone atomic idea",
       provenance: prov(2),
@@ -514,6 +515,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
 
   function seedIdea(): void {
     writeCaptureNote(vault, {
+      ...testMarkerGrammar,
       ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "a standalone atomic idea",
@@ -940,4 +942,42 @@ describe("required operations", () => {
     ).toThrow("drainInbox requires obligations from the entry");
     expectNothingRouted();
   });
+});
+
+test("an idea joins an existing note without touching its fields, or names the note it left alone", () => {
+  const drainIdea = (seconds: number) => {
+    writeCaptureNote(vault, {
+      ...testMarkerGrammar,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "a standalone atomic idea",
+      provenance: prov(seconds),
+    });
+    return drainInbox(vault, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest: evaluateIngestAdmission,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: true,
+      agent: "tester",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    }).items.at(-1)!;
+  };
+  const rel = drainIdea(1).target!;
+  const note = join(vault, rel);
+  const block = "---\n# mine\nplace:\n  city: Lyon\n";
+  writeFileSync(note, `${block}---\nMy text.\n`);
+  expect(drainIdea(2).target).toBe(rel);
+  const merged = readFileSync(note, "utf8");
+  expect(merged.startsWith(`${block}updated_at: `)).toBe(true);
+  expect(merged).toEndWith("---\nMy text.\n\na standalone atomic idea\n");
+
+  const latin = Buffer.from("---\ntitle: A\n---\nCaf\xe9\n", "latin1");
+  writeFileSync(note, latin);
+  const refused = drainIdea(3);
+  expect(refused).toMatchObject({ classification: "unroutable", target: null });
+  expect(refused.reason).toContain(`${rel} was left as it is`);
+  expect(readFileSync(note)).toEqual(latin);
 });

@@ -211,11 +211,11 @@ export { ViewTargetError };
 /**
  * The device config data the secret-literal scan reads for the env legs
  * of `$secret:` references (`resolvedSecretLiterals` in
- * `secret-resolver.ts`): the config at the default path, honoring
- * `OPEN_SECOND_BRAIN_CONFIG`, as every default-path consumer discovers
- * it. An absent or unreadable config yields no data - degradation, not
- * refusal - so it contributes no env legs. A boundary handed an explicit
- * config path that differs is a wiring decision left to a later change.
+ * `secret-resolver.ts`): the config the running operation was given
+ * (`withConfigFile`), else the one at the default path, as every
+ * default-path consumer discovers it. An absent or unreadable config
+ * yields no data - degradation, not refusal - so it contributes no env
+ * legs.
  */
 export function deviceConfigSecretData(): Readonly<Record<string, unknown>> {
   try {
@@ -255,7 +255,10 @@ export function setConfigValue(key: string, value: string, path?: string): strin
       .map(([k, v]) => `${k}: "${v}"`)
       .join("\n") + "\n";
   ensureConfigDirectory(resolved);
-  atomicWriteText(resolved, body, { mode: configWriteMode(resolved, discovery.exists) });
+  atomicWriteText(resolved, body, {
+    mode: configWriteMode(resolved, discovery.exists),
+    followLink: true,
+  });
   return resolved;
 }
 
@@ -279,7 +282,10 @@ export function setConfigJsonValue(key: string, value: unknown, path?: string): 
       .map(([k, v]) => `${k}: "${v}"`)
       .join("\n") + "\n";
   ensureConfigDirectory(resolved);
-  atomicWriteText(resolved, body, { mode: configWriteMode(resolved, discovery.exists) });
+  atomicWriteText(resolved, body, {
+    mode: configWriteMode(resolved, discovery.exists),
+    followLink: true,
+  });
   return resolved;
 }
 

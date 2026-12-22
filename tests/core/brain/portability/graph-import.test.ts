@@ -109,6 +109,99 @@ describe("importVaultGraph", () => {
     expect(readFileSync(join(vault, "Notes", "Beta.md"), "utf8")).not.toContain("old body");
   });
 
+  test("merge mode keeps the prose and every field of an existing page", () => {
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    const block = "---\ntitle: My Alpha\n# mine\nplace:\n  city: Lyon\nnote: |\n  one\n---\n";
+    writeFileSync(join(vault, "Notes", "Alpha.md"), `${block}Prose with [[Delta]].\n`, "utf8");
+    const merge = () =>
+      importVaultGraph(vault, GRAPH, {
+        policy: testPortabilityPolicy,
+        platformDirsEnv: processDirsEnv(),
+        mode: "merge",
+        configPath: defaultConfigPath(),
+      });
+    expect(merge().merged).toContain("Notes/Alpha.md");
+    const once = readFileSync(join(vault, "Notes", "Alpha.md"), "utf8");
+    expect(once).toContain(block.slice(0, -4));
+    expect(once).toContain("Prose with [[Delta]].");
+    expect(once).toContain("[[Beta]]");
+    merge();
+    expect(readFileSync(join(vault, "Notes", "Alpha.md"), "utf8")).toBe(once);
+  });
+
+  test("merge mode writes only known relations as fields, each target once, however it is spelled", () => {
+    const page = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    writeFileSync(page, "---\ntitle: Alpha\nextends:\nrelated: [[Gamma]]\n---\nText.\n");
+    const node = {
+      ...GRAPH.nodes[0]!,
+      links: ["[[Beta]]", "Beta#part", "photo.png"],
+      relations: {
+        related: ["[[Gamma|the third]]"],
+        extends: ["Base"],
+        visibility: ["Plan"],
+        constructor: ["Site"],
+      },
+    };
+    const merge = () =>
+      importVaultGraph(
+        vault,
+        { nodes: [node] },
+        {
+          policy: testPortabilityPolicy,
+          platformDirsEnv: processDirsEnv(),
+          mode: "merge",
+          configPath: defaultConfigPath(),
+        },
+      );
+    const merged =
+      '---\ntitle: Alpha\nextends: "[[Base]]"\nrelated: [[Gamma]]\n---\nText.\n\n' +
+      "- [[Beta]]\n- [[Plan]]\n- [[Site]]\n- [[photo.png]]\n";
+    for (let run = 0; run < 2; run++) {
+      expect(merge().merged).toEqual(["Notes/Alpha.md"]);
+      expect(readFileSync(page, "utf8")).toBe(merged);
+    }
+  });
+
+  test("merge mode replaces no value and lists no picture twice", () => {
+    const page = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    const text = '---\ntitle: Alpha\nrelated: "[[#Part]]"\n---\n![[photo.png|300]]\n';
+    writeFileSync(page, text);
+    const node = {
+      ...GRAPH.nodes[0]!,
+      links: ["photo.png"],
+      relations: { related: ["Gamma"], extends: ["Base"], Extends: ["Other"] },
+    };
+    importVaultGraph(
+      vault,
+      { nodes: [node] },
+      {
+        policy: testPortabilityPolicy,
+        platformDirsEnv: processDirsEnv(),
+        mode: "merge",
+        configPath: defaultConfigPath(),
+      },
+    );
+    expect(readFileSync(page, "utf8")).toBe(
+      text.replace("\n---\n!", '\nextends: "[[Base]]"\n---\n!') + "\n- [[Gamma]]\n- [[Other]]\n",
+    );
+  });
+
+  test("merge mode rejects a page it cannot change and goes on", () => {
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    const latin = Buffer.from("---\ntitle: A\n---\nCaf\xe9\n", "latin1");
+    writeFileSync(join(vault, "Notes", "Alpha.md"), latin);
+    const res = importVaultGraph(vault, GRAPH, {
+      policy: testPortabilityPolicy,
+      platformDirsEnv: processDirsEnv(),
+      mode: "merge",
+      configPath: defaultConfigPath(),
+    });
+    expect(res).toMatchObject({ rejected: ["Notes/Alpha.md"], created: ["Notes/Beta.md"] });
+    expect(readFileSync(join(vault, "Notes", "Alpha.md"))).toEqual(latin);
+  });
+
   test("merge mode unions wikilinks with an existing page", () => {
     mkdirSync(join(vault, "Notes"), { recursive: true });
     writeFileSync(

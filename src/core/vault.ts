@@ -53,6 +53,7 @@ import { dirname, join, relative } from "node:path";
 import { WIKILINK_TARGET_RE, isLiveWikilinkSpan, maskCodeRegions } from "./brain/wikilink.ts";
 import {
   FileAlreadyExistsError,
+  FileDriftError,
   atomicCreateFileSyncExclusive,
   atomicWriteFileSync,
   isFileAlreadyExists,
@@ -516,6 +517,242 @@ export function writeFrontmatterAtomic(
       });
     }
     throw err;
+  }
+}
+
+/**
+ * A page left as it was, because the change could not be made without
+ * losing something the parser does not keep. The message names no path:
+ * the caller knows which page it asked about.
+ */
+export class FrontmatterEditError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "FrontmatterEditError";
+  }
+}
+
+/** Fields to set, by key; `undefined` or `null` removes the key. */
+export type FrontmatterChanges = Readonly<Record<string, FrontmatterValue | null | undefined>>;
+
+/** The first line of a page that opens a frontmatter block. */
+export const OPENING_FENCE_RE = /^---[^\S\n]*(?:\r?\n|$)/;
+/** A list item that is a plain scalar: no map entry, block text or nested list. */
+const COMPLEX_ITEM_RE = /^(?:[|>{&*!-]|\[(?!\[)|[^"'\s][^"']*:(?:\s|$))/;
+
+/**
+ * `raw` with the named fields changed and, when `body` is given, the text
+ * after the block replaced. Every other byte stays: comments, nested
+ * values, block text, quoting, line ends and a byte-order mark.
+ *
+ * {@link parseFrontmatter} reads a flat subset of YAML, so printing its map
+ * back drops whatever the subset has no place for. A page this program does
+ * not own is edited here instead. A page written by
+ * {@link formatFrontmatter} comes out byte for byte as that function would
+ * write the changed map.
+ *
+ * A `body` made from the page's own text keeps the indentation of its first
+ * line, which the parser trims off. With `newText` it is a text of the
+ * caller's, and that indentation stays only under an unchanged first line.
+ *
+ * @throws {FrontmatterEditError} when the changed field itself holds such
+ *   content, or the result would not read back as asked.
+ */
+export function editFrontmatterText(
+  raw: string,
+  changes: FrontmatterChanges,
+  body?: string,
+  newText = false,
+): string {
+  const mark = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(0, 1) : "";
+  const text = raw.slice(mark.length);
+  const [current, currentBody] = parseFrontmatterText(text);
+  const wanted: FrontmatterMap = { ...current };
+  const names: string[] = [];
+  for (const [key, value] of Object.entries(changes)) {
+    if (!isFrontmatterKey(key)) throw new FrontmatterKeyError(key);
+    if (value === undefined || value === null) {
+      if (!Object.hasOwn(current, key)) continue;
+      delete wanted[key];
+    } else {
+      // As it reads back, not as given: a number comes back as its text.
+      const readBack = parseFrontmatterText(formatFrontmatter({ [key]: value }, ""))[0][key]!;
+      if (Object.hasOwn(current, key) && sameFrontmatterValue(current[key]!, readBack)) continue;
+      wanted[key] = readBack;
+    }
+    names.push(key);
+  }
+  // The text reads back trimmed, so the space around it says nothing.
+  const newBody = body?.trim();
+  const changesBody = newBody !== undefined && newBody !== currentBody;
+  if (names.length === 0 && !changesBody) return raw;
+
+  const block = matchFrontmatterBlock(text);
+  if (block === null && OPENING_FENCE_RE.test(text)) {
+    throw new FrontmatterEditError("its frontmatter block has no closing line");
+  }
+  const eol = /\r\n/.test(text.slice(0, text.indexOf("\n") + 1)) ? "\r\n" : "\n";
+  let head = block === null ? "" : text.slice(0, block.length);
+  let rest = text.slice(head.length);
+  if (names.length > 0) {
+    const cr = eol === "\r\n" ? "\r" : "";
+    let lines: string[] = [];
+    let open = `---${eol}`;
+    let close = `---${eol}${text === "" ? "" : eol}`;
+    if (block !== null) {
+      const from = text.indexOf("\n") + 1;
+      open = text.slice(0, from);
+      lines = block.block === "" && text.startsWith("---", from) ? [] : block.block.split("\n");
+      close = text.slice(from + (lines.length === 0 ? 0 : block.block.length + 1), block.length);
+    }
+    for (const key of names) {
+      const value = changes[key];
+      const line =
+        value === undefined || value === null ? null : `${key}: ${formatYamlValue(value)}${cr}`;
+      lines = editFrontmatterLines(lines, key, line);
+    }
+    // An empty block reads back only with a blank line after it.
+    if (lines.length === 0 && rest !== "" && !/\n[^\S\n]*\n/.test(close)) close += eol;
+    head = open + lines.map((line) => `${line}\n`).join("") + close;
+  }
+  if (changesBody) {
+    const firstLine = (of: string): string => of.split("\n", 1)[0]!.trimEnd();
+    const indented = !newText || firstLine(newBody) === firstLine(currentBody);
+    const space = /^\s*/.exec(rest)![0];
+    const lead = indented ? space : space.replace(/[^\n]*$/, "");
+    const tail = rest.slice(rest.trimEnd().length);
+    if (newBody === "") {
+      head = head.trimEnd() + eol;
+      rest = "";
+    } else if (rest.trim() === "") {
+      head = head === "" ? "" : `${head.trimEnd()}${eol}${eol}`;
+      rest = `${newBody}${eol}`;
+    } else {
+      if (!indented) head = head.replace(/[^\S\n]+$/, "");
+      rest = lead + newBody + tail;
+    }
+  }
+  const edited = head + rest;
+  const [after, afterBody] = parseFrontmatterText(edited);
+  const keys = new Set([...Object.keys(wanted), ...Object.keys(after)]);
+  for (const key of keys) {
+    if (
+      !Object.hasOwn(wanted, key) ||
+      !Object.hasOwn(after, key) ||
+      !sameFrontmatterValue(wanted[key]!, after[key]!)
+    ) {
+      throw new FrontmatterEditError(`its field "${key}" would not read back as intended`);
+    }
+  }
+  if (afterBody !== (newBody ?? currentBody)) {
+    throw new FrontmatterEditError("its text would not read back as intended");
+  }
+  return mark + edited;
+}
+
+const COMMENT_RE = /(?:^|\s)#/;
+
+/** `value` without its quoted scalars. A quote inside a plain scalar (`Bob's`) opens none. */
+function withoutQuoted(value: string): string {
+  // Only in an inline list does a bracket or a comma come before a value.
+  return value.startsWith("[")
+    ? value.replace(/([[,])\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')/g, "$1")
+    : value.replace(/^\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')/, "");
+}
+
+/** Set (`line`) or remove (`null`) the top-level field `key` in the lines of a block. */
+function editFrontmatterLines(lines: string[], key: string, line: string | null): string[] {
+  // The last one counts, as in the parser.
+  const at = lines.findLastIndex(
+    (text) => !/^\s/.test(text) && KEY_VALUE_RE.exec(text.trim())?.[1] === key,
+  );
+  if (at < 0) return line === null ? lines : [...lines, line];
+  let end = at + 1;
+  for (let i = end; i < lines.length; i++) {
+    const text = lines[i]!;
+    const trimmed = text.trim();
+    if (trimmed === "" || trimmed.startsWith("#")) continue;
+    if (!/^\s/.test(text) && !DASH_ITEM_RE.test(trimmed)) break;
+    end = i + 1;
+  }
+  const value = KEY_VALUE_RE.exec(lines[at]!.trim())![2]!;
+  const held =
+    /^[|>{&*!]/.test(value) ||
+    // A comment after the value, or a map inside a list.
+    COMMENT_RE.test(withoutQuoted(value)) ||
+    (value.startsWith("[") && withoutQuoted(value).includes("{")) ||
+    lines.slice(at + 1, end).some((text) => {
+      const trimmed = text.trim();
+      if (trimmed === "") return false;
+      const item = value === "" ? DASH_ITEM_RE.exec(trimmed) : null;
+      return (
+        item === null ||
+        COMPLEX_ITEM_RE.test(item[1] ?? "") ||
+        COMMENT_RE.test(withoutQuoted(item[1] ?? ""))
+      );
+    });
+  if (held) {
+    throw new FrontmatterEditError(
+      `its field "${key}" holds a comment, a nested value or block text that the change would lose`,
+    );
+  }
+  return [...lines.slice(0, at), ...(line === null ? [] : [line]), ...lines.slice(end)];
+}
+
+function sameFrontmatterValue(a: FrontmatterValue, b: FrontmatterValue): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * The exact text of the page at `path`, for a writer that will change it.
+ * {@link parseFrontmatter} reads an unreadable page as an empty one, which
+ * a writer must never print over the page.
+ *
+ * @throws {FrontmatterEditError} when it cannot be read or is not UTF-8.
+ */
+export function readPageForEdit(path: string): string {
+  let bytes: Buffer;
+  try {
+    bytes = readFileSync(path);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code ?? "unknown error";
+    throw new FrontmatterEditError(`the page could not be read (${code})`, { cause: err });
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch (err) {
+    throw new FrontmatterEditError("the page is not valid UTF-8 text", { cause: err });
+  }
+}
+
+/**
+ * Change fields, and with `body` the text, of the page at `path` in place
+ * ({@link editFrontmatterText}). `body` gets the page's trimmed text as it
+ * is now. Returns whether the page changed.
+ *
+ * @throws {FrontmatterEditError} when the page is left as it was.
+ */
+export function editPageFrontmatter(
+  path: string,
+  changes: FrontmatterChanges,
+  body?: (current: string) => string,
+): boolean {
+  const raw = readPageForEdit(path);
+  return writeEditedPage(
+    path,
+    raw,
+    editFrontmatterText(raw, changes, body?.(parseFrontmatterText(raw)[1])),
+  );
+}
+
+/** Write `next` over a page that still holds `raw`; false when they are equal. */
+export function writeEditedPage(path: string, raw: string, next: string): boolean {
+  if (next === raw) return false;
+  try {
+    return atomicWriteFileSync(path, next, { expectBefore: raw });
+  } catch (err) {
+    if (!(err instanceof FileDriftError)) throw err;
+    throw new FrontmatterEditError("the page changed while it was being edited", { cause: err });
   }
 }
 

@@ -15,16 +15,27 @@
  * `status: "error"` so `--apply` refuses to half-merge.
  */
 
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { join, sep } from "node:path";
 
 import { atomicWriteFileSync, fileMatchesExpected, isFileDrift } from "../fs-atomic.ts";
 import { digestVerifies, sealWithDigest } from "../integrity/index.ts";
-import { formatFrontmatter, parseFrontmatterText } from "../vault.ts";
+import {
+  FrontmatterEditError,
+  editFrontmatterText,
+  parseFrontmatterText,
+  readPageForEdit,
+} from "../vault.ts";
 import { sanitisePrinciple } from "../brain/text/sanitize-principle.ts";
 import { defaultConfigPath, resolveAgentName } from "../config.ts";
 import { appendLogEvent } from "../brain/log.ts";
-import { brainConfigPath, brainManualPath, vaultRelative } from "../brain/paths.ts";
+import {
+  BRAIN_PREFERENCES_REL,
+  brainConfigPath,
+  brainDirs,
+  brainManualPath,
+  vaultRelative,
+} from "../brain/paths.ts";
 import {
   BrainConfigError,
   DEFAULT_BRAIN_CONFIG,
@@ -62,6 +73,8 @@ export interface UpgradeFilePlan {
   readonly error: string;
   /** Set only on a `noop` row for a file a newer template revision wrote. */
   readonly aheadRevision?: number;
+  /** Set only on a `noop` row for a page that needs a repair the upgrade cannot make safely. */
+  readonly notRepaired?: string;
 }
 
 export interface UpgradePlan {
@@ -282,7 +295,10 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeA
   for (const file of plan.files) {
     if (file.status !== "update") continue;
     try {
-      atomicWriteFileSync(join(vault, file.path), file.after, { expectBefore: file.before });
+      atomicWriteFileSync(join(vault, file.path), file.after, {
+        expectBefore: file.before,
+        followLink: linkStays(vault, file),
+      });
     } catch (err) {
       // A drift leaves the edit on disk, so its remedy must not destroy
       // it: no rollback at all, only a re-plan that reads the edit.
@@ -333,6 +349,22 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeA
 }
 
 // ----- Internal helpers ----------------------------------------------------
+
+/**
+ * Whether the write of `file` goes through a symbolic link at its path.
+ * Only into a file of `Brain/` the plan has read: the snapshot taken first
+ * holds that file, so a rollback restores it. A link to any other place,
+ * or to nothing, is replaced by the file, and the snapshot holds the link.
+ * A preference page carries no check of its own, so its link is replaced.
+ */
+function linkStays(vault: string, file: UpgradeFilePlan): boolean {
+  if (file.before === null || file.path.startsWith(`${BRAIN_PREFERENCES_REL}/`)) return false;
+  const path = join(vault, file.path);
+  // Gone since the plan: the compare of the write reports it.
+  if (!existsSync(path)) return false;
+  if (!lstatSync(path).isSymbolicLink()) return false;
+  return realpathSync(path).startsWith(`${realpathSync(brainDirs(vault).brain)}${sep}`);
+}
 
 function planBrainYaml(vault: string, configPath: string): UpgradeFilePlan {
   const path = brainConfigPath(vault);
@@ -705,25 +737,33 @@ function insertLinesAtSectionEnd(
  * empty again.
  */
 function planCorruptedPreferences(vault: string): UpgradeFilePlan[] {
-  const dir = join(vault, "Brain", "preferences");
+  const dir = join(vault, BRAIN_PREFERENCES_REL);
   if (!existsSync(dir)) return [];
   const plans: UpgradeFilePlan[] = [];
   for (const name of readdirSync(dir).toSorted()) {
     if (!name.endsWith(".md")) continue;
     const abs = join(dir, name);
-    const rel = `Brain/preferences/${name}`;
+    const rel = `${BRAIN_PREFERENCES_REL}/${name}`;
     let before: string;
     try {
-      before = readFileSync(abs, "utf8");
-    } catch {
-      continue; // unreadable file is doctor's domain, not upgrade's
+      before = readPageForEdit(abs);
+    } catch (err) {
+      if (!(err instanceof FrontmatterEditError)) throw err;
+      continue; // a page that cannot be read as text is doctor's domain, not upgrade's
     }
-    const [meta, body] = parseFrontmatterText(before);
+    const [meta] = parseFrontmatterText(before);
     const principle = meta["principle"];
     if (typeof principle !== "string") continue;
     const repaired = sanitisePrinciple(principle);
     if (repaired === principle || repaired.length === 0) continue;
-    const after = formatFrontmatter({ ...meta, principle: repaired }, body);
+    let after: string;
+    try {
+      after = editFrontmatterText(before, { principle: repaired });
+    } catch (err) {
+      if (!(err instanceof FrontmatterEditError)) throw err;
+      plans.push(Object.freeze({ ...makeNoop(rel), notRepaired: err.message }));
+      continue;
+    }
     if (after === before) continue;
     plans.push(
       Object.freeze({
