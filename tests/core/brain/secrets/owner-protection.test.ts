@@ -11,9 +11,9 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import * as signing from "../../../../src/core/audit/attestation/signing.ts";
 import * as bundle from "../../../../src/core/brain/secrets/bundle.ts";
@@ -366,4 +366,19 @@ describe.skipIf(!IS_WINDOWS)("the Windows protection path through the supplied i
       ).map((meta) => meta.name),
     ).toEqual(["embed-key"]);
   });
+});
+
+test("each new token map is restricted while it is empty, not after it has its name", () => {
+  const seen: string[] = [];
+  const protection = stand((path, kind, _platform, force) => {
+    if (basename(path).startsWith("mcp-tokens.json.")) {
+      seen.push(`${kind} ${statSync(path).size} ${force === true}`);
+    }
+    return true;
+  });
+  for (const name of ["mcp_token_one", "mcp_token_two"]) {
+    tokenStore.mintAgentToken(vault, name, "agent-a", join(xdgRoot, "config.yaml"), protection);
+  }
+  // A restriction is remembered by path, so the second file asks for its own.
+  expect(seen).toEqual(["file 0 true", "file 0 true"]);
 });
