@@ -75,7 +75,12 @@ import { atomicWriteText } from "../fs-atomic.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { holderLivenessOf, type HolderLiveness } from "../store/holder-liveness.ts";
 import { PULSE_OUTDATED_SERVERS_DIR, PULSE_STATE_DIR } from "./constants.ts";
-import { NO_SERVER_FACTS, serverHostName, type OutdatedServerFacts } from "./outdated-facts.ts";
+import {
+  NO_SERVER_FACTS,
+  serverHostName,
+  type OutdatedServerFacts,
+  type PulseUser,
+} from "./outdated-facts.ts";
 
 /** The format of a mark. */
 export const OUTDATED_MARK_FORMAT = 1;
@@ -139,8 +144,8 @@ export const NO_OUTDATED_SERVERS: OutdatedServerCount = Object.freeze({
 
 /** What a check takes besides the store: its process probes and optional test hooks. */
 export interface OutdatedCountOptions {
-  /** The home folder of the user this check runs as, supplied by the caller. */
-  readonly home: string;
+  /** The user this check runs as, supplied by the caller. */
+  readonly user: PulseUser;
   /** Whether process `pid` lives now, from the caller's runtime probes. */
   readonly alive: (pid: number) => boolean;
   /** The start identity the process `pid` has, or `null` when it cannot be read. */
@@ -287,10 +292,10 @@ export function outdatedServerRow(
   mark: OutdatedServerMark,
   proven: boolean,
   processFacts: (pid: number, identity: string) => OutdatedServerFacts,
-  home: string,
+  user: PulseUser,
 ): OutdatedServerRow {
   const own: OutdatedServerFacts = {
-    host: serverHostName(mark.client, home),
+    host: serverHostName(mark.client, user),
     project: textOr(mark.project, NAME_MAX),
     folder: textOr(mark.folder, NAME_MAX),
     started: instantOr(mark.server_started),
@@ -371,12 +376,12 @@ export function countOutdatedServers(
   const clock = options.clock ?? Date.now;
   // The deadline starts before any file system work.
   const started = clock();
-  const { alive, identity, processFacts, home } = options;
+  const { alive, identity, processFacts, user } = options;
   const readMark = options.readMark ?? readMarkText;
   const servers: OutdatedServerRow[] = [];
   const name = (mark: OutdatedServerMark, proven: boolean): void => {
     if (servers.length < OUTDATED_SERVERS_NAMED_MAX)
-      servers.push(outdatedServerRow(mark, proven, processFacts, home));
+      servers.push(outdatedServerRow(mark, proven, processFacts, user));
   };
   const folder = outdatedServersDir(store);
   let dir: OutdatedFolderReader;

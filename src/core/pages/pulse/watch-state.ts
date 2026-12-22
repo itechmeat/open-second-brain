@@ -30,9 +30,13 @@ import { join } from "node:path";
 import type { StoreHandle } from "../../store/store-open.ts";
 import { processDirsEnv } from "../../runtime/platform-dirs.ts";
 import { processAlive } from "../../runtime/process-alive.ts";
-import { processStartIdentity } from "../../runtime/process-identity.ts";
+import {
+  ownAccount,
+  processStartIdentity,
+  readProcessFacts,
+} from "../../runtime/process-identity.ts";
 import { holderLiveness, type HolderProbes } from "../../store/holder-liveness.ts";
-import { processServerFacts } from "../../pulse/outdated-facts.ts";
+import { namedServerFacts } from "../../pulse/outdated-facts.ts";
 import {
   countOutdatedServers,
   type OutdatedCountOptions,
@@ -229,17 +233,17 @@ export function pulsePageHost(): {
 }
 
 /**
- * The runtime probes of the process table and the user's home folder the
+ * The runtime probes of the process table and the user the
  * outdated-server count runs with, shared by the page host and the watch
  * service so both count, and remove, the same marks.
  */
 export function outdatedServerProbes(): OutdatedCountOptions {
-  const home = processDirsEnv().home;
+  const user = { home: processDirsEnv().home, account: ownAccount() };
   return {
-    home,
+    user,
     alive: processAlive,
     identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
-    processFacts: (pid, identity) => processServerFacts(pid, identity, { home }),
+    processFacts: (pid, identity) => namedServerFacts(readProcessFacts(pid, identity), user),
   };
 }
 

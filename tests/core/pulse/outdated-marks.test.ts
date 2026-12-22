@@ -40,8 +40,12 @@ import {
   type OutdatedServerMark,
 } from "../../../src/core/pulse/outdated-marks.ts";
 import { processAlive } from "../../../src/core/runtime/process-alive.ts";
-import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
-import { processServerFacts } from "../../../src/core/pulse/outdated-facts.ts";
+import {
+  ownAccount,
+  processStartIdentity,
+  readProcessFacts,
+} from "../../../src/core/runtime/process-identity.ts";
+import { namedServerFacts } from "../../../src/core/pulse/outdated-facts.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();
@@ -104,12 +108,13 @@ const atLeastOf = (count: number): OutdatedServerCount =>
   expect.objectContaining({ count, atLeast: true }) as unknown as OutdatedServerCount;
 
 /** The runtime probes the count now takes from its caller. */
+const USER = { home: homedir(), account: ownAccount() };
 const PROBES = {
-  home: homedir(),
+  user: USER,
   alive: processAlive,
   identity: (pid: number, timeoutMs: number) => processStartIdentity(pid, timeoutMs),
   processFacts: (pid: number, identity: string) =>
-    processServerFacts(pid, identity, { home: homedir() }),
+    namedServerFacts(readProcessFacts(pid, identity), USER),
 };
 
 /** The count with the runtime probes supplied and optional test overrides. */
@@ -279,10 +284,10 @@ describe("the count's bounds", () => {
         "-e",
         `const { countOutdatedServers } = await import(${JSON.stringify(MODULE)});` +
           `const { processAlive } = await import(${JSON.stringify(join(dirname(MODULE), "..", "runtime", "process-alive.ts"))});` +
-          `const { processStartIdentity } = await import(${JSON.stringify(join(dirname(MODULE), "..", "runtime", "process-identity.ts"))});` +
-          `const { processServerFacts } = await import(${JSON.stringify(join(dirname(MODULE), "outdated-facts.ts"))});` +
+          `const { ownAccount, processStartIdentity, readProcessFacts } = await import(${JSON.stringify(join(dirname(MODULE), "..", "runtime", "process-identity.ts"))});` +
+          `const { namedServerFacts } = await import(${JSON.stringify(join(dirname(MODULE), "outdated-facts.ts"))});` +
           `const { homedir } = await import("node:os");` +
-          `const probes = { home: homedir(), alive: processAlive, identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs), processFacts: (pid, identity) => processServerFacts(pid, identity, { home: homedir() }) };` +
+          `const user = { home: homedir(), account: ownAccount() }; const probes = { user, alive: processAlive, identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs), processFacts: (pid, identity) => namedServerFacts(readProcessFacts(pid, identity), user) };` +
           `process.stdout.write(JSON.stringify(countOutdatedServers(${JSON.stringify(store)}, ${now}, probes)));`,
       ],
       { stdout: "pipe", stderr: "ignore", env: { ...process.env } },

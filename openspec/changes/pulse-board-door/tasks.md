@@ -66,7 +66,7 @@ Only K, H, I and J touch `handler.ts`, one after the other. Whichever of two cha
 
 - [ ] 3.1 Make both `require` functions of `view-operations.ts` check members, and let their error classes extend `MissingOperationError`.
 - [ ] 3.2 Add `PulseHostFacts` and fill it in `src/core/maintenance/pulse-operations.ts`. Keep the moment at which each value is read today.
-- [ ] 3.3 Move the raw readers of `/proc` to `process-identity.ts` and pass `user` as `{ home, account }`. Keep every privacy assertion of `outdated-server-list.test.ts`.
+- [x] 3.3 Move the raw readers of `/proc` to `process-identity.ts` and pass `user` as `{ home, account }`. Keep every privacy assertion of `outdated-server-list.test.ts`.
 - [ ] 3.4 Create `src/core/runtime/pulse-command.ts` with the runner and `pulseDispatcherHost()`, and pass it from the two trigger commands by a literal dynamic import.
 - [ ] 3.5 Convert the files of slice H, then every caller the type check names. The tool passes `callerEnv()`.
 

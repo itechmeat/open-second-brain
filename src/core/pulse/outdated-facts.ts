@@ -31,25 +31,20 @@
  * command line only its first argument is read, up to its NUL, for the
  * program name. A host is a short display name.
  *
+ * The process table is read by the caller (`readProcessFacts` of
+ * `core/runtime/process-identity.ts`, which holds the proof above); this
+ * module names what it read and withholds the user's name, over the home
+ * folder and the account the caller passes.
+ *
  * Which vault a server of an earlier release serves is not in the process
  * table, so its project is the repository's, and none inside a folder
  * associated with a vault (whose project depends on the vault).
  */
 
-import {
-  closeSync,
-  openSync,
-  readFileSync,
-  readlinkSync,
-  readSync,
-  realpathSync,
-  statSync,
-} from "node:fs";
-import { userInfo } from "node:os";
+import { realpathSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 
-import { findVaultPointer } from "../paths/index.ts";
-import { processStartIdentity } from "../runtime/process-identity.ts";
+import { findVaultPointer, MissingOperationError } from "../paths/index.ts";
 import { pulseProjectAt } from "./identity.ts";
 
 /** What the page names of one outdated server besides its versions. */
@@ -71,6 +66,24 @@ export const NO_SERVER_FACTS: OutdatedServerFacts = Object.freeze({
   folder: null,
   started: null,
 });
+
+/** The user this check runs as, whose name no field may carry. */
+export interface PulseUser {
+  /** The home folder, or "" when there is none. */
+  readonly home: string;
+  /** The account name; `null` when it could not be read, and the home folder's name still counts. */
+  readonly account: string | null;
+}
+
+/** What the caller read of a proven server in the process table, before any name is given. */
+export interface RawServerFacts {
+  /** The program name of the server's parent. */
+  readonly parentProgram: string | null;
+  /** The path of the server's working folder. */
+  readonly cwd: string | null;
+  /** When its process started, an ISO instant. */
+  readonly started: string | null;
+}
 
 /** The longest host name kept. */
 const HOST_MAX = 40;
@@ -105,19 +118,17 @@ function realFolder(dir: string): string {
 }
 
 /**
- * The names that would name the user, lower-cased: the account name and
- * the last part of the home folder `home`. Never throws.
+ * The names that would name `user`, lower-cased: the account name and the
+ * last part of the home folder.
  */
-function userNames(home: string): ReadonlySet<string> {
-  const names = new Set<string>();
-  const last = home === "" ? "" : basename(resolve(home));
-  if (last !== "") names.add(last.toLowerCase());
-  try {
-    const account = userInfo().username;
-    if (account !== "") names.add(account.toLowerCase());
-  } catch {
-    // no account entry: the home folder's name still counts
+function userNames(user: PulseUser): ReadonlySet<string> {
+  if (user.account === undefined) {
+    throw new MissingOperationError("the pulse board requires the user's account from the caller");
   }
+  const names = new Set<string>();
+  const last = user.home === "" ? "" : basename(resolve(user.home));
+  if (last !== "") names.add(last.toLowerCase());
+  if (user.account !== null && user.account !== "") names.add(user.account.toLowerCase());
   return names;
 }
 
@@ -125,31 +136,29 @@ function userNames(home: string): ReadonlySet<string> {
  * The display name of host `raw` (a client's handshake name or a program
  * name): a known host by its name, another as written when it is a short
  * plain word (letters, digits, space, `.`, `_`, `-`, starting with a
- * letter) that does not name the user of home folder `home`, `null`
- * otherwise. Pure but for the account name.
+ * letter) that does not name `user`, `null` otherwise. Pure.
  */
-export function serverHostName(raw: unknown, home: string): string | null {
+export function serverHostName(raw: unknown, user: PulseUser): string | null {
   if (typeof raw !== "string") return null;
   const name = raw.trim();
   // Only the table's own names: `constructor` or `__proto__` is no host.
   const key = name.toLowerCase();
   if (Object.hasOwn(HOST_NAMES, key)) return HOST_NAMES[key] ?? null;
   if (name.length > HOST_MAX || !/^[A-Za-z][A-Za-z0-9 ._-]*$/.test(name)) return null;
-  if (userNames(home).has(name.toLowerCase())) return null;
+  if (userNames(user).has(name.toLowerCase())) return null;
   return name;
 }
 
 /**
- * The last part of folder `dir`, `~` for the home folder `home`; `null`
- * for none and for a folder named as the user of `home`. Pure but for the
- * real paths and the account name.
+ * The last part of folder `dir`, `~` for the home folder of `user`; `null`
+ * for none and for a folder named as `user`. Pure but for the real paths.
  */
-export function serverFolderName(dir: string | null, home: string): string | null {
+export function serverFolderName(dir: string | null, user: PulseUser): string | null {
   if (dir === null || dir.trim() === "") return null;
   const at = realFolder(dir);
-  if (home !== "" && at === realFolder(home)) return "~";
+  if (user.home !== "" && at === realFolder(user.home)) return "~";
   const name = basename(at);
-  if (name === "" || userNames(home).has(name.toLowerCase())) return null;
+  if (name === "" || userNames(user).has(name.toLowerCase())) return null;
   return name;
 }
 
@@ -202,67 +211,7 @@ function projectWithoutVault(dir: string | null, home: string): string | null {
   return serverProjectName(dir, null, home);
 }
 
-/** The start of this process, an ISO instant. */
-export function ownStartInstant(now: number = Date.now()): string {
-  return new Date(now - Math.round(process.uptime() * 1000)).toISOString();
-}
-
-/** The clock ticks a second of `/proc` counts (`USER_HZ`, 100 on every Linux the product runs on). */
-const USER_HZ = 100;
-
-/** The fields after a `/proc/<pid>/stat` line's command name. */
-function statFields(pid: number): string[] {
-  const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
-  // The command name sits in parentheses and may hold spaces or ")".
-  return stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-}
-
-/** The boot time of this machine in seconds since the epoch, from `/proc/stat`. */
-function bootSeconds(): number | null {
-  const line = /^btime (\d+)$/m.exec(readFileSync("/proc/stat", "utf8"));
-  return line === null ? null : Number(line[1]);
-}
-
-/** The longest first argument read: a path is no longer on Linux. */
-const FIRST_ARGUMENT_MAX = 4096;
-
-/**
- * The first argument in NUL-separated argument file `file` (a
- * `/proc/<pid>/cmdline`), read a byte at a time up to its NUL, so no byte
- * of a later argument (which may carry a secret) is ever read; `null` when
- * it is longer than a path can be. Throws when the file cannot be read.
- */
-export function firstArgument(file: string): string | null {
-  const fd = openSync(file, "r");
-  try {
-    const bytes = Buffer.alloc(FIRST_ARGUMENT_MAX);
-    for (let at = 0; at < FIRST_ARGUMENT_MAX; at += 1) {
-      if (readSync(fd, bytes, at, 1, null) === 0 || bytes[at] === 0) {
-        return bytes.subarray(0, at).toString("utf8");
-      }
-    }
-    return null;
-  } finally {
-    closeSync(fd);
-  }
-}
-
-/** The program name process `pid` was started as: the last part of its first argument, else its command name. */
-function programName(pid: number): string | null {
-  try {
-    const first = firstArgument(`/proc/${pid}/cmdline`) ?? "";
-    const name = basename(first);
-    if (name !== "") return name;
-  } catch {
-    // fall back to the command name
-  }
-  try {
-    return readFileSync(`/proc/${pid}/comm`, "utf8").trim() || null;
-  } catch {
-    return null;
-  }
-}
-
+/** What `read` gives, `null` when it cannot be read. */
 function attempt<T>(read: () => T): T | null {
   try {
     return read();
@@ -271,81 +220,18 @@ function attempt<T>(read: () => T): T | null {
   }
 }
 
-/** The user that owns process `pid`, from its `/proc` folder; `null` when it cannot be read. */
-const ownerOf = (pid: number): number | null => attempt(() => statSync(`/proc/${pid}`).uid);
-
-/** The start of process `pid` in clock ticks since boot, `null` when it cannot be read. */
-function startTicks(pid: number): string | null {
-  const ticks = attempt(() => statFields(pid))?.[19];
-  return ticks !== undefined && /^\d+$/.test(ticks) ? ticks : null;
-}
-
 /**
- * The host of server `pid` whose parent is `parent`: the parent's program
- * name, read only of a parent of the same user `uid` that started no later
- * than the server and is the same process after the read.
+ * The facts of an old mark's server from what the caller read of its
+ * process (`null`: nothing is known), named by the rules above: the host by
+ * the parent's program, the folder by its last part, the project by the
+ * repository, and nothing that names `user`.
  */
-function parentHost(parent: number, serverTicks: string, uid: number, home: string): string | null {
-  if (!Number.isInteger(parent) || parent <= 0 || ownerOf(parent) !== uid) return null;
-  const before = startTicks(parent);
-  if (before === null || BigInt(before) > BigInt(serverTicks)) return null;
-  const name = programName(parent);
-  return startTicks(parent) === before ? serverHostName(name, home) : null;
-}
-
-/** What {@link processServerFacts} may take besides the process: for a test. */
-export interface ProcessFactsOptions {
-  /** The home folder of the user this check runs as, supplied by the caller. */
-  readonly home: string;
-  /** The system (default `process.platform`); only Linux is read. */
-  readonly platform?: string;
-  /** Reads the start identity of process `pid` (default `processStartIdentity`). */
-  readonly identity?: (pid: number) => string | null;
-  /** The user the process must belong to (default the user this check runs as). */
-  readonly uid?: number;
-}
-
-/**
- * What `/proc` tells of live server `pid` whose mark recorded the start
- * identity `recorded`, on Linux; {@link NO_SERVER_FACTS} elsewhere, when the
- * process is not proven to be that server of this user before and after
- * the reads (see the module docblock), or when nothing can be read. Each
- * fact is read on its own, so one that cannot be read leaves the others.
- * Never throws.
- */
-export function processServerFacts(
-  pid: number,
-  recorded: string,
-  options: ProcessFactsOptions,
-): OutdatedServerFacts {
-  if ((options.platform ?? process.platform) !== "linux") return NO_SERVER_FACTS;
-  const identity = options.identity ?? ((p: number) => processStartIdentity(p));
-  const uid = options.uid ?? process.getuid?.();
-  const home = options.home;
-  if (uid === undefined || recorded === "") return NO_SERVER_FACTS;
-  // The process that holds the id now must be the server that wrote the mark,
-  if (attempt(() => identity(pid)) !== recorded) return NO_SERVER_FACTS;
-  // and this user's, before its folder is read.
-  if (ownerOf(pid) !== uid) return NO_SERVER_FACTS;
-  const fields = attempt(() => statFields(pid));
-  const ticks = fields?.[19];
-  const serverTicks = ticks !== undefined && /^\d+$/.test(ticks) ? ticks : null;
-  const host =
-    fields === null || serverTicks === null
-      ? null
-      : parentHost(Number(fields[1]), serverTicks, uid, home);
-  const cwd = attempt(() => readlinkSync(`/proc/${pid}/cwd`));
-  const boot = attempt(bootSeconds);
-  const started =
-    serverTicks !== null && boot !== null
-      ? new Date((boot + Number(serverTicks) / USER_HZ) * 1000).toISOString()
-      : null;
-  const facts: OutdatedServerFacts = {
-    host,
-    project: projectWithoutVault(cwd, home),
-    folder: serverFolderName(cwd, home),
-    started,
+export function namedServerFacts(raw: RawServerFacts | null, user: PulseUser): OutdatedServerFacts {
+  if (raw === null) return NO_SERVER_FACTS;
+  return {
+    host: serverHostName(raw.parentProgram, user),
+    project: projectWithoutVault(raw.cwd, user.home),
+    folder: serverFolderName(raw.cwd, user),
+    started: raw.started,
   };
-  // A process id reused while it was read describes another process: none of it is kept.
-  return attempt(() => identity(pid)) === recorded ? facts : NO_SERVER_FACTS;
 }
