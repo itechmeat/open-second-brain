@@ -24,6 +24,7 @@ import {
   type MergedLinkPolicy,
 } from "../lint-consolidate.ts";
 import { findDuplicateCandidates } from "../page-dedup.ts";
+import { vaultRelative } from "../../path-safety.ts";
 import { computeTokenFootprint } from "../../audit/token-footprint.ts";
 import { scoreActions, type ActionItem } from "./action-scorer.ts";
 
@@ -122,12 +123,20 @@ export function collectMaintenanceActions(
   // An omitted predicate sees everything: the fallback keeps an
   // unscoped call's output byte-identical to the pre-predicate shape.
   const visible = opts.visible ?? (() => true);
+  // The file as well as the id it claims: two files may claim one id, and
+  // only one of them be the caller's to see.
+  const pageVisible = (path: string): boolean =>
+    opts.visible === undefined || visible(vaultRelative(path, vault));
   let dedupCandidates: Array<{ canonicalId: string; secondaryCount: number }> = [];
   let staleByLifecycle: Array<{ id: string; ageDays: number }> = [];
   let brokenLinks: Array<{ path: string; from: string }> = [];
   let tokenFootprint: { total: number; warnThreshold: number } | undefined;
 
-  const dedup = collectSignal("dedup", onError, () => findDuplicateCandidates(vault));
+  const dedup = collectSignal("dedup", onError, () =>
+    // Bounded before the pages are grouped: a page the caller may not see
+    // may be the oldest of a group whose other members it may.
+    findDuplicateCandidates(vault, pageVisible),
+  );
   if (dedup !== undefined) {
     dedupCandidates = dedup.candidates
       // A hidden canonical drops the whole row: its id is the row's
@@ -146,7 +155,7 @@ export function collectMaintenanceActions(
   );
   if (lint !== undefined) {
     staleByLifecycle = lint.demotions
-      .filter((d) => visible(d.id))
+      .filter((d) => visible(d.id) && pageVisible(d.path))
       .map((d) => ({
         id: d.id,
         ageDays: d.ageDays,

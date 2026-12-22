@@ -108,6 +108,11 @@ export interface EntitySemanticDedupOptions {
 
 export interface EntityLexicalOptions {
   readonly threshold?: number;
+  /**
+   * The records to compare, asked before the candidate cap: one it leaves
+   * out joins no pair and takes no slot. Absent, every active record.
+   */
+  readonly keep?: (entity: BrainEntity) => boolean;
 }
 
 /** Resolved default-off config surface for the pass. */
@@ -199,9 +204,11 @@ export function entityEvolutionChain(entity: BrainEntity): ReadonlyArray<string>
 }
 
 /** Active entities, id-sorted, capped — the comparison universe. */
-function activeEntities(vault: string): BrainEntity[] {
-  const entities = buildEntityIndex(vault).entities.filter((e) =>
-    entityStatusInScope(e.status, ENTITY_STATUS_SCOPE.canonical),
+function activeEntities(vault: string, keep?: (entity: BrainEntity) => boolean): BrainEntity[] {
+  const entities = buildEntityIndex(vault).entities.filter(
+    (e) =>
+      entityStatusInScope(e.status, ENTITY_STATUS_SCOPE.canonical) &&
+      (keep === undefined || keep(e)),
   );
   return entities.slice(0, ENTITY_DEDUP_CANDIDATE_CAP);
 }
@@ -311,7 +318,7 @@ export function entityLexicalAliasCandidates(
   opts: EntityLexicalOptions = {},
 ): ReadonlyArray<EntityAliasCandidate> {
   const threshold = opts.threshold ?? ENTITY_DEDUP_LEXICAL_THRESHOLD;
-  const pairs = comparablePairs(activeEntities(vault));
+  const pairs = comparablePairs(activeEntities(vault, opts.keep));
   const out: EntityAliasCandidate[] = [];
   for (const { a, b } of pairs) {
     const similarity = jaccard(tokenise(a.name), tokenise(b.name));

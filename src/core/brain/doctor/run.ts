@@ -46,7 +46,7 @@
 import { requirePolicyOperations, MissingOperationError } from "../../paths/index.ts";
 import { join, relative, resolve } from "node:path";
 
-import { toPosix } from "../../path-safety.ts";
+import { toPosix, vaultRelative } from "../../path-safety.ts";
 import { lookAtDirectory } from "../../vault-unexaminable.ts";
 import { BRAIN_ROOT_REL } from "../path-constants.ts";
 
@@ -82,7 +82,11 @@ import { duplicateIdCheck, preferenceCheck, retiredCheck, signalCheck } from "./
 import type { LogSnapshot } from "../notes/index.ts";
 import { requireMarkerGrammar } from "../text/neutralize-markdown.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../link-graph/index.ts";
-import { readAllPreferenceRecords, requireKnownBasenames } from "./records.ts";
+import {
+  type PreferenceRecord,
+  readAllPreferenceRecords,
+  requireKnownBasenames,
+} from "./records.ts";
 import { embeddingSunsetCheck } from "./embedding-sunset-check.ts";
 import { embeddingsHealthCheck } from "./embeddings-health-check.ts";
 import { chunkHoldsCheck } from "./chunk-holds-check.ts";
@@ -905,6 +909,15 @@ function resolveContext(
   // Read in the literal's own order below, so the uncertainty stream keeps
   // the order it has always had.
   let logSnapshot: LogSnapshot;
+  // The preference lints compare records with one another, and a finding
+  // with one member the reader may not read is dropped whole afterwards.
+  // Bounded here, it names the readable members alone, as it would in the
+  // same vault without that record.
+  const readable = opts.readable;
+  const admitted = (records: ReadonlyArray<PreferenceRecord>): ReadonlyArray<PreferenceRecord> =>
+    readable === undefined
+      ? records
+      : records.filter((record) => readable(vaultRelative(record.path, vault)));
   return {
     policy: opts.policy,
     vault,
@@ -931,16 +944,18 @@ function resolveContext(
     idIndex: new Map<string, string[]>(),
     // Built once and fed to every lint that needs them, rather than
     // re-parsing the same files five times.
-    preferences: readAllPreferenceRecords(
-      vault,
-      {
-        site: CONTEXT_SITE,
-        consequence:
-          "no preference in it was loaded, so every preference-hygiene lint below reports on a " +
-          "subset of the store",
-        uncertain,
-      },
-      opts.configPath,
+    preferences: admitted(
+      readAllPreferenceRecords(
+        vault,
+        {
+          site: CONTEXT_SITE,
+          consequence:
+            "no preference in it was loaded, so every preference-hygiene lint below reports on a " +
+            "subset of the store",
+          uncertain,
+        },
+        opts.configPath,
+      ),
     ),
     logs: (logSnapshot = opts.policy.readLogSnapshot(
       vault,
