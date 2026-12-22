@@ -31,9 +31,9 @@ rg -n '\bcatch\b' src/core/dream
 git grep -n 'core/dream/' -- 'src/**/module.json'                    # declared modules that except a file of the unit
 ```
 
-**Preconditions.** Both parts of `search-door`, both parts of `store-migration-door`, and the correction of Decision 2 are merged. `MissingOperationError` arrives with the first part of `search-door`.
+**Preconditions.** Both parts of `search-door`, both parts of `store-migration-door`, and both corrections of Decision 2 are merged. `MissingOperationError` arrives with the first part of `search-door`.
 
-## Decision 1. One pull request, after one correction
+## Decision 1. One pull request, after two corrections
 
 | Work | Acceptance | A violation that must fail |
 | --- | --- | --- |
@@ -47,7 +47,7 @@ One pull request carries all of it. The neighbours needed two because their earl
 
 The correction is a pull request of its own and merges first, for a safety reason: it changes what a pass writes, while this change must be able to state that no result changes. It also reaches users without waiting for two other modules.
 
-One result does change, and it is the first commit of the pull request: F4 of Decision 2, a release that cannot read its own coverage. Recorded reports and records are taken after it, so every later slice is compared with a base that holds it.
+A second correction, `dream-release-coverage`, repairs F4 and F5 of Decision 2 and merges before this change for the same reason. Recorded reports and records are taken after both, so no slice of this change alters a result.
 
 The deltas for policy, rules, search and store migration modify or extend requirements that the neighbouring changes add. They are archived after those changes. Of these four capabilities none is in `openspec/specs/` today (M); one that is still missing at the archive is carried there first. The number of groups in the rules delta counts the read groups of both neighbours; task 0.2 counts them again.
 
@@ -103,13 +103,14 @@ The ten steps of `docs/module-graduation.md` and where each is decided:
 
 The same correction puts the run files behind the owner restriction, refuses a rollup target with a backslash, and reports settings that cannot be read as unknown.
 
-**Broken today, repaired first by this change.** F4: `lastCoveredWindow` folds the records it can read and ignores the list of unreadable shards. With three covered days and the record of the last one damaged, a release is written that names the second day (M, on a scratch store). The next owner waits for that day only, so it may evaluate the third again. The repair: a release that cannot read its own coverage whole, a record whose body is pending included, is refused and writes nothing.
+**Repaired by the second correction.** Its tests are part of the base too:
 
-- `dream owner --release` and `brain_dream_owner` answer with a refusal that names the unreadable shard. No other error type is absorbed for it.
-- A pending request stays pending. The look returns no hand-over, and `dream owner` and the doctor say why the request waits.
-- The forced take of the other device stays the way out. It needs no release and already warns that windows may be missing.
+| Id | What happened | What holds after it | Test |
+| --- | --- | --- | --- |
+| F4 | A release named the last window among the records that could be read, so a damaged last day gave the day before it, and the next owner could evaluate the lost day again | A release that cannot read its own coverage whole, a record whose body is pending included, is refused, names the file and writes nothing. A pending request stays pending and the status and the doctor say why. The forced take works | `dream-owner/release-coverage.test.ts` |
+| F5 | On a brain served from the store, a pass wrote its first window, a snapshot and the accepted queue answers before the gate of a store migration refused it, and a stage was not refused | Every live entry asks the freeze and the gate before its first write (`assertDreamMayWrite` in `src/core/dream/owner/gate.ts`) | `tests/cli/dream-write-gate.test.ts`, for both kinds of brain, from each command, the tool with its staged forms, and the queue |
 
-The reproducing test, a case in `dream-replay/transfer.test.ts`, is the first code task.
+The check adds two edges to `owner/gate.ts`, to the migration gate and to the content write gates of storage; task 0.2 counts them.
 
 **Without a test.** G1, G3 and G4 were probed on scratch brains and hold today; of G2 the case of a missing snapshot folder was. Their tests are the first tasks. The rule for all rows: a property test that fails is stated here and repaired before a slice touches its file.
 
@@ -122,7 +123,6 @@ The reproducing test, a case in `dream-replay/transfer.test.ts`, is the first co
 | G5 | One configuration decides every read and write, by the value that is passed | `dream-one-configuration.test.ts`: the environment names a decoy store that must stay byte-identical, for each entry. It runs a second time in a disposable copy whose `withConfigFile` only calls its argument (Decision 4, "The configuration") |
 | G6 | A missing operation is refused by name before the first read or write | one case for each entry and member (Decision 5) |
 | G7 | Two brains in one process do not affect each other, a failed claim release included | `tests/contract/dream-two-vaults.test.ts` |
-| G8 | A whole live pass, a stage and an apply on a frozen vault, and during a migration, are refused and change no rule, signal or record | `dream-write-lane.test.ts`. The guards have tests of their own (`freeze-write-lane.test.ts`); which of them a whole pass meets first is recorded, not assumed |
 
 ## Decision 3. Names that need no port
 
@@ -366,7 +366,7 @@ If the replay shows a behaviour the model forbids, the work stops with the code 
 3. `tests/cli/dream-routes.test.ts` pins the routes of Decision 6. The hook pins stay in their file.
 4. `tests/contract/dream-operations.test.ts` compares every composer with the declared bindings, for each of the entries that start a pass. It covers the ports of D3 to D7 at each entry too, by name `resolveConfiguredSecret`, owner protection, `mayShareRecord` and `processAlive`: a permissive stand-in for one of them must fail.
 5. The censuses keep their populations and allowed counts: write sites, append shards, migration gates, window contexts, progress, self spawn, vault guards and brain literals. A write reached through a port keeps its handler. Three of them recognise a site by its text, so the text stays: `launcher.spawn(` in `due.ts`, the `o2bCommand(` call in `agent-executor.ts`, and the direct write calls of the dream files that `vault-guard-census.test.ts` lists with a reason. The census of window contexts reads imports only and cannot see a clock or a log reader that arrives as a member of D1. The operations test therefore also refuses a member of D1 or D2 whose binding is `logDayReader`, `readStoreLogEvents` or an export of `evidence-read.ts`.
-6. Reports of `brain dream`, `dream run`, the statuses and the tools are recorded on the base, after the correction, and compared byte for byte.
+6. Reports of `brain dream`, `dream run`, the statuses and the tools are recorded on the base, after both corrections, and compared byte for byte.
 7. Each guard and promise has one recorded run that fails with the behaviour removed.
 
 ## Risks

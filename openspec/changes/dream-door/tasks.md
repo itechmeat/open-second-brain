@@ -18,8 +18,7 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 
 | Slice | Files it touches |
 | --- | --- |
-| 1.1, the release (F4) | `replay/transfer.ts`, `owner/owner.ts`, `owner/status.ts`, the two release surfaces and `dream-replay/transfer.test.ts`; it starts from the merged correction, which changes the first file too |
-| 1.2 to 1.5 and 1.8 | new tests and cases |
+| 1.1 to 1.5 | new tests and cases |
 | 2.1 | the direction test |
 | 2.3, the half of the cross-topic ledger | `dream-plan-cross-topic.ts`, `replay/ledgers.ts`, the new `replay/window-ledgers.ts` |
 | 3.1 | `trigger/record.ts` |
@@ -37,14 +36,13 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 
 ## 1. Safety properties (design Decision 2)
 
-- [ ] 1.1 F4, the first code task. Write the reproducing case: three covered days, the record of the third damaged, a release. It fails today, because the release names the second day. Then refuse, for the explicit release and for a pending request, also with a pending body, and state the reason in the command, the tool, `dream owner` and the doctor.
+- [ ] 1.1 Run the tests of both corrections on the merged base before any code moves. They stay unchanged through every slice.
 - [ ] 1.2 Run each test named in the table of held properties alone, and once with its guard removed. Correct a row that names the wrong test.
 - [ ] 1.3 G1: the interrupted pass on a brain without a store.
 - [ ] 1.4 G2 and G3: the failed snapshot and the restore.
 - [ ] 1.5 G4: the bundle applied and not archived, in `dream-stage-lifecycle.test.ts`.
 - [ ] 1.6 G5 for `dream run`, the lane, the tools, the scan and the staged forms, with the scope of the correction in place. The second run, without the scope, lists the calls that lack a parameter; it is green at the end of section 3.
 - [ ] 1.7 G7: two brains in one process, with a failed claim release in each.
-- [ ] 1.8 G8: a live pass, a stage and an apply on a frozen vault and during a migration.
 
 ## 2. Names and ledgers (design Decisions 3 and 6)
 

@@ -236,7 +236,7 @@ The look of the day check SHALL be synchronous, SHALL load neither the pass nor 
 
 ### Requirement: Results and the order of work do not change
 
-A live pass, a dry run, a step, the staged lifecycle, the queue, the executors and the replay SHALL produce the records, pages, prompts, reports, exit codes and errors of the base, which includes the correction and the refusal of a release that cannot read its coverage. The set and the order of the registered work operations SHALL be those of the base at every surface. No existing assertion, snapshot, fixture or census SHALL be weakened.
+A live pass, a dry run, a step, the staged lifecycle, the queue, the executors and the replay SHALL produce the records, pages, prompts, reports, exit codes and errors of the base, which includes both corrections. The set and the order of the registered work operations SHALL be those of the base at every surface. No existing assertion, snapshot, fixture or census SHALL be weakened.
 
 #### Scenario: Recorded reports
 
