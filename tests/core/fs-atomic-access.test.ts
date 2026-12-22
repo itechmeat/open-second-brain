@@ -201,15 +201,12 @@ describe.skipIf(IS_WINDOWS)("a write that follows links", () => {
     }
   });
 
-  test.skipIf(process.platform === "win32")(
-    "keeps a backslash inside a POSIX link target as a filename character",
-    () => {
-      writeFileSync(join(tmp, "name\\"), "before");
-      symlinkSync("name\\", join(tmp, "link"));
-      atomicWriteFileSync(join(tmp, "link"), "after", HOST_FILE_WRITE);
-      expect(readFileSync(join(tmp, "name\\"), "utf8")).toBe("after");
-    },
-  );
+  test("keeps a backslash inside a POSIX link target as a filename character", () => {
+    writeFileSync(join(tmp, "name\\"), "before");
+    symlinkSync("name\\", join(tmp, "link"));
+    atomicWriteFileSync(join(tmp, "link"), "after", HOST_FILE_WRITE);
+    expect(readFileSync(join(tmp, "name\\"), "utf8")).toBe("after");
+  });
 
   test("creates the absent file a link names, private", () => {
     symlinkSync(join(tmp, "real"), join(tmp, "link"));

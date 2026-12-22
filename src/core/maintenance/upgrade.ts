@@ -25,7 +25,12 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { atomicWriteFileSync, fileMatchesExpected, isFileDrift } from "../fs-atomic.ts";
+import {
+  atomicWriteFileSync,
+  fileMatchesExpected,
+  isFileDrift,
+  linkTargetParts,
+} from "../fs-atomic.ts";
 import { digestVerifies, sealWithDigest } from "../integrity/index.ts";
 import {
   FrontmatterEditError,
@@ -286,6 +291,18 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeA
   }
 
   const now = opts.now ?? new Date();
+  const escapingLinks = plan.files
+    .filter(
+      (file) => file.status === "update" && snapshotRefusesLink(vault, join(vault, file.path)),
+    )
+    .map((file) => file.path);
+  if (escapingLinks.length > 0) {
+    process.stderr.write(
+      `warning: the snapshot of this upgrade records symbolic links that escape the Brain tree ` +
+        `(${escapingLinks.join(", ")}); a rollback of this run will refuse the archive until they ` +
+        "are replaced. The upgrade replaces each such link with a regular file.\n",
+    );
+  }
   // Through the gate, not `createSnapshot` directly: the gate is what
   // enforces `snapshots.retention_count` (with this archive protected).
   // Calling `createSnapshot` here let upgrade archives bypass retention
@@ -380,8 +397,7 @@ function managedTarget(vault: string, file: UpgradeFilePlan): string {
   const linkDir = relative(brain, dirname(path));
   if (linkDir === ".." || linkDir.startsWith(`..${sep}`)) return path;
   const segments = linkDir === "" ? [] : linkDir.split(sep);
-  const separators = process.platform === "win32" ? /[\\/]/ : "/";
-  for (const part of recorded.split(separators)) {
+  for (const part of linkTargetParts(recorded)) {
     if (part === "" || part === ".") continue;
     if (part === "..") {
       if (segments.length === 0) return path;
@@ -397,6 +413,32 @@ function managedTarget(vault: string, file: UpgradeFilePlan): string {
   // No symlink hop anywhere in the chain: the recorded path is the target.
   if (target !== join(realBrain, rel)) return path;
   return lstatSync(target, { throwIfNoEntry: false })?.isFile() === true ? target : path;
+}
+
+/** Whether the snapshot's symlink check would refuse `path` on restore. */
+function snapshotRefusesLink(vault: string, path: string): boolean {
+  if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() !== true) return false;
+  const recorded = readlinkSync(path);
+  if (isAbsolute(recorded)) return true;
+  const brain = resolve(brainDirs(vault).brain);
+  let depth = relative(brain, dirname(path))
+    .split(sep)
+    .filter((part) => part !== "" && part !== ".").length;
+  for (const part of linkTargetParts(recorded)) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      depth -= 1;
+      if (depth < 0) return true;
+    } else {
+      depth += 1;
+    }
+  }
+  try {
+    const target = realpathSync(path);
+    return !target.startsWith(`${realpathSync(brain)}${sep}`);
+  } catch {
+    return false;
+  }
 }
 
 function planBrainYaml(vault: string, configPath: string): UpgradeFilePlan {

@@ -184,14 +184,24 @@ function isSymbolicLink(path: string): boolean {
 }
 
 /**
+ * The pieces of a raw symbolic-link target, split at the separators of the
+ * running platform. On POSIX a backslash is an ordinary filename character.
+ */
+const LINK_SEPARATOR = process.platform === "win32" ? /[\\/]/ : "/";
+
+/** `target` split into its path segments, separator rules per platform. */
+export function linkTargetParts(target: string): string[] {
+  return target.split(LINK_SEPARATOR);
+}
+
+/**
  * Whether a symbolic link's raw target names a directory: it ends in a
  * separator or in `.` / `..`. Resolving such a target with `dirname` and
  * `basename` would drop that requirement and let a link to `real/` or
  * `real/.` (where `real` is a regular file) be written as `real`.
  */
 function namesDirectoryTarget(target: string): boolean {
-  const separators = process.platform === "win32" ? /[\\/]/ : "/";
-  const last = target.split(separators).at(-1);
+  const last = linkTargetParts(target).at(-1);
   return last === "" || last === "." || last === "..";
 }
 
