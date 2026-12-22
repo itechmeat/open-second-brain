@@ -274,23 +274,25 @@ function loadPayload(args: ParsedInstallArgs, env: InstallEnv) {
  * function. This verb supplies only what it alone owns: the resolved vault
  * and the live adapter registry.
  */
-async function ownershipFor(env: InstallEnv, configPath: string): Promise<DataOwnership> {
+async function ownershipMeasure(configPath: string): Promise<(env: InstallEnv) => DataOwnership> {
   const { resolveSearchConfig } = await (
     await import("../../core/search/index.ts")
   )
     .openSearch()
     .config();
-  return measureDataOwnership(
-    {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      vault: env.vault,
-      configPath,
-      adapterTargets: defaultRegistry.targets(),
-      searchOperations: await searchConfigOperations(configPath),
-    },
-    { resolveSearchConfig },
-  );
+  const searchOperations = await searchConfigOperations(configPath);
+  return (env) =>
+    measureDataOwnership(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        vault: env.vault,
+        configPath,
+        adapterTargets: defaultRegistry.targets(),
+        searchOperations,
+      },
+      { resolveSearchConfig },
+    );
 }
 
 export async function cmdInstall(argv: string[]): Promise<number> {
@@ -605,6 +607,9 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
 
   let instructionApply: ReturnType<typeof applyInstructionBlock> | null = null;
   try {
+    // Loaded before anything is written: a failed load leaves the machine
+    // untouched instead of losing the receipt of a finished install.
+    const measureOwnership = await ownershipMeasure(args.config);
     const result = adapter.apply(plan, payload, env, opts);
     // t_ba41a78a B3: the instruction write runs after the adapter apply,
     // under the SAME consent verdict - the prompt above covered both
@@ -629,7 +634,7 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
     // An apply that returned changed the machine, so the close fires
     // unconditionally here - unlike verify, where exit 0 also covers a
     // runtime nobody installed.
-    const ownership = await ownershipFor(env, args.config);
+    const ownership = measureOwnership(env);
     if (args.json) {
       // The instruction-block outcome rides the apply payload (the
       // uninstall payload has carried the same-named field since its step
@@ -731,7 +736,7 @@ async function runCheck(args: ParsedInstallArgs): Promise<number> {
   // code would be the entire output of a run where the install did
   // nothing, congratulating an operator on a brain nothing points at.
   const ownership = results.some((r) => r.status === "ok")
-    ? await ownershipFor(env, args.config)
+    ? (await ownershipMeasure(args.config))(env)
     : null;
   if (args.json) {
     process.stdout.write(renderVerifyJson(results, ownership));

@@ -45,8 +45,6 @@ interface Route {
   readonly atLaunch?: true;
   /** False for a command that reads no vault. */
   readonly takesVault?: false;
-  /** False for a verb that reads no search operation. */
-  readonly opens?: false;
   readonly pin: number;
   readonly base: number;
 }
@@ -56,10 +54,10 @@ const ROUTES: ReadonlyArray<Route> = [
     args: ["search", "query", "beta", "--json"],
     verb: "query.ts",
     exitCode: 0,
-    pin: 578,
+    pin: 568,
     base: 669,
   },
-  { args: ["search", "beta", "--json"], verb: "query.ts", exitCode: 0, pin: 578, base: 669 },
+  { args: ["search", "beta", "--json"], verb: "query.ts", exitCode: 0, pin: 568, base: 669 },
   {
     args: ["search", "expand", "--chunk", "1", "--json"],
     verb: "expand.ts",
@@ -199,7 +197,7 @@ const ROUTES: ReadonlyArray<Route> = [
     ],
     exitCode: 0,
     takesVault: false,
-    pin: 843,
+    pin: 842,
     base: 857,
   },
   { args: ["brain", "tune", "status", "--json"], exitCode: 0, pin: 539, base: 619 },
@@ -241,7 +239,7 @@ describe("the commands of the search module", () => {
       const now = route.atLaunch === true ? realNowIso() : ROUTE_NOW_ISO;
       const trace = traceCliRoute([...args, ...vault], env, f.root, now);
       expect(trace.exitCode).toBe(route.exitCode);
-      expect(trace.files.includes(OPENER)).toBe(route.opens ?? true);
+      expect(trace.files.includes(OPENER)).toBe(true);
       if (route.verb !== undefined) {
         expect(trace.files.filter((file) => file.startsWith(VERBS))).toEqual([
           `${VERBS}${route.verb}`,

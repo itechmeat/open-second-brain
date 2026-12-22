@@ -60,7 +60,7 @@ const COMMANDS: ReadonlyArray<{
     pin: 401,
     base: 476,
   },
-  { args: ["schema", "report", "--json"], pin: 437, base: 695 },
+  { args: ["schema", "report", "--json"], pin: 411, base: 695 },
   { args: ["label", "alpha.md", "--show", "--json"], opens: false, pin: 320, base: 426 },
   { args: ["label", "alpha.md", "priority=high", "--json"], exitCode: 2, pin: 403, base: 475 },
   {
@@ -72,10 +72,10 @@ const COMMANDS: ReadonlyArray<{
   },
   { args: ["attr", "alpha.md", "--show", "--json"], pin: 311, base: 414 },
   { args: ["dead-end", "list", "--json"], pin: 388, base: 474 },
-  { args: ["design-note", "Route pin", "--json"], pin: 458, base: 525 },
+  { args: ["design-note", "Route pin", "--json"], pin: 437, base: 525 },
   { args: ["tension", "list", "--json"], pin: 346, base: 436 },
-  { args: ["truth", "slots", "--json"], pin: 413, base: 469 },
-  { args: ["truth", "slots", "--entity", "Route pin", "--json"], pin: 413, base: 469 },
+  { args: ["truth", "slots", "--json"], pin: 392, base: 469 },
+  { args: ["truth", "slots", "--entity", "Route pin", "--json"], pin: 392, base: 469 },
   {
     args: [
       "truth",
@@ -91,13 +91,13 @@ const COMMANDS: ReadonlyArray<{
       "--json",
     ],
     without: TRUTH_ONLY,
-    pin: 388,
+    pin: 367,
     base: 469,
   },
-  { args: ["truth", "conflicts", "--json"], pin: 413, base: 469 },
-  { args: ["truth", "aggregate", "--json"], pin: 413, base: 469 },
-  { args: ["truth", "collisions", "--json"], pin: 413, base: 469 },
-  { args: ["truth", "events", "--json"], pin: 471, base: 518 },
+  { args: ["truth", "conflicts", "--json"], pin: 392, base: 469 },
+  { args: ["truth", "aggregate", "--json"], pin: 392, base: 469 },
+  { args: ["truth", "collisions", "--json"], pin: 392, base: 469 },
+  { args: ["truth", "events", "--json"], pin: 451, base: 518 },
   {
     args: [
       "truth",
@@ -114,7 +114,7 @@ const COMMANDS: ReadonlyArray<{
       "alpha.md",
       "--json",
     ],
-    pin: 413,
+    pin: 392,
     base: 469,
   },
   {
@@ -122,7 +122,7 @@ const COMMANDS: ReadonlyArray<{
     without: TRUTH_ONLY,
     exitCode: 1,
     refusal: "claim sweep refused",
-    pin: 388,
+    pin: 367,
     base: 469,
   },
   {

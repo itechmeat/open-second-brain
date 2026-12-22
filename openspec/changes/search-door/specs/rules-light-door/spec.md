@@ -7,6 +7,31 @@
 
 ## MODIFIED Requirements
 
+### Requirement: The door holds the opener and the types
+
+`src/core/rules/index.ts` SHALL export the value `openRules` and type names only: the opener types
+`RulesHandle`, `RulesGroups`, `RulesGroupName`, `RulesGroupsOf` and the 23 group interfaces, 74 type
+names of the rule lifecycle door, `RankAdjustExclusion`, `RankAdjustVerdict` and `WriteDispositionPolicy`, each forwarded from the file that declares
+it. The types `MergePointerLookup`, `PageLifecycle` and `RulesBlockId` SHALL be exports of the `core/paths`
+door and the type `MirrorOutcome` an export of `src/core/brain/log.ts`, never of this door. No value the rule
+lifecycle door exported SHALL be an export of the door. Loading the door SHALL load the door and
+`src/core/rules/open.ts` and no other source file.
+
+#### Scenario: The inventory is checked
+
+- **WHEN** the exports of the door are compared with the pinned inventory
+- **THEN** the only value is `openRules` and every type name is forwarded from the file that declares it
+
+#### Scenario: A value returns to the door
+
+- **WHEN** a value re-export such as `appendApplyEvidence` is added to the door
+- **THEN** the door test fails on the inventory of values
+
+#### Scenario: The door is loaded
+
+- **WHEN** the static closure of the door is computed
+- **THEN** it holds `src/core/rules/index.ts` and `src/core/rules/open.ts`
+
 ### Requirement: The handle has its pinned groups
 
 The handle `openRules()` returns SHALL have the method `groups` and one method per group, 23 in all: `facts`, `signals`, `preferencePages`, `preferences`, `pages`, `pageRecords`, `gates`, `checks`, `vaultMap`, `subjects`, `evidence`, `lifecycle`, `expiry`, `digests`, `capture`, `extraction`, `standing`, `trust`, `mirror`, `prefilter`, `retrieval`, `recordReads` and `pinnedRead`, each typed by the group interface of its name. `vaultMap` SHALL load `gates/role-tokens.ts` alone and `pageRecords` SHALL load `memory-page-records.ts` alone.

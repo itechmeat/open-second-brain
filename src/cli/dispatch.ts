@@ -697,7 +697,8 @@ async function cmdDoctor(argv: string[]): Promise<number> {
         vault,
         config,
         cwd: process.cwd(),
-        searchOperations: await searchConfigOperations(defaultConfigPath()),
+        // The probes resolve `config`, so its needs decide what is composed.
+        searchOperations: await searchConfigOperations(config),
       });
     } catch (exc) {
       process.stderr.write(`error: doctor readiness failed: ${(exc as Error).message ?? exc}\n`);

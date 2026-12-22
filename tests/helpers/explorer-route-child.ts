@@ -21,6 +21,7 @@ const inputs = {
 };
 const server = buildLiveServer(vault, 0, {
   ...inputs,
+  searchOperations: async () => searchOperations,
   doctorPass: (target, options) =>
     runDoctor(
       target,

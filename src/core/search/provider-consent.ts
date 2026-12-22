@@ -75,7 +75,7 @@
  * place - the frozen object and the derived union - are what ship.
  */
 
-import { ConfigReadError, discoverConfigAt } from "../paths/index.ts";
+import { ConfigReadError, discoverConfigAt, MissingOperationError } from "../paths/index.ts";
 import { envOrConfig, parseBool } from "../validate.ts";
 import { resolveSemanticCapability, type SemanticCapability } from "./capability-tier.ts";
 import type { ResolvedEmbeddingConfig } from "./types.ts";
@@ -304,7 +304,9 @@ export function resolveProviderConsent(request: ProviderConsentRequest): Provide
   // unmeasured rather than as a decision the operator made.
   const { configPath } = request;
   if (configPath === undefined) {
-    throw new TypeError("resolveProviderConsent requires the configuration path from the caller");
+    throw new MissingOperationError(
+      "resolveProviderConsent requires the configuration path from the caller",
+    );
   }
   let config: Readonly<Record<string, string>> = {};
   if (configPath !== null) {

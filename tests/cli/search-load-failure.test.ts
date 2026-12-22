@@ -5,7 +5,7 @@
  * route that needs the group.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -93,4 +93,70 @@ test("the explorer asks for the recall telemetry on its counts route alone", asy
     { path: "/counts.json", status: 500, asked: true },
   ]);
   expect(JSON.parse(answers[3]!.body)).toEqual({ error: `/counts.json: ${REFUSED_LOAD}` });
+});
+
+test("an install whose search groups cannot be loaded writes nothing", async () => {
+  const host = join(tmp, ".cursor", "mcp.json");
+  const args = ["install", "--target", "cursor", "--apply", "--yes", "--vault", vault];
+  const refused = await run([...args, "--config", config], "config");
+  expect(refused.asked).toContain("config");
+  expect(refused.exitCode).not.toBe(0);
+  expect(refused.stderr).toContain(REFUSED_LOAD);
+  expect(existsSync(host)).toBe(false);
+});
+
+test("an append whose refresh group cannot be loaded leaves the note as it was", async () => {
+  const before = readFileSync(join(vault, "a.md"), "utf8");
+  const result = await runWithRefusedLoad("tests/helpers/mcp-route-child.ts", [], ["freshness"], {
+    ...childOptions(),
+    input: JSON.stringify({
+      vault,
+      configPath: config,
+      name: "brain_append_note",
+      args: { path: "a.md", content: "An added line." },
+    }),
+  });
+  expect(result.asked).toContain("freshness");
+  expect(readFileSync(join(vault, "a.md"), "utf8")).toBe(before);
+});
+
+test("a command names itself when its search group cannot be loaded", async () => {
+  const rows: ReadonlyArray<readonly [ReadonlyArray<string>, SearchGroupName, string]> = [
+    [["brain", "status"], "stamp", "status failed"],
+    [["brain", "health"], "stamp", "health failed"],
+    [["brain", "doctor"], "stamp", "doctor failed"],
+    [["brain", "trigger", "scan"], "stamp", "error:"],
+    [["brain", "context-pack", "--max-tokens", "100"], "packStamp", "context-pack failed"],
+    [["brain", "anticipate", "--session", "s", "--refresh"], "focus", "anticipate failed"],
+    [["brain", "maintenance", "run"], "capability", "maintenance run failed"],
+  ];
+  const answers = await Promise.all(
+    rows.map(async ([args, group]) => await run([...args, "--vault", vault], group)),
+  );
+  for (const [index, [args, group, named]] of rows.entries()) {
+    const { asked, exitCode, stderr } = answers[index]!;
+    expect([args, asked.includes(group), exitCode]).toEqual([args, true, 1]);
+    expect(stderr).toContain(named);
+    expect(stderr).toContain(REFUSED_LOAD);
+    // An answer of the command, not the trace of an uncaught error.
+    expect(stderr).not.toContain("    at ");
+  }
+});
+
+test("an operation that reads no search group answers while the groups are refused", async () => {
+  const commands: ReadonlyArray<ReadonlyArray<string>> = [
+    ["brain", "maintenance", "status", "--json"],
+    ["brain", "clusters", "list"],
+    ["brain", "bridges", "list"],
+    ["brain", "trigger", "list"],
+    ["brain", "recall-telemetry", "gate-list"],
+  ];
+  const answers = await Promise.all(
+    commands.map((args) =>
+      runWithRefusedLoad("src/cli/main.ts", [...args, "--vault", vault], ["*"], childOptions()),
+    ),
+  );
+  expect(answers.map(({ asked, exitCode }) => ({ asked, exitCode }))).toEqual(
+    commands.map(() => ({ asked: [], exitCode: 0 })),
+  );
 });

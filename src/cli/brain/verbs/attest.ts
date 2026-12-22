@@ -229,14 +229,15 @@ async function cmdBrainAttestSign(argv: string[]): Promise<number> {
   const { vault } = brainVerbContext(flags);
   const ingested = await ingestPassphrase("sign", flags);
   if (ingested !== null && "exitCode" in ingested) return ingested.exitCode;
-  const { attestationIndexStampReader } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .stamp();
   return await withPassphraseBridge(ingested, async () => {
     let record: AttestationRecord;
     try {
+      // Inside the bridge, so a failed load still ends with its cleanup.
+      const { attestationIndexStampReader } = await (
+        await import("../../../core/search/index.ts")
+      )
+        .openSearch()
+        .stamp();
       assertAttestationMeasurable(vault);
       const manifest = collectAttestationManifest(vault, {
         readIndexStamp: attestationIndexStampReader(processDirsEnv()),

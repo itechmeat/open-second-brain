@@ -246,7 +246,7 @@ function compileCases(): Map<string, number[]> {
 }
 
 describe("the door of core/brain/policy", () => {
-  test("the inventory holds 9 values and 32 types", () => {
+  test(`the inventory holds ${VALUE_COUNT} values and ${TYPE_COUNT} types`, () => {
     expect([expectedValues.length, expectedTypes.length]).toEqual([VALUE_COUNT, TYPE_COUNT]);
   });
 

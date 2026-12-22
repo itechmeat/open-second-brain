@@ -151,11 +151,6 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
 
   const { config, vault } = brainVerbContext(flags);
 
-  const { resolveSearchConfig, Store } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .groups("config", "store");
   try {
     if (action === "list") {
       const dir = join(vault, "Brain", "clusters");
@@ -244,6 +239,11 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
       }
     }
 
+    const { resolveSearchConfig, Store } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "store");
     const searchConfig = resolveSearchConfig({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),

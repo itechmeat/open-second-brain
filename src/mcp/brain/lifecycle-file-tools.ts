@@ -194,12 +194,12 @@ async function toolBrainNoteLifecycle(
   const deleteLinked = coerceBoolOptional(args, "delete_linked");
   const { expect, strict } = readCountGuardArgs(args);
 
-  const { noteRefreshOperations } = await (
-    await import("../../core/search/index.ts")
-  )
-    .openSearch()
-    .freshness();
   try {
+    const { noteRefreshOperations } = await (
+      await import("../../core/search/index.ts")
+    )
+      .openSearch()
+      .freshness();
     // What the note and folder targets and the link retarget read, loaded
     // here, where the tool runs.
     const { noteLifecycleOperations } = await import("../rule-claims-operations.ts");
@@ -426,12 +426,12 @@ async function toolBrainScaffoldStub(
 
   assertArgumentsMatchAction(args, action);
 
-  const { listDanglingTargets, DANGLING_SCAN_DEFAULT_LIMIT } = await (
-    await import("../../core/search/index.ts")
-  )
-    .openSearch()
-    .links();
   if (action === STUB_SCAFFOLD_ACTION.list) {
+    const { listDanglingTargets, DANGLING_SCAN_DEFAULT_LIMIT } = await (
+      await import("../../core/search/index.ts")
+    )
+      .openSearch()
+      .links();
     const limit = coerceNonNegativeInteger(STUB_TOOL, "limit", args["limit"]);
     const offset = cursorOffsetArg(STUB_TOOL, args);
     // `sources` are vault-relative document paths and `target` is the

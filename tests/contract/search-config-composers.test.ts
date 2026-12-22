@@ -15,6 +15,7 @@ import { searchConfigOperations as hookOperations } from "../../hooks/lib/hook-v
 import { searchConfigOperations as commandOperations } from "../../src/cli/helpers.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { resolveMergedValue, resolveNamedSecret } from "../../src/core/brain/secrets/index.ts";
+import { openDecisionModel } from "../../src/core/decision-model/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { resolveSearchConfig, SEARCH_CONFIG_MEMBERS } from "../../src/core/search/search-config.ts";
@@ -98,8 +99,8 @@ const CASES: ReadonlyArray<{
     needs: ["always", "custody"],
   },
   {
-    name: "the rerank kind of a cross encoder",
-    config: "search_rerank_kind: cross-encoder\n",
+    name: "the rerank kind of an HTTP endpoint",
+    config: "search_rerank_kind: openai-compat\n",
     needs: ["always"],
   },
   {
@@ -145,6 +146,15 @@ for (const [consumer, compose] of Object.entries(COMPOSERS)) {
       const operations = await compose(configPath);
       expect(operations.resolveNamedSecret).toBe(resolveNamedSecret);
       expect(operations.resolveMergedValue).toBe(resolveMergedValue);
+    });
+
+    test("the decision operations are the bindings of the decision model door", async () => {
+      writeFileSync(configPath, "search_rerank_kind: decision-model\n");
+      const operations = await compose(configPath);
+      const door = await openDecisionModel().groups("config");
+      for (const member of SEARCH_CONFIG_MEMBERS.decision) {
+        expect<unknown>(operations[member]).toBe(Reflect.get(door, member));
+      }
     });
 
     test("the vault scope is the one the policy door resolves", async () => {

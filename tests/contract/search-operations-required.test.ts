@@ -57,6 +57,7 @@ import { Store } from "../../src/core/search/store.ts";
 import { WALK_SCOPE_MEMBERS, walkVault, type WalkScope } from "../../src/core/search/walker.ts";
 import { reindexStartInput } from "../../src/cli/helpers.ts";
 import { openDecisionModel } from "../../src/core/decision-model/index.ts";
+import { captureSessionLifecycleEvent } from "../../src/core/brain/session-lifecycle.ts";
 import { collectRuntimeNotices } from "../../src/core/brain/runtime-notices.ts";
 import { defaultRecallRetriever } from "../../src/core/delivery/recall-inject.ts";
 import { buildStoreStatusBlock } from "../../src/core/delivery/store-status.ts";
@@ -80,6 +81,7 @@ import {
   walkScope,
   searchOperations,
 } from "../helpers/search-ports.ts";
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { searchMembers } from "../helpers/search-members.ts";
 
 let env: ReturnType<typeof createTempVault>;
@@ -107,7 +109,7 @@ function without<T extends object>(port: T, member: keyof T, used: string[]): T 
   ) as T;
 }
 
-/** Run `call` with the port short of each member in turn and require the refusal by name. */
+/** Run `call` with the port short of each member in turn, and without it, and require the refusal. */
 async function expectEachRequired<T extends object>(
   port: T,
   members: ReadonlyArray<keyof T & string>,
@@ -127,7 +129,47 @@ async function expectEachRequired<T extends object>(
     expect((refusal as Error).message).toContain(member);
     expect(used).toEqual([]);
   }
+  let absent: unknown;
+  try {
+    await call(undefined as never);
+  } catch (error) {
+    absent = error;
+  }
+  expect(absent).toBeInstanceOf(MissingOperationError);
 }
+
+describe("what a session capture reads of search", () => {
+  const capture = (ports: {
+    readonly stampReads?: PackStampReads;
+    readonly searchOperations?: SearchConfigOperations;
+  }) =>
+    captureSessionLifecycleEvent(
+      env.vault,
+      { hook_event_name: "SessionStart", session_id: "s-1" },
+      {
+        stampReads,
+        searchOperations,
+        ...ports,
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath: join(env.vault, "machine-config.yaml"),
+        env: {},
+        agent: "claude",
+      },
+    );
+
+  test("the stamp reads and the configuration operations are required by name", async () => {
+    await expectEachRequired<PackStampReads>(stampReads, PACK_STAMP_READ_MEMBERS, (reads) =>
+      capture({ stampReads: reads }),
+    );
+    await expectEachRequired<SearchConfigOperations>(
+      searchOperations,
+      SEARCH_CONFIG_MEMBERS.always,
+      (operations) => capture({ searchOperations: operations }),
+    );
+  });
+});
 
 describe("record reads of a query", () => {
   test("a query by preference or topic refuses a missing read by name", async () => {
