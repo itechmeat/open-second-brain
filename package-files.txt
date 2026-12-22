@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9020297 bytes
-# Maximum unpacked size: 30870859 bytes
+# Maximum packed size: 9021424 bytes
+# Maximum unpacked size: 30878506 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -1389,7 +1389,9 @@ src/core/project-history/git/ingest.ts
 src/core/project-history/git/reader.ts
 src/core/project-history/git/repo-root.ts
 src/core/project-history/git/store.ts
+src/core/project-history/index.ts
 src/core/project-history/note-history.ts
+src/core/project-history/open.ts
 src/core/project-history/partner/codegraph-health.ts
 src/core/project-history/partner/codegraph-report.ts
 src/core/project-history/partner/codegraph.ts

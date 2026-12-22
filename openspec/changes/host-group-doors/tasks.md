@@ -147,7 +147,7 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 
 - [ ] 9.1 Fold `session-only-env.ts` into `connection-context.ts`. Door test of the runtime first; then `index.ts` and `module.json`.
 - [ ] 9.2 Every declared module that lists a runtime file takes the door and drops the exception: sessions, install, serving. The launcher files of install keep the kernel names of 5.1.
-- [ ] 9.3 Door test of project history first; then its `index.ts`, `open.ts`, `module.json`. The two MCP tool files take the door.
+- [ ] 9.3 Door test of project history first; then its `index.ts`, `open.ts`, `module.json`. The two MCP tool files take the door. The door test, `index.ts`, `open.ts` and `knowledge-truth-tools.ts` are done; `synthesis-tools.ts`, which `task-board-door` changes as well, and `module.json` remain.
 - [ ] 9.4 End the edges of pages by the table of Decision 7, with the stated additions to the doors of the board and the pulse board and to `core/paths`. `web-board.ts` takes `scopedRuleKey` from the `core/text` door.
 - [ ] 9.5 Move the pages row in both forms of the catalogue and drop maintenance from its intended dependencies. Door test of pages first; then `index.ts`, `load-pages.ts` with the content of `html-paths.ts`, and `module.json`. No server file is in the closure of the door. `watch-module.ts` and `pulse-operations.ts` take the door.
 - [ ] 9.6 End the edges of maintenance by the same table. A test calls `ensureVaultCurrent` in the background without awaiting it, lets one turn of the event loop pass and requires the recorded starts. Then its door test, `index.ts`, `open.ts`, `module.json`; `watch-module.ts` opens this door.
