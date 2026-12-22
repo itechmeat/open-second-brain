@@ -11,7 +11,7 @@
  */
 
 import { legacyVaultOf } from "../brain/no-vault.ts";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
@@ -30,7 +30,7 @@ import {
   resolveChainTip,
 } from "../rules/lifecycle/tombstone-read.ts";
 import { chainVerdict } from "../paths/index.ts";
-import { brainDirs, brainDirsOf } from "../brain/paths.ts";
+import { brainDirs, brainDirsOf, collisionCandidateName } from "../brain/paths.ts";
 import {
   legacyMemoryPage,
   storeMemoryPages,
@@ -350,14 +350,54 @@ function scanBrainRun(
     collect();
   }
 
+  const archivedNames = archivedNamesOf(vault, dirs.archived);
   return {
-    signals,
+    signals: withFreeSignalIds(signals, inbox, processed, archivedNames),
     preferences,
     retired,
     corrupted,
     tombstonedPreferences,
-    archivedNames: archivedNamesOf(vault, dirs.archived),
+    archivedNames,
   };
+}
+
+/**
+ * The scanned signals, with a free id for each inbox signal whose name in
+ * `processed/` a different signal already holds: the same topic written
+ * again on one day after a pass consumed the first, or another device's
+ * signal that arrived by sync. Named here, before anything is planned, so
+ * the rule's evidence, the log and the moved file all name the same signal;
+ * the apply step renames the page (`settleSignalNames`). A byte-identical
+ * page in `processed/` is the same signal and keeps its id. The store keeps
+ * one record per id, so a rebuilt page has nothing to settle.
+ */
+function withFreeSignalIds(
+  signals: SignalRecord[],
+  inbox: ReadonlyArray<MemoryPage>,
+  processed: ReadonlyArray<MemoryPage>,
+  archivedNames: ReadonlySet<string>,
+): SignalRecord[] {
+  const held = new Map(processed.filter((p) => !p.stored).map((p) => [p.name, p.path]));
+  if (held.size === 0) return signals;
+  const taken = new Set([...held.keys(), ...archivedNames, ...inbox.map((p) => p.name)]);
+  return signals.map((rec) => {
+    const holder = held.get(`${rec.signal.id}${MARKDOWN_EXT}`);
+    if (!rec.active || holder === undefined || sameFile(rec.path, holder)) return rec;
+    let attempt = 2;
+    while (taken.has(`${collisionCandidateName(rec.signal.id, attempt)}${MARKDOWN_EXT}`)) attempt++;
+    const id = collisionCandidateName(rec.signal.id, attempt);
+    taken.add(`${id}${MARKDOWN_EXT}`);
+    return { ...rec, signal: { ...rec.signal, id } };
+  });
+}
+
+/** Whether two files are proven to hold the same bytes; one that cannot be read is not. */
+export function sameFile(a: string, b: string): boolean {
+  try {
+    return readFileSync(a).equals(readFileSync(b));
+  } catch {
+    return false;
+  }
 }
 
 /** The archived folder's entry names; the rebuilt pages' names on a store-only machine. */

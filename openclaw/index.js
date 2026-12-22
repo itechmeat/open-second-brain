@@ -205,7 +205,7 @@ function atomicWriteFileSync(path, contents, opts = {}) {
     if (expected !== undefined)
       assertExpectedBefore(target, expected);
     renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
-  }, opts.mode ?? accessOf(target) ?? opts.newFileMode ?? 420);
+  }, opts.mode ?? accessOf(target) ?? opts.newFileMode ?? 420, undefined, opts.exactMode);
   return true;
 }
 function isUnchanged(target, contents) {
@@ -256,15 +256,20 @@ function atomicWriteText(path, candidate, opts = {}) {
   }, opts.mode ?? 384, deadline === undefined ? undefined : () => (deadline.now ?? Date.now)() < deadline.at);
   return true;
 }
-function withTempFile(target, contents, commit, access, flushDir) {
+function withTempFile(target, contents, commit, access, flushDir, exactMode = false) {
   const dir = dirname(target);
   mkdirSync(dir, { recursive: true });
-  const tmpName = `.${basename(target)}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
+  const suffix = `.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
+  const named = `.${basename(target)}${suffix}`;
+  const tmpName = Buffer.byteLength(named) <= NAME_MAX_BYTES ? named : `.long-name${suffix}`;
   const tmpPath = join(dir, tmpName);
   let fd = null;
   let committed = false;
   try {
     fd = openSync(tmpPath, "wx", typeof access === "number" ? access : PRIVATE_MODE);
+    if (exactMode && typeof access === "number" && (fstatSync(fd).mode & 4095) !== access) {
+      fchmodSync(fd, access);
+    }
     const buf = Buffer.from(contents, "utf8");
     let written = 0;
     while (written < buf.byteLength) {
@@ -301,7 +306,7 @@ function withTempFile(target, contents, commit, access, flushDir) {
     throw err;
   }
 }
-var HOST_FILE_WRITE, PRIVATE_MODE = 384, LINK_CHAIN_LIMIT = 40, WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError;
+var HOST_FILE_WRITE, PRIVATE_MODE = 384, LINK_CHAIN_LIMIT = 40, WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, NAME_MAX_BYTES = 255;
 var init_fs_atomic = __esm(() => {
   HOST_FILE_WRITE = Object.freeze({
     followLink: true,
@@ -1059,8 +1064,12 @@ var init_platform_dirs = __esm(() => {
 });
 
 // src/core/paths/config-file.ts
+import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
 import { readFileSync as readFileSync3, statSync as statSync4 } from "node:fs";
 import { join as join3 } from "node:path";
+function operationConfigPath() {
+  return operationConfig.getStore();
+}
 function expandTilde(p, platform, home) {
   if (p === "~")
     return home;
@@ -1071,6 +1080,9 @@ function expandTilde(p, platform, home) {
   return p;
 }
 function resolveDefaultConfigPath(source) {
+  return operationConfigPath() ?? configPathFromEnv(source);
+}
+function configPathFromEnv(source) {
   const override = source.env["OPEN_SECOND_BRAIN_CONFIG"];
   if (override)
     return expandTilde(override, source.platform, source.home);
@@ -1132,7 +1144,7 @@ function readConfigText(resolved) {
     throw new ConfigReadError(resolved, `not valid UTF-8: ${err.message ?? String(err)}`);
   }
 }
-var UNSUPPORTED_CONFIG_PLATFORMS, UnsupportedPlatformError, ConfigReadError;
+var UNSUPPORTED_CONFIG_PLATFORMS, UnsupportedPlatformError, ConfigReadError, operationConfig;
 var init_config_file = __esm(() => {
   init_platform_dirs();
   UNSUPPORTED_CONFIG_PLATFORMS = Object.freeze([]);
@@ -1152,6 +1164,7 @@ var init_config_file = __esm(() => {
       this.path = path;
     }
   };
+  operationConfig = new AsyncLocalStorage2;
 });
 
 // src/core/paths/config-values.ts
@@ -11485,7 +11498,7 @@ function gateHolderLiveness(gate, judge, probes) {
 var QUERY_TIMEOUT_MS2 = 15000;
 
 // src/core/migration-gate.ts
-import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
 import { mkdirSync as mkdirSync18, readFileSync as readFileSync23, realpathSync as realpathSync6, statSync as statSync17, unlinkSync as unlinkSync10 } from "node:fs";
 import { basename as basename13, dirname as dirname25, isAbsolute as isAbsolute7, join as join34, relative as relative10, resolve as resolve19, sep as sep7 } from "node:path";
 function gateRunKind(gate) {
@@ -11757,8 +11770,8 @@ var init_migration_gate = __esm(() => {
   });
   NAMES = new Map;
   HOLDERS = new Map;
-  JUDGE = new AsyncLocalStorage2;
-  REFUSALS = new AsyncLocalStorage2;
+  JUDGE = new AsyncLocalStorage3;
+  REFUSALS = new AsyncLocalStorage3;
 });
 
 // src/core/brain/vault-identity.ts
@@ -12838,10 +12851,10 @@ var init_fold_signals = __esm(() => {
 });
 
 // src/core/store/caller-reach.ts
-import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
 var storage2;
 var init_caller_reach = __esm(() => {
-  storage2 = new AsyncLocalStorage3;
+  storage2 = new AsyncLocalStorage4;
 });
 
 // src/core/store/read/read-view.ts
@@ -14892,13 +14905,13 @@ var init_origin_channel = __esm(() => {
 });
 
 // src/core/store/operation-scope.ts
-import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage5 } from "node:async_hooks";
 function activeOperationPrivate() {
   return storage3.getStore()?.() ?? false;
 }
 var storage3;
 var init_operation_scope = __esm(() => {
-  storage3 = new AsyncLocalStorage4;
+  storage3 = new AsyncLocalStorage5;
 });
 
 // src/core/store/dual-write.ts

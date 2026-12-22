@@ -52,6 +52,12 @@ export interface AtomicWriteOptions {
    */
   readonly followLink?: boolean;
   /**
+   * Give the new inode exactly `mode`, past the umask, before its first
+   * byte, for callers that keep a file's own permissions. It is created no
+   * wider than `mode` either way.
+   */
+  readonly exactMode?: boolean;
+  /**
    * Skip the write when the target already holds byte-identical content. Off
    * by default (a write always happens). When on, an unchanged target is left
    * untouched - no temp file, no rename, no mtime bump - which stops spurious
@@ -335,6 +341,8 @@ export function atomicWriteFileSync(
       renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
     },
     opts.mode ?? accessOf(target) ?? opts.newFileMode ?? 0o644,
+    undefined,
+    opts.exactMode,
   );
   return true;
 }
@@ -712,6 +720,9 @@ export interface AtomicCreateExclusiveOptions {
   readonly mode?: number;
 }
 
+/** The longest file name common file systems take, in bytes. */
+const NAME_MAX_BYTES = 255;
+
 /**
  * Internal helper: write `contents` to a sibling temp file (atomic + fsynced),
  * then call `commit` to attach the temp inode to the final path. The temp
@@ -727,6 +738,7 @@ function withTempFile(
   commit: (tmpPath: string) => void,
   access: number | Stats,
   flushDir?: () => boolean,
+  exactMode = false,
 ): void {
   const dir = dirname(target);
   mkdirSync(dir, { recursive: true });
@@ -735,15 +747,19 @@ function withTempFile(
   // hit within the same millisecond (concurrent writers bypassing the
   // lockfile path). The random suffix makes openSync(..., "wx") safely
   // unique even in that race.
-  const tmpName = `.${basename(target)}.${process.pid}.${Date.now()}.${Math.random()
-    .toString(16)
-    .slice(2)}.tmp`;
+  const suffix = `.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
+  const named = `.${basename(target)}${suffix}`;
+  // A target whose name leaves no room for the suffix is staged under a fixed one.
+  const tmpName = Buffer.byteLength(named) <= NAME_MAX_BYTES ? named : `.long-name${suffix}`;
   const tmpPath = join(dir, tmpName);
 
   let fd: number | null = null;
   let committed = false;
   try {
     fd = openSync(tmpPath, "wx", typeof access === "number" ? access : PRIVATE_MODE);
+    if (exactMode && typeof access === "number" && (fstatSync(fd).mode & 0o7777) !== access) {
+      fchmodSync(fd, access);
+    }
     const buf = Buffer.from(contents, "utf8");
     let written = 0;
     while (written < buf.byteLength) {

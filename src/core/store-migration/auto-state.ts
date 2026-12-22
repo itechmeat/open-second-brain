@@ -73,6 +73,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { errorMessage } from "../strings.ts";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { canonicalVault } from "../migration-gate.ts";
@@ -286,10 +287,6 @@ function writeStateFile(path: string, text: string): void {
     mkdirSync(dirname(path), { recursive: true });
     atomicWriteFileSync(path, text);
   }
-}
-
-function messageOf(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
 }
 
 // ----- Worker lock ---------------------------------------------------------
@@ -1148,7 +1145,7 @@ function readStateRecord(vault: string): AutoMigrationState | null {
     return {
       state: "failed",
       failedAt: new Date(0).toISOString(),
-      error: `unreadable automatic migration state (${messageOf(err)})`,
+      error: `unreadable automatic migration state (${errorMessage(err)})`,
       consecutiveFailures: 1,
       retryAfter: new Date(0).toISOString(),
       manualCommand: AUTO_MIGRATION_MANUAL_COMMAND,

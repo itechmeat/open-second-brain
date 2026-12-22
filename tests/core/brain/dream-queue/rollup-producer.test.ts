@@ -308,6 +308,30 @@ describe("produceRollupWork", () => {
   }
   const queue = () => dreamQueueOn(store(), { vault, writer: "o2b", configPath });
 
+  test("rollup apply refuses a target that climbs with backslashes, as Windows would read it", () => {
+    for (const name of ["..\\..\\escape.md", "a/..\\../escape.md", "a/../escape.md"]) {
+      expect(() =>
+        dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.apply!(
+          {
+            id: "work-test",
+            partition: "shared",
+            body: { payload: { target_path: `Brain/rollups/${name}` } },
+          } as never,
+          {
+            record: "rec",
+            generation: 1,
+            lease_token: "lease",
+            receipt: "receipt",
+            text: "---\nkind: rollup\n---\nText.\n",
+            agent: "agent",
+            model: "model",
+          },
+          { store: store(), vault, now: Date.now(), configPath },
+        ),
+      ).toThrow("not under Brain/rollups/");
+    }
+  });
+
   test("rollup apply writes through the queue's explicit machine config", () => {
     const otherRoot = join(tmp, "other-store");
     const otherConfig = join(tmp, "other-config.yaml");
