@@ -4340,7 +4340,10 @@ format characters), when it contains NUL, or when it exceeds the cap.
   `next_command: "o2b brain unfreeze"`. The refusal is raised by the vault
   write guard, so it covers every tool that puts bytes in the vault -
   including the internal writers a tool composes - rather than a list of
-  write tools somebody maintained. Each refused call also appends one
+  write tools somebody maintained. A tool whose records live only in the
+  brain store (topics, the task board, the pulse board, the subjects of
+  rules) makes the same check before its first record.
+  Each refused call also appends one
   `write-refused` event to the Brain log naming the tool, the caller and
   the marker's reason; when that append itself fails, the payload carries
   an `audit_reason` saying why rather than reporting a record that does

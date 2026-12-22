@@ -49,6 +49,7 @@ import {
 import { fulfillPledge, PledgeAlreadyFulfilledError, PledgeError } from "../commitments/pledges.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { AUTHORITY_FIELD, type Authority } from "../store/constants.ts";
+import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import { appendStoreRecords } from "../store/dual-write.ts";
 import { laneVaultRoot } from "../store/lane-pages.ts";
 import { LaneEntryChangedError, LaneWriteNotAppliedError } from "../store/lane-standing.ts";
@@ -256,6 +257,7 @@ function completeMilestone(
     const full = { ...body, [AUTHORITY_FIELD]: authority };
     const rejected = topicBodyRejection(TOPIC_MILESTONE_DONE_KIND, owner, full);
     if (rejected !== null) return { refused: REFUSAL_UNKNOWN_TARGET, message: rejected };
+    assertStoreNativeWrite({ vault });
     assertStoreIdentityForWrite(store.root, store.storeId, store.device);
     appendStoreRecords(
       store,

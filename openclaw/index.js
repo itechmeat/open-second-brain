@@ -10550,11 +10550,12 @@ function writeMarker(root, device, strict = false) {
     return true;
   }, strict);
 }
+function namedVault(context) {
+  return context.vault !== undefined ? context.vault : resolveVault(context.configPath);
+}
 function vaultOf(context) {
-  if (context.vault !== undefined)
-    return context.vault;
   try {
-    return resolveVault(context.configPath);
+    return namedVault(context);
   } catch {
     return null;
   }
@@ -11489,7 +11490,7 @@ function refusalHolder(gate) {
   HOLDERS.set(key, { at: now, holder });
   return holder;
 }
-var HOLDER_PROBES, GATE_FILE = "migration-gate.json", PROGRESS_FILE = "migration-gate-progress.json", MIGRATION_GATE_NEXT_COMMAND = "o2b brain migrate-store --resume", ROLLBACK_GATE_NEXT_COMMAND = "o2b brain migrate-store --rollback", REMOVAL_GATE_NEXT_COMMAND = "o2b brain migrate-store --remove-legacy", GATE_RUN_KIND, RUN_NAME, RUN_COMMAND, GATE_RETRY, GATE_HOLDER, FORCE_RELEASE_GATE_COMMAND = "o2b brain migrate-store --force-release-gate", MigrationInProgressError, resolveCount = 0, statCount = 0, READ_ATTEMPTS = 3, READ_RETRY_MS = 25, UNREADABLE_GATE, holderScope = null, NAMES, NAMES_LIMIT = 64, HOLDER_TTL_MS = 5000, HOLDERS, JUDGE, REFUSALS;
+var HOLDER_PROBES, GATE_FILE = "migration-gate.json", PROGRESS_FILE = "migration-gate-progress.json", MIGRATION_GATE_NEXT_COMMAND = "o2b brain migrate-store --resume", ROLLBACK_GATE_NEXT_COMMAND = "o2b brain migrate-store --rollback", REMOVAL_GATE_NEXT_COMMAND = "o2b brain migrate-store --remove-legacy", GATE_RUN_KIND, RUN_NAME, RUN_COMMAND, GATE_RETRY, GATE_HOLDER, FORCE_RELEASE_GATE_COMMAND = "o2b brain migrate-store --force-release-gate", NOTHING_WRITTEN = "the write was refused and nothing was written", MigrationInProgressError, resolveCount = 0, statCount = 0, READ_ATTEMPTS = 3, READ_RETRY_MS = 25, UNREADABLE_GATE, holderScope = null, NAMES, NAMES_LIMIT = 64, HOLDER_TTL_MS = 5000, HOLDERS, JUDGE, REFUSALS;
 var init_migration_gate = __esm(() => {
   init_fs_atomic();
   init_platform_dirs2();
@@ -11569,7 +11570,7 @@ var init_migration_gate = __esm(() => {
         remedy = "Try again when it has finished";
         next = null;
       }
-      super(`${what}; the write was refused and nothing was written. ${remedy}`);
+      super(`${what}; ${NOTHING_WRITTEN}. ${remedy}`);
       this.gate = gate;
       this.kind = kind;
       this.holder = holder;
@@ -13481,8 +13482,12 @@ function assertStoreTargetNotFrozen(storeStateDir, storeId) {
   throw new VaultFrozenError(vaultFrozenNotice(noVaultRoot(), marker), marker);
 }
 var init_content_write_gates = __esm(() => {
+  init_path_constants();
+  init_migration_gate();
   init_freeze_gate();
   init_platform_dirs2();
+  init_layout2();
+  init_store_only();
 });
 
 // src/core/store/relocation-marker.ts

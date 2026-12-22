@@ -27,6 +27,7 @@ import { dirname, join } from "node:path";
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
 import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import type { StorePartition, StoreStream } from "../store/constants.ts";
+import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import { markEvents, preferencesTouchedSince, type EventsMark } from "../store/read/events-mark.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
@@ -545,6 +546,11 @@ export function runRepairs(options: RunOptions): RunReport {
         stale = true;
         settle({ rule: rule.id, status: "incomplete-read", ...empty });
         continue;
+      }
+      if (plan.records.length > 0) {
+        assertStoreNativeWrite(
+          options.configPath !== undefined ? { configPath: options.configPath } : {},
+        );
       }
       let wrote = 0;
       let shown = 0;

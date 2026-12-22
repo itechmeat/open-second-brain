@@ -110,6 +110,7 @@ import {
   assertDestinationOutsideGatedVault,
   MigrationInProgressError,
 } from "../core/migration-gate.ts";
+import { VaultFrozenError } from "../core/store/freeze-gate.ts";
 
 // Wire the named-secret resolver port (see the import above).
 installNamedSecretResolver({ resolveNamedSecret });
@@ -1966,6 +1967,7 @@ export async function dispatchCommand(command: string, rest: string[]): Promise<
     if (exc instanceof MigrationInProgressError) {
       return reportMigrationRefusal(exc, command, rest);
     }
+    if (exc instanceof VaultFrozenError) return reportFrozenRefusal(exc, rest);
     if (exc instanceof ConfigReadError) {
       return reportConfigReadError(exc, command, rest);
     }
@@ -2020,6 +2022,33 @@ function reportMigrationRefusal(
           code: "migration_in_progress",
           error: exc.message,
           retry: exc.retry,
+          next_command: exc.next_command,
+        },
+        sortedReplacer,
+        2,
+      ) + "\n",
+    );
+  }
+  return 1;
+}
+
+/**
+ * A write a freeze refused and its verb did not report: exit 1 and one
+ * error line, as a refusal of the migration gate, and for a --json caller
+ * the same object with what the freeze marker says.
+ */
+function reportFrozenRefusal(exc: VaultFrozenError, rest: string[]): number {
+  process.stderr.write(`error: ${exc.message}\n`);
+  if (wantsJsonFlag(rest)) {
+    process.stdout.write(
+      JSON.stringify(
+        {
+          ok: false,
+          code: "vault_frozen",
+          error: exc.message,
+          frozen_at: exc.frozen_at,
+          by: exc.by,
+          reason: exc.reason,
           next_command: exc.next_command,
         },
         sortedReplacer,

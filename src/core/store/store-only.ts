@@ -246,10 +246,18 @@ export function deviceSwitchedHere(
   return readMarker().has(markerKey(store.root, device)) || isDeviceSwitched(store, device);
 }
 
+/**
+ * The vault `context` names: the one given, else the configured one. Throws
+ * what resolving the configured one throws, for a caller that must not take
+ * a config it cannot read for a machine without a vault.
+ */
+export function namedVault(context: StoreOnlyContext): string | null {
+  return context.vault !== undefined ? context.vault : resolveVault(context.configPath);
+}
+
 function vaultOf(context: StoreOnlyContext): string | null {
-  if (context.vault !== undefined) return context.vault;
   try {
-    return resolveVault(context.configPath);
+    return namedVault(context);
   } catch {
     return null;
   }
