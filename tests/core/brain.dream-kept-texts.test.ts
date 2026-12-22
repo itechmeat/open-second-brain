@@ -13,6 +13,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,7 +33,7 @@ import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 import { dream } from "../helpers/dream.ts";
-import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
+import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../helpers/platform.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 
 const { parsePreference, parseSignal, writePreference, writeSignal } = await openRules().groups(
@@ -330,6 +331,13 @@ describe("a consumed signal whose name is taken in processed/", () => {
       expect(readdirSync(brainDirs(vault).archived)).toEqual(["sig-2026-01-01-a-2.md"]);
     },
   );
+
+  test.skipIf(IS_WINDOWS)("a renamed signal keeps the permissions of its file", () => {
+    const again = secondSignalOfTheDay();
+    chmodSync(again, 0o600);
+    expect(pass("2026-05-15").moved_to_processed).toEqual(["sig-2026-05-14-a-2"]);
+    expect(statSync(processedSignalPath(vault, "2026-05-14", "a-2")).mode & 0o777).toBe(0o600);
+  });
 
   test("the same page twice is one signal and keeps its name", () => {
     const again = secondSignalOfTheDay();

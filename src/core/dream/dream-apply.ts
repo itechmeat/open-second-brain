@@ -26,7 +26,7 @@
 import { legacyVaultOf } from "../brain/no-vault.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { Authority } from "../store/constants.ts";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { openReceiptBatch } from "../commitments/decisions/receipts.ts";
@@ -65,7 +65,12 @@ import {
   type BrainPreference,
   type BrainRetiredReason,
 } from "../brain/types.ts";
-import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
+import {
+  atomicWriteFileSync,
+  isFileAlreadyExists,
+  renameWithRetry,
+  unlinkWithRetry,
+} from "../fs-atomic.ts";
 import { parseFrontmatter, parseFrontmatterText } from "../vault.ts";
 import {
   routeSignalState,
@@ -683,9 +688,17 @@ function settleSignalName<T extends { readonly id: string; readonly path: string
     // A page renamed by hand carries the planned id already.
     if (parseFrontmatterText(text)[0]["id"] === sig.id) return sig;
     const path = join(brainDirs(vault).inbox, `${sig.id}.md`);
-    if (existsSync(path)) throw new Error("the name was taken since the scan");
-    atomicWriteFileSync(sig.path, withSignalId(text, sig.id), { expectBefore: text });
-    renameWithRetry(sig.path, path);
+    const mode = statSync(sig.path).mode & 0o7777;
+    const renamed = withSignalId(text, sig.id);
+    atomicWriteFileSync(sig.path, renamed, { expectBefore: text, mode });
+    try {
+      linkSync(sig.path, path);
+    } catch (err) {
+      if (!isFileAlreadyExists(err)) throw err;
+      atomicWriteFileSync(sig.path, text, { expectBefore: renamed, mode });
+      throw new Error("the name was taken since the scan", { cause: err });
+    }
+    unlinkWithRetry(sig.path);
     return { ...sig, path };
   } catch (err) {
     throw new Error(
@@ -698,9 +711,10 @@ function settleSignalName<T extends { readonly id: string; readonly path: string
 /**
  * Give each planned signal the scan named afresh (`withFreeSignalIds`) its
  * new page in the inbox, id and file name alike, before a rule cites it.
- * The id changes first, then the name, each in one step: a pass stopped
- * between the two leaves one page. The next one moves a consumed signal by
- * its id; an archived one keeps the file name it has, as every archive does.
+ * The id changes first, then the name is claimed exclusively and the old
+ * name removed: a pass stopped before the claim leaves one page, and the
+ * next one moves it by its id; an archived one keeps the file name it has,
+ * as every archive does.
  *
  * A consumed signal that cannot be renamed stops the pass here, before any
  * rule is written: a rule must not cite an id no signal has. No rule cites
