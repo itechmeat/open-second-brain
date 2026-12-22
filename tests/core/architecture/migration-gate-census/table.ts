@@ -83,10 +83,6 @@ export const UNDRIVEN = Object.freeze({
     "has nothing to do on the census fixture (no finding, no stale page, no pending item, no " +
     "dead letter, no managed block); when it has, its writes pass the vault guard like the " +
     "driven writers, and under the gate the verb leaves the vault as it was.",
-  dreamQueue:
-    "changes an item of the dream work queue, and the census fixture queues none; it writes one " +
-    "record into the store and no page, and under the gate it is refused before that " +
-    "(`assertDreamMayWrite`), which `tests/core/brain/dream-owner/stopped-brain.test.ts` drives.",
   schema:
     "writes a frontmatter field the schema pack must declare first; the fixture's pack declares " +
     "none, and the page write passes the vault guard like every driven page writer.",
@@ -124,7 +120,9 @@ export const OUTSIDE = Object.freeze({
     "store and other machines write to it during a migration too. On a machine that keeps its " +
     "pages the content writers among them (topics, the board, the pulse board, the subjects of " +
     "rules, content repairs) are refused by the gate as a page write is " +
-    "(`assertStoreNativeWrite`), which `tests/core/store/store-native-stop.test.ts` drives.",
+    "(`assertStoreNativeWrite`), which `tests/core/store/store-native-stop.test.ts` drives, and " +
+    "the changes of the dream work queue are refused by it on every machine " +
+    "(`assertDreamMayWrite`), which `tests/core/brain/dream-owner/stopped-brain.test.ts` drives.",
   view:
     "renders or recovers the human view, which only a switched machine writes; on a machine " +
     "that has not switched it changes nothing in the vault.",
@@ -766,10 +764,10 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
   "dream agent show": r,
   "dream owner": o("store"),
   "dream queue": r,
-  "dream queue approve": u("dreamQueue", G),
-  "dream queue cancel": u("dreamQueue", G),
-  "dream queue reject": u("dreamQueue", G),
-  "dream queue retry": u("dreamQueue", G),
+  "dream queue approve": o("store"),
+  "dream queue cancel": o("store"),
+  "dream queue reject": o("store"),
+  "dream queue retry": o("store"),
   "dream run": w(V, ["dream", "run"]),
   "dream status": r,
   "store init": o("store"),

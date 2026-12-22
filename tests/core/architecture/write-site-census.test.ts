@@ -920,7 +920,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "`rmSync` drops the empty new file when it cannot be restricted to its owner.",
   },
   "src/core/store-migration/local-state.ts": {
-    categories: [C.machineArtifact],
+    categories: [C.retentionDelete],
     calls: ["rmSync"],
     reason:
       "removes the copy of an accepted skill this run just placed in the vault's skills " +
