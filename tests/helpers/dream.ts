@@ -5,22 +5,27 @@ import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-step
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { testPlace } from "./dream-place.ts";
 import { testRulePolicy } from "./rule-policy.ts";
+import { testDreamOperations } from "./dream-operations.ts";
 import type { DreamHost, DreamOptions, DreamRunSummary } from "../../src/core/dream/dream-types.ts";
 
 export const { DreamPreviewReadableError, shouldGateRetireFromConfirmed } = real;
 export type { DreamOptions, DreamRunSummary, DreamWarning } from "../../src/core/dream/dream.ts";
 
+/** The options of a test's pass: a config path stands for this machine under that config. */
+export type TestDreamOptions = Partial<DreamOptions> & { readonly configPath?: string };
+
 export function dream(
   vault: string | null,
-  opts: Partial<DreamOptions> = {},
+  { configPath, ...opts }: TestDreamOptions = {},
   host?: DreamHost,
 ): DreamRunSummary {
   const resolved = {
+    operations: testDreamOperations,
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
-    configPath: defaultConfigPath(),
+    place: testPlace(configPath),
     ...opts,
   } as DreamOptions;
   return real.dream(

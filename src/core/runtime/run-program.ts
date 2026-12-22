@@ -233,3 +233,22 @@ export function runProgram(
     }, wait);
   });
 }
+
+/** The first line `<path> --version` prints, or `null` (ten second cap). */
+export function programVersion(path: string): string | null {
+  const out = nodeSpawnSync(path, ["--version"], {
+    timeout: 10_000,
+    encoding: "utf8",
+    shell: false,
+  });
+  const line = (out.stdout ?? "").split("\n")[0]?.trim();
+  return line !== undefined && line !== "" ? line : null;
+}
+
+/** How a program of this machine is found, asked for its version and started. */
+export const AGENT_PROGRAMS = Object.freeze({
+  findProgram: (program: string, env: Readonly<Record<string, string | undefined>>) =>
+    findProgram(program, env),
+  programVersion,
+  runProgram: (options: RunProgramOptions) => runProgram(options),
+});

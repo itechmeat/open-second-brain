@@ -16,6 +16,7 @@
  *  8. `currentInput` answers `unavailable`, not `null`, where the private
  *     partition is not held or the reach is withheld.
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { chmodSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -46,6 +47,7 @@ import {
   writeLog,
   type OpsEnv,
 } from "./fixtures/dream-operations.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
 
 let env: OpsEnv | undefined;
 afterEach(() => {
@@ -362,7 +364,13 @@ describe.skipIf(CHMOD_CANNOT_DENY)(
         const operation = dreamWorkOperation(CANDIDATES)!;
         const current = itemsOf(e).find((i) => i.id === item!.id)!;
         expect(
-          operation.currentInput(current, { store: e.store(), vault: null, now: Date.now() }),
+          operation.currentInput(current, {
+            place: testPlace(),
+            store: e.store(),
+            vault: null,
+            now: Date.now(),
+            work: TEST_WORK,
+          }),
         ).toBeNull();
         expect(
           takeWork(queueOf(e), { run: "r", filter: (i) => i.id === item!.id }).item,
@@ -431,11 +439,23 @@ describe("ruling 8: currentInput answers unavailable where the read cannot be ma
       const op = dreamWorkOperation(operation)!;
       const asked = { ...item!, body: { ...item!.body, operation } };
       const withheld = withPrivateWithheld(true, () =>
-        op.currentInput(asked, { store: e.store(), vault: null, now: Date.now() }),
+        op.currentInput(asked, {
+          place: testPlace(),
+          store: e.store(),
+          vault: null,
+          now: Date.now(),
+          work: TEST_WORK,
+        }),
       );
       expect(withheld).toEqual({ unavailable: true, input_hash: item!.body.input_hash });
       expect(
-        op.currentInput(asked, { store: withoutPrivate, vault: null, now: Date.now() }),
+        op.currentInput(asked, {
+          place: testPlace(),
+          store: withoutPrivate,
+          vault: null,
+          now: Date.now(),
+          work: TEST_WORK,
+        }),
       ).toEqual({ unavailable: true, input_hash: item!.body.input_hash });
     }
   });

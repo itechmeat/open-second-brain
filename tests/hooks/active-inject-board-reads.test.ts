@@ -22,6 +22,7 @@
  * the child (`fixtures/record-board-reads-preload.ts`, a spy on
  * `readBoardRecords`), its background workers are recorded, never run.
  */
+import { testPlace } from "../helpers/dream-place.ts";
 import {
   afterEach,
   describe,
@@ -118,6 +119,7 @@ function quietCard(e: StoreEnv, title: string): string {
   const id = card(e.vault, title);
   runBoardDreamStep({
     boardHost: BOARD_HOST,
+    place: testPlace(),
     vault: e.vault,
     store: configuredBoardStore()!,
     nowMs: T0 + 31 * DAY_MS,
@@ -223,6 +225,7 @@ function oldCard(e: StoreEnv, title: string): string {
 function dreamStep(e: StoreEnv): void {
   runBoardDreamStep({
     boardHost: BOARD_HOST,
+    place: testPlace(),
     vault: e.vault,
     store: configuredBoardStore()!,
     nowMs: T0 + 31 * DAY_MS,

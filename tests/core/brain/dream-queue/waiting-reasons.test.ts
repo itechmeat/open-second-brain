@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { testAgentStateDir, testPlace } from "../../../helpers/dream-place.ts";
 /**
  * Why closed questions wait, as the surfaces show it (change
  * `dream-closed-questions`, design D7; spec "Waiting is visible and
@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * and explains every waiting closed question (`dream-questions-waiting`).
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -29,6 +30,7 @@ import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-
 import { ask } from "../../topics/fixtures/closed-run.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { testDreamStatus } from "../../../helpers/dream-operations.ts";
 
 let f: ClosedFixture;
 
@@ -44,17 +46,14 @@ afterEach(() => {
 
 function groups(uses: string | null) {
   const status = queueStatusAt(f.m.root("dev-a"), { now: f.still() });
-  return waitingByOperation(
-    status,
-    {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      configPath: f.configPath,
-      env: uses === null ? {} : f.env(uses),
-      now: f.still(),
-    },
-    defaultConfigPath(),
-  );
+  return waitingByOperation(status, {
+    decisions: testDreamStatus.decisions,
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    place: testPlace(f.configPath),
+    env: uses === null ? {} : f.env(uses),
+    now: f.still(),
+  });
 }
 
 function route(fail?: "timeout") {
@@ -126,6 +125,7 @@ describe("doctor", () => {
     const out: DoctorFindings = { issues: [], uncertain: [] };
     dreamQueueCheck.run(
       {
+        policy: testRulePolicy,
         vault: null,
         configPath: f.configPath,
         now: new Date(f.still()),
@@ -153,7 +153,14 @@ function facts(uses: string, extra: Record<string, string> = {}) {
   const saved = { ...process.env };
   Object.assign(process.env, f.env(uses), extra);
   try {
-    return readQueueFacts(null, f.configPath, f.still(), restrictToOwner, processDirsEnv()).facts!;
+    return readQueueFacts(
+      null,
+      testPlace(f.configPath),
+      f.still(),
+      restrictToOwner,
+      processDirsEnv(),
+      testDreamStatus.decisions,
+    ).facts!;
   } finally {
     for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
     Object.assign(process.env, saved);
@@ -188,7 +195,11 @@ describe("what keeps the day of a pass open (change `dream-session-trigger`)", (
     process.env["XDG_STATE_HOME"] = agent.XDG_STATE_HOME;
     try {
       const { command } = resolveDreamAgentConfig({ config: {}, env: agent });
-      recordDreamAgentVerification(command!, { agent: "custom", model: "m", programVersion: null });
+      recordDreamAgentVerification(
+        command!,
+        { agent: "custom", model: "m", programVersion: null },
+        testAgentStateDir(),
+      );
     } finally {
       if (saved === undefined) delete process.env["XDG_STATE_HOME"];
       else process.env["XDG_STATE_HOME"] = saved;

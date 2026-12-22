@@ -3,6 +3,8 @@
  * spec "Text work is done only by the launched agent", "Text written by a
  * model is a draft until it is applied"; task 5.1).
  */
+import { testDreamOperations } from "../../../helpers/dream-operations.ts";
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -42,7 +44,13 @@ beforeEach(() => {
   x = agentFixture();
   f = x.f;
   bootstrapBrain(f.vault);
-  q = dreamQueueOn(f.a, { vault: f.vault, writer: "o2b", now: f.still });
+  q = dreamQueueOn(f.a, {
+    preferencePageProse: testDreamOperations.preferencePageProse,
+    place: testPlace(),
+    vault: f.vault,
+    writer: "o2b",
+    now: f.still,
+  });
 });
 
 afterEach(() => {

@@ -1,5 +1,6 @@
 import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * How many quiet questions a reader is shown, and how often (task-board,
@@ -75,6 +76,7 @@ function twelveQuiet(prefix: string): { d: DreamEnv; ids: string[]; longestFirst
   }
   runBoardDreamStep({
     boardHost: BOARD_HOST,
+    place: testPlace(),
     vault: d.e.vault,
     store: d.store(),
     nowMs: onDay(31).getTime(),
@@ -144,6 +146,7 @@ describe("how many quiet questions are named (lead ruling on the report of WP12,
     const ids = [1, 2].map((i) => card(d.e.vault, `Quiet ${DREAM_MARKER} card ${i}`));
     runBoardDreamStep({
       boardHost: BOARD_HOST,
+      place: testPlace(),
       vault: d.e.vault,
       store: d.store(),
       nowMs: onDay(31).getTime(),
@@ -295,6 +298,7 @@ describe("the command the count line names (lead ruling on the report of WP12, i
     ok(d.e.vault, { action: "defer", id: deferred, condition: "the parts arrive" }, humanContext());
     runBoardDreamStep({
       boardHost: BOARD_HOST,
+      place: testPlace(),
       vault: d.e.vault,
       store: d.store(),
       nowMs: onDay(31).getTime(),
@@ -341,6 +345,7 @@ describe("the command the count line names (lead ruling on the report of WP12, i
       }
       runBoardDreamStep({
         boardHost: BOARD_HOST,
+        place: testPlace(),
         vault: d.e.vault,
         store: d.store(),
         nowMs: onDay(31).getTime(),
@@ -398,6 +403,7 @@ function oneQuiet(prefix: string): { d: DreamEnv; storeId: string } {
   card(d.e.vault, `Quiet ${DREAM_MARKER} card`);
   runBoardDreamStep({
     boardHost: BOARD_HOST,
+    place: testPlace(),
     vault: d.e.vault,
     store: d.store(),
     nowMs: onDay(31).getTime(),

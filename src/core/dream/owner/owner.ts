@@ -41,14 +41,13 @@ import { readShard } from "../../store/reader.ts";
 import { listShards } from "../../store/shard-list.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import { partitionDir } from "../../store/store-paths.ts";
+import { DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "../../paths/index.ts";
 import {
   DREAM_OWNER_CLAIM_KIND,
   DREAM_OWNER_CLAIM_SEEN_FILE,
   DREAM_OWNER_HERE_COMMAND,
   DREAM_OWNER_RELEASED_KIND,
   DREAM_OWNER_REQUEST_KIND,
-  DREAM_OWNER_STATE_DIR,
-  DREAM_PASS_LOCK,
 } from "./constants.ts";
 import { DREAM_OWNER_KINDS, foldDreamOwner, type DreamOwnerState } from "./fold.ts";
 

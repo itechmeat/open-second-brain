@@ -6,11 +6,12 @@
  * rules and the content repairs. Each is refused with the error the vault
  * guard gives a page write, before its first write.
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { type DreamPassStep } from "../../../src/core/dream/dream-types.ts";
+import type { DreamPassStep } from "../../../src/core/dream/index.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { runBoardAction } from "../../../src/core/board/actions.ts";
 import { boardDreamPassStep } from "../../../src/core/board/dream-step.ts";
@@ -116,7 +117,7 @@ const pulseContext = () => ({
 const pass = (step: DreamPassStep, now: Date): unknown =>
   step.run({
     summary: {},
-    opts: { now, configPath: env.configPath },
+    opts: { now, place: testPlace(env.configPath) },
     vault: env.vault,
     store: configuredBoardStore(),
     owned: true,

@@ -231,12 +231,16 @@ function openerGroupFiles(open: string): Array<{ readonly group: string; readonl
 export function reachableModules(roots: CensusRoots = ROOTS): string[] {
   const seen = new Set<string>();
   const queue = tsFiles(join(roots.src, "mcp"));
-  const { notes, portability, linkGraph, decisionModel, search, board } = lightDoorsOf(roots.src);
+  const { notes, portability, linkGraph, decisionModel, search, dream, board } = lightDoorsOf(
+    roots.src,
+  );
   /** The doors followed group by group, each with the groups a reachable module loads. */
-  const byGroup = [notes, portability, linkGraph, decisionModel, search, board].map((door) => ({
-    door,
-    loaded: new Set<string>(),
-  }));
+  const byGroup = [notes, portability, linkGraph, decisionModel, search, dream, board].map(
+    (door) => ({
+      door,
+      loaded: new Set<string>(),
+    }),
+  );
   const loadsGroup = (loaded: ReadonlySet<string>, group: string): boolean =>
     group === OUTSIDE_A_METHOD || loaded.has(group) || loaded.has(ANY_GROUP);
   /** The files of the loaded groups not yet seen, once the opener is reached; they may load further groups. */
@@ -1021,7 +1025,8 @@ function openerMethodScopes(views: LexedSource, file: string, label: string): Op
     locals.forEach((local, i) => {
       const spec = specs[i];
       const target = spec === undefined ? null : relativeModuleFile(file, spec);
-      if (target !== null) bind(line, local, target);
+      // A hole binds nothing: the file is loaded for what it registers.
+      if (target !== null && local !== "") bind(line, local, target);
     });
   }
   for (const m of views.code.matchAll(DYNAMIC_NAMESPACE)) {
@@ -1112,6 +1117,7 @@ interface LightDoors {
   readonly decisionModel: LightDoor;
   readonly search: LightDoor;
   readonly board: LightDoor;
+  readonly dream: LightDoor;
 }
 
 /** The opener of `door` as `file` names it. */
@@ -1138,6 +1144,7 @@ function lightDoorsOf(src: string): LightDoors {
     decisionModel: doorOf("decision-model", "openDecisionModel"),
     search: doorOf("search", "openSearch"),
     board: doorOf("board", "openBoard"),
+    dream: doorOf("dream", "openDream"),
   };
 }
 
@@ -1263,8 +1270,9 @@ function callGraph(
   const nodes = new Map<string, Node>();
   const byFile = new Map<string, Map<string, Node[]>>();
   const links = new Map<string, ModuleLinks>();
-  const { rules, claims, notes, portability, linkGraph, decisionModel, search, board } = lightDoors;
-  const doors = [rules, claims, notes, portability, linkGraph, decisionModel, search, board];
+  const { rules, claims, notes, portability, linkGraph, decisionModel, search, dream, board } =
+    lightDoors;
+  const doors = [rules, claims, notes, portability, linkGraph, decisionModel, search, dream, board];
   const linkOf = (file: string): ModuleLinks => {
     let l = links.get(file);
     if (l === undefined) {

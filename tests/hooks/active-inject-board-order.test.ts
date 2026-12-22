@@ -11,6 +11,7 @@
  * and they share its one read (lead ruling on the report of WP12, item 4;
  * when it is read at all: `active-inject-board-reads.test.ts`).
  */
+import { testPlace } from "../helpers/dream-place.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 
@@ -197,6 +198,7 @@ describe("the hook's glue asks the same check before it resolves the session's p
     card(e.vault, "Water the plants");
     runBoardDreamStep({
       boardHost: BOARD_HOST,
+      place: testPlace(),
       vault: e.vault,
       store: boardRead.configuredBoardStore()!,
       nowMs: Date.now() + 31 * 86_400_000,

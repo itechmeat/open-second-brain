@@ -144,14 +144,14 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["digest", "--json"],
     opens: true,
-    pin: 570,
+    pin: 546,
     base: 584,
     answer: { schema_version: 1 },
   },
   {
     args: ["summary", "--skip-dream", "--json"],
     opens: true,
-    pin: 1003,
+    pin: 960,
     base: 1088,
     answer: { ok: true },
   },
@@ -188,21 +188,21 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["health"],
     opens: true,
-    pin: 958,
+    pin: 951,
     base: 1038,
     exitCode: 1,
   },
   {
     args: ["status", "--json"],
     opens: true,
-    pin: 1038,
+    pin: 1033,
     base: 1114,
     answer: {},
   },
   {
     args: ["trigger", "scan", "--json"],
     opens: true,
-    pin: 966,
+    pin: 959,
     base: 1046,
     answer: {},
   },
@@ -211,7 +211,7 @@ const ROUTES: ReadonlyArray<Route> = [
     // The fixture holds a page the graph refuses, so the live view stops before it serves.
     exitCode: 1,
     opens: true,
-    pin: 1034,
+    pin: 994,
     base: 1119,
   },
   {
@@ -225,14 +225,14 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["vitals", "--json"],
     opens: false,
-    pin: 926,
+    pin: 904,
     base: 1015,
     answer: {},
   },
   {
     args: ["inbox-drain", "--json"],
     opens: true,
-    pin: 542,
+    pin: 527,
     base: 549,
     answer: {},
   },
@@ -262,7 +262,7 @@ const ROUTES: ReadonlyArray<Route> = [
     // Without a payload the event is unknown: the capture still takes its operations.
     args: ["session-hook", "--json"],
     opens: true,
-    pin: 593,
+    pin: 592,
     base: 743,
     answer: { ok: true, event: "unknown" },
   },

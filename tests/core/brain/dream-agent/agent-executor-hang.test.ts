@@ -4,6 +4,7 @@
  * that hangs"; task 3.1). Its own file: the run waits out the smallest
  * budget a session may have (30 seconds).
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 
 import { DREAM_AGENT_MIN_MS, runAgentExecutor } from "../../../helpers/dream-assembly.ts";
@@ -29,7 +30,7 @@ test("a session that hangs is ended at the deadline, its lease released, and the
   const result = await runAgentExecutor(x.f.queue, x.owner(), {
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
-    configPath: x.f.configPath,
+    place: testPlace(x.f.configPath),
     env: x.env(command, { OPEN_SECOND_BRAIN_DREAM_AGENT_BUDGET_MS: String(DREAM_AGENT_MIN_MS) }),
   });
   expect(Date.now() - started).toBeLessThan(DREAM_AGENT_MIN_MS + 15_000);

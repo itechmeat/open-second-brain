@@ -8,6 +8,7 @@
  *
  * Each test that needs a store has one store environment.
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -116,6 +117,7 @@ describe("a ledger that is present and cannot be read (review of WP12, ruling 8)
     writeFileSync(path, "{ torn", "utf8");
     const result = runBoardDreamStep({
       boardHost: BOARD_HOST,
+      place: testPlace(),
       vault: e.vault,
       store,
       nowMs: Date.now(),

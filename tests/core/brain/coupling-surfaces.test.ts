@@ -1,3 +1,4 @@
+import { scanBrain } from "../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Serve-with-correction coupling across the Brain serving surfaces
@@ -28,7 +29,6 @@ import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { queryByRuleTopic } from "../../../src/core/search/query.ts";
 import { packContext } from "../../../src/core/delivery/context-pack.ts";
 import { renderActive } from "../../../src/core/rules/active.ts";
-import { scanBrain } from "../../../src/core/dream/dream-scan.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";

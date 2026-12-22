@@ -8,10 +8,10 @@ import { describeTopicPlanning, runAutoTopicPlanning } from "./planning.ts";
 import type {
   DreamOptions,
   DreamPassStep,
-  DreamRunSummary,
   DreamQueuePass,
+  DreamRunSummary,
   TailStage,
-} from "../dream/dream-types.ts";
+} from "../dream/index.ts";
 
 /**
  * Plan topics before the render (design D9): on the dream owner's device
@@ -36,7 +36,7 @@ export function withTopicPass(
   const safeguard = opts.safeguard;
   const runAt = opts.now;
   const report = runAutoTopicPlanning({
-    ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+    configPath: opts.place.configPath,
     // The run's own clock, when it has one: quiet topics and record times
     // follow the date the run is for.
     ...(runAt !== undefined ? { now: () => runAt.getTime() } : {}),
@@ -108,10 +108,7 @@ export function topicDreamPassStep(): DreamPassStep {
       // A freeze or a migration that began since the pass did stops it here,
       // before a topic is planned.
       if (opts.dryRun !== true) {
-        assertStoreNativeWrite({
-          vault,
-          ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
-        });
+        assertStoreNativeWrite({ vault, configPath: opts.place.configPath });
       }
       return withTopicPass(summary, opts, stages.topics, queue);
     },

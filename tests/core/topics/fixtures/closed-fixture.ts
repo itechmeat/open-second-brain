@@ -5,6 +5,8 @@
  * of the records the questions are asked about. Every path lives under
  * the fixture's own temp root, removed by `cleanup`.
  */
+import { testDreamOperations } from "../../../helpers/dream-operations.ts";
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -102,7 +104,13 @@ export function closedFixture(options: { readonly bindOwner?: boolean } = {}): C
   const storeRootBefore = process.env["OPEN_SECOND_BRAIN_STORE_ROOT"];
   process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = m.root("dev-a");
   resetThresholdsStoreCache();
-  const queue = dreamQueueOn(a, { vault: null, writer: "o2b", now: still });
+  const queue = dreamQueueOn(a, {
+    preferencePageProse: testDreamOperations.preferencePageProse,
+    place: testPlace(),
+    vault: null,
+    writer: "o2b",
+    now: still,
+  });
   let seq = 0;
   return {
     m,

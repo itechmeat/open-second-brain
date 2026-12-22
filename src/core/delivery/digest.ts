@@ -195,7 +195,7 @@ export function renderDigest(
  */
 function renderTrustSection(
   doctor?: { readonly trust_verdict?: import("../brain/types.ts").TrustVerdict },
-  dream?: import("../dream/dream.ts").DreamRunSummary,
+  dream?: import("../dream/index.ts").DreamRunSummary,
 ): string {
   if (doctor === undefined && dream === undefined) return "";
   const lines: string[] = ["## Trust", ""];

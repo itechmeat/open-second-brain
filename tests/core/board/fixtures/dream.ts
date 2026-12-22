@@ -5,6 +5,7 @@
  * proposals read back, a live capture whose quote is relayed, and a Claude
  * transcript of a session under the home folder's host root.
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { setSystemTime } from "bun:test";
@@ -65,7 +66,7 @@ export function onDay(days: number): Date {
 export function ownDream(e: StoreEnv): void {
   claimDreamOwner(configuredBoardStore()!, "claude", { writer: "o2b", authority: "human" });
   try {
-    assertDreamOwner(e.vault, { live: true });
+    assertDreamOwner(e.vault, { place: testPlace(), live: true });
   } catch {
     // The first look settles the claim; a second answers the owner.
   }

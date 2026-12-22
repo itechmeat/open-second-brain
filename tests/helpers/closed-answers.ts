@@ -1,3 +1,4 @@
+import { testPlace } from "./dream-place.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Test helper of the closed questions on the queue (change
@@ -76,7 +77,7 @@ export function answerClosedQuestions(
 ): number {
   bindTestDreamOwner(store, options.now);
   const now = options.now ?? Date.now;
-  const queue = dreamQueueOn(store, { vault: null, writer: "test", now });
+  const queue = dreamQueueOn(store, { place: testPlace(), vault: null, writer: "test", now });
   const state = readTopicQuestionState(store, now());
   if (state === null) throw new Error("answerClosedQuestions: a shard could not be read");
   produceTopicQuestions(queue, state, { until: Number.POSITIVE_INFINITY, clock: now });

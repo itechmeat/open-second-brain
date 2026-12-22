@@ -4,6 +4,7 @@
  * the store it is handed or looks at the configured one. The tool above
  * them refuses first, so only a direct call shows the guard of each.
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -110,7 +111,8 @@ describe("below local reach the board reads nothing", () => {
   test("withBoardPass leaves the summary of the pass as it is", () => {
     const summary = { run_id: "r-1" } as never;
     refusesUnread(
-      (store) => withBoardPass(summary, {} as never, d.e.vault, store, true, BOARD_HOST),
+      (store) =>
+        withBoardPass(summary, { place: testPlace() } as never, d.e.vault, store, true, BOARD_HOST),
       summary,
     );
   });

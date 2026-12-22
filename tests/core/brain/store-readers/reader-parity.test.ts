@@ -1,4 +1,5 @@
 import { OWN_STORE } from "../../../helpers/own-store.ts";
+import { readWindowEvidence, scanBrain } from "../../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The memory readers of dream, briefs, digests and MCP on a switched
@@ -23,11 +24,7 @@ import {
 import { activeDigestPathForRead, renderActive } from "../../../../src/core/rules/active.ts";
 import { collectExplorerData } from "../../../../src/core/brain/explorer.ts";
 import { scanApplyEvidence } from "../../../../src/core/dream/dream-refresh.ts";
-import {
-  createWindowContext,
-  readWindowEvidence,
-} from "../../../../src/core/dream/replay/window.ts";
-import { scanBrain } from "../../../../src/core/dream/dream-scan.ts";
+import { createWindowContext } from "../../../../src/core/dream/replay/window.ts";
 import { setExpiration } from "../../../../src/core/rules/expiration-set.ts";
 import { renderDigest } from "../../../../src/core/delivery/digest.ts";
 import { computeAgentSummary } from "../../../../src/core/delivery/digest-agent-summary.ts";

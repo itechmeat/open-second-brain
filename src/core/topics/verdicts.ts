@@ -18,8 +18,8 @@ import { TOPIC_USE_QUESTION_VERSION, type TopicUse } from "../decision-model/que
  * The `verdict` field of a store record a dream-time use wrote in
  * `enforce`. Identifiers and numbers only - never text.
  */
-export type { TopicVerdictBody } from "../dream/topic-plan-types.ts";
-import type { TopicVerdictBody } from "../dream/topic-plan-types.ts";
+export type { TopicVerdictBody } from "../dream/index.ts";
+import type { TopicVerdictBody } from "../dream/index.ts";
 
 /**
  * Build the `verdict` field for a store record a dream-time use wrote in

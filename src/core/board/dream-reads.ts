@@ -24,7 +24,7 @@
  *  - **The open offers' logs.** The logs this device's open
  *    `board-candidates` items point to, the accepted ones first, read the
  *    way the serve reads them (`readPointedLog`): an accepted item's read
- *    is what its apply at the top of the pass takes (`withBoardApplyReads`),
+ *    is what its apply at the top of the pass takes (`boardReads` of its context),
  *    and every item's is counted by the production, read or not readable
  *    now (review of WP14, ruling 4).
  *

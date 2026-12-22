@@ -1,5 +1,6 @@
 import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The quiet questions in the full digest, for a local reader only
@@ -47,6 +48,7 @@ function quietBoard(prefix: string, count: number): { d: DreamEnv; ids: string[]
   );
   runBoardDreamStep({
     boardHost: BOARD_HOST,
+    place: testPlace(),
     vault: d.e.vault,
     store: d.store(),
     nowMs: onDay(31).getTime(),

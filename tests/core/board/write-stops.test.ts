@@ -5,6 +5,7 @@
  * is still shown. The writers behind the actions are held one by one in
  * `tests/core/store/store-native-stop.test.ts`.
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
@@ -97,7 +98,7 @@ const later = new Date(Date.now() + 90 * DAY);
 const pass = () =>
   withBoardPass(
     {} as never,
-    { now: later } as never,
+    { now: later, place: testPlace(env.configPath) } as never,
     env.vault,
     configuredBoardStore(),
     true,

@@ -11,6 +11,7 @@
  *  4. A page present while this machine does not hold the private partition
  *     is removed by the next board command, view pass or dream gate.
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
@@ -167,7 +168,7 @@ describe("a page left while the private partition is not held here goes first (c
           configPath: e.configPath,
         });
       } else if (entry === "dream gate") {
-        openDreamOwnerStore(e.vault, e.configPath);
+        openDreamOwnerStore(e.vault, testPlace(e.configPath));
       } else if (entry === "dream pass") {
         try {
           dream(e.vault, { platformDirsEnv: processDirsEnv(), configPath: e.configPath });

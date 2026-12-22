@@ -36,6 +36,8 @@ import {
   ScaffoldStubError,
   WriteBatchError,
   PENDING_STAGE_CONFLICT_CODE,
+  DREAM_NOT_OWNER_CODE,
+  DREAM_REPLAY_BEHIND_CODE,
 } from "../core/paths/index.ts";
 import { BrainPreferenceNotFoundError } from "../core/rules/apply-evidence.ts";
 import { CountGuardError } from "../core/brain/count-guard.ts";
@@ -62,8 +64,7 @@ import type {
   WriteBatchErrorCode,
 } from "../core/paths/index.ts";
 import { BrainParseError } from "../core/brain/parse-error.ts";
-import { DREAM_NOT_OWNER_CODE } from "../core/dream/owner/constants.ts";
-import { DREAM_REPLAY_BEHIND_CODE, DreamReplayBehindError } from "../core/dream/replay/behind.ts";
+import { DreamReplayBehindError } from "../core/dream/replay/behind.ts";
 import { DreamNotOwnerError } from "../core/dream/owner/gate.ts";
 import type { PinnedBatchErrorCode } from "../core/delivery/pinned.ts";
 import { PinnedBatchError } from "../core/delivery/pinned.ts";

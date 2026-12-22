@@ -1,0 +1,11 @@
+{"rule":"D1","file":"src/core/board/board-candidates-operation.ts","target":"src/core/dream/owner/owner.ts"}
+{"rule":"D1","file":"src/core/board/board-candidates-operation.ts","target":"src/core/dream/queue/queue.ts"}
+{"rule":"D1","file":"src/core/board/board-candidates-operation.ts","target":"src/core/dream/queue/records.ts"}
+{"rule":"D1","file":"src/core/board/board-item-spec.ts","target":"src/core/dream/owner/owner.ts"}
+{"rule":"D1","file":"src/core/board/board-item-spec.ts","target":"src/core/dream/queue/queue.ts"}
+{"rule":"D1","file":"src/core/board/board-item-spec.ts","target":"src/core/dream/queue/records.ts"}
+{"rule":"D1","file":"src/core/board/board-questions-operations.ts","target":"src/core/dream/queue/queue.ts"}
+{"rule":"D1","file":"src/core/board/board-questions-operations.ts","target":"src/core/dream/queue/records.ts"}
+{"rule":"D1","file":"src/core/board/dream-operations.ts","target":"src/core/dream/queue/operations.ts"}
+{"rule":"D1","file":"src/core/board/dream-reads.ts","target":"src/core/dream/queue/queue.ts"}
+{"rule":"D1","file":"src/core/board/dream-step.ts","target":"src/core/dream/owner/owner.ts"}

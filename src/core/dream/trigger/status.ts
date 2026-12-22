@@ -8,10 +8,11 @@
  * by `o2b dream status` and doctor.
  */
 
-import { discoverConfig } from "../../config.ts";
-import { dreamOwnerStatus } from "../owner/status.ts";
-import { openDreamOwnerStore } from "../owner/gate.ts";
-import { isoDate } from "../../brain/time.ts";
+import { dreamOwnerStatus, type DreamOwnerStatusReads } from "../owner/status.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
+import type { DreamPlace } from "../place.ts";
+import { openDreamOwnerStore, requireDreamPlace } from "../owner/gate.ts";
+import { isoDateAt } from "../../paths/index.ts";
 import { DREAM_AUTO_ENV, dreamAutoOffByEnv } from "./constants.ts";
 import { readDreamAuto } from "./auto.ts";
 import {
@@ -44,22 +45,25 @@ export interface DreamDayStatus {
 /** The state of the day for `vault` on this machine. */
 export function dreamDayStatus(
   vault: string | null,
-  configPath: string,
+  place: DreamPlace,
   options: {
+    readonly settings: DreamOwnerStatusReads;
     readonly now?: number;
     readonly env?: Readonly<Record<string, string | undefined>>;
-  } = {},
+  },
 ): DreamDayStatus {
-  const env = options.env ?? process.env;
-  const today = isoDate(new Date(options.now ?? Date.now()));
-  const owner = dreamOwnerStatus(vault, { look: false }, configPath);
+  requireDreamPlace(place, "dreamDayStatus");
+  requirePolicyOperations(options?.settings, ["loadBrainConfig"], "dreamDayStatus");
+  const env = options.env ?? place.dirs().env;
+  const today = isoDateAt({ nowMs: options.now ?? Date.now() });
+  const owner = dreamOwnerStatus(vault, { look: false, settings: options.settings }, place);
   let setting: boolean | null = null;
-  const opened = openDreamOwnerStore(vault, configPath);
+  const opened = openDreamOwnerStore(vault, place);
   if (opened.store !== null && opened.store.partitions.has("shared")) {
     setting = readDreamAuto(opened.store.root);
   }
   const machineOff = dreamAutoOffByEnv(env);
-  const { storeRoot, recordPath } = dreamTriggerLocation(discoverConfig(configPath), env);
+  const { storeRoot, recordPath } = dreamTriggerLocation(place.config(), place, env);
   const record = readDreamTriggerRecord(recordPath, storeRoot);
   return {
     auto: { on: !machineOff && setting !== false, setting, machineOff },

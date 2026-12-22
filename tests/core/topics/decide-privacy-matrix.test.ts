@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
 /**
  * The partition rule of every record a dream-time use writes (design
  * D20, "Partition of a written record"), as one table: for each record
@@ -557,23 +557,25 @@ describe("the partition of every record a dream-time use writes", () => {
           });
           resetThresholdsStoreCache();
           const fake = new FakeDecisionProvider({ answer: kind.answer, probability: 0.95 });
-          const queue = dreamQueueOn(a, { vault: null, writer: "dream", now: still });
+          const queue = dreamQueueOn(a, {
+            place: testPlace(configPath),
+            vault: null,
+            writer: "dream",
+            now: still,
+          });
           produceTopicQuestions(queue, readTopicQuestionState(a, still())!, {
             until: Number.POSITIVE_INFINITY,
             clock: still,
           });
-          await runDecisionExecutor(
-            queue,
-            {
-              platformDirsEnv: processDirsEnv(),
-              protectToOwner: restrictToOwner,
-              until: Number.POSITIVE_INFINITY,
-              clock: still,
-              provider: fake,
-              env: envFor(kind, share),
-            },
-            defaultConfigPath(),
-          );
+          await runDecisionExecutor(queue, {
+            place: testPlace(configPath),
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            until: Number.POSITIVE_INFINITY,
+            clock: still,
+            provider: fake,
+            env: envFor(kind, share),
+          });
           runTopicPlanning(a, { agent: "dream", now: tick });
           // An approved group waits for its wording: the launched agent
           // words it (change `dream-launched-agent`) and the next pass creates it.

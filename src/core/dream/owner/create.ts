@@ -7,9 +7,10 @@
  * claims the role on the first migrating machine itself (`migrate.ts`).
  */
 
-import { resolveDeviceId } from "../../config.ts";
 import { openStore } from "../../store/store-open.ts";
+import type { DreamPlace } from "../place.ts";
 import { DREAM_OWNER_HERE_COMMAND } from "./constants.ts";
+import { requireDreamPlace } from "./gate.ts";
 import { claimDreamOwner } from "./owner.ts";
 import { configuredAgentName } from "./status.ts";
 
@@ -28,15 +29,13 @@ export const NO_OWNER_ON_CREATE =
  * created at `root`. With no agent name it claims nothing and says how to
  * choose; with no usable device id likewise.
  */
-export function claimDreamOwnerOnCreate(
-  root: string,
-  configPath: string | undefined,
-): DreamOwnerCreateClaim {
-  const agent = configuredAgentName(configPath);
+export function claimDreamOwnerOnCreate(root: string, place: DreamPlace): DreamOwnerCreateClaim {
+  requireDreamPlace(place, "claimDreamOwnerOnCreate");
+  const agent = configuredAgentName(place);
   if (agent === null) return { claimed: false, message: NO_OWNER_ON_CREATE };
   let device: string;
   try {
-    device = resolveDeviceId(configPath);
+    device = place.resolveDeviceId();
     const claim = claimDreamOwner(openStore({ root, device }), agent, {
       writer: agent,
       authority: "human",

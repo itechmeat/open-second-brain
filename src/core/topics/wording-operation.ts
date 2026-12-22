@@ -8,7 +8,8 @@
  * questions (`decide-operations.ts`), which own the question state.
  */
 
-import { dreamWorkItemBody, type ProduceSpec } from "../dream/queue/queue.ts";
+import type { ProduceSpec } from "../dream/index.ts";
+import { dreamWorkItemBody } from "../dream/queue/queue.ts";
 import { dreamWorkInputHash } from "../dream/queue/records.ts";
 import type { StorePartition } from "../store/constants.ts";
 import type { PlanAskedGroup } from "./plan.ts";

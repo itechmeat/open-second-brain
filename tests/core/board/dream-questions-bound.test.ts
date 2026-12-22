@@ -8,6 +8,7 @@
  * scan ledger, where the next pass goes on; a board with no more pairs
  * than that examines every pair, the oldest first, as before.
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import {
@@ -63,7 +64,9 @@ describe("the place is kept in this device's scan ledger", () => {
     for (let i = 0; i < writes.length; i += 100) writeBoard(e.d.e.vault, writes.slice(i, i + 100));
     const pairs = sameSubjects(readLocal(e.store()).fold.cards.values());
     expect(pairs.length).toBe(many);
-    expect(offerBoardQuestions({ vault: e.d.e.vault, store: e.store() }).produced).toBe(20);
+    expect(
+      offerBoardQuestions({ place: testPlace(), vault: e.d.e.vault, store: e.store() }).produced,
+    ).toBe(20);
     // The pass stopped at the open bound: its place is the twentieth pair, the oldest first.
     expect(readScanLedger(e.store().storeId).sameAfter).toBe(pairs[19]);
     expect(itemsOf(e, SAME).map((item) => item.body.subject)).toEqual(pairs.slice(0, 20));
@@ -75,7 +78,9 @@ describe("the place is kept in this device's scan ledger", () => {
       cardCreate("renew zqa zqb zqc", { project: "app" }),
       cardCreate("check zqa zqb zqc", { project: "app" }),
     ]);
-    expect(offerBoardQuestions({ vault: e.d.e.vault, store: e.store() }).produced).toBe(1);
+    expect(
+      offerBoardQuestions({ place: testPlace(), vault: e.d.e.vault, store: e.store() }).produced,
+    ).toBe(1);
     expect(readScanLedger(e.store().storeId).sameAfter).toBeUndefined();
   });
 });

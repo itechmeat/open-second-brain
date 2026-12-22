@@ -14,7 +14,7 @@
  * others. Nothing here reads or writes anything.
  */
 
-import type { DreamWorkAsk } from "../dream/queue/operations.ts";
+import type { DreamWorkAsk } from "../dream/index.ts";
 
 /** The ask of each topic operation, by operation name. */
 export const DECIDE_ASKS = Object.freeze({

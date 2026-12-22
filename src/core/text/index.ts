@@ -34,6 +34,7 @@ export {
   isWikiLinkFormat,
   plainText,
   scanHardcodedPaths,
+  describe,
 } from "./plain-text.ts";
 export type { HardcodedPathDetector, HardcodedPathFinding, WikiLinkFormat } from "./plain-text.ts";
 export {

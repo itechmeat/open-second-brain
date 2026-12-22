@@ -642,6 +642,8 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   "RulesRetrievalGroup",
   "RulesRecordReadsGroup",
   "RulesPinnedReadGroup",
+  "RulesDreamPassGroup",
+  "RulesDreamScanGroup",
 ];
 
 /** The read groups: members of other groups repeated over fewer files, by the file that declares each. */
@@ -668,6 +670,34 @@ const READ_GROUPS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray
     "./expiration.ts": ["filterExpired", "isExpired"],
   },
   pinnedRead: { "./preference.ts": ["parsePinned"] },
+  dreamPass: {
+    "./active.ts": ["regenerateActiveQuiet"],
+    "./confidence.ts": ["BAND_RANK", "computeConfidence", "rebandConfidence"],
+    "./evidence-read.ts": ["privateEvidenceCounts", "readEvidenceDays"],
+    "./evidence.ts": ["matchEvidenceForSlug"],
+    "./expiration.ts": ["isExpired"],
+    "./lessons.ts": ["computeLessons", "regenerateLessonsQuiet"],
+    "./memory-pages.ts": ["storePagesIn"],
+    "./preference-body.ts": ["preferencePageProse"],
+    "./preference-store.ts": ["isRetiredEntry", "preferencesStoreOnly", "storePreferenceEntry"],
+    "./preference-txn.ts": ["writePreferenceTxn"],
+    "./preference.ts": [
+      "loadPreference",
+      "moveToRetired",
+      "preferenceFromStoreEntry",
+      "wouldRewritePreference",
+    ],
+    "./retire-siblings.ts": ["planRetireSiblings", "retireSiblingPool"],
+    "./signal-archive.ts": ["planSignalArchive"],
+    "./signal-state.ts": ["routeSignalState", "signalsStoreOnly", "writeStoreSignalStates"],
+    "./trust/self-approval-guardrail.ts": ["applySelfApprovalGuardrail"],
+  },
+  dreamScan: {
+    "./lifecycle/tombstone-read.ts": ["buildChainLookup"],
+    "./memory-pages.ts": ["legacyMemoryPage", "storeMemoryPages"],
+    "./preference.ts": ["parsePreferenceMeta"],
+    "./signal.ts": ["parseSignalPage"],
+  },
 };
 
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();

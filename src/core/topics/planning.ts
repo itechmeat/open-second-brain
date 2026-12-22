@@ -41,7 +41,7 @@
 import { TOPIC_WORDING_OPERATION, wordingInputHash } from "./wording-operation.ts";
 import { join } from "node:path";
 
-import { readDeviceId, resolveAgentName } from "../config.ts";
+import { readDeviceId, resolveAgentName, machinePlace } from "../config.ts";
 import { shellWord } from "../shell-quote.ts";
 import {
   appendedBeforeFailure,
@@ -75,11 +75,13 @@ import { foldTopics } from "./fold.ts";
 import { planTopics } from "./plan.ts";
 import type {
   CreatedTopic,
+  DreamQueue,
+  DreamWorkState,
   MergeProposal,
   RoutedRecord,
   TopicPlanningReport,
   TopicShortfall,
-} from "../dream/topic-plan-types.ts";
+} from "../dream/index.ts";
 export type {
   CreatedTopic,
   MergeProposal,
@@ -90,7 +92,7 @@ export type {
   TopicPlanningError,
   TopicPlanningReport,
   TopicShortfall,
-} from "../dream/topic-plan-types.ts";
+} from "../dream/index.ts";
 import {
   emptyTopicVerdicts,
   legacyTopicGroupKey,
@@ -103,13 +105,11 @@ import {
   type VerdictWriteCounts,
 } from "./verdict-writes.ts";
 import { readDreamOwner } from "../dream/owner/owner.ts";
-import type { DreamWorkState } from "../dream/queue/fold.ts";
 import {
   dreamQueueOn,
   markAppliedByPlanning,
   readDreamWork,
   recheckAccepted,
-  type DreamQueue,
 } from "../dream/queue/queue.ts";
 import { BUILTIN_USE_THRESHOLDS } from "../decision-model/questions.ts";
 import {
@@ -236,7 +236,7 @@ function planningGate(
         dreamQueueOn(store, {
           vault: null,
           writer: options.agent,
-          ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
+          place: machinePlace(options.configPath),
           ...(options.now !== undefined ? { now: options.now } : {}),
         }),
     };

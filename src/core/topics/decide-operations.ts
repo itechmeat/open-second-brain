@@ -15,22 +15,18 @@
  */
 
 import { DREAM_WORK_LIFE_OVER_NOTE } from "../dream/queue/constants.ts";
-import type { DreamWorkItem } from "../dream/queue/fold.ts";
-import {
-  registerDreamWorkOperation,
-  type DreamWorkContext,
-  type DreamWorkInput,
-  type DreamWorkReads,
-} from "../dream/queue/operations.ts";
-import {
-  readDreamWork,
-  readDreamWorkAt,
-  readDreamWorkLater,
-  type ProduceSpec,
-} from "../dream/queue/queue.ts";
+import type {
+  DreamWorkContext,
+  DreamWorkInput,
+  DreamWorkItem,
+  DreamWorkReads,
+  DreamWorkState,
+  ProduceSpec,
+} from "../dream/index.ts";
+import { registerDreamWorkOperation } from "../dream/queue/operations.ts";
+import { readDreamWork, readDreamWorkAt, readDreamWorkLater } from "../dream/queue/queue.ts";
 import "../dream/queue/rollup-work.ts";
 import { dreamWorkInputHash } from "../dream/queue/records.ts";
-import type { DreamWorkState } from "../dream/queue/fold.ts";
 import {
   EVENT_KIND_OPTIONS,
   TOPIC_DECISION_LIMITS,

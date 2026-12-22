@@ -162,6 +162,7 @@ const ENTRIES: ReadonlyArray<
         nowMs: now.getTime(),
         owned: true,
         boardHost,
+        place: {} as never,
       }),
   ],
   [

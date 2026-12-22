@@ -10,15 +10,7 @@
  */
 
 import "./rollup-work.ts";
-import { discoverConfig, resolveConfiguredSecret, resolveVault } from "../../config.ts";
-import {
-  decisionModelModeFor,
-  decisionThresholdsPathFor,
-  resolveDecisionModelConfig,
-} from "../../decision-model/config.ts";
-import type { ResolvedDecisionModelConfig } from "../../decision-model/config-types.ts";
-import { mayShareRecord } from "../../decision-model/egress-guard.ts";
-import type { ClosedUse } from "../../decision-model/topic-operation-vocabulary.ts";
+import type { ClosedUse, ResolvedDecisionModelConfig } from "../../decision-model/index.ts";
 import { DREAM_QUEUE_COMMAND } from "./constants.ts";
 import { RELEASE_COST_GATE, RELEASE_EGRESS_REFUSED, RELEASE_SHADOW } from "./decision-executor.ts";
 import {
@@ -29,19 +21,39 @@ import {
 import { dreamWorkAsk, isTextOperation } from "./operations.ts";
 import { resolveDreamAgentConfig } from "./agent-config.ts";
 import {
+  dreamAgentStateDir,
   dreamAgentVerification,
   readDreamAgentLastRun,
   type DreamAgentLastRun,
 } from "./agent-verified.ts";
-import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
-import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../../paths/index.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
+import type { OwnerProtection } from "../../paths/index.ts";
+import { requireDreamPlace } from "../owner/gate.ts";
+import type { DreamDecisionReads, DreamPlace } from "../place.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
+
+const DECISION_READS: ReadonlyArray<keyof DreamDecisionReads> = Object.freeze([
+  "decisionModelModeFor",
+  "decisionThresholdsPathFor",
+  "mayShareRecord",
+  "resolveDecisionModelConfig",
+]);
+
+/** `reads`, or the refusal that names the decision model member a caller of `consumer` left out. */
+export function requireDecisionReads(
+  reads: DreamDecisionReads | undefined,
+  consumer: string,
+): DreamDecisionReads {
+  requirePolicyOperations(reads, DECISION_READS, consumer);
+  return reads!;
+}
 
 /** Whether this machine has a verified dream agent command (design D5 of `dream-launched-agent`). */
 export function dreamAgentReady(
-  configPath: string | undefined,
+  place: DreamPlace,
   env: Readonly<Record<string, string | undefined>>,
 ): boolean {
-  return agentReach(configPath, env).ready;
+  return agentReach(requireDreamPlace(place, "dreamAgentReady"), env).ready;
 }
 
 export type { DreamQueueStatus };
@@ -55,20 +67,22 @@ export function queueStatus(
   options: Parameters<typeof readQueueStatus>[1] & {
     readonly protectToOwner: OwnerProtection;
     readonly platformDirsEnv: PlatformDirsEnv;
+    readonly decisions: DreamDecisionReads;
   },
-  configPath: string,
 ): DreamQueueStatus {
+  requireDecisionReads(options.decisions, "queueStatus");
   const status = readQueueStatus(vault, options);
   if (!status.available) return status;
   const opts = {
-    ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
+    place: options.place,
     protectToOwner: options.protectToOwner,
     platformDirsEnv: options.platformDirsEnv,
+    decisions: options.decisions,
   };
   return {
     ...status,
     executor: Object.fromEntries(
-      Object.keys(status.executor).map((op) => [op, executorFor(op, opts, configPath)]),
+      Object.keys(status.executor).map((op) => [op, executorFor(op, opts)]),
     ),
   };
 }
@@ -114,13 +128,14 @@ interface AgentReach {
 }
 
 function agentReach(
-  configPath: string | undefined,
+  place: DreamPlace,
   env: Readonly<Record<string, string | undefined>>,
 ): AgentReach {
-  const cfg = resolveDreamAgentConfig({ config: discoverConfig(configPath).data, env });
+  const cfg = resolveDreamAgentConfig({ config: place.config().data, env });
+  const stateDir = dreamAgentStateDir(place.dirs());
   return {
     ready: [cfg.command, ...cfg.fallbacks].some(
-      (c) => c !== null && dreamAgentVerification(c) !== null,
+      (c) => c !== null && dreamAgentVerification(c, stateDir) !== null,
     ),
     privateAllowed: cfg.privateAllowed,
   };
@@ -131,6 +146,7 @@ function waitingReason(
   cfg: ResolvedDecisionModelConfig,
   now: number,
   agent: AgentReach,
+  decisions: DreamDecisionReads,
 ): DreamWaitingReason {
   // The agent never takes private work it is not allowed (agent-executor).
   const agentReady = agent.ready && (agent.privateAllowed || item.partition !== "private");
@@ -143,7 +159,7 @@ function waitingReason(
     if (item.retry_at !== null && Date.parse(item.retry_at) > now) return "retry-at";
     return "not-reached";
   }
-  const mode = cfg.status === "active" ? decisionModelModeFor(cfg, use) : "off";
+  const mode = cfg.status === "active" ? decisions.decisionModelModeFor(cfg, use) : "off";
   if (mode === "off") {
     // Closed questions nobody else answers go to the launched agent.
     if (!agentReady) return "no-model";
@@ -151,7 +167,7 @@ function waitingReason(
     return "not-reached";
   }
   if (item.release === RELEASE_SHADOW && mode === "shadow") return "shadow";
-  if (item.release === RELEASE_EGRESS_REFUSED && !mayShareRecord(cfg, use, true)) {
+  if (item.release === RELEASE_EGRESS_REFUSED && !decisions.mayShareRecord(cfg, use, true)) {
     return "needs-local-executor";
   }
   if (item.release === RELEASE_COST_GATE) return "cost-gate";
@@ -160,37 +176,34 @@ function waitingReason(
 }
 
 type WaitingOptions = {
+  readonly decisions: DreamDecisionReads;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
-  readonly configPath?: string;
+  readonly place: DreamPlace;
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly now?: number;
 };
 
 /** The reason of one waiting item under this machine's settings, resolved once. */
-function waitingReasons(
-  options: WaitingOptions,
-  configPath: string,
-): (item: DreamQueueListing) => DreamWaitingReason {
+function waitingReasons(options: WaitingOptions): (item: DreamQueueListing) => DreamWaitingReason {
+  const place = requireDreamPlace(options.place, "waitingReasons");
+  const decisions = requireDecisionReads(options.decisions, "waitingReasons");
   const now = options.now ?? Date.now();
-  const env = options.env ?? process.env;
-  const cfg = resolveDecisionModelConfig(
+  const env = options.env ?? place.dirs().env;
+  const cfg = decisions.resolveDecisionModelConfig(
     {
       env,
-      config: discoverConfig(options.configPath).data,
-      vault: resolveVault(options.configPath),
+      config: place.config().data,
+      vault: place.vault(),
       protectToOwner: options.protectToOwner,
       markSource: options.platformDirsEnv,
-      thresholdsPath: decisionThresholdsPathFor(
-        env,
-        resolveDefaultConfigPath(options.platformDirsEnv),
-      ),
-      resolveSecret: resolveConfiguredSecret,
+      thresholdsPath: decisions.decisionThresholdsPathFor({}, place.configPath),
+      resolveSecret: place.resolveSecret,
     },
-    configPath,
+    place.configPath,
   );
-  const agent = agentReach(options.configPath, env);
-  return (item) => waitingReason(item, cfg, now, agent);
+  const agent = agentReach(place, env);
+  return (item) => waitingReason(item, cfg, now, agent, decisions);
 }
 
 /**
@@ -213,7 +226,6 @@ const ANSWERABLE_REASONS: ReadonlySet<DreamWaitingReason> = new Set([
 export function readyByAnswerability(
   status: DreamQueueStatus,
   options: WaitingOptions,
-  configPath: string,
 ): {
   readonly answerable: Readonly<Record<string, number>>;
   readonly unanswerable: Readonly<Record<string, number>>;
@@ -221,7 +233,7 @@ export function readyByAnswerability(
   const answerable: Record<string, number> = {};
   const unanswerable: Record<string, number> = {};
   if (!status.available) return { answerable, unanswerable };
-  const reasonOf = waitingReasons(options, configPath);
+  const reasonOf = waitingReasons(options);
   for (const item of status.items) {
     if (!item.ready) continue;
     const into = ANSWERABLE_REASONS.has(reasonOf(item)) ? answerable : unanswerable;
@@ -232,15 +244,14 @@ export function readyByAnswerability(
 
 /**
  * The waiting items of `status` per operation, each with its reasons;
- * the decision model settings are this machine's (`configPath`, `env`).
+ * the decision model settings are this machine's (`place`, `env`).
  */
 export function waitingByOperation(
   status: DreamQueueStatus,
   options: WaitingOptions,
-  configPath: string,
 ): DreamWaitingGroup[] {
   if (!status.available) return [];
-  const reasonOf = waitingReasons(options, configPath);
+  const reasonOf = waitingReasons(options);
   const groups = new Map<
     string,
     { count: number; oldest: number; reasons: Partial<Record<DreamWaitingReason, number>> }
@@ -394,15 +405,20 @@ export interface DreamAgentStatus {
 }
 
 export function dreamAgentStatus(
-  configPath: string | undefined,
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  place: DreamPlace,
+  given?: Readonly<Record<string, string | undefined>>,
 ): DreamAgentStatus {
-  const cfg = resolveDreamAgentConfig({ config: discoverConfig(configPath).data, env });
+  requireDreamPlace(place, "dreamAgentStatus");
+  const env = given ?? place.dirs().env;
+  const cfg = resolveDreamAgentConfig({ config: place.config().data, env });
+  const stateDir = dreamAgentStateDir(place.dirs());
   return {
     command: cfg.command?.label ?? null,
     verified_at:
-      cfg.command === null ? null : (dreamAgentVerification(cfg.command)?.verified_at ?? null),
-    last_run: readDreamAgentLastRun(),
+      cfg.command === null
+        ? null
+        : (dreamAgentVerification(cfg.command, stateDir)?.verified_at ?? null),
+    last_run: readDreamAgentLastRun(stateDir),
   };
 }
 
@@ -439,33 +455,32 @@ export function executorFor(
   options: {
     readonly protectToOwner: OwnerProtection;
     readonly platformDirsEnv: PlatformDirsEnv;
-    readonly configPath?: string;
+    readonly place: DreamPlace;
+    readonly decisions: DreamDecisionReads;
     readonly env?: Readonly<Record<string, string | undefined>>;
   },
-  configPath: string,
 ): boolean {
-  const env = options.env ?? process.env;
+  const place = requireDreamPlace(options.place, "executorFor");
+  const decisions = requireDecisionReads(options.decisions, "executorFor");
+  const env = options.env ?? place.dirs().env;
   const ask = dreamWorkAsk(operation);
   const use = ask?.use;
   if (use !== undefined) {
-    const cfg = resolveDecisionModelConfig(
+    const cfg = decisions.resolveDecisionModelConfig(
       {
         env,
-        config: discoverConfig(options.configPath).data,
-        vault: resolveVault(options.configPath),
+        config: place.config().data,
+        vault: place.vault(),
         protectToOwner: options.protectToOwner,
         markSource: options.platformDirsEnv,
-        thresholdsPath: decisionThresholdsPathFor(
-          env,
-          resolveDefaultConfigPath(options.platformDirsEnv),
-        ),
-        resolveSecret: resolveConfiguredSecret,
+        thresholdsPath: decisions.decisionThresholdsPathFor({}, place.configPath),
+        resolveSecret: place.resolveSecret,
       },
-      configPath,
+      place.configPath,
     );
-    if (cfg.status === "active" && decisionModelModeFor(cfg, use) !== "off") return true;
+    if (cfg.status === "active" && decisions.decisionModelModeFor(cfg, use) !== "off") return true;
   } else if (!isTextOperation(operation) && ask === null) {
     return false;
   }
-  return dreamAgentReady(options.configPath, env);
+  return dreamAgentReady(place, env);
 }
