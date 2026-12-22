@@ -2,7 +2,10 @@
  * Test adapters for the dream assembly operations that take host inputs:
  * each wrapper supplies the production host operation the caller would.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_VIEW_OPERATIONS,
+  VIEW_PASS_HOST,
+} from "../../src/core/maintenance/pulse-operations.ts";
 import * as check from "../../src/core/dream/trigger/check.ts";
 import type { DreamDayCheckOptions } from "../../src/core/dream/trigger/check.ts";
 import * as lane from "../../src/core/upkeep/maintenance/lane-tasks.ts";
@@ -35,7 +38,7 @@ export type {
   LaneTaskBuildOptions,
   LaneTaskSet,
 } from "../../src/core/upkeep/maintenance/lane-tasks.ts";
-import { VIEW_RULES } from "./view-ports.ts";
+import { DREAM_GROUPS } from "./view-ports.ts";
 export type { DreamDayCheckResult } from "../../src/core/dream/trigger/due.ts";
 
 export function dreamDayCheck(
@@ -65,7 +68,13 @@ export function buildLaneTasks(
       dreamHost:
         options.dreamHost ??
         (async () =>
-          dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep(), VIEW_RULES)),
+          dreamPassHost(
+            BOARD_HOST,
+            PULSE_VIEW_OPERATIONS,
+            VIEW_PASS_HOST,
+            loadedBoardPageStep(),
+            DREAM_GROUPS,
+          )),
     },
     searchMembers,
   );

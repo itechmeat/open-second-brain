@@ -1,0 +1,254 @@
+{
+  "layer": "domain",
+  "tier": 1,
+  "allow": [
+    "core/fs",
+    "core/integrity",
+    "core/paths",
+    "core/rules",
+    "core/store-engine",
+    "core/text"
+  ],
+  "exceptions": [
+    {
+      "imports": "core/board/board-names.ts",
+      "until": "core/board claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/board/constants.ts",
+      "until": "core/board claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/board/projection-rows.ts",
+      "until": "core/board claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/board/projection.ts",
+      "until": "core/board claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/delivery-shaping.ts",
+      "until": "a module claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/ledger-shards.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/vault-identity.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/derived-store-guard.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/dream/dream-types.ts",
+      "until": "core/dream claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/fs-atomic.ts",
+      "until": "core/fs claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/pulse/constants.ts",
+      "until": "core/pulse claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/pulse/details-blocks.ts",
+      "until": "core/pulse claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/pulse/fold.ts",
+      "until": "core/pulse claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/pulse/group-order.ts",
+      "until": "core/pulse claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/pulse/i18n.ts",
+      "until": "core/pulse claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/pulse/listing.ts",
+      "until": "core/pulse claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/pulse/name-rule.ts",
+      "until": "core/pulse claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/pulse/outdated-marks.ts",
+      "until": "core/pulse claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/pulse/records.ts",
+      "until": "core/pulse claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/pulse/snapshot.ts",
+      "until": "core/pulse claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/pulse/types.ts",
+      "until": "core/pulse claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/pulse/view-operations.ts",
+      "until": "core/pulse claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/reliability/audit.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/shell-quote.ts",
+      "until": "core/text claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/appender.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/blobs.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/caller-reach.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/catch-up.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/clock-store.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/compare.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/constants.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/content-write-gates.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/envelope.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/fold-preferences.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/fold-settings.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/fold-signals.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/fold.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/lane-records.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/local-lock.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/operation-privacy.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/operation-scope.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/partition-leave.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/private-page.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/private-region.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/reader.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/repair-records.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/state-digest.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/store-open.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/store-paths.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/ulid.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/topics/actions.ts",
+      "until": "core/topics claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/topics/candidates.ts",
+      "until": "core/topics claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/topics/constants.ts",
+      "until": "core/topics claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/topics/decision-titles.ts",
+      "until": "core/topics claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/topics/fold.ts",
+      "until": "core/topics claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/topics/held-decisions.ts",
+      "until": "core/topics claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/topics/held-records.ts",
+      "until": "core/topics claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/topics/records.ts",
+      "until": "core/topics claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/topics/topic-names.ts",
+      "until": "core/topics claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/topics/writer-state.ts",
+      "until": "core/topics claims this file and the import uses its door"
+    }
+  ]
+}

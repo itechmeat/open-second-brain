@@ -112,7 +112,7 @@ An entry of the module that gets a port without a member its run needs SHALL rai
 
 ### Requirement: No route loads more than its base
 
-No hook, command, tool or resource SHALL load more source files than on the base. Files that arrive SHALL be the doors of the view and of the rules with their openers, and nothing else. The three hooks that need only the folder of the hook audit SHALL not load the renderer. A pinned figure SHALL be lowered where files leave and SHALL never be raised.
+No hook, command, tool or resource SHALL load more source files than on the base. A file that arrives SHALL be a door of a declared module, its opener, or one listed in the accepted loads of this change. The three hooks that need only the folder of the hook audit SHALL not load the renderer. A pinned figure SHALL be lowered where files leave and SHALL never be raised.
 
 #### Scenario: An audit hook
 

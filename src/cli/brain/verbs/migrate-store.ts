@@ -57,7 +57,6 @@ import {
   AUTO_LEGACY_REMOVAL_FLAG,
   runAutoLegacyRemoval,
 } from "../../../core/store-migration/auto-removal.ts";
-import { describeAutoView, runAutoViewPass } from "../../../core/view/auto-render.ts";
 import { brainVerbContext, failWith, parse, usageError, writeJson } from "../helpers.ts";
 import {
   cohortLines,
@@ -65,7 +64,6 @@ import {
   runRemoveLegacy,
   runRollback,
 } from "./migrate-store-forms.ts";
-import { openRules } from "../../../core/rules/index.ts";
 import { collectBetweenSteps } from "../../../core/runtime/collect-garbage.ts";
 import { runAutoTransition } from "../../../core/store-migration/auto-transition.ts";
 
@@ -551,17 +549,18 @@ async function afterSwitch(
   // The board page step is loaded before the first pass, which renders
   // synchronously; the pass itself loads nothing.
   const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(configPath);
-  const rules = await openRules().personRules();
+  const rules = await (await import("../../../core/rules/index.ts")).openRules().personRules();
+  const pages = await (await import("../../../core/view/index.ts")).openView().auto();
   const view = (): void => {
     try {
-      const result = runAutoViewPass({
+      const result = pages.runAutoViewPass({
         ...VIEW_PORTS,
         rules,
         trigger: "worker",
         configPath,
         boardPage,
       });
-      if (result !== null) log(`the human view: ${describeAutoView(result)}`);
+      if (result !== null) log(`the human view: ${pages.describeAutoView(result)}`);
     } catch (err) {
       log(`the human view could not be rendered: ${String(err)}`);
     }

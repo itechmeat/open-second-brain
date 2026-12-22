@@ -33,16 +33,11 @@ import {
   resolveConfiguredStoreRoot,
   StoreRootInsideVaultError,
 } from "../core/store/store-paths.ts";
-import { VIEW_RECOVER_DAYS } from "../core/view/constants.ts";
-import { listReplacedVersions } from "../core/view/recover.ts";
-import { applyLargeEdit, isLargeEdit, keptLargeEdit } from "../core/view/accept.ts";
-import { runViewPass, type ViewPassReport } from "../core/view/render.ts";
+import type { RequestResult, ViewPassReport } from "../core/view/index.ts";
 import { ViewTargetError } from "../core/paths/index.ts";
 import { pendingTarget } from "../core/topics/writer-state.ts";
-import { readViewWriter, requestViewWriter, type RequestResult } from "../core/view/writer.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
-import { openRules } from "../core/rules/index.ts";
 
 const USAGE = [
   "usage: o2b view writer [--here [--force]] [--config <file>] [--json]",
@@ -63,13 +58,13 @@ export async function handleViewSubcommand(argv: ReadonlyArray<string>): Promise
   try {
     switch (verb) {
       case "writer":
-        return cmdWriter(rest);
+        return await cmdWriter(rest);
       case "render":
         return await cmdRender(rest);
       case "recover":
-        return cmdRecover(rest);
+        return await cmdRecover(rest);
       case "accept":
-        return cmdAccept(rest);
+        return await cmdAccept(rest);
       default:
         process.stderr.write(`error: unknown view verb: ${verb}\n${USAGE}\n`);
         return VIEW_EXIT.usage;
@@ -120,7 +115,7 @@ function openConfiguredStore(configPath: string | undefined): StoreHandle {
   return openStore({ root, device: resolveDeviceId(configPath) });
 }
 
-function cmdWriter(argv: ReadonlyArray<string>): number {
+async function cmdWriter(argv: ReadonlyArray<string>): Promise<number> {
   const { flags, positional } = parseFlags(argv, {
     here: { type: "boolean" },
     force: { type: "boolean" },
@@ -134,6 +129,11 @@ function cmdWriter(argv: ReadonlyArray<string>): number {
   const configPath = flags["config"] as string | undefined;
   const json = flags["json"] === true;
   const store = openConfiguredStore(configPath);
+  const { readViewWriter, requestViewWriter } = await (
+    await import("../core/view/index.ts")
+  )
+    .openView()
+    .writer();
   if (flags["here"] !== true) {
     const state = readViewWriter(store);
     const pending = pendingTarget(state);
@@ -199,7 +199,8 @@ async function cmdRender(argv: ReadonlyArray<string>): Promise<number> {
   const store = openConfiguredStore(configPath);
   const vault = resolveVault(configPath);
   const target = resolveViewTarget(store.root, configPath, vault);
-  const rules = await openRules().personRules();
+  const rules = await (await import("../core/rules/index.ts")).openRules().personRules();
+  const { runViewPass } = await (await import("../core/view/index.ts")).openView().pass();
   const report = runViewPass(store, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules,
@@ -248,7 +249,7 @@ function renderMessage(report: ViewPassReport): string {
   }
 }
 
-function cmdRecover(argv: ReadonlyArray<string>): number {
+async function cmdRecover(argv: ReadonlyArray<string>): Promise<number> {
   const { flags, positional } = parseFlags(argv, {
     print: { type: "string" },
     config: { type: "string" },
@@ -258,6 +259,11 @@ function cmdRecover(argv: ReadonlyArray<string>): number {
     throw new CliError("recover takes one page, for example about-me.md");
   const page = positional[0]!.replaceAll("\\", "/");
   const store = openConfiguredStore(flags["config"] as string | undefined);
+  const { listReplacedVersions, VIEW_RECOVER_DAYS } = await (
+    await import("../core/view/index.ts")
+  )
+    .openView()
+    .recover();
   const versions = listReplacedVersions(store, page);
   const wanted = flags["print"] as string | undefined;
   if (wanted !== undefined) {
@@ -300,7 +306,7 @@ function cmdRecover(argv: ReadonlyArray<string>): number {
  * changes and the exact command that applies it; with `--apply <id>`,
  * apply that edit as the owner's records.
  */
-function cmdAccept(argv: ReadonlyArray<string>): number {
+async function cmdAccept(argv: ReadonlyArray<string>): Promise<number> {
   const { flags, positional } = parseFlags(argv, {
     apply: { type: "string" },
     config: { type: "string" },
@@ -311,6 +317,11 @@ function cmdAccept(argv: ReadonlyArray<string>): number {
   const configPath = flags["config"] as string | undefined;
   const json = flags["json"] === true;
   const store = openConfiguredStore(configPath);
+  const { applyLargeEdit, isLargeEdit, keptLargeEdit } = await (
+    await import("../core/view/index.ts")
+  )
+    .openView()
+    .accept();
   const id = flags["apply"] as string | undefined;
   if (id === undefined) {
     const found = keptLargeEdit(store, page);

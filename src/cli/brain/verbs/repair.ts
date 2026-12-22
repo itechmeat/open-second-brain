@@ -41,11 +41,9 @@ import {
   runRepairWorker,
 } from "../../../core/repairs/start.ts";
 import { undoRepairs, UndoSelectionError } from "../../../core/repairs/undo.ts";
-import { runAutoViewPass } from "../../../core/view/auto-render.ts";
 import { fail, ok, okJson, parse, resolveBrainAgent, usageError } from "../helpers.ts";
 import type { BoardPageStep } from "../../../core/pulse/view-operations.ts";
-import type { ViewRuleOperations } from "../../../core/view/ports.ts";
-import { openRules } from "../../../core/rules/index.ts";
+import type { ViewAutoGroup, ViewRuleOperations } from "../../../core/view/index.ts";
 import { collectBetweenSteps } from "../../../core/runtime/collect-garbage.ts";
 import { runAutoTransition } from "../../../core/store-migration/auto-transition.ts";
 
@@ -67,12 +65,13 @@ const USAGE =
  * out of the pass is named on standard error, and the repairs go on.
  */
 function renderPages(
+  view: ViewAutoGroup,
   rules: ViewRuleOperations,
   configPath: string | undefined,
   boardPage: BoardPageStep | null,
 ): void {
   try {
-    runAutoViewPass({ ...VIEW_PORTS, rules, trigger: "worker", configPath, boardPage });
+    view.runAutoViewPass({ ...VIEW_PORTS, rules, trigger: "worker", configPath, boardPage });
   } catch (err) {
     process.stderr.write(`the human view could not be rendered: ${(err as Error).message}\n`);
   }
@@ -176,11 +175,16 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
         // The board page step is loaded before the worker, which renders
         // synchronously; the pass itself loads nothing.
         const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(config);
-        const rules = await openRules().personRules();
+        const rules = await (
+          await import("../../../core/rules/index.ts")
+        )
+          .openRules()
+          .personRules();
+        const view = await (await import("../../../core/view/index.ts")).openView().auto();
         runRepairWorker({
           configPath: config,
           vault: resolveVault(config),
-          render: () => renderPages(rules, config, boardPage),
+          render: () => renderPages(view, rules, config, boardPage),
         });
         return 0;
       }
@@ -200,13 +204,14 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
       // The board page step is loaded before the worker, which renders
       // synchronously; the pass itself loads nothing.
       const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(config);
-      const rules = await openRules().personRules();
+      const rules = await (await import("../../../core/rules/index.ts")).openRules().personRules();
+      const view = await (await import("../../../core/view/index.ts")).openView().auto();
       const worker = runRepairWorker({
         configPath: config,
         vault: resolveVault(config),
         costs: ["instant", "background", "agent"],
         ...(rule !== undefined ? { only: rule } : {}),
-        render: () => renderPages(rules, config, boardPage),
+        render: () => renderPages(view, rules, config, boardPage),
       });
       if (worker.status !== "ran" || worker.report === undefined) {
         return fail(

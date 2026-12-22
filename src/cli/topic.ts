@@ -23,7 +23,6 @@ import { writerSessionKey } from "../core/delivery/agent-context/session-identit
 import { ConfigReadError } from "../core/config.ts";
 import { StoreWriteError } from "../core/store/store-write.ts";
 import { runTopicAction, TopicActionError, type TopicActionInput } from "../core/topics/actions.ts";
-import { runTopicShowWithPage } from "../core/view/topic-show.ts";
 import { TopicWriteError } from "../core/topics/write.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
@@ -311,7 +310,9 @@ export async function handleTopicSubcommand(argv: ReadonlyArray<string>): Promis
     };
     const answer =
       input.action === "show"
-        ? runTopicShowWithPage(input, context)
+        ? (
+            await (await import("../core/view/index.ts")).openView().topicPage()
+          ).runTopicShowWithPage(input, context)
         : runTopicAction(input, context);
     process.stdout.write(json ? `${JSON.stringify(answer, sortedReplacer, 2)}\n` : render(answer));
     // An answer over a partial read is not a clean one.

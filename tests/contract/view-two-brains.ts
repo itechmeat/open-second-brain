@@ -9,12 +9,16 @@ import { join } from "node:path";
 
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
-import { runAutoViewPass } from "../../src/core/view/auto-render.ts";
-import { listReplacedVersions } from "../../src/core/view/recover.ts";
-import { claimViewWriter } from "../../src/core/view/writer.ts";
+import { openView } from "../../src/core/view/index.ts";
 import { partitionRecords } from "../core/brain/store-only/fixtures.ts";
 import { seedLogEvent, seedPreference } from "../core/view/fixtures/seed.ts";
 import { VIEW_PORTS } from "../helpers/view-ports.ts";
+
+const { claimViewWriter, listReplacedVersions, runAutoViewPass } = await openView().groups(
+  "auto",
+  "recover",
+  "writer",
+);
 
 export const START = Date.UTC(2026, 10, 6, 12, 0, 0);
 const MINUTE = 60_000;

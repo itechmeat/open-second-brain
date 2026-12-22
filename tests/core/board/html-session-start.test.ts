@@ -7,7 +7,10 @@
  * view pass loads the page's publisher only when it rewrites (ruling 2.3).
  */
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_VIEW_OPERATIONS,
+  VIEW_PASS_HOST,
+} from "../../../src/core/maintenance/pulse-operations.ts";
 import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync, statSync } from "node:fs";
@@ -159,7 +162,12 @@ describe("the maintenance lane's board page step", () => {
       now: new Date(),
       forceCost: false,
       safeguardFor: () => ({ operation: "dream", timeoutMs: 60_000, checkpoint: () => {} }),
-      dreamHost: dreamPassHostAtStart(BOARD_HOST, PULSE_VIEW_OPERATIONS, e.configPath),
+      dreamHost: dreamPassHostAtStart(
+        BOARD_HOST,
+        PULSE_VIEW_OPERATIONS,
+        VIEW_PASS_HOST,
+        e.configPath,
+      ),
     });
     publishBoardHtml(
       handle(e.storeRoot),

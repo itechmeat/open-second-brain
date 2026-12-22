@@ -9,11 +9,14 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS, VIEW_PASS_HOST } from "../../core/maintenance/pulse-operations.ts";
 import "../../core/board/dream-operations.ts";
 import { resolveAgentName, resolveNearDuplicateRetireSiblingsEnabled } from "../../core/config.ts";
 import { dream, type DreamGateOverrides } from "../../core/dream/dream.ts";
-import { dreamPassHost } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
+import {
+  dreamPassHost,
+  openDreamPassGroups,
+} from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import {
@@ -58,7 +61,6 @@ import { OPERATION } from "../../core/brain/policy/index.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
-import { openRules } from "../../core/rules/index.ts";
 import { runHealEnrichment } from "../../core/upkeep/heal-run.ts";
 
 // ----- brain_dream ---------------------------------------------------------
@@ -281,10 +283,11 @@ export async function toolBrainDream(
       host: dreamPassHost(
         BOARD_HOST,
         PULSE_VIEW_OPERATIONS,
+        VIEW_PASS_HOST,
         action === "apply"
           ? await PULSE_VIEW_OPERATIONS.boardPage.load(configOpt.configPath)
           : null,
-        await openRules().subjects(),
+        await openDreamPassGroups(),
       ),
       now,
       platformDirsEnv: processDirsEnv(),
@@ -421,7 +424,13 @@ export async function toolBrainDream(
         // Preview the run being guarded, overrides and all.
         ...(gates !== undefined ? { gates } : {}),
       },
-      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null, await openRules().subjects()),
+      dreamPassHost(
+        BOARD_HOST,
+        PULSE_VIEW_OPERATIONS,
+        VIEW_PASS_HOST,
+        null,
+        await openDreamPassGroups(),
+      ),
     );
     const previewList = dreamChangeList(preview);
     enforceCountGuard({
@@ -510,8 +519,9 @@ export async function toolBrainDream(
         dreamPassHost(
           BOARD_HOST,
           PULSE_VIEW_OPERATIONS,
+          VIEW_PASS_HOST,
           dryRun ? null : await PULSE_VIEW_OPERATIONS.boardPage.load(configOpt.configPath),
-          await openRules().subjects(),
+          await openDreamPassGroups(),
         ),
       );
     } catch (exc) {

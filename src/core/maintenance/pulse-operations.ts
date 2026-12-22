@@ -32,7 +32,7 @@ import {
   refreshPulsePage,
   renderPulsePage,
 } from "../view/pulse-page.ts";
-import type { ViewPassHost } from "../view/ports.ts";
+import type { ViewPassHost } from "../view/index.ts";
 import { HOST_PULSE_LAUNCH } from "./detached-launcher.ts";
 
 /**

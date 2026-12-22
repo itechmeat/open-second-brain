@@ -7,7 +7,10 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * host record is absent.
  */
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_VIEW_OPERATIONS,
+  VIEW_PASS_HOST,
+} from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,7 +26,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import * as queuePass from "../../../src/core/dream/queue/pass.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { dreamEnv, onDay, ownDream } from "../board/fixtures/dream.ts";
-import { VIEW_RULES } from "../../helpers/view-ports.ts";
+import { DREAM_GROUPS } from "../../helpers/view-ports.ts";
 
 let vault: string;
 let configHome: string;
@@ -45,9 +48,13 @@ afterEach(() => {
 describe("the dream pass step list", () => {
   test("the production list is topic, board and view, in that order", () => {
     expect(
-      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null, VIEW_RULES).passSteps.map(
-        (step) => step.name,
-      ),
+      dreamPassHost(
+        BOARD_HOST,
+        PULSE_VIEW_OPERATIONS,
+        VIEW_PASS_HOST,
+        null,
+        DREAM_GROUPS,
+      ).passSteps.map((step) => step.name),
     ).toEqual(["topics", "board", "view"]);
   });
 

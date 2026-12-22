@@ -82,24 +82,24 @@ C follows B in the files that import `page-path.ts`, and comes before D, E and F
 
 ## 5. Door and declaration (Decisions 7 and 8)
 
-- [ ] 5.1 Write the door test and see it fail.
-- [ ] 5.2 Write `open.ts` and `index.ts`. Measure the closure of each group.
-- [ ] 5.3 Write `module.json` from the measured lines, update the catalogue row, and check the row of `docs/module-store-remainder.md`.
-- [ ] 5.4 Run `bun run boundaries:update -- --base origin/main`, `boundaries:check` and `boundaries:catalogue`.
+- [x] 5.1 Write the door test and see it fail.
+- [x] 5.2 Write `open.ts` and `index.ts`. Measure the closure of each group.
+- [x] 5.3 Write `module.json` from the measured lines, update the catalogue row, and check the row of `docs/module-store-remainder.md`.
+- [x] 5.4 Run `bun run boundaries:update -- --base origin/main`, `boundaries:check` and `boundaries:catalogue`.
 
 ## 6. Importers (Decisions 6 and 7)
 
-- [ ] 6.1 Move `src/cli/view.ts`, one group for each subcommand, and trace each.
-- [ ] 6.2 Move `hooks/view-render.ts` and the two workers. The hook opens the door inside its guard. Trace after each; an importer that raises a total goes back to its recorded edge.
-- [ ] 6.3 Move `src/cli/topic.ts` and `src/mcp/brain/topic-tools.ts`.
-- [ ] 6.4 Pass the group `dreamStep` to `dreamPassHost`. Pin the remaining edges in the door test with their dispositions.
+- [x] 6.1 Move `src/cli/view.ts`, one group for each subcommand, and trace each.
+- [x] 6.2 Move `hooks/view-render.ts` and the two workers. The hook opens the door inside its guard. Trace after each; an importer that raises a total goes back to its recorded edge.
+- [x] 6.3 Move `src/cli/topic.ts` and `src/mcp/brain/topic-tools.ts`.
+- [x] 6.4 Pass the group `dreamStep` to `dreamPassHost`. Pin the remaining edges in the door test with their dispositions.
 
 ## 7. Contract and acceptance
 
-- [ ] 7.1 Write `docs/modules/core/view.md` and `tests/contract/view-promises.test.ts`; turn the two-vault test to the door. Record a disabled-behaviour run for each promise and guard.
-- [ ] 7.2 Compare loads with `$T/base` for every route of Decision 6. No total is above its base; lower the pins that gained slack.
-- [ ] 7.3 Run each violation of Decision 1's table and see it fail with its own message.
-- [ ] 7.4 Regenerate with `bun run scripts/pack-manifest.ts --write`, `bun run catalog:build` and `bun run sync-plugin-mirrors`. The surface snapshots and the golden store do not change.
+- [x] 7.1 Write `docs/modules/core/view.md` and `tests/contract/view-promises.test.ts`; turn the two-vault test to the door. Record a disabled-behaviour run for each promise and guard.
+- [x] 7.2 Compare loads with `$T/base` for every route of Decision 6. No total is above its base; lower the pins that gained slack.
+- [x] 7.3 Run each violation of Decision 1's table and see it fail with its own message.
+- [x] 7.4 Regenerate with `bun run scripts/pack-manifest.ts --write`, `bun run catalog:build` and `bun run sync-plugin-mirrors`. The surface snapshots and the golden store do not change.
 - [ ] 7.5 Run type check, lint, `fmt:check`, `check:paths:strict`, the contract and architecture tests, then the whole suite once in four shards.
 - [ ] 7.6 State the measured level and unmet conditions. Correct this folder and run `openspec validate human-view-door --strict`.
 - [ ] 7.7 Archive the change after `rules-light-door`, `notes-module`, `portability-module` and `search-door`, which add and modify the capability this change modifies.

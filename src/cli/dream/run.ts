@@ -27,11 +27,14 @@
  */
 
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS, VIEW_PASS_HOST } from "../../core/maintenance/pulse-operations.ts";
 import "../../core/board/dream-operations.ts";
 import { discoverConfig, resolveVault, defaultConfigPath } from "../../core/config.ts";
 import { dream } from "../../core/dream/dream.ts";
-import { dreamPassHost } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
+import {
+  dreamPassHost,
+  openDreamPassGroups,
+} from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import { assertDreamOwner, DreamNotOwnerError } from "../../core/dream/owner/gate.ts";
@@ -63,7 +66,6 @@ import { describeErrorChain, openRulePolicy } from "../brain/helpers.ts";
 import { sortedReplacer } from "../helpers.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
-import { openRules } from "../../core/rules/index.ts";
 
 export const DREAM_RUN_USAGE =
   "usage: o2b dream run [--claim <token>] [--catch-up <minutes>] [--vault <path> | --no-vault] [--config <file>] [--json]";
@@ -464,7 +466,7 @@ async function runOnePass(
   // The board page step of the pass, its publisher loaded while the page
   // exists (the pass itself loads nothing).
   const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(configOpt.configPath);
-  const rules = await openRules().subjects();
+  const opened = await openDreamPassGroups();
   const policy = await openRulePolicy();
   let summary: ReturnType<typeof dream>;
   try {
@@ -484,7 +486,7 @@ async function runOnePass(
           ...(boardReads !== undefined ? { boardReads } : {}),
           safeguard,
         },
-        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, boardPage, rules),
+        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, VIEW_PASS_HOST, boardPage, opened),
       ),
     );
   } catch (err) {

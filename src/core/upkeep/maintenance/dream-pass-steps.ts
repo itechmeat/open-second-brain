@@ -10,34 +10,51 @@ import { boardDreamPassStep } from "../../board/dream-step.ts";
 import type { BoardHost } from "../../paths/index.ts";
 import type { BoardPageStep, PulseViewOperations } from "../../pulse/view-operations.ts";
 import { topicDreamPassStep } from "../../topics/dream-topic-step.ts";
-import { viewDreamPassStep } from "../../view/dream-view-step.ts";
-import type { ViewDreamPorts } from "../../view/ports.ts";
-import { VIEW_PASS_HOST } from "../../maintenance/pulse-operations.ts";
-import { openRules } from "../../rules/index.ts";
+import type { ViewDreamPorts, ViewDreamStepGroup, ViewPassHost } from "../../view/index.ts";
 import { collectBetweenSteps } from "../../runtime/collect-garbage.ts";
 import { runAutoTransition } from "../../store-migration/auto-transition.ts";
 import type { DreamHost } from "../../dream/dream-types.ts";
 
+/** The groups of the rules and the human view the steps of a dream pass run. */
+export interface DreamPassGroups {
+  readonly rules: ViewDreamPorts["rules"];
+  readonly view: ViewDreamStepGroup;
+}
+
+/** Opens the groups {@link dreamPassHost} takes, at the start of a dream pass. */
+export async function openDreamPassGroups(): Promise<DreamPassGroups> {
+  const rules = await (await import("../../rules/index.ts")).openRules().subjects();
+  const view = await (await import("../../view/index.ts")).openView().dreamStep();
+  return { rules, view };
+}
+
 /**
  * The host record of a live dream pass: topic, board and view steps, and
- * heal enrichment. `boardPage` is the board page step as the entry loaded
+ * heal enrichment. `viewHost` resolves the values of the host the view reads;
+ * `boardPage` is the board page step as the entry loaded
  * it (`PulseViewOperations.boardPage`), or `null` when the store has no page;
- * `rules` is the group `subjects` of the rules handle, opened by the entry.
+ * `opened` holds the groups of the rules and the view the steps run, opened
+ * by the entry ({@link openDreamPassGroups}), because a pass is synchronous.
  */
 export function dreamPassHost(
   boardHost: BoardHost,
   pulse: PulseViewOperations,
+  viewHost: ViewPassHost,
   boardPage: BoardPageStep | null,
-  rules: ViewDreamPorts["rules"],
+  opened: DreamPassGroups,
 ): DreamHost {
   const view: ViewDreamPorts = {
     pulse,
-    host: VIEW_PASS_HOST,
+    host: viewHost,
     steps: { importLateWrites: runAutoTransition, collectGarbage: collectBetweenSteps },
-    rules,
+    rules: opened.rules,
   };
   return {
-    passSteps: [topicDreamPassStep(), boardDreamPassStep(), viewDreamPassStep(view, boardPage)],
+    passSteps: [
+      topicDreamPassStep(),
+      boardDreamPassStep(),
+      opened.view.viewDreamPassStep(view, boardPage),
+    ],
     healEnrichment: (vault, options) => runHealEnrichment(vault, options),
     boardHost,
   };
@@ -52,13 +69,15 @@ export function dreamPassHost(
 export function dreamPassHostAtStart(
   boardHost: BoardHost,
   pulse: PulseViewOperations,
+  viewHost: ViewPassHost,
   configPath: string,
 ): () => Promise<DreamHost> {
   return async () =>
     dreamPassHost(
       boardHost,
       pulse,
+      viewHost,
       await pulse.boardPage.load(configPath),
-      await openRules().subjects(),
+      await openDreamPassGroups(),
     );
 }

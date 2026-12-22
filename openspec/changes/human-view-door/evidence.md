@@ -54,3 +54,28 @@ The unit has 69 catch blocks. Those that surround a call of an operation of the 
 | `catch-up.ts`, `default-folder.ts`, `page-io.ts`, `page-stats.ts`, `view-records.ts` | 3, 12, 22, 3, 3 | none: no operation of the caller is called there |
 
 The hook of a session start writes the message to standard error and to its audit and exits 0. The two workers write it to standard error and go on.
+
+## Promises, door and declaration (tasks 7.1 and 7.3)
+
+Each run changes one place of a disposable copy. The unchanged copy passes.
+
+| Changed | What failed |
+| --- | --- |
+| a role claim taken from any authority, in `src/core/topics/writer-state.ts` | promise 1 |
+| both checks of the writer role in `render.ts` | promise 1 |
+| the two answers that leave an unchanged page alone, in `render.ts` | promise 2 |
+| the region check of log events, in `pages.ts` | promise 3 |
+| the privacy verdict of an edit, in `view-records.ts` | promise 3 |
+| the refusal of a large deletion, in `corrections.ts` | promise 4 |
+| the path check of a retired page, in `retire.ts` | promise 5; the file beside the view folder was removed |
+| the admission of an edit, in `view-records.ts` | promise 6 |
+| the time budget of the pages, in `render.ts` | promise 6 |
+| the entry check of `runViewPass` | promise 7 |
+| the pages kept for the whole process, in `render.ts` | promise 7, and 3 and 6 with it |
+| a value exported by the door | the export test and the closure test |
+| a static import in the opener | the closure test and the group test |
+| a group that loads another file | the member test and the group test |
+| a new import of an inner file, in `src/cli/topic.ts` | the test of the recorded edges, and `boundaries:check` with rule D1 |
+| the renderer imported again in `hooks/pulse-reply.ts` | the load test, which names the hook |
+| tier 2 in `module.json` | `boundaries:check` and `boundaries:catalogue` name the tier |
+| an import the declaration does not list | `boundaries:check` with rule M2 |

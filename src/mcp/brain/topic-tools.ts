@@ -24,7 +24,6 @@ import {
   type TopicActionInput,
 } from "../../core/topics/actions.ts";
 import { TOPIC_STATUSES } from "../../core/topics/constants.ts";
-import { runTopicShowWithPage } from "../../core/view/topic-show.ts";
 import { topicRefusalCode, TopicWriteError } from "../../core/topics/write.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
@@ -126,10 +125,10 @@ function agentOf(ctx: ServerContext): string | undefined {
   return ctx.requestIdentity?.via === "token" ? ctx.requestIdentity.agent : ctx.agentName;
 }
 
-function toolBrainTopic(
+async function toolBrainTopic(
   ctx: ServerContext,
   args: Record<string, unknown>,
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
   const action = coerceStr(args, "action", true)!;
   if (!(TOPIC_ACTIONS as ReadonlyArray<string>).includes(action)) {
     throw unknownOperationError(`${TOOL}: 'action' must be one of ${TOPIC_ACTIONS.join(", ")}`);
@@ -142,7 +141,9 @@ function toolBrainTopic(
       ...(sessionOf(ctx) !== undefined ? { session: sessionOf(ctx)! } : {}),
     };
     return action === "show"
-      ? runTopicShowWithPage(input, context)
+      ? (
+          await (await import("../../core/view/index.ts")).openView().topicPage()
+        ).runTopicShowWithPage(input, context)
       : runTopicAction(input, context);
   } catch (err) {
     if (err instanceof TopicActionError || err instanceof TopicWriteError) {

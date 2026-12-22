@@ -216,7 +216,8 @@ Total source files, and files of the unit, at each route. The projection counts 
 | `o2b settings list`, `o2b --version`, `brain repair --help` | 344 / 0, 122 / 0, 290 / 0 | the same |
 
 - **Arrivals.** `ports.ts`, the file of the ports and their checks, wherever a file of the pass is loaded. `index.ts` and `open.ts` of the view where an importer moves to its door, and the same two files of rules where a pass is started and they are not loaded yet. Nothing else may arrive.
-- **Measured after Decisions 3 to 5**, before the door: hook view render 484, `o2b view` 414 and `render` 415, `brain dream` 811, `dream run` 806, `migrate-store --status` 704, the three tools 1493, 1519 and 1491. The door adds two at each of them that moves.
+- **Measured with the door**, against the base of this change: hook view render 486, pulse reply 363, session end 354, stop 265, active inject 865 in its own fixture; `o2b view writer` 312, `recover` 316, `render` 415; `store path` 522; `topic show` 406, `topic list` 398; `brain dream` 813, `dream run` 808; `migrate-store --status` 627; doctor 974, status 1019, `pulse --json` 453; the topic tool 1468, and 1470 for the page of a topic. No route is above its base.
+- **Accepted loads.** `accepted-loads.json` lists the additions the door rule does not admit. `ports.ts` arrives where a pass or the pulse page is loaded: its checks run at the entry and cannot be loaded later. `hooks/lib/device-audit-dir.ts` replaces 34 files of the view in three hooks. `pulse-operations.ts` gains `src/core/pulse/view-operations.ts`, a file its routes loaded already.
 - **The order of the work follows from this.** The two name files and the five forwarders leave first; only then have the routes room for the doors.
 - **`o2b store init`** has room for one file and a door needs two. It keeps a recorded edge (Decision 7).
 - **Not traced:** the workers of the repair and the migration, a successful `store init`, a successful topic page of the tool, and the stop hook with the model on. Task 0.2 traces them on temporary stores.
@@ -239,7 +240,7 @@ A pin is lowered where files leave and is never raised.
 
 The door test pins the members and the files of each group. Names that only tests import get no place in the door; tests keep their recorded edges.
 
-**Importers that move:** `hooks/view-render.ts`, `src/cli/view.ts`, `src/cli/topic.ts`, `src/cli/brain/verbs/repair.ts`, `src/cli/brain/verbs/migrate-store.ts`, `src/mcp/brain/topic-tools.ts` and `src/core/upkeep/maintenance/dream-pass-steps.ts`, whose callers pass the opened group. Each opens its group inside the asynchronous function that uses it. `o2b view` opens the group of its subcommand and no other. The handler of the tool is synchronous today and becomes asynchronous here or in `topics-door`, which needs the same.
+**Importers that move:** `hooks/view-render.ts`, `src/cli/view.ts`, `src/cli/topic.ts`, `src/cli/brain/verbs/repair.ts`, `src/cli/brain/verbs/migrate-store.ts`, `src/mcp/brain/topic-tools.ts` and `src/core/upkeep/maintenance/dream-pass-steps.ts`, whose callers pass the opened group. Each opens its group inside the asynchronous function that uses it, through a literal dynamic import of the door, so a command that opens no group loads no file of the door. `o2b view` opens the group of its subcommand and no other. The handler of the tool is synchronous today and becomes asynchronous here or in `topics-door`, which needs the same.
 
 **Importers that stop:** the three audit hooks, which take `deviceHookAuditDir` from the hook library; `src/mcp/brain/device-path.ts` and `src/core/delivery/store-location.ts`, which take the folder names from their owners; and `src/core/brain/doctor/board-check.ts`, which does the same and takes `VIEW_RENDER_KIND` from `src/core/board/constants.ts`, where it is declared.
 
@@ -256,7 +257,7 @@ The door test pins the members and the files of each group. Names that only test
 
 ## Decision 8. Declaration, records and contract page
 
-- `module.json`: `layer` `domain`, `tier` 1, `allow` the `allow` lines printed after Decisions 3 and 4, one `exceptions` entry per remaining `exception` line. In the catalogue row the units that are not declared stay as planned.
+- `module.json`: `layer` `domain`, `tier` 1, `allow` the `allow` lines printed after Decisions 3 and 4, one `exceptions` entry per remaining `exception` line. In the catalogue row the units that are not declared and that the module imports stay as `intended`; `core/store-migration` leaves the row, because the step that needed it is now the caller's, and joins the row of `core/upkeep`, which hands the step in.
 - The level is the one the report prints. Conditions that stay unmet are stated in the pull request with the change expected to meet them.
 - The capability `rules-light-door` is not in `openspec/specs/` yet: open changes add and modify it. This change modifies the text `search-door` leaves, and is archived after it, the order `search-door` itself states for its own deltas.
 - The row of `docs/module-store-remainder.md` that plans `SETTING_VIEW_ABOUT_ME_LIMIT` for the view is kept or corrected by what its readers are on the merged base.

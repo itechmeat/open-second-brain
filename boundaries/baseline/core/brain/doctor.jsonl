@@ -107,6 +107,7 @@
 {"rule":"D1","file":"src/core/brain/doctor/store-integrity.ts","target":"src/core/claims/schema-mutate.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/store-integrity.ts","target":"src/core/search/freshen.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/store-side-pass.ts","target":"src/core/rules/trust/compute-trust-verdict.ts"}
+{"rule":"D1","file":"src/core/brain/doctor/view-writer-check.ts","target":"src/core/view/constants.ts"}
 {"rule":"R4","file":"src/core/brain/doctor/attestation-check.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/doctor/health/thesis.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/brain/doctor/recovery-point-liveness.ts","target":"src/core/brain/time.ts"}

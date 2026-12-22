@@ -28,7 +28,10 @@
 
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { searchConfigOperations } from "../../helpers.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
+import {
+  PULSE_VIEW_OPERATIONS,
+  VIEW_PASS_HOST,
+} from "../../../core/maintenance/pulse-operations.ts";
 import {
   createSafeguard,
   OPERATION,
@@ -410,7 +413,12 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
           env: process.env,
           o2bCommand,
           boardHost: BOARD_HOST,
-          dreamHost: dreamPassHostAtStart(BOARD_HOST, PULSE_VIEW_OPERATIONS, config),
+          dreamHost: dreamPassHostAtStart(
+            BOARD_HOST,
+            PULSE_VIEW_OPERATIONS,
+            VIEW_PASS_HOST,
+            config,
+          ),
           vault,
           configPath: config,
           warn: permissionWarningSinkFor(vault, config),

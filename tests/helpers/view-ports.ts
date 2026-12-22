@@ -6,12 +6,15 @@ import {
   PULSE_VIEW_OPERATIONS,
   VIEW_PASS_HOST,
 } from "../../src/core/maintenance/pulse-operations.ts";
-import { openRules } from "../../src/core/rules/index.ts";
+import { openDreamPassGroups } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import { runAutoTransition } from "../../src/core/store-migration/auto-transition.ts";
 
+/** The groups a dream pass runs, opened as its entry opens them. */
+export const DREAM_GROUPS = await openDreamPassGroups();
+
 /** The rule operations of a render and of the step of a dream pass. */
-export const VIEW_RULES = await openRules().subjects();
+export const VIEW_RULES = DREAM_GROUPS.rules;
 
 /** What an automatic pass, or the step of a dream pass, takes from its caller. */
 export const VIEW_PORTS = {

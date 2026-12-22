@@ -9,7 +9,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS, VIEW_PASS_HOST } from "../../core/maintenance/pulse-operations.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
@@ -231,6 +231,7 @@ async function toolBrainMaintenance(
       dreamHost: dreamPassHostAtStart(
         BOARD_HOST,
         PULSE_VIEW_OPERATIONS,
+        VIEW_PASS_HOST,
         ctx.configPath ?? defaultConfigPath(),
       ),
       vault: ctx.vault,

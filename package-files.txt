@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9039865 bytes
-# Maximum unpacked size: 30941253 bytes
+# Maximum packed size: 9044880 bytes
+# Maximum unpacked size: 30965844 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -33,6 +33,7 @@ hooks/lib/board-receipt.ts
 hooks/lib/board-session.ts
 hooks/lib/context-events.ts
 hooks/lib/detect.ts
+hooks/lib/device-audit-dir.ts
 hooks/lib/hook-vault.ts
 hooks/lib/host-context-ceiling.ts
 hooks/lib/hygiene-digest-state.ts
@@ -1500,8 +1501,6 @@ src/core/rules/gates/repair-key.ts
 src/core/rules/gates/role-tokens.ts
 src/core/rules/gates/view-board.ts
 src/core/rules/gates/view-guard.ts
-src/core/rules/gates/view-names.ts
-src/core/rules/gates/view-paths.ts
 src/core/rules/index.ts
 src/core/rules/lessons-promotion.ts
 src/core/rules/lessons.ts
@@ -2237,7 +2236,6 @@ src/core/view/auto-render.ts
 src/core/view/board-base.ts
 src/core/view/board-escape.ts
 src/core/view/board-family.ts
-src/core/view/board-names.ts
 src/core/view/board-notes.ts
 src/core/view/board-page.ts
 src/core/view/catch-up.ts
@@ -2249,12 +2247,15 @@ src/core/view/dream-view-step.ts
 src/core/view/edit-merge.ts
 src/core/view/edit-record.ts
 src/core/view/i18n.ts
+src/core/view/index.ts
 src/core/view/lane-view-pages.ts
 src/core/view/line-diff.ts
+src/core/view/module.json
+src/core/view/open.ts
 src/core/view/page-io.ts
-src/core/view/page-path.ts
 src/core/view/page-stats.ts
 src/core/view/pages.ts
+src/core/view/ports.ts
 src/core/view/project-hubs.ts
 src/core/view/pulse-page.ts
 src/core/view/pulse-render.ts
@@ -2262,15 +2263,12 @@ src/core/view/recover.ts
 src/core/view/render.ts
 src/core/view/retire.ts
 src/core/view/rule-pages.ts
-src/core/view/target.ts
 src/core/view/topic-edits.ts
 src/core/view/topic-held.ts
 src/core/view/topic-pages.ts
 src/core/view/topic-show.ts
-src/core/view/vault-guard.ts
 src/core/view/view-links.ts
 src/core/view/view-records.ts
-src/core/view/writer-fold.ts
 src/core/view/writer.ts
 src/mcp/argument-guard.ts
 src/mcp/artifact-store.ts

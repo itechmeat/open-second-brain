@@ -1,0 +1,21 @@
+{
+  "hooks/active-inject.ts": ["src/core/view/ports.ts"],
+  "hooks/pulse-reply.ts": ["hooks/lib/device-audit-dir.ts", "src/core/view/ports.ts"],
+  "hooks/pulse-session-end.ts": ["hooks/lib/device-audit-dir.ts", "src/core/view/ports.ts"],
+  "hooks/stop-log-guardrail.ts": ["hooks/lib/device-audit-dir.ts"],
+  "hooks/view-render.ts": ["hooks/lib/device-audit-dir.ts", "src/core/view/ports.ts"],
+  "src/cli/brain/verbs/dream.ts": ["src/core/view/ports.ts"],
+  "src/cli/brain/verbs/maintenance.ts": ["src/core/view/ports.ts"],
+  "src/cli/brain/verbs/migrate-store.ts": ["src/core/view/ports.ts"],
+  "src/cli/brain/verbs/pulse.ts": ["src/core/view/ports.ts"],
+  "src/cli/brain/verbs/repair.ts": ["src/core/view/ports.ts"],
+  "src/cli/dream/owner.ts": ["src/core/view/ports.ts"],
+  "src/cli/view.ts": ["src/core/view/ports.ts"],
+  "src/core/maintenance/pulse-operations.ts": [
+    "src/core/pulse/view-operations.ts",
+    "src/core/view/ports.ts"
+  ],
+  "src/mcp/index.ts": ["src/core/view/ports.ts"],
+  "src/mcp/server.ts": ["src/core/view/ports.ts"],
+  "src/mcp/tools.ts": ["src/core/view/ports.ts"]
+}
