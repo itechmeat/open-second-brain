@@ -43,7 +43,7 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { HOST_FILE_WRITE, atomicWriteFileSync } from "../../fs-atomic.ts";
+import { HOST_FILE_WRITE, atomicWriteFileSync, hostFileExists } from "../../fs-atomic.ts";
 import { createJsonMcpAdapter } from "./_json-mcp.ts";
 import { payloadWithRuntimeIdentity } from "../identity.ts";
 import {
@@ -95,8 +95,17 @@ function configPath(env: InstallEnv): string {
   const jsonc = join(dir, JSONC_FILENAME);
   // `.jsonc` is the config only when it is the only file present; with
   // both (or neither) the `.json` file keeps today's behavior.
-  if (existsSync(jsonc) && !existsSync(join(dir, CONFIG_FILENAME))) return jsonc;
+  if (hasEntry(jsonc) && !hasEntry(join(dir, CONFIG_FILENAME))) return jsonc;
   return join(dir, CONFIG_FILENAME);
+}
+
+/** Whether something of that name is there, a link whose file is away included. */
+function hasEntry(path: string): boolean {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+  } catch {
+    return false;
+  }
 }
 
 function legacyConfigPath(env: InstallEnv): string {
@@ -551,7 +560,7 @@ function uninstallViaEditor(
       "o2b uninstall --target opencode --apply --force-from-snippet",
     );
   }
-  if (!existsSync(path)) {
+  if (!hostFileExists(path)) {
     skipped.push([path, "config file no longer present"]);
     if (!opts.dryRun) removeEntry(env.vault, "opencode");
     return { target: "opencode", removed_keys, removed_paths, skipped };

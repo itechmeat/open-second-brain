@@ -158,9 +158,19 @@ export function readHostFile(path: string): string {
   try {
     return readFileSync(path, "utf8");
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return "";
+    if ((err as NodeJS.ErrnoException).code === "ENOENT" && !hostFileExists(path)) return "";
     throw err;
   }
+}
+
+/**
+ * Whether a host's configuration is there. One that cannot be looked at (a
+ * folder that may not be entered, a link into a folder that is away) is an
+ * error: taken for a removed one, an uninstall would forget an install
+ * whose entries are still in it.
+ */
+export function hostFileExists(path: string): boolean {
+  return existsSync(linkedFile(path));
 }
 
 function isSymbolicLink(path: string): boolean {

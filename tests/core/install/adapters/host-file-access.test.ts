@@ -15,6 +15,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -206,6 +207,23 @@ describe.skipIf(IS_WINDOWS)("the configuration file of a host", () => {
         // The manifest still knows the install, so the next uninstall works.
         uninstall(target);
         expect(readFileSync(file, "utf8")).not.toBe(installed);
+      });
+
+      test.skipIf(IS_WINDOWS)("stays installed while the folder its link names is away", () => {
+        const file = join(env.home, rel);
+        const folder = join(root, "elsewhere");
+        const real = join(folder, basename(rel));
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(real, body);
+        symlinkSync(real, file);
+        install(target);
+        const installed = readFileSync(real, "utf8");
+        renameSync(folder, join(root, "away"));
+        expect(() => uninstall(target)).toThrow();
+        renameSync(join(root, "away"), folder);
+        expect(readFileSync(real, "utf8")).toBe(installed);
+        uninstall(target);
+        expect(readFileSync(real, "utf8")).not.toBe(installed);
       });
     });
   }
