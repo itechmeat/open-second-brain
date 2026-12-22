@@ -1,4 +1,3 @@
-import { buildConceptCluster } from "../../../core/brain/link-graph/concept-cluster.ts";
 import { normaliseWikilinkTarget } from "../../../core/brain/wikilink.ts";
 import { brainVerbContext, fail, parse } from "../helpers.ts";
 
@@ -22,7 +21,18 @@ export async function cmdBrainSynthesise(argv: string[]): Promise<number> {
   if (!id) return fail("brain synthesise requires a target id (e.g. pref-foo)");
   const target = normaliseWikilinkTarget(id);
 
+  const { buildConceptCluster } = await (
+    await import("../../../core/brain/link-graph/index.ts")
+  )
+    .openLinkGraph()
+    .conceptCluster();
+  const { storePageInPreferenceFolders, storePagesIn } = await (
+    await import("../../../core/rules/index.ts")
+  )
+    .openRules()
+    .pages();
   const cluster = buildConceptCluster(vault, target, {
+    policy: { storePageInPreferenceFolders, storePagesIn },
     nowMs: Date.now(),
     includeUnlinked: flags["include-unlinked"] === true,
   });

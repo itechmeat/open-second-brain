@@ -28,7 +28,10 @@ import {
   NOTE_LIFECYCLE_ACTION,
   noteLifecycle,
 } from "../../../../src/core/brain/notes/lifecycle.ts";
-import { scaffoldStub } from "../../../../src/core/brain/notes/scaffold-stub.ts";
+import {
+  requireScaffoldPolicy,
+  scaffoldStub,
+} from "../../../../src/core/brain/notes/scaffold-stub.ts";
 import { applyWriteBatch } from "../../../../src/core/brain/notes/write-batch.ts";
 import { writeBatchPrivacy } from "../../../../src/core/brain/notes/write-batch-privacy.ts";
 import {
@@ -399,6 +402,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
           apply: true,
           confirm: REPAIR_CONFIRM_PHRASE,
           scaffoldMissingTargets: true,
+          scaffold: { requireScaffoldPolicy, scaffoldStub },
           configPath: defaultConfigPath(),
         },
       ),

@@ -35,7 +35,11 @@ import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { indexVault } from "../../../../src/core/search/indexer.ts";
 import { resolveSearchConfig } from "../../../../src/core/search/search-config.ts";
-import { scaffoldStub, ScaffoldStubError } from "../../../../src/core/brain/notes/scaffold-stub.ts";
+import {
+  requireScaffoldPolicy,
+  scaffoldStub,
+  ScaffoldStubError,
+} from "../../../../src/core/brain/notes/scaffold-stub.ts";
 import {
   DANGLING_SCAN,
   DANGLING_SCANS,
@@ -400,6 +404,7 @@ describe("the repair lane does not scaffold as a side effect", () => {
       apply: true,
       confirm: REPAIR_CONFIRM_PHRASE,
       scaffoldMissingTargets: true,
+      scaffold: { requireScaffoldPolicy, scaffoldStub },
       configPath: defaultConfigPath(),
     });
     expect(res.scaffolded).toEqual(["Projects/Ghost.md"]);

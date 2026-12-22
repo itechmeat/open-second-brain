@@ -14,6 +14,7 @@ import { join } from "node:path";
 
 import { findUnlinkedMentions } from "../../../../src/core/brain/link-graph/unlinked-mentions.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 
 let vault: string;
 
@@ -53,7 +54,7 @@ describe("findUnlinkedMentions - title matching", () => {
       },
       "I value Second-Order Thinking for decisions.",
     );
-    const out = findUnlinkedMentions(vault, "pref-second-order");
+    const out = findUnlinkedMentions(vault, "pref-second-order", { policy: testRulePolicy });
     expect(out.length).toBe(1);
     expect(out[0]?.source).toBe("pref-linker");
     expect(out[0]?.term).toBe("Second-Order Thinking");
@@ -77,7 +78,7 @@ describe("findUnlinkedMentions - title matching", () => {
       },
       "I use [[pref-second-order|Second-Order Thinking]] for decisions.",
     );
-    const out = findUnlinkedMentions(vault, "pref-second-order");
+    const out = findUnlinkedMentions(vault, "pref-second-order", { policy: testRulePolicy });
     expect(out.length).toBe(0);
   });
 
@@ -98,7 +99,7 @@ describe("findUnlinkedMentions - title matching", () => {
       },
       "I rely on pref-canonical-id-only every day.",
     );
-    const out = findUnlinkedMentions(vault, "pref-canonical-id-only");
+    const out = findUnlinkedMentions(vault, "pref-canonical-id-only", { policy: testRulePolicy });
     expect(out.length).toBe(1);
   });
 });
@@ -123,7 +124,7 @@ describe("findUnlinkedMentions - alias expansion", () => {
       },
       "Always consider downstream effects of a decision.",
     );
-    const out = findUnlinkedMentions(vault, "pref-second-order");
+    const out = findUnlinkedMentions(vault, "pref-second-order", { policy: testRulePolicy });
     expect(out.length).toBe(1);
     expect(out[0]?.term).toBe("downstream");
   });
@@ -151,7 +152,7 @@ describe("findUnlinkedMentions - word-boundary discipline", () => {
       },
       "The catastrophe was avoided.",
     );
-    const out = findUnlinkedMentions(vault, "pref-cat");
+    const out = findUnlinkedMentions(vault, "pref-cat", { policy: testRulePolicy });
     expect(out.length).toBe(0);
   });
 
@@ -173,7 +174,7 @@ describe("findUnlinkedMentions - word-boundary discipline", () => {
       },
       "Le carnet Été reste sans lien.",
     );
-    const out = findUnlinkedMentions(vault, "pref-ete");
+    const out = findUnlinkedMentions(vault, "pref-ete", { policy: testRulePolicy });
     expect(out.length).toBe(1);
     expect(out[0]?.term).toBe("Été");
   });
@@ -196,7 +197,7 @@ describe("findUnlinkedMentions - word-boundary discipline", () => {
       },
       "X marks the spot. X is the variable. X is everywhere.",
     );
-    const out = findUnlinkedMentions(vault, "pref-x");
+    const out = findUnlinkedMentions(vault, "pref-x", { policy: testRulePolicy });
     expect(out.length).toBe(0);
   });
 });
@@ -220,7 +221,7 @@ describe("findUnlinkedMentions - code block exclusion", () => {
       },
       "Example:\n\n```\nfunction TokenBucket() {}\n```\n\nUse Token Bucket in real prose.",
     );
-    const out = findUnlinkedMentions(vault, "pref-foo");
+    const out = findUnlinkedMentions(vault, "pref-foo", { policy: testRulePolicy });
     expect(out.length).toBe(1); // only the prose mention, code block skipped
   });
 
@@ -242,7 +243,7 @@ describe("findUnlinkedMentions - code block exclusion", () => {
       },
       "Use `Token Bucket` literally in code; otherwise Token Bucket in prose.",
     );
-    const out = findUnlinkedMentions(vault, "pref-foo");
+    const out = findUnlinkedMentions(vault, "pref-foo", { policy: testRulePolicy });
     expect(out.length).toBe(1);
   });
 
@@ -264,7 +265,7 @@ describe("findUnlinkedMentions - code block exclusion", () => {
       },
       "````\nx ```\nToken Bucket in a fence\n````\n\nUse Token Bucket in real prose.",
     );
-    const out = findUnlinkedMentions(vault, "pref-foo");
+    const out = findUnlinkedMentions(vault, "pref-foo", { policy: testRulePolicy });
     expect(out.length).toBe(1);
   });
 });
@@ -288,7 +289,7 @@ describe("findUnlinkedMentions - shape", () => {
       },
       "First line.\nSecond line about Bar happens here.\nThird line.",
     );
-    const out = findUnlinkedMentions(vault, "pref-foo");
+    const out = findUnlinkedMentions(vault, "pref-foo", { policy: testRulePolicy });
     expect(Object.isFrozen(out)).toBe(true);
     expect(out.length).toBe(1);
     expect(out[0]?.line).toBe(2);
@@ -307,7 +308,7 @@ describe("findUnlinkedMentions - shape", () => {
       },
       "MyConcept self-reference here.",
     );
-    const out = findUnlinkedMentions(vault, "pref-self");
+    const out = findUnlinkedMentions(vault, "pref-self", { policy: testRulePolicy });
     expect(out.length).toBe(0);
   });
 });

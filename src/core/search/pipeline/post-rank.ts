@@ -31,7 +31,7 @@ import { clamp01 } from "../../math.ts";
 import { isVisible, pageVisibility } from "../../graph/visibility.ts";
 import { remoteDenyVisibilityTokens } from "../../graph/privacy-markers.ts";
 import { SUPERSEDED_BY_RELATION } from "../../graph/relation-vocab.ts";
-import { couplingVerdict, type CouplingVerdict } from "../correction-coupling.ts";
+import { couplingVerdict, type CouplingVerdict } from "../../paths/index.ts";
 import { SUCCESSOR_CARRY } from "../relation-polarity.ts";
 import {
   applyPoolFilters,

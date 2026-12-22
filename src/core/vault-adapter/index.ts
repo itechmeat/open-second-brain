@@ -8,7 +8,8 @@
  *
  *  - `.base` view files for user notes (`./bases.ts`); none queries
  *    store data.
- *  - Wikilink audits over vault pages (`./wikilink-audits.ts`).
+ *  - Wikilink audits over vault pages (the link graph module names them
+ *    in its refusals).
  *  - The note tools: their vault requirement and their vault identity
  *    guard ({@link assertNoteVaultForWrite}). The store writes check the
  *    store identity instead (`../store/store-identity.ts`, D14 item 13).
@@ -23,14 +24,14 @@ import { assertVaultIdentityForWrite, vaultMarkerAbsentNotice } from "../brain/v
 import type { DegradationNotice } from "../integrity/index.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
 import { assertVaultPresent } from "../vault-unexaminable.ts";
-import { VAULT_ADAPTER_REQUIRED_CODE } from "./codes.ts";
+import { VAULT_ADAPTER_REQUIRED_CODE } from "../paths/index.ts";
 import {
   assertVaultBindingForWrite,
   VaultBindingMismatchError,
   vaultBindingStatus,
 } from "./vault-binding.ts";
 
-export { VAULT_ADAPTER_REQUIRED_CODE } from "./codes.ts";
+export { VAULT_ADAPTER_REQUIRED_CODE } from "../paths/index.ts";
 
 /** A vault-adapter feature was asked for on a machine with no vault. */
 export class VaultAdapterRequiredError extends Error {
@@ -108,7 +109,6 @@ export {
   type BaseTemplate,
   type BaseStampResult,
 } from "./bases.ts";
-export { WIKILINK_AUDIT, type WikilinkAudit } from "./wikilink-audits.ts";
 export {
   assertVaultBindingForWrite,
   bindVaultToStore,

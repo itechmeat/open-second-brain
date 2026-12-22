@@ -27,21 +27,72 @@ Define how Open Second Brain exposes the link graph, scopes its state and preser
 
 ### Requirement: The door is the only public entry
 
-`src/core/brain/link-graph/index.ts` SHALL export the named local bindings of the design with separate whole type exports. Only existing outside pairs recorded at declaration MAY reach inner files. The contract page SHALL give the state and six numbered promises in at most 80 lines. New contract tests SHALL exercise the promises through the door.
+`src/core/brain/link-graph/index.ts` SHALL export exactly one value, the opener `openLinkGraph`, and types by whole type exports. The handle `openLinkGraph()` returns SHALL have the method `groups` and one method for each of its 15 groups. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. The 46 members SHALL each be in exactly one group.
 
 #### Scenario: The inventory is checked
 
-- **WHEN** the value exports and type declarations are compared with the approved inventory
-- **THEN** all names and source bindings match and neither `buildAliasIndex` nor `signalFoldGap` is public
+- **WHEN** the value exports, the type exports and the members of every group are compared with the pinned inventory
+- **THEN** all names and source bindings match, no member is in two groups and `buildAliasIndex` is in none
+
+#### Scenario: Two groups are loaded together
+
+- **WHEN** `groups("backlinks", "mocAudit")` resolves
+- **THEN** it holds the members of both groups, identical to those of each group
+
+#### Scenario: The door costs two files
+
+- **WHEN** the static value closure of the door is measured
+- **THEN** it holds the door and the opener only, and no entry or hook holds them in its own closure
+
+### Requirement: Outside files and kernel names stay out of the module
+
+Only outside pairs recorded at the declaration MAY reach inner files. No name a kernel door declares SHALL be an export of the door or a member of a group.
+
+#### Scenario: A kernel name
+
+- **WHEN** the exports of the door and the members of its groups are compared with the names of the kernel doors
+- **THEN** no name is in both
 
 #### Scenario: An outside importer bypasses the door
 
-- **WHEN** a command takes `buildBacklinkIndex` directly from the moved file after declaration
+- **WHEN** a command takes `buildBacklinkIndex` directly from its file after the declaration
 - **THEN** D1 fails for that command and target
+
+### Requirement: The contract page states the promises
+
+The contract page SHALL give the state and six numbered promises in at most 80 lines, and tests SHALL exercise the promises through the door.
+
+#### Scenario: A promise and its test
+
+- **WHEN** the page is compared with `tests/contract/link-graph-promises.test.ts`
+- **THEN** every numbered promise has a test group of the same number that takes its subject from the door
+
+### Requirement: Operations of other modules come from the caller
+
+A function of the module that reads through the rules, claims, notes or policy modules SHALL take the operations from a value its caller passes, typed by a narrow port. A synchronous consumer outside the module that needs the backlink index or the session scan SHALL take it the same way.
+
+#### Scenario: One policy value
+
+- **WHEN** a command passes the composed policy value to the doctor, the digest or the explorer
+- **THEN** the pass reads the backlink index through that value and imports no file of the link graph
+
+### Requirement: A missing operation is refused by name
+
+A value that is missing or lacks a member a function reads SHALL be refused with a `TypeError` that names the member, before anything is read or written. No fallback SHALL turn a missing member into an empty or default result.
+
+#### Scenario: A member is missing
+
+- **WHEN** the backlink index, the mention scan, the concept cluster, the map audit, the session scan, the orphan repair, the holdout gate, the hub stager, the repair candidates, the doctor, the digest, the explorer, the stale dependency audit or the backlink resource receives a policy value without one member it reads
+- **THEN** it throws a `TypeError` naming that member and the vault is not read
+
+#### Scenario: A repair that creates missing targets
+
+- **WHEN** a confirmed repair run is asked to create missing targets and the caller passes no scaffold operation
+- **THEN** the run is refused by name before any page is written
 
 ### Requirement: Existing registrations call the door on demand
 
-All eleven link graph commands and five MCP tools SHALL use the door for link graph operations. Open Second Brain SHALL preserve registration order, schemas, profiles, writer membership, visibility, output and error behavior,, apart from the one difference stated below. Startup, hooks and unrelated dispatch SHALL acquire no new eager graph implementation dependency. Persisted bytes and supported upgrades SHALL remain compatible.
+All eleven link graph commands and five MCP tools SHALL use the door for link graph operations. Open Second Brain SHALL preserve registration order, schemas, profiles, writer membership, visibility, output and error behavior, apart from the one difference stated below. Startup, hooks and unrelated dispatch SHALL acquire no new eager graph implementation dependency. Persisted bytes and supported upgrades SHALL remain compatible.
 
 #### Scenario: A route reaches the graph
 
@@ -158,12 +209,17 @@ Graph snapshots, suffix indexes and mining state SHALL belong to their store or 
 
 ### Requirement: Doors at a demand point load at execution
 
-A handler that takes another module's door at its demand point SHALL load it only at execution, within the figure its route test pins, and no route that does not use it SHALL load more than before.
+A handler SHALL load the link graph door, and the door of any other module whose operations it passes on, only at execution and within the figure its route test pins. No route, hook or entry SHALL load more files than before the declaration, with the one exception of `brain orphan-repair`, which SHALL load at most four more.
 
-#### Scenario: A door at a demand point
+#### Scenario: An owned route
 
-- **WHEN** `brain moc-audit`, `brain bridges accept` or `brain_bridges accept` runs in a fresh process
-- **THEN** the policy or claims door loads during the operation, the traced files stay within the pinned figure, and `brain bridges list`, `brain_bridges list`, `brain_moc_audit` and `brain inbox-drain` load no more than before the demand point
+- **WHEN** an owned command or tool runs in a fresh process
+- **THEN** its traced files stay within the pinned figure, and a command that performs a graph operation has loaded the opener of the link graph handle
+
+#### Scenario: The one accepted growth
+
+- **WHEN** `brain orphan-repair` runs in a fresh process
+- **THEN** it loads at most 358 files, against 354 before the declaration
 
 ### Requirement: The search store holds values per open index
 

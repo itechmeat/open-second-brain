@@ -78,6 +78,7 @@ import {
 } from "./preference-hygiene.ts";
 import { duplicateIdCheck, preferenceCheck, retiredCheck, signalCheck } from "./record-checks.ts";
 import type { LogSnapshot } from "../notes/index.ts";
+import type { BacklinkIndexPort, OrphanSessionPort } from "../link-graph/index.ts";
 import {
   collectAllBasenames,
   readLogSnapshot,
@@ -437,6 +438,10 @@ export function runDoctor(
   // missing reader as one more thing it could not measure.
   requireBasenameReads(opts?.policy, "runDoctor");
   requirePolicyOperations(opts.policy, RETIRED_READ_MEMBERS, "runDoctor");
+  requirePolicyOperations(opts.policy, DOCTOR_LINK_GRAPH_MEMBERS, "runDoctor");
+  if (typeof opts.policy.ORPHAN_SESSION_SITE !== "string") {
+    throw new TypeError("runDoctor requires the policy value ORPHAN_SESSION_SITE from the caller");
+  }
   // The doctor writes nothing: a shard gone since this machine read it is
   // reported, and no shard is recorded as seen.
   // One pass verifies each store byte once: a shard the pass reads again
@@ -956,6 +961,16 @@ function resolveContext(
     unreadableLogDays: logSnapshot.unreadableDays,
   };
 }
+
+/** The link graph operations and their page readers the checks call, asserted before any check runs. */
+const DOCTOR_LINK_GRAPH_MEMBERS = Object.freeze([
+  "buildBacklinkIndex",
+  "storePagesIn",
+  "collectKnownSessionIds",
+  "scanOrphanedSessionRefs",
+  "storeMemoryRead",
+  "parseSignal",
+] as const satisfies ReadonlyArray<keyof (BacklinkIndexPort & OrphanSessionPort)>);
 
 /** Subsystem name the shared context reports an unreadable path under. */
 const CONTEXT_SITE = "brain.doctor.context";

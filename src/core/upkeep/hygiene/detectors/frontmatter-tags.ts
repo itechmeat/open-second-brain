@@ -7,7 +7,7 @@
  * out. Existing vault content cannot be refused retroactively at the
  * composers, so this detector reports what the write-time gate would
  * have rejected: entries failing the ONE shared tag rule
- * (`src/core/tags.ts`, {@link isObsidianTagValue} - consumed, never a
+ * (`src/core/text/tags.ts`, {@link isObsidianTagValue} - consumed, never a
  * local copy). The inline-array, block-sequence, and scalar spellings
  * of the field all parse to a list of values through the shared
  * frontmatter reader; every value is judged, empty entries skipped
@@ -33,7 +33,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { listVaultNotePaths, parseFrontmatterText } from "../../../vault.ts";
-import { isObsidianTagValue } from "../../../tags.ts";
+import { isObsidianTagValue } from "../../../text/index.ts";
 import { hygieneFindingId } from "./id.ts";
 import type { HygieneFinding } from "../types.ts";
 

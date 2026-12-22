@@ -23,6 +23,7 @@ import {
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { openPolicy } from "../../../../src/core/brain/policy/index.ts";
 import { linkGraphSettings } from "../../../helpers/policy-capabilities.ts";
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 
 let vault: string;
 
@@ -74,6 +75,7 @@ describe("auditMoc - MOC detection threshold", () => {
     );
     expect(() =>
       auditMoc(vault, "pref-not-moc", {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         settings: linkGraphSettings,
       }),
@@ -98,6 +100,7 @@ describe("auditMoc - MOC detection threshold", () => {
       "[[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]] [[pref-f]]",
     );
     const r = auditMoc(vault, "pref-hub", {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       settings: linkGraphSettings,
     });
@@ -135,6 +138,7 @@ describe("auditMoc - bucket classification", () => {
       "[[pref-popular]] [[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]]",
     );
     const r = auditMoc(vault, "pref-hub", {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       settings: linkGraphSettings,
     });
@@ -159,6 +163,7 @@ describe("auditMoc - bucket classification", () => {
       "[[pref-thin]] [[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]]",
     );
     const r = auditMoc(vault, "pref-hub", {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       settings: linkGraphSettings,
     });
@@ -178,6 +183,7 @@ describe("auditMoc - bucket classification", () => {
       "[[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]] [[pref-missing]]",
     );
     const r = auditMoc(vault, "pref-hub", {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       settings: linkGraphSettings,
     });
@@ -207,6 +213,7 @@ describe("auditMoc - bucket classification", () => {
       "[[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]] [[pref-popular-missing]] [[pref-rare-missing]]",
     );
     const r = auditMoc(vault, "pref-hub", {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       settings: linkGraphSettings,
     });
@@ -227,6 +234,7 @@ describe("auditMoc - shape", () => {
       "[[pref-a]] [[pref-b]] [[pref-c]] [[pref-d]] [[pref-e]] [[pref-a]]",
     );
     const r = auditMoc(vault, "pref-hub", {
+      policy: testRulePolicy,
       configPath: defaultConfigPath(),
       settings: linkGraphSettings,
     });
@@ -334,6 +342,7 @@ describe("isHubBody - the shared structural hub predicate (t_23bd347d)", () => {
     );
     expect(() =>
       auditMoc(vault, "pref-not-moc", {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         settings: linkGraphSettings,
       }),
@@ -345,6 +354,7 @@ describe("isHubBody - the shared structural hub predicate (t_23bd347d)", () => {
     );
     expect(() =>
       auditMoc(vault, "pref-thin-links", {
+        policy: testRulePolicy,
         configPath: defaultConfigPath(),
         settings: linkGraphSettings,
       }),

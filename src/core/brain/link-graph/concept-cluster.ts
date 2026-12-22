@@ -16,14 +16,19 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { memoryFromStore, storePageInPreferenceFolders } from "../../rules/memory-pages.ts";
+import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { buildBacklinkIndex, type BacklinkRef } from "./backlinks.ts";
 import { brainDirs } from "../paths.ts";
-import { isoSecondAt } from "../../paths/index.ts";
+import { isoSecondAt, requirePolicyOperations } from "../../paths/index.ts";
 import { normaliseWikilinkTarget } from "../wikilink.ts";
+import {
+  PREFERENCE_PAGE_MEMBERS,
+  type PreferencePagePolicy,
+  WIKILINK_AUDIT,
+} from "./alias-index.ts";
 import { findUnlinkedMentions, type MentionRef } from "./unlinked-mentions.ts";
-import { requireVaultAdapter, WIKILINK_AUDIT } from "../../vault-adapter/index.ts";
+import { requireVaultAdapter } from "../../vault-adapter/index.ts";
 
 /** One linker pointing at the target. */
 export interface ConceptLinker {
@@ -46,6 +51,8 @@ export interface ConceptClusterEnvelope {
 }
 
 export interface BuildConceptClusterOptions {
+  /** The page views the title, the linkers and the mentions are read through. */
+  readonly policy: PreferencePagePolicy;
   /** Observation instant in Unix milliseconds. */
   readonly nowMs: number;
   /** When true, populate `unlinkedMentions[]`. Default `false`. */
@@ -82,12 +89,15 @@ export function buildConceptCluster(
   targetId: string,
   opts: BuildConceptClusterOptions,
 ): ConceptClusterEnvelope {
+  requirePolicyOperations(opts?.policy, PREFERENCE_PAGE_MEMBERS, "buildConceptCluster");
+  const { policy } = opts;
   const vault = requireVaultAdapter(vaultOrNull, WIKILINK_AUDIT.conceptCluster);
   const normalised = normaliseWikilinkTarget(targetId);
   const scope = opts.ownerScope ?? null;
-  const targetTitle = resolveTitle(vault, normalised);
+  const targetTitle = resolveTitle(vault, normalised, policy);
 
   const index = buildBacklinkIndex(vault, scope, {
+    policy,
     withholdsPrivate: opts.withholdsPrivate === true,
   });
   const refs = index.get(normalised) ?? [];
@@ -111,6 +121,7 @@ export function buildConceptCluster(
 
   const unlinkedMentions = opts.includeUnlinked
     ? findUnlinkedMentions(vault, normalised, {
+        policy,
         ...(opts.unlinkedLimit !== undefined ? { limit: opts.unlinkedLimit } : {}),
         ownerScope: scope,
       })
@@ -125,11 +136,11 @@ export function buildConceptCluster(
   });
 }
 
-function resolveTitle(vault: string, targetId: string): string {
+function resolveTitle(vault: string, targetId: string, policy: PreferencePagePolicy): string {
   if (memoryFromStore(vault)) {
     // Store-only (task 2.10): the preference fold's record, as its page.
     // The same two folders the legacy lookup reads.
-    const page = storePageInPreferenceFolders(vault, targetId);
+    const page = policy.storePageInPreferenceFolders(vault, targetId);
     const titleRaw = page?.meta["title"];
     return typeof titleRaw === "string" && titleRaw.trim().length > 0 ? titleRaw.trim() : targetId;
   }

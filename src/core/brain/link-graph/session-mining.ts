@@ -58,7 +58,7 @@
 import { privateRegionTexts, redactRawOutput, redactSpecifierCredentials } from "../../redactor.ts";
 import { appendContinuityRecord, listContinuityRecords } from "../../audit/continuity/store.ts";
 import type { ContinuityRecordKind } from "../../audit/continuity/types.ts";
-import { isoSecondAt } from "../../paths/index.ts";
+import { isoSecondAt, MINED_KEY_MAX_LENGTH } from "../../paths/index.ts";
 
 /** The precision detector families, in scan order. */
 export const SESSION_MINING_FAMILIES = Object.freeze([
@@ -77,13 +77,6 @@ export type SessionMiningFamily = (typeof SESSION_MINING_FAMILIES)[number];
  */
 export const SESSION_ENTITY_MENTION_KIND: Exclude<ContinuityRecordKind, "source_invalidation"> =
   "session_entity_mention";
-
-/**
- * Upper bound on a mined key. Mirrors ENTITY_LABEL_MAX_LENGTH's
- * defensible ceiling: a real symbol, URL, path or qualified identifier
- * is short; anything past this is a pasted blob.
- */
-export const MINED_KEY_MAX_LENGTH = 200;
 
 /**
  * Defence-in-depth scan cap per line, mirroring the fact-extract

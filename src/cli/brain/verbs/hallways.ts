@@ -25,17 +25,7 @@ import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  computeHallways,
-  DEFAULT_PROMOTION_MIN_SESSIONS,
-  dismissHallwayKey,
-  HALLWAYS_PROPOSALS_REL,
-  hallwaysKeyId,
-  readDismissedHallwayKeys,
-  writeHallwaysArtifact,
-  writeHallwaysProposals,
-} from "../../../core/brain/link-graph/hallways.ts";
-import { SESSION_MINING_FAMILIES } from "../../../core/brain/link-graph/session-mining.ts";
+import type { LinkGraphHallwaysGroup } from "../../../core/brain/link-graph/index.ts";
 import { getEntity, relateEntities, upsertEntity } from "../../../core/claims/entities/registry.ts";
 import { appendMetric } from "../../../core/audit/metrics.ts";
 import {
@@ -87,6 +77,11 @@ export async function cmdBrainHallways(argv: string[]): Promise<number> {
   // family that never mines is a typo, not a refusal.
   if (action === "promote" || action === "dismiss") {
     const family = positional[1]!;
+    const { SESSION_MINING_FAMILIES } = await (
+      await import("../../../core/brain/link-graph/index.ts")
+    )
+      .openLinkGraph()
+      .sessionMining();
     if (!(SESSION_MINING_FAMILIES as readonly string[]).includes(family)) {
       process.stderr.write(
         `${USAGE}\nerror: unknown mining family '${family}' - the mined families are ${SESSION_MINING_FAMILIES.join(", ")}\n`,
@@ -102,6 +97,11 @@ export async function cmdBrainHallways(argv: string[]): Promise<number> {
   }
 
   if (action === "dismiss") {
+    const { dismissHallwayKey, hallwaysKeyId } = await (
+      await import("../../../core/brain/link-graph/index.ts")
+    )
+      .openLinkGraph()
+      .hallways();
     const added = dismissHallwayKey(vault, positional[1]!, positional[2]!);
     if (asJson) {
       okJson({ dismissed: hallwaysKeyId(positional[1]!, positional[2]!), added });
@@ -110,6 +110,11 @@ export async function cmdBrainHallways(argv: string[]): Promise<number> {
   }
 
   if (action === "show") {
+    const { HALLWAYS_PROPOSALS_REL } = await (
+      await import("../../../core/brain/link-graph/index.ts")
+    )
+      .openLinkGraph()
+      .hallways();
     const path = join(vault, HALLWAYS_PROPOSALS_REL);
     if (!existsSync(path)) {
       if (asJson) {
@@ -135,7 +140,14 @@ export async function cmdBrainHallways(argv: string[]): Promise<number> {
   }
 
   if (action === "promote") {
+    const {
+      DEFAULT_PROMOTION_MIN_SESSIONS,
+      computeHallways,
+      hallwaysKeyId,
+      readDismissedHallwayKeys,
+    } = await (await import("../../../core/brain/link-graph/index.ts")).openLinkGraph().hallways();
     return promote(vault, {
+      mined: { computeHallways, hallwaysKeyId, readDismissedHallwayKeys },
       family: positional[1]!,
       key: positional[2]!,
       minSessions: minSessions ?? DEFAULT_PROMOTION_MIN_SESSIONS,
@@ -170,6 +182,13 @@ export async function cmdBrainHallways(argv: string[]): Promise<number> {
       : null;
   reportProgressRefusal(observation);
   try {
+    const {
+      DEFAULT_PROMOTION_MIN_SESSIONS,
+      computeHallways,
+      readDismissedHallwayKeys,
+      writeHallwaysArtifact,
+      writeHallwaysProposals,
+    } = await (await import("../../../core/brain/link-graph/index.ts")).openLinkGraph().hallways();
     const dismissed = readDismissedHallwayKeys(vault);
     const result = computeHallways(vault, {
       ...(minCo !== undefined ? { minCoSessions: minCo } : {}),
@@ -242,6 +261,11 @@ export async function cmdBrainHallways(argv: string[]): Promise<number> {
 function promote(
   vault: string,
   args: {
+    /** The ledger operations of the link graph module the gate reads through. */
+    readonly mined: Pick<
+      LinkGraphHallwaysGroup,
+      "computeHallways" | "hallwaysKeyId" | "readDismissedHallwayKeys"
+    >;
     readonly family: string;
     readonly key: string;
     readonly minSessions: number;
@@ -251,6 +275,7 @@ function promote(
     readonly asJson: boolean;
   },
 ): number {
+  const { computeHallways, hallwaysKeyId, readDismissedHallwayKeys } = args.mined;
   const dismissed = readDismissedHallwayKeys(vault);
   if (dismissed.has(hallwaysKeyId(args.family, args.key))) {
     return refuse(

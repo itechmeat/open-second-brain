@@ -1387,7 +1387,7 @@ function composePreferenceTags(input: WritePreferenceInput): string[] {
       out.push(t);
     }
   };
-  // Composed values obey the ONE shared tag rule (`src/core/tags.ts`, via
+  // Composed values obey the ONE shared tag rule (`src/core/text/tags.ts`, via
   // `tag-syntax.ts`), with the same polarity as the signal composer: the
   // topic segment is slugified then validated; scope segments and
   // `extraTags` entries are caller-controlled input, refused unrewritten

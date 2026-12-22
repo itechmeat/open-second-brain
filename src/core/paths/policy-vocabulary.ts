@@ -527,3 +527,17 @@ export const ARTIFACT_MAX_BYTES = 262_144;
 
 /** Key under which the advisory rides a note-write result or MCP receipt. */
 export const WRITE_PATH_ADVISORY_KEY = "path_advisory";
+
+// ----- Session mining --------------------------------------------------------
+
+/**
+ * Upper bound on a mined key. Mirrors ENTITY_LABEL_MAX_LENGTH's
+ * defensible ceiling: a real symbol, URL, path or qualified identifier
+ * is short; anything past this is a pasted blob.
+ */
+export const MINED_KEY_MAX_LENGTH = 200;
+
+// ----- Vault adapter ---------------------------------------------------------
+
+/** The refusal code every vault-adapter surface uses without a vault. */
+export const VAULT_ADAPTER_REQUIRED_CODE = "vault_required";

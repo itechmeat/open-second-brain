@@ -15,19 +15,6 @@ import { existsSync } from "node:fs";
 import { resolveTriggerCooldownDays } from "../../core/config.ts";
 import { resolveSearchConfig } from "../../core/search/search-config.ts";
 import { Store } from "../../core/search/store.ts";
-import {
-  acceptBridge,
-  bridgePairKey,
-  discoverBridges,
-  dismissBridge,
-  dismissedBridgesPath,
-  readDismissedBridges,
-  writeBridgeProposals,
-} from "../../core/brain/link-graph/bridge-discovery.ts";
-import {
-  detectCommunities,
-  materializeClusterNotes,
-} from "../../core/brain/link-graph/communities.ts";
 import { appendMetric } from "../../core/audit/metrics.ts";
 import { OPERATION } from "../../core/brain/policy/index.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
@@ -39,7 +26,6 @@ import {
 } from "../../core/brain/deep-synthesis.ts";
 import { diarize, DiarizationError } from "../../core/brain/diarization.ts";
 import { discoverIdeas, ideaCandidates } from "../../core/brain/idea-discovery.ts";
-import { auditMoc, MocAuditError } from "../../core/brain/link-graph/moc-audit.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
@@ -214,6 +200,11 @@ export async function toolBrainBridges(
       // The list is shared on a complete fold past the check above, so
       // `dismissBridge` is called in the caller's own scope: its guard and
       // the write's stay live for a list raised to `private` in between.
+      const { bridgePairKey, dismissBridge, dismissedBridgesPath } = await (
+        await import("../../core/brain/link-graph/index.ts")
+      )
+        .openLinkGraph()
+        .bridges();
       assertLaneWriteAtReach(
         ctx.vault,
         [dismissedBridgesPath(ctx.vault)],
@@ -224,6 +215,11 @@ export async function toolBrainBridges(
         added: dismissBridge(ctx.vault, source, target),
       };
     }
+    const { acceptBridge } = await (
+      await import("../../core/brain/link-graph/index.ts")
+    )
+      .openLinkGraph()
+      .bridges();
     try {
       const configPath = ctx.configPath ?? defaultConfigPath();
       const claims = await (
@@ -328,6 +324,11 @@ export async function toolBrainBridges(
   try {
     // The dismissals and the artifact are the machine's own, read and
     // written on the whole fold, as `brain_clusters run` writes its notes.
+    const { discoverBridges, readDismissedBridges, writeBridgeProposals } = await (
+      await import("../../core/brain/link-graph/index.ts")
+    )
+      .openLinkGraph()
+      .bridges();
     const dismissed = withPrivateShown(() => readDismissedBridges(ctx.vault));
     const report = discoverBridges(store, {
       ...(max !== undefined ? { maxProposals: max as number } : {}),
@@ -446,6 +447,11 @@ export async function toolBrainClusters(
   const store = await Store.open(searchConfig, { mode: "read" });
   const now = new Date();
   try {
+    const { detectCommunities, materializeClusterNotes } = await (
+      await import("../../core/brain/link-graph/index.ts")
+    )
+      .openLinkGraph()
+      .communities();
     const communities = detectCommunities(store, {
       ...(minSize !== undefined ? { minSize: minSize as number } : {}),
       safeguard: toolSafeguard(ctx, OPERATION.clusters),
@@ -563,6 +569,16 @@ export async function toolBrainMocAudit(
     throw new MCPError(INVALID_PARAMS, "brain_moc_audit: id must be a non-empty string");
   }
   const targetId = normaliseWikilinkTarget(idRaw);
+  const { MocAuditError, auditMoc } = await (
+    await import("../../core/brain/link-graph/index.ts")
+  )
+    .openLinkGraph()
+    .mocAudit();
+  const { storePageInPreferenceFolders, storePagesIn } = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .pages();
   const { openPolicy } = await import("../../core/brain/policy/index.ts");
   const policy = openPolicy({ vault: null, configPath: "unused" });
   try {
@@ -572,6 +588,7 @@ export async function toolBrainMocAudit(
     // describe cluster members; unscoped they described another owner's
     // (a-label-is-not-a-boundary, U3, recon C4).
     const report = auditMoc(ctx.vault, targetId, {
+      policy: { storePageInPreferenceFolders, storePagesIn },
       configPath: ctx.configPath ?? defaultConfigPath(),
       settings: {
         loadBrainConfig,
