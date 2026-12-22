@@ -25,6 +25,7 @@ import {
   extractWikilinks,
   FrontmatterEditError,
   listVaultPages,
+  matchFrontmatterBlock,
   parseFrontmatter,
   parseFrontmatterText,
   readPageForEdit,
@@ -32,6 +33,7 @@ import {
   writeFrontmatterAtomic,
 } from "../../vault.ts";
 import type { FrontmatterMap } from "../../types.ts";
+import { endsInsideOpenFence } from "../../text/index.ts";
 import {
   extractFrontmatterRelations,
   normalizeRelationTarget,
@@ -214,6 +216,7 @@ function mergeIntoPage(
   const raw = readPageForEdit(path);
   const [meta, body] = parseFrontmatterText(raw);
   const linked = new Set(normalizedTargets(extractWikilinks(body)));
+  const live = liveWikilinks(body);
   const held = extractFrontmatterRelations(meta);
   const changes: Record<string, string> = Object.hasOwn(meta, "title") ? {} : { title };
   const added = new Set<string>();
@@ -221,7 +224,12 @@ function mergeIntoPage(
     if (linked.has(target)) return;
     // A media target is no link to `extractWikilinks`, so look for a live one.
     const isMedia = extractWikilinks(`[[${target}]]`).length === 0;
-    if (isMedia && hasLiveWikilink(body, target)) return;
+    if (isMedia) {
+      const present = wikilinkRepresentable(target)
+        ? live.targets.has(target)
+        : LIVE_WIKILINK_ENDS.some((end) => live.masked.includes(`[[${target}${end}`));
+      if (present) return;
+    }
     added.add(target);
   };
   for (const target of normalizedTargets(links)) link(target);
@@ -241,7 +249,7 @@ function mergeIntoPage(
       for (const target of fresh) link(target);
     }
   }
-  if (added.size > 0 && endsInsideOpenFence(body)) {
+  if (added.size > 0 && endsInsideOpenFence(rawBody(raw))) {
     throw new FrontmatterEditError("its text ends inside an open code fence");
   }
   const lines = [...added].toSorted().map((target) => `- [[${target}]]`);
@@ -249,38 +257,47 @@ function mergeIntoPage(
   writeEditedPage(path, raw, editFrontmatterText(raw, changes, next));
 }
 
-/** Whether `body` holds a live wikilink naming `target`, outside code and escapes. */
-function hasLiveWikilink(body: string, target: string): boolean {
-  const masked = maskCodeRegions(body, (region) => " ".repeat(region.length));
-  for (const match of masked.matchAll(RICH_WIKILINK_RE)) {
-    if (!isLiveWikilinkSpan(masked, match.index!, match.index! + match[0].length)) continue;
-    if (normalizeRelationTarget(match[1]!) === target) return true;
+const LIVE_WIKILINK_ENDS = ["]]", "|", "#"] as const;
+const BYTE_ORDER_MARK = 0xfeff;
+
+/** The body text as written, keeping the indentation `parseFrontmatterText` trims. */
+function rawBody(raw: string): string {
+  const text = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(1) : raw;
+  const block = matchFrontmatterBlock(text);
+  if (block === null) return text;
+  // The matcher folds whitespace after the closing fence into its length;
+  // start at the line break before the first body line to keep its indent.
+  const start = text.slice(0, block.length).lastIndexOf("\n") + 1;
+  return text.slice(start);
+}
+
+/** Whether `target` can appear in a wikilink the parser reads back. */
+function wikilinkRepresentable(target: string): boolean {
+  const link = `[[${target}]]`;
+  for (const match of link.matchAll(RICH_WIKILINK_RE)) {
+    if (match[0] === link) return true;
   }
   return false;
 }
 
-const FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
-const FENCE_CLOSE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
+interface LiveWikilinks {
+  /** `body` with code regions blanked. */
+  readonly masked: string;
+  /** Normalized targets of its live wikilinks. */
+  readonly targets: ReadonlySet<string>;
+}
 
-/** Whether `text` ends inside an unclosed fenced code block. */
-function endsInsideOpenFence(text: string): boolean {
-  let fence: { readonly char: string; readonly length: number } | null = null;
-  for (const rawLine of text.split("\n")) {
-    const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
-    if (fence === null) {
-      const opened = FENCE_OPEN_RE.exec(line);
-      if (opened === null) continue;
-      const marker = opened[1]!;
-      if (marker[0] === "`" && opened[2]!.includes("`")) continue;
-      fence = { char: marker[0]!, length: marker.length };
-      continue;
-    }
-    const closed = FENCE_CLOSE_RE.exec(line);
-    if (closed !== null && closed[1]![0] === fence.char && closed[1]!.length >= fence.length) {
-      fence = null;
-    }
+/** Every live wikilink target in `body`, outside code and escapes, read once. */
+function liveWikilinks(body: string): LiveWikilinks {
+  const masked = maskCodeRegions(body, (region) => " ".repeat(region.length));
+  const targets = new Set<string>();
+  for (const match of masked.matchAll(RICH_WIKILINK_RE)) {
+    if (!isLiveWikilinkSpan(masked, match.index!, match.index! + match[0].length)) continue;
+    // In a table cell the alias pipe is written `\|`.
+    const target = normalizeRelationTarget(match[1]!.replaceAll("\\|", "|"));
+    if (target !== null) targets.add(target);
   }
-  return fence !== null;
+  return { masked, targets };
 }
 
 function normalizedTargets(targets: ReadonlyArray<string>): string[] {
