@@ -255,7 +255,7 @@ export function assertVersionAdmitted(
   options: RecordOptions,
 ): void {
   assertEditsAdmitted(options);
-  assertStoreContentWrite(options.vault);
+  assertStoreContentWrite(options.vault, options.configPath);
   partitionFor(store, text, options);
 }
 
@@ -299,7 +299,7 @@ export function ingestVersion(
   const partition = partitionFor(store, text, options);
   const isPrivate = partition === "private";
   // A stopped brain takes no edit: the page keeps it for the first pass
-  // after the stop. A version kept for recovery is no content write.
+  // after the stop. The caller of a version kept for recovery only has asked before.
   if (edits.length > 0) assertEditsAdmitted(options);
   const now = options.now !== undefined ? { now: options.now } : {};
   return withOperationPrivacy(isPrivate, () => {

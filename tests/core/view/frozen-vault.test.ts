@@ -15,6 +15,8 @@ import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.t
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../../src/core/migration-gate.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
+import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
+import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { runViewPass, type ViewPassReport } from "../../../src/core/view/render.ts";
@@ -166,6 +168,45 @@ describe("a frozen vault", () => {
       expect(readFileSync(b.page, "utf8")).toContain("- Rule B.");
     },
   );
+});
+
+test("a frozen vault the pass was given by its configuration takes no edit under another brain's environment", async () => {
+  env = makeStoreEnv("o2b-view-stopped-", { dualWrite: false, legacyTree: false });
+  const e = env;
+  delete process.env[STORE_ROOT_ENV];
+  delete process.env[VIEW_TARGET_ENV];
+  const view = join(e.parent, "view");
+  writeFileSync(e.configPath, `vault: ${e.vault}\nstore_root: ${e.storeRoot}\n`);
+  const other = join(e.parent, "other");
+  initStore({ root: join(other, "store"), partitions: ["shared", "private"] });
+  writeFileSync(
+    join(other, "config.yaml"),
+    `vault: ${join(other, "vault")}\nstore_root: ${join(other, "store")}\n`,
+  );
+  forget();
+  const store = openStore({ root: e.storeRoot, device: "dev-a" });
+  seedPreference(store, SEEDED, "pref-a", { principle: "Rule A.", status: "confirmed" });
+  claimViewWriter(store, { agent: "t" });
+  const pass = () =>
+    runViewPass(store, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      rules: VIEW_RULES,
+      target: view,
+      vault: e.vault,
+      agent: "t",
+      configPath: e.configPath,
+    });
+  pass();
+  pass();
+  await freeze(e);
+  const page = join(view, "about-me.md");
+  const edited = readFileSync(page, "utf8").replace("- Rule A.", "- Rule A, in my words.");
+  writeFileSync(page, edited);
+
+  process.env["OPEN_SECOND_BRAIN_CONFIG"] = join(other, "config.yaml");
+  forget();
+  expect(pass).toThrow(/frozen/);
+  expect(readFileSync(page, "utf8")).toBe(edited);
 });
 
 describe("a held migration gate", () => {

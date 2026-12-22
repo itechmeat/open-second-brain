@@ -34,6 +34,7 @@ import {
   migrationGateRefuses,
   MigrationInProgressError,
 } from "../migration-gate.ts";
+import { withConfigFile } from "../paths/index.ts";
 import {
   assertVaultNotFrozen,
   assertVaultNotFrozenPeeked,
@@ -53,9 +54,13 @@ export function isContentWriteStop(
   return err instanceof VaultFrozenError || err instanceof MigrationInProgressError;
 }
 
-/** Refuse a store-only content write while this machine is frozen (`VaultFrozenError`). */
-export function assertStoreContentWrite(vault: string | null): void {
-  assertVaultNotFrozen(vault ?? noVaultRoot());
+/**
+ * Refuse a store-only content write while this machine is frozen
+ * (`VaultFrozenError`). The state that holds the marker is the one of the
+ * brain `configPath` names (none: of the running operation's).
+ */
+export function assertStoreContentWrite(vault: string | null, configPath?: string): void {
+  withConfigFile(configPath, () => assertVaultNotFrozen(vault ?? noVaultRoot()));
 }
 
 /**
@@ -88,13 +93,15 @@ export function assertStoreNativeWrite(
     assertNoMigrationInProgress(root);
   }
   if (mayBeAt(root, join(root, BRAIN_ROOT_REL))) {
-    if (mayBeAt(root, markerIn(root))) assertStoreContentWrite(root);
+    if (mayBeAt(root, markerIn(root))) assertStoreContentWrite(root, context.configPath);
     return;
   }
   // The state of a vault with no pages, kept before its store existed or since.
   const fresh = freshVaultRel(root);
   const kept = [deviceStateDir(configuredStoreId(context.configPath)), deviceStateDir(null)];
-  if (kept.some((dir) => mayBeAt(root, markerIn(join(dir, fresh))))) assertStoreContentWrite(root);
+  if (kept.some((dir) => mayBeAt(root, markerIn(join(dir, fresh))))) {
+    assertStoreContentWrite(root, context.configPath);
+  }
 }
 
 /** Whether something is, or may be, at `path`: a place that cannot be examined asks the full check. */
