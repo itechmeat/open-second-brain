@@ -47,7 +47,7 @@ import {
 } from "../store/appender.ts";
 import { writeBlob } from "../store/blobs.ts";
 import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
-import { STORE_TMP_DIR, type StorePartition } from "../store/constants.ts";
+import { DAY_MS, STORE_TMP_DIR, type StorePartition } from "../store/constants.ts";
 import { canonicalBodyText, compareRecords, type StoreRecord } from "../store/envelope.ts";
 import { callerInput, opaqueFields, operationPrivacy } from "../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
@@ -129,6 +129,31 @@ export function ingestedSinceLastRender(
     located(read, VIEW_REPLACED_KIND, page)
       .filter((v) => last === null || compareRecords(v.record, last.record) > 0)
       .map((v) => [v.record.body["sum"] as string, v.partition] as const),
+  );
+}
+
+/** How long the same bytes met again after one render count as the version already kept. */
+const SAME_VERSION_MS = DAY_MS;
+
+/**
+ * Whether the bytes of checksum `sum`, met on `page` now, are the version
+ * of it already kept: no render stood since, or one did, no other version
+ * came after it and it is less than a day old (a second delivery around
+ * one render). The same bytes met later are the owner's again: they are
+ * kept again, so recover lists them for its full time.
+ */
+export function keptAlready(read: ViewCatchUp, page: string, sum: string, nowMs: number): boolean {
+  const versions = replacedVersions(read, page);
+  const newest = versions.findLast((v) => v.record.body["sum"] === sum);
+  if (newest === undefined) return false;
+  const renders = rendersOf(read, page).filter(
+    (r) => compareRecords(r.record, newest.record) > 0,
+  ).length;
+  if (renders === 0) return true;
+  return (
+    renders === 1 &&
+    versions.at(-1) === newest &&
+    nowMs - parseHlc(newest.record.hlc)!.physical < SAME_VERSION_MS
   );
 }
 

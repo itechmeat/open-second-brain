@@ -66,3 +66,17 @@ While the vault is frozen, or a store migration holds it, a render or an accepte
 
 - **WHEN** the freeze is lifted and the view renders
 - **THEN** the wording is recorded with the owner's authority and stays on the page
+
+### Requirement: A repeated edit of a board file is kept again
+
+An edit of a file of the vault board that repeats the text of an earlier one SHALL be kept again and listed by `o2b view recover` for its full time, unless it is the newest kept version, less than a day old, with at most one render since. The same bytes seen twice around one render SHALL be stored once.
+
+#### Scenario: The same text after the days of recovery
+
+- **WHEN** `board.md` was edited to a text, that version is older than the days recover lists, and the owner edits the file to the same text again
+- **THEN** the file is written again and recover lists the text
+
+#### Scenario: The same bytes around one render
+
+- **WHEN** a sync tool brings the edited bytes back right after the render that replaced them
+- **THEN** they are stored once
