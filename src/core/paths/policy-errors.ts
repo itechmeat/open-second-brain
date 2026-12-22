@@ -196,9 +196,9 @@ export type NoteLifecycleErrorCode =
   /** A destination is required for this action, or forbidden for it. */
   | "destination_required"
   | "destination_forbidden"
-  /** The destination is already occupied. */
   /** A page or folder that may link to the subject could not be read. */
   | "reference_scan_incomplete"
+  /** The destination is already occupied. */
   | "destination_occupied"
   /** Source and destination are the same path. */
   | "destination_unchanged"

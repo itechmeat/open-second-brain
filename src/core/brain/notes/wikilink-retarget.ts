@@ -342,9 +342,10 @@ function markdownFilesUnder(
       try {
         info = statSync(abs);
       } catch (err) {
-        // A link that leads nowhere holds no text.
-        const gone = (err as NodeJS.ErrnoException).code === "ENOENT";
-        if (!gone && policy.mayDescend(rel, rules)) miss(rel, err, !rel.endsWith(".md"));
+        // The listing says what a plain file is, and one that is not a page
+        // holds no link. Any other name may be a folder of pages.
+        const page = entry.name.endsWith(".md");
+        if ((page || !entry.isFile()) && policy.mayDescend(rel, rules)) miss(rel, err, !page);
         continue;
       }
       if (info.isDirectory()) {
@@ -437,6 +438,10 @@ export function retargetWikilinks(
   const unread: WikilinkRewriteFailure[] = [];
   let withheld = 0;
   const miss = (rel: string, err: unknown, folder: boolean): void => {
+    // Gone since it was listed: it links to nothing any more. The legacy
+    // tree is not asked once switched, readable or not.
+    if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT") return;
+    if (storeOnly && policy.pathCovers(BRAIN_ROOT_REL, rel)) return;
     if (readable !== undefined && !folder && !readable(rel)) {
       withheld += 1;
       return;

@@ -282,7 +282,11 @@ export function mergePage(
     policy,
     apply: false,
   }).unread;
-  if (unread !== undefined) throw new PatchWikilinksError(0, unread.path, unread.reason);
+  if (unread !== undefined) {
+    throw new Error(
+      `nothing was merged, because ${unread.path} may link to ${secondaryId} and ${unread.reason}`,
+    );
+  }
   setMergedInto(vault, secondaryId, canonicalId);
   const touched = patchWikilinks(vault, configPath, secondaryId, canonicalId, policy);
   return Object.freeze({

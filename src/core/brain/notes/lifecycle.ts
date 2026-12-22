@@ -985,7 +985,13 @@ export async function noteLifecycle(
   ).filter(reported);
   const filesScanned = probe.files.filter(reported).length;
 
-  const unreadFiles = unreadAtReach(probe.unread, input.readable);
+  // As above: what a note being deleted links to does not matter.
+  const unreadFiles = unreadAtReach(
+    action === NOTE_LIFECYCLE_ACTION.delete
+      ? probe.unread.filter((place) => place.path !== source.relPath)
+      : probe.unread,
+    input.readable,
+  );
   if (apply) assertReferencesRead(unreadFiles);
 
   const cascade = deleteLinked
@@ -1400,7 +1406,6 @@ function mainRetargetsFor(
   return Object.freeze(pairs);
 }
 
-/** Compose the frozen result. One place, so no arm can omit a field. */
 /** What a caller below full reach is told of the places a scan could not read. */
 export function unreadAtReach(
   unread: WikilinkRetargetReport["unread"],
@@ -1426,6 +1431,7 @@ export function assertReferencesRead(unread: WikilinkRetargetReport["unread"]): 
   );
 }
 
+/** Compose the frozen result. One place, so no arm can omit a field. */
 function finish(
   action: NoteLifecycleAction,
   from: string,
