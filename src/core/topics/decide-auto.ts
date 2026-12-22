@@ -15,8 +15,8 @@
  * caller, a dry run and a preview never call it: they produce nothing
  * and ask nothing.
  *
- * Fail-open: every error answers `undefined`, and the pass runs as it
- * would with nothing produced.
+ * Fail-open: every error but the refusal of a missing operation answers
+ * `undefined`, and the pass runs as it would with nothing produced.
  */
 
 import type { DreamAgentHost, DreamPlace } from "../dream/place.ts";
@@ -24,14 +24,19 @@ import { runAgentExecutor } from "../dream/queue/agent-executor.ts";
 import { runDecisionExecutor } from "../dream/queue/decision-executor.ts";
 import { assertDreamOwner } from "../dream/owner/gate.ts";
 import { dreamQueueOn } from "../dream/queue/queue.ts";
-import type { ClosedQuestionsRun } from "../dream/dream-types.ts";
+import type { ClosedQuestionsRun, DreamOperations } from "../dream/dream-types.ts";
 import { loadBrainConfig } from "../brain/policy/config-exports.ts";
 import type { DecisionProvider } from "../decision-model/index.ts";
 import { readTopicQuestionState } from "./decide-operations.ts";
 import { withBackgroundLockWait } from "../store/local-lock.ts";
 import { produceTopicQuestions } from "./decide-produce.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { BoardHost, PlatformDirsEnv } from "../paths/index.ts";
+import {
+  MissingOperationError,
+  requirePolicyOperations,
+  type BoardHost,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 
 /** The model budget of a live pass when `dream.model_budget_ms` is unset. */
 export const DREAM_MODEL_BUDGET_MS = 20_000;
@@ -47,6 +52,8 @@ export interface PrepareClosedQuestionsOptions {
   readonly place: DreamPlace;
   /** How the dream agent's program is found and started. */
   readonly agentHost: DreamAgentHost;
+  /** The operations of the pass about to run: what an item of its queue is reread with. */
+  readonly operations: Pick<DreamOperations, "preferencePageProse">;
   /** Wall clock (default `Date.now`): the budget runs on it. */
   readonly now?: () => number;
   /** The date the dream run is for (its `now`), when it has one. */
@@ -99,12 +106,13 @@ export function dreamModelBudgetMs(vault: string | null, configPath: string): nu
  * Produce the closed questions of the pass about to run and have the
  * decision model answer them, on the dream owner's device. `undefined`
  * when this device is not the owner's, the brain has no store, a shard
- * could not be read, or anything threw.
+ * could not be read, or anything but a refusal by name was thrown.
  */
 export async function prepareClosedQuestions(
   vault: string | null,
   options: PrepareClosedQuestionsOptions,
 ): Promise<ClosedQuestionsRun | undefined> {
+  requirePolicyOperations(options.operations, ["preferencePageProse"], "prepareClosedQuestions");
   try {
     const { place } = options;
     // No question is produced and no model asked for a pass that is refused.
@@ -122,6 +130,7 @@ export async function prepareClosedQuestions(
       vault,
       writer: options.agent ?? place.agentName(),
       place,
+      preferencePageProse: options.operations.preferencePageProse,
       boardHost: options.boardHost,
     });
     const at = options.runAt?.getTime() ?? clock();
@@ -165,7 +174,8 @@ export async function prepareClosedQuestions(
           ? { status: "ran", answered: agent.answered }
           : { status: "skipped", reason: agent.reason, answered: 0 },
     };
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return undefined;
   }
 }

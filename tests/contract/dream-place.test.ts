@@ -9,13 +9,15 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { checkDreamAgent } from "../../src/core/dream/queue/agent-check.ts";
-import { runAgentExecutor } from "../../src/core/dream/queue/agent-executor.ts";
+import { agentOperations, runAgentExecutor } from "../../src/core/dream/queue/agent-executor.ts";
 import { runDecisionExecutor } from "../../src/core/dream/queue/decision-executor.ts";
-import { dreamQueueOn, queueStatus } from "../../src/core/dream/queue/queue.ts";
+import { dreamQueueOn } from "../../src/core/dream/queue/queue.ts";
 import {
   dreamAgentReady,
   dreamAgentStatus,
   executorFor,
+  queueStatus,
+  waitingByOperation,
 } from "../../src/core/dream/queue/status-view.ts";
 import { claimDreamOwnerOnCreate } from "../../src/core/dream/owner/create.ts";
 import {
@@ -24,7 +26,12 @@ import {
   openDreamOwnerStore,
 } from "../../src/core/dream/owner/gate.ts";
 import { configuredAgentName, dreamOwnerStatus } from "../../src/core/dream/owner/status.ts";
-import type { DreamAgentHost, DreamPlace, DreamProcess } from "../../src/core/dream/place.ts";
+import type {
+  DreamAgentHost,
+  DreamDecisionReads,
+  DreamPlace,
+  DreamProcess,
+} from "../../src/core/dream/place.ts";
 import { replayStatus } from "../../src/core/dream/replay/status-view.ts";
 import { dreamDayCheck } from "../../src/core/dream/trigger/check.ts";
 import { DREAM_TRIGGER_CLAIM_GRACE_MS } from "../../src/core/dream/trigger/constants.ts";
@@ -43,6 +50,9 @@ import {
 } from "../../src/core/dream/trigger/record.ts";
 import { discoverConfig } from "../../src/core/config.ts";
 import { hostDetachedLauncher } from "../../src/core/maintenance/detached-launcher.ts";
+import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { openDreamExecutor } from "../../src/mcp/dream-executor.ts";
+import { prepareClosedQuestions } from "../../src/core/topics/decide-auto.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
@@ -51,6 +61,7 @@ import { AGENT_PROGRAMS } from "../../src/core/runtime/run-program.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { testPlace } from "../helpers/dream-place.ts";
 import { brainEntries, makeTwoBrains, type TwoBrains } from "../helpers/two-brains.ts";
+import { testDreamStatus, testDreamOperations } from "../helpers/dream-operations.ts";
 
 let brains: TwoBrains;
 
@@ -69,6 +80,7 @@ const queue = () =>
     place: testPlace(brains.given.configPath),
     vault: brains.given.vault,
     writer: "tester",
+    preferencePageProse: testDreamOperations.preferencePageProse,
   });
 const OWNER = { device: "dev-a", agent: "tester" } as Parameters<typeof runAgentExecutor>[1];
 const COMMAND = { program: "none", args: [], label: "none" } as unknown as Parameters<
@@ -95,15 +107,27 @@ const TAKES_PLACE: Readonly<Record<string, Entry>> = {
   assertDreamOwner: (h) => assertDreamOwner(brains.given.vault, { live: true, place: h.place }),
   maintainDreamOwner: (h) => maintainDreamOwner(brains.given.vault, h.place),
   claimDreamOwnerOnCreate: (h) => claimDreamOwnerOnCreate(brains.given.store, h.place),
-  dreamOwnerStatus: (h) => dreamOwnerStatus(brains.given.vault, { look: true }, h.place),
+  dreamOwnerStatus: (h) =>
+    dreamOwnerStatus(
+      brains.given.vault,
+      { look: true, settings: testDreamStatus.settings },
+      h.place,
+    ),
   configuredAgentName: (h) => configuredAgentName(h.place),
   replayStatus: (h) => replayStatus(brains.given.vault, { place: h.place }),
-  queueStatus: (h) => queueStatus(brains.given.vault, { place: h.place, ...own() }),
+  queueStatus: (h) =>
+    queueStatus(brains.given.vault, {
+      decisions: testDreamStatus.decisions,
+      place: h.place,
+      ...own(),
+    }),
   dreamQueueOn: (h) =>
     dreamQueueOn(store(), { place: h.place, vault: brains.given.vault, writer: "tester" }),
-  dreamDayStatus: (h) => dreamDayStatus(brains.given.vault, h.place),
+  dreamDayStatus: (h) =>
+    dreamDayStatus(brains.given.vault, h.place, { settings: testDreamStatus.settings }),
   dreamAgentReady: (h) => dreamAgentReady(h.place, process.env),
-  executorFor: (h) => executorFor("topic-route", { place: h.place, ...own() }),
+  executorFor: (h) =>
+    executorFor("topic-route", { decisions: testDreamStatus.decisions, place: h.place, ...own() }),
   dreamAgentStatus: (h) => dreamAgentStatus(h.place),
   runDecisionExecutor: (h) =>
     runDecisionExecutor(queue(), { place: h.place, until: Number.POSITIVE_INFINITY, ...own() }),
@@ -124,6 +148,7 @@ const TAKES_PLACE: Readonly<Record<string, Entry>> = {
   holdDreamRunClaim: (h) => holdDreamRunClaim(h.place, h.process, process.env),
   recordDreamOutcome: (h) =>
     recordDreamOutcome(brains.given.vault, {
+      decisions: testDreamStatus.decisions,
       place: h.place,
       by: "cli",
       startedAt: new Date("2026-05-14T20:00:00Z"),
@@ -209,6 +234,143 @@ describe("an absent part of the machine record is refused by name before the fir
       await expectRefused(TAKES_PLACE[name]!, lacking, member);
     }
   });
+});
+
+type Reads = DreamDecisionReads;
+
+const DECISION_READS: ReadonlyArray<keyof Reads> = [
+  "decisionModelModeFor",
+  "decisionThresholdsPathFor",
+  "mayShareRecord",
+  "resolveDecisionModelConfig",
+];
+
+/** What reports the queue or decides who may answer takes the reads of the decision model. */
+const TAKES_DECISIONS: Readonly<Record<string, (decisions: Reads) => unknown>> = {
+  queueStatus: (decisions) =>
+    queueStatus(brains.given.vault, { decisions, place: complete().place, ...own() }),
+  waitingByOperation: (decisions) =>
+    waitingByOperation(
+      queueStatus(brains.given.vault, {
+        decisions: testDreamStatus.decisions,
+        place: complete().place,
+        ...own(),
+      }),
+      { decisions, place: complete().place, ...own() },
+    ),
+  executorFor: (decisions) =>
+    executorFor("topic-route", { decisions, place: complete().place, ...own() }),
+  recordDreamOutcome: (decisions) =>
+    recordDreamOutcome(brains.given.vault, {
+      decisions,
+      place: complete().place,
+      by: "cli",
+      startedAt: new Date("2026-05-14T20:00:00Z"),
+      result: { returned: true },
+      ...own(),
+    }),
+};
+
+describe("an absent read of the decision model or the settings is refused by name", () => {
+  test.each(Object.entries(TAKES_DECISIONS))("%s", async (_, entry) => {
+    for (const member of DECISION_READS) {
+      const lacking = without(testDreamStatus.decisions, member);
+      await expectRefused(() => entry(lacking), complete(), member);
+    }
+  });
+
+  test("the state of the owner and of the day, the settings", async () => {
+    const settings = without(testDreamStatus.settings, "loadBrainConfig");
+    const { vault } = brains.given;
+    for (const entry of [
+      (h: Handed) => dreamOwnerStatus(vault, { look: true, settings }, h.place),
+      (h: Handed) => dreamDayStatus(vault, h.place, { settings }),
+    ]) {
+      await expectRefused(entry, complete(), "loadBrainConfig");
+    }
+  });
+});
+
+describe("an absent reader of a rule's prose is refused by name", () => {
+  const bare = () =>
+    dreamQueueOn(store(), {
+      place: testPlace(brains.given.configPath),
+      vault: brains.given.vault,
+      writer: "tester",
+    });
+
+  test("the agent executor, before it looks at its command", async () => {
+    await expectRefused(
+      (h) =>
+        runAgentExecutor(bare(), OWNER, {
+          place: h.place,
+          agentHost: h.agentHost,
+          o2bCommand: () => ["o2b"],
+          ...own(),
+        }),
+      complete(),
+      "preferencePageProse",
+    );
+  });
+
+  test("the server of an agent's session, before it reads its run", async () => {
+    await expectRefused(
+      () =>
+        openDreamExecutor({
+          env: {},
+          configPath: brains.given.configPath,
+          vault: null,
+        } as unknown as Parameters<typeof openDreamExecutor>[0]),
+      complete(),
+      "preferencePageProse",
+    );
+  });
+
+  test("the front door of a pass, whose own errors stay absorbed", async () => {
+    const front = (
+      h: Handed,
+      operations: Parameters<typeof prepareClosedQuestions>[1]["operations"],
+    ) =>
+      prepareClosedQuestions(brains.given.vault, {
+        place: h.place,
+        agentHost: h.agentHost,
+        boardHost: BOARD_HOST,
+        o2bCommand: () => ["o2b"],
+        operations,
+        ...own(),
+      });
+    const lacking = without(testDreamOperations, "preferencePageProse");
+    await expectRefused((h) => front(h, lacking), complete(), "preferencePageProse");
+    // A member of the machine record goes missing inside its block of best effort.
+    await expectRefused(
+      (h) => front({ ...h, place: without(h.place, "readDeviceId") }, testDreamOperations),
+      complete(),
+      "readDeviceId",
+    );
+  });
+});
+
+test("the decision thresholds are the given configuration's, whatever the environment names", async () => {
+  const { given, other } = brains;
+  process.env["OPEN_SECOND_BRAIN_CONFIG"] = other.configPath;
+  const asked: string[] = [];
+  const decisions: Reads = {
+    ...testDreamStatus.decisions,
+    resolveDecisionModelConfig: (input, configPath) => {
+      asked.push(String(input.thresholdsPath));
+      return testDreamStatus.decisions.resolveDecisionModelConfig(input, configPath);
+    },
+  };
+  const place = testPlace(given.configPath);
+  waitingByOperation(queueStatus(given.vault, { place, decisions, ...own() }), {
+    place,
+    decisions,
+    ...own(),
+  });
+  executorFor("topic-route", { place, decisions, ...own() });
+  agentOperations(place, process.env, restrictToOwner, processDirsEnv(), decisions);
+  expect(asked.length).toBeGreaterThanOrEqual(2);
+  expect(asked.map((path) => dirname(path))).toEqual(asked.map(() => dirname(given.configPath)));
 });
 
 describe("the holder of a run claim, judged by the process record", () => {

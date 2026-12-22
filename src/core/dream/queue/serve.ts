@@ -16,7 +16,7 @@
  *  - An operation without `serve` is handed its stored payload, as before.
  */
 
-import { DREAM_WORK_TAKE } from "../../paths/index.ts";
+import { DREAM_WORK_TAKE, MissingOperationError } from "../../paths/index.ts";
 import { fairTakeOrder, type DreamWorkShare } from "./fair-share.ts";
 import type { DreamWorkItem } from "./fold.ts";
 import {
@@ -57,6 +57,9 @@ export function serveContext(queue: DreamQueue, now: number): DreamWorkContext {
     place: queue.place,
     ...(queue.reads !== undefined ? { reads: queue.reads } : {}),
     ...(queue.boardHost !== undefined ? { boardHost: queue.boardHost } : {}),
+    ...(queue.preferencePageProse !== undefined
+      ? { preferencePageProse: queue.preferencePageProse }
+      : {}),
   };
 }
 
@@ -107,7 +110,8 @@ export async function serveReadyWork(
     try {
       // oxlint-disable-next-line no-await-in-loop -- one item after the other, until enough are served
       payload = await serve(item, context);
-    } catch {
+    } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       payload = null;
       failed += 1;
     }
@@ -125,7 +129,8 @@ export async function serveReadyWork(
 function inputGone(item: DreamWorkItem, context: DreamWorkContext): boolean {
   try {
     return dreamWorkOperation(item.body.operation)?.currentInput(item, context) === null;
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return false;
   }
 }
@@ -136,7 +141,7 @@ function inputGone(item: DreamWorkItem, context: DreamWorkContext): boolean {
  * ones whose subject is gone; one that reads current again by then is
  * leased and released at once, handed to nobody (a release costs no
  * attempt). A queue that cannot be entered now leaves them to a later
- * take. Never throws.
+ * take. Throws nothing but the refusal of a missing operation.
  */
 export function closeStaleWork(queue: DreamQueue, stale: ReadonlySet<string>): void {
   if (stale.size === 0) return;
@@ -154,7 +159,8 @@ export function closeStaleWork(queue: DreamQueue, stale: ReadonlySet<string>): v
         reason: NOT_SERVED,
       });
     }
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     // A busy or unreadable queue: a later take closes them.
   }
 }

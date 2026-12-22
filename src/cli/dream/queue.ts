@@ -58,7 +58,7 @@ function writeJson(value: unknown): void {
   process.stdout.write(`${JSON.stringify(value, sortedReplacer, 2)}\n`);
 }
 
-export function cmdQueue(argv: ReadonlyArray<string>): number {
+export async function cmdQueue(argv: ReadonlyArray<string>): Promise<number> {
   const parsed = parseFlags(argv, {
     state: { type: "string" },
     reason: { type: "string" },
@@ -72,7 +72,7 @@ export function cmdQueue(argv: ReadonlyArray<string>): number {
   );
 }
 
-function queueUnderConfig({ flags, positional }: ParsedArgs): number {
+async function queueUnderConfig({ flags, positional }: ParsedArgs): Promise<number> {
   const configPath = flags["config"] as string | undefined;
   const json = flags["json"] === true;
   const vault = (flags["vault"] as string | undefined) ?? resolveVault(configPath);
@@ -96,25 +96,29 @@ function queueUnderConfig({ flags, positional }: ParsedArgs): number {
   return change(vault, configPath, verb, id, reason ?? "", json);
 }
 
-function list(
+async function list(
   vault: string | null,
   configPath: string | undefined,
   state: string | undefined,
   json: boolean,
-): number {
+): Promise<number> {
   if (state !== undefined && !(DREAM_WORK_STATES as ReadonlyArray<string>).includes(state)) {
     throw new CliError(`--state must be one of ${DREAM_WORK_STATES.join(", ")}`);
   }
   const place = machinePlace(configPath);
+  const { loadDreamStatusOperations } = await import("../../core/dream/pass-operations.ts");
+  const { decisions } = await loadDreamStatusOperations();
   const status = queueStatus(vault, {
     place,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
+    decisions,
   });
   const waiting = waitingByOperation(status, {
     place,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
+    decisions,
   });
   if (json) {
     if (!status.available) writeJson(status);
@@ -150,15 +154,18 @@ function refuse(message: string, json: boolean, code?: string): number {
   return EXIT.refused;
 }
 
-function change(
+async function change(
   vault: string | null,
   configPath: string | undefined,
   verb: "retry" | "cancel" | "approve" | "reject",
   id: string,
   reason: string,
   json: boolean,
-): number {
+): Promise<number> {
   const place = machinePlace(configPath);
+  const { loadDreamOperations } = await import("../../core/dream/pass-operations.ts");
+  // An item is reread when it is offered or approved, a rollup of rule pages too.
+  const { preferencePageProse } = await loadDreamOperations();
   const opened = openDreamOwnerStore(vault, place);
   if (opened.store === null) {
     return refuse(`there is no dream work queue here (${opened.reason})`, json);
@@ -167,6 +174,7 @@ function change(
     vault,
     writer: "o2b",
     place,
+    preferencePageProse,
   });
   try {
     if (verb === "retry") retryWork(queue, id);

@@ -26,16 +26,10 @@
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import {
-  decisionModelModeFor,
-  decisionThresholdsPathFor,
-  resolveDecisionModelConfig,
-} from "../../decision-model/config.ts";
-import type { RunProgramResult } from "../../runtime/run-program.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { DreamOwner } from "../owner/fold.ts";
 import { requireDreamPlace } from "../owner/gate.ts";
-import type { DreamAgentHost, DreamPlace } from "../place.ts";
+import type { DreamAgentEnd, DreamAgentHost, DreamDecisionReads, DreamPlace } from "../place.ts";
 import type { OwnerProtection } from "../../paths/index.ts";
 import { dreamSessionTask } from "./dream-session.ts";
 import { resolveDreamAgentConfig, type DreamAgentCommand } from "./agent-config.ts";
@@ -140,15 +134,19 @@ export function agentOperations(
   env: Readonly<Record<string, string | undefined>>,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  decisions: Pick<
+    DreamDecisionReads,
+    "decisionModelModeFor" | "decisionThresholdsPathFor" | "resolveDecisionModelConfig"
+  >,
 ): string[] {
-  const cfg = resolveDecisionModelConfig(
+  const cfg = decisions.resolveDecisionModelConfig(
     {
       env,
       config: place.config().data,
       vault: place.vault(),
       protectToOwner,
       markSource: platformDirsEnv,
-      thresholdsPath: decisionThresholdsPathFor({}, place.configPath),
+      thresholdsPath: decisions.decisionThresholdsPathFor({}, place.configPath),
       resolveSecret: place.resolveSecret,
     },
     place.configPath,
@@ -157,7 +155,7 @@ export function agentOperations(
     if (isTextOperation(op)) return false;
     const use = dreamWorkAsk(op)?.use;
     if (use === undefined || cfg.status !== "active") return true;
-    return decisionModelModeFor(cfg, use) === "off";
+    return decisions.decisionModelModeFor(cfg, use) === "off";
   });
   return [...textOperationNames(), ...closed];
 }
@@ -168,7 +166,7 @@ function fill(arg: string, values: Readonly<Record<string, string>>): string {
   return out;
 }
 
-function endedOf(result: RunProgramResult): string {
+function endedOf(result: DreamAgentEnd): string {
   if (result.status === "exited") {
     return result.signal !== null ? `exited by ${result.signal}` : `exited ${result.code}`;
   }
@@ -261,7 +259,7 @@ export async function runAgentSession(
     "{mcp_args_json}": JSON.stringify(serverArgs),
   };
   const program = input.agentHost.findProgram(command.program, input.env);
-  let result: RunProgramResult;
+  let result: DreamAgentEnd;
   let calls: DreamRunCall[] = [];
   let releaseError: string | null = null;
   try {
@@ -334,6 +332,8 @@ export async function runAgentExecutor(
 ): Promise<AgentExecutorResult> {
   const place = requireDreamPlace(options.place, "runAgentExecutor");
   requireAgentHost(options.agentHost, "runAgentExecutor");
+  // The text operations it hands out are reread before each take.
+  requirePolicyOperations(queue, ["preferencePageProse"], "runAgentExecutor");
   const dirs = place.dirs();
   const env = options.env ?? dirs.env;
   // No recursion: a dream session never starts another one.
@@ -365,7 +365,14 @@ export async function runAgentExecutor(
     options.commands ?? (cfg.command === null ? [] : [cfg.command, ...cfg.fallbacks]);
   const operations =
     options.operations ??
-    agentOperations(place, env, options.protectToOwner, options.platformDirsEnv);
+    agentOperations(
+      place,
+      env,
+      options.protectToOwner,
+      options.platformDirsEnv,
+      // Loaded before the first lease, as the groups of the decision executor.
+      await (await import("../../decision-model/index.ts")).openDecisionModel().config(),
+    );
   const allowed = new Set(operations);
   // Ready work the session could be handed now: an item of an operation that
   // serves only once its serve built what it is handed, a stale one closed,

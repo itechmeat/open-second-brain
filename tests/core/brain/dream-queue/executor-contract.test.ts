@@ -65,13 +65,20 @@ import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { testDreamStatus, testDreamOperations } from "../../../helpers/dream-operations.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
 const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
 
 /** `agentOperations` with the host inputs supplied. */
 const operationsFor = (configPath: string, env: Parameters<typeof agentOperations>[1]) =>
-  agentOperations(testPlace(configPath), env, restrictToOwner, processDirsEnv());
+  agentOperations(
+    testPlace(configPath),
+    env,
+    restrictToOwner,
+    processDirsEnv(),
+    testDreamStatus.decisions,
+  );
 
 const SEVEN = [
   "topic-route",
@@ -237,6 +244,7 @@ function newRun(operations: ReadonlyArray<string>, now: number = f.still()) {
 function serverFor(operations: ReadonlyArray<string>): DreamExecutorServer {
   const run = newRun(operations);
   const opened = openDreamExecutor({
+    preferencePageProse: testDreamOperations.preferencePageProse,
     env: runEnv(run),
     configPath: f.configPath,
     vault: null,
@@ -271,6 +279,7 @@ function takeAll(server: DreamExecutorServer): Array<Record<string, unknown>> {
 function view(env: Record<string, string | undefined>) {
   const groups = waitingByOperation(queueStatusAt(f.m.root("dev-a"), { now: f.still() }), {
     ...host(),
+    decisions: testDreamStatus.decisions,
     place: testPlace(f.configPath),
     env,
     now: f.still(),
@@ -281,7 +290,12 @@ function view(env: Record<string, string | undefined>) {
       {
         use: g.use as string | null,
         reasons: g.reasons,
-        executor: executorFor(g.operation, { ...host(), place: testPlace(f.configPath), env }),
+        executor: executorFor(g.operation, {
+          ...host(),
+          decisions: testDreamStatus.decisions,
+          place: testPlace(f.configPath),
+          env,
+        }),
       },
     ]),
   );

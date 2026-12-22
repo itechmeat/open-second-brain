@@ -3,7 +3,7 @@
  * a door, points at a relocation shim, or takes a host file or a module
  * that comes later in the catalogue. The list is exact both ways, so a new
  * edge fails and a removed one leaves the list in the same change. It only
- * shrinks: each port the unit takes instead of a file removes rows.
+ * shrinks: each port the unit took instead of a file removed rows, and none is left.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { resolve } from "node:path";
@@ -16,29 +16,7 @@ setDefaultTimeout(60_000);
 const REPO = resolve(import.meta.dir, "..", "..");
 
 /** The recorded edges by kind, each the path the unit imports. */
-const EDGES: Readonly<Record<string, ReadonlyArray<string>>> = {
-  host: [
-    "src/core/config.ts",
-    "src/core/runtime/platform-dirs.ts",
-    "src/core/runtime/process-alive.ts",
-    "src/core/runtime/run-program.ts",
-  ],
-  inner: [
-    "src/core/brain/policy/load.ts",
-    "src/core/decision-model/config-types.ts",
-    "src/core/decision-model/config.ts",
-    "src/core/decision-model/contract.ts",
-    "src/core/decision-model/egress-guard.ts",
-    "src/core/decision-model/questions-topics.ts",
-    "src/core/decision-model/questions.ts",
-    "src/core/decision-model/request-floor.ts",
-    "src/core/decision-model/run.ts",
-    "src/core/decision-model/state.ts",
-    "src/core/decision-model/topic-operation-vocabulary.ts",
-    "src/core/decision-model/use-thresholds.ts",
-    "src/core/rules/preference-body.ts",
-  ],
-};
+const EDGES: Readonly<Record<string, ReadonlyArray<string>>> = {};
 
 describe("the direction of the dream module", () => {
   test("the edges to inner files, shims, host files and later modules are exactly the recorded ones", () => {

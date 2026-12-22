@@ -175,6 +175,14 @@ export function buildLaneTasks(
         // front door, as the pass lock refuses a second pass.
         const releaseRunClaim = holdDreamRunClaim(place, RUNNING_PROCESS, opts.env);
         try {
+          // Everything the pass is made of is loaded before its first
+          // write: the front door writes to the work queue already.
+          const { loadDreamOperations, loadDreamStatusOperations } =
+            await import("../../dream/pass-operations.ts");
+          const [operations, { decisions }] = await Promise.all([
+            loadDreamOperations(),
+            loadDreamStatusOperations(),
+          ]);
           // The closed questions are produced and asked before the pass
           // (change `dream-closed-questions`, design D1); the lane runs live
           // passes only. The lane's config and run date, as the pass below
@@ -189,6 +197,7 @@ export function buildLaneTasks(
                   o2bCommand: opts.o2bCommand,
                   place,
                   agentHost: AGENT_PROGRAMS,
+                  operations,
                   runAt: now,
                   ...(deadlineMs !== undefined ? { deadlineMs } : {}),
                 });
@@ -197,8 +206,6 @@ export function buildLaneTasks(
             (await readBoardDreamLogs(vault, { boardHost: opts.boardHost })) ?? undefined;
           try {
             const dreamHost = await opts.dreamHost();
-            const { loadDreamOperations } = await import("../../dream/pass-operations.ts");
-            const operations = await loadDreamOperations();
             dream(
               vault,
               {
@@ -220,6 +227,7 @@ export function buildLaneTasks(
               protectToOwner: opts.protectToOwner,
               platformDirsEnv: opts.platformDirsEnv,
               place,
+              decisions,
               startedAt,
               result: { threw: exc },
               by: "lane",
@@ -233,6 +241,7 @@ export function buildLaneTasks(
             protectToOwner: opts.protectToOwner,
             platformDirsEnv: opts.platformDirsEnv,
             place,
+            decisions,
             startedAt,
             result: { returned: true },
             by: "lane",

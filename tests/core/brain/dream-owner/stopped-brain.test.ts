@@ -40,6 +40,7 @@ import { dreamDayCheck } from "../../../helpers/dream-assembly.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { treeEntries } from "../../../helpers/vault-digest.ts";
 import { makeTriggerFixture, type TriggerFixture } from "../dream-trigger/fixture.ts";
+import { testDreamStatus } from "../../../helpers/dream-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -86,7 +87,11 @@ describe("a migration holds this machine", () => {
     const res = await run("run");
     expect(res.stderr).toContain(HELD);
     expect(
-      dreamOwnerStatus(f.vault, { look: true }, testPlace(f.configPath)).releasedTo,
+      dreamOwnerStatus(
+        f.vault,
+        { look: true, settings: testDreamStatus.settings },
+        testPlace(f.configPath),
+      ).releasedTo,
     ).toBeNull();
     expect(maintainDreamOwner(f.vault, testPlace(f.configPath))).toBeNull();
     expect(digest()).toEqual(before);

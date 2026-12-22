@@ -47,6 +47,7 @@ import {
   type Brain,
   type TwoBrains,
 } from "../../helpers/two-brains.ts";
+import { testDreamStatus } from "../../helpers/dream-operations.ts";
 
 const { resolveSearchConfig } = await openSearch().config();
 
@@ -180,6 +181,7 @@ const ENTRIES: Readonly<Record<string, (brain: Brain) => unknown>> = {
   },
   "the state of the queue": (b) =>
     queueStatus(b.vault, {
+      decisions: testDreamStatus.decisions,
       place: testPlace(b.configPath),
       now: NOW.getTime(),
       protectToOwner: restrictToOwner,
@@ -196,7 +198,11 @@ const ENTRIES: Readonly<Record<string, (brain: Brain) => unknown>> = {
     return [
       taken.status,
       look.settled,
-      dreamOwnerStatus(b.vault, { look: true }, testPlace(b.configPath)),
+      dreamOwnerStatus(
+        b.vault,
+        { look: true, settings: testDreamStatus.settings },
+        testPlace(b.configPath),
+      ),
       assertDreamOwner(b.vault, { live: true, place: testPlace(b.configPath) }).status,
     ];
   },
@@ -217,6 +223,7 @@ const ENTRIES: Readonly<Record<string, (brain: Brain) => unknown>> = {
     );
     release();
     const recorded = recordDreamOutcome(b.vault, {
+      decisions: testDreamStatus.decisions,
       place: testPlace(b.configPath),
       by: "cli",
       startedAt: NOW,
@@ -229,7 +236,10 @@ const ENTRIES: Readonly<Record<string, (brain: Brain) => unknown>> = {
       check.started,
       started,
       recorded,
-      dreamDayStatus(b.vault, testPlace(b.configPath), { now: NOW.getTime() }),
+      dreamDayStatus(b.vault, testPlace(b.configPath), {
+        settings: testDreamStatus.settings,
+        now: NOW.getTime(),
+      }),
     ];
   },
 };

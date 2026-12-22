@@ -39,6 +39,7 @@ import { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { testDreamStatus, testDreamOperations } from "../../../helpers/dream-operations.ts";
 
 const SEVEN = [
   "topic-route",
@@ -130,6 +131,7 @@ function servedItems(): Array<Record<string, unknown>> {
     now: f.still(),
   });
   const opened = openDreamExecutor({
+    preferencePageProse: testDreamOperations.preferencePageProse,
     env: {
       [dreamSession.DREAM_RUN_ENV]: record.run,
       [CREDENTIAL_ENV]: String(Object.values(credential)[0]),
@@ -185,14 +187,19 @@ async function decided(env: Record<string, string | undefined>): Promise<string[
 
 /** The seven, as `agentOperations` offers them under `env`. */
 function offered(env: Record<string, string | undefined>): string[] {
-  return agentOperations(testPlace(f.configPath), env, restrictToOwner, processDirsEnv()).filter(
-    (op) => (SEVEN as readonly string[]).includes(op),
-  );
+  return agentOperations(
+    testPlace(f.configPath),
+    env,
+    restrictToOwner,
+    processDirsEnv(),
+    testDreamStatus.decisions,
+  ).filter((op) => (SEVEN as readonly string[]).includes(op));
 }
 
 /** The status view of the seven under `env`: use, reasons and executor per operation. */
 function viewed(env: Record<string, string | undefined>): Record<string, unknown> {
   const groups = waitingByOperation(queueStatusAt(f.m.root("dev-a"), { now: f.still() }), {
+    decisions: testDreamStatus.decisions,
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     place: testPlace(f.configPath),
@@ -209,6 +216,7 @@ function viewed(env: Record<string, string | undefined>): Record<string, unknown
           count: g.count,
           reasons: g.reasons,
           executor: executorFor(g.operation, {
+            decisions: testDreamStatus.decisions,
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
             place: testPlace(f.configPath),

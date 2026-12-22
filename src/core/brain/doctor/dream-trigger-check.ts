@@ -34,6 +34,7 @@ export const dreamTriggerCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
     const status = dreamDayStatus(ctx.vault, machinePlace(ctx.configPath), {
+      settings: ctx.policy,
       now: ctx.now.getTime(),
     });
     if (status.owner === null) return;

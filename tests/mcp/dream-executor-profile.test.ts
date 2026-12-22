@@ -35,6 +35,7 @@ import {
 } from "../helpers/dream-queue-fixtures.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { closedFixture, type ClosedFixture } from "../core/topics/fixtures/closed-fixture.ts";
+import { testDreamOperations } from "../helpers/dream-operations.ts";
 
 let f: ClosedFixture;
 let ops: FixtureOperations;
@@ -94,7 +95,13 @@ function newRun(
 }
 
 function open(env: Record<string, string | undefined>): ReturnType<typeof openDreamExecutor> {
-  return openDreamExecutor({ env, configPath: f.configPath, vault: null, now: f.still });
+  return openDreamExecutor({
+    preferencePageProse: testDreamOperations.preferencePageProse,
+    env,
+    configPath: f.configPath,
+    vault: null,
+    now: f.still,
+  });
 }
 
 function serverFor(run: { record: { run: string }; token: string }): DreamExecutorServer {

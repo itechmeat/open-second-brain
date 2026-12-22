@@ -38,7 +38,7 @@ import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
 import { DREAM_OWNER_KINDS, type DreamOwner } from "../owner/fold.ts";
 import { foldSettings, settingValue } from "../../store/fold-settings.ts";
 import { DREAM_OWNER_HERE_COMMAND } from "../owner/constants.ts";
-import type { BoardHost } from "../../paths/index.ts";
+import { MissingOperationError, type BoardHost } from "../../paths/index.ts";
 import {
   assertDreamMayWrite,
   assertDreamOwnerOn,
@@ -147,6 +147,8 @@ export interface DreamQueue {
   readonly reads?: DreamWorkReads;
   /** The host inputs a board operation needs; absent for a queue that never serves or applies one. */
   readonly boardHost?: BoardHost;
+  /** The prose reader the rollup operation needs; absent for a queue that never serves or applies one. */
+  readonly preferencePageProse?: DreamWorkContext["preferencePageProse"];
 }
 
 /** The queue of `store`; every write passes the owner gate. */
@@ -466,6 +468,9 @@ class Step {
       place: this.#queue.place,
       ...(this.#queue.reads !== undefined ? { reads: this.#queue.reads } : {}),
       ...(this.#queue.boardHost !== undefined ? { boardHost: this.#queue.boardHost } : {}),
+      ...(this.#queue.preferencePageProse !== undefined
+        ? { preferencePageProse: this.#queue.preferencePageProse }
+        : {}),
     };
   }
 
@@ -1457,6 +1462,7 @@ export function applyAccepted(queue: DreamQueue): ApplyResult {
         });
         applied.push(item.id);
       } catch (err) {
+        if (err instanceof MissingOperationError) throw err;
         failed.push({ item: item.id, reason: err instanceof Error ? err.message : String(err) });
       }
     }

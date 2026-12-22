@@ -80,15 +80,15 @@ export async function handleDreamSubcommand(argv: ReadonlyArray<string>): Promis
   try {
     switch (verb) {
       case "owner":
-        return cmdOwner(rest);
+        return await cmdOwner(rest);
       case "queue":
-        return cmdQueue(rest);
+        return await cmdQueue(rest);
       case "agent":
         return await cmdAgent(rest);
       case "run":
         return await cmdRun(rest);
       case "status":
-        return cmdStatus(rest);
+        return await cmdStatus(rest);
       default:
         process.stderr.write(`error: unknown dream verb: ${verb}\n${USAGE}\n`);
         return DREAM_EXIT.usage;
@@ -131,7 +131,7 @@ export function dreamOwnerStatusJson(status: DreamOwnerStatus): Record<string, u
   };
 }
 
-function cmdOwner(argv: ReadonlyArray<string>): number {
+async function cmdOwner(argv: ReadonlyArray<string>): Promise<number> {
   const parsed = parseFlags(argv, {
     here: { type: "boolean" },
     agent: { type: "string" },
@@ -147,7 +147,7 @@ function cmdOwner(argv: ReadonlyArray<string>): number {
   );
 }
 
-function ownerUnderConfig({ flags, positional }: ParsedArgs): number {
+async function ownerUnderConfig({ flags, positional }: ParsedArgs): Promise<number> {
   if (positional.length > 0) throw new CliError(`unexpected argument: ${positional[0]}`);
   const here = flags["here"] === true;
   const release = flags["release"] === true;
@@ -162,18 +162,22 @@ function ownerUnderConfig({ flags, positional }: ParsedArgs): number {
   const json = flags["json"] === true;
   const vault = (flags["vault"] as string | undefined) ?? resolveVault(configPath);
   const place = machinePlace(configPath);
+  const { loadDreamStatusOperations } = await import("../../core/dream/pass-operations.ts");
+  const { decisions, settings } = await loadDreamStatusOperations();
 
   if (!here && !release) {
-    const status = dreamOwnerStatus(vault, { look: true }, place);
+    const status = dreamOwnerStatus(vault, { look: true, settings }, place);
     const queue = queueStatus(vault, {
       place,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
+      decisions,
     });
     const waiting = waitingByOperation(queue, {
       place,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
+      decisions,
     });
     const replay = replayStatus(vault, { place, queue });
     if (json)
@@ -198,7 +202,7 @@ function ownerUnderConfig({ flags, positional }: ParsedArgs): number {
 
   const opened = openDreamOwnerStore(vault, place);
   if (opened.store === null) {
-    const status = dreamOwnerStatus(vault, { look: false }, place);
+    const status = dreamOwnerStatus(vault, { look: false, settings }, place);
     return refuse(describeDreamOwnerStatus(status)[0]!, json, { reason: opened.reason });
   }
   const store = opened.store;

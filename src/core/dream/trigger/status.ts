@@ -8,7 +8,8 @@
  * by `o2b dream status` and doctor.
  */
 
-import { dreamOwnerStatus } from "../owner/status.ts";
+import { dreamOwnerStatus, type DreamOwnerStatusReads } from "../owner/status.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
 import type { DreamPlace } from "../place.ts";
 import { openDreamOwnerStore, requireDreamPlace } from "../owner/gate.ts";
 import { isoDateAt } from "../../paths/index.ts";
@@ -46,14 +47,16 @@ export function dreamDayStatus(
   vault: string | null,
   place: DreamPlace,
   options: {
+    readonly settings: DreamOwnerStatusReads;
     readonly now?: number;
     readonly env?: Readonly<Record<string, string | undefined>>;
-  } = {},
+  },
 ): DreamDayStatus {
   requireDreamPlace(place, "dreamDayStatus");
+  requirePolicyOperations(options?.settings, ["loadBrainConfig"], "dreamDayStatus");
   const env = options.env ?? place.dirs().env;
   const today = isoDateAt({ nowMs: options.now ?? Date.now() });
-  const owner = dreamOwnerStatus(vault, { look: false }, place);
+  const owner = dreamOwnerStatus(vault, { look: false, settings: options.settings }, place);
   let setting: boolean | null = null;
   const opened = openDreamOwnerStore(vault, place);
   if (opened.store !== null && opened.store.partitions.has("shared")) {

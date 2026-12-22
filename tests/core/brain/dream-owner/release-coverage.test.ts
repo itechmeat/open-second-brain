@@ -4,6 +4,7 @@
  * no such name: the release is refused with the shard and the way out, and
  * nothing is written (change `dream-release-coverage`).
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -129,7 +130,10 @@ describe("a release whose coverage cannot be read whole", () => {
     const json = await runCli(["dream", "owner", "--json", "--config", f.configPath]);
     expect(JSON.parse(json.stdout).release_blocked).toContain(SHARD);
     const out: DoctorFindings = { issues: [], uncertain: [] };
-    dreamOwnerCheck.run({ vault: f.vault, configPath: f.configPath } as never, out);
+    dreamOwnerCheck.run(
+      { vault: f.vault, configPath: f.configPath, policy: testRulePolicy } as never,
+      out,
+    );
     expect(out.uncertain.find((entry) => entry.code === "dream-owner-pending")?.message).toContain(
       SHARD,
     );

@@ -9,6 +9,7 @@ import { testAgentStateDir, testPlace } from "../../../helpers/dream-place.ts";
  * and explains every waiting closed question (`dream-questions-waiting`).
  */
 
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -29,6 +30,7 @@ import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-
 import { ask } from "../../topics/fixtures/closed-run.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { testDreamStatus } from "../../../helpers/dream-operations.ts";
 
 let f: ClosedFixture;
 
@@ -45,6 +47,7 @@ afterEach(() => {
 function groups(uses: string | null) {
   const status = queueStatusAt(f.m.root("dev-a"), { now: f.still() });
   return waitingByOperation(status, {
+    decisions: testDreamStatus.decisions,
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     place: testPlace(f.configPath),
@@ -122,6 +125,7 @@ describe("doctor", () => {
     const out: DoctorFindings = { issues: [], uncertain: [] };
     dreamQueueCheck.run(
       {
+        policy: testRulePolicy,
         vault: null,
         configPath: f.configPath,
         now: new Date(f.still()),
@@ -155,6 +159,7 @@ function facts(uses: string, extra: Record<string, string> = {}) {
       f.still(),
       restrictToOwner,
       processDirsEnv(),
+      testDreamStatus.decisions,
     ).facts!;
   } finally {
     for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];

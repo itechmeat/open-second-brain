@@ -21,11 +21,27 @@ import { o2bCommand } from "../../src/core/maintenance/o2b-command.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
 import { runHealEnrichment } from "../../src/core/upkeep/heal-run.ts";
 import type { DreamHealEnrichment } from "../../src/core/dream/dream-types.ts";
-import { testDreamScanOperations } from "./dream-operations.ts";
+import {
+  testDreamOperations,
+  testDreamScanOperations,
+  testDreamStatus,
+} from "./dream-operations.ts";
 import { searchMembers } from "./search-members.ts";
 
 export const { DREAM_MODEL_BUDGET_MS, decideBudgetWithin } = decide;
-export const { DREAM_AGENT_MIN_MS, agentOperations } = executor;
+export const { DREAM_AGENT_MIN_MS } = executor;
+
+/** The operations the agent may take, with the decision reads supplied. */
+export function agentOperations(
+  place: Parameters<typeof executor.agentOperations>[0],
+  env: Parameters<typeof executor.agentOperations>[1],
+  protectToOwner: Parameters<typeof executor.agentOperations>[2],
+  platformDirsEnv: Parameters<typeof executor.agentOperations>[3],
+  decisions: Parameters<typeof executor.agentOperations>[4] = testDreamStatus.decisions,
+): string[] {
+  return executor.agentOperations(place, env, protectToOwner, platformDirsEnv, decisions);
+}
+
 export { DREAM_STEP, DREAM_STEP_RUNNABLE } from "../../src/core/paths/index.ts";
 export { DreamStepNotRunnableError } from "../../src/core/dream/dream-step.ts";
 export type { PrepareClosedQuestionsOptions } from "../../src/core/topics/decide-auto.ts";
@@ -76,7 +92,11 @@ export function buildLaneTasks(
 
 export function prepareClosedQuestions(
   vault: string | null,
-  options: Omit<decide.PrepareClosedQuestionsOptions, "o2bCommand" | "boardHost" | "agentHost"> & {
+  options: Omit<
+    decide.PrepareClosedQuestionsOptions,
+    "o2bCommand" | "boardHost" | "agentHost" | "operations"
+  > & {
+    operations?: decide.PrepareClosedQuestionsOptions["operations"];
     agentHost?: decide.PrepareClosedQuestionsOptions["agentHost"];
     o2bCommand?: decide.PrepareClosedQuestionsOptions["o2bCommand"];
     boardHost?: decide.PrepareClosedQuestionsOptions["boardHost"];
@@ -84,6 +104,7 @@ export function prepareClosedQuestions(
 ): Promise<Awaited<ReturnType<typeof decide.prepareClosedQuestions>>> {
   return decide.prepareClosedQuestions(vault, {
     agentHost: AGENT_PROGRAMS,
+    operations: testDreamOperations,
     ...options,
     o2bCommand: options.o2bCommand ?? o2bCommand,
     boardHost: options.boardHost ?? BOARD_HOST,

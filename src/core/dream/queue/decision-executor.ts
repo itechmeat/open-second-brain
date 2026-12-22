@@ -23,39 +23,16 @@
 
 import { randomUUID } from "node:crypto";
 
-import {
-  decisionModelModeFor,
-  decisionThresholdsPathFor,
-  resolveDecisionModelConfig,
-} from "../../decision-model/config.ts";
-import type { ResolvedDecisionModelConfig } from "../../decision-model/config-types.ts";
 import type {
+  ClosedOperation,
+  ClosedUse,
   DecisionChoiceQuestion,
+  DecisionModelGroupsOf,
   DecisionProvider,
   DecisionQuestion,
-} from "../../decision-model/contract.ts";
-import { mayShareRecord } from "../../decision-model/egress-guard.ts";
-import {
-  EVENT_KIND_QUESTIONS,
-  HUMAN_READABLE_QUESTIONS,
-  MILESTONE_DONE_QUESTIONS,
-  QUESTION_RESOLVED_QUESTIONS,
-  TOPIC_DECISION_LIMITS,
-  TOPIC_NEW_QUESTIONS,
-  TOPIC_ROUTE_QUESTIONS,
-  TOPIC_SAME_QUESTIONS,
-} from "../../decision-model/questions-topics.ts";
-import { PAIR_VERDICT_LIMITS } from "../../decision-model/questions.ts";
-import { mayStartRequest } from "../../decision-model/request-floor.ts";
-import { runDecision } from "../../decision-model/run.ts";
-import { clip, estimateTokens } from "../../decision-model/state.ts";
-import { appliedThreshold } from "../../decision-model/use-thresholds.ts";
+  ResolvedDecisionModelConfig,
+} from "../../decision-model/index.ts";
 import { stripPrivateRegions } from "../../redactor.ts";
-import {
-  THRESHOLD_NAME,
-  type ClosedOperation,
-  type ClosedUse,
-} from "../../decision-model/topic-operation-vocabulary.ts";
 import { requireDreamPlace } from "../owner/gate.ts";
 import type { DreamPlace } from "../place.ts";
 import type { DreamWorkItem } from "./fold.ts";
@@ -114,8 +91,15 @@ export type DecisionExecutorResult =
       readonly stopped: "empty" | "deadline" | "cost_gate" | "busy";
     };
 
+/** What a request is built, sent and judged with, besides the configuration. */
+type DecisionOperations = DecisionModelGroupsOf<
+  "egress" | "operations" | "questions" | "run" | "thresholds" | "topicQuestions"
+> &
+  DecisionModelGroupsOf<"config">;
+
 /** Whether this executor may take `item` now under `cfg`. */
 function takeable(
+  model: DecisionOperations,
   cfg: ResolvedDecisionModelConfig,
   item: DreamWorkItem,
   releasedThisRun: ReadonlySet<string>,
@@ -123,21 +107,18 @@ function takeable(
   // Only an operation whose ask names a decision model use (design D8 "The executor contract"),
   // and that this executor builds a request for (review of WP13, finding 5).
   const use = dreamWorkAsk(item.body.operation)?.use;
-  if (use === undefined || !builds(item.body.operation)) return false;
+  if (use === undefined || !builds(model, item.body.operation)) return false;
   if (releasedThisRun.has(item.id)) return false;
-  const mode = decisionModelModeFor(cfg, use);
+  const mode = model.decisionModelModeFor(cfg, use);
   if (mode === "off") return false;
   const release = item.last_release;
   if (release !== null && release.input_hash === item.body.input_hash) {
     if (release.reason === RELEASE_SHADOW && mode === "shadow") return false;
-    if (release.reason === RELEASE_EGRESS_REFUSED && !mayShareRecord(cfg, use, true)) return false;
+    if (release.reason === RELEASE_EGRESS_REFUSED && !model.mayShareRecord(cfg, use, true)) {
+      return false;
+    }
   }
   return true;
-}
-
-/** A side text as it may be sent: `<private>` regions stripped, clipped. */
-function text(value: unknown, max: number): string {
-  return clip(stripPrivateRegions(typeof value === "string" ? value : ""), max);
 }
 
 interface Built {
@@ -148,12 +129,28 @@ interface Built {
   readonly options?: ReadonlyMap<string, string>;
 }
 
-/** The request for one item, built from its payload. */
 /**
  * The request of `item`, or `null` for an operation this executor builds
  * no request for: such an operation is never taken ({@link builds}).
  */
-function buildRequest(item: Pick<TakenItem, "operation" | "payload">): Built | null {
+function buildRequest(
+  model: DecisionOperations,
+  item: Pick<TakenItem, "operation" | "payload">,
+): Built | null {
+  const {
+    EVENT_KIND_QUESTIONS,
+    HUMAN_READABLE_QUESTIONS,
+    MILESTONE_DONE_QUESTIONS,
+    PAIR_VERDICT_LIMITS,
+    QUESTION_RESOLVED_QUESTIONS,
+    TOPIC_DECISION_LIMITS,
+    TOPIC_NEW_QUESTIONS,
+    TOPIC_ROUTE_QUESTIONS,
+    TOPIC_SAME_QUESTIONS,
+  } = model;
+  // A side text as it may be sent: `<private>` regions stripped, clipped.
+  const text = (value: unknown, max: number): string =>
+    model.clip(stripPrivateRegions(typeof value === "string" ? value : ""), max);
   const p = (item.payload ?? {}) as Record<string, unknown>;
   const records = TOPIC_DECISION_LIMITS.recordClipChars;
   const head = TOPIC_DECISION_LIMITS.headFieldClipChars;
@@ -277,8 +274,8 @@ function buildRequest(item: Pick<TakenItem, "operation" | "payload">): Built | n
 }
 
 /** Whether this executor builds a request for `operation` (every builder reads an empty payload). */
-function builds(operation: string): boolean {
-  return buildRequest({ operation, payload: {} }) !== null;
+function builds(model: DecisionOperations, operation: string): boolean {
+  return buildRequest(model, { operation, payload: {} }) !== null;
 }
 
 /** Ask the decision model chain about ready closed questions until the deadline. */
@@ -289,23 +286,38 @@ export async function runDecisionExecutor(
   const place = requireDreamPlace(options.place, "runDecisionExecutor");
   const clock = options.clock ?? Date.now;
   const env = options.env ?? place.dirs().env;
-  const cfg = resolveDecisionModelConfig(
+  // Every group is loaded before the first lease: an installation replaced
+  // while the executor runs must not change its code half way.
+  const decisions = (await import("../../decision-model/index.ts")).openDecisionModel();
+  const config = await decisions.config();
+  const cfg = config.resolveDecisionModelConfig(
     {
       env,
       config: place.config().data,
       vault: queue.vault ?? place.vault(),
       protectToOwner: options.protectToOwner,
       markSource: options.platformDirsEnv,
-      thresholdsPath: decisionThresholdsPathFor({}, place.configPath),
+      thresholdsPath: config.decisionThresholdsPathFor({}, place.configPath),
       resolveSecret: place.resolveSecret,
     },
     place.configPath,
   );
   if (cfg.status !== "active") return { status: "not-configured" };
+  const model: DecisionOperations = {
+    ...config,
+    ...(await decisions.groups(
+      "egress",
+      "operations",
+      "questions",
+      "run",
+      "thresholds",
+      "topicQuestions",
+    )),
+  };
   const run = options.run ?? randomUUID();
   const asked = Object.fromEntries(
     askedOperationNames()
-      .filter((op) => dreamWorkAsk(op)?.use !== undefined && builds(op))
+      .filter((op) => dreamWorkAsk(op)?.use !== undefined && builds(model, op))
       .map((op) => [op, 0]),
   ) as Record<ClosedOperation, number>;
   const counts = { answered: 0, shadow: 0, refused: 0, failed: 0 };
@@ -317,13 +329,14 @@ export async function runDecisionExecutor(
     stopped,
   });
   for (;;) {
-    if (!mayStartRequest(clock(), options.until, cfg.timeoutMs)) return done("deadline");
+    if (!model.mayStartRequest(clock(), options.until, cfg.timeoutMs)) return done("deadline");
     // Sequential by design: one item at a time, the deadline checked before each.
     const taken = takeWork(queue, {
       run,
       // Another device's item of a device-bound operation is never taken here (design L7).
       filter: (item) =>
-        !dreamWorkElsewhere(item, queue.store.device) && takeable(cfg, item, releasedThisRun),
+        !dreamWorkElsewhere(item, queue.store.device) &&
+        takeable(model, cfg, item, releasedThisRun),
     });
     if (taken.item === null) return done(taken.reason === "busy" ? "busy" : "empty");
     const item = taken.item;
@@ -334,21 +347,22 @@ export async function runDecisionExecutor(
       generation: item.generation,
       lease_token: item.lease_token,
     };
-    if (item.partition === "private" && !mayShareRecord(cfg, use, true)) {
+    if (item.partition === "private" && !model.mayShareRecord(cfg, use, true)) {
       const released = releaseWork(queue, { ...lease, reason: RELEASE_EGRESS_REFUSED }).released;
       releasedThisRun.add(item.id);
       if (released) counts.refused += 1;
       continue;
     }
     // Taken only when built (takeable).
-    const built = buildRequest(item)!;
+    const built = buildRequest(model, item)!;
     // oxlint-disable-next-line no-await-in-loop -- one item at a time, the deadline checked before each
-    const result = await runDecision<null>(
+    const result = await model.runDecision<null>(
       use,
       () => {
         const state = built.state;
         if (
-          estimateTokens({ state, questions: { [built.id]: built.question } }) > cfg.maxStateTokens
+          model.estimateTokens({ state, questions: { [built.id]: built.question } }) >
+          cfg.maxStateTokens
         ) {
           return { kind: "budget" };
         }
@@ -397,7 +411,10 @@ export async function runDecisionExecutor(
         releaseWork(queue, { ...lease, reason: RELEASE_COST_GATE });
         return done("cost_gate");
       }
-      if (result.reason === "budget" && !mayStartRequest(clock(), options.until, cfg.timeoutMs)) {
+      if (
+        result.reason === "budget" &&
+        !model.mayStartRequest(clock(), options.until, cfg.timeoutMs)
+      ) {
         // The pass ran out of time after the take: no request was sent, so
         // this is not a failed attempt. The item goes back as it was.
         releaseWork(queue, lease);
@@ -416,7 +433,7 @@ export async function runDecisionExecutor(
         if (failWork(queue, { ...lease, reason: "invalid_reply" }).failed) counts.failed += 1;
         continue;
       }
-      if (decisionModelModeFor(cfg, use) === "enforce") {
+      if (model.decisionModelModeFor(cfg, use) === "enforce") {
         // This chain entry is held to shadow, so it cannot decide an
         // enforce use. Back off instead of immediately asking it again.
         if (failWork(queue, { ...lease, reason: "shadow answer under enforce use" }).failed) {
@@ -430,11 +447,16 @@ export async function runDecisionExecutor(
       continue;
     }
     const answer = result.response.answers[built.id];
-    const model = result.response.model;
+    const answeredBy = result.response.model;
     const author = {
       provider: result.answeredBy.provider,
-      model,
-      threshold: appliedThreshold(cfg, use, result.answeredBy.model, THRESHOLD_NAME[operation]),
+      model: answeredBy,
+      threshold: model.appliedThreshold(
+        cfg,
+        use,
+        result.answeredBy.model,
+        model.THRESHOLD_NAME[operation],
+      ),
     };
     let value: Record<string, unknown> | null = null;
     if (answer !== undefined && answer.valid) {
@@ -462,7 +484,7 @@ export async function runDecisionExecutor(
       ...lease,
       value,
       agent: DECISION_EXECUTOR_AGENT,
-      model,
+      model: answeredBy,
     });
     if (answered.status === "accepted") counts.answered += 1;
     else if (answered.status === "failed") counts.failed += 1;

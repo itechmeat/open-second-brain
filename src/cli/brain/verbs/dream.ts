@@ -327,8 +327,12 @@ async function brainDream(argv: string[]): Promise<number> {
       ),
     });
 
-  const { loadDreamOperations } = await import("../../../core/dream/pass-operations.ts");
-  const operations = await loadDreamOperations();
+  const { loadDreamOperations, loadDreamStatusOperations } =
+    await import("../../../core/dream/pass-operations.ts");
+  const [operations, { decisions }] = await Promise.all([
+    loadDreamOperations(),
+    loadDreamStatusOperations(),
+  ]);
   if (wantsStep) {
     // A step is a whole run on this surface, so it is guarded and
     // watched like one: `scan` walks the Brain tree and `heal-enrich`
@@ -662,6 +666,7 @@ async function brainDream(argv: string[]): Promise<number> {
     o2bCommand,
     place,
     agentHost: AGENT_PROGRAMS,
+    operations,
     ...(now !== null ? { runAt: now } : {}),
     ...(agent ? { agent } : {}),
   };
@@ -698,6 +703,7 @@ async function brainDream(argv: string[]): Promise<number> {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         place,
+        decisions,
         startedAt,
         result,
         by: "cli",

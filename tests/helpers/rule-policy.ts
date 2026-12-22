@@ -10,6 +10,8 @@
  */
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
+import { loadDreamStatusOperations } from "../../src/core/dream/pass-operations.ts";
+import type { DoctorDreamReads } from "../../src/core/brain/doctor/check.ts";
 import { openClaims } from "../../src/core/claims/index.ts";
 import type { PolicyGroupsOf } from "../../src/core/brain/policy/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
@@ -117,6 +119,8 @@ export const testMarkerGrammar: MarkerGrammarPort = {
   markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
 };
 
+const dreamStatus = await loadDreamStatusOperations();
+
 const linkGraph = await openLinkGraph().groups("backlinks", "sessionRefs");
 
 /** Every operation the link graph files read from their caller, and the ones a doctor pass carries. */
@@ -146,6 +150,7 @@ export const testRulePolicy: RuleCallerPort &
   MarkerGrammarPort &
   LinkGraphCallerOperations &
   RulesDreamScanGroup &
+  DoctorDreamReads &
   RecordReads = {
   ...(await policy.rulePolicy()),
   ...(await policy.groups("scope", "binding")),
@@ -232,6 +237,11 @@ export const testRulePolicy: RuleCallerPort &
   stageForReview: notes.stageForReview,
   validateArtifact: notes.validateArtifact,
   walkMarkdownFiles: notes.walkMarkdownFiles,
+  decisionModelModeFor: dreamStatus.decisions.decisionModelModeFor,
+  decisionThresholdsPathFor: dreamStatus.decisions.decisionThresholdsPathFor,
+  mayShareRecord: dreamStatus.decisions.mayShareRecord,
+  resolveDecisionModelConfig: dreamStatus.decisions.resolveDecisionModelConfig,
+  loadBrainConfig: dreamStatus.settings.loadBrainConfig,
 };
 
 /** The deny consult with the test policy bound at the fourth parameter. */

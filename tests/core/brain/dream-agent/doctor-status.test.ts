@@ -4,6 +4,7 @@ import { testAgentStateDir, testPlace } from "../../../helpers/dream-place.ts";
  * `dream-launched-agent`, design D8; spec "The launch command is a
  * machine setting with fallbacks": "No command"; task 6.1).
  */
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { dreamQueueCheck } from "../../../../src/core/brain/doctor/dream-queue-check.ts";
@@ -20,6 +21,7 @@ import { SETTING_SET_KIND } from "../../../../src/core/store/constants.ts";
 import { agentFixture, AGENT_TEXT, type AgentFixture } from "./fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { testDreamStatus } from "../../../helpers/dream-operations.ts";
 
 let x: AgentFixture;
 const KEY = "OPEN_SECOND_BRAIN_DREAM_AGENT_COMMAND";
@@ -40,6 +42,7 @@ function doctor(): DoctorFindings {
   const out: DoctorFindings = { issues: [], uncertain: [] };
   dreamQueueCheck.run(
     {
+      policy: testRulePolicy,
       vault: null,
       configPath: x.f.configPath,
       now: new Date(),
@@ -134,6 +137,7 @@ describe("the dream status", () => {
     x.text("a");
     expect(dreamAgentStatus(testPlace(x.f.configPath)).command).toBeNull();
     let status = queueStatus(null, {
+      decisions: testDreamStatus.decisions,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       place: testPlace(x.f.configPath),
@@ -148,6 +152,7 @@ describe("the dream status", () => {
     expect(agent.command).toBe("custom");
     expect(agent.verified_at).not.toBeNull();
     status = queueStatus(null, {
+      decisions: testDreamStatus.decisions,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       place: testPlace(x.f.configPath),

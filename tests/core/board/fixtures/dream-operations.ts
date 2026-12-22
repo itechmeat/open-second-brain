@@ -30,6 +30,7 @@ import { openDreamExecutor } from "../../../../src/mcp/dream-executor.ts";
 import { dreamEnv, ownDream, readsOf, type DreamEnv } from "./dream.ts";
 import { writeClaudeTranscript, type FixtureTurn } from "./intake.ts";
 import { writeSource } from "./projection.ts";
+import { testDreamOperations } from "../../../helpers/dream-operations.ts";
 
 export const CANDIDATES = "board-candidates";
 export const SAME = "board-same";
@@ -94,6 +95,7 @@ export function queueOf(env: OpsEnv): DreamQueue {
     place: testPlace(),
     vault: env.d.e.vault,
     writer: "o2b",
+    preferencePageProse: testDreamOperations.preferencePageProse,
     boardHost: BOARD_HOST,
   });
 }
@@ -185,6 +187,7 @@ export async function fakeAgent(
     )?.[1],
   );
   const opened = openDreamExecutor({
+    preferencePageProse: testDreamOperations.preferencePageProse,
     env: {
       [dreamSession.DREAM_RUN_ENV]: record.run,
       [credentialEnv]: String(Object.values(credential)[0]),

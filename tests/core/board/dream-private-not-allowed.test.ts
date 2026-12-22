@@ -57,6 +57,7 @@ import {
 import { card, topic } from "./fixtures/projection.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { testDreamStatus } from "../../helpers/dream-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -174,7 +175,13 @@ describe("the launched agent executor's offer (dream_agent_private as the config
   test("it may take every board operation while no decision model is active", () => {
     const e = (env = opsEnv("o2b-board-private-ops-"));
     expect(
-      agentOperations(testPlace(e.d.e.configPath), {}, restrictToOwner, processDirsEnv()),
+      agentOperations(
+        testPlace(e.d.e.configPath),
+        {},
+        restrictToOwner,
+        processDirsEnv(),
+        testDreamStatus.decisions,
+      ),
     ).toEqual(expect.arrayContaining([...BOARD_OPERATIONS]));
   });
 

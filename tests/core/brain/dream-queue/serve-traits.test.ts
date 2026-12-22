@@ -47,6 +47,7 @@ import { openDreamExecutor, type DreamExecutorServer } from "../../../../src/mcp
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { testDreamOperations, testDreamStatus } from "../../../helpers/dream-operations.ts";
 
 const SERVED = "fixture-served";
 const BOUND = "fixture-bound";
@@ -164,6 +165,7 @@ function server(
     now: f.still(),
   });
   const opened = openDreamExecutor({
+    preferencePageProse: testDreamOperations.preferencePageProse,
     env: { [DREAM_RUN_ENV]: run.record.run, [DREAM_TOKEN_ENV]: run.token },
     configPath: f.configPath,
     vault: null,
@@ -271,7 +273,12 @@ describe("serve: called right before an item is handed to an agent (conditions 1
     silent.add("b");
     gone.add("b");
     const owner = readDreamOwner(f.a).owner!;
-    const queue = dreamQueueForPass(f.a, owner, { place: testPlace(), vault: null, writer: "o2b" });
+    const queue = dreamQueueForPass(f.a, owner, {
+      preferencePageProse: testDreamOperations.preferencePageProse,
+      place: testPlace(),
+      vault: null,
+      writer: "o2b",
+    });
     const env = { XDG_STATE_HOME: process.env["XDG_STATE_HOME"]! };
     expect(
       await runAgentExecutor(queue, owner, {
@@ -323,6 +330,7 @@ describe("deviceBound: another device's item is left to it (conditions 3 and 4)"
     expect(JSON.stringify(status)).not.toContain("their subject");
     expect(
       waitingByOperation(status, {
+        decisions: testDreamStatus.decisions,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         place: testPlace(f.configPath),
@@ -331,7 +339,12 @@ describe("deviceBound: another device's item is left to it (conditions 3 and 4)"
     ).toEqual([]);
     // The agent executor finds no work in it.
     const owner = readDreamOwner(f.a).owner!;
-    const queue = dreamQueueForPass(f.a, owner, { place: testPlace(), vault: null, writer: "o2b" });
+    const queue = dreamQueueForPass(f.a, owner, {
+      preferencePageProse: testDreamOperations.preferencePageProse,
+      place: testPlace(),
+      vault: null,
+      writer: "o2b",
+    });
     expect(
       await runAgentExecutor(queue, owner, {
         platformDirsEnv: processDirsEnv(),

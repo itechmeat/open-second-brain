@@ -31,7 +31,6 @@ import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../../vault.ts";
 import type { StorePartition } from "../../store/constants.ts";
 import { readPreferences } from "../../store/read/preferences.ts";
-import { preferencePageProse } from "../../rules/preference-body.ts";
 import {
   lanePagesInStore,
   laneVaultRoot,
@@ -39,6 +38,7 @@ import {
   writeLanePage,
 } from "../../store/lane-pages.ts";
 import { parseBrainYaml } from "../../brain/yaml-parse.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
 import type { RollupLadderPlan } from "../rollup-ladder.ts";
 import { DREAM_WORK_EVIDENCE_MAX } from "./constants.ts";
 import type { DreamWorkItem } from "./fold.ts";
@@ -136,14 +136,17 @@ function apply(
 }
 
 /** The fact ids the store holds now, and which of them are private. */
-function factIndex(context: DreamWorkContext): Map<string, boolean> {
+function factIndex(
+  context: Pick<DreamWorkContext, "vault" | "place" | "preferencePageProse">,
+): Map<string, boolean> {
+  requirePolicyOperations(context, ["preferencePageProse"], ROLLUP_SUMMARY_OPERATION);
   return new Map(
     readPreferences(
       {
         vault: context.vault,
         configPath: context.place.configPath,
       },
-      preferencePageProse,
+      context.preferencePageProse!,
     ).map((p) => [p.id, p.private]),
   );
 }
@@ -233,12 +236,7 @@ export function produceRollupWork(
       factFresh = fresh;
       evidence = fresh.slice(0, DREAM_WORK_EVIDENCE_MAX);
       leftHere = fresh.length - evidence.length;
-      facts ??= factIndex({
-        store: queue.store,
-        vault: queue.vault,
-        now: (queue.now ?? Date.now)(),
-        place: queue.place,
-      });
+      facts ??= factIndex(queue);
       const index = facts;
       // A fact the fold does not hold reads as private (design D5: the partition that leaks nothing).
       sourceById = new Map(

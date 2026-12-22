@@ -28,6 +28,7 @@ import {
   type Brain,
   type TwoBrains,
 } from "../helpers/two-brains.ts";
+import { testDreamStatus } from "../helpers/dream-operations.ts";
 
 setDefaultTimeout(30_000);
 
@@ -59,7 +60,11 @@ function did(brain: Brain, now: Date) {
     changed: run.changed,
     windows: run.windows,
     replay: replayStatus(brain.vault, { place: testPlace(brain.configPath), now }),
-    owner: dreamOwnerStatus(brain.vault, { look: true }, testPlace(brain.configPath)).enforced,
+    owner: dreamOwnerStatus(
+      brain.vault,
+      { look: true, settings: testDreamStatus.settings },
+      testPlace(brain.configPath),
+    ).enforced,
   };
 }
 

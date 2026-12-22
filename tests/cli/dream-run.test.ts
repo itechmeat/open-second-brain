@@ -35,6 +35,7 @@ import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { makeTriggerFixture, type TriggerFixture } from "../core/brain/dream-trigger/fixture.ts";
+import { testDreamStatus } from "../helpers/dream-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -356,6 +357,7 @@ describe("o2b dream run --claim", () => {
       claimPath: claimPath(),
       token: "tok1",
       vault: () => f.vault,
+      decisions: testDreamStatus.decisions,
       place: testPlace(f.configPath),
       startedAt: () => new Date(),
       exit: (code) => exits.push(code),

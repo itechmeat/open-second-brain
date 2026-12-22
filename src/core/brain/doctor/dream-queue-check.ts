@@ -68,6 +68,7 @@ export const dreamQueueCheck: StoreSideDoctorCheck = {
       protectToOwner: ctx.protectToOwner,
       platformDirsEnv: ctx.platformDirsEnv,
       place,
+      decisions: ctx.policy,
       now: ctx.now.getTime(),
       withholdPrivate: ctx.withholdsPrivate === true,
     });
@@ -93,6 +94,7 @@ export const dreamQueueCheck: StoreSideDoctorCheck = {
     }
     const waiting = waitingByOperation(status, {
       place,
+      decisions: ctx.policy,
       now: ctx.now.getTime(),
       protectToOwner: ctx.protectToOwner,
       platformDirsEnv: ctx.platformDirsEnv,

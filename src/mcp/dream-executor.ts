@@ -36,6 +36,7 @@ import {
   DREAM_WORK_ANSWER,
   DREAM_WORK_FINISH,
   DREAM_WORK_TAKE,
+  requirePolicyOperations,
 } from "../core/paths/index.ts";
 import { dreamSessionTask } from "../core/dream/queue/dream-session.ts";
 import type { DreamWorkItem } from "../core/dream/queue/fold.ts";
@@ -43,6 +44,7 @@ import {
   dreamWorkAsk,
   dreamWorkReads,
   dreamWorkServe,
+  type DreamWorkContext,
   type DreamWorkReads,
 } from "../core/dream/queue/operations.ts";
 import {
@@ -210,6 +212,8 @@ export interface DreamExecutorOptions {
   readonly configPath?: string;
   /** The vault the run's brain is served from (null: none). */
   readonly vault: string | null;
+  /** The prose reader an item of rule pages is reread with. */
+  readonly preferencePageProse: NonNullable<DreamWorkContext["preferencePageProse"]>;
   readonly now?: () => number;
 }
 
@@ -219,6 +223,7 @@ export type DreamExecutorOpen =
 
 /** Open the server of the run named in `options.env`, or say why it may not start. */
 export function openDreamExecutor(options: DreamExecutorOptions): DreamExecutorOpen {
+  requirePolicyOperations(options, ["preferencePageProse"], "openDreamExecutor");
   const run = options.env[DREAM_RUN_ENV];
   const token = options.env[DREAM_TOKEN_ENV];
   if (run === undefined || run === "" || token === undefined || token === "") {
@@ -310,6 +315,7 @@ export class DreamExecutorServer {
       reads: this.#reads,
       boardHost: BOARD_HOST,
       place: machinePlace(this.#options.configPath),
+      preferencePageProse: this.#options.preferencePageProse,
       ...(this.#options.now !== undefined ? { now: this.#options.now } : {}),
     });
   }
@@ -701,7 +707,7 @@ function closedValue(
 
 /** Serve the profile over newline-delimited JSON on stdio until the input ends. */
 export async function serveDreamExecutor(
-  options: DreamExecutorOptions & {
+  options: Omit<DreamExecutorOptions, "preferencePageProse"> & {
     readonly stdin?: Readable;
     readonly stdout?: Writable;
     readonly stderr?: Writable;
@@ -709,7 +715,9 @@ export async function serveDreamExecutor(
 ): Promise<number> {
   const stderr = options.stderr ?? process.stderr;
   const stdout = options.stdout ?? process.stdout;
-  const opened = openDreamExecutor(options);
+  const { openRules } = await import("../core/rules/index.ts");
+  const { preferencePageProse } = await openRules().dreamPass();
+  const opened = openDreamExecutor({ ...options, preferencePageProse });
   if (!opened.ok) {
     stderr.write(
       `o2b mcp: the ${DREAM_EXECUTOR_PROFILE} profile refuses to start: ${opened.reason}\n`,

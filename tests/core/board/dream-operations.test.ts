@@ -64,6 +64,7 @@ import { liveRequest, readsOf } from "./fixtures/dream.ts";
 import { card, topic, topicStatus } from "./fixtures/projection.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { testDreamStatus } from "../../helpers/dream-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -539,6 +540,7 @@ describe("the recheck, the device rule and the apply of the board operations (14
     });
     const status = queueStatusAt(e.d.e.storeRoot, { device: e.store().device });
     const groups = waitingByOperation(status, {
+      decisions: testDreamStatus.decisions,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       place: testPlace(e.d.e.configPath),

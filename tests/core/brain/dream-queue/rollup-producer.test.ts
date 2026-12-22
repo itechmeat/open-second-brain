@@ -316,7 +316,13 @@ describe("produceRollupWork", () => {
       },
     };
   }
-  const queue = () => dreamQueueOn(store(), { vault, writer: "o2b", place: testPlace(configPath) });
+  const queue = () =>
+    dreamQueueOn(store(), {
+      preferencePageProse: testDreamOperations.preferencePageProse,
+      vault,
+      writer: "o2b",
+      place: testPlace(configPath),
+    });
 
   test("rollup apply refuses a target that climbs with backslashes, as Windows would read it", () => {
     for (const name of ["..\\..\\escape.md", "a/..\\../escape.md", "a/../escape.md"]) {

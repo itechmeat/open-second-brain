@@ -9,7 +9,7 @@
  * warning, and the next pass tries again.
  */
 
-import type { BoardHost } from "../../paths/index.ts";
+import { MissingOperationError, type BoardHost } from "../../paths/index.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { DreamOwner } from "../owner/fold.ts";
 import type { DreamOptions, DreamQueuePass, DreamRunSummary } from "../dream-types.ts";
@@ -39,6 +39,7 @@ export function openQueuePass(
       writer,
       boardHost,
       place: opts.place,
+      preferencePageProse: opts.operations.preferencePageProse,
     }),
     produced: 0,
     applied: 0,
@@ -60,6 +61,7 @@ export function applyAtPassStart(pass: DreamQueuePass): void {
       });
     }
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     pass.warnings.push({ code: "dream-queue-apply-failed", message: message(err) });
   }
 }
@@ -86,6 +88,7 @@ export function produceAtPassEnd(
     }
     return true;
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     pass.warnings.push({ code: "dream-queue-produce-failed", message: message(err) });
     return false;
   }

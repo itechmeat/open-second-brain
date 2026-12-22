@@ -5,8 +5,8 @@
  * at run time.
  */
 
+import type { DecisionModelGroupsOf } from "../decision-model/index.ts";
 import type { OwnerProtection, PlatformDirsEnv, ViewTargetHost } from "../paths/index.ts";
-import type { RunProgramOptions, RunProgramResult } from "../runtime/run-program.ts";
 import type { ConfigDiscovery } from "../types.ts";
 
 /**
@@ -52,6 +52,24 @@ export interface DreamProcess {
   readonly processAlive: (pid: number) => boolean;
 }
 
+/** One start of the dream agent's program, never through a shell. */
+export interface DreamAgentStart {
+  /** The program's absolute path. */
+  readonly program: string;
+  readonly args: ReadonlyArray<string>;
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** Wall-clock deadline (ms since the epoch), at which the program is ended. */
+  readonly deadline: number;
+  /** File the program's output and error output are appended to. */
+  readonly logPath?: string;
+}
+
+/** How that start ended. */
+export type DreamAgentEnd =
+  | { readonly status: "exited"; readonly code: number | null; readonly signal: string | null }
+  | { readonly status: "timed-out" }
+  | { readonly status: "not-started"; readonly error: string };
+
 /** How the dream agent's program is found, asked for its version and started. */
 export interface DreamAgentHost {
   /** The path of `program` under `env`, or `null` when it is not installed. */
@@ -61,5 +79,14 @@ export interface DreamAgentHost {
   ) => string | null;
   /** The first line `<path> --version` prints, or `null`. */
   readonly programVersion: (path: string) => string | null;
-  readonly runProgram: (input: RunProgramOptions) => Promise<RunProgramResult>;
+  readonly runProgram: (input: DreamAgentStart) => Promise<DreamAgentEnd>;
 }
+
+/** What a status and the offer of the launched agent read of the decision model. */
+export type DreamDecisionReads = Pick<
+  DecisionModelGroupsOf<"config" | "egress">,
+  | "decisionModelModeFor"
+  | "decisionThresholdsPathFor"
+  | "mayShareRecord"
+  | "resolveDecisionModelConfig"
+>;

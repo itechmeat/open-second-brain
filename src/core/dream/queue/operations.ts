@@ -26,6 +26,7 @@
 
 import type { DecisionModelUse } from "../../decision-model/index.ts";
 import type { BoardHost } from "../../paths/index.ts";
+import type { RulesDreamPassGroup } from "../../rules/index.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { StorePartition } from "../../store/constants.ts";
 import type { DreamPlace } from "../place.ts";
@@ -43,6 +44,8 @@ export interface DreamWorkContext {
   readonly reads?: DreamWorkReads;
   /** The host inputs a board operation needs, supplied by its caller's queue. */
   readonly boardHost?: BoardHost;
+  /** The reader of a legacy rule page's prose the rollup operation needs, supplied by its caller's queue. */
+  readonly preferencePageProse?: RulesDreamPassGroup["preferencePageProse"];
 }
 
 /**

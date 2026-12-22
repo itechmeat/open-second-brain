@@ -204,8 +204,12 @@ export async function toolBrainDream(
   if (previewReadable !== undefined && (action !== "run" || !dryRun || stepArg)) {
     throw new MCPError(INVALID_PARAMS, DREAM_LOCAL_REACH_ONLY);
   }
-  const { loadDreamOperations } = await import("../../core/dream/pass-operations.ts");
-  const operations = await loadDreamOperations();
+  const { loadDreamOperations, loadDreamStatusOperations } =
+    await import("../../core/dream/pass-operations.ts");
+  const [operations, { decisions }] = await Promise.all([
+    loadDreamOperations(),
+    loadDreamStatusOperations(),
+  ]);
   const previewScope = previewReadable !== undefined ? { previewReadable } : {};
   // The machine config the dream owner gate reads (`dream-owner/gate.ts`).
   const place = machinePlace(ctx.configPath ?? defaultConfigPath());
@@ -453,6 +457,7 @@ export async function toolBrainDream(
     o2bCommand,
     place,
     agentHost: AGENT_PROGRAMS,
+    operations,
     ...(nowDate ? { runAt: nowDate } : {}),
     ...(deadlineMs !== undefined ? { deadlineMs } : {}),
     ...(agent ? { agent } : {}),
@@ -485,6 +490,7 @@ export async function toolBrainDream(
         protectToOwner: ctx.protectToOwner,
         platformDirsEnv: processDirsEnv(),
         place,
+        decisions,
         startedAt: passStartedAt,
         result,
         by: "mcp",

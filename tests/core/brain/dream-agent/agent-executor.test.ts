@@ -24,6 +24,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { agentFixture, AGENT_TEXT, type AgentFixture } from "./fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { testDreamStatus } from "../../../helpers/dream-operations.ts";
 
 let x: AgentFixture;
 
@@ -308,7 +309,13 @@ describe("the front door", () => {
 
 describe("agentOperations", () => {
   test("text operations always; closed ones only when the decision model does not answer them", () => {
-    const none = agentOperations(testPlace(x.f.configPath), {}, restrictToOwner, processDirsEnv());
+    const none = agentOperations(
+      testPlace(x.f.configPath),
+      {},
+      restrictToOwner,
+      processDirsEnv(),
+      testDreamStatus.decisions,
+    );
     expect(none).toContain(AGENT_TEXT);
     expect(none).toEqual(expect.arrayContaining([...CLOSED_OPERATIONS]));
     x.f.tune("topic_route", { route_min: 0.6 });
@@ -317,6 +324,7 @@ describe("agentOperations", () => {
       x.f.env("topic_route:enforce,topic_new:off"),
       restrictToOwner,
       processDirsEnv(),
+      testDreamStatus.decisions,
     );
     expect(some).toContain(AGENT_TEXT);
     expect(some).toContain("topic-new");

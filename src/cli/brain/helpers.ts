@@ -35,6 +35,7 @@ import { formatLocalTimestamp } from "../../core/brain/present-time.ts";
 import { isoSecond } from "../../core/brain/time.ts";
 import { noVaultRoot } from "../../core/runtime/platform-dirs.ts";
 import { servedVault, configuredVaultMissing } from "../../core/store/store-only.ts";
+import type { DreamStatusOperations } from "../../core/dream/pass-operations.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../../core/brain/policy/index.ts";
 import type {
   SessionSubmitPolicy,
@@ -454,8 +455,12 @@ export async function doctorReadOperations(): Promise<
     MarkerGrammarPort &
     BacklinkIndexPort &
     OrphanSessionPort &
-    RulesDreamScanGroup
+    RulesDreamScanGroup &
+    DreamStatusOperations["decisions"] &
+    DreamStatusOperations["settings"]
 > {
+  const { loadDreamStatusOperations } = await import("../../core/dream/pass-operations.ts");
+  const { decisions, settings } = await loadDreamStatusOperations();
   const rules = await (
     await import("../../core/rules/index.ts")
   )
@@ -494,6 +499,11 @@ export async function doctorReadOperations(): Promise<
     pageIdToPath: notes.pageIdToPath,
     reportMergeChain: notes.reportMergeChain,
     markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
+    decisionModelModeFor: decisions.decisionModelModeFor,
+    decisionThresholdsPathFor: decisions.decisionThresholdsPathFor,
+    mayShareRecord: decisions.mayShareRecord,
+    resolveDecisionModelConfig: decisions.resolveDecisionModelConfig,
+    loadBrainConfig: settings.loadBrainConfig,
   };
 }
 

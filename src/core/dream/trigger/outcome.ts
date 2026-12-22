@@ -30,7 +30,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { isLockBusy, isLockContention } from "../../store/local-lock.ts";
-import type { DreamPlace, DreamProcess } from "../place.ts";
+import type { DreamDecisionReads, DreamPlace, DreamProcess } from "../place.ts";
 import {
   DreamNotOwnerError,
   isDreamStop,
@@ -42,6 +42,7 @@ import {
   describeWaitingGroup,
   queueStatus,
   readyByAnswerability,
+  requireDecisionReads,
   waitingByOperation,
 } from "../queue/status-view.ts";
 import { daysBehind, readConfiguredReplay } from "../replay/behind.ts";
@@ -329,11 +330,13 @@ export function readQueueFacts(
   now: number,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  decisions: DreamDecisionReads,
   given?: Readonly<Record<string, string | undefined>>,
 ): { readonly facts: QueueFacts; readonly note: string | null } {
   requireDreamPlace(place, "readQueueFacts");
+  requireDecisionReads(decisions, "readQueueFacts");
   const env = given ?? place.dirs().env;
-  const status = queueStatus(vault, { place, now, protectToOwner, platformDirsEnv });
+  const status = queueStatus(vault, { place, now, protectToOwner, platformDirsEnv, decisions });
   if (!status.available) return { facts: null, note: null };
   // Per item, by why it waits: a use in shadow or private evidence the
   // chain may not receive is not answered by another pass.
@@ -343,6 +346,7 @@ export function readQueueFacts(
     now,
     protectToOwner,
     platformDirsEnv,
+    decisions,
   });
   const facts = {
     unreadable: status.unreadable,
@@ -357,6 +361,7 @@ export function readQueueFacts(
     now,
     protectToOwner,
     platformDirsEnv,
+    decisions,
   }).filter((g) => unanswerable[g.operation] !== undefined);
   const note =
     "Dream closed the day with work nothing on this machine answers: " +
@@ -513,6 +518,8 @@ export interface RecordDreamOutcomeOptions {
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly place: DreamPlace;
+  /** The reads of the decision model that say which ready work something here answers. */
+  readonly decisions: DreamDecisionReads;
   /** Wall clock when the pass started (its day is the day closed). */
   readonly startedAt: Date;
   /** The pass's result, or what it threw. */
@@ -567,6 +574,7 @@ export function recordDreamOutcomeResult(
 ): DreamOutcomeRecording {
   const { result } = options;
   const place = requireDreamPlace(options.place, "recordDreamOutcome");
+  requireDecisionReads(options.decisions, "recordDreamOutcome");
   if ("threw" in result) {
     // A frozen brain or a migration stopped it: no attempt failed, and the
     // day stays open for the first check after the stop.
@@ -606,6 +614,7 @@ export function recordDreamOutcomeResult(
             endedAt.getTime(),
             options.protectToOwner,
             options.platformDirsEnv,
+            options.decisions,
           );
           const completion = dayCompletion(
             readReplayFacts(vault, place.configPath, options.startedAt),

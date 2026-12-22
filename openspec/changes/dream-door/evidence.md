@@ -32,3 +32,13 @@ One hundred traced routes (commands, tools and hooks on scratch brains) were com
 The status, the agent executor and the decision executor looked for the thresholds of the decision model beside the configuration the environment names. With another configuration given and no scope around the call, that was the other brain's file. They look beside the given one.
 
 The census of ambient reads lost its eight rows of this unit: fifteen direct reads of the process environment before, none after.
+
+## The decision model and the prose of a rule (task 3.6)
+
+Nine runs were recorded on the merged base and on the changed tree and compared byte for byte: the seven closed questions through a fake provider, in shadow and enforced, with private records withheld and allowed, under two threshold files; and one session of the launched agent through a program that writes down its arguments, its server configuration and its environment. Requests, limits, thresholds, the records of the work queue and the status are equal. The two threshold files give different records, so the comparison would show a threshold that is lost.
+
+`tests/contract/dream-place.test.ts` takes each of the four reads of the decision model, the settings reader and the prose reader away and expects the refusal by name with nothing written. Seven catches of the queue and of its front door turned such a refusal into a warning, a failed answer or an empty result; each rethrows it first now, and the count of rethrows in `tests/contract/search-refusals.test.ts` holds them.
+
+The list of `tests/contract/dream-direction.test.ts` is empty: the unit imports no inner file, no shim, no host file and no later module.
+
+Of one hundred traced routes four load more files than on the base, all of them `brain_dream`, by one file, within the growth Decision 6 names. Exits, printed text and written files are equal on every route.

@@ -155,7 +155,7 @@ There is no common container. A function declares a `Pick` of what it reads. `dr
 | D3 `DreamHost`, extended | today's three members; `openReceiptBatch`; `collectBetweenSteps`; `writeWarning`, which is D7 of a pass | live passes | `src/core/upkeep/maintenance/dream-pass-steps.ts`, for its five entries |
 | D4 `DreamPlace` | configuration path; readers of the platform, home folder and environment, of the configuration, the served vault, the device id, the agent name and the switch for near-duplicate siblings; the view target; the reader of a secret reference; the warning writer (D7) | owner, queue, replay, trigger, reports, the work agent | the caller, from `machinePlace(configPath)` in `src/core/config.ts` |
 | D5 `DreamProcess` | `pid`, `processAlive` | pass lock, claims, run records, day record | the caller, `RUNNING_PROCESS` of `src/core/runtime/process-alive.ts` |
-| D6 `DreamAgentHost` | `findProgram`, `programVersion`, `runProgram` | `agent-check.ts`, `agent-executor.ts`, `status-view.ts` | the entries that run or report the agent, `AGENT_PROGRAMS` of `src/core/runtime/run-program.ts` |
+| D6 `DreamAgentHost` | `findProgram`, `programVersion`, `runProgram`, with the types of a start and its end declared beside it | `agent-check.ts`, `agent-executor.ts`, `status-view.ts` | the entries that run or report the agent, `AGENT_PROGRAMS` of `src/core/runtime/run-program.ts` |
 | D7, no port of its own | the writer is `DreamHost.writeWarning` in a live pass and `DreamPlace.writeWarning` elsewhere | the direct writes to standard error | the entry, with its present stream |
 
 **What replaces each import of another module's inside:**
@@ -169,11 +169,11 @@ There is no common container. A function declares a `Pick` of what it reads. `dr
 | policy | `loadBrainConfig`, `resolveGuardrails` | D1, from the new read group `dreamSettings`. No group holds `resolveGuardrails` today, so it is a new member of the handle; `owner/status.ts` takes the first name as a member of its own port |
 | notes | `linkCandidateSchemaHint`, `buildLinkCandidateManifest` | D1, from the group of the notes handle that holds them, or their kernel home. They are moving; task 0.2 finds their owner |
 | search | `classifyFreshnessTrend` | Decision 3 |
-| rules | `preferencePageProse` of `queue/rollup-work.ts` | a member of `dreamPass`; the context of a work operation carries it to the pass and to the executor alike |
+| rules | `preferencePageProse` of `queue/rollup-work.ts` | a member of `dreamPass`; the queue and the context of a work operation carry it to the pass and to the executors alike. It is optional there, as the board host is, because a queue that serves no rollup needs none; the rollup operation, the agent executor, the server of an agent's session and the front door require it by name |
 | store migration | `repairLaneEntryIds` | D1, from the new group `laneRepair` |
 | store migration | `beginWorkerLogAttempt`, `workerLogAttemptHeader` | its group `worker`, awaited by the caller of the due step |
 | store migration | `requireDetachedLauncher` and its type | a required member of the due step; the type from the door |
-| decision model | values of `config`, `questions`, `questions-topics`, `request-floor`, `run`, `state`, `egress-guard`, `use-thresholds`, `topic-operation-vocabulary` | its present groups `config`, `run`, `questions`, `topicQuestions`, `operations`, `thresholds`, `egress`, awaited by the two executors; the status takes them as members |
+| decision model | values of `config`, `questions`, `questions-topics`, `request-floor`, `run`, `state`, `egress-guard`, `use-thresholds`, `topic-operation-vocabulary` | its present groups `config`, `run`, `questions`, `topicQuestions`, `operations`, `thresholds`, `egress`, awaited by the two executors through a dynamic import of the door; the status, the outcome of a pass and the offer to the agent take four functions as members (`decisionModelModeFor`, `decisionThresholdsPathFor`, `mayShareRecord`, `resolveDecisionModelConfig`) |
 
 **The shape of D4 to D6.** `src/core/dream/place.ts` holds their types and nothing that runs.
 
@@ -187,7 +187,7 @@ The opposite direction, imports of the dream's inside by others, is Decision 7.
 
 The new groups are needed because the existing ones are too wide: for the pass they would add 29 files to `brain dream` and 17 to `brain summary` (P). A read group repeats bindings over files a pass loads today.
 
-1. **One composer.** `src/core/dream/pass-operations.ts` holds `loadDreamOperations` and `loadDreamScanOperations`. Each caller loads the file itself where it needs it and never at its own load: a static import would open the doors of rules and policy at every tool of the MCP server, and the pins of the tools that need no rules report it. A test compares each member with the binding its owner declares. The policy handle wraps its members, so there it compares results.
+1. **One composer.** `src/core/dream/pass-operations.ts` holds `loadDreamOperations`, `loadDreamScanOperations` and `loadDreamStatusOperations`, the last for a status, the doctor and the outcome of a pass. Each opens only the doors it needs. Each caller loads the file itself where it needs it and never at its own load: a static import would open the doors of rules and policy at every tool of the MCP server, and the pins of the tools that need no rules report it. A test compares each member with the binding its owner declares. The policy handle wraps its members, so there it compares results.
 2. **The executors are asynchronous already.** They await their groups before they take a first lease. Questions, limits, thresholds and the records of a request do not change.
 3. **A value is not a missing field.** An empty device id or an absent owner keeps its meaning. Only an absent member is refused.
 4. **Everything loads before the first write.** An installation that is replaced during a pass must not change its code half way.
@@ -275,12 +275,12 @@ The column "Leaves" counts files before a group the point really uses loads some
 | `brain note` | 414, 17 | 26 | L |
 | `store status`, `store path` | 540, 13 | 17 | L, D |
 | `brain migrate-store --dry-run` | 775, 14 | 14 | L, D |
-| `brain digest`, `brain health` | 573, 18; 964, 33 | 4; 3 | L |
+| `brain digest`, `brain health` | 573, 18; 964, 33 | 4; 3 | L; `brain health` also P and N of the decision model, and no total above the base |
 | `brain doctor` | 999, 33 | 3 | L, D, P, N of the scan and of the decision model, and no total above the base |
-| `brain status` | 1043, 58 | 33 | L, D |
+| `brain status` | 1043, 58 | 33 | L, D, P, N of the decision model, and no total above the base |
 | `brain maintenance status` | 901, 61 | 64 | L, D |
 | `brain pulse` | 476, 3 | none | none |
-| Every MCP tool that runs no pass | 1572 to 1594, 70 | 6 | L, D |
+| Every MCP tool that runs no pass | 1572 to 1594, 70 | 6 | L, D; `brain_dream_owner`, `brain_review_candidates` and the health, status and doctor tools also P and N, and no total above the base |
 
 `brain reject` and the doctor have little room. Where the composer does not fit, the caller builds D2 from the groups it loads already, and P and N do not arrive. The total decides.
 
@@ -291,7 +291,7 @@ The column "Leaves" counts files before a group the point really uses loads some
 | `brain dream`, live, dry and `--step`; `brain_dream` | 845, 64; 1579, 70 | L, D, P, N: at most 14 files (P). Of the 87 that leave, those of the staged forms and of the queue reports stay away |
 | `brain dream --stage`, `--list-staged` | 825, traced in a fixture that refuses them; task 0.2 traces a form that succeeds | as above |
 | `dream run` | 840, 67 | as above |
-| `dream status`, `owner`, `queue`, `agent` | 820, 67 | L, D, N of the decision model; 91 leave |
+| `dream status`, `owner`, `queue`, `agent` | 820, 67 | L, D, P, N of the decision model; 91 leave |
 | `brain summary`; `brain_brief` when it runs its dry pass | 1009, 58; the second is traced in task 0.2 | L, D, P, N; rules and notes are loaded there today, so at most 8 (P) |
 | `brain settings set` and `unset` of `dream.auto` | traced in task 0.2 | D |
 
