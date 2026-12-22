@@ -24,6 +24,11 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  BACKUP_IGNORE_FILE_TEXT,
+  backupFolderStamp,
+  backupRootFor,
+} from "../../src/core/install/pretool-host-backup.ts";
 import { homeEnv, IS_WINDOWS } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
@@ -134,6 +139,7 @@ describe("pretool-host-backup hook", () => {
   });
 
   test("flag on: a Write to the settings file produces a backup, one receipt, and no deny", async () => {
+    const before = new Date();
     const r = await runHook(writePayload(join(home, ".claude", "settings.json")), {
       OPEN_SECOND_BRAIN_HOST_SETTINGS_BACKUP: "true",
     });
@@ -144,6 +150,11 @@ describe("pretool-host-backup hook", () => {
     expect(existsSync(backupRoot)).toBe(true);
     const backups = readdirSync(backupRoot);
     expect(backups.length).toBe(1);
+    // The hook restates the layout: its folder and its stamp are the ones the core function gives.
+    expect(backupRoot).toBe(backupRootFor(join(home, ".claude", "settings.json")));
+    expect(backups[0]! >= backupFolderStamp(before)).toBe(true);
+    expect(backups[0]! <= backupFolderStamp(new Date())).toBe(true);
+    expect(backups[0]!.length).toBe(backupFolderStamp(before).length);
     expect(readFileSync(join(backupRoot, backups[0]!), "utf8")).toBe('{"theme":"dark"}\n');
     // Exactly one receipt line carrying the trust receipt head.
     const records = auditRecords();
@@ -345,5 +356,6 @@ describe("pretool-host-backup hook", () => {
     const text = readFileSync(ignorePath, "utf8");
     expect(text).toContain("*");
     expect(text).toContain("!.gitignore");
+    expect(text).toBe(BACKUP_IGNORE_FILE_TEXT);
   });
 });
