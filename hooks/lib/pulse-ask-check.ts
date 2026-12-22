@@ -126,6 +126,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * most once (`stop_hook_active`). Never throws.
  */
 
+import { MissingOperationError } from "../../src/core/paths/index.ts";
 import { sessionStamp } from "../../src/core/delivery/agent-context/session-identity.ts";
 import {
   discoverConfig,
@@ -777,7 +778,11 @@ export async function pulseAskVerdict(
     });
     if (answer !== "waiting") return null;
     return { text: pulseAskText([last], "model"), source: "model" };
-  } catch {
+  } catch (err) {
+    // The composer of the board is not loaded here, so the member is named in place.
+    if (err instanceof MissingOperationError) {
+      process.stderr.write(`the pulse ask check: ${err.message}\n`);
+    }
     return null;
   }
 }

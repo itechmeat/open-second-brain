@@ -33,11 +33,19 @@ import { realpathSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
 import { scopedRuleKey, writerSessionKey } from "../text/index.ts";
+import { requireOperationFacts } from "../paths/index.ts";
 import { projectPlaceOf } from "../brain/project-identity.ts";
 import { resolveProjectScope } from "../brain/scope-identity.ts";
 import { PULSE_OUTSIDE_GROUP, type PulseProjectOrigin } from "./constants.ts";
 import type { PulsePlaceHost } from "./host-facts.ts";
 import type { PulseSnapshot } from "./types.ts";
+
+/** Every member a reader of a folder's project uses, checked before its early answers. */
+const PLACE_HOST: ReadonlyArray<keyof PulsePlaceHost> = [
+  "homeDir",
+  "repositoryRoot",
+  "repositoryRootNameBefore",
+];
 
 /** A project a working folder resolves to. */
 export interface PulseProjectIdentity {
@@ -104,6 +112,7 @@ export function pulseProjectAt(
   host: PulsePlaceHost,
   known?: PulseKnownProject,
 ): PulseProjectPlace | null {
+  requireOperationFacts(host, PLACE_HOST, "pulseProjectAt");
   if (dir === null || dir.trim() === "") return null;
   const folder = canonical(dir);
   const place = projectOfFolder(folder, vault, host);
@@ -134,6 +143,7 @@ export function pulseEarlierProjectOf(
   vault: string | null,
   host: PulsePlaceHost,
 ): PulseProjectIdentity | null {
+  requireOperationFacts(host, PLACE_HOST, "pulseEarlierProjectOf");
   if (dir === null || dir.trim() === "") return null;
   const folder = canonical(dir);
   return earlierProjectOf(folder, projectOfFolder(folder, vault, host).project, host);
@@ -203,6 +213,7 @@ export function pulseFolderKeyOf(
   vault: string | null,
   host: Pick<PulsePlaceHost, "repositoryRootNameBefore">,
 ): string | null {
+  requireOperationFacts(host, ["repositoryRootNameBefore"], "pulseFolderKeyOf");
   if (dir === null || dir.trim() === "") return null;
   if (vault !== null) {
     const linked = resolveProjectScope(dir, vault);

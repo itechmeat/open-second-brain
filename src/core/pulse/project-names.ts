@@ -248,6 +248,7 @@ function underWriteLock(
   name: string | null,
   ctx: PulseNameContext,
 ): PulseNameWrite {
+  requirePulseNameSettings("writePulseProjectName", ctx.settings);
   try {
     return withLocalLock(join(store.deviceStateDir, PULSE_STATE_DIR, PULSE_WRITE_LOCK), () =>
       pulseNameWriteLocked(store, key, name, ctx),

@@ -44,11 +44,10 @@
 import { realpathSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 
-import { findVaultPointer, MissingOperationError } from "../paths/index.ts";
+import { findVaultPointer, MissingOperationError, requireOperationFacts } from "../paths/index.ts";
 import type { PulsePlaceHost } from "./host-facts.ts";
 import { pulseProjectAt } from "./identity.ts";
 import type { OutdatedServerFacts } from "./types.ts";
-import { requireMembers, rethrowMissingOperation } from "./view-operations.ts";
 
 export type { OutdatedServerFacts };
 
@@ -166,11 +165,11 @@ export function serverProjectName(
   home: string,
   host: PulsePlaceHost,
 ): string | null {
-  requireMembers("serverProjectName", host, [
-    "homeDir",
-    "repositoryRoot",
-    "repositoryRootNameBefore",
-  ]);
+  requireOperationFacts(
+    host,
+    ["homeDir", "repositoryRoot", "repositoryRootNameBefore"],
+    "serverProjectName",
+  );
   try {
     const place = pulseProjectAt(dir, vault, host);
     if (place === null || place.project === "outside") return null;
@@ -179,7 +178,7 @@ export function serverProjectName(
     }
     return place.project.name;
   } catch (err) {
-    rethrowMissingOperation(err);
+    if (err instanceof MissingOperationError) throw err;
     return null;
   }
 }

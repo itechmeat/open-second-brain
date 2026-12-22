@@ -85,6 +85,7 @@ import { deviceHookAuditDir } from "../src/core/view/auto-render.ts";
 import {
   PULSE_HOST_FACTS,
   PULSE_VIEW_OPERATIONS,
+  noteMissingPulseOperation,
 } from "../src/core/maintenance/pulse-operations.ts";
 import { isContextEventName } from "./lib/context-events.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
@@ -218,6 +219,7 @@ function boardReply(
       PULSE_STRINGS.contextCut(kept, total),
     );
   } catch (err) {
+    noteMissingPulseOperation(HOOK, err);
     audit(vault, "pulse_reply", {
       error: err instanceof Error ? err.message : String(err),
     });

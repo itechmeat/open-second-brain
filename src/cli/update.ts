@@ -55,6 +55,7 @@
  * exit code.
  */
 
+import { MissingOperationError } from "../core/paths/index.ts";
 import { parseFlags } from "./argparse.ts";
 import { constants, closeSync, fchmodSync, fstatSync, lstatSync, openSync } from "node:fs";
 import {
@@ -293,7 +294,8 @@ async function startWatchAgain(configPath: string): Promise<number | null> {
     return spawnPulseWatch(opened.store, configPath, PULSE_VIEW_OPERATIONS.launch, {
       shared: true,
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) process.stderr.write(`warning: ${err.message}\n`);
     return null;
   }
 }

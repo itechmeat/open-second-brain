@@ -6,6 +6,7 @@
  * makes a sentence up is asked to restate it with the owner's exact one.
  */
 
+import { MissingOperationError } from "../../core/paths/index.ts";
 import { PULSE_HOST_FACTS } from "../../core/maintenance/pulse-operations.ts";
 import { homedir } from "node:os";
 
@@ -39,7 +40,9 @@ export async function ownerQuoteOfSession(
     });
     if (transcript === null) return undefined;
     return ownerQuoteProblem(raw, transcript);
-  } catch {
+  } catch (err) {
+    // An operation this server did not pass is a defect, never "no log here".
+    if (err instanceof MissingOperationError) throw err;
     return undefined;
   }
 }

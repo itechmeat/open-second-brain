@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * the public CONTEXT_TOOLS surface.
  */
 
+import { MissingOperationError } from "../../core/paths/index.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -86,6 +87,27 @@ export const EMPTY_CONTEXT_COUNTS: BrainContextCounts = {
 };
 
 /**
+ * The pulse block of the server's group, or "" with the name of the member
+ * on standard error when the board lacks an operation: the rules of the
+ * answer never wait for the board.
+ */
+function pulseBlockOf(ctx: ServerContext, vault: string | null): string {
+  try {
+    return pulseSessionBlock({
+      vault,
+      workspaceDir: ctx.ruleScope?.workspaceDir ?? null,
+      view: PULSE_VIEW_OPERATIONS,
+      webAddress: servedPulseWebAddress,
+      ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
+    });
+  } catch (err) {
+    if (!(err instanceof MissingOperationError)) throw err;
+    process.stderr.write(`brain_context: ${err.message}\n`);
+    return "";
+  }
+}
+
+/**
  * Pull-bootstrap of `Brain/active.md` + the active-preference counts.
  * Built for runtimes that have no `SessionStart` hook (Cursor, Aider,
  * raw Claude API): one tool call gives the agent the same shortcut card
@@ -131,13 +153,7 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   // session start hook injects, for hosts without hooks; "" when empty,
   // with no group or off the store. Computed before the memory layer is
   // looked at, so every return below carries it.
-  const pulse = pulseSessionBlock({
-    vault,
-    workspaceDir: ctx.ruleScope?.workspaceDir ?? null,
-    view: PULSE_VIEW_OPERATIONS,
-    webAddress: servedPulseWebAddress,
-    ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
-  });
+  const pulse = pulseBlockOf(ctx, vault);
   let activePath: string;
   let onDemand: boolean;
   try {

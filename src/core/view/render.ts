@@ -710,7 +710,9 @@ function renderBoardPage(
 
 /** One render pass on this machine. */
 export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewPassReport {
-  requirePulseViewOperations(options.pulse, "runViewPass");
+  requirePulseViewOperations(options.pulse, "runViewPass", {
+    view: ["servedAddress", "outdatedServers"],
+  });
   // The writer records first: a machine that is not the writer reads
   // nothing else.
   const settings = catchUpSettings(store, options.now);

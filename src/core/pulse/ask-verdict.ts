@@ -46,7 +46,7 @@ import type {
   PulseModelConfigOperations,
   PulseModelOperations,
 } from "./model-operations.ts";
-import { requireMembers } from "./view-operations.ts";
+import { requireMembers, rethrowMissingOperation } from "./view-operations.ts";
 
 export { fencedLineMask } from "./ask-prose.ts";
 
@@ -220,7 +220,8 @@ export async function runAskVerdict(
       cfg,
       result.response.model,
     );
-  } catch {
+  } catch (err) {
+    rethrowMissingOperation(err);
     return null;
   }
 }
@@ -329,7 +330,8 @@ export function askVerdictConfig(
       },
       configPath,
     );
-  } catch {
+  } catch (err) {
+    rethrowMissingOperation(err);
     return null;
   }
 }

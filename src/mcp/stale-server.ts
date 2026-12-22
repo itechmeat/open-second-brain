@@ -71,7 +71,10 @@ import {
   type InstalledVerdict,
 } from "../core/install/installed-version.ts";
 import { classifyOrigin, installOrigin } from "../core/install/origin.ts";
-import { PULSE_HOST_FACTS } from "../core/maintenance/pulse-operations.ts";
+import {
+  noteMissingPulseOperation,
+  PULSE_HOST_FACTS,
+} from "../core/maintenance/pulse-operations.ts";
 import { openPulseStore } from "../core/pulse/handler.ts";
 import { serverFolderName, serverProjectName } from "../core/pulse/outdated-facts.ts";
 import {
@@ -447,7 +450,8 @@ export class StaleServerGuard {
         }),
         server_started: ownStartInstant(),
       });
-    } catch {
+    } catch (err) {
+      noteMissingPulseOperation("o2b mcp", err);
       // the next refused call tries again
     }
   }

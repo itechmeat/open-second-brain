@@ -34,6 +34,7 @@
  * only then. Never throws.
  */
 
+import { noteMissingPulseOperation } from "../../src/core/maintenance/pulse-operations.ts";
 import { automatedRun } from "./automated-run.ts";
 import { readDeviceId } from "../../src/core/config.ts";
 import { isChildSession, openPulseStore } from "../../src/core/pulse/handler.ts";
@@ -126,6 +127,7 @@ export function startPulseWatchAtSessionStart(
       );
       return answer("started", pid);
     } catch (err) {
+      noteMissingPulseOperation("the pulse watch service", err);
       watch.appendPulseWatchLog(
         store,
         `session start: the watch service could not be started: ${err instanceof Error ? err.message : String(err)}`,
@@ -133,7 +135,8 @@ export function startPulseWatchAtSessionStart(
       );
       return answer("failed");
     }
-  } catch {
+  } catch (err) {
+    noteMissingPulseOperation("the pulse watch service", err);
     return answer("failed");
   }
 }

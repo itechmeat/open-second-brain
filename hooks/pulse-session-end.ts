@@ -40,6 +40,7 @@ import { deviceHookAuditDir } from "../src/core/view/auto-render.ts";
 import {
   PULSE_HOST_FACTS,
   PULSE_VIEW_OPERATIONS,
+  noteMissingPulseOperation,
 } from "../src/core/maintenance/pulse-operations.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
@@ -106,6 +107,7 @@ async function main(): Promise<void> {
         configPath: defaultConfigPath(),
       });
     } catch (err) {
+      noteMissingPulseOperation(HOOK, err);
       audit(vault, "pulse_session_end", {
         error: err instanceof Error ? err.message : String(err),
       });

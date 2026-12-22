@@ -167,18 +167,21 @@ Each function declares a `Pick` of the port, holding only what its run uses. All
 
 | Place | What a missing member looks like without the rule |
 | --- | --- |
-| `handler.ts`: store opening, first refresh, known records, `board_error`, second refresh at session end, names in force, name append | "not on a store", a stale board, or success |
+| `handler.ts`: store opening, first refresh, second refresh at session end, name append | "not on a store", a stale board, or success |
 | `session-block.ts` | an empty block |
 | `move.ts`, `rename.ts`, `project-order.ts` | a board warning, no session roots, no settings store |
 | `ask-verdict.ts`, two places | no verdict |
-| `snapshot.ts`: writer role, turn reminder, shards, settings, pending page | a default |
 | `trigger.ts`: fresh beat, command, start, queue, queue check | no command configured |
-| `trigger-run.ts`: agent of records, stop of the tree, start, record of the command | a failed command |
 | `outdated-facts.ts`: names of the user, project name | a name shown or withheld wrongly |
 | `hooks/pulse-reply.ts`, `hooks/pulse-session-end.ts`, `hooks/lib/pulse-watch-start.ts`, `hooks/lib/pulse-ask-check.ts`, `hooks/lib/agent-context-blocks.ts`, `src/mcp/brain/context-active-tools.ts` | a silent hook or an absent block |
 | `src/mcp/stale-server.ts`, `src/mcp/brain/owner-quote.ts`, `src/core/view/render.ts`, `src/core/view/auto-render.ts`, `src/cli/update.ts`, `src/core/pages/pulse/watch.ts` | no mark, no quote found, an old page |
 
-The four plain `TypeError`s of `askVerdictConfig` become `MissingOperationError`, which is one. The remaining catch lines guard file, lock, parse or process errors and call no member. Task 0.3 reads all 73 again on the merged base and records each as one of the two kinds.
+The four plain `TypeError`s of `askVerdictConfig` become `MissingOperationError`, which is one. The reading of task 0.3 left two kinds of catch:
+
+- **Can hide a member and rethrows:** the places above that run before an append. Where the entry check comes before the whole guarded region, as in `project-names.ts`, `project-order.ts`, `outdated-marks.ts` and `outdated-facts.ts`, the check alone is enough, because the error leaves before the catch exists.
+- **Calls no member, or runs after an append:** every other catch. In `snapshot.ts` they guard files, locks and parsing: writer role, turn reminder and shards read the store and call no member. In `trigger-run.ts` the runner is checked at the entry and the catches guard the process it started. In `handler.ts` the records known before a write and the names in force come from the store alone.
+
+A hook that cannot reach the board because of a missing member writes one line, `<hook>: <consumer> requires a complete record of operations; missing: <member>`, through `noteMissingPulseOperation` of `src/core/maintenance/pulse-operations.ts`, which it already loads. The stop hook does not load that file and names the member in place, so no hook loads a file more for the refusal.
 
 `hooks/lib/pulse-watch-start.ts` has two `require` calls. They exist before this change and stay as recorded: they load the page service and the detached launcher, which are host code.
 

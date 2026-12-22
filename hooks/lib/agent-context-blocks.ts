@@ -44,7 +44,10 @@ import { buildPinnedBlock } from "../../src/core/delivery/agent-context/pinned-b
 import { configuredStore } from "../../src/core/store/read/store-entities.ts";
 import { PULSE_HOOK_LOCK_BUDGET_MS } from "../../src/core/pulse/constants.ts";
 import { pulseSessionBlock } from "../../src/core/pulse/session-block.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_VIEW_OPERATIONS,
+  noteMissingPulseOperation,
+} from "../../src/core/maintenance/pulse-operations.ts";
 import { servedPulseWebAddress } from "../../src/core/pages/pulse/watch-state.ts";
 import { readTopicsOf } from "../../src/core/topics/read.ts";
 import { resolveBoardProject } from "../../src/core/board/project-resolver.ts";
@@ -333,10 +336,15 @@ export function buildPulseBlock(options: {
   readonly configPath?: string;
   readonly measure?: (text: string) => number;
 }): string {
-  return pulseSessionBlock({
-    ...options,
-    view: PULSE_VIEW_OPERATIONS,
-    webAddress: servedPulseWebAddress,
-    budgetMs: PULSE_HOOK_LOCK_BUDGET_MS,
-  });
+  try {
+    return pulseSessionBlock({
+      ...options,
+      view: PULSE_VIEW_OPERATIONS,
+      webAddress: servedPulseWebAddress,
+      budgetMs: PULSE_HOOK_LOCK_BUDGET_MS,
+    });
+  } catch (err) {
+    noteMissingPulseOperation("the pulse block", err);
+    return "";
+  }
 }

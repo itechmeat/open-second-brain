@@ -72,6 +72,7 @@ import { join } from "node:path";
 
 import { readOwnRegularFile } from "../board/regular-file.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
+import { requireOperationFacts } from "../paths/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { holderLivenessOf, type HolderLiveness } from "../store/holder-liveness.ts";
 import { PULSE_OUTDATED_SERVERS_DIR, PULSE_STATE_DIR } from "./constants.ts";
@@ -339,6 +340,11 @@ export function countOutdatedServers(
   now: number = Date.now(),
   options: OutdatedCountOptions,
 ): OutdatedServerCount {
+  requireOperationFacts(
+    options,
+    ["user", "alive", "identity", "processFacts"],
+    "countOutdatedServers",
+  );
   const clock = options.clock ?? Date.now;
   // The deadline starts before any file system work.
   const started = clock();

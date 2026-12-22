@@ -32,6 +32,7 @@ import type {
   PulseViewOperations,
 } from "../pulse/view-operations.ts";
 import { pulsePageHost } from "../pages/pulse/watch-state.ts";
+import { MissingOperationError } from "../paths/index.ts";
 import { processAlive } from "../runtime/process-alive.ts";
 import { inspectStore, type StoreHandle } from "../store/store-open.ts";
 import { deviceStateDirFor, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
@@ -129,6 +130,22 @@ export async function pulseSettingsOperations(context: {
 }): Promise<PulseSettingsOperations> {
   const { openPolicy } = await import("../brain/policy/index.ts");
   return await openPolicy(context).boardSettings();
+}
+
+/**
+ * What a caller whose board part is best effort says when the board refused
+ * a call because an operation was left out: the name of the member on
+ * standard error, after `caller`. The caller goes on with everything that
+ * does not come from the board, so the defect is seen and costs the board's
+ * part alone. Nothing for any other failure. Never throws.
+ */
+export function noteMissingPulseOperation(caller: string, err: unknown): void {
+  if (!(err instanceof MissingOperationError)) return;
+  try {
+    process.stderr.write(`${caller}: ${err.message}\n`);
+  } catch {
+    // a closed standard error: the caller still gives its output
+  }
 }
 
 const PAGE_HOST = pulsePageHost(PULSE_HOST_FACTS);

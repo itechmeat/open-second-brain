@@ -46,7 +46,7 @@ Only K, H, I and J touch `handler.ts`, one after the other. Whichever of two cha
 
 - [ ] 0.1 Confirm by name that `search-door` and `pulse-renumber-store` are merged. Run `bun run boundaries:check -- --base origin/main`.
 - [ ] 0.2 Repeat every figure of the design's Context and Decision 6 with its commands and `bun run boundaries:measure -- --save "$T/base"`. Trace also the stop hook with the model on, the watch service, the owner's subcommands and `o2b view`. Correct the design where a figure differs.
-- [ ] 0.3 Read every `catch` of the unit and of its callers, and list which can hide a missing member. Compare with the table of Decision 5.
+- [x] 0.3 Read every `catch` of the unit and of its callers, and list which can hide a missing member. Compare with the table of Decision 5.
 - [ ] 0.4 Save the digests of `fold.ts` and `verification/pulse`. Run the pulse suites, `bun run verify:models --only pulse` and `bun test tests/verification/pulse`; all pass before the first edit.
 - [ ] 0.5 Capture, for each subcommand and both operations of the tool, the answer, exit code and records on a fixed temporary store, with identifiers and times masked. Task 8.2 compares with it.
 
@@ -78,9 +78,9 @@ Only K, H, I and J touch `handler.ts`, one after the other. Whichever of two cha
 
 ## 5. Refusals (Decision 5)
 
-- [ ] 5.1 Check members first at each entry point, before its early returns.
-- [ ] 5.2 Rethrow `MissingOperationError` in every catch listed in 0.3 that runs before an append. At the hooks and at `context-active-tools.ts` name the member on standard error around the call into the board and go on; a test shows that a session start still gives its rules.
-- [ ] 5.3 `missing-operation.test.ts` covers each entry with each of its members, and asserts that nothing was read from, or written to, the store. The module listing shows no `inner` and no `host` line.
+- [x] 5.1 Check members first at each entry point, before its early returns.
+- [x] 5.2 Rethrow `MissingOperationError` in every catch listed in 0.3 that runs before an append. At the hooks and at `context-active-tools.ts` name the member on standard error around the call into the board and go on; a test shows that a session start still gives its rules.
+- [x] 5.3 `missing-operation.test.ts` covers each entry with each of its members, and asserts that nothing was read from, or written to, the store. The module listing shows no `inner` and no `host` line.
 
 ## 6. Door and declaration (Decisions 7 and 8)
 
