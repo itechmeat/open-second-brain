@@ -332,6 +332,27 @@ describe("a vault whose cohort is two machines", () => {
     expect(readRemovalInProgress(a.store())).toBeNull();
   });
 
+  test("a folder an unfinished removal kept is carried on, a finished one's is not", () => {
+    fleet = makeFleet(["dev-a", "dev-b"]);
+    const a = fleet.machine("dev-a");
+    a.use();
+    expect(runMigration(a.vault, FAST).ok).toBe(true);
+    setSilenceDays(a, 0);
+    const dir = autoMigrationStateDir(a.vault);
+    mkdirSync(dir, { recursive: true });
+    const replaced = "/state/legacy-archive/2026-11-08.replaced";
+    for (const [outcome, carried] of [
+      ["refused", replaced],
+      ["removed", undefined],
+    ] as const) {
+      const last = { at: T0.toISOString(), outcome, replaced };
+      writeFileSync(join(dir, "legacy-removal.json"), JSON.stringify(last));
+      const next = runAutoLegacyRemoval(a.vault, { now: T0 });
+      expect(next).toMatchObject({ outcome: "pending" });
+      expect(next?.replaced).toBe(carried);
+    }
+  });
+
   test("a lock a worker left without its claim is taken over, not waited on forever", () => {
     fleet = makeFleet(["dev-a"]);
     const a = fleet.machine("dev-a");

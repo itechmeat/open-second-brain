@@ -48,6 +48,7 @@ import {
   legacyRootPresent,
   readRemovalInProgress,
   removeEmptyLegacyRoots,
+  RemovalStoppedError,
   type RemovalResult,
 } from "./removal.ts";
 import { sameVaultPath } from "../rules/gates/legacy-archive.ts";
@@ -316,8 +317,13 @@ export function startAutoLegacyRemoval(
 function carried(last: AutoRemovalState | null): Pick<AutoRemovalState, "shown_day" | "replaced"> {
   return {
     ...(last?.shown_day !== undefined ? { shown_day: last.shown_day } : {}),
-    ...keptIn(last?.replaced),
+    ...carriedFolder(last),
   };
+}
+
+/** The kept folder of removals that did not finish: a finished one named its own. */
+function carriedFolder(last: AutoRemovalState | null): Pick<AutoRemovalState, "replaced"> {
+  return last?.outcome === "removed" ? {} : keptIn(last?.replaced);
 }
 
 function keptIn(replaced: string | undefined): Pick<AutoRemovalState, "replaced"> {
@@ -502,12 +508,13 @@ export function runAutoLegacyRemoval(
         state = stateOf(result, at);
       }
     } catch (err) {
-      state = { at, outcome: "refused", reason: messageOf(err) };
+      const kept = err instanceof RemovalStoppedError ? err.replaced : undefined;
+      state = { at, outcome: "refused", ...keptIn(kept), reason: messageOf(err) };
     }
     // The waiting line keeps its day; a new removal is announced anew.
     const recorded: AutoRemovalState =
       state.outcome === "removed"
-        ? { ...keptIn(last?.replaced), ...state }
+        ? { ...carriedFolder(last), ...state }
         : { ...carried(last), ...state };
     writeState(vault, recorded);
     options.progress?.(`the automatic removal of the legacy tree: ${recorded.outcome}`);

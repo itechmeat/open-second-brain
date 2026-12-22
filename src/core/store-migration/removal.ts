@@ -351,14 +351,28 @@ function replacedKept(
   catalogue: ReturnType<typeof migrationCatalogue>,
 ): string | undefined {
   const replaced = replacedBeside(archive);
-  if (existsSync(replaced)) dropRebuildable(vault, replaced, catalogue);
+  try {
+    if (existsSync(replaced)) dropRebuildable(vault, replaced, catalogue);
+  } catch {
+    // Only tidying: the folder is named with the index still in it.
+    return replaced;
+  }
   return existsSync(replaced) && !holdsNoFile(replaced) ? replaced : undefined;
 }
 
-/** What an error adds to name that folder, once it holds a file. */
-function replacedNote(...of: Parameters<typeof replacedKept>): string {
-  const replaced = replacedKept(...of);
-  return replaced === undefined ? "" : `; the versions the move replaced are kept in ${replaced}`;
+/** A removal that stopped after a move, with the folder of the versions the move replaced. */
+export class RemovalStoppedError extends Error {
+  override readonly name = "RemovalStoppedError";
+  constructor(
+    message: string,
+    readonly replaced: string | undefined,
+  ) {
+    super(
+      replaced === undefined
+        ? message
+        : `${message}; the versions the move replaced are kept in ${replaced}`,
+    );
+  }
 }
 
 /**
@@ -462,10 +476,10 @@ function putBack(
     } else blocked.push(top);
   }
   if (blocked.length > 0) {
-    throw new Error(
+    throw new RemovalStoppedError(
       `the legacy tree could not be put back from ${archive}: the vault holds ` +
-        `${blocked.join(", ")} again; move them back by hand, then run the removal again` +
-        replacedNote(vault, archive, catalogue),
+        `${blocked.join(", ")} again; move them back by hand, then run the removal again`,
+      replacedKept(vault, archive, catalogue),
     );
   }
   rmSync(journal, { force: true });
@@ -775,10 +789,10 @@ function removeUnderGate(
   // this machine's archive: the tree goes back, and the next run retries.
   if (!final.converged) {
     putBack(vault, archive, journal, catalogue);
-    throw new Error(
+    throw new RemovalStoppedError(
       `the moved legacy tree kept changing through ${final.passes} import passes; it was put ` +
-        "back. Run the removal again once the machines on the old release are quiet" +
-        replacedNote(vault, archive, catalogue),
+        "back. Run the removal again once the machines on the old release are quiet",
+      replacedKept(vault, archive, catalogue),
     );
   }
   const skipped = dropRebuildable(vault, archive, catalogue);
