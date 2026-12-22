@@ -85,7 +85,8 @@ export interface WikilinkRetargetReport {
   readonly failed: ReadonlyArray<WikilinkRewriteFailure>;
   /**
    * Pages of the human view that hold a matched spelling, sorted. They are
-   * passed over, by a counting pass too, and never stand in `matched`.
+   * passed over, by a counting pass too, and never stand in `matched`; an
+   * applying pass names only those whose links it would have changed.
    */
   readonly viewPages: ReadonlyArray<string>;
   /**
@@ -500,7 +501,8 @@ export function retargetWikilinks(
     const prose = segments.filter((segment) => !segment.code);
     if (!ordered.some((retarget) => prose.some((s) => mentionsIn(s.text, retarget.from)))) continue;
     if (isViewPageText(raw) || opts.viewPage?.(file.rel) === true) {
-      viewPages.push(file.rel);
+      // An applying pass names only a page whose link it would have changed.
+      if (!apply || rewriteText(raw) !== raw) viewPages.push(file.rel);
       continue;
     }
     matched.push(file.rel);

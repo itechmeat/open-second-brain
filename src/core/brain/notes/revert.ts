@@ -654,7 +654,10 @@ export function applyNoteRevert(
     throw new NoteRevertError(
       NOTE_REVERT_ERROR.nothingToApply,
       `every one of the ${plan.entries.length} target(s) in this plan is refused, so there is ` +
-        "nothing to apply; the plan names the reason for each" +
+        "nothing to apply" +
+        (failed.length < plan.entries.length
+          ? "; the plan names the reason for each target it refuses"
+          : "") +
         failed.map((failure) => `; ${failure.reason}`).join(""),
     );
   }

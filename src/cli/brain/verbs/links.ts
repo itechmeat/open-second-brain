@@ -98,7 +98,7 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
       // The human view renders its own pages: a link rewritten there would
       // be read back as the owner's edit.
       if (isViewPageText(before)) {
-        viewPages.push(file.relPath);
+        if (result.changed > 0) viewPages.push(file.relPath);
         continue;
       }
       changes.push({

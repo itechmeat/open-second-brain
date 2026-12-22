@@ -92,6 +92,7 @@ import {
   bytesSum,
   clearIntent,
   ingestVersion,
+  keepVersionText,
   keptAlready,
   lastRender,
   ownSums,
@@ -204,6 +205,7 @@ function fileFailure(page: string, err: unknown): BoardFamilyReport {
  */
 function keep(ctx: BoardFamilyContext, page: string, text: string, reason: ReplacedReason): void {
   const sum = bytesSum(text);
+  if (reason === "conflict-copy") keepVersionText(ctx.store, ctx.read, page, text);
   const known =
     reason === "conflict-copy"
       ? replacedVersions(ctx.read, page).some((v) => v.record.body["sum"] === sum)

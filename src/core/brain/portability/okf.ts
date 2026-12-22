@@ -446,8 +446,13 @@ function stem(p: string): string {
  * research-report pages under `Brain/reports/` (queries). All other
  * Brain machinery (preferences, inbox, entities, log, …) is excluded —
  * the log feeds `log.md` separately, the rest is not knowledge content.
+ * A page of the human view is left out and handed to `onViewPage`: the view
+ * writes its own pages again wherever it stands, and an import refuses them.
  */
-export function collectOkfPages(vault: string): ReadonlyArray<OkfPage> {
+export function collectOkfPages(
+  vault: string,
+  onViewPage?: (page: OkfPage) => void,
+): ReadonlyArray<OkfPage> {
   const seenBundlePaths = new Set<string>();
   const out: OkfPage[] = [];
 
@@ -458,9 +463,8 @@ export function collectOkfPages(vault: string): ReadonlyArray<OkfPage> {
     } catch {
       return;
     }
-    // The human view writes its own pages again wherever it stands, and an
-    // import refuses them.
-    if (isViewPageText(raw)) return;
+    const viewPage = isViewPageText(raw);
+    if (viewPage && onViewPage === undefined) return;
     const [parsed, body] = parseFrontmatterText(raw);
     const meta = privateStamped(vault, abs, parsed);
     const kind = stringField(meta, "kind") ?? DEFAULT_KIND;
@@ -474,8 +478,7 @@ export function collectOkfPages(vault: string): ReadonlyArray<OkfPage> {
       slug = `${id}-${n}`;
       bundlePath = posix.join(CLASS_DIR[cls], `${slug}.md`);
     }
-    seenBundlePaths.add(bundlePath);
-    out.push({
+    const page: OkfPage = {
       id,
       path,
       cls,
@@ -489,7 +492,13 @@ export function collectOkfPages(vault: string): ReadonlyArray<OkfPage> {
       producer_meta: producerMeta(meta),
       frontmatter: meta,
       body,
-    });
+    };
+    if (viewPage) {
+      onViewPage?.(page);
+      return;
+    }
+    seenBundlePaths.add(bundlePath);
+    out.push(page);
   };
 
   // 1. User pages (outside Brain). listing is sorted by path below.
@@ -1753,6 +1762,10 @@ export function importOkfBundle(
       errors.push({ path: targetRel, message: viewRefusal });
       continue;
     }
+    if (!trusted && lanePageExists(vault, abs)) {
+      skipped.push(targetRel);
+      continue;
+    }
     // A bundle of an earlier release may carry a rendered page. Kept as a
     // note it would be one no later write could touch.
     if (isViewPageText(page.body)) {
@@ -1760,10 +1773,6 @@ export function importOkfBundle(
         path: targetRel,
         message: "a page of the human view is not imported: the view writer renders it",
       });
-      continue;
-    }
-    if (!trusted && lanePageExists(vault, abs)) {
-      skipped.push(targetRel);
       continue;
     }
     const meta: FrontmatterMap = {

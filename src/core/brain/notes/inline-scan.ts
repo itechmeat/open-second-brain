@@ -281,24 +281,7 @@ export async function scanInline(
       continue;
     }
     const discovery = discoverMarkersDetailed(content);
-    // Consuming a marker rewrites its line, and a line changed on a page of
-    // the human view is read back as the owner's edit: nothing is taken
-    // from such a page, and the refusal names it.
-    if (isViewPageText(content)) {
-      if (
-        discovery.malformed > 0 ||
-        discovery.markers.some((m) => isFeedbackMarker(m) || ROUTED_MARKER_KINDS.has(m.kind))
-      ) {
-        errors.push({
-          path: filePath,
-          message:
-            "markers on a page of the human view are not consumed: the view writer owns the page; move them to a note",
-        });
-      }
-      continue;
-    }
     malformed += discovery.malformed;
-    const vaultRelSource = relative(vault, filePath).split(sep).join("/");
     // A named-field rejection on a ROUTED kind is an operator mistake with
     // a destination behind it, so it is surfaced by name instead of only
     // counted. Rejections of the other kinds keep their historical
@@ -307,6 +290,27 @@ export async function scanInline(
       if (!ROUTED_MARKER_KINDS.has(issue.kind)) continue;
       errors.push({ path: filePath, message: issue.message });
     }
+    // Consuming a marker rewrites its line, and a line changed on a page of
+    // the human view is read back as the owner's edit: nothing is taken
+    // from such a page, and the refusal names it.
+    if (isViewPageText(content)) {
+      if (discovery.markers.some((m) => isFeedbackMarker(m) || ROUTED_MARKER_KINDS.has(m.kind))) {
+        errors.push({
+          path: filePath,
+          message:
+            "markers on a page of the human view are not consumed: the view writer owns the page; move them to a note",
+        });
+      }
+      if (discovery.malformed > 0) {
+        errors.push({
+          path: filePath,
+          message:
+            "a marker on a page of the human view cannot be read; correct it and write it in a note",
+        });
+      }
+      continue;
+    }
+    const vaultRelSource = relative(vault, filePath).split(sep).join("/");
 
     const rewriteOps: RewriteOp[] = [];
 

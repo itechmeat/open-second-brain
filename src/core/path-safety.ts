@@ -13,6 +13,7 @@ import {
   basename,
   dirname,
   join,
+  parse,
   posix as pathPosix,
   relative,
   resolve,
@@ -326,13 +327,30 @@ export function landingPath(path: string): string {
   }
 }
 
-/** The absolute path the link at `path` names, or `null` when `path` is no link. */
+/**
+ * The absolute path the link at `path` names, or `null` when `path` is no
+ * link. A link inside the target is followed before a `..` after it, as the
+ * operating system does.
+ */
 function linkTargetOf(path: string): string | null {
   try {
     const target = readlinkSync(path);
-    return resolve(realpathSync(dirname(path)), target);
+    const { root } = parse(target);
+    let at = resolve(realpathSync(dirname(path)), root);
+    for (const part of target.slice(root.length).split(sep === "/" ? "/" : /[\\/]/)) {
+      at = part === ".." ? dirname(realpathOrSelf(at)) : join(at, part);
+    }
+    return at;
   } catch {
     return null;
+  }
+}
+
+function realpathOrSelf(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
   }
 }
 

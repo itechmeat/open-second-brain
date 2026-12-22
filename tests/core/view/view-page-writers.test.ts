@@ -432,6 +432,24 @@ describe("a page reached another way", () => {
     expect(humanRecords()).toBe(records);
   });
 
+  test("a page whose link still resolves after a move is no failed rewrite", async () => {
+    mkdirSync(join(env.vault, "Projects"));
+    writeFileSync(join(env.vault, "Projects", "Old.md"), "# Old\n");
+    const move = (path: string, to: string) =>
+      noteLifecycle(
+        env.vault,
+        { ...lifecycleInput(), action: NOTE_LIFECYCLE_ACTION.move, path, to },
+        NOTE_LIFECYCLE_EFFECTS,
+      );
+    writeFileSync(join(env.vault, "decisions.md"), `${read("decisions.md")}\nSee [[Old]].\n`);
+    expect((await move("Projects/Old.md", "Archive/Old.md")).references.rewriteFailures).toEqual(
+      [],
+    );
+    // From the vault root, where the bare name is the whole path.
+    renameSync(join(env.vault, "Archive", "Old.md"), join(env.vault, "Old.md"));
+    expect((await move("Old.md", "Archive/Old.md")).references.rewriteFailures).toEqual([]);
+  });
+
   test("moving a note rewrites the links of the user's notes that look like pages", async () => {
     const notes = ["history/plan.md", "rules (chess).md"];
     writeFileSync(join(env.vault, "Old.md"), "# Old\n");
@@ -482,7 +500,7 @@ describe("a page reached another way", () => {
     expect(report.entries[0]!.error).toContain("page of the human view");
     expect(read("decisions/2026.md")).toBe(before);
 
-    // A marker that cannot be read is named on a page as a whole one is.
+    // A marker that cannot be read is named on a page, counted, and not called one left there.
     const marked = `${read("decisions/2026.md")}\n@o2b feedback positive topic=plan\n`;
     writeFileSync(join(env.vault, "decisions", "2026.md"), marked);
     const scan = await scanInline(env.vault, {
@@ -494,6 +512,8 @@ describe("a page reached another way", () => {
     expect(scan.errors.map((error) => error.path)).toEqual([
       join(env.vault, "decisions", "2026.md"),
     ]);
+    expect(scan.errors[0]!.message).toContain("cannot be read");
+    expect(scan.malformed).toBe(1);
     expect(read("decisions/2026.md")).toBe(marked);
   });
 
@@ -503,6 +523,16 @@ describe("a page reached another way", () => {
     writeFileSync(join(env.vault, "Notes", "Old.md"), "# Old\n");
     writeFileSync(join(env.vault, "Uses.md"), "See [[Old]].\n");
     writeFileSync(join(env.vault, "decisions.md"), `${read("decisions.md")}\nSee [[Old]].\n`);
+    // Two notes share this name: nothing on the page would be rewritten.
+    for (const folder of ["Notes", "Other"]) {
+      mkdirSync(join(env.vault, folder), { recursive: true });
+      writeFileSync(join(env.vault, folder, "Twin.md"), "# Twin\n");
+    }
+    mkdirSync(join(env.vault, "history"), { recursive: true });
+    writeFileSync(
+      join(env.vault, "history", "twin.md"),
+      "<!-- open-second-brain-view store=S page=history/twin.md -->\n\nSee [[Twin]].\n",
+    );
     const before = read("decisions.md");
     const run = await runCli(
       ["brain", "links", "normalize", "", "--mode", "full", "--write", "--json"],
@@ -511,6 +541,7 @@ describe("a page reached another way", () => {
     expect(run.returncode).toBe(0);
     const report = JSON.parse(run.stdout) as { view_pages: string[] };
     expect(report.view_pages).toContain("decisions.md");
+    expect(report.view_pages).not.toContain("history/twin.md");
     expect(read("decisions.md")).toBe(before);
     expect(read("Uses.md")).toContain("[[Notes/Old]]");
   });

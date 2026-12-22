@@ -91,15 +91,21 @@ function collectRelations(meta: FrontmatterMap): Record<string, ReadonlyArray<st
 
 /**
  * Export every user vault page (Brain machinery excluded) as a stable,
- * sorted graph. Pure and read-only.
+ * sorted graph. Pure and read-only. A page of the human view is left out,
+ * since an import refuses it, and named to `onViewPage`.
  */
-export function exportVaultGraph(vault: string): VaultGraph {
+export function exportVaultGraph(vault: string, onViewPage?: (path: string) => void): VaultGraph {
   const pages = listVaultPages(vault, {
     skipDirs: [...EXCLUDED_DIRS, BRAIN_ROOT_REL],
     reach: MAINTENANCE_LANE_REACH,
   });
   const nodes: VaultGraphNode[] = [];
   for (const page of pages) {
+    const path = relative(vault, page.path).split(/[\\/]/).join(posix.sep);
+    if (isViewPageFile(page.path)) {
+      onViewPage?.(path);
+      continue;
+    }
     let body: string;
     let meta: FrontmatterMap;
     try {
@@ -116,7 +122,7 @@ export function exportVaultGraph(vault: string): VaultGraph {
     );
     nodes.push({
       id: stem(page.path),
-      path: relative(vault, page.path).split(/[\\/]/).join(posix.sep),
+      path,
       title: page.title,
       links,
       relations: collectRelations(meta),

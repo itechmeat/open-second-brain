@@ -197,6 +197,14 @@ export function reindexStartInput(): ReindexStartInput {
   };
 }
 
+/** The stderr line naming the notes an export left out as pages of the human view. */
+export function viewPageOmissionNotice(paths: ReadonlyArray<string>): string {
+  return (
+    `note: ${paths.length} page(s) of the human view left out, known by the view's id line ` +
+    `in their text: ${paths.join(", ")}\n`
+  );
+}
+
 /** A file name a file system may open as a Markdown page: ignored characters, trailing dots and streams included. */
 const MARKDOWN_FILE_RE = /\.md(?:[. ]*|:.*)$/iu;
 
@@ -228,7 +236,9 @@ export async function assertDestinationOutsideView(
   if (kind === "file") {
     const places = [path, landingPath(path)];
     if (!places.some(namesMarkdown)) return;
-    if (places.some(isViewPageFile)) throw new CliError(new ViewPageWriteError(path).message);
+    // Where the path lands first: that names the page, not a link to it.
+    const page = places.toReversed().find(isViewPageFile);
+    if (page !== undefined) throw new CliError(new ViewPageWriteError(page).message);
   } else {
     // A folder outside the view, and outside the name the default view
     // folder had before, needs no page name to be judged.

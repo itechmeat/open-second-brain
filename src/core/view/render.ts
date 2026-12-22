@@ -33,6 +33,7 @@
  * not retire every rule on it); it is rendered again.
  */
 
+import { withConfigFile } from "../paths/index.ts";
 import { readPulseSnapshot, refreshPulse } from "../pulse/snapshot.ts";
 import { PartitionUnavailableError } from "../store/appender.ts";
 import { assertStoreContentWrite } from "../store/content-write-gates.ts";
@@ -83,6 +84,7 @@ import {
   readPage,
   replacePage,
   type ReplaceHooks,
+  type ReplacedPage,
   type ReplaceOutcome,
 } from "./page-io.ts";
 import { boardDecisions, decisionsPages } from "./decisions-page.ts";
@@ -107,6 +109,7 @@ import {
   ingestedSinceLastRender,
   recoveryOnlyVersions,
   ingestVersion,
+  keepVersionText,
   keptAlready,
   lastRender,
   loadBase,
@@ -119,6 +122,7 @@ import {
   type RenderBase,
   type ReplacedReason,
   type VersionOutcome,
+  VERSION_STOPPED,
 } from "./view-records.ts";
 import { claimSettled, releaseIfRequested, renderLockTarget } from "./writer.ts";
 import {
@@ -398,8 +402,12 @@ function ingest(
   // On the page itself, later, they are the owner's once more and are kept
   // once more, so the newest kept version is the one the owner made last;
   // a conflict copy of them is an old delivery.
+  // An edit a stop kept was never judged: back on the page, it is read.
   const sum = bytesSum(text);
-  const kept = recoveryOnlyVersions(ctx.read, page).get(sum);
+  if (reason === "conflict-copy") keepVersionText(ctx.store, ctx.read, page, text);
+  const known = recoveryOnlyVersions(ctx.read, page).get(sum);
+  const putBack = known?.refused === VERSION_STOPPED && reason !== "conflict-copy";
+  const kept = putBack ? undefined : known;
   if (
     kept !== undefined &&
     (reason === "conflict-copy" || keptAlready(ctx.read, page, sum, nowOf(ctx)))
@@ -574,12 +582,17 @@ function renderPageAttempts(
     if (raced) {
       try {
         assertEditsAdmitted(ctx.options);
-        assertStoreContentWrite(ctx.options.vault);
+        // The freeze of the store this pass renders, not of the default config's.
+        withConfigFile(ctx.options.configPath, () => assertStoreContentWrite(ctx.options.vault));
       } catch (err) {
         // A stopped brain takes no edit: the raced page goes back under its
         // name, and no render is recorded over it. The intent stays when it
         // does not: the next pass tells by it whether the page is our render.
-        if (returnRacedPage(ctx, page, path, bytes, outcome)) clearIntent(ctx.store, page);
+        const back = returnRacedPage(ctx, page, path, bytes, outcome, base);
+        if (back.returned) clearIntent(ctx.store, page);
+        if (back.unkept.length > 0 && err instanceof Error) {
+          err.message += `; an edit of ${page} could not be stored for recovery, its text is in ${back.unkept.join(", ")}`;
+        }
         throw err;
       }
     }
@@ -599,50 +612,87 @@ function renderPageAttempts(
 }
 
 /**
- * Put the raced page `outcome` captured back over our render `bytes`, on a
- * stopped brain; whether it stands under its name again. An edit that
- * cannot go back (another page took the name, another program holds it, a
- * newer edit was saved meanwhile) is kept for recovery only, the one kind
- * of version a stopped brain stores.
+ * Put the raced page `outcome` captured back over our render `ours`, on a
+ * stopped brain. No edit is lost and the newest one stands on the page: an
+ * edit saved over the one going back takes its place, and every edit the
+ * page does not hold at the end is kept for recovery, the one kind of
+ * version a stopped brain stores. Answers whether an edit stands under the
+ * page's name again, and the files of the edits that could not be stored.
  */
 function returnRacedPage(
   ctx: PageContext,
   page: string,
   path: string,
-  bytes: Buffer,
-  outcome: Extract<ReplaceOutcome, { readonly status: "placed" | "lost-race" }>,
-): boolean {
-  const raced = outcome.replaced!;
-  let back: ReplaceOutcome | null = null;
-  if (outcome.status === "placed") {
+  ours: Buffer,
+  outcome: ReplacedPage & { readonly status: "placed" | "lost-race" },
+  base: RenderBase | null,
+): { readonly returned: boolean; readonly unkept: ReadonlyArray<string> } {
+  const edits: ReplacedPage[] = [outcome]; // oldest first
+  let standing = ours;
+  let placing = outcome.status === "placed";
+  for (let attempt = 0; placing && attempt < VIEW_RENDER_ATTEMPTS; attempt++) {
+    const newest = edits.at(-1)!.replaced!;
+    let back: ReplaceOutcome;
     try {
-      back = replacePage(path, raced, bytes, ctx.options.hooks);
+      back = replacePage(path, newest, standing, ctx.options.hooks);
     } catch {
-      // Our render, or what another program put there, keeps the name.
+      break; // what stands there, or what another program put there, keeps the name
     }
-  }
-  const returned = back?.status === "placed";
-  if (returned) outcome.discard();
-  else keepForRecovery(ctx, page, raced, outcome.discard);
-  if (back !== null && back.status !== "changed") {
-    const newer = back.replaced;
-    if (hasContent(newer) && !newer.equals(bytes) && !newer.equals(raced)) {
-      keepForRecovery(ctx, page, newer, back.discard);
+    if (back.status === "changed") break;
+    const found = back.replaced;
+    placing = false;
+    if (hasContent(found) && !found.equals(standing) && !found.equals(newest)) {
+      edits.push(back);
+      standing = newest;
+      placing = back.status === "placed";
     } else {
       back.discard();
     }
   }
-  return returned;
+  let onPage: Buffer | null = null;
+  try {
+    onPage = readPage(path);
+  } catch {
+    // Not readable now: every edit is kept, one of them perhaps twice.
+  }
+  let returned = false;
+  const unkept: string[] = [];
+  for (const edit of edits) {
+    if (onPage !== null && edit.replaced!.equals(onPage)) {
+      returned = true;
+      edit.discard();
+    } else if (keepForRecovery(ctx, page, edit.replaced!, base)) {
+      edit.discard();
+    } else {
+      unkept.push(edit.away);
+    }
+  }
+  return { returned, unkept };
 }
 
-/** Keep `text` for `o2b view recover`, then drop its captured file, which stays when that fails. */
-function keepForRecovery(ctx: PageContext, page: string, text: Buffer, discard: () => void): void {
+/**
+ * Keep `bytes` for `o2b view recover`; whether they were stored. An edit
+ * the pass would have judged line by line is marked as one the stop kept,
+ * so its owner can put it back; any other stays for recovery only, as the
+ * pass would have kept it.
+ */
+function keepForRecovery(
+  ctx: PageContext,
+  page: string,
+  bytes: Buffer,
+  base: RenderBase | null,
+): boolean {
+  const text = bytes.toString("utf8");
+  const kept = recoveryOnlyVersions(ctx.read, page).get(bytesSum(text));
+  const refused =
+    kept !== undefined ? kept.refused : base?.ownFixedWords === true ? VERSION_STOPPED : null;
   try {
-    ingestVersion(ctx.store, page, text.toString("utf8"), "race", { kept: true }, ctx.options);
+    const outcome = { kept: true, ...(refused !== null ? { refused } : {}) } as const;
+    ingestVersion(ctx.store, page, text, "race", outcome, ctx.options);
+    return true;
   } catch {
-    return; // the caller reports why the pass stopped; the bytes stay under their temp name
+    return false;
   }
-  discard();
 }
 
 /** Write the render records a dead pass left only as intents. */

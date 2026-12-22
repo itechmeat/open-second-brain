@@ -1145,7 +1145,9 @@ export async function noteLifecycle(
     for (const failure of [...(repairPass?.failed ?? []), ...mainPass.failed]) {
       if (!failureByPath.has(failure.path)) failureByPath.set(failure.path, failure.reason);
     }
-    for (const page of viewPages) failureByPath.set(page, VIEW_PAGE_LINKS_KEPT);
+    for (const page of [...(repairPass?.viewPages ?? []), ...mainPass.viewPages]) {
+      failureByPath.set(page, VIEW_PAGE_LINKS_KEPT);
+    }
     rewriteFailures = [...failureByPath]
       .filter(([rel]) => reported(rel))
       .map(([path, reason]) => ({ path, reason }))

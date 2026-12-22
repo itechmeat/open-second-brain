@@ -112,6 +112,8 @@ export interface BankBundleExportOptions {
    * `preferences_omitted`.
    */
   readonly includeReserved?: boolean;
+  /** Told the path of each page of the human view the graph leaves out. */
+  readonly onViewPage?: (path: string) => void;
 }
 
 /**
@@ -149,7 +151,7 @@ export function exportBankBundleDetailed(
       // what they always were; absent under the override because nothing
       // was withheld.
       ...(denied.length > 0 && !includeReserved ? { preferences_omitted: denied } : {}),
-      graph: exportVaultGraph(vault),
+      graph: exportVaultGraph(vault, opts.onViewPage),
       pages: projectPageContracts(vault),
       sources: aggregateSources(vault),
     },

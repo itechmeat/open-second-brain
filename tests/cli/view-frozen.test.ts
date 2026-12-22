@@ -21,6 +21,9 @@ import {
   MigrationInProgressError,
   releaseMigrationGate,
 } from "../../src/core/migration-gate.ts";
+import { STORE_ROOT_CONFIG_KEY, STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
+import { initStore } from "../../src/core/store/store-init.ts";
+import { withConfigFile } from "../../src/core/paths/index.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
 import { isLargeEdit, keptLargeEdit } from "../../src/core/view/accept.ts";
 import { VIEW_REPLACED_KIND, VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
@@ -54,9 +57,13 @@ interface Bed {
 }
 
 /** A machine that writes the view, switched or keeping its pages, with `rules` confirmed rules rendered twice. */
-function bed(rules: number, keepsPages = false): Bed {
+function bed(
+  rules: number,
+  keepsPages = false,
+  partitions: ReadonlyArray<"shared" | "private"> = ["shared", "private"],
+): Bed {
   savedTarget = process.env[VIEW_TARGET_ENV];
-  env = makeStoreEnv("o2b-view-frozen-", { dualWrite: false, legacyTree: keepsPages });
+  env = makeStoreEnv("o2b-view-frozen-", { dualWrite: false, legacyTree: keepsPages, partitions });
   const e = env;
   const view = join(e.parent, "view");
   process.env[VIEW_TARGET_ENV] = view;
@@ -186,8 +193,12 @@ describe.each([
   });
 
   /** The page with an edit of the owner's on it, and a pass that has a rule to add. */
-  function racing(): { b: Bed; page: string; edit: (words: string) => string } {
-    const b = bed(1, keepsPages);
+  function racing(partitions?: ReadonlyArray<"shared" | "private">): {
+    b: Bed;
+    page: string;
+    edit: (words: string) => string;
+  } {
+    const b = bed(1, keepsPages, partitions);
     const page = join(b.view, "about-me.md");
     seedPreference(b.store(), SEEDED + 9, "pref-r9", {
       principle: "Invented rule 9 about how the owner works.",
@@ -201,7 +212,13 @@ describe.each([
   const recoverable = (b: Bed): Array<string | null> =>
     listReplacedVersions(b.store(), "about-me.md").map((version) => version.text);
 
-  test("an edit that cannot go back under its name is kept for recovery", () => {
+  /** The wordings the owner's edits gave a rule. */
+  const humanWordings = (b: Bed): unknown[] =>
+    partitionRecords(b.env.storeRoot, "shared")
+      .filter((r) => r.kind === "preference-set" && r.body["authority"] === "human")
+      .map((r) => (r.body["fields"] as Record<string, unknown>)["principle"]);
+
+  test("of two edits saved during one pass the newer stands on the page, the older is kept", () => {
     const { b, page, edit } = racing();
     const [first, second] = [edit("My own rule about"), edit("My newer rule about")];
     // The first edit lands before the pass replaces the page, the second before it goes back.
@@ -214,17 +231,26 @@ describe.each([
         },
       }),
     ).toThrow(/frozen/);
-    // Neither is lost: one stands on the page or both are listed.
-    const found = new Set<string | null>([readFileSync(page, "utf8"), ...recoverable(b)]);
-    expect(found.has(first)).toBe(true);
-    expect(found.has(second)).toBe(true);
+    expect(readFileSync(page, "utf8")).toBe(second);
+    expect(recoverable(b)).toEqual([first]);
+    expect(readdirSync(b.view).filter((name) => name.startsWith("."))).toEqual([]);
 
-    // The next pass reads the page as what it is, and applies neither of the two by itself.
+    // The next pass applies the edit on the page, and not the kept one by itself.
     unfreezeVault(b.env.vault, { agent: "@operator" });
     resetFreezeMarkerCache();
     b.pass();
     b.pass();
-    expect(readFileSync(page, "utf8")).toContain("Invented rule 9 about");
+    const after = readFileSync(page, "utf8");
+    expect(after).toContain("My newer rule about");
+    expect(after).not.toContain("My own rule about");
+    expect(after).toContain("Invented rule 9 about");
+
+    // The owner puts the kept one back: it is read as the edit it is.
+    writeFileSync(page, first);
+    b.pass();
+    b.pass();
+    expect(readFileSync(page, "utf8")).toContain("My own rule about");
+    expect(humanWordings(b)).toContain("My own rule about how the owner works.");
   });
 
   test("an edit whose way back fails is kept for recovery, and the refusal still says why", () => {
@@ -253,9 +279,36 @@ describe.each([
     expect(readFileSync(page, "utf8")).toContain("Invented rule 9 about");
   });
 
-  test("an edit replaced by a file that arrives meanwhile is kept for recovery", () => {
+  test("an edit that can neither go back nor be stored is named with the file that holds it", () => {
+    const { b, page, edit } = racing(["shared"]);
+    const raced = edit("My own <private>hidden</private> rule about");
+    let calls = 0;
+    let said = "";
+    try {
+      b.pass({
+        beforeCapture: (path) => {
+          if (path !== page) return;
+          calls += 1;
+          if (calls === 1) writeFileSync(page, raced);
+          else throw Object.assign(new Error("another program holds the page"), { code: "EBUSY" });
+        },
+      });
+    } catch (err) {
+      said = (err as Error).message;
+    }
+    expect(said).toMatch(/frozen/);
+    const [left] = readdirSync(b.view).filter((name) => name.startsWith("."));
+    expect(said).toContain(join(b.view, left!));
+    expect(said).toContain("about-me.md");
+    expect(readFileSync(join(b.view, left!), "utf8")).toBe(raced);
+  });
+
+  test.each([
+    ["another edit", "Another machine's rule about"],
+    ["the same edit", "My own rule about"],
+  ])("an edit replaced by a file that arrives meanwhile is never lost: %s", (_kind, words) => {
     const { b, page, edit } = racing();
-    const [raced, arrived] = [edit("My own rule about"), edit("Another machine's rule about")];
+    const [raced, arrived] = [edit("My own rule about"), edit(words)];
     const linkSync = fs.linkSync;
     const link = spyOn(fs, "linkSync").mockImplementation((from, to) => {
       if (to === page) writeFileSync(page, arrived);
@@ -273,8 +326,13 @@ describe.each([
       link.mockRestore();
     }
     expect(readFileSync(page, "utf8")).toBe(arrived);
-    expect(recoverable(b)).toEqual([raced]);
+    expect(recoverable(b)).toEqual(arrived === raced ? [] : [raced]);
     expect(readdirSync(b.view).filter((name) => name.startsWith("."))).toEqual([]);
+
+    unfreezeVault(b.env.vault, { agent: "@operator" });
+    resetFreezeMarkerCache();
+    b.pass();
+    expect(humanWordings(b)).toEqual([`${words} how the owner works.`]);
   });
 
   test("a large edit is kept for recovery and applied by nobody", () => {
@@ -333,4 +391,44 @@ test("accept --apply during a migration is answered as a render is", async () =>
     releaseMigrationGate(b.env.vault, "run-1");
   }
   expect(replacedCount(b.env)).toBe(before);
+});
+
+test("a pass with a configuration of its own asks the freeze of the store that one names", () => {
+  const b = bed(1);
+  const page = join(b.view, "about-me.md");
+  const config = (name: string, storeRoot: string): string => {
+    const path = join(b.env.parent, name);
+    writeFileSync(path, `vault: ${b.env.vault}\n${STORE_ROOT_CONFIG_KEY}: ${storeRoot}\n`);
+    return path;
+  };
+  const own = config("own.yaml", b.env.storeRoot);
+  const other = join(b.env.parent, "other-store");
+  initStore({ root: other, partitions: ["shared"] });
+  process.env["OPEN_SECOND_BRAIN_CONFIG"] = config("default.yaml", other);
+  delete process.env[STORE_ROOT_ENV];
+  forgetMachineStateCache();
+  resetFreezeMarkerCache();
+  seedPreference(b.store(), SEEDED + 9, "pref-r9", {
+    principle: "Invented rule 9 about how the owner works.",
+    status: "confirmed",
+  });
+  withConfigFile(own, () => freeze(b.env));
+  const edited = readFileSync(page, "utf8").replace("Invented rule 0 about", "My own rule about");
+  expect(() =>
+    runViewPass(b.store(), {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: b.view,
+      vault: b.env.vault,
+      agent: "t",
+      configPath: own,
+      hooks: {
+        beforeCapture: (path) => {
+          if (path === page && !readFileSync(page, "utf8").includes("My own")) {
+            writeFileSync(page, edited);
+          }
+        },
+      },
+    }),
+  ).toThrow(/frozen/);
+  expect(readFileSync(page, "utf8")).toBe(edited);
 });

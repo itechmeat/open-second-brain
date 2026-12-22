@@ -20,6 +20,7 @@ import {
   redactForEgress,
 } from "../../../core/egress/guard.ts";
 import { assertDestinationOutsideView, brainVerbContext, fail, parse } from "../helpers.ts";
+import { viewPageOmissionNotice } from "../../helpers.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 
 /**
@@ -103,7 +104,11 @@ export async function cmdBrainBankExport(argv: string[]): Promise<number> {
   const { vault } = brainVerbContext(flags);
   const classPolicy = { contentClass: { include: flags["include-prompt-derived"] === true } };
   const includeReserved = flags["include-reserved"] === true;
-  const bundleOpts: BankBundleExportOptions = { includeReserved };
+  const viewPages: string[] = [];
+  const bundleOpts: BankBundleExportOptions = {
+    includeReserved,
+    onViewPage: (path) => viewPages.push(path),
+  };
 
   let json: string;
   let redacted: boolean;
@@ -199,6 +204,7 @@ export async function cmdBrainBankExport(argv: string[]): Promise<number> {
     if (omitted.length > 0) process.stderr.write(contentClassOmissionNotice(omitted));
     if (droppedReferences > 0) process.stderr.write(referenceOmissionNotice(droppedReferences));
   }
+  if (viewPages.length > 0) process.stderr.write(viewPageOmissionNotice(viewPages));
   if (redacted) process.stderr.write(EGRESS_REDACTION_NOTICE);
   return 0;
 }

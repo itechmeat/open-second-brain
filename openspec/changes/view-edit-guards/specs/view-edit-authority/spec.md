@@ -24,7 +24,7 @@ A page of the human view whose edits are read back as the owner's SHALL be writt
 #### Scenario: A bundle that holds the text of a page
 
 - **WHEN** an Open Knowledge Format bundle holds a page whose body carries the view's id line
-- **THEN** that entry is reported as rejected, and an export leaves the pages of the view out of the bundle
+- **THEN** that entry is reported as rejected, and an export leaves the pages of the view out of the bundle and names them
 
 #### Scenario: A link rewrite that meets a page
 
@@ -90,7 +90,7 @@ An edit the owner makes to a page in an editor SHALL be read and recorded with t
 
 ### Requirement: A stopped brain takes no edit and loses none
 
-While the vault is frozen, or a store migration holds it, a render or an accepted large edit SHALL read no edit of the owner into the records, on a machine that keeps its pages as on a switched one. The refusal SHALL carry the message any content write gets and SHALL end the command with exit code 1. The page SHALL keep the edit, also one saved while the render replaces the page, and the first render after the stop SHALL take it.
+While the vault is frozen, or a store migration holds it, a render or an accepted large edit SHALL read no edit into the records, on a machine that keeps its pages as on a switched one. The refusal SHALL carry the message any content write gets and SHALL end the command with exit code 1. The page SHALL keep the edit, the newest of those saved while the render replaces it included, and the first render after the stop SHALL take it, except for the edits the next requirement names.
 
 #### Scenario: An edit during a freeze
 
@@ -104,7 +104,7 @@ While the vault is frozen, or a store migration holds it, a render or an accepte
 
 ### Requirement: A text a stopped brain cannot leave on the page is kept for recovery
 
-During a stop an edit the render does not read line by line, an edit of a file of the vault board, and an edit saved while the render replaces the page that cannot go back under its name SHALL be kept for recovery only. Nothing of it SHALL be applied, and `o2b view recover` SHALL list it.
+During a stop an edit the render does not read line by line, an edit of a file of the vault board, and an edit saved while the render replaces the page that cannot go back under its name, or that a newer one took the place of, SHALL be kept for recovery only. Nothing of it SHALL be applied by itself, and `o2b view recover` SHALL list it.
 
 #### Scenario: A large edit during a freeze
 
@@ -115,6 +115,20 @@ During a stop an edit the render does not read line by line, an edit of a file o
 
 - **WHEN** an edit is saved while a render on a frozen brain replaces the page, and a newer file takes the page's name before the edit goes back
 - **THEN** the newer file stays, the command ends with the message of the freeze, and `o2b view recover` lists the edit
+
+### Requirement: An edit kept by a stop can be put back
+
+An edit saved while the render of a stopped brain replaced the page, and kept for recovery, SHALL be read as any edit once its owner puts it back on the page after the stop. An edit that cannot be stored, such as a private one on a machine without the private partition, is not listed. It SHALL stay on the page, or, when it was saved while the render replaced the page and cannot go back, in the file the refusal of the render names.
+
+#### Scenario: Two edits during one render
+
+- **WHEN** a second edit is saved while the first one goes back on the page of a frozen brain
+- **THEN** the page holds the second, `o2b view recover` lists the first, and after the stop the owner puts the first back and it is recorded
+
+#### Scenario: A raced edit that cannot be stored
+
+- **WHEN** such an edit is private, the machine holds no private partition, and the page is held by another program
+- **THEN** the message of the freeze also names the page and the file that holds the edit
 
 ### Requirement: A repeated edit of a board file is kept again
 

@@ -251,6 +251,25 @@ interface AppliedMarker {
   readonly entryIndex: number;
 }
 
+/** Why the marker in `file` may not write `resolvedPath`, or `null`: the marker's own page first. */
+function markerRefusal(
+  vault: string,
+  file: string,
+  content: string,
+  resolvedPath: string,
+  opts: MarkerWritebackOptions,
+): string | null {
+  if (isViewPageText(content)) {
+    return `${file} is a page of the human view, written by the view writer only; move the marker to a note`;
+  }
+  const governed = governanceRefusal(vault, resolvedPath, opts.configPath, opts.policy);
+  if (governed !== null) return governed;
+  if (isViewPageFile(resolveVaultNotePath(vault, resolvedPath))) {
+    return `${resolvedPath} is a page of the human view, written by the view writer only`;
+  }
+  return null;
+}
+
 /**
  * Apply (or report on) every `@o2b set` marker found in `opts.files`.
  * See the module header for the mode contract.
@@ -330,12 +349,7 @@ export async function applyMarkerWritebacks(
       // outside the declared write binding or a page of the human view
       // cannot abort the markers after it. The last is told by its bytes,
       // so it is asked only of a target the walls let through.
-      const refusal = isViewPageText(content)
-        ? `${file} is a page of the human view, written by the view writer only; move the marker to a note`
-        : (governanceRefusal(vault, resolvedPath, opts.configPath, opts.policy) ??
-          (isViewPageFile(resolveVaultNotePath(vault, resolvedPath))
-            ? `${resolvedPath} is a page of the human view, written by the view writer only`
-            : null));
+      const refusal = markerRefusal(vault, file, content, resolvedPath, opts);
       if (refusal !== null) {
         entries.push(
           makeEntry({

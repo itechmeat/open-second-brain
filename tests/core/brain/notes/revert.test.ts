@@ -648,6 +648,15 @@ test("a revert neither brings back nor removes a page, and carries out the rest"
     record("decisions/2022.md", text, null, "2026-11-01T09:00:00Z");
     const snapshots = listSnapshots(vault).snapshots.length;
     expect(() => revert("remover")).toThrow(/nothing to apply.*human view folder/su);
+    // The plan did not refuse this target itself, so the message does not send the reader to it.
+    const only = { agent: "remover", path: "decisions/2022.md" };
+    expect(() =>
+      applyNoteRevert(vault, only, planNoteRevert(vault, only).digest, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath,
+      }),
+    ).toThrow(/nothing to apply; [^;]*human view folder/su);
     expect(listSnapshots(vault).snapshots).toHaveLength(snapshots);
 
     mkdirSync(join(vault, "decisions"), { recursive: true });
