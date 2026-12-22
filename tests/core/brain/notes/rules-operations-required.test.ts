@@ -315,7 +315,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "applyRepair",
-    members: ["storeRecordPages"],
+    members: ["storeRecordPages", ...RETIRED_READS],
     invoke: (policy) => applyRepair(vault, { policy } as never),
   },
   {

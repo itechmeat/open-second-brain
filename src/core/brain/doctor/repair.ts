@@ -45,7 +45,7 @@
  */
 
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 import { basename, join } from "node:path";
 
 import { normalizeAgentArgument } from "../../agent-identity.ts";
@@ -58,7 +58,11 @@ import type { FrontmatterMap } from "../../types.ts";
 
 import { UnclassifiedRepairCodeError, requireMechanicalRepair } from "../applier-capability.ts";
 
-import { collectAllBasenames, requireBasenameReads } from "../notes/record-reads.ts";
+import {
+  collectAllBasenames,
+  requireBasenameReads,
+  RETIRED_READ_MEMBERS,
+} from "../notes/record-reads.ts";
 import type { BasenameReadPolicy } from "../notes/note-walk.ts";
 import { runDoctor } from "./run.ts";
 import { MARKDOWN_NEUTRALIZE_MODE } from "../text/neutralize-markdown.ts";
@@ -816,6 +820,7 @@ function repairRefs(item: RepairItem): ReadonlyArray<string> {
  */
 export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutcome {
   requireBasenameReads(opts?.policy, "applyRepair");
+  requirePolicyOperations(opts.policy, RETIRED_READ_MEMBERS, "applyRepair");
   // Vault-identity write guard (context-integrity-gates, Unit J), placed
   // per the one rule the three appliers now share: at the entry point,
   // before any other work, and only when the call will write. A dry run
