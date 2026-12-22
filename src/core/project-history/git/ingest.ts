@@ -42,6 +42,7 @@ import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { renderGitDigest } from "./digest.ts";
 import { repoKey as deriveRepoKey } from "./identity.ts";
 import {
+  isRepository,
   readCommits,
   readCommitsBySha,
   readHeadSha,
@@ -175,16 +176,38 @@ function storeCheck(repo: string, known: ReadonlySet<string>): string | null {
   return hash.digest("hex");
 }
 
-/** Names the commits of `batch` git gave in a form the reader cannot parse; `null` when none. */
-function unparsedWarning(
-  batch: ReadonlyArray<string>,
+/** The names in `asked` that git gave in a form the reader cannot parse. */
+function unparsedOf(
+  asked: ReadonlyArray<string>,
   commits: ReadonlyArray<GitCommit>,
-): string | null {
+): ReadonlyArray<string> {
   const read = new Set(commits.map((commit) => commit.sha));
-  const lost = batch.filter((sha) => !read.has(sha));
-  if (lost.length === 0) return null;
-  const names = lost.slice(0, 3).map((sha) => sha.slice(0, 7));
-  return `${lost.length} commit(s) could not be parsed and are not stored: ${names.join(", ")}`;
+  return asked.filter((sha) => !read.has(sha));
+}
+
+/**
+ * The first `maxCount` commits of `wanted` that can be parsed, the ones
+ * passed over on the way, and the names not reached. A commit that cannot
+ * be parsed takes no place in the bound: it is unread again on every run,
+ * so enough of them would fill each batch and nothing behind them would
+ * ever be read.
+ */
+function readBounded(
+  repo: string,
+  wanted: ReadonlyArray<string>,
+  maxCount: number,
+): { commits: GitCommit[]; unparsed: string[]; left: number } {
+  const commits: GitCommit[] = [];
+  const unparsed: string[] = [];
+  let at = 0;
+  while (at < wanted.length && commits.length < maxCount) {
+    const part = wanted.slice(at, at + maxCount - commits.length);
+    at += part.length;
+    const read = readOrRefuse(readCommitsBySha(repo, part), repo);
+    commits.push(...read);
+    unparsed.push(...unparsedOf(part, read));
+  }
+  return { commits, unparsed, left: wanted.length - at };
 }
 
 /** `value`, or a refusal: a run that could not read git must not look like one that found nothing. */
@@ -244,10 +267,13 @@ export function ingestGitHistory(
       : null;
   const history = provenHead === null ? readHistoryGraph(repo) : [];
   if (history === null) {
+    if (isRepository(repo)) readOrRefuse(null, repo);
     throw new GitIngestError(`not a git repository (or git unavailable): ${repo}`);
   }
   const head = provenHead ?? history.at(-1)?.sha ?? null;
   let commits: ReadonlyArray<GitCommit> = [];
+  let unparsed: ReadonlyArray<string> = [];
+  let bounded = false;
   let range: ReadonlySet<string> = new Set();
   if (head !== null && sinceSha !== undefined) {
     range = new Set(readOrRefuse(revListRange(repo, sinceSha, head), repo));
@@ -261,21 +287,29 @@ export function ingestGitHistory(
     // The newest ones first when they were asked for, all in the order of the history.
     const first = unread.filter((sha) => newest.has(sha));
     const rest = unread.filter((sha) => !newest.has(sha));
-    const chosen = new Set([...first, ...rest].slice(0, maxCount));
-    const batch = unread.filter((sha) => chosen.has(sha));
-    commits = readOrRefuse(readCommitsBySha(repo, batch), repo);
-    remaining = unread.length - batch.length;
-    warning = unparsedWarning(batch, commits);
+    const read = readBounded(repo, [...first, ...rest], maxCount);
+    const place = new Map(unread.map((sha, index) => [sha, index]));
+    commits = read.commits.toSorted((a, b) => place.get(a.sha)! - place.get(b.sha)!);
+    unparsed = read.unparsed;
+    remaining = read.left;
   } else if (head !== null) {
     commits = readOrRefuse(readCommits(repo, { maxCount }), repo);
-    if (commits.length === 0) readOrRefuse(null, repo);
+    const asked = readOrRefuse(readNewestShas(repo, maxCount), repo);
+    unparsed = unparsedOf(asked, commits);
+    bounded = history.length > asked.length;
   }
-  const unparsed = warning !== null && mode === "incremental";
+  if (unparsed.length > 0) {
+    warning =
+      (warning === null ? "" : `${warning}; `) +
+      `${unparsed.length} commit(s) could not be parsed and are not stored: ` +
+      unparsed.map((sha) => sha.slice(0, 7)).join(", ");
+  }
   for (const { sha } of commits) known.add(sha);
   // Gaps in the whole history as the store will be after this run.
-  const gaps = unreadCommits(history, known, new Set());
+  const named = new Set(unparsed);
+  const gaps = unreadCommits(history, known, new Set()).filter((sha) => !named.has(sha));
   if (sinceSha === undefined) remaining = gaps.length;
-  if (commits.length >= maxCount && history.length > commits.length && mode !== "incremental") {
+  if (bounded) {
     // A bounded initial/rescan walk kept only the NEWEST maxCount
     // commits; older history is outside the watermark and will not
     // arrive on later incremental runs. Surface that instead of letting
@@ -325,25 +359,22 @@ export function ingestGitHistory(
   // writing it back would loop the repo through rescan warnings forever -
   // clear the state instead and let the next run start clean as an initial
   // walk.
-  const newest =
-    sinceSha === undefined
-      ? (commits.at(-1)?.sha ?? null)
-      : remaining > 0
-        ? sinceSha
-        : (head ?? sinceSha);
-  if (newest !== null) {
+  let watermark = head;
+  if (sinceSha !== undefined && (remaining > 0 || head === null)) watermark = sinceSha;
+  if (watermark !== null) {
     // Proven for the new watermark: no gap at all below the head, or, while
     // the watermark stays, none outside the range the next run lists again.
-    const proves =
-      !unparsed &&
-      (provenHead !== null ||
-        (newest === head
+    let proves = unparsed.length === 0;
+    if (proves && provenHead === null) {
+      proves =
+        watermark === head
           ? gaps.length === 0
-          : history.some(({ sha }) => sha === newest) && gaps.every((sha) => range.has(sha))));
+          : history.some(({ sha }) => sha === watermark) && gaps.every((sha) => range.has(sha));
+    }
     const checkedStore = proves ? storeCheck(repo, known) : null;
     writeGitState(vault, key, {
       repoPath: repo,
-      lastSha: newest,
+      lastSha: watermark,
       lastIngestedAt: now,
       ...(checkedStore === null ? {} : { checkedStore }),
     });
@@ -369,7 +400,7 @@ export function ingestGitHistory(
     newCommits: appendResult.appendedCommits,
     skippedCommits: appendResult.skipped,
     newTags: appendResult.appendedTags,
-    watermark: newest,
+    watermark,
     remainingCommits: remaining,
     digestPath,
     warning,

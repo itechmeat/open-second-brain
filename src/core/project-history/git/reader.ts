@@ -259,12 +259,16 @@ export interface GitHistoryEntry {
  * Names and parents of every commit reachable from `HEAD`, each after all
  * of its parents, so `HEAD` is last. No commit is read, only the graph.
  * `[]` when `HEAD` names no commit yet; `null` when the directory is no
- * repository or git fails.
+ * repository or git fails, a `HEAD` whose commit is damaged included.
  */
 export function readHistoryGraph(repoPath: string): ReadonlyArray<GitHistoryEntry> | null {
   if (!isGitRepo(repoPath)) return null;
-  if (runGit(repoPath, ["rev-parse", "--verify", "-q", "HEAD^{commit}"], { quiet: true }) === null)
-    return emptyRepoOrNull(repoPath) === null ? null : [];
+  if (readHeadSha(repoPath) === null) {
+    // `HEAD` that names an object but gives no commit is damage, not a
+    // repository without commits.
+    const named = runGit(repoPath, ["rev-parse", "--verify", "-q", "HEAD"], { quiet: true });
+    return named === null && isRepository(repoPath) ? [] : null;
+  }
   const raw = runGit(repoPath, ["rev-list", "--topo-order", "--reverse", "--parents", "HEAD"], {
     maxOutputBytes: Number.POSITIVE_INFINITY,
   });
@@ -310,9 +314,13 @@ export function readNewestShas(repoPath: string, count: number): ReadonlyArray<s
   return raw === null ? null : raw.split("\n").filter((line) => isFullSha(line));
 }
 
+/** Whether git runs and takes the directory for a repository, whatever its history. */
+export function isRepository(repoPath: string): boolean {
+  return isGitRepo(repoPath) && runGit(repoPath, ["rev-parse", "--git-dir"]) !== null;
+}
+
 function emptyRepoOrNull(repoPath: string): ReadonlyArray<GitCommit> | null {
-  const probe = runGit(repoPath, ["rev-parse", "--git-dir"]);
-  return probe === null ? null : Object.freeze([]);
+  return isRepository(repoPath) ? Object.freeze([]) : null;
 }
 
 /**

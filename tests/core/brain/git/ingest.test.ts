@@ -442,6 +442,62 @@ test("a failing git leaves the mark alone and is reported", () => {
   expect(ingestGitHistory(vault, repo).newCommits).toBe(2);
 });
 
+/** A commit whose message holds the byte that starts a record in the log output. */
+const oddCommit = (name: string) => commitFile(`odd/${name}`, name, `odd \u0001 ${name}`);
+
+test("commits that cannot be parsed take no place in the bound and are all named", () => {
+  const [first] = commitRange(1, 1);
+  ingestGitHistory(vault, repo);
+  const odd = ["a", "b", "c", "d"].map(oddCommit);
+  const later = commitRange(2, 3);
+
+  const one = ingestGitHistory(vault, repo, { maxCount: 1 });
+  expect([one.newCommits, one.remainingCommits]).toEqual([1, 5]);
+  const two = ingestGitHistory(vault, repo);
+  expect([two.newCommits, two.remainingCommits]).toEqual([1, 0]);
+  expect(two.warning).toContain("4 commit(s) could not be parsed");
+  for (const sha of odd) expect(two.warning).toContain(sha.slice(0, 7));
+  expect(storedShas()).toEqual([first!, ...later].toSorted());
+  expect(mark()).toBe(git("rev-parse", "HEAD"));
+});
+
+test("a first run names what it cannot parse and does not call it left unread", () => {
+  oddCommit("root");
+  const [readable] = commitRange(1, 1);
+  oddCommit("head");
+  const res = ingestGitHistory(vault, repo);
+  expect([res.mode, res.newCommits, res.remainingCommits]).toEqual(["initial", 1, 0]);
+  expect(res.warning).toContain("2 commit(s) could not be parsed");
+  expect(res.warning).not.toContain("left unread");
+  expect(storedShas()).toEqual([readable!]);
+});
+
+test("a first run over nothing but such commits succeeds and says so", () => {
+  const only = oddCommit("only");
+  const res = ingestGitHistory(vault, repo);
+  expect([res.newCommits, res.watermark]).toEqual([0, only]);
+  expect(res.warning).toContain(only.slice(0, 7));
+});
+
+test("a damaged history is reported as such, not as an empty or absent repository", () => {
+  const [first, second] = commitRange(1, 2);
+  ingestGitHistory(vault, repo);
+  const [third] = commitRange(3, 3);
+  for (const gone of [third!, second!]) {
+    // The commit HEAD names, then one below it.
+    rmSync(join(repo, ".git", "objects", gone.slice(0, 2), gone.slice(2)), { force: true });
+    let refusal: unknown;
+    try {
+      ingestGitHistory(vault, repo);
+    } catch (err) {
+      refusal = err;
+    }
+    expect((refusal as GitIngestError).code).toBe("READ_FAILED");
+    expect(mark()).toBe(second!);
+  }
+  expect(storedShas()).toEqual([first!, second!].toSorted());
+});
+
 test("non-repo paths raise a domain error; empty repos ingest cleanly", () => {
   const plain = join(tmp, "plain");
   mkdirSync(plain);
