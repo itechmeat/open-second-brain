@@ -37,8 +37,8 @@ Compare the file lists with the open branches again before a slice starts.
 
 - [x] 0.1 Measure files, names, importers, `inner`, `host`, `later`, `allow`, exceptions and carried entries. The results stand in the context of the design.
 - [x] 0.2 Trace the hooks, commands and tools of Decision 6 on the tree before `search-door`.
-- [ ] 0.3 Repeat both on the merged base. Add `store move-into-vault`, the applying forms of `state`, and migrate, resume, roll back and remove on a fixture that lets each finish. Save the file sets. Compare the table "Repaired before this change" with the merged corrections, name the tests of its last row, and move a line that nothing holds to the table of missing tests.
-- [ ] 0.4 Run the migration suite, `tests/verification/store-migration`, `bun run verify:models --only store-migration`, the recorded reports, the released stores and the upgrade tests under `tests/e2e`. Record counts and the checksums of the evidence folders.
+- [x] 0.3 Repeat both on the merged base. Add `store move-into-vault` (traced up to its refusal of a store root the person set; the move that finishes is traced with M4), the applying forms of `state`, and migrate, resume, roll back and remove on a fixture that lets each finish. Save the file sets. Compare the table "Repaired before this change" with the merged corrections, name the tests of its last row, and move a line that nothing holds to the table of missing tests.
+- [x] 0.4 Run the migration suite, `tests/verification/store-migration`, `bun run verify:models --only store-migration`, the recorded reports, the released stores and the upgrade tests under `tests/e2e`. Record counts and the checksums of the evidence folders.
 
 ## 1. Safety properties (design Decision 2)
 
@@ -50,7 +50,7 @@ Compare the file lists with the open branches again before a slice starts.
 - [x] 1.6 G6: the step `snapshot-taken` in `migrate.ts` and the kill there.
 - [x] 1.7 G9: two vaults in one process.
 - [x] 1.8 G3: a store of an unknown format at the entries `newer-format.test.ts` does not cover.
-- [ ] 1.9 Run the replay and the fault patches. For G1 to G6 and G9 record one run with the behaviour disabled.
+- [x] 1.9 Run the replay and the fault patches. For G1 to G6 and G9 record one run with the behaviour disabled.
 
 ## 2. Names (design Decision 3)
 
@@ -86,8 +86,8 @@ Each of 3.2 to 3.5 begins with the failing rows of G7 for its port, one for each
 ## 6. Acceptance of part 1
 
 - [ ] 6.1 The measurement prints no `inner`, `shim`, `host` or `later` line, and the direction list holds the six search files only. `bun run boundaries:check -- --base origin/main` passes with a baseline that only lost entries.
-- [ ] 6.2 Repeat 0.3 and state for each point base, head, files left and files arrived, and the times of Decision 6. Lower the pins that gained slack.
-- [ ] 6.3 Repeat 0.4. Counts differ by the added cases only; the evidence folders differ by the adapter, its mapping and the listed patches.
+- [ ] 6.2 Done without M4 and M5, except the times. Repeat 0.3 and state for each point base, head, files left and files arrived, and the times of Decision 6. Lower the pins that gained slack.
+- [ ] 6.3 Done without M4 and M5. Repeat 0.4. Counts differ by the added cases only; the evidence folders differ by the adapter, its mapping and the listed patches.
 - [ ] 6.4 Record one disabled-behaviour run for G7, for G8 and for each composer binding.
 - [ ] 6.5 Run type check, lint, `fmt:check`, `check:paths:strict`, the contract, architecture, hook and doctor tests, the surface snapshots, `store-golden --check`, `catalog:check`, the plugin mirror check, the pack manifest and the bundle check.
 - [ ] 6.6 Correct the figures here and run `openspec validate store-migration-door --strict`. It passes while the changes that add the modified capabilities are open; only the archive needs them archived.

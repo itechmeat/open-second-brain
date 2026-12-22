@@ -105,6 +105,15 @@ test("an install whose search groups cannot be loaded writes nothing", async () 
   expect(existsSync(host)).toBe(false);
 });
 
+test("an install check shows its results when the ownership cannot be measured", async () => {
+  const args = ["install", "--target", "cursor", "--vault", vault, "--config", config];
+  expect((await run([...args, "--apply", "--yes"], "gaps")).exitCode).toBe(0);
+  const check = await run([...args, "--check", "--json"], "config");
+  expect(check.stderr).toContain(`the data ownership could not be measured: ${REFUSED_LOAD}`);
+  expect(check.stdout).toContain('"cursor"');
+  expect(check.exitCode).not.toBe(0);
+});
+
 test("an append whose refresh group cannot be loaded leaves the note as it was", async () => {
   const before = readFileSync(join(vault, "a.md"), "utf8");
   const result = await runWithRefusedLoad("tests/helpers/mcp-route-child.ts", [], ["freshness"], {
@@ -117,6 +126,7 @@ test("an append whose refresh group cannot be loaded leaves the note as it was",
     }),
   });
   expect(result.asked).toContain("freshness");
+  expect(JSON.parse(result.stdout)).toMatchObject({ isError: true });
   expect(readFileSync(join(vault, "a.md"), "utf8")).toBe(before);
 });
 
@@ -129,6 +139,16 @@ test("a command names itself when its search group cannot be loaded", async () =
     [["brain", "context-pack", "--max-tokens", "100"], "packStamp", "context-pack failed"],
     [["brain", "anticipate", "--session", "s", "--refresh"], "focus", "anticipate failed"],
     [["brain", "maintenance", "run"], "capability", "maintenance run failed"],
+    [["brain", "attest", "sign"], "stamp", "brain attest sign failed"],
+    [["brain", "bridges", "discover"], "config", "bridges"],
+    [["brain", "clusters", "run"], "config", "clusters"],
+    [["brain", "truth", "events", "--since", "1d"], "timeRange", "truth"],
+    [
+      ["brain", "recall-telemetry", "summary"],
+      "recallTelemetry",
+      "recall-telemetry summary failed",
+    ],
+    [["brain", "migrate-store", "--dry-run"], "render", "render the brain store migration plan"],
   ];
   const answers = await Promise.all(
     rows.map(async ([args, group]) => await run([...args, "--vault", vault], group)),

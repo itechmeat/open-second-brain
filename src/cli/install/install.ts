@@ -735,16 +735,27 @@ async function runCheck(args: ParsedInstallArgs): Promise<number> {
   // the operator never asked for that runtime - so a close fired on the
   // code would be the entire output of a run where the install did
   // nothing, congratulating an operator on a brain nothing points at.
-  const ownership = results.some((r) => r.status === "ok")
-    ? (await ownershipMeasure(args.config))(env)
-    : null;
+  let ownership: DataOwnership | null = null;
+  let unmeasured = false;
+  if (results.some((r) => r.status === "ok")) {
+    try {
+      ownership = (await ownershipMeasure(args.config))(env);
+    } catch (exc) {
+      // The verify results stand on their own: they are still shown.
+      unmeasured = true;
+      process.stderr.write(
+        `error: the data ownership could not be measured: ${(exc as Error).message ?? exc}\n`,
+      );
+    }
+  }
   if (args.json) {
     process.stdout.write(renderVerifyJson(results, ownership));
   } else {
     process.stdout.write(renderVerifyTable(results));
     if (ownership !== null) process.stdout.write(renderDataOwnership(ownership));
   }
-  return exitCodeForVerify(results);
+  const code = exitCodeForVerify(results);
+  return unmeasured && code === INSTALL_EXIT.ok ? INSTALL_EXIT.runtimeError : code;
 }
 
 /**

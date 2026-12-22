@@ -8,6 +8,7 @@
  *   - queries without degree predicates behave byte-identically.
  */
 
+import { Database } from "bun:sqlite";
 import { test, expect, beforeEach, afterEach, describe } from "bun:test";
 
 import { indexVault } from "../../../src/core/search/indexer.ts";
@@ -90,6 +91,12 @@ describe("degree predicates in search", () => {
       });
     const first = await ask();
     expect(first.results.map((r) => r.path)).toEqual(["hub.md"]);
+    const db = new Database(dbPath);
+    try {
+      expect(db.query("SELECT count(*) AS rows FROM query_cache").get()).toEqual({ rows: 1 });
+    } finally {
+      db.close();
+    }
     const second = await ask();
     expect(second.results.map((r) => r.path)).toEqual(["hub.md"]);
   });
@@ -107,7 +114,8 @@ describe("degree predicates in search", () => {
       backgroundBuild: hostReindexStartInput(),
     });
     expect(out.results.map((r) => r.path)).toEqual(["hub.md"]);
-    expect(out.evidencePack).toBeDefined();
+    expect(out.evidencePack?.completeness?.uncoveredButPresentInCorpus).toContain("terminal");
+    expect(out.evidencePack?.unionRecords).toEqual([]);
   });
 
   test("a retired page and its correction are judged under the degree predicate", async () => {

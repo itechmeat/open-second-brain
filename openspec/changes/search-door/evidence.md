@@ -2,7 +2,7 @@
 
 ## Catches around a call that takes a port
 
-Each of the 55 catches rethrows `MissingOperationError` before it answers; everything else is absorbed as the second column says. The third column names the proof:
+Each of the 57 catches rethrows `MissingOperationError` before it answers; everything else is absorbed as the second column says. The third column names the proof:
 
 - `pair`: `tests/contract/search-refusals.test.ts` raises a missing operation and an ordinary failure behind the catch.
 - `refusal`: `tests/contract/search-operations-required.test.ts` leaves a member out and requires the refusal; `refusal and absorbed` holds the absorbed failure there too.
@@ -17,7 +17,6 @@ Each rethrow was removed in turn in a scratch copy. The behaviour cases fail for
 | `src/cli/dispatch.ts`, `cmdStatus` | the store block holds an error text | list |
 | `src/cli/search/helpers.ts`, `resolveParkedTarget` | the plain target is unknown | list |
 | `src/cli/search/verbs/query.ts`, `cmdSearchQuery` | one line that the refresh failed, the search still runs | list |
-| `src/cli/search/verbs/watch.ts`, the indexing step | one line per failed step, the watcher goes on | list |
 | `src/core/brain/doctor/chunk-holds-check.ts` | no finding, the embeddings check reports the configuration | pair |
 | `src/core/brain/doctor/embedding-sunset-check.ts` | one uncertain entry | pair |
 | `src/core/brain/doctor/embeddings-health-check.ts` | one uncertain entry | pair |
@@ -29,7 +28,8 @@ Each rethrow was removed in turn in a scratch copy. The behaviour cases fail for
 | `src/core/brain/session-lifecycle.ts`, the focus of a finished session | the capture goes on, the focus stays | pair |
 | `src/core/brain/session-lifecycle.ts`, the anticipatory cache | the capture goes on without a refresh | pair |
 | `src/core/brain/surprisal.ts`, `scoreSignalNovelty` | no novelty for any signal | pair |
-| `src/core/brain/temporal/operator-snapshot.ts` | the index reads as absent | pair |
+| `src/core/brain/temporal/operator-snapshot.ts`, the index | the index reads as absent | pair |
+| `src/core/brain/temporal/operator-snapshot.ts`, the doctor pass | the snapshot names the failed probe | pair |
 | `src/core/delivery/anticipatory-cache.ts`, `refreshAnticipatoryCache` | `refreshed: false` | pair |
 | `src/core/delivery/store-status.ts`, `indexBlock` | the index block holds an error text | refusal |
 | `src/core/install/doctor-readiness.ts`, `probeEmbeddingProvider` | a failed probe with the message | pair |
@@ -42,6 +42,8 @@ Each rethrow was removed in turn in a scratch copy. The behaviour cases fail for
 | `src/core/search/dangling-targets.ts`, the open | an unreadable index | list |
 | `src/core/search/dangling-targets.ts`, the reads | an unreadable index | pair |
 | `src/core/search/embeddings/configured-provider.ts` | no provider | pair |
+| `src/core/rules/trust/operator-summary.ts`, `safeDoctor` | a summary without doctor findings | pair |
+| `src/core/search/gaps/gap-loop.ts`, `autoCloseRecalledGaps` | the gap task stays open | pair |
 | `src/core/search/gaps/gap-recall.ts`, `coverageOverAdmitted` | no coverage value | list |
 | `src/core/search/indexer.ts`, `stagingSignatureMatches` | the staging file is built anew | list |
 | `src/core/search/indexer.ts`, the open of `indexBehindCount` | an unmeasured count | pair |
@@ -53,7 +55,7 @@ Each rethrow was removed in turn in a scratch copy. The behaviour cases fail for
 | `src/core/search/pipeline/store-open.ts`, `openStagingIndex` | no staging index, the claim is released first | list |
 | `src/core/search/pipeline/store-open.ts`, the upgrade in place | the message is kept and a rebuild may follow | list |
 | `src/core/search/pipeline/store-open.ts`, the rebuild | the message is kept for the last open | list |
-| `src/core/search/pipeline/store-open.ts`, the last open | a `SearchError` with both messages | list |
+| `src/core/search/pipeline/store-open.ts`, the last open | a `SearchError` with both messages | pair |
 | `src/core/search/post-write-refresh.ts`, `readIndexEvidence` | an unreadable index | refusal and absorbed |
 | `src/core/search/post-write-refresh.ts`, `claimPostWriteRefresh` | `not_claimed` with the message | pair |
 | `src/core/search/search-config.ts`, the expansion of a registered provider | a provider that is not registered; the custody refusals leave by name as before | pair |
@@ -109,7 +111,7 @@ The 38 edges of 20 files, equal to `RECORDED` of `tests/contract/search-door.tes
 
 ## Loads of part 2
 
-The figures stand in Decision 7 of the design and in the pins of the route tests. The file sets of the traced points were compared with those of part 1; no point but `search vector-backfill` loads more files. The files that arrive are the door, the opener and `vocabulary.ts`; `belief-semantic-load.ts` at seven commands (the summary, the doctor in its three forms, the health report, the status and the trigger scan); and `self-heal.ts`, `index-repair.ts` and `entity-refresh.ts` at `brain status`, whose total falls from 1043 to 1038. Among the hook entries only the first three arrive. Every pin of the route tests of rules, claims, notes, link graph and portability and of the hook entries equals its measured figure; none is raised and no base column changed.
+The figures stand in Decision 7 of the design and in the pins of the route tests. The file sets of the traced points were compared with those of part 1; no point but `search vector-backfill` loads more files. The files that arrive are the door, the opener and `vocabulary.ts`; `belief-semantic-load.ts` at seven commands (the summary, the doctor in its three forms, the health report, the status and the trigger scan) and, past the point the routes trace, at `brain attest sign`, `brain attest verify` and the live explorer; and `self-heal.ts`, `index-repair.ts` and `entity-refresh.ts` at `brain status`, whose total falls from 1043 to 1038. Among the hook entries only the first three arrive. Every pin of the route tests of rules, claims, notes, link graph and portability and of the hook entries equals its measured figure; none is raised and no base column changed.
 
 One search command loads more files than in part 1 and fewer than on the base: `search vector-backfill`, with 669, 478 and 480. `search watch` runs until it is stopped and has no traced figure.
 

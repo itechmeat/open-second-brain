@@ -266,7 +266,12 @@ export async function cmdBrainExtractSignals(argv: string[]): Promise<number> {
     }
     // Loaded before the commit writes: a failed load leaves nothing written.
     let commitKind: "decision_model_extract_commit" | null = null;
-    if (decisionModel !== null) {
+    if (
+      decisionModel !== null &&
+      rules.extractPrefilterActive(decisionModel, {
+        decisionModelModeFor: decision.decisionModelModeFor,
+      })
+    ) {
       const records = await openDecisionModel().records();
       commitKind = records.DECISION_MODEL_EXTRACT_COMMIT_KIND;
     }

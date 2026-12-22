@@ -173,7 +173,8 @@ describe("a search group that cannot be loaded fails the hook open", () => {
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toBe("");
       expect(result.stderr).toBe(hook.report ?? "");
-      if (hook.armsNoCeiling !== true) expect(result.ceilings).toBeGreaterThan(0);
+      if (hook.armsNoCeiling === true) expect(result.ceilings).toBe(0);
+      else expect(result.ceilings).toBeGreaterThan(0);
       expect(result.ceilingsLeft).toBe(0);
     });
   }

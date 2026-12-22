@@ -31,6 +31,14 @@ export async function cmdBrainSessionGrep(argv: string[]): Promise<number> {
   if (operation !== "match" && operation !== "coverage") {
     throw new CliError(`brain session-grep: operation must be 'match' or 'coverage'`);
   }
+  if (operation === "match") {
+    if (stringOptional(flags["char-budget"]) !== undefined) {
+      throw new CliError("brain session-grep: --char-budget applies to --operation coverage only");
+    }
+    if (stringOptional(flags["entity-key"]) !== undefined) {
+      throw new CliError("brain session-grep: --entity-key applies to --operation coverage only");
+    }
+  }
   const { caseInsensitiveIndex, NO_MATCH_OFFSET, charSpanToLineSpan, snippetAround } = await (
     await import("../../../core/search/index.ts")
   )
@@ -43,12 +51,6 @@ export async function cmdBrainSessionGrep(argv: string[]): Promise<number> {
       charSpanToLineSpan,
       snippetAround,
     });
-  if (stringOptional(flags["char-budget"]) !== undefined) {
-    throw new CliError("brain session-grep: --char-budget applies to --operation coverage only");
-  }
-  if (stringOptional(flags["entity-key"]) !== undefined) {
-    throw new CliError("brain session-grep: --entity-key applies to --operation coverage only");
-  }
   const { resolveTimeRange } = await (
     await import("../../../core/search/index.ts")
   )

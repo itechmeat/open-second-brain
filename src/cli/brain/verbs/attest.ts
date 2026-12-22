@@ -22,6 +22,7 @@
  * usage errors.
  */
 
+import type { SearchGroupsOf } from "../../../core/search/index.ts";
 import {
   buildAttestationRecord,
   listAttestationRecordFiles,
@@ -386,19 +387,25 @@ async function cmdBrainAttestVerify(argv: string[]): Promise<number> {
     return failAttestation("verify", exc);
   }
 
-  const { attestationIndexStampReader } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .stamp();
+  let readIndexStamp: ReturnType<SearchGroupsOf<"stamp">["attestationIndexStampReader"]>;
+  try {
+    const { attestationIndexStampReader } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .stamp();
+    readIndexStamp = attestationIndexStampReader(processDirsEnv());
+  } catch (exc) {
+    return failAttestation("verify", exc);
+  }
   const result =
     publicKeyPath !== undefined
       ? verifyAttestation(vault, record, {
           publicPath: publicKeyPath,
-          readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+          readIndexStamp,
         })
       : verifyAttestation(vault, record, {
-          readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+          readIndexStamp,
         });
   const damaged = result.shards.some(
     (shard) => shard.state === "diverged" || shard.state === "missing",
