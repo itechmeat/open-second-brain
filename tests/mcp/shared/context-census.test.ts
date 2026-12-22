@@ -111,6 +111,23 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/serving/stdio.ts": 1,
 };
 
+/**
+ * Functions that hand out the raw environment, with their file: each call is
+ * a read of its own, so the calls are pinned like the reads above.
+ */
+const RAW_ENV_ACCESSORS: Readonly<Record<string, string>> = {
+  "src/core/project-history/partner/codegraph.ts": "partnerEnv",
+  "src/core/search/search-config.ts": "processEnv",
+};
+
+/** Calls of the accessors above per file, the declaration not counted. */
+const RAW_ENV_ACCESSOR_CALLS: Readonly<Record<string, number>> = {
+  // The lookup of the partner program and its two children.
+  "src/core/project-history/partner/codegraph.ts": 3,
+  // The credential context, the needs of a composer and the resolver.
+  "src/core/search/search-config.ts": 3,
+};
+
 /** Raw `process.cwd()` reads per file: all three are outside the MCP serving path (doctor and install probes run from the CLI). */
 const RAW_CWD_READS: Readonly<Record<string, number>> = {
   "src/core/install/doctor-hermes-parity.ts": 1,
@@ -200,6 +217,32 @@ describe("shared-process context census", () => {
 
   test("no new raw process.env read in server code: per-connection reads use callerEnv()", () => {
     expect(differences(countsOf(/\bprocess\.env\b/g), RAW_ENV_READS)).toEqual([]);
+  });
+
+  test("every call of a function that hands out the raw environment is pinned", () => {
+    const counts: Record<string, number> = {};
+    for (const [file, name] of Object.entries(RAW_ENV_ACCESSORS)) {
+      const code = serverCode().get(file) ?? "";
+      const uses = (code.match(new RegExp(`\\b${name}\\b`, "g")) ?? []).length;
+      const declared = (code.match(new RegExp(`\\bfunction ${name}\\b`, "g")) ?? []).length;
+      expect([file, declared]).toEqual([file, 1]);
+      // It stays inside its file, so no other file reads through it.
+      expect(code).not.toMatch(new RegExp(`\\bexport function ${name}\\b`));
+      counts[file] = uses - declared;
+    }
+    expect(differences(counts, RAW_ENV_ACCESSOR_CALLS)).toEqual([]);
+  });
+
+  test("a function that hands out the raw environment is listed", () => {
+    const found: Record<string, string> = {};
+    for (const [file, code] of serverCode()) {
+      for (const m of code.matchAll(
+        /\bfunction (\w+)\([^()]*\)[^{;]*\{\s*return process\.env;\s*\}/g,
+      )) {
+        found[file] = m[1]!;
+      }
+    }
+    expect(found).toEqual({ ...RAW_ENV_ACCESSORS });
   });
 
   test("no new raw process.cwd() read in server code: the caller's folder is callerCwd()", () => {

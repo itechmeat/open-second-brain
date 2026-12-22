@@ -74,10 +74,15 @@ interface HookPin {
   readonly wroteNote?: true;
   /** The figure of the same route with the decision model as the rerank. */
   readonly decisionPin?: number;
+  /** Why the run with the decision rerank loads no file of the decision model. */
+  readonly withoutDecisionModel?: string;
 }
 
 /** The machine configuration of the second run: a rerank by the decision model. */
 const DECISION_RERANK = "search_rerank_enabled: true\nsearch_rerank_kind: decision-model\n";
+
+/** The door every resolution with that rerank takes its decision operations from. */
+const DECISION_DOOR = "src/core/decision-model/index.ts";
 
 /** The claims door the memory entries load at their memory path. */
 const CLAIMS_DOOR = "src/core/claims/index.ts";
@@ -168,7 +173,15 @@ const HOOKS: ReadonlyArray<HookPin> = [
   { name: "pulse-reply", event: "UserPromptSubmit", pin: 533, base: 533 },
   { name: "reground-deliver", event: "UserPromptSubmit", pin: 160, base: 160 },
   { name: "post-write-reminder", event: "PostToolUse", pin: 84, base: 84 },
-  { name: "subagent-inject", event: "PostToolUse", pin: 500, base: 666, decisionPin: 500 },
+  {
+    name: "subagent-inject",
+    event: "PostToolUse",
+    pin: 500,
+    base: 666,
+    decisionPin: 500,
+    withoutDecisionModel:
+      "a write outside a sub-agent carries no agent id, so the hook ends before it composes",
+  },
   {
     name: "subagent-inject",
     event: "SubagentStart",
@@ -214,7 +227,17 @@ const HOOKS: ReadonlyArray<HookPin> = [
   },
   { name: "stop-advisory-deliver", event: "Stop", pin: 92, base: 92 },
   { name: "pulse-session-end", event: "SessionEnd", pin: 525, base: 525 },
-  { name: "gap-promote", event: "SessionEnd", pin: 470, base: 536, decisionPin: 470 },
+  { name: "gap-promote", event: "SessionEnd", pin: 470, base: 536 },
+  {
+    name: "gap-promote",
+    event: "SessionEnd",
+    pin: 472,
+    base: 536,
+    route: "enabled",
+    env: { OPEN_SECOND_BRAIN_GAP_LOOP_ENABLED: "true" },
+    indexed: true,
+    decisionPin: 485,
+  },
 ];
 
 const SESSION_ID = "hook-load-pin-session";
@@ -364,6 +387,9 @@ describe("the load pins of the hook entries", () => {
         // fixture's mark is alive (Linux lists them).
         expect(markedProcesses(basename(f.root))).toEqual([]);
         const files = trace.files;
+        if (config !== "") {
+          expect(files.includes(DECISION_DOOR)).toBe(hook.withoutDecisionModel === undefined);
+        }
         console.log(`${label} loads ${files.length} src files`);
         if (hook.reaches !== undefined) expect(files).toContain(hook.reaches);
         if (hook.rendersMemory === true) {
