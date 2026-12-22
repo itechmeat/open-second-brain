@@ -190,6 +190,7 @@ describe("the classifier", () => {
     const opener = spyOn(safeFs, "openRegularFileForRead").mockReturnValue(null);
     try {
       expect(productTransientKind(path, "pinned.md.lock", stat, beside)).toBe("vanished");
+      expect(opener).toHaveBeenCalledTimes(1);
     } finally {
       opener.mockRestore();
     }
