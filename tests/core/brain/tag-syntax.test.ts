@@ -106,7 +106,9 @@ describe("the predicate is shared, never redefined", () => {
       join(import.meta.dir, "../../../src/core/brain/tag-syntax.ts"),
       "utf8",
     );
-    expect(source).toMatch(/from "\.\.\/text\/index\.ts"/);
+    expect(source).toMatch(
+      /import \{[^}]*\bisObsidianTagValue\b[^}]*\} from "\.\.\/text\/index\.ts"/,
+    );
     // A redefinition would need either a regex construction or the
     // index rule's own onset charset; neither may appear here.
     expect(source).not.toContain("new RegExp");

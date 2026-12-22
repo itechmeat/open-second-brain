@@ -103,7 +103,7 @@ const SETTINGS_VALUES = ["BRAIN_LINK_GRAPH_DEFAULTS", "DEFAULT_BRAIN_CONFIG"] as
  * handle's guarded `resolveLinkGraph` on the shipped settings, a pure
  * call that a closed handle refuses with its own error.
  */
-function assertSettingsPortOpen(settings: LinkGraphSettingsPort): void {
+export function assertSettingsPortOpen(settings: LinkGraphSettingsPort): void {
   if (settings === null || typeof settings !== "object") {
     throw new TypeError("the hub thresholds require the settings members from their caller");
   }
@@ -271,6 +271,7 @@ export function auditMoc(
   opts: AuditMocOptions,
 ): MocAuditReport {
   requirePolicyOperations(opts?.policy, PREFERENCE_PAGE_MEMBERS, "auditMoc");
+  if (readsThresholdSettings(opts)) assertSettingsPortOpen(opts.settings);
   const { policy } = opts;
   const vault = requireVaultAdapter(vaultOrNull, WIKILINK_AUDIT.mocAudit);
   const hubCanonical = normaliseWikilinkTarget(hubId);
@@ -422,6 +423,11 @@ function uniq<T>(values: ReadonlyArray<T>): T[] {
     out.push(v);
   }
   return out;
+}
+
+/** Whether an audit takes a threshold from the settings: it does unless the caller gives both. */
+function readsThresholdSettings(opts: AuditMocOptions): boolean {
+  return opts.minOutboundLinks === undefined || opts.minLinkRatio === undefined;
 }
 
 function resolveThresholds(

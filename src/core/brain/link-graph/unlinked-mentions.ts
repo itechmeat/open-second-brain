@@ -29,7 +29,11 @@ import { UNFILTERED_ARTIFACT_REFS, type ArtifactRefView } from "../artifact-ref-
 import { brainDirs } from "../paths.ts";
 import { maskCodeRegions } from "../wikilink.ts";
 import { requireVaultAdapter } from "../../vault-adapter/index.ts";
-import { type PreferencePagePolicy, WIKILINK_AUDIT } from "./alias-index.ts";
+import {
+  PREFERENCE_PAGE_MEMBERS,
+  type PreferencePagePolicy,
+  WIKILINK_AUDIT,
+} from "./alias-index.ts";
 
 /** One unlinked-mention occurrence. */
 export interface MentionRef {
@@ -42,12 +46,6 @@ export interface MentionRef {
   /** Line content with the match in situ (single line, untrimmed). */
   readonly contextSnippet: string;
 }
-
-/** The members of {@link PreferencePagePolicy}, asserted before any read. */
-const PREFERENCE_PAGE_MEMBERS = Object.freeze([
-  "storePageInPreferenceFolders",
-  "storePagesIn",
-] as const satisfies ReadonlyArray<keyof PreferencePagePolicy>);
 
 export interface FindUnlinkedMentionsOptions {
   /** The page views the scan reads on a store-only machine. */
