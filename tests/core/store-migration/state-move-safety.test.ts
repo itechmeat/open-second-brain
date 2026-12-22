@@ -27,6 +27,7 @@ import {
   MIGRATION_REFUSAL,
   planStateMigration,
   planStateRollback,
+  ROLLBACK_REFUSAL,
   type MigrationPlan,
 } from "../../../src/core/store-migration/state-migrate.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
@@ -156,6 +157,25 @@ describe("an edit made while files move", () => {
       [KEYFILE, "digest_mismatch"],
     ]);
     expect(result.restored).toEqual([METRICS]);
+    expect(result.manifest_removed).toBe(false);
+  });
+});
+
+describe("a secret made in the vault while a rollback copies the same one", () => {
+  test("stays, is named, and its copy and the manifest stay", () => {
+    const { vault, dest } = moved();
+    const made = join(vault, KEYFILE);
+    const result = applyStateRollback(
+      planStateRollback({ destination: dest }),
+      // Asked for the secrets folder right before the secret is copied into it.
+      whileCopying(() => write(made, "made meanwhile")),
+    );
+    expect(read(made)).toBe("made meanwhile");
+    expect(read(join(dest, KEYFILE))).toBe("key");
+    expect(result.refused.map((r) => [r.relative_path, r.code])).toEqual([
+      [KEYFILE, ROLLBACK_REFUSAL.sourceDiverged],
+    ]);
+    expect(result.restored).toContain(INDEX);
     expect(result.manifest_removed).toBe(false);
   });
 });

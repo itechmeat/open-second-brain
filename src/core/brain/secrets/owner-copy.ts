@@ -15,7 +15,7 @@
 import { chmodSync, mkdirSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 
-import { atomicCopyFileSync } from "../../fs-atomic.ts";
+import { atomicCopyFileSync, type AtomicWriteOptions } from "../../fs-atomic.ts";
 import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
 
 const DIR_MODE = 0o700;
@@ -55,18 +55,21 @@ function foldersFrom(root: string, dir: string): string[] {
  * and through a temporary name: a copy stopped part way leaves no cut file.
  * On Windows the restriction comes from `root`'s inheritable ACL, so `root`
  * must have been prepared with {@link ensureOwnerOnlyRoot}; `protectToOwner`
- * is required here so that no caller reaches a copy without one.
+ * is required here so that no caller reaches a copy without one. With
+ * `expectBefore: null` a file that stands at `target`, one made meanwhile
+ * included, is never replaced (`FileDriftError`).
  */
 export function copyOwnerOnly(
   source: string,
   target: string,
   root: string,
   protectToOwner: OwnerProtection,
+  opts: Pick<AtomicWriteOptions, "expectBefore"> = {},
 ): void {
   requireOwnerProtection(protectToOwner);
   mkdirSync(dirname(target), { recursive: true, mode: DIR_MODE });
   if (process.platform !== "win32") {
     for (const folder of foldersFrom(root, dirname(target))) chmodSync(folder, DIR_MODE);
   }
-  atomicCopyFileSync(source, target, { mode: FILE_MODE });
+  atomicCopyFileSync(source, target, { ...opts, mode: FILE_MODE });
 }

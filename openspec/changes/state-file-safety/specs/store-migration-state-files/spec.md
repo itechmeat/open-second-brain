@@ -98,6 +98,11 @@ A state rollback and a store rollback SHALL refuse a place reached through a lin
 - **WHEN** a migration places the token map
 - **THEN** it is written in a restricted folder of its own and restricted before it has its name, so a stop at any moment leaves no map other accounts can read
 
+#### Scenario: A token is minted, rotated or revoked
+
+- **WHEN** the token map is written anew, beside the machine config or in the vault
+- **THEN** its new file is restricted while it is empty, every time, and only then gets its content and its name
+
 #### Scenario: A path is restricted again on Windows
 
 - **WHEN** a folder or file that holds no other account's entry of its own is restricted again
@@ -156,6 +161,11 @@ The migration SHALL note its copy of the MCP token map before it makes it, and a
 
 - **WHEN** a copy changes after the rollback was planned
 - **THEN** the copy stays, the vault does not take it for the bound file, and the manifest is kept
+
+#### Scenario: A secret is made in the vault while the rollback copies the same one
+
+- **WHEN** a secret appears in the vault after the rollback looked and before its copy gets its name
+- **THEN** the secret in the vault stays, the rollback names it and exits 1, and the copy and the manifest stay
 
 #### Scenario: A folder above a state folder is a link
 

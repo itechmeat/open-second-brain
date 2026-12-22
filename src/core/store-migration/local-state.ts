@@ -119,7 +119,7 @@ export function copyStateFile(
     ensureOwnerOnlyRoot(folder, protectToOwner);
     prepared.add(folder);
   }
-  copyOwnerOnly(from, to, folder, protectToOwner);
+  copyOwnerOnly(from, to, folder, protectToOwner, { expectBefore: null });
 }
 
 /** What {@link placeVaultFiles} did with each legacy file. */
