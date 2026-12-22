@@ -238,6 +238,33 @@ describe("a consumed signal whose name is taken in processed/", () => {
     );
   });
 
+  test.each(["  id: ", "id : "])("an id line written as %p is renamed too", (key) => {
+    const again = secondSignalOfTheDay();
+    // A line of the body that looks like one stays.
+    const edited = `${readFileSync(again, "utf8").replace("\nid: ", `\n${key}`)}\nid: of the body\n`;
+    writeFileSync(again, edited);
+    expect(pass("2026-05-15").moved_to_processed).toEqual(["sig-2026-05-14-a-2"]);
+    const kept = readFileSync(processedSignalPath(vault, "2026-05-14", "a-2"), "utf8");
+    expect(parseSignal(processedSignalPath(vault, "2026-05-14", "a-2")).id).toBe(
+      "sig-2026-05-14-a-2",
+    );
+    expect(kept).toContain("\nid: of the body\n");
+  });
+
+  test("a pass stopped between the new id and the new name is finished by the next", () => {
+    const again = secondSignalOfTheDay();
+    const first = readFileSync(processedSignalPath(vault, "2026-05-14", "a"), "utf8");
+    const halfway = readFileSync(again, "utf8").replace(
+      "id: sig-2026-05-14-a\n",
+      "id: sig-2026-05-14-a-2\n",
+    );
+    writeFileSync(again, halfway);
+    expect(pass("2026-05-15").moved_to_processed).toEqual(["sig-2026-05-14-a-2"]);
+    expect(readFileSync(processedSignalPath(vault, "2026-05-14", "a"), "utf8")).toBe(first);
+    expect(readFileSync(processedSignalPath(vault, "2026-05-14", "a-2"), "utf8")).toBe(halfway);
+    expect(existsSync(again)).toBe(false);
+  });
+
   test("a page of that name that cannot be read is kept, and the pass goes on", () => {
     // A folder under a page's name reads as no page on every platform.
     const taken = processedSignalPath(vault, "2026-05-14", "a");
@@ -274,6 +301,28 @@ describe("a consumed signal whose name is taken in processed/", () => {
       expect(readFileSync(join(inbox, "sig-2026-05-16-a.md"), "utf8")).toBe(before);
       expect(pass("2026-05-16").new_unconfirmed).toHaveLength(1);
       expect(rules()).toHaveLength(1);
+    },
+  );
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "an archived signal that cannot be renamed stays in the inbox, and the pass goes on",
+    () => {
+      expiredTrial();
+      const stale = signal("a", "Use tabs", "2026-01-01");
+      const before = readFileSync(stale, "utf8");
+      mkdirSync(brainDirs(vault).processed, { recursive: true });
+      mkdirSync(brainDirs(vault).archived, { recursive: true });
+      writeFileSync(processedSignalPath(vault, "2026-01-01", "a"), "another text\n");
+      const inbox = brainDirs(vault).inbox;
+      chmodSync(inbox, 0o555);
+      try {
+        expect(pass("2026-05-14").retired.map((r) => r.id)).toEqual(["ret-trial"]);
+      } finally {
+        chmodSync(inbox, 0o755);
+      }
+      expect(readFileSync(stale, "utf8")).toBe(before);
+      pass("2026-05-15");
+      expect(readdirSync(brainDirs(vault).archived)).toEqual(["sig-2026-01-01-a-2.md"]);
     },
   );
 

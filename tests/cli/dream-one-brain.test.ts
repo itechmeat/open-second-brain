@@ -45,7 +45,7 @@ async function onGivenBrain(b: TwoBrains, act: () => unknown): Promise<void> {
 function dreamCli(b: TwoBrains, args: ReadonlyArray<string>, opts: RunCliOptions = {}) {
   return runCli(["dream", ...args, "--config", b.given.configPath], {
     ...opts,
-    env: { OPEN_SECOND_BRAIN_CONFIG: b.other.configPath },
+    env: { ...opts.env, OPEN_SECOND_BRAIN_CONFIG: b.other.configPath },
   });
 }
 
