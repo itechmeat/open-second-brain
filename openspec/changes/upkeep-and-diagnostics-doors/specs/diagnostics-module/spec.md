@@ -83,7 +83,7 @@ An entry that gets a port without a member its run needs SHALL raise `MissingOpe
 
 ### Requirement: No route loads more than its base
 
-No hook, command, tool or resource SHALL load more source files than on the base. Files that arrive SHALL be doors and openers, the host record of the doctor and the reader of git. A command that needs one part SHALL not load the pass. A pinned figure SHALL be lowered where files leave and SHALL never be raised.
+No hook, command, tool or resource SHALL load more source files than on the base. Files that arrive SHALL be doors and openers and the host record of the doctor. A command that needs one part SHALL not load the pass. A pinned figure SHALL be lowered where files leave and SHALL never be raised.
 
 #### Scenario: The scorecard
 
@@ -168,6 +168,11 @@ Below local reach no finding, count, limit or verdict SHALL tell of a private re
 
 - **WHEN** a remote caller runs `brain_doctor`
 - **THEN** findings, counts and `ok` equal those of a store without that shard
+
+#### Scenario: A place that cannot be read
+
+- **WHEN** a page, a folder or a private partition that may name a payload cannot be read and a remote caller runs `brain_doctor`
+- **THEN** the finding keeps its code and holds no path, no partition, no reason and no number of places
 
 #### Scenario: Withheld pages and a limited list
 

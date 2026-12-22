@@ -13,8 +13,8 @@ The `core/paths` door SHALL export the detector ids, the lane limits and task na
 
 #### Scenario: The door grows no file
 
-- **WHEN** the load of a hook that uses only the `core/paths` door is measured
-- **THEN** its total equals the base
+- **WHEN** `o2b --version` and a hook that never opens upkeep, the render of the view, are traced
+- **THEN** neither total is above the base
 
 #### Scenario: A name declared twice
 

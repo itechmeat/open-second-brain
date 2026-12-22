@@ -27,7 +27,7 @@ The directory `src/core/upkeep/` SHALL be the declared module `core/upkeep`, wit
 
 ### Requirement: The door holds the opener and the types
 
-The door `src/core/upkeep/index.ts` SHALL export the value `openUpkeep` and type names only. The handle SHALL have the method `groups` and one method for each of the 20 groups of the design. Each group method SHALL load its files by literal relative dynamic imports and return the bindings those files declare.
+The door `src/core/upkeep/index.ts` SHALL export the value `openUpkeep` and type names only. The handle SHALL have the method `groups` and one method for each of the 21 groups of the design. Each group method SHALL load its files by literal relative dynamic imports and return the bindings those files declare.
 
 #### Scenario: The door is imported
 
@@ -75,7 +75,7 @@ The lane SHALL start a configured command only through the runner its caller pas
 #### Scenario: Two runners in one process
 
 - **WHEN** two lanes with a command each are open and the first ends
-- **THEN** the command of the second still runs, and one exit listener is installed
+- **THEN** the command of the second still runs to its end, its result is recorded, and one exit listener is installed
 
 ### Requirement: Operations of other modules come from the caller
 
@@ -97,13 +97,18 @@ An entry that gets a port without a member its run needs SHALL raise `MissingOpe
 
 #### Scenario: The lane without a runner
 
-- **WHEN** a lane with a custom command gets no runner
+- **WHEN** `buildLaneTasks` gets no runner, with or without a configured command
 - **THEN** it is refused by name, and no lease, no journal row and no process exists after it
 
 #### Scenario: The hook
 
-- **WHEN** the hygiene hook meets the refusal
-- **THEN** it exits 0 and standard error names the member
+- **WHEN** a preload of the test removes one member from a read group and the hygiene hook runs
+- **THEN** it exits 0, prints no line and standard error names the member
+
+#### Scenario: A hook that has its operations
+
+- **WHEN** the hygiene hook runs past every gate on a vault with two contested claims
+- **THEN** it prints one line with the finding, writes its ledger and leaves standard error empty
 
 ### Requirement: No route loads more than its base
 
@@ -113,6 +118,11 @@ No hook, command, tool or resource SHALL load more source files than on the base
 
 - **WHEN** `o2b brain help` runs
 - **THEN** no file of the module is loaded, and the total is below the base
+
+#### Scenario: The hygiene hook past its gates
+
+- **WHEN** the hook runs with its setting on, after a turn that wrote a file, on a vault with a finding
+- **THEN** it prints the line, and its total is not above the base
 
 #### Scenario: A narrow command
 
@@ -210,7 +220,7 @@ The payload collection SHALL remove a payload only when no page, record, lane pa
 
 #### Scenario: A page that cannot be read
 
-- **WHEN** a page of the vault has no read permission
+- **WHEN** a page of the vault has no read permission and the collection runs on the machine itself
 - **THEN** nothing is removed, the page is named and the exit code is 1
 
 #### Scenario: A reference that arrives late

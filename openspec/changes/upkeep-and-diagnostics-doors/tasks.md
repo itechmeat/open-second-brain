@@ -13,46 +13,53 @@ Read `docs/module-conventions.md`, `docs/module-graduation.md`, then `proposal.m
 
 ## Order of the slices
 
-Pull request 1 holds A to H, pull request 2 holds I to N. No slice needs the result of an unfinished neighbour. The tables name every file a slice shares with one. "Upkeep" and "doctor" stand for `src/core/upkeep/` and `src/core/brain/doctor/`.
+Pull request 1 holds A to H and R, pull request 2 holds I to N. No slice needs the result of an unfinished neighbour. The tables name every file a slice shares with one. `host-group-doors` counts as a neighbour. "Upkeep" and "doctor" stand for `src/core/upkeep/` and `src/core/brain/doctor/`.
 
 **Can start now, free of every neighbour:**
 
 | Slice | Tasks | Files |
 | --- | --- | --- |
-| K correction, a separate change | `upkeep-data-guards` | upkeep `heal-run.ts`, `payload-inventory.ts`; doctor `payload-checks.ts`; `src/cli/brain/verbs/payload.ts`, `src/cli/brain/verbs/lint.ts`; new tests |
+| K correction, a separate change | `upkeep-data-guards` | upkeep `heal-run.ts`, `heal-enrich.ts`, `payload-inventory.ts` and a new file for the references in the store; doctor `payload-checks.ts`, `repair.ts`, `health/remediation.ts`, `exits.ts`; `src/core/vault.ts` and the writers of pages that use it; `src/cli/brain/verbs/payload.ts`, `lint.ts`, `tiers.ts`; new tests. Its merged diff is the list that counts |
 | A safety tests | 1.1 to 1.7 | new files under `tests/core/brain/`, `tests/core/brain/maintenance/`, `tests/core/brain/doctor/` and `tests/contract/` |
 | B index location | 2.1 | new `src/core/store/index-location.ts`; removed `src/core/search/paths.ts` and `src/core/search/brain-store/location.ts`; in `src/core/search/` `attestation-index-stamp.ts`, `cross-vault.ts`, `open.ts`, `search-config.ts`, `session-focus.ts`, `store.ts`, `types.ts`, `module.json`, and in its `brain-store/` `catch-up.ts`, `constants.ts`, `orphans.ts`, `shard-scan.ts`; `src/core/snapshots/snapshot.ts`; upkeep `storage/usage.ts`, `watchdog.ts` |
-| F1 custom commands | 3.2 | new `src/core/runtime/custom-task-host.ts`; upkeep `maintenance/custom-tasks.ts`; `src/cli/brain/verbs/maintenance.ts`, `src/mcp/brain/admin-tools.ts` |
-| J1 git questions | 6.2 | new `src/core/project-history/git/reader.ts`; doctor `git-tracked-state-check.ts` |
+| F1 host file of the custom commands | 3.2 | new `src/core/runtime/custom-task-host.ts` with its test. Its caller changes in F3 |
 
-B and K share no file, and F1 depends on no slice. The doctor file of K is touched again by I, and its two commands by H, both later. J1 may be coded now and is merged with pull request 2.
+These four share no file with each other. Three later slices touch files of K again and wait for its merge: F2 (`heal-run.ts`, `payload-inventory.ts`, its new file), I (its four doctor files) and H (its commands).
+
+**Waits for one neighbour:**
+
+| Slice | Tasks | Waits for | Files |
+| --- | --- | --- | --- |
+| J1 git questions | 6.2 | the correction `host-file-and-history-guards` that comes with `host-group-doors`, which edits other functions of the same file | `src/core/project-history/git/reader.ts`, one function added; its test |
 
 **Can start now, but share a file with a neighbour.** The edits are additions or import lines; whichever merges second rebases.
 
 | Slice | Tasks | Files | Shared with |
 | --- | --- | --- | --- |
-| C names | 2.2, 2.3 | `src/core/paths/policy-vocabulary.ts`, `health-defaults.ts`, `policy-errors.ts`, `index.ts`, `docs/modules/core/paths.md`; removed `check-codes.ts` and `lint-kinds.ts` in `src/core/brain/policy/signals/` and upkeep `storage/capacity-error.ts`; the two signal tables; `src/cli/store-path.ts`, `src/cli/brain/help-text.ts`, `hooks/lib/hygiene-digest-text.ts`, `src/mcp/tool-error-codes.ts`, `src/mcp/brain/ingest-source-tools.ts`; the files that declare or read the names in both units | `dream-door`: `policy-vocabulary.ts`, the paths door, `tool-error-codes.ts`; `topics-door`, `pulse-board-door`, `human-view-door`: the paths door; `store-migration-door`: `store-path.ts` |
-| D forwarders | 2.4 | removed `src/core/brain/policy/errors.ts` with its 33 importers; the 14 value importers of `src/core/brain/secrets/owner-protection.ts`; removed `src/core/repairs/requirement-gate.ts` with its two importers; `src/cli/brain/helpers.ts`, `src/core/brain/manifest.ts`, `src/core/brain/idempotency-ledger.ts` | `dream-door`: `src/core/config.ts`, `helpers.ts`, 13 policy files; `pulse-board-door`: two policy files; `topics-door`: `src/cli/dispatch.ts`; `store-migration-door`: `src/core/store-migration/migration-host.ts` |
-| E read groups | 2.5 | `open.ts` and `index.ts` of policy, claims, rules and search, their door tests and contract pages | `dream-door`: policy and rules; `pulse-board-door`: policy |
+| C names | 2.2, 2.3 | `src/core/paths/policy-vocabulary.ts`, `health-defaults.ts`, `policy-errors.ts`, `index.ts`, `docs/modules/core/paths.md`; removed `check-codes.ts` and `lint-kinds.ts` in `src/core/brain/policy/signals/` and upkeep `storage/capacity-error.ts`; the two signal tables; `src/cli/store-path.ts`, `src/cli/brain/help-text.ts`, `hooks/lib/hygiene-digest-text.ts`, `src/mcp/tool-error-codes.ts`, `src/mcp/brain/ingest-source-tools.ts`; the files that declare or read the names in both units | `dream-door`: `policy-vocabulary.ts`, the paths door, `tool-error-codes.ts`; `topics-door`, `pulse-board-door`, `human-view-door`: the paths door; `store-migration-door`: `store-path.ts`; `host-group-doors`: `policy-vocabulary.ts`, the paths door |
+| D forwarders | 2.4 | removed `src/core/brain/policy/errors.ts` with its 33 importers; the 14 value importers of `src/core/brain/secrets/owner-protection.ts`; removed `src/core/repairs/requirement-gate.ts` with its two importers; `src/core/brain/policy/vault-scope/index.ts`; the eight importers of the time shim design Decision 3 names; the row of the shim in `docs/modules/forwarding-paths.md` | `dream-door`: `src/core/config.ts`, `helpers.ts`, 13 policy files; `pulse-board-door`: two policy files; `topics-door`: `src/cli/dispatch.ts`; `store-migration-door`: `src/core/store-migration/migration-host.ts`; `host-group-doors`: `errors.ts`, `owner-protection.ts`, four policy files, and its correction `src/core/config.ts` and `policy/protect.ts` |
+| E read groups | 2.5 | `open.ts` and `index.ts` of policy, claims, rules and search, their door tests and contract pages | `dream-door`: policy and rules; `pulse-board-door`, `host-group-doors`: policy |
+| R creation of a store | 3.6 | `init-store.ts` from upkeep to `src/core/install/`; `src/core/install/init.ts`, `src/cli/dispatch.ts`, `src/cli/store-migration-host.ts`; five test files that import it | `dream-door`: `init-store.ts`; `topics-door`, `task-board-door`, `human-view-door`: `dispatch.ts`; `store-migration-door`: `store-migration-host.ts`; `host-group-doors`: `init.ts`, `dispatch.ts` |
 
-C comes before D in `src/mcp/tool-error-codes.ts`, B before E in `src/core/search/open.ts`.
+C comes before D in `src/mcp/tool-error-codes.ts`, B before E in `src/core/search/open.ts`, D before E in `src/core/brain/policy/open.ts`. D and R both edit `dispatch.ts`: R second.
 
 **Wait for another slice of this change:**
 
 | Slice | Tasks | Waits for | Files | Shared with |
 | --- | --- | --- | --- | --- |
-| F2 ports of upkeep | 3.1, 3.3 | B, C, E | upkeep: every file under `hygiene/` but `session-recall-search.ts`, `governance/` and `storage/`; `dead-letter-recovery.ts`, `dead-weight.ts`, `lint-consolidate.ts`, `page-dedup.ts`, `payload-inventory.ts` after K, `page-lint.ts`, `page-lint-widening.ts`, `stale-dependency.ts`, `vitals.ts`, `watchdog.ts`; in `maintenance/` `collect.ts`, `lane.ts`, `reindex-task.ts`, `relink-anchors-task.ts` | none |
-| F3 the shared files of upkeep | 3.4 | E | upkeep `init-store.ts`, `health-baseline.ts`, `maintenance/lane-tasks.ts`, `maintenance/dream-pass-steps.ts`; `src/core/config.ts`, `src/cli/dispatch.ts`, `src/cli/store-migration-host.ts`, `src/core/install/init.ts` | `dream-door`: the first five; `topics-door`: `lane-tasks.ts`, `dream-pass-steps.ts`, `dispatch.ts`; `pulse-board-door` and `task-board-door`: `lane-tasks.ts`, `dream-pass-steps.ts`; `human-view-door`: `dream-pass-steps.ts`; `store-migration-door`: `store-migration-host.ts` |
+| F2 ports of upkeep | 3.1, 3.3 | B, C, E, K | upkeep: every file under `hygiene/` but `session-recall-search.ts`, `governance/` and `storage/`; `dead-letter-recovery.ts`, `dead-weight.ts`, `lint-consolidate.ts`, `page-dedup.ts`, `heal-run.ts` (one import), `payload-inventory.ts` and the new file of K, `page-lint.ts`, `page-lint-widening.ts`, `stale-dependency.ts`, `vitals.ts`, `watchdog.ts`; in `maintenance/` `collect.ts`, `lane.ts`, `journal.ts`, `reindex-task.ts`, `relink-anchors-task.ts`. `heal-enrich.ts`, `staleness.ts` and in `maintenance/` `action-scorer.ts`, `custom-task-id.ts`, `host-pressure.ts`, `lease.ts` need no port and at most an import line | none |
+| F3 the shared files of upkeep | 3.4 | E, F1 | upkeep `health-baseline.ts`, `maintenance/lane-tasks.ts`, `maintenance/dream-pass-steps.ts`, `maintenance/custom-tasks.ts`; `src/cli/brain/verbs/maintenance.ts`, `src/mcp/brain/admin-tools.ts` | `dream-door`: the first three; `topics-door`, `pulse-board-door`, `task-board-door`: `lane-tasks.ts`, `dream-pass-steps.ts`; `human-view-door`: `dream-pass-steps.ts` |
 | F4 composers | 3.5 | E | `src/cli/brain/helpers.ts`, `src/mcp/rule-claims-operations.ts` | `dream-door`: both |
-| G refusals | 4.1 to 4.3 | F1 to F4 | the upkeep files of design Decision 5, `hooks/hygiene-digest.ts` | `dream-door`, `topics-door`: `lane-tasks.ts` |
-| H door, declaration, importers | 5.1 to 5.6 | G | new `index.ts`, `open.ts`, `module.json`; `docs/module-catalogue.json` and `.md`, `docs/module-store-remainder.md`, `src/core/reliability/probe.ts`, `boundaries/`; the importers of design Decision 7 | `dream-door`: `dream.ts`, `summary.ts`, `dream-tools.ts`, `brief-view-tools.ts`, `review-candidates.ts`, `src/cli/dream/run.ts`; `topics-door`: `digest.ts`, `brief-view-tools.ts`, `src/cli/dream/run.ts`; `pulse-board-door`: `src/cli/dream/run.ts`; the generated files with every module being declared |
-| I ports of the doctor, free files | 6.1 | C, E | doctor: every file but those of J2 | `human-view-door`: `board-check.ts`, `view-writer-check.ts` |
-| J2 ports of the doctor, shared files | 6.3 | I | doctor `check.ts`, `run.ts`, `store-side-pass.ts`, `dream-owner-check.ts`, `dream-queue-check.ts`, `dream-replay-check.ts`, `dream-trigger-check.ts`, `inbox-archive-check.ts`, `migration-check.ts`; new `src/core/runtime/diagnostic-host.ts` | `dream-door`: the first eight; `topics-door` and `pulse-board-door`: `dream-owner-check.ts`, `dream-replay-check.ts`; `task-board-door`: the options of the pass in `run.ts` |
-| L refusals of the doctor | 7.1, 7.2 | I, J1, J2, H | the doctor files of design Decision 5 | as J2 |
-| M door, declaration, importers | 8.1 to 8.5 | L, H | new `index.ts`, `open.ts`, `module.json`; removed `src/core/brain/health/edit-history.ts` and doctor `health/iso-time.ts`; `src/core/store/state-digest-check.ts` and its new home; the commands and tools of design Decision 7 | `dream-door`: `summary.ts`; the generated files as in H |
+| G refusals | 4.1 to 4.4 | D, F1 to F4 | the upkeep files of design Decision 5, `hooks/hygiene-digest.ts`, `src/core/brain/temporal/operator-snapshot.ts` with its three callers | `dream-door`, `topics-door`: `lane-tasks.ts` |
+| H door, declaration, importers | 5.1 to 5.6 | G, R | new `index.ts`, `open.ts`, `module.json`; `docs/module-catalogue.json` and `.md`, `docs/module-store-remainder.md`, `src/core/reliability/probe.ts`, `boundaries/`; the importers of design Decision 7 | `dream-door`: `dream.ts`, `summary.ts`, `dream-tools.ts`, `brief-view-tools.ts`, `review-candidates.ts`, `src/cli/dream/run.ts`; `topics-door`: `digest.ts`, `brief-view-tools.ts`, `src/cli/dream/run.ts`; `pulse-board-door`: `src/cli/dream/run.ts`; the generated files with every module being declared |
+| J0 the fields of the context | 6.0 | none | new `src/core/brain/doctor/host.ts`; doctor `check.ts`, two members added | `dream-door`: `check.ts` |
+| I ports of the doctor, free files | 6.1 | J0, J1, C, E, K | doctor: every file but `check.ts` and those of J2, `git-tracked-state-check.ts` included | `human-view-door`: `board-check.ts`, `view-writer-check.ts` |
+| J2 ports of the doctor, shared files | 6.3 | I | doctor `run.ts`, `store-side-pass.ts`, `dream-owner-check.ts`, `dream-queue-check.ts`, `dream-replay-check.ts`, `dream-trigger-check.ts`, `inbox-archive-check.ts`, `migration-check.ts`; new `src/mcp/diagnostic-host.ts` | `dream-door`: the first seven; `topics-door` and `pulse-board-door`: `dream-owner-check.ts`, `dream-replay-check.ts`; `task-board-door`: the options of the pass in `run.ts` |
+| L refusals of the doctor | 7.1, 7.2 | I, J2, H | the doctor files of design Decision 5 | as J2 |
+| M door, declaration, importers | 8.1 to 8.5 | L, H | new `index.ts`, `open.ts`, `module.json`; removed `src/core/brain/health/edit-history.ts` with its row in `docs/modules/forwarding-paths.md`, and doctor `health/iso-time.ts`; `src/core/store/state-digest-check.ts` and its new home; the commands and tools of design Decision 7 | `dream-door`: `summary.ts`; the generated files as in H |
 | N acceptance | 9.1 to 9.7 | H, M | tests, contract pages, this folder | none |
 
-**What can be coded side by side.** First K, A, B, F1, J1, C and E, seven pieces of work with no file in common except the orders named above. Then F2 and I, which share no file with each other, while D is rebased. The files that wait for a quiet moment of a neighbour are the four of F3 and the eight of J2; start them last. If `dream-door` is close to its merge, F3, F4 and J2 are better after it, since it gives `DoctorPolicy` and the two composers members of its own. Without it the edits are the same and only the rebase falls to the other side.
+**What can be coded side by side.** First K, A, B and F1, then C, D, E and R in the orders named above, and J0. After K, F2 and I, which share no file with each other; I also needs J1 for one check. The files that wait for a quiet moment of a neighbour are the first three of F3 and the first seven of J2; start them last. If `dream-door` is close to its merge, F3, F4 and J2 are better after it, since it gives `DoctorPolicy` and the two composers members of its own. Without it the edits are the same and only the rebase falls to the other side.
 
 ## 0. Base
 
@@ -76,23 +83,25 @@ C comes before D in `src/mcp/tool-error-codes.ts`, B before E in `src/core/searc
 
 - [ ] 2.1 Put the contents of the two location files into `index-location.ts`, point the importers at it and remove both. The test of the search configuration and the snapshot tests keep every assertion. Trace `brain storage`, `brain watchdog` and one search.
 - [ ] 2.2 Move the names of Decision 3 into the three files of `core/paths` and export them. A test compares each value with the one used before. Remove the files Decision 3 names.
-- [ ] 2.3 Point the help text, the hook library and the table of tool errors at the door. Trace `brain help`, the hygiene hook and one tool.
-- [ ] 2.4 Remove the forwarders of the policy errors and of the repairs, point the value importers of the owner protection at the door, and take the time names from the door in the three files Decision 3 lists. Trace `brain help`, `brain page-dedup` and `brain doctor`: each total falls.
+- [ ] 2.3 Point the help text, the hook library and the table of tool errors at the door. Trace `brain help`, the hygiene hook both stopped at a gate and past every gate, and one tool.
+- [ ] 2.4 Remove the forwarders of the policy errors and of the repairs, point the value importers of the owner protection at the door, take the time names from the door in the eight files Decision 3 lists, and point `vault-scope/index.ts` at `load.ts`. Trace `brain help`, `brain page-dedup`, `brain doctor` and the hygiene hook past its gates: each total falls.
 - [ ] 2.5 Add the read groups with their types. For each group a test shows the files it loads and that each member is identical to its owner's export. A trace of its first route shows that no file but the door and the opener arrives.
 
 ## 3. Ports of upkeep (Decision 4)
 
-- [ ] 3.1 Convert the hygiene files, the lint and duplicate files, the storage files, the recovery, the scorecard and the watchdog. `configPath` and the platform folders are required.
-- [ ] 3.2 Create `custom-task-host.ts` and `CustomTaskRunner`. The tests of the custom commands keep their assertions on names, limits, environment and redaction, and run through the host file. One test shows that two runners install one exit listener.
+- [ ] 3.1 Convert `heal-run.ts` and the payload files on the merged correction, the hygiene files, the lint and duplicate files, the storage files, the recovery, the scorecard and the watchdog. `configPath` and the platform folders are required.
+- [ ] 3.2 Create `custom-task-host.ts` and `CustomTaskRunner` with a test in which two runners each hold a running command: the first ends, the second runs to its end, one exit listener is installed, and it ends what still runs when the process exits.
 - [ ] 3.3 Pass `resolveConflict` and `snapshotGate` from the callers.
-- [ ] 3.4 Convert the four shared files. `STORE_INIT_HOST` in `src/core/config.ts` is one frozen record of functions.
+- [ ] 3.4 Convert the three shared files and `custom-tasks.ts`, and pass the runner and `maintenanceEmbeddings` from the maintenance command and tool. The tests of the custom commands keep their assertions on names, limits, environment and redaction, and run through the host file.
 - [ ] 3.5 Extend the composers for commands and tools. The module listing shows no `inner` and no `host` line, and no carried line of C2 or C3 for upkeep.
+- [ ] 3.6 Move `init-store.ts` to `src/core/install/` with `bun scripts/relocate.ts direct` and a plan, preview first, then `verify`. Run its regeneration commands in the order it prints. `boundaries:measure -- --compare` with `--exact` shows equal load sets.
 
 ## 4. Refusals of upkeep (Decision 5)
 
 - [ ] 4.1 Check members first at each entry, before its early returns.
-- [ ] 4.2 Rethrow `MissingOperationError` in every catch listed in 0.3. In the hygiene hook name the member on standard error and exit 0.
-- [ ] 4.3 The table of 1.6 is green for upkeep. A missing member in a lane run leaves no lease, no journal row and no started command.
+- [ ] 4.2 Rethrow `MissingOperationError` in every catch listed in 0.3. In the last catch of the hygiene hook name the member on standard error and exit 0.
+- [ ] 4.3 The table of 1.6 is green for upkeep. `buildLaneTasks` without a runner refuses before it reads the configuration: no lease, no journal row, no started command. `runMaintenance` without a setting reader refuses before a journal row; its rows for a gate stay as they are.
+- [ ] 4.4 Compose the two `upkeepScan` groups in the hygiene hook, and in the callers of the operator snapshot. First add to `tests/hooks/hygiene-digest.test.ts` that the run with a finding leaves standard error empty; with the composition removed that test fails. Trace the hook past its gates: at most its base, and the line is printed. If it is above, use the recorded edge Decision 6 names.
 
 ## 5. Door and declaration of upkeep (Decisions 7 and 8)
 
@@ -105,9 +114,10 @@ C comes before D in `src/mcp/tool-error-codes.ts`, B before E in `src/core/searc
 
 ## 6. Ports of the doctor (Decision 4)
 
-- [ ] 6.1 Convert the checks, the alias verdicts, the health files, the remediation and the repair. The two checks take the environment of their context.
-- [ ] 6.2 Create `reader.ts` with the three questions and their time limits, and use it in the check through the port.
-- [ ] 6.3 Add `DoctorHost`, its record and its members to the options of the pass, convert the shared files and the installation checks, and pass the three upkeep groups. The option `installationChecks` and its tests stay as they are.
+- [ ] 6.0 Write the type `DoctorHost` in `host.ts` and add it and the environment to the context and the options in `check.ts`.
+- [ ] 6.1 Convert the checks after the merged correction, the alias verdicts, the health files, the remediation and the repair. The two checks take the environment of their context.
+- [ ] 6.2 Add `derivedStoreGitState` to the existing `reader.ts` after `host-file-and-history-guards` is merged. Its answers equal those of the check on a repository, a linked worktree, a folder without git and a machine without git.
+- [ ] 6.3 Write the record in `src/mcp/diagnostic-host.ts` and pass it from every caller of `runDoctor` and `applyRepair`. A test shows that each member is identical to its owner's export and that the file imports nothing of `mcp`. Convert the shared files and the installation checks, and pass the three upkeep groups. The option `installationChecks` and its tests stay as they are.
 
 ## 7. Refusals of the doctor (Decision 5)
 
@@ -117,7 +127,7 @@ C comes before D in `src/mcp/tool-error-codes.ts`, B before E in `src/core/searc
 ## 8. Door and declaration of the doctor (Decisions 7 and 8)
 
 - [ ] 8.1 Write the door test, then `open.ts` and `index.ts`. The group `semantic` does not load `run.ts`.
-- [ ] 8.2 Remove the forwarding file of the edit history and the ISO delegate. Move the state digest check to its new file and end its row. Write `module.json`, the catalogue row and the outcome of Hypothesis 15.
+- [ ] 8.2 Remove the forwarding file of the edit history with its register row, once the open pull request the row names no longer imports it, and the ISO delegate. Move the state digest check to its new file and end its row. Write `module.json`, the catalogue row and the outcome of Hypothesis 15.
 - [ ] 8.3 Run the four commands of 5.3.
 - [ ] 8.4 Move the commands and tools of design Decision 7. `brain trigger` opens the doctor only for a scan. Trace each.
 - [ ] 8.5 Write `docs/modules/core/brain/doctor.md` and the promise test.

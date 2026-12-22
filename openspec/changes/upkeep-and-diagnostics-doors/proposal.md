@@ -36,7 +36,7 @@ Commands, tools, findings, codes, answers, exit codes, records and stored bytes 
 
 ## Impact
 
-- Code: both units; `src/core/paths/`; the openers of policy, claims, rules and search; the new files `src/core/store/index-location.ts`, `src/core/runtime/custom-task-host.ts`, `src/core/runtime/diagnostic-host.ts` and `src/core/project-history/git/reader.ts`; the commands and tools that call the units; the importers of the three forwarders.
+- Code: both units; `src/core/paths/`; the openers of policy, claims, rules and search; the new files `src/core/store/index-location.ts`, `src/core/runtime/custom-task-host.ts`, `src/core/brain/doctor/host.ts` and `src/mcp/diagnostic-host.ts`; one more function in `src/core/project-history/git/reader.ts`; `init-store.ts`, which moves from upkeep to `src/core/install/`; the commands and tools that call the units; the importers of the forwarders.
 - Preconditions: `search-door`, on which this change is based, and the correction `upkeep-data-guards`. `store-migration-door`, `dream-door`, `topics-door`, `task-board-door`, `pulse-board-door` and `human-view-door` may merge before or after; `tasks.md` names the files each one shares.
-- Followed by: `host-group-doors`, which claims the three host files. The installation checks stay in the doctor and import no host file, so it has no edge of theirs to redirect.
-- Not changed: commands, options, tools, settings, the store format, and the place of any file with code in the two units except those the design names as removed.
+- Followed by: `host-group-doors`, which claims the host file of the custom commands, the creation of a store and the git reader. The record of the doctor's host reads is entry code. The installation checks stay in the doctor and import no host file, so it has no edge of theirs to redirect.
+- Not changed: commands, options, tools, settings, the store format, and the place of any file with code in the two units except those the design names as moved or removed.

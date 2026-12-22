@@ -4,12 +4,17 @@
 
 ### Requirement: The rules handle has read groups for upkeep and diagnostics
 
-The rules handle SHALL have the further groups `upkeepRecords`, `upkeepWork`, `diagnosticReads` and `diagnosticWork`, which hold the members the design lists. `upkeepRecords` SHALL load no file of the merge, the extraction or the gates. Every member the handle had before SHALL stay in its group.
+The rules handle SHALL have the further groups `upkeepScan`, `upkeepRecords`, `upkeepWork`, `diagnosticReads` and `diagnosticWork`, which hold the members the design lists. `upkeepScan` and `upkeepRecords` SHALL load no file of the merge, the extraction or the gates. Every member the handle had before SHALL stay in its group.
 
 #### Scenario: The lint command
 
 - **WHEN** `o2b brain lint --consolidate` opens `upkeepRecords`
 - **THEN** `merge.ts` and `extract-signals.ts` are not loaded
+
+#### Scenario: The hygiene hook
+
+- **WHEN** the hook opens `upkeepScan` past its gates
+- **THEN** neither the merge nor the extraction is loaded, and its traced total is not above the base
 
 #### Scenario: Identical members
 
