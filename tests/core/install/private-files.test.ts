@@ -204,6 +204,9 @@ describe.skipIf(IS_WINDOWS)("files closed to others stay closed", () => {
     const brain = join(env.vault, "Brain");
     const real = join(brain, "manual-real.md");
     const hop = join(brain, "hop.md");
+    const folder = join(brain, "linked");
+    const shelf = join(brain, "shelf");
+    mkdirSync(shelf);
     const layouts: ReadonlyArray<readonly [string, () => string, boolean]> = [
       ["in the tree", () => "manual-real.md", false],
       ["out of Brain and back", () => "../Brain/manual-real.md", true],
@@ -214,13 +217,21 @@ describe.skipIf(IS_WINDOWS)("files closed to others stay closed", () => {
         true,
       ],
       ["through an absolute link", () => (symlinkSync(real, hop), "hop.md"), true],
+      ["through an absolute folder link", () => (symlinkSync(shelf, folder), "linked/m.md"), true],
+      [
+        "through a relative folder link",
+        () => (symlinkSync("shelf", folder), "linked/m.md"),
+        false,
+      ],
       ["through a relative link", () => (symlinkSync("manual-real.md", hop), "hop.md"), false],
     ];
     for (const [name, target, refused] of layouts) {
       rmSync(hop, { force: true });
+      rmSync(folder, { force: true });
       const { manual, old } = staleManual();
       rmSync(manual);
       writeFileSync(real, old);
+      writeFileSync(join(shelf, "m.md"), old);
       symlinkSync(target(), manual);
       const stderr = spyOn(process.stderr, "write").mockImplementation(() => true);
       let runId: string;

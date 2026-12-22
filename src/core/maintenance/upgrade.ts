@@ -415,34 +415,40 @@ function managedTarget(vault: string, file: UpgradeFilePlan): string {
   return lstatSync(target, { throwIfNoEntry: false })?.isFile() === true ? target : path;
 }
 
+/** Links followed before a chain is taken for a loop, as the system does. */
+const MAX_LINK_HOPS = 40;
+
 /**
- * Whether the restore refuses the snapshot for `path` or for a link its
- * chain passes through. Every link is judged as the restore judges it: by
- * its text, resolved in a tree that is not this vault. A link in an entry
- * the snapshot leaves out is not judged.
+ * Whether the restore refuses the snapshot for `path`: for a link there, in
+ * its chain or in the place of a folder on the way. Every link is judged as
+ * the restore judges it: by its text, resolved in a tree that is not this
+ * vault. A link in an entry the snapshot leaves out is not judged.
  */
 function snapshotRefusesLink(vault: string, path: string): boolean {
   const brain = resolve(brainDirs(vault).brain);
   // No folder can be called this, so a target that climbs out of `Brain/`
   // and back in by name does not land in the tree; the restore refuses it too.
   const extracted = resolve(sep, "\0");
-  const seen = new Set<string>();
-  let at = path;
-  while (!seen.has(at)) {
-    seen.add(at);
-    const rel = relative(brain, at);
-    if (isSnapshotExcludedEntry(rel.split(sep)[0]!)) return false;
-    if (lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink() !== true) break;
-    const inTree = relative(extracted, resolve(extracted, dirname(rel), readlinkSync(at)));
+  let walked: string[] = [];
+  let ahead = relative(brain, path).split(sep);
+  let hops = 0;
+  while (ahead.length > 0) {
+    const [name, ...rest] = ahead as [string, ...string[]];
+    if (walked.length === 0 && isSnapshotExcludedEntry(name)) return false;
+    const at = join(brain, ...walked, name);
+    if (lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink() !== true) {
+      walked.push(name);
+      ahead = rest;
+      continue;
+    }
+    hops += 1;
+    if (hops > MAX_LINK_HOPS) return false;
+    const inTree = relative(extracted, resolve(extracted, ...walked, readlinkSync(at)));
     if (inTree === ".." || inTree.startsWith(`..${sep}`) || isAbsolute(inTree)) return true;
-    at = join(brain, inTree);
+    walked = [];
+    ahead = [...(inTree === "" ? [] : inTree.split(sep)), ...rest];
   }
-  try {
-    // A folder on the way may be a link of its own.
-    return !realpathSync(at).startsWith(`${realpathSync(brain)}${sep}`);
-  } catch {
-    return false;
-  }
+  return false;
 }
 
 function planBrainYaml(vault: string, configPath: string): UpgradeFilePlan {
