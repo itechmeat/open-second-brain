@@ -74,7 +74,14 @@ import {
   BRAIN_SNAPSHOT_EXCLUDED_ENTRIES,
   BRAIN_SNAPSHOTS_REL,
 } from "../brain/path-constants.ts";
-import { atomicCopyFileSync, atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
+import {
+  atomicCopyFileSync,
+  atomicWriteFileSync,
+  LOCK_SIBLING_SUFFIX,
+  lockSiblingOriginal,
+  renameWithRetry,
+} from "../fs-atomic.ts";
+import { DEVICE_TOKEN_FILE } from "../brain/secrets/device-token-path.ts";
 import { requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
 import { snapshotPath } from "../state/machine-state-paths.ts";
 import { extractSnapshotToTemp } from "../snapshots/snapshot.ts";
@@ -100,10 +107,11 @@ import {
   refuseLinkedPlaces,
   restoreMigrationBackups,
   sameEntry,
+  SECRET_FOLDERS,
   snapshotCopyIn,
   type MigrationBackup,
 } from "./backup.ts";
-import { removeDeviceTokens } from "../runtime/device-config.ts";
+import { handBackDeviceTokens, removeDeviceTokens } from "../runtime/device-config.ts";
 import { itemRecords, migrationCatalogue, recordDestination } from "./catalogue.ts";
 import { contentKey, fileCopyVerdicts, itemKey, itemSum, recordsSignature } from "./convert.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
@@ -138,6 +146,7 @@ import {
   type JournalScope,
 } from "./journal-scope.ts";
 import { emptyTally, readFileItem, scanCopyLines, scanLocator } from "./legacy-scan.ts";
+import { claims, isTransientLegacyFile } from "./legacy-claims.ts";
 import { findSyncLeftovers, SYNC_COPY_RULE } from "./sync-leftovers.ts";
 import { MigrationScratch, type SpillMap } from "./spill-map.ts";
 import type { LegacyItem } from "./destinations.ts";
@@ -168,6 +177,8 @@ import {
 
 const ROLLBACK_STATE = ROLLBACK_STATE_FILE;
 const ROLLBACK_JOURNAL = ROLLBACK_JOURNAL_FILE;
+/** The MCP token map of the legacy layout, by its path in the vault. */
+const VAULT_TOKENS_REL = `${SECRET_FOLDERS[0]}/${DEVICE_TOKEN_FILE}`;
 /** Where a rollback copies a legacy tree holding items it could not import or took out. */
 const ROLLBACK_KEPT_DIR = "rollback-kept";
 
@@ -849,6 +860,41 @@ function keepLegacyTree(
   return first;
 }
 
+/**
+ * The files of `Brain/` the restore would replace or delete while no import
+ * can carry them: they differ from the snapshot (`snapshotBrain`), and what
+ * claims them makes no record of them (an accepted skill, `_brain.yaml`, a
+ * sync conflict copy, a link). What a rebuild or a writer in flight makes
+ * again is left out.
+ */
+function changedOutsideImport(vault: string, snapshotBrain: string): string[] {
+  const catalogue = migrationCatalogue(vault);
+  const locators = catalogue.flatMap((e) => e.locators);
+  const carried = catalogue
+    .filter((e) => recordDestination(e) !== null || e.mapping.rebuildable === true)
+    .flatMap((e) => e.locators);
+  const brain = join(vault, BRAIN_ROOT_REL);
+  return [...entriesOf(brain)]
+    .filter((rel) => {
+      const path = join(brain, rel);
+      const name = basename(path);
+      const top = rel.split(sep)[0]!;
+      if (BRAIN_SNAPSHOT_EXCLUDED_ENTRIES.includes(top)) return false;
+      if (top.startsWith(BRAIN_RESTORE_STAGING_PREFIX)) return false;
+      const stat = lstatSync(path);
+      if (stat.isDirectory()) return false;
+      if (stat.isFile()) {
+        if (carried.some((l) => claims(l, path, name))) return false;
+        if (isTransientLegacyFile(locators, path, name)) return false;
+        const locked = lockSiblingOriginal(name);
+        const target = path.slice(0, -LOCK_SIBLING_SUFFIX.length);
+        if (locked !== null && locators.some((l) => claims(l, target, locked))) return false;
+      }
+      return !sameEntry(path, join(snapshotBrain, rel));
+    })
+    .map((rel) => join(brain, rel));
+}
+
 /** The parts of `path` below the vault; refuses a path outside it. */
 function vaultParts(vault: string, path: string): string[] {
   const rel = relative(vault, path);
@@ -877,7 +923,7 @@ function keptCopies(
     const copy = join(into, ...rel);
     prepareCopiesFolder(join(dir, ROLLBACK_KEPT_DIR), protectToOwner);
     mkdirSync(dirname(copy), { recursive: true });
-    cpSync(path, copy);
+    cpSync(path, copy, { verbatimSymlinks: true });
     note(named);
   };
 }
@@ -1079,6 +1125,12 @@ export function rollbackMigration(
     const scope = journalScopeFor(vault, store.device, dir, vaultId);
     let state = readState(dir, () => deviceSwitchedHere(store, store.device));
     const resumed = state?.restored === true;
+    // Before the tree is touched, by the restore or by a resumed replay.
+    // What lies below Brain/ is replaced whole.
+    refuseLinkedPlaces(vault, [
+      BRAIN_ROOT_REL,
+      ...backup.files.map((f) => f.path).filter((p) => !p.startsWith(`${BRAIN_ROOT_REL}/`)),
+    ]);
     const journal = replayJournal(dir);
     if (state === null || !state.restored) {
       // Late legacy writes first, as the removal does (design D11a): what a
@@ -1086,11 +1138,6 @@ export function rollbackMigration(
       // transition import is in neither the snapshot nor the store yet, so
       // the restore below would wipe it. Imported now, the replay writes it
       // back.
-      // Before the tree is touched; what lies below Brain/ is replaced whole.
-      refuseLinkedPlaces(vault, [
-        BRAIN_ROOT_REL,
-        ...backup.files.map((f) => f.path).filter((p) => !p.startsWith(`${BRAIN_ROOT_REL}/`)),
-      ]);
       let noted = writeRestoreRecord(
         dir,
         readRestoreRecord(dir, migration.run_id) ?? {
@@ -1124,9 +1171,9 @@ export function rollbackMigration(
           options.protectToOwner,
         );
         noted = writeRestoreRecord(dir, { ...noted, legacy_tree_kept: legacyTreeKept });
-        const restored_files = restoreBrain(vault, extracted.brainRoot);
-        // A file outside Brain/ is in no snapshot and no import: one changed
-        // since the switch is copied aside, and the copy noted, first.
+        // What the restore replaces and no import carries, changed since the
+        // switch, is copied aside, and the copy noted, first: a file of
+        // Brain/ here, a backed-up one outside it below.
         const keep = keptCopies(
           dir,
           () => noted.legacy_tree_kept,
@@ -1135,6 +1182,15 @@ export function rollbackMigration(
           },
           options.protectToOwner,
         );
+        // The whole tree was copied just now when it held unparseable items.
+        if (late.unparseable === 0) {
+          for (const path of changedOutsideImport(vault, extracted.brainRoot)) {
+            keep(path, vaultParts(vault, path));
+          }
+        }
+        // Again: the import above may have taken minutes.
+        refuseLinkedPlaces(vault, [BRAIN_ROOT_REL]);
+        const restored_files = restoreBrain(vault, extracted.brainRoot);
         const restored_backups = restoreMigrationBackups(
           vault,
           backup,
@@ -1236,6 +1292,13 @@ export function rollbackMigration(
         body: { [AUTHORITY_FIELD]: "human", device: store.device, run_id: migration.run_id },
       }).record.id;
     }
+    // The vault's token map counts again from here on: it says first what the
+    // device copy says, so a stop below never brings a revoked token back.
+    const vaultTokens = {
+      path: join(vault, ...VAULT_TOKENS_REL.split("/")),
+      restored: backup.files.find((f) => f.path === VAULT_TOKENS_REL)?.sha256 ?? null,
+    };
+    handBackDeviceTokens(dir, vaultTokens);
     clearSwitchMarker(store.root, store.device);
     options.hooks?.afterSwitchCleared?.();
     // Until the switch was cleared, other processes wrote to the store. What
@@ -1271,7 +1334,7 @@ export function rollbackMigration(
         .map(({ id, kind }) => ({ id, kind }));
     };
     unbindVaultFromStore(store.root);
-    const tokensAside = removeDeviceTokens(dir, vault);
+    const tokensAside = removeDeviceTokens(dir, vaultTokens);
     writeMigrationState(dir, {
       ...migration,
       phase: "rolled-back",

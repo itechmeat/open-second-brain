@@ -211,6 +211,13 @@ export function runRollback(vault: string, configPath: string, json: boolean): n
       ...result.refused.map((r) => `  ${r.id} ${r.kind}: ${r.reason}`),
       ...ledgerWarning(result.ledger_rows_kept),
       ...onlyInStoreWarning(result.only_in_store),
+      ...(result.device_tokens_aside === null
+        ? []
+        : [
+            "warning: the MCP token map changed in the vault and on this machine since the " +
+              `switch; the vault's counts again, this machine's is kept at ${result.device_tokens_aside}. ` +
+              "Revoke again any token you revoked on this machine since then",
+          ]),
       ...(result.legacy_tree_kept === null
         ? []
         : [

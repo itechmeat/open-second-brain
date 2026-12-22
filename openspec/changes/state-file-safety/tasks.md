@@ -12,4 +12,5 @@
 - [x] 10. A snapshot that survives a vanished lock and misses no renamed page
 - [x] 11. A running process that follows a store created, a switch or a rollback made beside it
 - [x] 12. A rollback that writes back or names what another process recorded while it ran
-- [ ] 13. Archive the change
+- [x] 13. Edits no import carries kept, a token map that keeps its revocations, and a removal that misses no archive
+- [ ] 14. Archive the change

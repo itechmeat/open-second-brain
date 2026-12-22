@@ -2387,7 +2387,11 @@ back: pages you added in between stay, a page you deleted may come back, and
 a page you edited that a record of the store has to replace is copied to the
 same place first, by its path in the vault, and named the same way.
 So is a backed-up file outside `Brain/`, such as a key, that was changed or made
-again since the switch, before its backup replaces it.
+again since the switch, before its backup replaces it, and a file of `Brain/`
+that no import carries (an accepted skill, `_brain.yaml`, a sync conflict copy)
+and an older machine changed. The MCP token map of the machine goes back into
+the vault, so a token revoked since the switch stays revoked; when the vault's
+map changed too, the machine's is set aside and named (`device_tokens_aside`).
 When the place of a
 backed-up file in the vault is reached through a link, no backed-up file is
 put back and the rollback stops with the path: replace the link with a plain
@@ -2425,6 +2429,9 @@ tree has to go back into the vault. When an error refuses the command run
 again, the error message names the folder. It refuses, and moves nothing, while a
 file in the vault is its archived version cut short: that is half a copy or
 your own edit, and the message says how to keep either.
+It also refuses while a folder it had moved is neither in the vault nor in the
+archive (the archive was deleted, or its drive is not connected): put the
+archive back, or follow the message to go on without it.
 
 `o2b store device list` shows every device the store knows: its id, its
 last record, and whether it switched, is still on the `legacy` layout, or

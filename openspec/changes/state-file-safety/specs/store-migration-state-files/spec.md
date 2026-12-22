@@ -11,6 +11,11 @@ A command that finds the backup manifest, the removal marker, the removal journa
 - **WHEN** a migration is resumed and its backup manifest cannot be read
 - **THEN** it takes the backup again before it goes on, and a rollback works afterwards
 
+#### Scenario: The backup is not the whole one of this vault
+
+- **WHEN** a stopped migration is run again and its manifest holds no file list, names another vault, or lists a copy that is gone or changed
+- **THEN** it takes the backup again before it switches, and a rollback works afterwards
+
 #### Scenario: The removal journal is cut
 
 - **WHEN** a removal, a rollback or the automatic removal finds a removal journal it cannot read
@@ -30,6 +35,25 @@ A command that finds the backup manifest, the removal marker, the removal journa
 
 - **WHEN** a rollback stopped during its restore is run again and its restore record cannot be read
 - **THEN** it finishes, and its report names the copy of the tree the stopped run made
+
+#### Scenario: The removal journal names another folder
+
+- **WHEN** a removal journal names an archive that is not the one a removal begun at its time makes
+- **THEN** the journal counts as unreadable, and nothing in that folder is moved or deleted
+
+### Requirement: A resumed removal accounts for what it moved
+
+A removal run again SHALL refuse while a legacy root it began to move is neither in the vault nor in its archive, unless another machine recorded the removal of the tree. The refusal SHALL name the archive and a way on that deletes nothing. A removal SHALL delete a half copy only under a name that belongs to that removal, and SHALL never write a secret through a link that stands under such a name.
+
+#### Scenario: The archive is gone
+
+- **WHEN** the archive folder of a stopped removal was deleted, moved or replaced by an empty one, and the removal is run again
+- **THEN** it records no removal and moves nothing, and it finishes once the archive is back
+
+#### Scenario: A file of the owner looks like a half copy
+
+- **WHEN** the vault holds a file named like the half copy of another removal
+- **THEN** the removal leaves it as it is
 
 ### Requirement: A copy lands whole or not at all
 
@@ -54,6 +78,11 @@ A state rollback and a store rollback SHALL refuse a place reached through a lin
 - **WHEN** a store rollback would restore a secret through a link
 - **THEN** it refuses, names the place, and neither the tree nor the target of the link changes
 
+#### Scenario: `Brain/` became a link after the tree was restored
+
+- **WHEN** a stopped rollback is run again, or writes a record back, and `Brain/` or the folder of a page is a link that leads out of `Brain/`
+- **THEN** nothing is written or removed through the link, and the refusal names the place
+
 #### Scenario: A removal puts the tree back from another drive
 
 - **WHEN** a removal returns the tree to the vault and the archive is on another drive
@@ -63,6 +92,31 @@ A state rollback and a store rollback SHALL refuse a place reached through a lin
 
 - **WHEN** a store rollback puts its backup back
 - **THEN** the changed file is first copied, by its path in the vault, into the folder the report names
+
+#### Scenario: A file of `Brain/` that no import carries was changed since the switch
+
+- **WHEN** an older machine edited or made an accepted skill, `_brain.yaml`, a sync conflict copy or a link, and the store rollback restores the tree
+- **THEN** that file is first copied, by its path in the vault, into the folder the report names
+- **AND** nothing is copied when no such file was changed
+
+### Requirement: A revoked token stays revoked
+
+The migration SHALL note its copy of the MCP token map before it makes it, and a migration run again SHALL replace a copy of its own that nobody changed with the vault's current map. A rollback SHALL give the vault the token map of the machine before it clears the switch. When both maps changed since the copy, the report SHALL name the one set aside.
+
+#### Scenario: The migration stopped around the copy
+
+- **WHEN** a migration stopped before or after it copied the token map, was run again, a token was revoked, and the machine is rolled back
+- **THEN** the revoked token authenticates nobody and every other token still works
+
+#### Scenario: The rollback stops once the switch is cleared
+
+- **WHEN** a token was revoked after the switch and the rollback stops right after it cleared the switch
+- **THEN** the revoked token authenticates nobody, before and after the rollback is run again
+
+#### Scenario: The same map was on the machine before the migration
+
+- **WHEN** the machine is rolled back
+- **THEN** the vault gets the machine's current map, and the machine keeps its own file
 
 ### Requirement: Vaults of one store keep their own records
 

@@ -1,8 +1,8 @@
 --- a/src/core/store-migration/rollback.ts
 +++ b/src/core/store-migration/rollback.ts
-@@ -1080,7 +1080,7 @@
-     let state = readState(dir, () => deviceSwitchedHere(store, store.device));
-     const resumed = state?.restored === true;
+@@ -1132,7 +1132,7 @@
+       ...backup.files.map((f) => f.path).filter((p) => !p.startsWith(`${BRAIN_ROOT_REL}/`)),
+     ]);
      const journal = replayJournal(dir);
 -    if (state === null || !state.restored) {
 +    if (true) {
