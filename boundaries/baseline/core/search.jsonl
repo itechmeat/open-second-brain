@@ -27,7 +27,6 @@
 {"rule":"D1","file":"src/core/search/indexer.ts","target":"src/core/brain/policy/safeguard.ts"}
 {"rule":"D1","file":"src/core/search/indexer.ts","target":"src/core/brain/policy/vault-scope/defaults.ts"}
 {"rule":"D1","file":"src/core/search/indexer.ts","target":"src/core/claims/schema-pack.ts"}
-{"rule":"D1","file":"src/core/search/indexer.ts","target":"src/core/claims/schema-vocab.ts"}
 {"rule":"D1","file":"src/core/search/indexer.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"src/core/search/link-constraints.ts","target":"src/core/claims/schema-pack.ts"}
 {"rule":"D1","file":"src/core/search/link-ratchet.ts","target":"src/core/brain/secrets/owner-protection.ts"}

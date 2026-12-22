@@ -539,6 +539,23 @@ function calledNames(
 const COMMENT = /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
 
 /**
+ * The members the interface `name` declares in `text`, comments removed.
+ * A file that holds the port in another form is refused, so no change of
+ * the declaration empties the port unseen.
+ */
+function portMembers(text: string, name: string): string[] {
+  const body = new RegExp(`^export interface ${name} \\{\\n([\\s\\S]*?)^\\}`, "m").exec(text)?.[1];
+  if (body === undefined) {
+    throw new Error(`no "export interface ${name} {" the census can follow`);
+  }
+  return body
+    .replace(COMMENT, "")
+    .split(";")
+    .map((member) => member.trim())
+    .filter((member) => member !== "");
+}
+
+/**
  * The claims operations a rule writer reads from its caller: the members
  * of `RuleClaimsPort` (`readonly <name>: Claims<Name>Group["<name>"];`),
  * none when the tree holds no such port. A member written in any other
@@ -551,11 +568,8 @@ function claimsPortOf(src: string): ReadonlySet<string> {
   } catch {
     return new Set();
   }
-  const port = /^export interface RuleClaimsPort \{\n([\s\S]*?)^\}/m.exec(text)?.[1] ?? "";
   const members = new Set<string>();
-  for (const member of port.replace(COMMENT, "").split(";")) {
-    const declared = member.trim();
-    if (declared === "") continue;
+  for (const declared of portMembers(text, "RuleClaimsPort")) {
     const m = /^readonly\s+([A-Za-z0-9_$]+)\s*:\s*Claims[A-Za-z]+Group\[\s*"\1"\s*,?\s*\]$/.exec(
       declared,
     );
@@ -603,11 +617,8 @@ function policyPortOf(src: string): ReadonlyMap<string, PolicyMember> {
   for (const m of declarations.matchAll(wrapped)) {
     out.set(m[1]!, { file: resolve(dir, m[2]!), name: m[3]! });
   }
-  const port = /^export interface RulePolicyPort \{\n([\s\S]*?)^\}/m.exec(declarations)?.[1] ?? "";
   const aliased = /^readonly\s+([A-Za-z0-9_$]+)\s*:\s*Policy[A-Za-z]*Group\["([A-Za-z0-9_$]+)"\]$/;
-  for (const member of port.replace(COMMENT, "").split(";")) {
-    const declared = member.trim();
-    if (declared === "") continue;
+  for (const declared of portMembers(declarations, "RulePolicyPort")) {
     const m = aliased.exec(declared);
     const target = m === null ? undefined : out.get(m[2]!);
     if (m === null || target === undefined) {

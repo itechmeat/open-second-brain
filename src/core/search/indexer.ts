@@ -77,7 +77,7 @@ import { extractFrontmatterRelations } from "../graph/frontmatter-relations.ts";
 import { loadSchemaPack, type SchemaPack } from "../claims/schema-pack.ts";
 import { tieredFieldsForKind } from "../paths/index.ts";
 import { parsePinned } from "../rules/preference.ts";
-import { normalizeSchemaToken } from "../claims/schema-vocab.ts";
+import { normalizeSchemaToken } from "../text/index.ts";
 import type { DegradationNotice } from "../integrity/index.ts";
 import { parseFrontmatterTextWithNotices } from "../vault.ts";
 import { appendMetric } from "../audit/metrics.ts";
