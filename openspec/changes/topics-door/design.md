@@ -119,7 +119,8 @@ The template asks for one kind of work per pull request. So each correction is a
 | Promise | Guards | Test |
 | --- | --- | --- |
 | Only the device of the dream owner plans | the gate before the lock and under it, and the read of the role before the first write | `planning-queue.test.ts`, "only the dream owner's device plans" and "a forced takeover that lands after the gate" |
-| A dry pass writes no topic | the pass calls no step on a dry run, and the step returns early | none for the second guard; G10 |
+| A dry pass writes no topic | the pass calls no step on a dry run, and the step returns early | `planning-refusals.test.ts`, "the topic step of a dry pass writes nothing by itself", for the second guard |
+| Planning over an unreadable queue plans nothing | the planning read, which meets the same shard first, and the read of the queue | `planning-refusals.test.ts`, "a work queue that cannot be read in full plans nothing"; it fails only without both |
 
 **Corrected here.** Each was reproduced on scratch data. The correction and its test are one slice.
 
@@ -139,13 +140,13 @@ C4 does not change `brain note` without a topic. Its log event belongs to the au
 | --- | --- | --- |
 | G1 | A pass whose topic records changed since it read them writes nothing | a second writer between the read and the fence |
 | G2 | Planning over an unreadable or pending record plans nothing | one case for a topic shard, a log shard and a pending body |
-| G3 | Planning over an unreadable queue plans nothing | a queue shard that cannot be read, skipped where permissions do not hold |
+| G3 | Planning over an unreadable queue plans nothing | a queue shard with a line no reader can parse |
 | G4 | A question over an unreadable state is unavailable, for all eight operations | the recheck of each |
 | G5 | A freeze refuses every topic change in the three layouts of the machine state | create, attach by note, a completion through the board |
 | G6 | A rejected, private or removed signal causes no shared work item, no request to a hosted provider and no shared route | C1, with a rejection through the review lane |
 | G7 | Two vaults in one process stay apart, for changes, reads, planning and questions | the order A, B, A |
 | G8 | `dream run --config` and `topic --config` read and write only the named store while the environment names another | two stores compared byte by byte |
-| G9 | While a store migration holds its gate, a topic change goes to the store and to no file of the vault, and the pass is refused | records the present behaviour, which stays |
+| G9 | While a store migration holds its gate, a topic change goes to the store and to no file of the vault | records the present behaviour, which stays. What the pass does under the gate is a promise of the dream |
 | G10 | The topic step of a dry pass writes nothing by itself | the step called with a dry run |
 | G11 | An entry of a private lane cannot be put into a topic | an assign that names one; an existing test that covers it is named instead |
 | G12 | Undo records that name each other fold the same in any order | a cycle of two undos, which only a forged record can make |
