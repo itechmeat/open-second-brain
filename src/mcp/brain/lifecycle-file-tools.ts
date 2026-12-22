@@ -28,6 +28,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * next move.
  */
 
+import { absoluteVaultRoot } from "../../core/runtime/connection-context.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { NOTE_REFRESH_OPERATIONS } from "../../core/search/post-write-refresh.ts";
 import {
@@ -492,7 +493,8 @@ async function toolBrainScaffoldStub(
     )
       .openNotes()
       .scaffold();
-    const res = scaffoldStub(ctx.vault, {
+    // The title lookup takes an absolute vault root (the paths door).
+    const res = scaffoldStub(absoluteVaultRoot(ctx.vault), {
       policy: {
         ...(await openRulePolicy()),
         ...(await (await import("../rule-claims-operations.ts")).noteWriteOperations()),

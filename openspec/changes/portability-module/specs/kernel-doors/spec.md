@@ -27,8 +27,8 @@ The `core/text` door SHALL export `CODEC_VERSION`, `CODEC_ESC`, `CODEC_ESC_LITER
 
 #### Scenario: The codec keeps its bytes
 
-- **WHEN** text with long whitespace runs, code spans and the codec's marker character is compressed through the text door and expanded again
-- **THEN** the compressed form equals the recorded codec form of the portability format test, and the expanded text equals the input
+- **WHEN** the sample of the portability format test is compressed through the text door, and text with long whitespace runs, code spans and the codec's marker character is compressed and expanded again
+- **THEN** the compressed sample equals its recorded codec form, and the expanded text equals the input
 
 ### Requirement: The text door holds the prompt injection detector
 

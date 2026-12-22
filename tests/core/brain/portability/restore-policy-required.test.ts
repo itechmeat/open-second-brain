@@ -49,7 +49,7 @@ const preferencesOf = (vault: string): ReadonlyArray<string> =>
 
 function restoreWith(policy: unknown): {
   restored: ReadonlyArray<string>;
-  failed: number;
+  failed: ReadonlyArray<string>;
 } {
   const root = mkTemp("o2b-restore-policy-");
   const vault = join(root, "vault");
@@ -66,7 +66,7 @@ function restoreWith(policy: unknown): {
   });
   return {
     restored: result.restored,
-    failed: result.failed.length,
+    failed: result.failed.map((failure) => failure.detail),
   };
 }
 
@@ -90,7 +90,7 @@ describe("a restore without the operations it reads", () => {
   test("the complete policy restores the row", () => {
     const outcome = restoreWith(testPortabilityPolicy);
     expect(outcome.restored).toEqual(["pref-carried-rule"]);
-    expect(outcome.failed).toBe(0);
+    expect(outcome.failed).toEqual([]);
   });
 });
 

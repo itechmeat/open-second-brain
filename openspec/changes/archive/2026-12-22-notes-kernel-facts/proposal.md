@@ -21,4 +21,4 @@ The second pull request of the notes module lowers three groups of pure facts in
 
 ## Impact
 
-`src/core/paths/` (six existing files and the door), `src/core/text/plain-text.ts` with its door, `tests/contract/kernel-doors.test.ts` and `docs/modules/core/paths.md`. No file is added to the kernel and no load point loads a file more. The groups of the rules handle and the claims door lose the names, as the `notes-module` change records.
+`src/core/paths/` (six existing files and the door), `src/core/text/plain-text.ts` with its door, `tests/contract/kernel-doors.test.ts`, `docs/modules/core/paths.md` and `docs/modules/core/text.md`. No file is added to the kernel and no load point loads a file more. The groups of the rules handle and the claims door lose the names, as the `notes-module` change records.

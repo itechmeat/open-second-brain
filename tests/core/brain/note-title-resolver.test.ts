@@ -11,7 +11,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, parse } from "node:path";
+import { isAbsolute, join, parse, relative } from "node:path";
 
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
@@ -287,6 +287,25 @@ describe("resolveNoteTarget - Obsidian-style title resolution", () => {
     }
     expect(caught).toBeInstanceOf(NoteTitleResolutionError);
     expect((caught as NoteTitleResolutionError).code).toBe("not_found");
+  });
+});
+
+describe("a vault root that is not absolute", () => {
+  test("is refused as the caller's fault, never read against the working folder", () => {
+    writeMd("Daily/a.md");
+    for (const root of ["", " ", relative(process.cwd(), vault) || "."]) {
+      if (isAbsolute(root)) continue; // Windows: the temporary folder is on another drive
+      expect(() => resolveVaultNotePath(root, "Daily/a.md")).toThrow(RangeError);
+      expect(() =>
+        resolveNoteTarget(
+          root,
+          "Daily/a.md",
+          processDirsEnv(),
+          defaultConfigPath(),
+          testRulePolicy,
+        ),
+      ).toThrow(RangeError);
+    }
   });
 });
 

@@ -101,6 +101,14 @@ const ROUTES: ReadonlyArray<Route> = [
     base: 409,
   },
   {
+    label: "session open",
+    args: ["brain", "session", "open", "--target", "Brain/notes/route-pin.md", "--json"],
+    answer: { ok: true },
+    opens: true,
+    pin: 409,
+    base: 409,
+  },
+  {
     label: "panel personas",
     args: ["brain", "panel", "personas", "--json"],
     answer: { ok: true, source: "default" },
@@ -251,4 +259,15 @@ describe("the command routes of the notes door", () => {
       expect(route.pin).toBeLessThanOrEqual(route.base);
     });
   }
+
+  test("brain note loads the topic operations only for a note that names a topic", () => {
+    const loadsTopicWriter = (extra: ReadonlyArray<string>): boolean => {
+      const f = newFixture();
+      const args = ["brain", "note", "route pin note", ...extra, "--json"];
+      const trace = traceCliRoute(args, envFor(f), f.root, ROUTE_NOW_ISO);
+      return trace.files.includes("src/core/topics/note-topic.ts");
+    };
+    expect(loadsTopicWriter([])).toBe(false);
+    expect(loadsTopicWriter(["--topic", "Route pin"])).toBe(true);
+  });
 });

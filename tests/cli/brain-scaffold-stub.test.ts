@@ -17,7 +17,7 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
@@ -118,4 +118,17 @@ test("a target that already resolves exits non-zero and says so", async () => {
 test("an unknown sub-action is a usage error, not a fallback", async () => {
   const res = await runCli(["brain", "scaffold-stub", "invent", "--vault", vault]);
   expect(res.returncode).toBe(2);
+});
+
+test("a relative --vault names the notes an absolute one names", async () => {
+  note("Projects/Real.md", "# Real\n");
+  const relativeVault = relative(process.cwd(), vault);
+  const run = (target: string) =>
+    runCli(["brain", "scaffold-stub", "write", target, "--vault", relativeVault, "--json"]);
+  const missing = await run("Projects/Ghost");
+  expect(missing.returncode).toBe(0);
+  expect(JSON.parse(missing.stdout)).toMatchObject({ path: "Projects/Ghost.md", applied: false });
+  const present = await run("Projects/Real");
+  expect(present.returncode).toBe(1);
+  expect(present.stderr).toContain('"Projects/Real" already resolves to Projects/Real.md');
 });

@@ -15,10 +15,10 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 
 ## 0. Evidence at the start of every part
 
-- [ ] 0.1 Run `bun install --frozen-lockfile`. Confirm the merged prerequisites (`combined-relocation`, the merged doors, the rule lifecycle door with `src/core/rules/index.ts`, and `rule-writer-inputs` with its policy handle members): `docs/module-graduation.md` exists and `bun run boundaries:measure` and `bun run boundaries:catalogue` run; `src/core/brain/notes/record-reads.ts` exists; `src/core/store-engine/module.json` exists; `tests/core/architecture/module-cycles.test.ts` lists `core/brain/notes` as finished. Inspect `git status --short --untracked-files=all` and keep unrelated work.
-- [ ] 0.2 Save the measurement of rule 7. There is no `later` and no `host` line; stop and report if there is one. Compare the file set, the incoming edges and their classes, the `door` lines, the level and its `unmet` lines with the design forecast, and record the differences.
-- [ ] 0.3 Run `bun run boundaries:check -- --base origin/main`; it prints `boundaries: ok`.
-- [ ] 0.4 Run `bun test tests/core/brain/notes tests/core/brain/write-session tests/core/brain/write-batch.test.ts tests/core/brain/pending-lanes.test.ts tests/core/brain/note.test.ts tests/core/brain/templates.test.ts tests/core/brain.inline.test.ts` and record the pass counts. Forecast the changed files of the whole change and apply the overflow rule of design Decision 2: decide whether part B is a pull request of its own and whether the fallback applies.
+- [x] 0.1 Run `bun install --frozen-lockfile`. Confirm the merged prerequisites (`combined-relocation`, the merged doors, the rule lifecycle door with `src/core/rules/index.ts`, and `rule-writer-inputs` with its policy handle members): `docs/module-graduation.md` exists and `bun run boundaries:measure` and `bun run boundaries:catalogue` run; `src/core/brain/notes/record-reads.ts` exists; `src/core/store-engine/module.json` exists; `tests/core/architecture/module-cycles.test.ts` lists `core/brain/notes` as finished. Inspect `git status --short --untracked-files=all` and keep unrelated work.
+- [x] 0.2 Save the measurement of rule 7. There is no `later` and no `host` line; stop and report if there is one. Compare the file set, the incoming edges and their classes, the `door` lines, the level and its `unmet` lines with the design forecast, and record the differences.
+- [x] 0.3 Run `bun run boundaries:check -- --base origin/main`; it prints `boundaries: ok`.
+- [x] 0.4 Run `bun test tests/core/brain/notes tests/core/brain/write-session tests/core/brain/write-batch.test.ts tests/core/brain/pending-lanes.test.ts tests/core/brain/note.test.ts tests/core/brain/templates.test.ts tests/core/brain.inline.test.ts` and record the pass counts. Forecast the changed files of the whole change and apply the overflow rule of design Decision 2: decide whether part B is a pull request of its own and whether the fallback applies.
 
 ## 1. Part A: rules door edges (design Decision 4 item 1; spec: the module imports no inner file of a declared module)
 
@@ -95,34 +95,37 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 - [x] 7.8 Run the tests of 7.2 and 7.4, `tests/mcp/brain-update-append-note.test.ts`, `tests/cli/entry-lazy.test.ts`, `tests/mcp/lane-private-partition-reach-census.test.ts`, `tests/core/architecture/visibility-surface-census.test.ts` and the tests of 0.4. All pass. The comparison of 7.7 prints `findings 0`, with the door the only new load point.
 - [x] 7.9 Run section 9 for this part. Expect no new declaration and only removed D1 entries, those of the migrated edges; the load-time values keep theirs. Compare the `unmet` lines with design Decision 1.
 - [x] 7.10 Show the part B violations of design Acceptance, each in a fresh copy and with its diagnostic: the handler bypass in a verb and in `notes-tools.ts`, and the three census controls.
-- [ ] 7.11 Once its checks are green, run `openspec archive notes-module --yes` and `openspec validate notes-module --type spec --strict` in this part, together with the archive of the policy, secrets and kernel door spec deltas that sections 1 and 2 carried, `notes-kernel-facts` among them unless it was archived earlier. The delta `specs/rules-light-door/spec.md` needs the change `rules-light-door` archived first, so that the capability it modifies exists.
+- [ ] 7.11 Once its checks are green, run `openspec archive notes-module --yes` and `openspec validate notes-module --type spec --strict` in this part, together with the archive of the policy, secrets and kernel door spec deltas that sections 1 and 2 carried, `notes-kernel-facts` excepted, which the declaring pull request archives. The delta `specs/rules-light-door/spec.md` needs the change `rules-light-door` archived first, so that the capability it modifies exists.
 
 ### The declaring pull request
 
-Design Decision 13 replaces the eager door these sections describe: where a box above names an eager export, an accept file, a recorded load-time value or a ceiling of base plus 600, the box is ticked for what that decision states instead.
+Design Decision 13 replaces the eager door these sections describe: where a box above names an eager export, an accept file, a recorded load-time value or a ceiling of base plus 600, the box is ticked for what that decision states instead. In particular, no `accepted-loads.json` was written (6.5, 6.7), because the comparison has no finding; `writeBatchErrorToMcp` keeps its parameters (7.5), because the error classes it reads lie in `core/paths` and need no door; and an owned route is pinned at its head figure with its base figure as the ceiling (7.7).
+
+Sections 0, 8 and 9 hold for every part and are ticked for the parts done so far; the follow-up part of 7.14 runs them again.
 
 - [x] 7.12 Lower the facts only other modules read and the vocabulary a table reads (design Decision 13 items 3 and 4), with the inventory of `tests/contract/kernel-doors.test.ts` and the change `notes-kernel-facts`.
 - [x] 7.13 The opener with its 19 groups, `tests/helpers/notes-groups.ts`, `tests/contract/notes-door.test.ts` and `tests/contract/notes-loads.test.ts`.
+- [x] 7.15 Archive `notes-kernel-facts` in the declaring pull request, which lands the last names it adds to the `kernel-doors` inventory, and run `openspec validate kernel-doors --type spec --strict`.
 - [ ] 7.14 The follow-up part: the 23 synchronous importers under `src/core/` take their notes operations from a value they already receive, with the required members checked first by a `TypeError` naming the member, and their recorded edges end (design Decision 13 item 9). The archive of 7.11 follows it.
 
 ## 8. Gates for every part
 
-- [ ] 8.1 `bun run test`, `bunx tsc --noEmit -p .`, `bun run lint`, `bun run fmt:check`, `bun run check:paths`.
-- [ ] 8.2 `bun test tests/contract --timeout 60000`, `bun run scripts/cli-surface.ts --check`, `bun run scripts/mcp-surface.ts --check`, `bun run scripts/plugin-surface.ts --check`, `bun run scripts/store-golden.ts --check`. No snapshot, fixture or exclusion changes.
-- [ ] 8.3 `bun test tests/scripts/boundaries-*.test.ts tests/scripts/relocation-*.test.ts`.
-- [ ] 8.4 `bun run sync-plugin-mirrors:check`, `bun run scripts/sync-version.ts --check`, `bun run catalog:check`, `bun run link-ratchet:check`, `bun run check:hermes-scan`.
-- [ ] 8.5 `PATH="$PWD/scripts:$PATH" python -m unittest discover -s tests/python -v`. Confirm the live schema case ran.
-- [ ] 8.6 `openspec validate notes-module --strict` (before part B archives the change). Compare `git diff --name-only origin/main` and the untracked files with the part's scope and its forecast.
+- [x] 8.1 `bun run test`, `bunx tsc --noEmit -p .`, `bun run lint`, `bun run fmt:check`, `bun run check:paths`.
+- [x] 8.2 `bun test tests/contract --timeout 60000`, `bun run scripts/cli-surface.ts --check`, `bun run scripts/mcp-surface.ts --check`, `bun run scripts/plugin-surface.ts --check`, `bun run scripts/store-golden.ts --check`. No snapshot, fixture or exclusion changes.
+- [x] 8.3 `bun test tests/scripts/boundaries-*.test.ts tests/scripts/relocation-*.test.ts`.
+- [x] 8.4 `bun run sync-plugin-mirrors:check`, `bun run scripts/sync-version.ts --check`, `bun run catalog:check`, `bun run link-ratchet:check`, `bun run check:hermes-scan`.
+- [x] 8.5 `PATH="$PWD/scripts:$PATH" python -m unittest discover -s tests/python -v`. Confirm the live schema case ran.
+- [x] 8.6 `openspec validate notes-module --strict` (before part B archives the change). Compare `git diff --name-only origin/main` and the untracked files with the part's scope and its forecast.
 
 ## 9. Records for every part
 
-- [ ] 9.1 Run `bun run boundaries:update -- --base origin/main`, then `bun run boundaries:check -- --base origin/main`. A second update writes nothing. Compare the baseline with the base by rule, file and target, and the report and cycles with `$T/base/`. Never hand-edit a record.
-- [ ] 9.2 Run `bun run boundaries:catalogue`; it prints `RESULT pass` twice and exits 0. On a copy of the JSON form, the row `allow` of a declared module set to `[]` exits 1.
-- [ ] 9.3 Run `bun run scripts/pack-manifest.ts --write` and `bun run pack:check`. Run `bunx bun@1.4.4 run build:openclaw` with the CI pin; keep `openclaw/index.js` only if it changed, after a second build in `$T` gives the same bytes.
+- [x] 9.1 Run `bun run boundaries:update -- --base origin/main`, then `bun run boundaries:check -- --base origin/main`. A second update writes nothing. Compare the baseline with the base by rule, file and target, and the report and cycles with `$T/base/`. Never hand-edit a record.
+- [x] 9.2 Run `bun run boundaries:catalogue`; it prints `RESULT pass` twice and exits 0. On a copy of the JSON form, the row `allow` of a declared module set to `[]` exits 1.
+- [x] 9.3 Run `bun run scripts/pack-manifest.ts --write` and `bun run pack:check`. Run `bunx bun@1.4.4 run build:openclaw` with the CI pin; keep `openclaw/index.js` only if it changed, after a second build in `$T` gives the same bytes.
 
 ## 10. Report for every part
 
-- [ ] 10.1 Report every box, ticked or with its reason; each deviation from the design; the measurement before and after; the dispositions of the importers that keep an edge; the accepted loads by load point with their reasons; the route loads; the baseline difference by rule and partition; the changed files by category against the forecast; and anything in this list that did not match the code.
+- [x] 10.1 Report every box, ticked or with its reason; each deviation from the design; the measurement before and after; the dispositions of the importers that keep an edge; the accepted loads by load point with their reasons; the route loads; the baseline difference by rule and partition; the changed files by category against the forecast; and anything in this list that did not match the code.
 
 ## Workflow follow-up
 

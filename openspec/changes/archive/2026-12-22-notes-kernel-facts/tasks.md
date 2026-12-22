@@ -11,4 +11,4 @@
 
 ## 2. Archive
 
-- [ ] 2.1 Run `openspec archive notes-kernel-facts --yes` in the pull request that lands this change, and `openspec validate kernel-doors --type spec --strict`.
+- [x] 2.1 Run `openspec archive notes-kernel-facts --yes` in the pull request that lands this change, and `openspec validate kernel-doors --type spec --strict`.

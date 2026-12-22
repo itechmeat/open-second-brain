@@ -167,7 +167,7 @@ For a fixed vault, the last segment of its path included, and a fixed clock, eve
 
 #### Scenario: Formats recorded on the base
 
-- **WHEN** the fixture vault is exported through the door and through the commands with the clock pinned
+- **WHEN** the fixture vault is exported through the door, and the codec sample compressed through the `core/text` door, and both are taken through the commands with the clock pinned
 - **THEN** the preferences JSON, the preferences `llms.txt`, the bank bundle, the graph, the Open Knowledge Format bundle, the knowledge pack and the codec form equal their recorded files byte for byte after the masks of the design, and the written knowledge pack passes its integrity check
 
 #### Scenario: The released digest form
