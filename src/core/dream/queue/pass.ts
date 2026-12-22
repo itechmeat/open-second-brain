@@ -49,10 +49,13 @@ export function openQueuePass(
   };
 }
 
-/** Apply the answers accepted since the last pass (top of the pass). */
-export function applyAtPassStart(pass: DreamQueuePass): void {
+/** Apply the answers accepted since the last pass (top of the pass), with what it read of the session logs. */
+export function applyAtPassStart(
+  pass: DreamQueuePass,
+  boardReads: DreamOptions["boardReads"],
+): void {
   try {
-    const result = applyAccepted(pass.queue);
+    const result = applyAccepted(pass.queue, boardReads !== undefined ? { boardReads } : {});
     pass.applied += result.applied.length;
     for (const failure of result.failed) {
       pass.warnings.push({
@@ -109,6 +112,7 @@ export function withModelWork(summary: DreamRunSummary, pass: DreamQueuePass): D
       });
     }
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     pass.warnings.push({ code: "dream-queue-read-failed", message: message(err) });
   }
   const front = pass.front;

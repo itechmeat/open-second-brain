@@ -9,6 +9,11 @@ import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import {
+  openDream,
+  type BoardDreamReads,
+  type DreamWorkContext,
+} from "../../../../src/core/dream/index.ts";
+import {
   claimDreamOwner,
   claimSettled,
   readDreamOwner,
@@ -33,6 +38,7 @@ import { registerDreamWorkOperation } from "../../../../src/core/dream/queue/ope
 import * as streamRead from "../../../../src/core/store/read/stream-read.ts";
 import * as appender from "../../../../src/core/store/appender.ts";
 import * as processLock from "../../../../src/core/store/process-lock.ts";
+import { MissingOperationError } from "../../../../src/core/paths/index.ts";
 import { join } from "node:path";
 import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
 import {
@@ -352,5 +358,118 @@ describe("failWork", () => {
     expect(item.attempts).toBe(1);
     expect(item.last_reason).toBe("timeout");
     expect(item.retry_at).toBe(new Date(clock + 60_000).toISOString());
+  });
+});
+
+describe("what an operation is handed", () => {
+  const PROBE = "fixture-context";
+  type Call = "apply" | "currentInput" | "serve";
+  let seen: Array<{ readonly call: Call; readonly context: DreamWorkContext }>;
+  let refuseIn: Call | null;
+  let remove: () => void;
+
+  /** Notes the context of `call`, or refuses there as an operation whose caller left a member out. */
+  function note(call: Call, context: DreamWorkContext): void {
+    seen.push({ call, context });
+    if (refuseIn === call) throw new MissingOperationError(`${PROBE} ${call} needs a member`);
+  }
+
+  beforeEach(() => {
+    seen = [];
+    refuseIn = null;
+    remove = registerDreamWorkOperation({
+      name: PROBE,
+      closedPredecessor: "cancel",
+      validate: () => null,
+      currentInput: (item, context) => {
+        note("currentInput", context);
+        return { input_hash: item.body.input_hash };
+      },
+      serve: async (_item, context) => {
+        note("serve", context);
+        return { served: true };
+      },
+      apply: (_item, _answer, context) => {
+        note("apply", context);
+        return [];
+      },
+    });
+    produceWork(q, spec("s1", { operation: PROBE }));
+  });
+
+  afterEach(() => remove());
+
+  function accept(): string {
+    const lease = takeWork(q, { run: "r1" }).item!;
+    answerWork(q, {
+      item: lease.id,
+      generation: lease.generation,
+      lease_token: lease.lease_token,
+      value: "yes",
+      agent: "a",
+      model: "m",
+    });
+    return lease.id;
+  }
+
+  async function serve(): Promise<void> {
+    const { serveTake } = await openDream().executor();
+    await serveTake(q, { admits: () => true, want: 1, now: now(), failed: () => undefined });
+  }
+
+  const reads: BoardDreamReads = {
+    storeId: "store-a",
+    admitted: 0,
+    withheld: 0,
+    sessions: new Map(),
+  };
+
+  test("the queue's own hash of an input, at every call", async () => {
+    await serve();
+    accept();
+    applyAccepted(q);
+    expect(new Set(seen.map((s) => s.call))).toEqual(new Set(["serve", "currentInput", "apply"]));
+    const { dreamWorkInputHash } = await openDream().queue();
+    for (const { context } of seen) {
+      expect(context.work.dreamWorkInputHash).toBe(dreamWorkInputHash);
+    }
+  });
+
+  test("the reads of the pass, at its apply and at no other call", async () => {
+    await serve();
+    const id = accept();
+    expect(applyAccepted(q, { boardReads: reads }).applied).toEqual([id]);
+    expect(seen.length).toBeGreaterThan(2);
+    for (const { call, context } of seen) {
+      expect([call, context.boardReads]).toEqual([call, call === "apply" ? reads : undefined]);
+    }
+  });
+
+  test("no reads where the caller made none, after an apply that had some", () => {
+    accept();
+    applyAccepted(q, { boardReads: reads });
+    produceWork(q, spec("s2", { operation: PROBE }));
+    accept();
+    applyAccepted(q);
+    expect(
+      seen.filter((s) => s.call === "apply").map((s) => s.context.boardReads !== undefined),
+    ).toEqual([true, false]);
+  });
+
+  test("a missing operation of an apply is refused by name and the item stays accepted", () => {
+    const id = accept();
+    refuseIn = "apply";
+    expect(() => applyAccepted(q)).toThrow(MissingOperationError);
+    expect(stateOf(id).state).toBe("accepted");
+  });
+
+  test("a missing operation of a serve and of a recheck is refused by name and nothing is leased", async () => {
+    refuseIn = "serve";
+    await expect(serve()).rejects.toBeInstanceOf(MissingOperationError);
+    refuseIn = "currentInput";
+    expect(() => takeWork(q, { run: "r1" })).toThrow(MissingOperationError);
+    expect([...readDreamWork(a, { now: clock }).items.values()].map((i) => i.state)).toEqual([
+      "waiting",
+    ]);
   });
 });

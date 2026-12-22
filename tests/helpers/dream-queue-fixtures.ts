@@ -21,6 +21,9 @@ import {
 import { dreamWorkInputHash } from "../../src/core/dream/queue/records.ts";
 import type { DreamWorkItem } from "../../src/core/dream/queue/fold.ts";
 
+/** The functions of the queue a hand-made context of an operation carries, as the queue fills them. */
+export const TEST_WORK: DreamWorkContext["work"] = { dreamWorkInputHash };
+
 export const FIXTURE_CLOSED = "fixture-closed";
 export const FIXTURE_TEXT = "fixture-text";
 export const FIXTURE_EFFECT_KIND = "fixture-effect";

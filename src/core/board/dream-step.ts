@@ -90,7 +90,7 @@ import {
   PROPOSAL_QUIET,
   STATE_DEFERRED,
 } from "./constants.ts";
-import { offerSessionLogs, withBoardApplyReads } from "./board-candidates-operation.ts";
+import { offerSessionLogs } from "./board-candidates-operation.ts";
 import { offerBoardQuestions } from "./board-questions-operations.ts";
 // The board's dream work operations are registered for the pass that applies their answers.
 import "./dream-operations.ts";
@@ -570,11 +570,10 @@ export function renderQuietQuestions(
   ].join("\n");
 }
 
-/** The board step of the pass list, with the pass-start apply reads it hands its operation. */
+/** The board step of the pass list. */
 export function boardDreamPassStep(): DreamPassStep {
   return {
     name: "board",
-    beforePass: ({ opts, applyAccepted }) => withBoardApplyReads(opts.boardReads, applyAccepted),
     run: ({ summary, opts, vault, store, owned }) =>
       withBoardPass(summary, opts, vault, store, owned),
   };

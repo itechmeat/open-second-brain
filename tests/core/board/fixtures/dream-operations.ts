@@ -10,7 +10,6 @@ import { testPlace } from "../../../helpers/dream-place.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { withBoardApplyReads } from "../../../../src/core/board/board-candidates-operation.ts";
 import { runBoardDreamStep } from "../../../../src/core/board/dream-step.ts";
 import { readScanLedger, type ScanEntry } from "../../../../src/core/board/scan-ledger.ts";
 import { readDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
@@ -108,7 +107,7 @@ export function queueOf(env: OpsEnv): DreamQueue {
 export async function boardPass(env: OpsEnv) {
   const reads = await readsOf(env.d);
   try {
-    withBoardApplyReads(reads, () => applyAccepted(queueOf(env)));
+    applyAccepted(queueOf(env), reads === null ? {} : { boardReads: reads });
   } catch {
     // As the pass's own apply (`applyAtPassStart`): a queue that cannot be read applies nothing.
   }
@@ -129,7 +128,7 @@ export async function boardPass(env: OpsEnv) {
  */
 export async function applyWithReads(env: OpsEnv) {
   const reads = await readsOf(env.d);
-  return withBoardApplyReads(reads, () => applyAccepted(queueOf(env)));
+  return applyAccepted(queueOf(env), reads === null ? {} : { boardReads: reads });
 }
 
 /** The items of `operation` the queue holds, in queue order. */

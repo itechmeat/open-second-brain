@@ -33,7 +33,10 @@ import {
   queueStatusAt,
 } from "../../../src/core/dream/queue/queue.ts";
 import { waitingByOperation } from "../../../src/core/dream/queue/status-view.ts";
-import { dreamWorkBodyRejection } from "../../../src/core/dream/queue/records.ts";
+import {
+  dreamWorkBodyRejection,
+  dreamWorkInputHash,
+} from "../../../src/core/dream/queue/records.ts";
 import { DREAM_WORK_ITEM_KIND } from "../../../src/core/dream/queue/constants.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -65,6 +68,7 @@ import { card, topic, topicStatus } from "./fixtures/projection.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { testDreamStatus } from "../../helpers/dream-operations.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -426,6 +430,7 @@ const contextOf = (e: OpsEnv) => ({
   place: testPlace(),
   vault: e.d.e.vault,
   now: Date.now(),
+  work: TEST_WORK,
 });
 
 describe("the recheck, the device rule and the apply of the board operations (14.1c)", () => {

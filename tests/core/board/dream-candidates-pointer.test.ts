@@ -26,7 +26,6 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { withBoardApplyReads } from "../../../src/core/board/board-candidates-operation.ts";
 import { BOARD_CANDIDATES_PROMPT } from "../../../src/core/board/board-item-spec.ts";
 import { readLocal } from "../../../src/core/board/action-writes.ts";
 import * as provenance from "../../../src/core/board/provenance.ts";
@@ -51,6 +50,7 @@ import {
   type OpsEnv,
 } from "./fixtures/dream-operations.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
 
 let env: OpsEnv | undefined;
 afterEach(() => {
@@ -88,6 +88,7 @@ async function serveOn(
     store,
     vault: null,
     now: Date.now(),
+    work: TEST_WORK,
     boardHost: BOARD_HOST,
   });
 }
@@ -317,7 +318,7 @@ describe("the apply takes the turns from the reads made before the pass (part B 
     await fakeAgent(e, answer);
     rmSync(path);
     const reads = await readsOf(e.d);
-    withBoardApplyReads(reads, () => applyAccepted(queueOf(e)));
+    applyAccepted(queueOf(e), reads === null ? {} : { boardReads: reads });
     expect(itemsOf(e)[0]!.applied?.effects).toEqual(["rejected:log-changed"]);
     writeFileSync(path, bytes);
     await boardPass(e);

@@ -44,6 +44,7 @@ import {
   type OpsEnv,
 } from "./fixtures/dream-operations.ts";
 import { card, topic } from "./fixtures/projection.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -259,7 +260,13 @@ describe("board-route in the pass (14.1e)", () => {
     expect(routeTo(shared).applied?.effects?.length).toBe(1);
     // The card changed (its topic set): the private topic's question is stale.
     const other = routeTo(own);
-    const context = { store: e.store(), place: testPlace(), vault: e.d.e.vault, now: Date.now() };
+    const context = {
+      store: e.store(),
+      place: testPlace(),
+      vault: e.d.e.vault,
+      now: Date.now(),
+      work: TEST_WORK,
+    };
     expect(dreamWorkOperation(ROUTE)!.currentInput(other, context)).toBeNull();
   });
 

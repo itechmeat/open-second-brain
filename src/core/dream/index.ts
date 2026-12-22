@@ -36,9 +36,6 @@ export type {
   DreamStepResult,
 } from "./dream-step.ts";
 export type {
-  BoardDreamReads,
-  BoardSessionLogs,
-  BoardSessionRead,
   ClosedQuestionsRun,
   DreamBoardOutcome,
   DreamGateOverrides,
@@ -58,8 +55,12 @@ export type { DreamAgentCommand } from "./queue/agent-config.ts";
 export type { DreamWorkStateName } from "./queue/constants.ts";
 export type { DreamWorkAnswer, DreamWorkItem, DreamWorkState } from "./queue/fold.ts";
 export type {
+  BoardDreamReads,
+  BoardSessionLogs,
+  BoardSessionRead,
   DreamWorkAsk,
   DreamWorkContext,
+  DreamWorkFunctions,
   DreamWorkInput,
   DreamWorkOperation,
   DreamWorkReads,

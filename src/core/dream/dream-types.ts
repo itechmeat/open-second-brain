@@ -22,6 +22,7 @@ import {
 import type { PolicyDreamSettingsGroup } from "../brain/policy/index.ts";
 import type { RetireSibling, RulesDreamPassGroup } from "../rules/index.ts";
 import { DREAM_SCAN_MEMBERS, type DreamScanOperations } from "./dream-scan.ts";
+import type { BoardDreamReads } from "./queue/operations.ts";
 import type { DreamQueue } from "./queue/queue.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { DreamPhaseSummary } from "./dream-phases.ts";
@@ -344,67 +345,6 @@ export interface ClosedQuestionsRun {
   };
 }
 
-/** The session adapter turns of one log, declared by the reading pass. */
-export type DreamBoardSessionRole = "user" | "assistant" | "system" | "tool" | "meta";
-
-/** How a card's project was found, in the board's vocabulary. */
-export type DreamBoardProjectVia = "linked" | "repository" | "explicit";
-
-/** One turn of a session transcript, as the board reads it. */
-export interface DreamBoardSourceTurn {
-  readonly index: number;
-  readonly role: DreamBoardSessionRole;
-  readonly text: string;
-  readonly inserted?: true;
-  readonly sidechain?: true;
-  readonly agentId?: string;
-}
-
-/** The turns of one session's log, as the session adapters read them. */
-export interface BoardSessionRead {
-  readonly adapter: string;
-  readonly turns: ReadonlyArray<DreamBoardSourceTurn>;
-}
-
-/** Every log of this machine that names one session, as read. */
-export interface BoardSessionLogs {
-  readonly logs: ReadonlyArray<BoardSessionRead>;
-  readonly whole: boolean;
-}
-
-/** One admitted log read whole before the pass. */
-export interface DreamBoardOfferLog {
-  readonly path: string;
-  readonly readPath?: string;
-  readonly size?: number;
-  readonly session: string;
-  readonly runtime: string;
-  readonly project: string | null;
-  readonly projectVia: DreamBoardProjectVia | null;
-  readonly turns: ReadonlyArray<DreamBoardSourceTurn>;
-}
-
-/** One pointed log, as its board item's apply reads it. */
-export type DreamBoardPointedLog =
-  | {
-      readonly size: number;
-      readonly hash: string;
-      readonly adapter: string;
-      readonly turns: ReadonlyArray<DreamBoardSourceTurn>;
-    }
-  | { readonly changed: true; readonly unreached?: true };
-
-/** What the board step is handed: this machine's session logs, read before the pass. */
-export interface BoardDreamReads {
-  readonly storeId: string;
-  readonly admitted: number;
-  readonly withheld: number;
-  readonly sessions: ReadonlyMap<string, BoardSessionLogs>;
-  readonly logs?: ReadonlyArray<DreamBoardOfferLog>;
-  readonly applied?: ReadonlyMap<string, DreamBoardPointedLog>;
-  readonly pointed?: ReadonlyMap<string, boolean>;
-}
-
 /** A progress stage a tail step reports as: start, done, or stopped at the deadline. */
 export interface TailStage {
   start(): void;
@@ -441,15 +381,6 @@ export interface DreamPassStages {
 /** One step of the dream pass's hand-over: the board, topic and view steps arrive as a list. */
 export interface DreamPassStep {
   readonly name: string;
-  /**
-   * Wraps the queue's apply of accepted answers at the top of a live pass;
-   * it calls `applyAccepted` exactly once. The pass applies them once
-   * whether or not any step wraps the apply.
-   */
-  readonly beforePass?: (context: {
-    readonly opts: DreamOptions;
-    readonly applyAccepted: () => void;
-  }) => void;
   run(context: {
     readonly summary: DreamRunSummary;
     readonly opts: DreamOptions;

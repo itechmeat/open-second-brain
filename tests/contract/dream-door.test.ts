@@ -35,7 +35,12 @@ const LOADS_ON_DEMAND = [
 ];
 
 /** Members two groups hold: the server of an agent session takes its own from one group. */
-const SHARED_WITH_EXECUTOR = ["dreamQueueOn", "openDreamOwnerStore", "readDreamOwner"];
+const SHARED_WITH_EXECUTOR = [
+  "dreamQueueOn",
+  "openDreamOwnerStore",
+  "readDreamOwner",
+  "readDreamWork",
+];
 
 /**
  * The shipped edges past the door, by the reason each stays: a later change of the

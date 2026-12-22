@@ -135,10 +135,16 @@ export interface DreamQueueGroup
       | "DreamQueueUnboundError"
       | "approveWork"
       | "cancelWork"
+      | "dreamQueueForPass"
       | "dreamQueueOn"
+      | "dreamWorkItemBody"
+      | "produceWork"
+      | "readDreamWork"
+      | "recheckAccepted"
       | "rejectWork"
       | "retryWork"
-    > {}
+    >,
+    Pick<typeof import("./queue/records.ts"), "dreamWorkInputHash"> {}
 
 /** The queueStatus group: the state of the queue and of the agent. */
 export interface DreamQueueStatusGroup extends Pick<
@@ -376,9 +382,10 @@ export function openDream(): DreamHandle {
       };
     },
     async queue(): Promise<DreamQueueGroup> {
-      const [queueConstants, queueQueue] = await Promise.all([
+      const [queueConstants, queueQueue, queueRecords] = await Promise.all([
         import("./queue/constants.ts"),
         import("./queue/queue.ts"),
+        import("./queue/records.ts"),
       ]);
       return {
         DREAM_WORK_STATES: queueConstants.DREAM_WORK_STATES,
@@ -386,7 +393,13 @@ export function openDream(): DreamHandle {
         DreamQueueUnboundError: queueQueue.DreamQueueUnboundError,
         approveWork: queueQueue.approveWork,
         cancelWork: queueQueue.cancelWork,
+        dreamQueueForPass: queueQueue.dreamQueueForPass,
         dreamQueueOn: queueQueue.dreamQueueOn,
+        dreamWorkInputHash: queueRecords.dreamWorkInputHash,
+        dreamWorkItemBody: queueQueue.dreamWorkItemBody,
+        produceWork: queueQueue.produceWork,
+        readDreamWork: queueQueue.readDreamWork,
+        recheckAccepted: queueQueue.recheckAccepted,
         rejectWork: queueQueue.rejectWork,
         retryWork: queueQueue.retryWork,
       };

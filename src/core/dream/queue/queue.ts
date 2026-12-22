@@ -76,6 +76,7 @@ import {
   dreamWorkElsewhere,
   dreamWorkOperation,
   dreamWorkTraits,
+  type BoardDreamReads,
   type DreamWorkContext,
   type DreamWorkReads,
 } from "./operations.ts";
@@ -172,6 +173,22 @@ export function dreamQueueForPass(
 ): DreamQueue {
   requireDreamPlace(options.place, "dreamQueueForPass");
   return { store, ...options, passOwner: owner };
+}
+
+/** What every call of an operation is handed for `queue` at `now`. */
+export function dreamWorkContext(queue: DreamQueue, now: number): DreamWorkContext {
+  return {
+    store: queue.store,
+    vault: queue.vault,
+    now,
+    place: queue.place,
+    work: { dreamWorkInputHash },
+    ...(queue.reads !== undefined ? { reads: queue.reads } : {}),
+    ...(queue.boardHost !== undefined ? { boardHost: queue.boardHost } : {}),
+    ...(queue.preferencePageProse !== undefined
+      ? { preferencePageProse: queue.preferencePageProse }
+      : {}),
+  };
 }
 
 // ----- Reading ----------------------------------------------------------
@@ -461,17 +478,7 @@ class Step {
   }
 
   get context(): DreamWorkContext {
-    return {
-      store: this.#queue.store,
-      vault: this.#queue.vault,
-      now: this.now,
-      place: this.#queue.place,
-      ...(this.#queue.reads !== undefined ? { reads: this.#queue.reads } : {}),
-      ...(this.#queue.boardHost !== undefined ? { boardHost: this.#queue.boardHost } : {}),
-      ...(this.#queue.preferencePageProse !== undefined
-        ? { preferencePageProse: this.#queue.preferencePageProse }
-        : {}),
-    };
+    return dreamWorkContext(this.#queue, this.now);
   }
 
   get store(): StoreHandle {
@@ -1434,8 +1441,16 @@ export interface ApplyResult {
   readonly failed: ReadonlyArray<{ readonly item: string; readonly reason: string }>;
 }
 
-/** Apply every accepted answer, in queue order, on the owner's device. */
-export function applyAccepted(queue: DreamQueue): ApplyResult {
+/**
+ * Apply every accepted answer, in queue order, on the owner's device. A
+ * pass hands over what it read of the session logs (`boardReads`), which
+ * each apply finds in its context.
+ */
+export function applyAccepted(
+  queue: DreamQueue,
+  options: { readonly boardReads?: BoardDreamReads } = {},
+): ApplyResult {
+  const { boardReads } = options;
   return entry(queue, (step) => {
     step.settle();
     const applied: string[] = [];
@@ -1452,7 +1467,10 @@ export function applyAccepted(queue: DreamQueue): ApplyResult {
       // Topic planning applies these under its own lock.
       if (operation.appliedBy === "planning") continue;
       try {
-        const effects = operation.apply(item, item.answer, step.context);
+        const effects = operation.apply(item, item.answer, {
+          ...step.context,
+          ...(boardReads !== undefined ? { boardReads } : {}),
+        });
         step.write(item.partition, DREAM_WORK_APPLIED_KIND, {
           item: item.id,
           generation: item.answer.generation,

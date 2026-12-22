@@ -16,9 +16,16 @@ import {
 } from "../../../src/core/topics/decide-operations.ts";
 import { TOPIC_MILESTONE_KIND, TOPIC_QUESTION_KIND } from "../../../src/core/topics/constants.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
 
 let f: ClosedFixture;
-const context = () => ({ store: f.a, place: testPlace(), vault: null, now: f.still() });
+const context = () => ({
+  store: f.a,
+  place: testPlace(),
+  vault: null,
+  now: f.still(),
+  work: TEST_WORK,
+});
 
 beforeEach(() => {
   f = closedFixture();

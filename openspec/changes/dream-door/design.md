@@ -321,11 +321,13 @@ Time is stated for `active-inject`, `brain dream` and `dream run`: the median of
 | `dayDue` | `trigger/due.ts` | the MCP server and the session hook, on a due day |
 | `dayStatus` | `trigger/status.ts` | `dream status` |
 | `forget` | `trigger/forget.ts` | the settings verbs and tools |
-| `queue` | `queue/queue.ts`, `queue/constants.ts` | `dream queue` |
+| `queue` | `queue/queue.ts`, `queue/constants.ts`, `queue/records.ts` | `dream queue`, and the board's part of a pass: `dreamQueueForPass`, `produceWork`, `dreamWorkItemBody`, `readDreamWork`, `recheckAccepted`, `dreamWorkInputHash` |
 | `queueStatus` | `queue/status-view.ts` | the status forms |
 | `replayStatus` | `replay/status-view.ts` | the status forms |
 | `agent` | under `queue/`: `agent-config.ts`, `agent-check.ts`, `agent-presets.ts`, `agent-verified.ts` | `dream agent` |
 | `executor` | under `queue/`: `dream-session.ts`, `operations.ts`, `queue.ts`, `run-record.ts`, `serve.ts`, `rollup-work.ts`, `agent-check.ts`; `openDreamOwnerStore` and `readDreamOwner` of `owner/` | `src/mcp/dream-executor.ts` |
+
+An operation of the queue is handed what it needs of the queue in its context, which one function builds for every call: `work` with `dreamWorkInputHash`, and `boardReads`, what the caller read of the session logs before the pass, for an apply at the start of that pass and for no other call. The types of the reads stand beside the context. A step of the pass only runs; the hook `beforePass`, with which the board's step wrapped the apply in a value held by the process, ends. The requirement for the context stands in the change `task-board-door`, whose operations read it.
 
 The composers are a group of their own, because a status, the doctor and the queue take them without a pass or a scan. The two members of `owner/` stand in the executor group too, so that the server of an agent session does not load `owner/status.ts`.
 

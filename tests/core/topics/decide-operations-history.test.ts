@@ -15,6 +15,7 @@ import {
   readTopicQuestionState,
 } from "../../../src/core/topics/decide-operations.ts";
 import { closedFixture, T0, type ClosedFixture } from "./fixtures/closed-fixture.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
 
 let f: ClosedFixture;
 
@@ -69,8 +70,13 @@ describe("human-readable", () => {
     const op = dreamWorkOperation("human-readable")!;
     expect(op.validate({ value: { provider: "p", model: "m", p: 0.1 } }, item)).toBeNull();
     expect(
-      op.currentInput(item, { place: testPlace(), store: f.a, vault: null, now: f.still() })
-        ?.input_hash,
+      op.currentInput(item, {
+        place: testPlace(),
+        store: f.a,
+        vault: null,
+        now: f.still(),
+        work: TEST_WORK,
+      })?.input_hash,
     ).toBe(item.body.input_hash);
     appendRecord(f.a, {
       partition: "shared",
@@ -80,7 +86,13 @@ describe("human-readable", () => {
       body: { authority: "agent", record: note, keep: false },
     });
     expect(
-      op.currentInput(item, { place: testPlace(), store: f.a, vault: null, now: f.still() }),
+      op.currentInput(item, {
+        place: testPlace(),
+        store: f.a,
+        vault: null,
+        now: f.still(),
+        work: TEST_WORK,
+      }),
     ).toBeNull();
   });
 });

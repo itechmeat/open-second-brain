@@ -600,7 +600,7 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/dream/dream-apply.ts": 5,
   "src/core/dream/dream-scan.ts": 3,
   "src/core/dream/dream.ts": 1,
-  "src/core/dream/queue/pass.ts": 2,
+  "src/core/dream/queue/pass.ts": 3,
   "src/core/dream/queue/queue.ts": 1,
   "src/core/dream/queue/serve.ts": 3,
   "src/core/dream/trigger/check.ts": 1,

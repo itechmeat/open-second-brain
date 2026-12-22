@@ -47,6 +47,7 @@ import {
   writeLog,
   type OpsEnv,
 } from "./fixtures/dream-operations.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
 
 let env: OpsEnv | undefined;
 afterEach(() => {
@@ -368,6 +369,7 @@ describe.skipIf(CHMOD_CANNOT_DENY)(
             store: e.store(),
             vault: null,
             now: Date.now(),
+            work: TEST_WORK,
           }),
         ).toBeNull();
         expect(
@@ -442,6 +444,7 @@ describe("ruling 8: currentInput answers unavailable where the read cannot be ma
           store: e.store(),
           vault: null,
           now: Date.now(),
+          work: TEST_WORK,
         }),
       );
       expect(withheld).toEqual({ unavailable: true, input_hash: item!.body.input_hash });
@@ -451,6 +454,7 @@ describe("ruling 8: currentInput answers unavailable where the read cannot be ma
           store: withoutPrivate,
           vault: null,
           now: Date.now(),
+          work: TEST_WORK,
         }),
       ).toEqual({ unavailable: true, input_hash: item!.body.input_hash });
     }

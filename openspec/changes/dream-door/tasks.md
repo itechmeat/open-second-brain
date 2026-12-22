@@ -79,6 +79,7 @@ Each of 3.4 to 3.6 begins with the failing rows of G6 for its port and brings th
 - [x] 6.3 `brain settings` and the settings tool load the group `forget` before the write, only when `resolveSettingName` gives `dream.auto`; test the prefixed and the padded name. The writers that never write that key pass the operation that raises.
 - [x] 6.4 Turn the type imports of recorded importers to the door. Pin the recorded edges.
 - [x] 6.5 Write `tests/cli/dream-routes.test.ts`. Lower pins with slack. State the times.
+- [x] 6.6 The members of the group `queue` the board's part of a pass takes, and the context of a work operation with `work` and `boardReads`, built in one place; the hook `beforePass` ends. Tests: `tests/core/brain/dream-queue/queue-additions.test.ts` and `tests/core/brain/dream-pass-steps.test.ts`.
 
 ## 7. Protocol evidence (design "Contract and tier 2 evidence")
 

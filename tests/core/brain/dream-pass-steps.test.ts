@@ -19,7 +19,12 @@ import { join } from "node:path";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { dream } from "../../../src/core/dream/dream.ts";
 import { applyDreamBundle } from "../../../src/core/dream/dream-stage.ts";
-import { DreamHostMissingError, type DreamHost } from "../../../src/core/dream/dream-types.ts";
+import {
+  DreamHostMissingError,
+  type DreamHost,
+  type DreamOptions,
+} from "../../../src/core/dream/dream-types.ts";
+import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import { dreamPassHost } from "../../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
@@ -177,8 +182,11 @@ describe("the apply of accepted answers at the top of a live owner pass", () => 
     pages: [],
   });
 
-  /** How many times an owned live pass with `passSteps` applied the queue's accepted answers. */
-  function appliesOf(passSteps: DreamHost["passSteps"]): number {
+  /** The reads each apply of the queue's accepted answers got in an owned live pass with `passSteps`. */
+  function appliesOf(
+    passSteps: DreamHost["passSteps"],
+    boardReads?: DreamOptions["boardReads"],
+  ): Array<DreamOptions["boardReads"]> {
     const d = dreamEnv("o2b-dream-steps-apply-", { switched: true });
     const apply = spyOn(queuePass, "applyAtPassStart");
     try {
@@ -191,10 +199,11 @@ describe("the apply of accepted answers at the top of a live owner pass", () => 
           platformDirsEnv: processDirsEnv(),
           now: onDay(31),
           place: testPlace(defaultConfigPath()),
+          ...(boardReads !== undefined ? { boardReads } : {}),
         },
         testDreamHost({ passSteps, healEnrichment }),
       );
-      return apply.mock.calls.length;
+      return apply.mock.calls.map(([, reads]) => reads);
     } finally {
       apply.mockRestore();
       d.e.cleanup();
@@ -202,22 +211,36 @@ describe("the apply of accepted answers at the top of a live owner pass", () => 
     }
   }
 
-  test("applies them once when no step wraps the apply", () => {
-    expect(appliesOf([])).toBe(1);
-  });
-
-  test("applies them once inside every wrapping step, the last step outermost", () => {
-    const order: string[] = [];
-    const wrapping = (name: string): DreamHost["passSteps"][number] => ({
+  test("applies them once, whatever the steps", () => {
+    const step = (name: string): DreamHost["passSteps"][number] => ({
       name,
-      beforePass: ({ applyAccepted }) => {
-        order.push(`${name} in`);
-        applyAccepted();
-        order.push(`${name} out`);
-      },
       run: ({ summary }) => summary,
     });
-    expect(appliesOf([wrapping("first"), wrapping("second")])).toBe(1);
-    expect(order).toEqual(["second in", "first in", "first out", "second out"]);
+    expect(appliesOf([])).toEqual([undefined]);
+    expect(appliesOf([step("first"), step("second")])).toEqual([undefined]);
+  });
+
+  test("hands them the reads made before the pass", () => {
+    const reads = { storeId: "store-a", admitted: 0, withheld: 0, sessions: new Map() };
+    const [handed, ...more] = appliesOf([], reads);
+    expect(handed).toBe(reads);
+    expect(more).toEqual([]);
+  });
+
+  test("a missing operation is refused by name and is no warning of the pass", () => {
+    const pass = {
+      get queue(): never {
+        throw new MissingOperationError("the queue needs a member");
+      },
+      produced: 0,
+      applied: 0,
+      abstained: 0,
+      warnings: [],
+    };
+    expect(() => queuePass.applyAtPassStart(pass, undefined)).toThrow(MissingOperationError);
+    expect(() => queuePass.withModelWork({ warnings: [] } as never, pass)).toThrow(
+      MissingOperationError,
+    );
+    expect(pass.warnings).toEqual([]);
   });
 });

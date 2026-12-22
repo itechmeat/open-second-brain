@@ -58,6 +58,7 @@ import {
   FIXTURE_TEXT,
   registerFixtureOperations,
   type FixtureOperations,
+  TEST_WORK,
 } from "../../../helpers/dream-queue-fixtures.ts";
 import { makeMachines, type Machines } from "../../view/fixtures/machines.ts";
 
@@ -728,7 +729,13 @@ describe("applyAccepted", () => {
     });
     const folded = stateOf(id);
     const op = dreamWorkOperation(FIXTURE_CLOSED)!;
-    const context = { store: a, place: testPlace(), vault: null, now: Date.now() };
+    const context = {
+      store: a,
+      place: testPlace(),
+      vault: null,
+      now: Date.now(),
+      work: TEST_WORK,
+    };
     const first = op.apply(folded, folded.answer!, context);
     const second = op.apply(folded, folded.answer!, context);
     expect(second).toEqual(first);

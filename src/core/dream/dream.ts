@@ -513,17 +513,7 @@ function dreamRun(
   // Answers accepted since the last pass are applied first, on the
   // owner's device only (dream-queue/pass.ts; never on a dry run).
   // A board-candidates apply takes its log's turns from the reads made before the pass.
-  // The apply runs exactly once; a step's `beforePass` wraps it.
-  if (queue !== null && !dryRun) {
-    let applyAccepted: () => void = () => applyAtPassStart(queue);
-    for (const step of host?.passSteps ?? []) {
-      const before = step.beforePass;
-      if (before === undefined) continue;
-      const inner = applyAccepted;
-      applyAccepted = () => before({ opts, applyAccepted: inner });
-    }
-    applyAccepted();
-  }
+  if (queue !== null && !dryRun) applyAtPassStart(queue, opts.boardReads);
   const runId = formatRunId(now);
   const base = {
     vault,

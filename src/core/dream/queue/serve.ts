@@ -25,7 +25,13 @@ import {
   dreamWorkServe,
   type DreamWorkContext,
 } from "./operations.ts";
-import { readDreamWork, releaseWork, takeWorkBatch, type DreamQueue } from "./queue.ts";
+import {
+  dreamWorkContext,
+  readDreamWork,
+  releaseWork,
+  takeWorkBatch,
+  type DreamQueue,
+} from "./queue.ts";
 
 /** The outcome of the one diagnostic line a serve that threw leaves (fixed words). */
 export const DREAM_WORK_SERVE_FAILED = "serve-failed";
@@ -48,28 +54,14 @@ export interface ServedWork {
   readonly failed: number;
 }
 
-/** The context an operation's serve and reread get for `queue` at `now`, as the queue builds it. */
-export function serveContext(queue: DreamQueue, now: number): DreamWorkContext {
-  return {
-    store: queue.store,
-    vault: queue.vault,
-    now,
-    place: queue.place,
-    ...(queue.reads !== undefined ? { reads: queue.reads } : {}),
-    ...(queue.boardHost !== undefined ? { boardHost: queue.boardHost } : {}),
-    ...(queue.preferencePageProse !== undefined
-      ? { preferencePageProse: queue.preferencePageProse }
-      : {}),
-  };
-}
-
 /**
  * Walk the ready, due items `filter` admits, in the fair order of the
  * run (`fair-share.ts`), until `want`
  * of them may be handed: an item of an operation without `serve` as it
  * is, one whose serve answers a payload with it. One whose serve answers
  * nothing or throws is passed over, and is stale when its `currentInput`
- * answers `null` too. Reads only; never throws past a serve.
+ * answers `null` too. Reads only; of what a serve throws, only a missing
+ * operation is passed on.
  */
 export async function serveReadyWork(
   queue: DreamQueue,
@@ -81,7 +73,7 @@ export async function serveReadyWork(
     readonly share?: DreamWorkShare;
   },
 ): Promise<ServedWork> {
-  const context = serveContext(queue, input.now);
+  const context = dreamWorkContext(queue, input.now);
   const state = readDreamWork(queue.store, {
     now: input.now,
     ...(queue.reads !== undefined ? { reads: queue.reads } : {}),

@@ -48,6 +48,7 @@ import { initStore } from "../../../../src/core/store/store-init.ts";
 import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
 import { homeEnv } from "../../../helpers/platform.ts";
+import { TEST_WORK } from "../../../helpers/dream-queue-fixtures.ts";
 
 let tmp: string;
 let vault: string;
@@ -342,7 +343,13 @@ describe("produceRollupWork", () => {
             agent: "agent",
             model: "model",
           },
-          { store: store(), vault, now: Date.now(), place: testPlace(configPath) },
+          {
+            store: store(),
+            vault,
+            now: Date.now(),
+            place: testPlace(configPath),
+            work: TEST_WORK,
+          },
         ),
       ).toThrow("not under Brain/rollups/");
     }
@@ -380,7 +387,13 @@ describe("produceRollupWork", () => {
           agent: "agent",
           model: "model",
         },
-        { store: otherStore, vault, now: Date.now(), place: testPlace(otherConfig) },
+        {
+          store: otherStore,
+          vault,
+          now: Date.now(),
+          place: testPlace(otherConfig),
+          work: TEST_WORK,
+        },
       );
       expect(
         readStreamRecords(otherRoot, "private", { stream: "events" }).records.filter(
@@ -524,6 +537,7 @@ describe("produceRollupWork", () => {
       vault,
       place: testPlace(configPath),
       now: NOW.getTime(),
+      work: TEST_WORK,
     });
     expect(current).toEqual({
       input_hash: dreamWorkInputHash([successor.id]),

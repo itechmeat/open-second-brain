@@ -21,6 +21,7 @@ import {
 import { DREAM_TOPIC_USES } from "../../../src/core/decision-model/questions-topics.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import * as streamRead from "../../../src/core/store/read/stream-read.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
 
 let f: ClosedFixture;
 
@@ -46,6 +47,7 @@ function inputOf(item: ReturnType<typeof routeItem>) {
     store: f.a,
     vault: null,
     now: f.still(),
+    work: TEST_WORK,
   });
 }
 
