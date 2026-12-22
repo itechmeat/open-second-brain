@@ -32,6 +32,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import {
   buildPayloadInventory,
   collectPayloadGarbage,
+  MORE_UNREAD,
   type PayloadGcResult,
 } from "../../../core/upkeep/payload-inventory.ts";
 import {
@@ -41,6 +42,7 @@ import {
   PayloadRefError,
   PayloadRegistry,
 } from "../../../core/brain/payload-registry.ts";
+import { describeErrorChain } from "../../output.ts";
 import { brainVerbContext, CliError, fail, ok, okJson, parse } from "../helpers.ts";
 
 const USAGE =
@@ -156,7 +158,7 @@ function payloadGc(argv: string[]): number {
       ignoreUnread: (flags["ignore-unread"] as string[] | undefined) ?? [],
     });
   } catch (err) {
-    return fail(`brain payload gc failed: ${(err as Error).message ?? err}`);
+    return fail(`brain payload gc failed: ${describeErrorChain(err)}`);
   }
   const complete = result.unread.length === 0;
   if (flags["json"] === true) {
@@ -222,13 +224,13 @@ function payloadGc(argv: string[]): number {
 /** What the operator can do about places the gc could not read. */
 function waysOut(unread: PayloadGcResult["unread"]): string {
   const own = unread.find((gap) => gap.ignorable);
-  const fixed = unread.some((gap) => !gap.ignorable);
+  const fixed = unread.some((gap) => !gap.ignorable && gap.path !== MORE_UNREAD);
   return (
     "Make each place readable and run it again" +
     (own === undefined
       ? ""
       : ", or, when you know that nothing there names a payload, name the place: " +
-        `--ignore-unread ${JSON.stringify(own.path)} (repeat it for each place)`) +
+        `--ignore-unread "${own.path}" (repeat it for each place)`) +
     (fixed ? ". `o2b brain doctor` tells more about a part of the brain store" : "")
   );
 }

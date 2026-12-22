@@ -29,8 +29,17 @@
  * Running `o2b init --vault <path>` again is the remedy a refusal names.
  */
 
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  statSync,
+} from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 
 import { readDeviceId } from "../config.ts";
 import { atomicWriteFileSync, sleepSync } from "../fs-atomic.ts";
@@ -65,6 +74,7 @@ export interface VaultBinding {
 /** A vault a store was bound to before another one was. */
 export interface EarlierVault {
   readonly vault: string;
+  readonly dev: string | null;
   readonly ino: string | null;
 }
 
@@ -127,7 +137,8 @@ interface DirIdentity {
   readonly ino: string | null;
 }
 
-function realPathOf(vault: string): string {
+/** The real path of `vault`, or its absolute path when it cannot be looked at. */
+export function realPathOf(vault: string): string {
   try {
     return realpathSync(vault);
   } catch {
@@ -240,14 +251,27 @@ function readBindingEntries(path: string): unknown[] {
 
 const isEarlierVault = (value: unknown): value is EarlierVault => {
   const v = value as Record<string, unknown> | null;
-  return typeof v === "object" && typeof v?.["vault"] === "string" && nullableString(v["ino"]);
+  return (
+    typeof v === "object" &&
+    typeof v?.["vault"] === "string" &&
+    nullableString(v["dev"]) &&
+    nullableString(v["ino"])
+  );
 };
+
+/** The vaults `binding` lists as bound before it, or null when the list is damaged. */
+function earlierOf(binding: VaultBinding): ReadonlyArray<EarlierVault> | null {
+  const earlier: unknown = binding.earlier ?? [];
+  return Array.isArray(earlier) && earlier.every(isEarlierVault) ? earlier : null;
+}
 
 /** A vault bound to a store on this machine, now or before, and what is wrong with it. */
 export interface BoundVault {
   readonly vault: string;
   /** Set when the folder bound under that path is not there now. */
   readonly gone: string | null;
+  /** Whether any folder is at that path, the bound one or another. */
+  readonly there: boolean;
 }
 
 /**
@@ -262,39 +286,63 @@ export function vaultsBoundToStore(root: string, storeId: string | null): BoundV
   for (const entry of readBindingEntries(path)) {
     if (!isBinding(entry)) throw new VaultBindingsUnreadableError(path);
     if (!sameStore(entry, root, storeId)) continue;
-    const earlier: unknown = entry.earlier ?? [];
-    if (!Array.isArray(earlier) || !earlier.every(isEarlierVault)) {
-      throw new VaultBindingsUnreadableError(path);
-    }
+    const earlier = earlierOf(entry);
+    if (earlier === null) throw new VaultBindingsUnreadableError(path);
     for (const one of [entry, ...earlier]) if (!found.has(one.vault)) found.set(one.vault, one);
   }
   return [...found.values()].map(({ vault, ino }) => {
+    const there = existsSync(vault);
     // An unmounted disk leaves an empty folder with another file id.
-    const now = existsSync(vault) ? identityOf(vault).ino : null;
-    const gone = !existsSync(vault)
-      ? "it is a vault bound to this brain store, and it is not there now"
-      : ino !== null && now !== null && ino !== now
-        ? "another folder is there now than the vault bound to this brain store"
-        : null;
-    return { vault, gone };
+    const now = there ? identityOf(vault).ino : null;
+    let gone: string | null = null;
+    if (!there) {
+      gone = "it is a vault bound to this brain store, and it is not there now";
+    } else if (ino !== null && now !== null && ino !== now) {
+      gone = "another folder is there now than the vault bound to this brain store";
+    }
+    return { vault, gone, there };
   });
+}
+
+/** Where a damaged binding file, or a copy of it, is kept. */
+const setAsidePath = (path: string): string => `${path}.unreadable-${Date.now()}`;
+
+/**
+ * Names of the damaged binding files kept beside the binding file. A vault
+ * only one of them lists is known to nothing else on this machine.
+ */
+export function bindingFilesSetAside(path: string = vaultBindingPath()): string[] {
+  try {
+    return readdirSync(dirname(path)).filter((name) =>
+      name.startsWith(`${basename(path)}.unreadable-`),
+    );
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw err;
+  }
 }
 
 /**
  * The bindings an explicit bind keeps: the file's, or none once a damaged
  * file is moved aside (`<file>.unreadable-<time>`), so the bind repairs
- * the file and the damaged one is kept for a look. A file that cannot be
- * read at all is not moved (it may be whole, behind a short lock): the
- * refusal is rethrown.
+ * the file and the damaged one is kept for a look. A file with a damaged
+ * entry the bind drops is copied aside for the same reason. A file that
+ * cannot be read at all is not moved (it may be whole, behind a short
+ * lock): the refusal is rethrown.
  */
-function bindingsToKeep(path: string): VaultBinding[] {
+function bindingsToKeep(path: string, drops: (binding: VaultBinding) => boolean): VaultBinding[] {
+  let entries: unknown[];
   try {
-    return readVaultBindings(path);
+    entries = readBindingEntries(path);
   } catch (err) {
     if (!(err instanceof VaultBindingsUnreadableError) || err.failure === "io") throw err;
-    renameSync(path, `${path}.unreadable-${Date.now()}`);
+    renameSync(path, setAsidePath(path));
     return [];
   }
+  const damaged = (entry: unknown): boolean =>
+    !isBinding(entry) || (drops(entry) && earlierOf(entry) === null);
+  if (entries.some(damaged)) copyFileSync(path, setAsidePath(path));
+  return entries.filter(isBinding);
 }
 
 /**
@@ -366,16 +414,19 @@ export function bindVaultToStore(
   const path = vaultBindingPath();
   mkdirSync(dirname(path), { recursive: true });
   withLocalLock(path, () => {
-    const known = bindingsToKeep(path);
-    const kept = known.filter((b) => !sameStore(b, store.root, store.storeId));
+    const replaced = (b: VaultBinding): boolean => sameStore(b, store.root, store.storeId);
+    const known = bindingsToKeep(path, replaced);
+    const kept = known.filter((b) => !replaced(b));
     const earlier = new Map<string, EarlierVault>();
     for (const old of known) {
       if (kept.includes(old)) continue;
       for (const one of [old, ...(Array.isArray(old.earlier) ? old.earlier : [])]) {
         if (!isEarlierVault(one) || samePath(one.vault, identity.path)) continue;
-        // The same folder under a new path was moved, not replaced.
-        if (one.ino !== null && one.ino === identity.ino && !existsSync(one.vault)) continue;
-        earlier.set(one.vault, { vault: one.vault, ino: one.ino });
+        // The same folder under a new path was moved, not replaced. A file
+        // id alone does not say so: another volume may use the same one.
+        const same = one.ino !== null && one.ino === identity.ino && one.dev === identity.dev;
+        if (same && !existsSync(one.vault)) continue;
+        earlier.set(one.vault, { vault: one.vault, dev: one.dev, ino: one.ino });
       }
     }
     if (earlier.size > 0) binding = { ...bound, earlier: [...earlier.values()] };

@@ -1746,7 +1746,8 @@ export const VERB_HELP: Record<string, string> = {
     "--apply removes them behind a recovery point. While a place that may name a\n" +
     "payload cannot be read, gc names that place, removes nothing and exits 1.\n" +
     "Links to folders outside the vault are read. --ignore-unread <place> goes on\n" +
-    "without a place gc named, when you know that nothing there names a payload.\n" +
+    "without a place gc named and all below it, when you know that nothing there\n" +
+    "names a payload.\n" +
     "gc names the vaults whose pages it read. A vault bound to the brain store by an\n" +
     "earlier version and replaced since is not known, so a payload only its pages\n" +
     "name counts as unreferenced; check the list before --apply.\n",
@@ -1790,8 +1791,9 @@ export const VERB_HELP: Record<string, string> = {
     "usage: o2b brain git <ingest|status|find|mine> [args] [--vault V] [--json]\n" +
     "ingest <repo-path> [--max-count N]  walk a worktree read-only, store\n" +
     "commit/tag records + digest note under Brain/projects/git/<repo-key>/.\n" +
-    "At most N commits a run (default 1000); run it again for what is left.\n" +
-    "A named N brings the newest N commits first.\n" +
+    "At most N commits a run (default 1000). A first run keeps the newest N;\n" +
+    "a later one says what it left, and the next run reads that. A named N\n" +
+    "brings the newest N first, so a larger N reaches further back.\n" +
     "status  per-repo watermarks and record counts.\n" +
     "find [text] [--repo K] [--file F] [--author A] [--since S] [--until U]\n" +
     "[--limit N]  query ingested history newest-first.\n" +

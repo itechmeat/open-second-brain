@@ -20,8 +20,6 @@
  * payloads it names are unknown, so none may be called unreferenced.
  */
 
-import { resolve } from "node:path";
-
 import { resolveVault } from "../config.ts";
 import { peekStateLayout } from "../state/layout.ts";
 import type { StorePartition } from "../store/constants.ts";
@@ -30,7 +28,11 @@ import { withoutSeenRecording } from "../store/seen-shards.ts";
 import { forEachPartitionRecord } from "../store/state-digest.ts";
 import { inspectStore } from "../store/store-open.ts";
 import { partitionDir, resolveConfiguredStoreRoot, vaultStoreRoot } from "../store/store-paths.ts";
-import { vaultsBoundToStore } from "../vault-adapter/vault-binding.ts";
+import {
+  bindingFilesSetAside,
+  realPathOf,
+  vaultsBoundToStore,
+} from "../vault-adapter/vault-binding.ts";
 
 /** One folder whose files may name payloads. */
 export interface ReferenceFolder {
@@ -138,16 +140,27 @@ export function outsideReferences(vault: string, configPath?: string): OutsideRe
       // vault that uses its store, so the configured vault and every vault
       // bound to the store count, whichever one the caller named.
       const others = new Set<string>();
+      const missing = new Set<string>();
       const configured = resolveVault(configPath);
-      if (configured !== null) others.add(resolve(configured));
+      if (configured !== null) others.add(realPathOf(configured));
       try {
         const root = resolveConfiguredStoreRoot(configPath).root;
         for (const bound of vaultsBoundToStore(root, layout.storeId)) {
           if (bound.gone !== null) {
             gaps.push({ path: bound.vault, reason: bound.gone, ignorable: true });
-          } else {
-            others.add(resolve(bound.vault));
           }
+          // A folder that took the place of the bound one is read as well.
+          if (bound.there) others.add(realPathOf(bound.vault));
+          else missing.add(realPathOf(bound.vault));
+        }
+        for (const file of bindingFilesSetAside()) {
+          gaps.push({
+            path: "vault bindings",
+            reason:
+              `a damaged list of bound vaults was set aside as ${file}, and a vault only it names ` +
+              "is not known; delete it once every vault in it is bound again",
+            ignorable: true,
+          });
         }
       } catch {
         gaps.push({
@@ -156,7 +169,7 @@ export function outsideReferences(vault: string, configPath?: string): OutsideRe
         });
       }
       for (const other of others) {
-        if (other === resolve(vault) || gaps.some((gap) => gap.path === other)) continue;
+        if (other === realPathOf(vault) || missing.has(other)) continue;
         folders.push({
           root: other,
           label: other,

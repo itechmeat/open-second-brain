@@ -93,7 +93,7 @@ import {
   rmSync,
   statSync,
 } from "node:fs";
-import { dirname, join, posix } from "node:path";
+import { dirname, join, posix, relative, sep } from "node:path";
 
 import { continuityLogDir } from "../audit/continuity/store.ts";
 import {
@@ -221,6 +221,8 @@ const SKIPPED_DIR_NAMES: ReadonlySet<string> = new Set([".git", "node_modules", 
 const SKIPPED_PATHS: ReadonlySet<string> = new Set([BRAIN_PAYLOADS_REL, BRAIN_SNAPSHOTS_REL]);
 /** Unread places listed by name; the rest are counted. */
 const MAX_UNREAD_LISTED = 100;
+/** What the row that counts the rest is called. */
+export const MORE_UNREAD = "...";
 /** Bytes of a file held at a time, and the longest text a ref takes (see {@link refsInFile}). */
 const READ_PIECE_BYTES = 1024 * 1024;
 const MAX_REF_CHARS = 128;
@@ -282,7 +284,10 @@ export function scanPayloadReferences(
     else list.push(referrer);
   };
   const unread: UnreadReferencePlace[] = [];
-  const ignored = ignoreUnread.map((path) => path.replace(/(?<=.)\/+$/, ""));
+  // An empty value (a shell variable that did not expand) vouches for nothing.
+  const ignored = ignoreUnread
+    .filter((path) => path.trim() !== "")
+    .map((path) => path.replace(/(?<=.)\/+$/, ""));
   let unlisted = 0;
   const miss = (path: string, reason: string, ignorable = true): void => {
     if (ignorable && ignored.some((at) => path === at || path.startsWith(`${at}/`))) return;
@@ -310,21 +315,28 @@ export function scanPayloadReferences(
     walks.push({ ...walk, root });
     return true;
   };
-  const vaultsRead: string[] = [];
+  // Vaults whose pages are read, and those whose folder could not be listed.
+  const opened: string[] = [];
+  const closed = new Set<string>();
   const own = open(vault, true, {
     at: "",
     everyFile: false,
     visit: (rel, path, linked) =>
       scanVaultFile(rel, path, linked, add, (reason) => miss(rel, reason)),
-    miss: (rel, reason) => miss(rel === "" ? "." : rel, reason, rel !== ""),
+    miss: (rel, reason) => {
+      if (rel === "") closed.add(vault);
+      miss(rel === "" ? "." : rel, reason, rel !== "");
+    },
   });
-  if (own) vaultsRead.push(vault);
+  if (own) opened.push(vault);
   for (const folder of outside.folders) {
     const place = folder.partition ?? "machine";
     const named = (rel: string): string => (rel === "" ? folder.label : `${folder.label}/${rel}`);
-    const missed = (rel: string, reason: string): void =>
+    const missed = (rel: string, reason: string): void => {
+      if (rel === "") closed.add(folder.root);
       miss(named(rel), reason, folder.partition === null);
-    const opened = open(folder.root, folder.mustExist, {
+    };
+    const found = open(folder.root, folder.mustExist, {
       at: "",
       everyFile: folder.partition !== null,
       visit: (rel, path) => {
@@ -334,20 +346,10 @@ export function scanPayloadReferences(
       },
       miss: missed,
     });
-    if (opened && folder.isVault === true) vaultsRead.push(folder.root);
+    if (found && folder.isVault === true) opened.push(folder.root);
   }
   // A link met on the way adds the folder it leads to as one more walk.
   while (walks.length > 0) walkTextFiles(walks.pop()!, roots, walks);
-  if (unlisted > 0) {
-    unread.push(
-      Object.freeze({
-        path: "...",
-        reason: `${unlisted} more place(s) could not be read either`,
-        ignorable: false,
-      }),
-    );
-  }
-
   // Transitive pass: a payload reachable from the vault keeps the
   // payloads its own text names. Remote readability is resolved after,
   // because a payload's readability depends on its referrers'.
@@ -364,30 +366,38 @@ export function scanPayloadReferences(
     contained.set(sha256, inner);
     for (const child of inner) if (!expanded.has(child)) queue.push(child);
   }
-  const remote = new Set<string>();
-  for (const [sha256, list] of refs) if (list.some((r) => r.remoteReadable)) remote.add(sha256);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const [sha256, inner] of contained) {
-      if (!remote.has(sha256)) continue;
-      for (const child of inner) {
-        if (!remote.has(child)) {
-          remote.add(child);
-          grew = true;
-        }
-      }
-    }
-  }
+  const spread = (from: (r: PayloadReferrer) => boolean): ReadonlySet<string> => {
+    const reached = new Set<string>();
+    for (const [sha256, list] of refs) if (list.some(from)) reached.add(sha256);
+    // A set hands out what is added while it is walked.
+    for (const sha256 of reached)
+      for (const child of contained.get(sha256) ?? []) reached.add(child);
+    return reached;
+  };
+  const remote = spread((r) => r.remoteReadable);
+  // A payload may be named below local reach only when a file that may be
+  // names it, directly or through such a payload.
+  const nameable = spread((r) => r.place === "vault" || r.place === "shared");
   for (const [sha256, inner] of contained) {
     const path = posix.join(BRAIN_PAYLOADS_REL, `${sha256}.txt`);
-    // A payload is as private as the most private file that names it.
-    const place = (refs.get(sha256) ?? []).every((r) => r.place === "private")
-      ? "private"
-      : "vault";
+    const place = nameable.has(sha256) ? "vault" : "private";
     for (const child of inner) add(child, { path, place, remoteReadable: remote.has(sha256) });
   }
-  return { refs, unread: Object.freeze(unread), vaultsRead: Object.freeze(vaultsRead) };
+  if (unlisted > 0) {
+    unread.push(
+      Object.freeze({
+        path: MORE_UNREAD,
+        reason: `${unlisted} more place(s) could not be read either`,
+        ignorable: false,
+      }),
+    );
+  }
+
+  return {
+    refs,
+    unread: Object.freeze(unread),
+    vaultsRead: Object.freeze(opened.filter((folder) => !closed.has(folder))),
+  };
 }
 
 /** Stored, orphaned and missing payloads in one pass. */
@@ -780,15 +790,19 @@ function followLink(
   let stat;
   try {
     target = realpathSync(abs);
-    if (isBelowOneOf(roots, target)) return;
     stat = statSync(target);
   } catch (err) {
-    if (!isNotFound(err)) walk.miss(rel, readFailure(err));
-    // With no name to tell, it may be a folder on a volume that is away.
-    else if (isTextName(name) || !name.includes(".")) {
-      walk.miss(rel, "it is a link that leads nowhere");
-    }
+    // Whatever its name, it may lead to a text file or folder on a volume that is away.
+    walk.miss(rel, isNotFound(err) ? "it is a link that leads nowhere" : readFailure(err));
     return;
+  }
+  const root = nearestRoot(roots, target);
+  if (root !== null) {
+    const parts = relative(root, target).split(sep);
+    const passedOver = parts.some((part) => SKIPPED_DIR_NAMES.has(part));
+    // The walk of that root meets it, unless it passes the folder or the name over.
+    if (!passedOver && (stat.isDirectory() || isTextName(target))) return;
+    if (SKIPPED_PATHS.has(parts.slice(0, 2).join("/"))) return;
   }
   if (stat.isDirectory()) {
     roots.add(target);
@@ -798,11 +812,11 @@ function followLink(
   }
 }
 
-/** Whether `path` is one of `roots` or lies below one. */
-function isBelowOneOf(roots: ReadonlySet<string>, path: string): boolean {
+/** The one of `roots` that is `path` or holds it most closely, or null. */
+function nearestRoot(roots: ReadonlySet<string>, path: string): string | null {
   for (let at = path; ; at = dirname(at)) {
-    if (roots.has(at)) return true;
-    if (dirname(at) === at) return false;
+    if (roots.has(at)) return at;
+    if (dirname(at) === at) return null;
   }
 }
 

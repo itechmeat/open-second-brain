@@ -19,7 +19,7 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
@@ -35,12 +35,14 @@ import { payloadPath, payloadsDir } from "../../../src/core/state/machine-state-
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
+import { forEachPartitionRecord } from "../../../src/core/store/state-digest.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import {
   buildPayloadInventory,
   collectPayloadGarbage,
 } from "../../../src/core/upkeep/payload-inventory.ts";
 import {
+  bindingFilesSetAside,
   bindVaultToStore,
   vaultBindingPath,
 } from "../../../src/core/vault-adapter/vault-binding.ts";
@@ -156,19 +158,23 @@ describe("payload gc on a machine that keeps its memory in the store", () => {
     expect([kept(shared), kept(hidden), kept(orphan)]).toEqual([true, true, false]);
   });
 
-  test("a damaged or lost shard stops the removal and is named", () => {
+  test("a damaged shard, or one that is gone, stops the removal and is named", () => {
     switchMachine();
     const sha = storePayload("QUJD");
     append("private", sha);
     const [shard] = shardsOf("private");
     // This machine has read the shard before, so its loss is known.
-    buildPayloadInventory(env.vault, env.configPath);
+    forEachPartitionRecord(join(env.storeRoot, "private"), {}, {});
     writeFileSync(shard!, "{ not a record }\n{ nor this }\n");
-
-    const result = gc();
-    expect(result.removed).toEqual([]);
-    expect(result.unread.some((gap) => gap.path.startsWith("store/private"))).toBe(true);
-    expect(kept(sha)).toBe(true);
+    const stopped = (): void => {
+      const result = gc();
+      expect(result.removed).toEqual([]);
+      expect(result.unread.some((gap) => gap.path.startsWith("store/private"))).toBe(true);
+      expect(kept(sha)).toBe(true);
+    };
+    stopped();
+    rmSync(shard!);
+    stopped();
   });
 
   test("a partition whose identity file is gone stops the removal", () => {
@@ -221,7 +227,74 @@ describe("payload gc on a machine that keeps its memory in the store", () => {
   });
 });
 
+/** Store a payload whose own text names `inner`; its digest. */
+function storeNaming(inner: string): string {
+  const { payloads } = new PayloadRegistry({
+    vault: env.vault,
+    maxInlineChars: 10,
+    maxTextChars: 100,
+  }).externalizeOversized(`osb-payload://${inner} `.repeat(30));
+  const sha = payloads[0]!.ref.replace(/^.*\/\//, "");
+  age(sha);
+  return sha;
+}
+
+test("below local reach a payload named only through a machine-local file is not reported", () => {
+  switchMachine();
+  const missing = "c".repeat(64);
+  const outer = storeNaming(missing);
+  // Beside the payloads in the state folder this machine keeps for itself.
+  writeFileSync(
+    join(dirname(payloadsDir(env.vault)), "extra.jsonl"),
+    `{"text":"osb-payload://${outer}"}\n`,
+  );
+
+  expect(doctor().map((i) => i.code)).toEqual(["payload-missing"]);
+  expect(doctor({ reach: "remote" })).toEqual([]);
+  // The same payload named by a page may be reported.
+  writeFileSync(join(env.vault, "Page.md"), `osb-payload://${outer}\n`);
+  expect(doctor({ reach: "remote" }).map((i) => i.code)).toEqual(["payload-missing"]);
+});
+
 describe("payload gc with a place it cannot read", () => {
+  test.skipIf(process.platform === "win32")("a link that leads nowhere counts, any name", () => {
+    storePayload("QUJD");
+    for (const name of ["Away", "Notes.v2", "Page.md"]) {
+      symlinkSync(join(env.parent, "gone"), join(env.vault, name));
+    }
+    const paths = gc()
+      .unread.map((gap) => gap.path)
+      .toSorted();
+    expect(paths).toEqual(["Away", "Notes.v2", "Page.md"]);
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "a link is read when the walk passes its target",
+    () => {
+      const plain = storePayload("QUJD");
+      const hidden = storePayload("QkNE");
+      writeFileSync(join(env.vault, "plain"), `osb-payload://${plain}\n`);
+      symlinkSync(join(env.vault, "plain"), join(env.vault, "Plain.md"));
+      mkdirSync(join(env.vault, "node_modules", "pkg"), { recursive: true });
+      writeFileSync(join(env.vault, "node_modules", "pkg", "Note.md"), `osb-payload://${hidden}\n`);
+      symlinkSync(join(env.vault, "node_modules", "pkg"), join(env.vault, "Package"));
+
+      expect(gc()).toMatchObject({ orphans: [], unread: [] });
+      expect([kept(plain), kept(hidden)]).toEqual([true, true]);
+    },
+  );
+
+  test.skipIf(process.platform === "win32")("places beyond the list are counted in one row", () => {
+    storePayload("QUJD");
+    for (let i = 0; i < 103; i++) {
+      symlinkSync(join(env.parent, "gone"), join(env.vault, `Away${i}`));
+    }
+    const { unread } = gc();
+    expect(unread).toHaveLength(101);
+    expect(unread.at(-1)).toMatchObject({ path: "...", ignorable: false });
+    expect(unread.at(-1)!.reason).toStartWith("3 more");
+  });
+
   test.skipIf(CHMOD_CANNOT_DENY)("an unreadable page or folder stops every removal", () => {
     const inPage = storePayload("QUJD");
     const inFolder = storePayload("QkNE");
@@ -311,6 +384,7 @@ describe("payload gc with a place it cannot read", () => {
     const run = (ignoreUnread: string[]) =>
       collectPayloadGarbage(env.vault, { apply: true, configPath: env.configPath, ignoreUnread });
 
+    expect(run(["", " "]).unread.map((gap) => gap.path)).toEqual(["Away"]);
     expect(run(["Awa"]).unread.map((gap) => gap.path)).toEqual(["Away"]);
     // Naming a page that can be read does not discount it.
     expect(run(["Away/", "Page.md"]).orphans.map((o) => o.sha256)).toEqual([orphan]);
@@ -392,6 +466,63 @@ describe("payload gc with several vaults on one store", () => {
     mkdirSync(third);
     expect(gcOf(second).unread.map((gap) => gap.path)).toEqual([place]);
     expect(kept(sha)).toBe(true);
+  });
+
+  test("a folder that took the place of a bound vault is read even when it is vouched for", () => {
+    switchMachine();
+    const sha = storePayload("QUJD");
+    const [second, third] = [vaultAt("second"), vaultAt("third")];
+    for (const vault of [third, second]) bind(vault);
+    const place = realpathSync(third);
+    renameSync(third, join(env.parent, "moved-away"));
+    mkdirSync(third);
+    writeFileSync(join(third, "Note.md"), `osb-payload://${sha}\n`);
+
+    const result = collectPayloadGarbage(second, {
+      apply: true,
+      configPath: env.configPath,
+      ignoreUnread: [place],
+    });
+    expect(result).toMatchObject({ orphans: [], unread: [] });
+    expect(kept(sha)).toBe(true);
+  });
+
+  test.skipIf(process.platform === "win32")("a vault named through a link is read once", () => {
+    switchMachine();
+    storePayload("QUJD");
+    bind(env.vault);
+    const alias = join(env.parent, "alias");
+    symlinkSync(env.vault, alias);
+    expect(gcOf(alias).vaultsRead).toHaveLength(1);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)("a vault that cannot be listed is not named as read", () => {
+    switchMachine();
+    storePayload("QUJD");
+    const [second, third] = [vaultAt("second"), vaultAt("third")];
+    for (const vault of [third, second]) bind(vault);
+    const place = realpathSync(third);
+    chmodSync(third, 0o000);
+    try {
+      const result = gcOf(second);
+      expect(result.unread.map((gap) => gap.path)).toContain(place);
+      expect(result.vaultsRead.map((vault) => realpathSync(vault))).not.toContain(place);
+    } finally {
+      chmodSync(third, 0o700);
+    }
+  });
+
+  test("a damaged list set aside by a new bind stops the removal until it is gone", () => {
+    switchMachine();
+    const sha = storePayload("QUJD");
+    bind(env.vault);
+    writeFileSync(vaultBindingPath(), "{ torn");
+    bind(env.vault);
+    expect(gc().unread.map((gap) => gap.path)).toEqual(["vault bindings"]);
+    expect(kept(sha)).toBe(true);
+
+    for (const name of bindingFilesSetAside()) rmSync(join(dirname(vaultBindingPath()), name));
+    expect(gc().orphans.map((o) => o.sha256)).toEqual([sha]);
   });
 
   test("a list of bound vaults that cannot be read stops the removal", () => {
