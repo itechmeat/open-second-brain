@@ -144,6 +144,14 @@ describe("the session line", () => {
     expect(autoRemovalNoticeFor(pending, T0, false)).toBeNull();
   });
 
+  test("a wait names the folder an unfinished removal keeps replaced versions in", () => {
+    const replaced = "/state/archive.replaced";
+    for (const state of [pending, { ...pending, in_flight: true }]) {
+      expect(autoRemovalNoticeFor(state, T0, true)?.message).not.toContain("replaced are kept");
+      expect(autoRemovalNoticeFor({ ...state, replaced }, T0, true)?.message).toContain(replaced);
+    }
+  });
+
   test("a refusal names its reason and the manual command", () => {
     const line = autoRemovalNoticeFor(
       { at: T0.toISOString(), outcome: "refused", reason: "2 settings shard(s) cannot be read" },

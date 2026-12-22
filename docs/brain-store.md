@@ -2416,8 +2416,8 @@ when the archive is on another volume than the vault, or when sync brought
 the tree back in the meantime. A version of a file it has to replace is kept
 beside the archive, in the folder of the same name ending in `.replaced`,
 and the report names that folder (`replaced` in `--json`), also when the
-tree has to go back into the vault or the command run again is refused by an
-error. It refuses, and moves nothing, while a
+tree has to go back into the vault. When an error refuses the command run
+again, the error message names the folder. It refuses, and moves nothing, while a
 file in the vault is its archived version cut short: that is half a copy or
 your own edit, and the message says how to keep either.
 

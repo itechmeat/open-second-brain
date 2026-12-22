@@ -115,7 +115,7 @@ each group member identical to its file's export.
 
 Two censuses follow a rules member to the file that defines it: the census of durable writes reachable
 from the MCP tool handlers and the visibility census. Both read the opener forms through one recogniser,
-`tests/helpers/rules-opener-forms.ts`, so they follow and refuse the same forms. A reading of text cannot
+`tests/helpers/opener-forms.ts`, so they follow and refuse the same forms. A reading of text cannot
 follow a value, so each form is either followed exactly or refused, and a refusal fails the census with
 the file and the line.
 

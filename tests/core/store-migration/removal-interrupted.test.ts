@@ -7,6 +7,7 @@
 import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -21,6 +22,7 @@ import {
 import { basename, dirname, join, relative, sep } from "node:path";
 
 import { AUTO_STORE_MIGRATION_ENV } from "../../../src/core/config.ts";
+import { migrationGatePath } from "../../../src/core/migration-gate.ts";
 import type { OwnerProtection } from "../../../src/core/paths/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
@@ -29,6 +31,7 @@ import {
   type AutoRemovalState,
 } from "../../../src/core/store-migration/auto-removal.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
+import { MigrationGateBusyError } from "../../../src/core/store-migration/quiesce.ts";
 import {
   LEGACY_ARCHIVE_DIR,
   readRemovalInProgress,
@@ -37,6 +40,7 @@ import {
   type RemovalResult,
 } from "../../../src/core/store-migration/removal.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
@@ -596,8 +600,45 @@ describe("a tree put back into the vault across volumes", () => {
         const state = automatic(r);
         expect(state).toMatchObject({ replaced: replacedOf(r) });
         expect(state!.reason).toMatch(reason);
+        // The session line names the folder, whether the removal waits or was refused.
+        const message = autoRemovalNoticeFor(state!, new Date(AT), true)!.message;
+        expect(message.split(replacedOf(r))).toHaveLength(2);
       });
     }
+
+    test("the gate of an interrupted rollback", () => {
+      const r = heldBack();
+      displace(r, PAGE, INDEX);
+      const gate = { vault: r.a.vault, run_id: "rollback-interrupted", since: "", pid: 0 };
+      const error = refusal(r, () => writeFileSync(migrationGatePath(), JSON.stringify(gate)));
+      expect(error).toBeInstanceOf(RemovalStoppedError);
+      expect(error).toMatchObject({ replaced: replacedOf(r) });
+      expect((error as RemovalStoppedError).summary).toMatch(/interrupted run rollback-interr/);
+      expect((error as RemovalStoppedError).cause).toBeInstanceOf(MigrationGateBusyError);
+      expect(readFileSync(at(replacedOf(r), INDEX), "utf8")).toBe(OLD);
+    });
+
+    test("a page cut short, found once the gate is held: nothing is tidied", () => {
+      const r = heldBack();
+      displace(r, PAGE, INDEX);
+      r.a.write(PAGE, readFileSync(at(r.archive, PAGE), "utf8").slice(0, 10));
+      const error = refusal(r);
+      expect(error).toMatchObject({ replaced: replacedOf(r) });
+      expect((error as RemovalStoppedError).summary).toMatch(/shorter in the vault/);
+      expect(readFileSync(at(replacedOf(r), INDEX), "utf8")).toBe(OLD);
+    });
+
+    test.skipIf(CHMOD_CANNOT_DENY)("a folder that cannot be listed is named all the same", () => {
+      const r = heldBack();
+      displace(r, PAGE);
+      unreadLine(r);
+      chmodSync(replacedOf(r), 0o000);
+      try {
+        expect(refusal(r)).toMatchObject({ replaced: replacedOf(r) });
+      } finally {
+        chmodSync(replacedOf(r), 0o700);
+      }
+    });
 
     test("a folder that holds only an index, or another vault's, is not named", () => {
       const r = heldBack();

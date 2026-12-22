@@ -15,7 +15,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { LABEL_ENTITY_CATEGORY, readLabels } from "../../src/core/claims/labels.ts";
+import { LABEL_ENTITY_CATEGORY } from "../../src/core/claims/labels.ts";
+import { readLabels } from "../../src/core/text/index.ts";
 import {
   loadSchemaPack,
   readStoreSchemaPack,

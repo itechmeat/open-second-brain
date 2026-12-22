@@ -12,19 +12,20 @@ import {
   type BlockedRelationRow,
   type SchemaPack,
 } from "./schema-pack.ts";
-import { FRONTMATTER_TIERS, type FrontmatterTier } from "../paths/index.ts";
+import {
+  DEFAULT_SCHEMA_VOCAB,
+  FRONTMATTER_TIERS,
+  SCHEMA_VOCAB_CATEGORIES,
+  type FrontmatterTier,
+  type SchemaVocabularyCategory,
+} from "../paths/index.ts";
+import { normalizeSchemaToken } from "../text/index.ts";
 import {
   applySchemaMutations,
   type ApplySchemaMutationsOptions,
   type ApplySchemaMutationsResult,
   type SchemaMutation,
 } from "./schema-mutate.ts";
-import {
-  DEFAULT_SCHEMA_VOCAB,
-  SCHEMA_VOCAB_CATEGORIES,
-  normalizeSchemaToken,
-  type SchemaVocabularyCategory,
-} from "./schema-vocab.ts";
 
 export interface SchemaStats {
   readonly declared: Record<SchemaVocabularyCategory, number>;

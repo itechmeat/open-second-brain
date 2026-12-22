@@ -15,7 +15,6 @@ import { existsSync } from "node:fs";
 import { resolveTriggerCooldownDays } from "../../core/config.ts";
 import { resolveSearchConfig } from "../../core/search/search-config.ts";
 import { Store } from "../../core/search/store.ts";
-import { loadSchemaPack } from "../../core/claims/schema-pack.ts";
 import {
   acceptBridge,
   bridgePairKey,
@@ -226,9 +225,13 @@ export async function toolBrainBridges(
       };
     }
     try {
-      const pack = loadSchemaPack(ctx.vault);
       const configPath = ctx.configPath ?? defaultConfigPath();
-      const claims = await import("../../core/claims/index.ts");
+      const claims = await (
+        await import("../../core/claims/index.ts")
+      )
+        .openClaims()
+        .groups("entityScope", "schemaPack");
+      const pack = claims.loadSchemaPack(ctx.vault);
       const { openPolicy } = await import("../../core/brain/policy/index.ts");
       const policy = openPolicy({ vault: ctx.vault, configPath });
       try {

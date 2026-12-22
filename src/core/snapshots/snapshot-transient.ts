@@ -52,7 +52,8 @@ function isGone(err: unknown): boolean {
   return (err as NodeJS.ErrnoException | null)?.code === "ENOENT";
 }
 
-function nothingAt(abs: string | Buffer): boolean {
+/** Whether the entry at `abs` is gone now (`lstat` finds nothing). */
+function isGoneNow(abs: string | Buffer): boolean {
   try {
     lstatSync(abs);
     return false;
@@ -122,9 +123,11 @@ export function productTransientKind(
     unread?.();
     return null;
   }
-  // No regular file any more: gone since it was opened, or a FIFO, a link or
-  // a directory swapped in, which is content.
-  if (head === null) return nothingAt(abs) ? "vanished" : null;
+  // The guarded opener answers null both for a name that is no longer a
+  // regular file (a FIFO, a link, a directory swapped in: content) and for
+  // one that vanished while it was being opened (Windows cannot tell the two
+  // apart inside the opener). The name decides: gone is vanished.
+  if (head === null) return isGoneNow(abs) ? "vanished" : null;
   if (head.length === 0) return original.endsWith(".jsonl") ? "shard-lock" : null;
   if (head.length > STAMP_MAX_BYTES) return null;
   return LOCK_STAMP_BODY_RE.test(head.toString("utf8")) ? "lock-stamped" : null;

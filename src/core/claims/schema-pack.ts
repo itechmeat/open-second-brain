@@ -1,6 +1,17 @@
 import { existsSync, readFileSync } from "node:fs";
 
-import { FRONTMATTER_TIERS, type FrontmatterTier } from "../paths/index.ts";
+import {
+  FRONTMATTER_TIERS,
+  SCHEMA_VOCAB_CATEGORIES,
+  resolveSchemaVocabulary,
+  validateSchemaDeclarations,
+  validateSchemaToken,
+  type BrainSchemaDeclarations,
+  type BrainSchemaVocabulary,
+  type FrontmatterTier,
+  type SchemaVocabularyCategory,
+} from "../paths/index.ts";
+import { splitCompoundSchemaKey } from "../text/index.ts";
 
 import { isStoreOnly } from "../store/store-only.ts";
 import { escapeRegex } from "../strings.ts";
@@ -10,16 +21,6 @@ import {
   STORE_SCHEMA_PACK_SOURCE,
   type StoreSchemaRecords,
 } from "./schema-pack-store.ts";
-import {
-  SCHEMA_VOCAB_CATEGORIES,
-  resolveSchemaVocabulary,
-  splitCompoundSchemaKey,
-  validateSchemaDeclarations,
-  validateSchemaToken,
-  type BrainSchemaDeclarations,
-  type BrainSchemaVocabulary,
-  type SchemaVocabularyCategory,
-} from "./schema-vocab.ts";
 
 export interface SchemaPack {
   readonly declarations: BrainSchemaDeclarations;

@@ -1,4 +1,5 @@
 import type {
+  ClaimsSchemaAdminGroup,
   SchemaMutation,
   SchemaMutationHost,
   SchemaReportFinding,
@@ -96,7 +97,18 @@ function visibleFindings<T extends SchemaReportFinding>(
 // Read-side handlers behind the consolidated `schema_inspect` views.
 // The per-view alias tools were removed in 1.0.0 (tombstones in
 // `REMOVED_TOOLS`, src/mcp/tools.ts).
-type SchemaInspectDoor = typeof import("../core/claims/index.ts");
+/** The schema operations the views read from the handler that loads them. */
+type SchemaInspectReads = Pick<
+  ClaimsSchemaAdminGroup,
+  | "buildSchemaGraph"
+  | "buildSchemaLint"
+  | "buildSchemaReport"
+  | "buildSchemaStats"
+  | "explainSchemaToken"
+  | "getActiveSchemaPack"
+  | "listSchemaPacks"
+  | "reviewSchemaOrphans"
+>;
 
 const SCHEMA_INSPECT_VIEWS: Readonly<
   Record<
@@ -104,14 +116,14 @@ const SCHEMA_INSPECT_VIEWS: Readonly<
     (
       ctx: ServerContext,
       args: Record<string, unknown>,
-      door: SchemaInspectDoor,
+      schema: SchemaInspectReads,
       reads: SchemaReportReads,
     ) => Promise<unknown> | unknown
   >
 > = {
-  graph: (ctx, _args, door) => door.buildSchemaGraph(ctx.vault),
-  lint: (ctx, _args, door, reads) => {
-    const lint = door.buildSchemaLint(
+  graph: (ctx, _args, schema) => schema.buildSchemaGraph(ctx.vault),
+  lint: (ctx, _args, schema, reads) => {
+    const lint = schema.buildSchemaLint(
       ctx.vault,
       {
         readBlockedRelationRows,
@@ -127,25 +139,25 @@ const SCHEMA_INSPECT_VIEWS: Readonly<
     );
     return { ...lint, findings: visibleFindings(ctx, lint.findings) };
   },
-  stats: (ctx, _args, door, reads) => {
-    const stats = door.buildSchemaStats(ctx.vault, reads, defaultConfigPath());
+  stats: (ctx, _args, schema, reads) => {
+    const stats = schema.buildSchemaStats(ctx.vault, reads, defaultConfigPath());
     if (contextReach(ctx) === TRANSPORT_REACH.local) return stats;
     return {
       ...stats,
       findings: visibleFindings(
         ctx,
-        door.buildSchemaReport(ctx.vault, reads, defaultConfigPath()).findings,
+        schema.buildSchemaReport(ctx.vault, reads, defaultConfigPath()).findings,
       ).length,
     };
   },
-  orphans: (ctx, _args, door, reads) => {
-    const orphans = door.reviewSchemaOrphans(ctx.vault, reads, defaultConfigPath());
+  orphans: (ctx, _args, schema, reads) => {
+    const orphans = schema.reviewSchemaOrphans(ctx.vault, reads, defaultConfigPath());
     return { ...orphans, orphans: visibleFindings(ctx, orphans.orphans) };
   },
-  explain_type: (ctx, args, door, reads) =>
-    door.explainSchemaToken(ctx.vault, coerceStr(args, "token")!, reads, defaultConfigPath()),
-  active_pack: (ctx, _args, door) => door.getActiveSchemaPack(ctx.vault),
-  packs: (ctx, _args, door) => door.listSchemaPacks(ctx.vault),
+  explain_type: (ctx, args, schema, reads) =>
+    schema.explainSchemaToken(ctx.vault, coerceStr(args, "token")!, reads, defaultConfigPath()),
+  active_pack: (ctx, _args, schema) => schema.getActiveSchemaPack(ctx.vault),
+  packs: (ctx, _args, schema) => schema.listSchemaPacks(ctx.vault),
 };
 
 function toolSchemaInspect(
@@ -166,14 +178,33 @@ function toolSchemaInspect(
     );
   }
   return (async (): Promise<unknown> => {
-    const door = await import("../core/claims/index.ts");
+    const {
+      buildSchemaGraph,
+      buildSchemaLint,
+      buildSchemaReport,
+      buildSchemaStats,
+      explainSchemaToken,
+      getActiveSchemaPack,
+      listSchemaPacks,
+      reviewSchemaOrphans,
+    } = await (await import("../core/claims/index.ts")).openClaims().groups("schemaAdmin");
     // The settings read the schema report hands to claims comes from the
     // settings group of a policy handle opened here, closed with the view.
     const { openPolicy } = await import("../core/brain/policy/index.ts");
     const policy = openPolicy({ vault: ctx.vault, configPath: defaultConfigPath() });
     try {
       const settings = await policy.settings();
-      return await handler(ctx, args, door, {
+      const schemaReads: SchemaInspectReads = {
+        buildSchemaGraph,
+        buildSchemaLint,
+        buildSchemaReport,
+        buildSchemaStats,
+        explainSchemaToken,
+        getActiveSchemaPack,
+        listSchemaPacks,
+        reviewSchemaOrphans,
+      };
+      return await handler(ctx, args, schemaReads, {
         ...SCHEMA_REPORT_READS,
         loadBrainConfig: settings.loadBrainConfig,
       });
@@ -236,8 +267,11 @@ export const SCHEMA_TOOLS: ReadonlyArray<ToolDefinition> = [
       additionalProperties: false,
     },
     handler: async (ctx, args) => {
-      const { applySchemaAdminMutations, coerceSchemaMutations, previewSchemaMutations } =
-        await import("../core/claims/index.ts");
+      const { applySchemaAdminMutations, coerceSchemaMutations, previewSchemaMutations } = await (
+        await import("../core/claims/index.ts")
+      )
+        .openClaims()
+        .groups("schemaAdmin");
       let mutations: SchemaMutation[];
       let actor: string;
       let reason: string | undefined;

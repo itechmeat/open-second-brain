@@ -27,7 +27,6 @@
 {"rule":"D1","file":"src/core/search/indexer.ts","target":"src/core/brain/policy/safeguard.ts"}
 {"rule":"D1","file":"src/core/search/indexer.ts","target":"src/core/brain/policy/vault-scope/defaults.ts"}
 {"rule":"D1","file":"src/core/search/indexer.ts","target":"src/core/claims/schema-pack.ts"}
-{"rule":"D1","file":"src/core/search/indexer.ts","target":"src/core/claims/schema-vocab.ts"}
 {"rule":"D1","file":"src/core/search/indexer.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"src/core/search/link-constraints.ts","target":"src/core/claims/schema-pack.ts"}
 {"rule":"D1","file":"src/core/search/link-ratchet.ts","target":"src/core/brain/secrets/owner-protection.ts"}
@@ -49,7 +48,6 @@
 {"rule":"D1","file":"src/core/search/pipeline/relational-arm.ts","target":"src/core/rules/trust/retrieval-receipts.ts"}
 {"rule":"D1","file":"src/core/search/post-write-refresh.ts","target":"src/core/brain/policy/signals/codes.ts"}
 {"rule":"D1","file":"src/core/search/post-write-refresh.ts","target":"src/core/brain/secrets/owner-protection.ts"}
-{"rule":"D1","file":"src/core/search/property-pushdown.ts","target":"src/core/claims/schema-vocab.ts"}
 {"rule":"D1","file":"src/core/search/query-expansion.ts","target":"src/core/claims/entities/registry.ts"}
 {"rule":"D1","file":"src/core/search/query-expansion.ts","target":"src/core/claims/entities/status-scope.ts"}
 {"rule":"D1","file":"src/core/search/query.ts","target":"src/core/rules/expiration.ts"}

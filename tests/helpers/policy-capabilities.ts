@@ -101,7 +101,11 @@ export async function bridgeAcceptContext(
   vault: string,
   configPath: string,
 ): Promise<BridgeAcceptPort> {
-  const claims = await import("../../src/core/claims/index.ts");
+  const claims = await (
+    await import("../../src/core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("entityScope", "schemaPack");
   const vaultScope = await openPolicy({ vault, configPath }).scope();
   return {
     matchScope: vaultScope.matchScope,

@@ -619,7 +619,7 @@ export function autoRemovalNoticeFor(
       message:
         `The legacy Brain/ tree stays in the vault until ${whose}. They travel with the ` +
         `vault's sync, in the hidden ${STORE_VAULT_DIR}/ folder; the tree leaves by itself ` +
-        `once they are here.${why}`,
+        `once they are here${replacedClause(state)}.${why}`,
       clause: "",
     };
   }
@@ -634,7 +634,8 @@ export function autoRemovalNoticeFor(
         `The legacy Brain/ tree stays in the vault until ${one ? "device" : "devices"} ` +
         `${devices} ${one ? "runs" : "run"} Open Second Brain 2.0 or later: update ` +
         `${one ? "that machine" : "each of those machines"} and the tree leaves by itself (or, ` +
-        "for a machine that is gone for good, run o2b store device retire <device>).",
+        "for a machine that is gone for good, run o2b store device retire <device>)" +
+        `${replacedClause(state)}.`,
       clause: "",
     };
   }

@@ -49,6 +49,12 @@ afterEach(() => {
 
 const T1 = new Date("2026-11-06T10:00:00.100Z");
 const T2 = new Date("2026-11-06T11:00:00.200Z");
+/**
+ * A full local dream pass scans the vault and writes the snapshot through
+ * the snapshot tools: about a second on an idle machine, and past bun's 5 s
+ * per-test default on a loaded runner.
+ */
+const DREAM_PASS_TIMEOUT_MS = 30_000;
 
 function switchedEnv(prefix: string): StoreEnv {
   const e = makeStoreEnv(prefix, { dualWrite: false });
@@ -200,17 +206,21 @@ describe("brain_dream", () => {
 
   // Below local reach only a dry run is served, which writes no snapshot;
   // the pass a local caller runs names its device-local snapshot in full.
-  test("local reach names the device-local snapshot in full", async () => {
-    env = switchedEnv("o2b-wp7b-dream-local-");
-    seedPromotion(env.vault);
-    const out = await call(env, TRANSPORT_REACH.local, "brain_dream", {});
-    expect(out["changed"]).toBe(true);
-    const snapshot = String(out["snapshot_path"]);
-    expect(snapshot.startsWith(env.parent)).toBe(true);
-    expect(
-      reportedPath(env.vault, snapshot, TRANSPORT_REACH.remote).startsWith(LOCAL_PATH_PREFIX),
-    ).toBe(true);
-  });
+  test(
+    "local reach names the device-local snapshot in full",
+    async () => {
+      env = switchedEnv("o2b-wp7b-dream-local-");
+      seedPromotion(env.vault);
+      const out = await call(env, TRANSPORT_REACH.local, "brain_dream", {});
+      expect(out["changed"]).toBe(true);
+      const snapshot = String(out["snapshot_path"]);
+      expect(snapshot.startsWith(env.parent)).toBe(true);
+      expect(
+        reportedPath(env.vault, snapshot, TRANSPORT_REACH.remote).startsWith(LOCAL_PATH_PREFIX),
+      ).toBe(true);
+    },
+    DREAM_PASS_TIMEOUT_MS,
+  );
 
   test("a remote dry run names no device path", async () => {
     env = switchedEnv("o2b-wp7b-dream-remote-");
