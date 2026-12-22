@@ -9,17 +9,11 @@ import { defaultConfigPath } from "../../core/config.ts";
 
 import { resolveAgentName } from "../../core/config.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
-import {
-  WriteSessionRequestError,
-  type WriteSessionRequestReason,
-  abandonSession,
-  approveSession,
-  openArtifactSession,
-  sessionEnvelope,
-} from "../../core/brain/notes/write-session/engine.ts";
-import { dispatchSubmit, openPanelSession } from "../../core/brain/notes/write-session/panel.ts";
-import { listWriteSessions, readWriteSession } from "../../core/brain/notes/write-session/store.ts";
-import type { WriteSessionEnvelope } from "../../core/brain/notes/write-session/types.ts";
+import type {
+  NotesSessionGroup,
+  WriteSessionRequestReason,
+  WriteSessionEnvelope,
+} from "../../core/brain/notes/index.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import { cursorOffsetArg } from "./pagination.ts";
 import { MCPError } from "../protocol.ts";
@@ -42,6 +36,17 @@ export async function toolBrainWriteSession(
     }
     return sessionId;
   };
+  const {
+    WriteSessionRequestError,
+    abandonSession,
+    approveSession,
+    dispatchSubmit,
+    listWriteSessions,
+    openArtifactSession,
+    openPanelSession,
+    readWriteSession,
+    sessionEnvelope,
+  } = await (await import("../../core/brain/notes/index.ts")).openNotes().session();
   try {
     switch (op) {
       case "open": {
@@ -182,7 +187,7 @@ export const WRITE_SESSION_REASON_CODE: Readonly<Record<WriteSessionRequestReaso
  * - an absent code is filled by the boundary's `invalid_params` default.
  */
 export function writeSessionErrorData(
-  err: WriteSessionRequestError,
+  err: InstanceType<NotesSessionGroup["WriteSessionRequestError"]>,
 ): Readonly<Record<string, unknown>> | undefined {
   const data = {
     ...(err.errors.length > 0 ? { errors: err.errors } : {}),

@@ -23,14 +23,11 @@ import { moveToRetired, writePreference } from "../../../src/core/rules/preferen
 import { STORE_CLOCK_AHEAD_CODE } from "../../../src/core/brain/doctor/store-check.ts";
 import { computeSemanticHealth } from "../../../src/core/brain/doctor/semantic-health-check.ts";
 import { resolveArtifactRef } from "../../../src/core/brain/artifact-ref-resolve.ts";
-import { buildBacklinkIndex } from "../../../src/core/brain/link-graph/backlinks.ts";
+import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { buildForgetPlan } from "../../../src/core/upkeep/governance/forget-plan.ts";
 import { collectDriftedSlugs } from "../../../src/core/brain/doctor/health/remediation.ts";
 import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
 import { buildAliasIndex } from "../../../src/core/brain/link-graph/alias-index.ts";
-import { buildConceptCluster } from "../../../src/core/brain/link-graph/concept-cluster.ts";
-import { auditMoc } from "../../../src/core/brain/link-graph/moc-audit.ts";
-import { findUnlinkedMentions } from "../../../src/core/brain/link-graph/unlinked-mentions.ts";
 import { buildOperatorSnapshot } from "../../../src/core/brain/temporal/operator-snapshot.ts";
 import { loadBrainConfig, resolveTemporal } from "../../../src/core/brain/policy/config-exports.ts";
 import { buildRetentionReview } from "../../../src/core/rules/retention.ts";
@@ -75,6 +72,9 @@ import {
   linkGraphSettings,
   loadBrainConfig as policyLoadBrainConfig,
 } from "../../helpers/policy-capabilities.ts";
+
+const { buildBacklinkIndex, buildConceptCluster, auditMoc, findUnlinkedMentions } =
+  await openLinkGraph().groups("backlinks", "conceptCluster", "mocAudit", "unlinked");
 
 // The memory page reads and parsers the schema command supplies (`SchemaReportReads`).
 const SCHEMA_REPORT_READS = {
@@ -269,13 +269,16 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
   [
     "backlinks buildBacklinkIndex",
     (vault) => {
-      const index = buildBacklinkIndex(vault);
+      const index = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
       return [...index.entries()]
         .map(([target, refs]) => [target, refs.map((r) => `${r.source}:${r.field}`).toSorted()])
         .toSorted();
     },
   ],
-  ["alias-index buildAliasIndex", (vault) => [...buildAliasIndex(vault).entries()].toSorted()],
+  [
+    "alias-index buildAliasIndex",
+    (vault) => [...buildAliasIndex(vault, testRulePolicy).entries()].toSorted(),
+  ],
   [
     "forget-plan buildForgetPlan",
     (vault) => {
@@ -313,6 +316,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
     (vault) => {
       try {
         const { generatedAt: _generated, ...report } = auditMoc(vault, FIXTURE_IDS.prefImported, {
+          policy: testRulePolicy,
           minOutboundLinks: 3,
           minLinkRatio: 0.05,
           configPath: defaultConfigPath(),
@@ -331,14 +335,14 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
       const { generatedAt: _generated, ...cluster } = buildConceptCluster(
         vault,
         FIXTURE_IDS.prefNaming,
-        { nowMs: FIXTURE_NOW.getTime(), includeUnlinked: true },
+        { policy: testRulePolicy, nowMs: FIXTURE_NOW.getTime(), includeUnlinked: true },
       ) as unknown as Record<string, unknown>;
       return cluster;
     },
   ],
   [
     "link-graph findUnlinkedMentions",
-    (vault) => findUnlinkedMentions(vault, FIXTURE_IDS.prefNaming),
+    (vault) => findUnlinkedMentions(vault, FIXTURE_IDS.prefNaming, { policy: testRulePolicy }),
   ],
   [
     "decision-model buildPairVerdictSamples (preference outcomes)",

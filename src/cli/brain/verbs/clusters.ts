@@ -14,12 +14,6 @@ import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate
 import { defaultConfigPath } from "../../../core/config.ts";
 import { join } from "node:path";
 
-import {
-  detectCommunities,
-  materializeClusterNotes,
-  COMMUNITY_DEFAULT_MIN_SIZE,
-} from "../../../core/brain/link-graph/communities.ts";
-import { graphStats } from "../../../core/brain/link-graph/graph-index.ts";
 import { appendMetric } from "../../../core/audit/metrics.ts";
 import { brainConfigExists } from "../../../core/brain/policy/load.ts";
 import {
@@ -289,6 +283,13 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
     // `interrupt.ts`). Leaving SIGINT alone keeps the keystroke lethal,
     // which is the only way this pass can actually be stopped.
     try {
+      const { COMMUNITY_DEFAULT_MIN_SIZE, detectCommunities, graphStats, materializeClusterNotes } =
+        await (
+          await import("../../../core/brain/link-graph/index.ts")
+        )
+          .openLinkGraph()
+          .groups("communities", "graphStats");
+      // Created after the load, so the budget covers the pass alone.
       const safeguard = createSafeguard({
         operation: OPERATION.clusters,
         timeoutMs: resolveSafeguardTimeoutMs(

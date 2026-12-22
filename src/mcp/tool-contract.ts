@@ -348,7 +348,7 @@ export function contextVault(ctx: ServerContext): string | null {
  * Stable error code of the refusal a vault-adapter tool gives on a server
  * with no vault: the vault adapter's own code, one definition for both.
  */
-export { VAULT_ADAPTER_REQUIRED_CODE as VAULT_REQUIRED_CODE } from "../core/vault-adapter/codes.ts";
+export { VAULT_ADAPTER_REQUIRED_CODE as VAULT_REQUIRED_CODE } from "../core/paths/index.ts";
 
 /** The refusal message of `tool` on a server with no vault. */
 export function vaultRequiredToolMessage(tool: string | undefined): string {

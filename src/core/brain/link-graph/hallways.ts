@@ -52,8 +52,8 @@ import {
 } from "../derived-artifact.ts";
 import { formatFrontmatter } from "../../vault.ts";
 import { isoSecondAt } from "../../paths/index.ts";
-import { OPERATION, type Safeguard } from "../policy/index.ts";
-import { progressCounter, withProgress, type ProgressSink } from "../progress.ts";
+import type { Safeguard } from "../policy/index.ts";
+import { OPERATION, progressCounter, withProgress, type ProgressSink } from "../progress.ts";
 import { listContinuityRecords } from "../../audit/continuity/store.ts";
 import { SESSION_ENTITY_MENTION_KIND } from "./session-mining.ts";
 import {

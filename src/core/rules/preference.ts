@@ -65,11 +65,12 @@ import type { FrontmatterMap } from "../types.ts";
 import {
   formatFrontmatter,
   parseFrontmatter,
+  parseFrontmatterText,
   parseFrontmatterWithNotices,
   resolveTitleSlug,
   writeFrontmatterAtomic,
 } from "../vault.ts";
-import { FileAlreadyExistsError } from "../fs-atomic.ts";
+import { FileAlreadyExistsError, isFileAlreadyExists } from "../fs-atomic.ts";
 import { routeWrite, storeWrite } from "../store/store-write.ts";
 import { storeEntryMeta } from "./preference-page-meta.ts";
 import { DERIVED_FIELDS, normalizeDerivedKeys, storeFieldsOf } from "../store/preference-fields.ts";
@@ -98,6 +99,7 @@ import {
   type BrainSchemaVocabulary,
 } from "../paths/index.ts";
 import {
+  collisionCandidateName,
   brainDirsForWrite,
   brainDirsOf,
   preferencePath,
@@ -497,6 +499,14 @@ export interface MoveToRetiredOptions {
    * read here.
    */
   readonly storeEntry?: CheckedRuleEntry;
+  /**
+   * What a page already at `Brain/retired/ret-<slug>.md` means (an
+   * unswitched machine). Absent: the retire is refused. `true` (dream,
+   * which has nobody to refuse to): the same retire, written by a run that
+   * stopped half way, is completed; another text is kept and this one takes
+   * `ret-<slug>-2`, `-3`, … The result names the page.
+   */
+  readonly keepRetired?: boolean;
 }
 
 export interface MoveToRetiredResult {
@@ -1387,7 +1397,7 @@ function composePreferenceTags(input: WritePreferenceInput): string[] {
       out.push(t);
     }
   };
-  // Composed values obey the ONE shared tag rule (`src/core/tags.ts`, via
+  // Composed values obey the ONE shared tag rule (`src/core/text/tags.ts`, via
   // `tag-syntax.ts`), with the same polarity as the signal composer: the
   // topic segment is slugified then validated; scope segments and
   // `extraTags` entries are caller-controlled input, refused unrewritten
@@ -2028,8 +2038,8 @@ export function moveToRetired(
     throw new Error(`moveToRetired: empty slug derived from id ${oldId}`);
   }
 
-  const newId = `ret-${slug}`;
-  const newPath = retiredPathOf(vault, slug);
+  let newId = `ret-${slug}`;
+  let newPath = retiredPathOf(vault, slug);
 
   // Build the new frontmatter map. We preserve every inherited field
   // verbatim (`topic`, `principle`, `evidenced_by`, counters, …), drop
@@ -2162,11 +2172,26 @@ export function moveToRetired(
       const newBody = appendRetiredSection(renderedBody, reason, opts);
       void body; // original source body is intentionally discarded — see above.
 
-      writeFrontmatterAtomic(newPath, newMeta, newBody, {
-        overwrite: false,
-        existsErrorKind: "retired",
-        vaultForRelativePath: legacyVaultOf(vault, "moveToRetired"),
-      });
+      for (let attempt = 1; ; attempt++) {
+        const stem = collisionCandidateName(slug, attempt);
+        newId = `ret-${stem}`;
+        newPath = retiredPathOf(vault, stem);
+        newMeta["id"] = newId;
+        try {
+          writeFrontmatterAtomic(newPath, newMeta, newBody, {
+            overwrite: false,
+            existsErrorKind: "retired",
+            vaultForRelativePath: legacyVaultOf(vault, "moveToRetired"),
+          });
+          break;
+        } catch (err) {
+          if (opts.keepRetired !== true || !isFileAlreadyExists(err)) throw err;
+          // This very retire, written by a run that stopped before it
+          // removed the active page: only that removal is left.
+          if (recordsSameRetire(newPath, newMeta)) break;
+          if (attempt >= RETIRED_NAME_ATTEMPTS) throw err;
+        }
+      }
 
       // Confirm the new file actually landed before unlinking the source.
       if (!existsSync(newPath)) {
@@ -2207,6 +2232,34 @@ export function moveToRetired(
   }
 
   return { path: newPath, id: newId };
+}
+
+/** Names tried for one retired page; each holds an earlier retirement of the same slug. */
+const RETIRED_NAME_ATTEMPTS = 10_000;
+
+/** What two writes of one retire differ in: when it ran and the log it names. */
+const RETIRE_RUN_FIELDS: ReadonlySet<string> = new Set(["retired_at", "retired_by"]);
+
+/** A retired page's fields as one comparable text, without {@link RETIRE_RUN_FIELDS}. */
+function retireFields(page: string): string {
+  const fields = Object.entries(parseFrontmatterText(page)[0]).filter(
+    ([key]) => !RETIRE_RUN_FIELDS.has(key),
+  );
+  return JSON.stringify(fields.toSorted(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/**
+ * Whether the retired page at `path` records the retire of `meta`: every
+ * other field is the same. The body is rendered from those fields and the
+ * log, so it holds nothing the kept page lacks.
+ */
+function recordsSameRetire(path: string, meta: FrontmatterMap): boolean {
+  try {
+    return retireFields(readFileSync(path, "utf8")) === retireFields(formatFrontmatter(meta, ""));
+  } catch {
+    // A page that cannot be read is not proven to be this retire.
+    return false;
+  }
 }
 
 /**

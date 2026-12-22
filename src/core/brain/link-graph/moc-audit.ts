@@ -25,15 +25,24 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { memoryFromStore, storePageInPreferenceFolders } from "../../rules/memory-pages.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
+import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import { matchFrontmatterBlock } from "../../vault.ts";
 import { buildBacklinkIndex } from "./backlinks.ts";
 import { ownerScopeView } from "../owner-scope-view.ts";
 import { brainDirs, vaultRelative } from "../paths.ts";
 import type { PolicyHandle } from "../policy/index.ts";
-import { normaliseWikilinkTarget } from "../wikilink.ts";
-import { extractWikilinkRichBodies, parseWikilinkRich } from "./parse-wikilink.ts";
-import { requireVaultAdapter, WIKILINK_AUDIT } from "../../vault-adapter/index.ts";
+import {
+  normaliseWikilinkTarget,
+  extractWikilinkRichBodies,
+  parseWikilinkRich,
+} from "../wikilink.ts";
+import { requireVaultAdapter } from "../../vault-adapter/index.ts";
+import {
+  PREFERENCE_PAGE_MEMBERS,
+  type PreferencePagePolicy,
+  WIKILINK_AUDIT,
+} from "./alias-index.ts";
 
 /** Inclusive minimum backlink count for the `wellCovered` bucket. */
 const WELL_COVERED_MIN_BACKLINKS = 2;
@@ -94,7 +103,7 @@ const SETTINGS_VALUES = ["BRAIN_LINK_GRAPH_DEFAULTS", "DEFAULT_BRAIN_CONFIG"] as
  * handle's guarded `resolveLinkGraph` on the shipped settings, a pure
  * call that a closed handle refuses with its own error.
  */
-function assertSettingsPortOpen(settings: LinkGraphSettingsPort): void {
+export function assertSettingsPortOpen(settings: LinkGraphSettingsPort): void {
   if (settings === null || typeof settings !== "object") {
     throw new TypeError("the hub thresholds require the settings members from their caller");
   }
@@ -112,8 +121,11 @@ function assertSettingsPortOpen(settings: LinkGraphSettingsPort): void {
 }
 
 export interface AuditMocOptions {
+  /** The page views the hub, its links and its members are read through. */
+  readonly policy: PreferencePagePolicy;
   /** The machine config path host or entry code resolved. */
-  readonly configPath: string /** When set, skip the `link_graph` config lookup and use this. */;
+  readonly configPath: string;
+  /** When set, skip the `link_graph` config lookup and use this. */
   readonly minOutboundLinks?: number;
   /** When set, skip the `link_graph` config lookup and use this. */
   readonly minLinkRatio?: number;
@@ -258,10 +270,13 @@ export function auditMoc(
   hubId: string,
   opts: AuditMocOptions,
 ): MocAuditReport {
+  requirePolicyOperations(opts?.policy, PREFERENCE_PAGE_MEMBERS, "auditMoc");
+  if (readsThresholdSettings(opts)) assertSettingsPortOpen(opts.settings);
+  const { policy } = opts;
   const vault = requireVaultAdapter(vaultOrNull, WIKILINK_AUDIT.mocAudit);
   const hubCanonical = normaliseWikilinkTarget(hubId);
   const view = ownerScopeView(vault, opts.ownerScope ?? null);
-  const hub = locateArtifact(vault, hubCanonical);
+  const hub = locateArtifact(vault, hubCanonical, policy);
   const hubPath = hub?.path ?? null;
   const readable = opts.readable ?? READ_EVERY_PAGE;
   // A hub the caller may not see reads as a hub that is not there: the
@@ -290,6 +305,7 @@ export function auditMoc(
 
   // Backlink index + cluster member metadata.
   const index = buildBacklinkIndex(vault, view.scope, {
+    policy,
     withholdsPrivate: opts.withholdsPrivate === true,
   });
   const wellCovered: MocClusterMember[] = [];
@@ -298,7 +314,7 @@ export function auditMoc(
   const missingCounts = new Map<string, number>();
 
   for (const target of outboundTargets) {
-    const located = locateArtifact(vault, target);
+    const located = locateArtifact(vault, target, policy);
     const memberPath = located?.path ?? null;
     // A member this caller may not see leaves no trace in any bucket -
     // not even the missing one, which would decide exists-vs-absent for it.
@@ -338,7 +354,7 @@ export function auditMoc(
   for (const target of outboundTargets) {
     if (!missingCounts.has(target)) continue;
     for (const member of outboundTargets) {
-      const found = locateArtifact(vault, member);
+      const found = locateArtifact(vault, member, policy);
       if (!found || !view.visible(member) || !readable(vaultRelative(found.path, vault))) continue;
       const body = stripFrontmatter(found.text());
       for (const bracketBody of extractWikilinkRichBodies(body)) {
@@ -377,10 +393,11 @@ export function auditMoc(
 function locateArtifact(
   vault: string,
   id: string,
+  policy: PreferencePagePolicy,
 ): { readonly path: string; readonly text: () => string } | null {
   if (memoryFromStore(vault)) {
     // The same two folders the legacy lookup reads.
-    const page = storePageInPreferenceFolders(vault, id);
+    const page = policy.storePageInPreferenceFolders(vault, id);
     if (page === null) return null;
     return { path: page.path, text: () => page.text };
   }
@@ -406,6 +423,11 @@ function uniq<T>(values: ReadonlyArray<T>): T[] {
     out.push(v);
   }
   return out;
+}
+
+/** Whether an audit takes a threshold from the settings: it does unless the caller gives both. */
+function readsThresholdSettings(opts: AuditMocOptions): boolean {
+  return opts.minOutboundLinks === undefined || opts.minLinkRatio === undefined;
 }
 
 function resolveThresholds(

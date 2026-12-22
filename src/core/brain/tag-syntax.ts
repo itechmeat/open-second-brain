@@ -2,7 +2,7 @@
  * Tag syntax validation for COMPOSED frontmatter tags (trust-surface-
  * hardening wave; kanban t_11ee559f).
  *
- * The rule itself lives in `src/core/tags.ts` (`isObsidianTagValue`,
+ * The rule itself lives in `src/core/text/tags.ts` (`isObsidianTagValue`,
  * derived from the index's `TAG_RE`) - one spelling, consumed here,
  * never redefined. This module adds the typed refusal the tag composers
  * raise: caller-controlled input that fails the shared rule is rejected
@@ -11,11 +11,16 @@
  * carries the field and the rule, never an ad-hoc sentence).
  */
 
-import { isObsidianTagValue } from "../tags.ts";
-import { TAG_VALUE_RULE_TEXT, TagSyntaxError, requireObsidianTagValue } from "../text/index.ts";
+import {
+  isObsidianTagValue,
+  TAG_VALUE_RULE_TEXT,
+  TagSyntaxError,
+  requireObsidianTagValue,
+  slugify,
+  titleKeySlug,
+} from "../text/index.ts";
 
 export { TagSyntaxError, requireObsidianTagValue } from "../text/index.ts";
-import { slugify, titleKeySlug } from "../text/index.ts";
 
 export { isObsidianTagValue };
 

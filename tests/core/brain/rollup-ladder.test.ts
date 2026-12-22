@@ -13,7 +13,7 @@ import {
   ROLLUP_TIER,
   type RollupThresholds,
 } from "../../../src/core/dream/rollup-ladder.ts";
-import type { LinkCandidateManifest } from "../../../src/core/brain/notes/link-candidates.ts";
+import type { LinkCandidateManifest } from "../../../src/core/vault.ts";
 import { DEFAULT_BRAIN_CONFIG } from "../../../src/core/brain/policy/config-exports.ts";
 
 const THRESHOLDS: RollupThresholds = { fact: 5, identity: 2 };

@@ -21,17 +21,19 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  memoryFromStore,
-  storePageInPreferenceFolders,
-  storePagesIn,
-} from "../../rules/memory-pages.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
+import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import { matchFrontmatterBlock, parseFrontmatter } from "../../vault.ts";
 import { ownerScopeView } from "../owner-scope-view.ts";
 import { UNFILTERED_ARTIFACT_REFS, type ArtifactRefView } from "../artifact-ref-view.ts";
 import { brainDirs } from "../paths.ts";
 import { maskCodeRegions } from "../wikilink.ts";
-import { requireVaultAdapter, WIKILINK_AUDIT } from "../../vault-adapter/index.ts";
+import { requireVaultAdapter } from "../../vault-adapter/index.ts";
+import {
+  PREFERENCE_PAGE_MEMBERS,
+  type PreferencePagePolicy,
+  WIKILINK_AUDIT,
+} from "./alias-index.ts";
 
 /** One unlinked-mention occurrence. */
 export interface MentionRef {
@@ -46,6 +48,8 @@ export interface MentionRef {
 }
 
 export interface FindUnlinkedMentionsOptions {
+  /** The page views the scan reads on a store-only machine. */
+  readonly policy: PreferencePagePolicy;
   /**
    * Maximum number of mentions returned. Default `100`. Pagination is
    * not exposed; callers needing more should call with a larger cap.
@@ -89,8 +93,10 @@ const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
 export function findUnlinkedMentions(
   vaultOrNull: string | null,
   targetId: string,
-  opts: FindUnlinkedMentionsOptions = {},
+  opts: FindUnlinkedMentionsOptions,
 ): ReadonlyArray<MentionRef> {
+  requirePolicyOperations(opts?.policy, PREFERENCE_PAGE_MEMBERS, "findUnlinkedMentions");
+  const { policy } = opts;
   const vault = requireVaultAdapter(vaultOrNull, WIKILINK_AUDIT.unlinkedMentions);
   const limit = opts.limit ?? DEFAULT_LIMIT;
   const dirs = brainDirs(vault);
@@ -98,7 +104,7 @@ export function findUnlinkedMentions(
   if (!reach.visible(targetId)) return Object.freeze([]) as ReadonlyArray<MentionRef>;
 
   // Resolve the target's title + aliases from frontmatter.
-  const terms = resolveSearchTerms(vault, targetId);
+  const terms = resolveSearchTerms(vault, targetId, policy);
   if (terms.length === 0) return Object.freeze([]) as ReadonlyArray<MentionRef>;
 
   const owner = ownerScopeView(vault, opts.ownerScope ?? null);
@@ -108,7 +114,9 @@ export function findUnlinkedMentions(
   const fromStore = memoryFromStore(vault);
   const pagesOf = (dir: string): ReadonlyArray<MentionPage> =>
     fromStore
-      ? storePagesIn(vault, dir).map((page) => ({ name: `${page.id}.md`, text: () => page.text }))
+      ? policy
+          .storePagesIn(vault, dir)
+          .map((page) => ({ name: `${page.id}.md`, text: () => page.text }))
       : legacyPages(dir);
   scanDir(pagesOf(dirs.preferences), targetId, terms, collected, limit, view);
   if (collected.length < limit) {
@@ -118,7 +126,11 @@ export function findUnlinkedMentions(
   return Object.freeze(collected) as ReadonlyArray<MentionRef>;
 }
 
-function resolveSearchTerms(vault: string, targetId: string): ReadonlyArray<string> {
+function resolveSearchTerms(
+  vault: string,
+  targetId: string,
+  policy: PreferencePagePolicy,
+): ReadonlyArray<string> {
   const dirs = brainDirs(vault);
   // Store-only (task 2.10): the fold's record, as its page; no file is read.
   const fromStore = memoryFromStore(vault);
@@ -128,7 +140,7 @@ function resolveSearchTerms(vault: string, targetId: string): ReadonlyArray<stri
   let metaSource: Record<string, unknown> | null = null;
   if (fromStore) {
     // The same two folders the legacy lookup reads.
-    const page = storePageInPreferenceFolders(vault, targetId);
+    const page = policy.storePageInPreferenceFolders(vault, targetId);
     if (page !== null) metaSource = page.meta;
   }
   for (const c of candidates) {

@@ -56,11 +56,18 @@ import { resolveUniqueMatch } from "../../graph/unique-match.ts";
 import { BRAIN_INTERNAL_STATE_REL } from "../path-constants.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { normaliseWikilinkTarget } from "../wikilink.ts";
-import { isHubBody, resolveHubThresholds, type LinkGraphSettingsPort } from "./moc-audit.ts";
+import {
+  assertSettingsPortOpen,
+  isHubBody,
+  resolveHubThresholds,
+  type LinkGraphSettingsPort,
+} from "./moc-audit.ts";
 import {
   HUB_CANDIDATE_CONFIDENCE,
   IDENTITY_STRENGTH,
   loadPages,
+  requireEntityScope,
+  type EntityScopePolicy,
   type IdentityStrength,
   type RepairCandidate,
   type RepairDecision,
@@ -129,6 +136,9 @@ function ambiguousHubReason(hubs: ReadonlyArray<string>, bucket: string): string
  * escapes the vault - a caller that names no routed page gets a named
  * refusal, not a silent structural answer about nothing.
  */
+/** What hub selection takes from its caller: the threshold settings and the entity status scope. */
+export type HubSelectionPort = LinkGraphSettingsPort & EntityScopePolicy;
+
 /**
  * The pages and thresholds hub selection reads. Load it once per drain and
  * pass it to every {@link selectHubCandidate} call: it is a full-vault
@@ -143,19 +153,22 @@ export interface HubPagePool {
 export function loadHubPagePool(
   vault: string,
   configPath: string,
-  settings: LinkGraphSettingsPort,
+  port: HubSelectionPort,
 ): HubPagePool {
-  return { pages: loadPages(vault), thresholds: resolveHubThresholds(vault, configPath, settings) };
+  return {
+    pages: loadPages(vault, port),
+    thresholds: resolveHubThresholds(vault, configPath, port),
+  };
 }
 
 export function selectHubCandidate(
   vault: string,
   configPath: string,
   routedRelPath: string,
-  settings: LinkGraphSettingsPort,
+  port: HubSelectionPort,
   pool?: HubPagePool,
 ): HubSelection {
-  const resolvedPool = pool ?? loadHubPagePool(vault, configPath, settings);
+  const resolvedPool = pool ?? loadHubPagePool(vault, configPath, port);
   const routedRel = canonicalNotePath(routedRelPath);
   let routedAbs: string;
   try {
@@ -419,17 +432,14 @@ export type IdeaHubStager = (vault: string, target: string) => number;
  * is loaded once, on the first idea the drain routes, and reused for
  * every later idea of the same drain.
  */
-export function createIdeaHubStager(
-  configPath: string,
-  settings: LinkGraphSettingsPort,
-): IdeaHubStager {
+export function createIdeaHubStager(configPath: string, port: HubSelectionPort): IdeaHubStager {
+  requireEntityScope(port, "createIdeaHubStager");
+  assertSettingsPortOpen(port);
   let hubPool: HubPagePool | undefined;
   return (vault, target) => {
-    hubPool ??= loadHubPagePool(vault, configPath, settings);
-    return stageHubSelection(
-      vault,
-      selectHubCandidate(vault, configPath, target, settings, hubPool),
-    ).skippedCorrupt;
+    hubPool ??= loadHubPagePool(vault, configPath, port);
+    return stageHubSelection(vault, selectHubCandidate(vault, configPath, target, port, hubPool))
+      .skippedCorrupt;
   };
 }
 

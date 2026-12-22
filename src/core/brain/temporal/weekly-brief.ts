@@ -36,7 +36,7 @@ import {
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { extractWikilinkRichBodies, parseWikilinkRich } from "../link-graph/parse-wikilink.ts";
+import { extractWikilinkRichBodies, parseWikilinkRich } from "../wikilink.ts";
 import { isoSecond, MS_PER_DAY, msToWholeDays } from "./../time.ts";
 import type { BrainLogEventKind, ResolvedBrainTemporalConfig } from "./../types.ts";
 import { BRAIN_LOG_EVENT_KIND } from "./../types.ts";

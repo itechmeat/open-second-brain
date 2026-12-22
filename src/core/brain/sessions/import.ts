@@ -68,7 +68,6 @@ import { computeDedupHash, type DedupIndexEntry } from "../dedup-hash.ts";
 import { loadDedupIndex } from "../../audit/dedup-telemetry.ts";
 import { censusSessionSignals, type ImportCensus } from "../import-census.ts";
 import { appendContinuityRecord } from "../../audit/continuity/store.ts";
-import { discoverMarkersDetailed, isFeedbackMarker } from "../notes/inline.ts";
 
 import { stampPromptDerivedLine } from "../../sources/provenance/content-class.ts";
 import { importSessionRecall } from "../session-recall.ts";
@@ -99,7 +98,6 @@ import { validateBrainFeedbackInput } from "./validate-feedback.ts";
 import type { SessionCaptureDecision } from "../../rules/index.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { emitIngestDedupReport } from "../../audit/dedup-telemetry.ts";
-import { openSessionMining } from "../link-graph/session-mining.ts";
 import { readLineageLedger } from "../../audit/lineage/ledger.ts";
 import { resolveSessionLineage } from "../../audit/lineage/resolve.ts";
 import type { SessionLineage } from "../../audit/lineage/types.ts";
@@ -420,6 +418,11 @@ export async function importSession(
   )
     .openRules()
     .groups("capture", "signals");
+  const { discoverMarkersDetailed, isFeedbackMarker } = await (
+    await import("../notes/index.ts")
+  )
+    .openNotes()
+    .markers();
   if (!existsSync(path)) {
     throw new SessionImportError("IO", `session file does not exist: ${path}`);
   }
@@ -469,6 +472,11 @@ export async function importSession(
   let minedPrivateWithheld = 0;
   let minedLedgerFailed = 0;
   let minedCapOverflow = 0;
+  const { openSessionMining } = await (
+    await import("../link-graph/index.ts")
+  )
+    .openLinkGraph()
+    .sessionMining();
   /**
    * The run's miner: it owns the mined-mention dedupe set, keyed at
    * (family, key, sessionRef), across turns so one session folds to one

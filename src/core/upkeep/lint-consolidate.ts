@@ -63,7 +63,7 @@ import {
   PAGE_STALE_DAYS_DEFAULT,
   ageDaysFromIso,
   readLifecycle,
-} from "../brain/notes/page-meta/lifecycle.ts";
+} from "../paths/index.ts";
 import { MergeChainError, resolveCanonicalId } from "../brain/notes/page-meta/page-id.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { LINT_CONSOLIDATE_KIND } from "../brain/policy/signals/lint-kinds.ts";

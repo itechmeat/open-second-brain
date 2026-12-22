@@ -27,13 +27,15 @@ export {
   CODEC_ESC,
   CODEC_ESC_LITERAL,
   CODEC_VERSION,
+  HYGIENE_ALLOW_MARKER,
   WIKI_LINK_FORMATS,
   compress,
   expand,
   isWikiLinkFormat,
   plainText,
+  scanHardcodedPaths,
 } from "./plain-text.ts";
-export type { WikiLinkFormat } from "./plain-text.ts";
+export type { HardcodedPathDetector, HardcodedPathFinding, WikiLinkFormat } from "./plain-text.ts";
 export {
   CLAUDE_CODE_SESSION_ENV,
   KNOWLEDGE_PACK_FIELD,

@@ -1,7 +1,6 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { scanInline } from "../../../core/brain/notes/inline-scan.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
@@ -33,6 +32,11 @@ export async function cmdBrainScanInline(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags);
   const agent = resolveBrainAgent(flags, config);
 
+  const { scanInline } = await (
+    await import("../../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .markerScan();
   let result;
   try {
     result = await scanInline(vault, {

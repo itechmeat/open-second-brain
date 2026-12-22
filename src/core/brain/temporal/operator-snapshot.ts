@@ -36,7 +36,7 @@ import { loadTemporalConfigSafe } from "../policy/config-exports.ts";
 import { brainConfigExists } from "../policy/load.ts";
 import { listProfiles } from "../portability/profiles.ts";
 import { buildReviewCandidates } from "../review-candidates.ts";
-import { describeManualRevisionAhead, manualRevisionAhead } from "../notes/templates.ts";
+import { describeManualRevisionAhead, manualRevisionAhead } from "../manifest.ts";
 import { buildTimelineIndex } from "./build-index.ts";
 import { findStaleEntries } from "./stale-watch.ts";
 import type { OwnerProtection } from "../secrets/owner-protection.ts";

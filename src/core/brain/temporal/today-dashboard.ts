@@ -44,7 +44,7 @@ import type { TemporalEvent, TimelineIndex } from "./types.ts";
 /** Options accepted by {@link buildTodayDashboard}. */
 export interface TodayDashboardOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../notes/note-walk.ts").NoteWalkPolicy;
+  readonly policy: import("../notes/index.ts").NoteWalkPolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string /** Platform directories of the host, for the note roots read. */;
   readonly platformDirsEnv: PlatformDirsEnv;

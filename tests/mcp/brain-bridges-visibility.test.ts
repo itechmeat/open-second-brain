@@ -24,7 +24,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
-import { writeBridgeProposals } from "../../src/core/brain/link-graph/bridge-discovery.ts";
+import { openLinkGraph } from "../../src/core/brain/link-graph/index.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
@@ -33,6 +33,8 @@ import { BRAIN_TOOLS } from "../../src/mcp/brain-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+
+const { writeBridgeProposals } = await openLinkGraph().bridges();
 
 const RESERVED = "beta-deploy.md";
 const OPEN = "alpha-deploy.md";

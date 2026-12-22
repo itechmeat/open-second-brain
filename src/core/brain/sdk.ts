@@ -18,7 +18,7 @@
 import { permissionWarningSinkFor } from "../runtime/permission-warnings.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { DestructiveSnapshotGate } from "./types.ts";
-import type { CreateNoteInput, CreateNoteResult } from "./notes/create-note.ts";
+import type { CreateNoteInput, CreateNoteResult } from "./notes/index.ts";
 import { createNote } from "./notes/create-note.ts";
 import type { ExportedPreferencesJson, LlmsTxtExport } from "./portability/export.ts";
 import {

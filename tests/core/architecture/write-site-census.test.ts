@@ -446,7 +446,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/fs-atomic.ts": {
     categories: [C.sharedWriterItself],
-    calls: ["chmodSync", "linkSync", "renameSync", "unlinkSync", "writeSync"],
+    calls: ["linkSync", "renameSync", "unlinkSync", "writeSync"],
     reason:
       "this module IS the atomic-write pipeline every other site routes through; " +
       "the raw calls are its implementation of temp-file plus link(2)/rename(2).",
@@ -603,12 +603,14 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/dream/dream-apply.ts": {
     categories: [C.lifecycleMove],
-    calls: ["renameSync"],
+    calls: ["renameSync", "unlinkSync"],
     reason:
-      "moves every consumed signal out of `inbox/` into its processed location. A rename authors " +
-      "no content - the signal file's bytes are the same bytes at a new name - and it is " +
-      "deliberately best-effort per signal, because a source already moved by an earlier run is " +
-      "benign on a rerun while a real I/O failure is still surfaced.",
+      "moves every consumed signal out of `inbox/` into its processed location, over no other " +
+      "signal: one whose name is taken there first gets a free id, rewritten through the shared " +
+      "atomic writer and renamed over the empty page that claimed the name. A rename " +
+      "authors no content - the signal file's bytes are the same bytes at a new name - and it " +
+      "is deliberately best-effort per signal, because a source already moved by an earlier run " +
+      "is benign on a rerun while a real I/O failure is still surfaced.",
   },
   "src/core/commitments/intentions.ts": {
     categories: [C.lifecycleMove],
@@ -1908,14 +1910,16 @@ const DIRECT_WRITE_ROWS = 99;
  * 131 -> 132: `src/core/store-migration/rollback.ts` publishes its
  * device-local state record through the shared atomic writer instead of
  * `writeFileSync`.
- * 129 -> 130: `src/core/store-migration/rollback.ts` notes what a
- * rollback found before it touches the tree, for the run that resumes it, in
- * the device-local migration folder with the shared atomic writer.
- * 130 -> 131: `src/core/store-migration/exporters.ts` writes the pages a
+ * The same row holds the note of what a rollback found before it touches the
+ * tree, for the run that resumes it, in the same folder.
+ * 132 -> 133: `src/core/store-migration/exporters.ts` writes the pages a
  * rollback brings back through the shared atomic writer, so a stop leaves a
  * page whole.
+ * 133 -> 134: `src/core/dream/dream-apply.ts` writes a free id into an
+ * inbox signal whose name in `processed/` another signal holds (change
+ * dream-one-brain), through the shared atomic writer.
  */
-const SHARED_HELPER_ROWS = 133;
+const SHARED_HELPER_ROWS = 134;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2228,14 +2232,16 @@ const UNSTAMPED_DIRECT_ROWS = 98;
  * state copies, custody and machine state and no note.
  * 127 -> 128: the rollback's state record, in the device-local migration
  * folder and no note.
- * 125 -> 126: `src/core/store-migration/rollback.ts` notes what a
- * rollback found before it touches the tree, for the run that resumes it, in
- * the device-local migration folder with the shared atomic writer.
- * 126 -> 127: `src/core/store-migration/exporters.ts` writes the pages a
+ * The same row holds the note of what a rollback found before it touches the
+ * tree, for the run that resumes it, in the same folder.
+ * 128 -> 129: `src/core/store-migration/exporters.ts` writes the pages a
  * rollback brings back through the shared atomic writer, so a stop leaves a
  * page whole.
+ * 129 -> 130: the free id of an inbox signal whose name is taken in
+ * `processed/` (change dream-one-brain); the page keeps the origin channel
+ * it was written with.
  */
-const UNSTAMPED_SHARED_ROWS = 129;
+const UNSTAMPED_SHARED_ROWS = 130;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

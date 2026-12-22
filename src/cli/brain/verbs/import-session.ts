@@ -36,7 +36,6 @@ import {
   buildBacklogProposals,
   type BacklogCandidate,
 } from "../../../core/sources/distill/backlog-proposals.ts";
-import { discoverMarkers, isFeedbackMarker } from "../../../core/brain/notes/inline.ts";
 import {
   buildMiningCensus,
   discoverSessions,
@@ -515,6 +514,11 @@ async function proposeBacklogEnvelope(req: ProposeBacklogRequest): Promise<numbe
   // sit under several paths or runtimes; the steps are per identity, so
   // the backlog walks each identity once and counts the minable ones
   // itself - the number the remaining-steps figure is measured against.
+  const { discoverMarkers, isFeedbackMarker } = await (
+    await import("../../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .markers();
   const seen = new Set<string>();
   let minable = 0;
   for (const row of census.byRuntime) {

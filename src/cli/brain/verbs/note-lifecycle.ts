@@ -38,18 +38,12 @@
 
 import { NOTE_REFRESH_OPERATIONS } from "../../../core/search/post-write-refresh.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
-import {
-  folderLifecycle,
-  isFolderLifecycleAction,
-  type FolderLifecycleResult,
-} from "../../../core/brain/notes/folder-lifecycle.ts";
-import {
-  isNoteLifecycleAction,
-  noteLifecycle,
-  NOTE_LIFECYCLE_ACTIONS,
-  type NoteLifecycleResult,
-  type NoteReferenceReport,
-} from "../../../core/brain/notes/lifecycle.ts";
+import type {
+  FolderLifecycleResult,
+  NoteLifecycleResult,
+  NoteReferenceReport,
+} from "../../../core/brain/notes/index.ts";
+import { isNoteLifecycleAction, NOTE_LIFECYCLE_ACTIONS } from "../../../core/paths/index.ts";
 import {
   normalizeFlagString,
   ok,
@@ -321,6 +315,11 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
     // What the note and folder targets and the link retarget read, loaded
     // here, where the command runs.
     const policy = await noteLifecycleOperations();
+    const { folderLifecycle, isFolderLifecycleAction, noteLifecycle } = await (
+      await import("../../../core/brain/notes/index.ts")
+    )
+      .openNotes()
+      .lifecycle();
     // The surface owns the dispatch: one vocabulary, two machines. A
     // folder action sent to the file module would be refused
     // `wrong_action` - the action exists and the caller named it

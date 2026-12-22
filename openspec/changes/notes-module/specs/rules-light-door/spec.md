@@ -90,12 +90,12 @@ resolve tracer, and its output and exit code SHALL equal the captured ones.
 #### Scenario: The owned commands
 
 - **WHEN** the CLI commands `brain feedback`, `apply-evidence`, `retention`, `reject`, `merge`, `audit`, `lifecycle`, `expire`, `rules`, `standing-rules`, `extract-signals`, `signal` and `lessons` run against the route fixture
-- **THEN** they load no more than 531, 364, 394, 532, 515, 364, 522, 513, 336, 410, 543, 397 and 515 source files
+- **THEN** they load no more than 478, 363, 393, 482, 463, 363, 470, 460, 335, 408, 491, 396 and 464 source files
 
 #### Scenario: The owned tools
 
 - **WHEN** the MCP tools `brain_feedback`, `brain_apply_evidence`, `brain_expire`, `brain_retention`, `brain_audit`, `brain_extract_signals`, `brain_lifecycle` and `brain_rules` run in a fresh server process
-- **THEN** they load no more than 1659, 1658, 1681, 1657, 1657, 1700, 1663 and 1657 source files
+- **THEN** they load no more than 1657, 1656, 1663, 1655, 1655, 1682, 1661 and 1655 source files
 
 #### Scenario: A route loads more than its pin
 

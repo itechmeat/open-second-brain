@@ -69,7 +69,13 @@ import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import type { FrontmatterMap } from "../../types.ts";
-import { CONTENT_CLASS_FIELD } from "../../origin-channel.ts";
+import {
+  CONTENT_CLASS_FIELD,
+  CONTENT_CLASS,
+  CONTENT_CLASSES,
+  isContentClass,
+  type ContentClass,
+} from "../../origin-channel.ts";
 
 /** The on-disk key; declared in origin-channel.ts beside its sibling field (see there). */
 export { CONTENT_CLASS_FIELD };
@@ -81,7 +87,7 @@ import { matchFrontmatterBlock, parseFrontmatterText } from "../../vault.ts";
 
 // The vocabulary, its membership list and guard, and the two creation-time
 // rules are facts the note writer reads as well; they live in
-// `notes/content-class-stamp.ts` and are re-exported here by name.
+// `core/origin-channel.ts` and are re-exported here by name.
 export {
   CONTENT_CLASS,
   CONTENT_CLASSES,
@@ -89,13 +95,7 @@ export {
   isContentClass,
   withoutCallerContentClass,
   type ContentClass,
-} from "../../brain/notes/content-class-stamp.ts";
-import {
-  CONTENT_CLASS,
-  CONTENT_CLASSES,
-  isContentClass,
-  type ContentClass,
-} from "../../brain/notes/content-class-stamp.ts";
+} from "../../origin-channel.ts";
 
 /** U+FEFF, which may precede a page's opening fence (see vault.ts). */
 const BYTE_ORDER_MARK = 0xfeff;

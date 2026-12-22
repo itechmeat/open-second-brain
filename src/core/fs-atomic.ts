@@ -13,9 +13,10 @@
 
 import { isUtf8 } from "node:buffer";
 import {
-  chmodSync,
   closeSync,
   existsSync,
+  fchmodSync,
+  fstatSync,
   fsyncSync,
   linkSync,
   mkdirSync,
@@ -32,8 +33,9 @@ export interface AtomicWriteOptions {
   /** File mode for the new inode; omitted callers keep the existing 0644 default. */
   readonly mode?: number;
   /**
-   * Give the new inode exactly `mode`, past the umask, before it takes the
-   * target's place. It is created no wider than `mode` either way.
+   * Give the new inode exactly `mode`, past the umask, before its first
+   * byte, for callers that keep a file's own permissions. It is created no
+   * wider than `mode` either way.
    */
   readonly exactMode?: boolean;
   /**
@@ -210,7 +212,6 @@ export function atomicWriteFileSync(
       // Re-read right before the rename: the temp write and fsync are the
       // slow part, and an edit that landed during them must not be lost.
       if (expected !== undefined) assertExpectedBefore(target, expected);
-      if (opts.exactMode === true && opts.mode !== undefined) chmodSync(tmpPath, opts.mode);
       // POSIX `rename(2)` is atomic and clobbers an existing target — that's
       // exactly the "overwrite" semantic we want. No exclusivity guarantee.
       // Windows `MoveFileEx(REPLACE_EXISTING)` is too, once no reader holds
@@ -219,6 +220,8 @@ export function atomicWriteFileSync(
       renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
     },
     opts.mode,
+    undefined,
+    opts.exactMode,
   );
   return true;
 }
@@ -256,10 +259,11 @@ export function atomicCopyFileSync(
     copy,
     (tmpPath) => {
       if (expected !== undefined) assertExpectedBefore(target, expected);
-      if (opts.exactMode === true && opts.mode !== undefined) chmodSync(tmpPath, opts.mode);
       renameWithRetry(tmpPath, target);
     },
     opts.mode,
+    undefined,
+    opts.exactMode,
   );
 }
 
@@ -660,6 +664,7 @@ function withTempFile(
   commit: (tmpPath: string) => void,
   mode: number = 0o644,
   flushDir?: () => boolean,
+  exactMode = false,
 ): void {
   const dir = dirname(target);
   mkdirSync(dir, { recursive: true });
@@ -678,6 +683,7 @@ function withTempFile(
   let committed = false;
   try {
     fd = openSync(tmpPath, "wx", mode);
+    if (exactMode && (fstatSync(fd).mode & 0o7777) !== mode) fchmodSync(fd, mode);
     if (typeof contents === "function") contents(fd);
     else writeAll(fd, typeof contents === "string" ? Buffer.from(contents, "utf8") : contents);
     fsyncSync(fd);

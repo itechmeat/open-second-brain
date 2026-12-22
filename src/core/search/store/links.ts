@@ -145,10 +145,10 @@ export function linkResolutionCounts(db: Database): LinkResolutionCounts {
 }
 
 // The dangling target shape is a fact the scaffold verb of the notes reads
-// as well; it lives in `brain/notes/stub-render.ts` and is re-exported
+// as well; it lives in `brain/wikilink.ts` and is re-exported
 // here by name.
-export type { DanglingLinkTarget } from "../../brain/notes/stub-render.ts";
-import type { DanglingLinkTarget } from "../../brain/notes/stub-render.ts";
+export type { DanglingLinkTarget } from "../../brain/wikilink.ts";
+import type { DanglingLinkTarget } from "../../brain/wikilink.ts";
 
 /**
  * The unresolved link targets themselves, grouped by target.

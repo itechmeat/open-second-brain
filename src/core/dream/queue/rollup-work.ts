@@ -102,7 +102,9 @@ function apply(
     written_by_item: item.id,
   };
   const fields = item.partition === "private" ? { ...authored, visibility: "private" } : authored;
-  if (target.split("/").includes("..") || !target.startsWith("Brain/rollups/")) {
+  // A backslash separates folders on Windows, so there `..\` climbs too; no
+  // path the pass writes carries one.
+  if (/(?:^|\/)\.\.(?:\/|$)|\\/.test(target) || !target.startsWith("Brain/rollups/")) {
     throw new Error("rollup-summary: the target path is not under Brain/rollups/");
   }
   const vault = laneVaultRoot(context.vault);

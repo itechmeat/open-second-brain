@@ -7,11 +7,6 @@ import { relative } from "node:path";
 
 import { canonicalNotePath } from "../../../core/path-safety.ts";
 import { computeDedupHash } from "../../../core/brain/dedup-hash.ts";
-import {
-  adviseIncomingFeedback,
-  adviseUnroutableCapture,
-  captureRoutingHintField,
-} from "../../../core/brain/notes/write-advisory.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 import { loadFeedbackDefaultScopeSafe } from "../../../core/brain/policy/config-exports.ts";
 import { appendLogEvent, mirrorReportFields } from "../../../core/brain/log.ts";
@@ -82,6 +77,11 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
   const { vault } = context;
   const agent = resolveBrainAgent(flags, config);
   const policy = await openRulePolicy();
+  const { adviseIncomingFeedback, adviseUnroutableCapture, captureRoutingHintField } = await (
+    await import("../../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .advisories();
 
   // Vault-configured fallback scope (`feedback.default_scope`). Applied
   // only when the call passes no explicit --scope. Compute one effective
@@ -248,6 +248,7 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
     parseStoreSignal: rules.parseStoreSignal,
   };
   const advisory = adviseIncomingFeedback(vault, {
+    warn: (line) => void process.stderr.write(line),
     policy: advisoryReads,
     principle: String(flags["principle"]),
     ...(effectiveScope !== undefined ? { scope: effectiveScope } : {}),
@@ -259,6 +260,7 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
   // with no scope, so no scoped recall reaches it. Non-blocking, and
   // silent unless this vault already uses scopes to suggest.
   const routingHint = adviseUnroutableCapture(vault, {
+    warn: (line) => void process.stderr.write(line),
     policy: advisoryReads,
     ...(effectiveScope !== undefined ? { scope: effectiveScope } : {}),
     agent,

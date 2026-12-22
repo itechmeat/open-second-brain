@@ -430,6 +430,7 @@ describe("o2b brain explorer --export privacy denials", () => {
       stripTimestamp(
         renderExportedHtml(
           collectExplorerData(vault, {
+            policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
           }),

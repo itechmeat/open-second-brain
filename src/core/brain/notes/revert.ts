@@ -44,7 +44,14 @@
  * what the destructive-site census reads.
  */
 
-import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
+import {
+  requirePlatformDirsEnv,
+  type PlatformDirsEnv,
+  NOTE_WRITE_OP,
+  NOTE_REVERT_ERROR,
+  NoteRevertError,
+  isoSecondAt,
+} from "../../paths/index.ts";
 import { existsSync, mkdirSync, readFileSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -55,17 +62,17 @@ import type { BrainLogParseWarning } from "../log.ts";
 import { BRAIN_ROOT_REL, ensureInsideVault } from "../paths.ts";
 import { writeImagePath } from "../../state/machine-state-paths.ts";
 import type { DestructiveSnapshotGate } from "./destructive-effects.ts";
-import { isoSecond } from "../time.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import { listNoteWrites, type NoteWriteRecord } from "./write-log.ts";
 import {
   NOTE_WRITE_NO_PRIOR,
-  NOTE_WRITE_OP,
   recordNoteWrite,
   storeBeforeImage,
   type NoteWriteReceipt,
 } from "./write-record.ts";
+
+export { NOTE_REVERT_ERROR, NoteRevertError } from "../../paths/index.ts";
 
 /** What a plan says will happen to one target. */
 export const NOTE_REVERT_ACTION = Object.freeze({
@@ -137,45 +144,6 @@ export type NoteRevertRefusal = (typeof NOTE_REVERT_REFUSAL)[keyof typeof NOTE_R
 export const NOTE_REVERT_REFUSALS: ReadonlyArray<NoteRevertRefusal> = Object.freeze(
   Object.values(NOTE_REVERT_REFUSAL),
 );
-
-/**
- * Why a whole revert call is refused, as opposed to one target of it.
- * Each is thrown as a {@link NoteRevertError} carrying the code, so a CLI
- * or MCP surface reports the reason by name rather than by message text.
- */
-export const NOTE_REVERT_ERROR = Object.freeze({
-  /** No `agent`, `device` or `path`: a time window alone selects the vault. */
-  unboundedSelector: "unbounded_selector",
-  /** The sealed plan no longer describes the vault. */
-  digestMismatch: "digest_mismatch",
-  /** Every entry is a refusal; there is nothing an apply could do. */
-  nothingToApply: "nothing_to_apply",
-} as const);
-
-export type NoteRevertErrorCode = (typeof NOTE_REVERT_ERROR)[keyof typeof NOTE_REVERT_ERROR];
-
-/** A revert refused as a whole, with the code a caller narrows on. */
-export class NoteRevertError extends Error {
-  readonly code: NoteRevertErrorCode;
-  /** The digest the caller supplied, on a `digest_mismatch` only. */
-  readonly expected?: string;
-  /** The digest the re-plan produced, on a `digest_mismatch` only. */
-  readonly actual?: string;
-
-  constructor(
-    code: NoteRevertErrorCode,
-    message: string,
-    digests?: { readonly expected: string; readonly actual: string },
-  ) {
-    super(message);
-    this.name = "NoteRevertError";
-    this.code = code;
-    if (digests !== undefined) {
-      this.expected = digests.expected;
-      this.actual = digests.actual;
-    }
-  }
-}
 
 /**
  * Which recorded writes a revert is about.
@@ -600,7 +568,7 @@ export function planNoteRevert(
     selector: normalised,
     entries,
     digest: noteRevertDigest(normalised, entries),
-    planned_at: isoSecond(opts.now ?? new Date()),
+    planned_at: isoSecondAt({ nowMs: (opts.now ?? new Date()).getTime() }),
     warnings: universeRead.warnings,
   };
 }
@@ -669,7 +637,7 @@ export function applyNoteRevert(
     );
   }
 
-  const timestamp = isoSecond(opts.now ?? new Date());
+  const timestamp = isoSecondAt({ nowMs: (opts.now ?? new Date()).getTime() });
   const applied: NoteRevertEntry[] = [];
   const refused: NoteRevertEntry[] = plan.entries.filter(
     (e) => e.action === NOTE_REVERT_ACTION.refuse,

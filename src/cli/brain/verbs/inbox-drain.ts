@@ -29,7 +29,6 @@ import {
   resolveBrainAgent,
   openRulePolicy,
 } from "../helpers.ts";
-import { createIdeaHubStager } from "../../../core/brain/link-graph/hub-candidates.ts";
 import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../core/commitments/obligations.ts";
 import { evaluateIngestAdmission } from "../../../core/upkeep/storage/gate.ts";
 
@@ -66,6 +65,16 @@ export async function cmdBrainInboxDrain(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags);
   const agent = resolveBrainAgent(flags, config);
   const { openPolicy } = await import("../../../core/brain/policy/index.ts");
+  const { createIdeaHubStager } = await (
+    await import("../../../core/brain/link-graph/index.ts")
+  )
+    .openLinkGraph()
+    .hubs();
+  const { ENTITY_STATUS_SCOPE, vaultPageInStatusScope } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .entityScope();
   const linkGraphPolicy = openPolicy({ vault: null, configPath: "unused" });
   let report;
   try {
@@ -85,6 +94,8 @@ export async function cmdBrainInboxDrain(argv: string[]): Promise<number> {
         resolveLinkGraph,
         BRAIN_LINK_GRAPH_DEFAULTS,
         DEFAULT_BRAIN_CONFIG,
+        ENTITY_STATUS_SCOPE,
+        vaultPageInStatusScope,
       }),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
       admitIngest: evaluateIngestAdmission,

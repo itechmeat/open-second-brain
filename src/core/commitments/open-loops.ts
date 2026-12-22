@@ -33,12 +33,12 @@ import type { PlatformDirsEnv } from "../paths/index.ts";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 
-import { discoverMarkers, type ParsedMarker } from "../brain/notes/inline.ts";
+import type { ParsedMarker, NoteWalkFile } from "../brain/notes/index.ts";
+import { discoverMarkers } from "../brain/notes/inline.ts";
 import {
   buildNoteWalkRules,
   resolveNoteRoots,
   walkMarkdownFiles,
-  type NoteWalkFile,
 } from "../brain/notes/note-walk.ts";
 
 /** Same 1 MiB per-file cap `scanInline` applies. */
@@ -100,7 +100,7 @@ export interface OpenLoopScan {
 
 export interface ScanOpenLoopsOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../brain/notes/note-walk.ts").NoteWalkPolicy;
+  readonly policy: import("../brain/notes/index.ts").NoteWalkPolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, for the note roots read. */

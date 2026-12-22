@@ -21,12 +21,6 @@ import { assertDreamOwner, DreamNotOwnerError } from "../../dream/owner/gate.ts"
 import { decideBudgetWithin, prepareClosedQuestions } from "../../topics/decide-auto.ts";
 import { readBoardDreamLogs } from "../../board/dream-reads.ts";
 import { holdDreamRunClaim, recordDreamOutcome } from "../../dream/trigger/outcome.ts";
-import {
-  discoverBridges,
-  readDismissedBridges,
-  writeBridgeProposals,
-} from "../../brain/link-graph/bridge-discovery.ts";
-import { detectCommunities, materializeClusterNotes } from "../../brain/link-graph/communities.ts";
 import { defaultConfigSnapshotGate } from "../../snapshots/snapshot-gate.ts";
 import { appendMetric } from "../../audit/metrics.ts";
 import type { ProgressSink } from "../../brain/progress.ts";
@@ -236,6 +230,11 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
       run: async () => {
         const store = await Store.open(searchConfig, { mode: "read" });
         try {
+          const { discoverBridges, readDismissedBridges, writeBridgeProposals } = await (
+            await import("../../brain/link-graph/index.ts")
+          )
+            .openLinkGraph()
+            .bridges();
           const report = discoverBridges(store, {
             dismissed: readDismissedBridges(vault),
             safeguard: safeguardFor(LANE_TASK.bridges),
@@ -266,6 +265,11 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
       run: async () => {
         const store = await Store.open(searchConfig, { mode: "read" });
         try {
+          const { detectCommunities, materializeClusterNotes } = await (
+            await import("../../brain/link-graph/index.ts")
+          )
+            .openLinkGraph()
+            .communities();
           const communities = detectCommunities(store, {
             safeguard: safeguardFor(LANE_TASK.clusters),
             ...laneProgress,

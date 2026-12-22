@@ -1,5 +1,5 @@
 /**
- * Tests for `src/core/brain/notes/templates.ts`.
+ * Tests for the manual template code of `src/core/brain/manifest.ts`.
  *
  * Focuses on the rendering primitives — the path constants are
  * implicitly exercised by `init.ts` and `upgrade.ts` tests, but the
@@ -10,7 +10,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { buildSubstitutions, renderTemplate } from "../../../src/core/brain/notes/templates.ts";
+import { buildSubstitutions, renderTemplate } from "../../../src/core/brain/manifest.ts";
 
 describe("renderTemplate", () => {
   test("replaces a single placeholder verbatim", () => {

@@ -7,7 +7,7 @@ import {
   isPageLifecycle,
   isStale,
   readLifecycle,
-} from "../../../../src/core/brain/notes/page-meta/lifecycle.ts";
+} from "../../../../src/core/paths/index.ts";
 
 describe("PAGE_LIFECYCLE", () => {
   test("enumerates exactly the six documented values", () => {

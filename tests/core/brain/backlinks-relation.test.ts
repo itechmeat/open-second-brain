@@ -10,8 +10,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buildBacklinkIndex } from "../../../src/core/brain/link-graph/backlinks.ts";
+import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
+
+const { buildBacklinkIndex } = await openLinkGraph().backlinks();
 
 let vault: string;
 
@@ -38,7 +41,7 @@ test("a contradicts frontmatter field tags its ref with relation 'contradicts'",
       "body",
     ].join("\n"),
   );
-  const idx = buildBacklinkIndex(vault);
+  const idx = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
   const refs = idx.get("pref-bar") ?? [];
   expect(refs.length).toBe(1);
   expect(refs[0]?.relation).toBe("contradicts");
@@ -60,7 +63,7 @@ test("a retired pref's superseded_by ref carries relation 'superseded_by'", () =
       "body",
     ].join("\n"),
   );
-  const idx = buildBacklinkIndex(vault);
+  const idx = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
   const refs = idx.get("pref-new") ?? [];
   const superseded = refs.find((r) => r.field === "superseded_by");
   expect(superseded).toBeDefined();
@@ -84,7 +87,7 @@ test("preference-specific relation fields carry relation tokens", () => {
       "body",
     ].join("\n"),
   );
-  const idx = buildBacklinkIndex(vault);
+  const idx = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
 
   const depends = idx.get("pref-base") ?? [];
   expect(depends).toHaveLength(1);
@@ -114,7 +117,7 @@ test("a non-vocabulary field (supersedes) carries no relation", () => {
       "body",
     ].join("\n"),
   );
-  const idx = buildBacklinkIndex(vault);
+  const idx = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
   const refs = idx.get("pref-old") ?? [];
   expect(refs.length).toBe(1);
   expect(refs[0]?.field).toBe("supersedes");

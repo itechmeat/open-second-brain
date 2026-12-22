@@ -32,7 +32,7 @@ import {
   buildSubstitutions,
   renderTemplate,
   templateRevisionOf,
-} from "../../../src/core/brain/notes/templates.ts";
+} from "../../../src/core/brain/manifest.ts";
 import { planUpgrade } from "../../../src/core/maintenance/upgrade.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import {
@@ -109,7 +109,7 @@ describe("template revision hash guard", () => {
       throw new Error(
         "src/core/brain/notes/templates/_BRAIN.md.tpl, or a release constant it renders " +
           "(schema_version, manifest_sidecar_since), changed without a revision bump. " +
-          "Increase BRAIN_MANUAL_TEMPLATE_REVISION in src/core/brain/notes/templates.ts by one " +
+          "Increase BRAIN_MANUAL_TEMPLATE_REVISION in src/core/brain/manifest.ts by one " +
           `and set BRAIN_MANUAL_TEMPLATE_SHA256 to "${actual}". ` +
           "Devices on an older revision keep a newer manual as it is, so a template change " +
           "that keeps the old revision would be fought over between releases.",

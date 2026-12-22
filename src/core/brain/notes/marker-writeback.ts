@@ -40,8 +40,8 @@
 
 import {
   requirePolicyOperations,
-  resolveNotePath,
   type PlatformDirsEnv,
+  NoteTitleResolutionError,
 } from "../../paths/index.ts";
 import { readFileSync } from "node:fs";
 
@@ -54,7 +54,7 @@ import { NOTE_WALK_POLICY_MEMBERS } from "./note-walk.ts";
 import type { NoteAttributePolicy, NoteWalkPolicy, NotesBindingPort } from "./note-walk.ts";
 import type { RuleCallerPort } from "../../rules/index.ts";
 import { assertStandingRulesNotTargeted, StandingRulesWriteRefusedError } from "../paths.ts";
-import { NoteTitleResolutionError, resolveNoteTarget } from "./note-title-resolver.ts";
+import { resolveNoteTarget, resolveVaultNotePath } from "./note-title-resolver.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 
@@ -279,7 +279,7 @@ export async function applyMarkerWritebacks(
   const entries: MarkerWritebackEntry[] = [];
 
   for (const file of opts.files) {
-    const absSource = resolveNotePath(vault, file, { mustExist: true });
+    const absSource = resolveVaultNotePath(vault, file, { mustExist: true });
     const content = readFileSync(absSource, "utf8");
     const setMarkers = discoverMarkers(content).filter(
       (marker): marker is ParsedMarker => marker.kind === "set",
@@ -352,7 +352,7 @@ export async function applyMarkerWritebacks(
       // shared entry point `assignNoteAttribute` uses) fail-closes on an
       // undeclared type/field or a malformed value. Report mode calls it
       // too so a dry-run verdict is honest.
-      const [metadata] = parseFrontmatter(resolveNotePath(vault, resolvedPath));
+      const [metadata] = parseFrontmatter(resolveVaultNotePath(vault, resolvedPath));
       const rawType = metadata["type"];
       if (typeof rawType !== "string" || rawType.trim().length === 0) {
         entries.push(

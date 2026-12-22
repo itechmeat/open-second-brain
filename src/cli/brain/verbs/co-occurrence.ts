@@ -1,7 +1,3 @@
-import {
-  computeCoOccurrenceSuggestions,
-  writeCoOccurrenceSuggestions,
-} from "../../../core/brain/link-graph/co-occurrence.ts";
 import { brainVerbContext, parse, usageError } from "../helpers.ts";
 
 /**
@@ -42,6 +38,11 @@ export async function cmdBrainCoOccurrence(argv: string[]): Promise<number> {
     minScore = parsed;
   }
 
+  const { computeCoOccurrenceSuggestions, writeCoOccurrenceSuggestions } = await (
+    await import("../../../core/brain/link-graph/index.ts")
+  )
+    .openLinkGraph()
+    .coOccurrence();
   const result = computeCoOccurrenceSuggestions(vault, {
     ...(minCoDocuments !== undefined ? { minCoDocuments } : {}),
     ...(minScore !== undefined ? { minScore } : {}),

@@ -23,7 +23,7 @@ import { dirname } from "node:path";
 import { REDACTION_PLACEHOLDER } from "../redactor.ts";
 import { requireNextStep } from "../brain/next-step.ts";
 import { SEARCH_INDEX_MISSING_CODE } from "../brain/policy/signals/codes.ts";
-import type { DanglingLinkTarget } from "../brain/notes/stub-render.ts";
+import type { DanglingLinkTarget } from "../brain/wikilink.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 

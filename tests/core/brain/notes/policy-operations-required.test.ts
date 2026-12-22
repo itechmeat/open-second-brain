@@ -23,13 +23,15 @@ import {
 } from "../../../../src/core/brain/link-graph/repair-lane.ts";
 import { openPolicy } from "../../../../src/core/brain/policy/index.ts";
 import { folderLifecycle } from "../../../../src/core/brain/notes/folder-lifecycle.ts";
-import { scanInline } from "../../../../src/core/brain/notes/inline-scan.ts";
+import { openNotes } from "../../../../src/core/brain/notes/index.ts";
 import {
   NOTE_LIFECYCLE_ACTION,
   noteLifecycle,
 } from "../../../../src/core/brain/notes/lifecycle.ts";
-import { applyMarkerWritebacks } from "../../../../src/core/brain/notes/marker-writeback.ts";
-import { scaffoldStub } from "../../../../src/core/brain/notes/scaffold-stub.ts";
+import {
+  requireScaffoldPolicy,
+  scaffoldStub,
+} from "../../../../src/core/brain/notes/scaffold-stub.ts";
 import { applyWriteBatch } from "../../../../src/core/brain/notes/write-batch.ts";
 import { writeBatchPrivacy } from "../../../../src/core/brain/notes/write-batch-privacy.ts";
 import {
@@ -48,6 +50,9 @@ import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_REFRESH_OPERATIONS } from "../../../../src/core/search/post-write-refresh.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../../helpers/destructive-effects.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+
+const { scanInline } = await openNotes().markerScan();
+const { applyMarkerWritebacks } = await openNotes().markerWriteback();
 
 const NOW = "2026-06-04T10:00:00.000Z";
 const GOOD = ["---", "kind: note", "---", "", "# Decision record", "", "We adopt it."].join("\n");
@@ -397,6 +402,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
           apply: true,
           confirm: REPAIR_CONFIRM_PHRASE,
           scaffoldMissingTargets: true,
+          scaffold: { requireScaffoldPolicy, scaffoldStub },
           configPath: defaultConfigPath(),
         },
       ),

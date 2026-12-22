@@ -79,7 +79,12 @@ import {
   type ProgressRefusal,
 } from "./progress.ts";
 import { PROGRESS_REASON, type ProgressSink } from "../core/brain/progress.ts";
-import { listResources, listResourceTemplates, readResource } from "./resources.ts";
+import {
+  listResources,
+  listResourceTemplates,
+  readResource,
+  resourceReadsBacklinks,
+} from "./resources.ts";
 import { evaluateToolSurface, findTool } from "./tools.ts";
 import {
   VAULT_REQUIRED_CODE,
@@ -92,6 +97,7 @@ import {
   type VaultMissing,
   openRulePolicy,
 } from "./tool-contract.ts";
+import { withConfigFile } from "../core/paths/index.ts";
 import { noVaultRoot } from "../core/runtime/platform-dirs.ts";
 import { assertOutputContract } from "./output-contract.ts";
 import { ArtifactStore } from "./artifact-store.ts";
@@ -300,7 +306,7 @@ export class MCPServer {
     // Best-effort housekeeping: clear prior processes' stale artifacts.
     // Never fatal - a missing/unwritable vault just yields zero pruned.
     try {
-      this.artifactStore.prune(ARTIFACT_TTL_MS);
+      withConfigFile(this.configPath, () => this.artifactStore.prune(ARTIFACT_TTL_MS));
     } catch {
       // ignore
     }
@@ -426,12 +432,15 @@ export class MCPServer {
   /** Public method for CLI tool-call bridge — the legacy code reached into `_tools`. */
   async callTool(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
     const tool = findTool(this.tools, name);
-    // The same scope `tools/call` runs in: below local reach the readers
-    // answer without what only the `private` partition knows.
-    return withPrivateWithheld(this.reach !== TRANSPORT_REACH.local, async () =>
-      toolResult(
-        tool,
-        this.forCaller(await this.invokeToolHandler(tool, args, undefined, undefined)),
+    // The same scopes `tools/call` runs in: this server's config, and below
+    // local reach the readers answer without what only the `private`
+    // partition knows.
+    return withConfigFile(this.configPath, () =>
+      withPrivateWithheld(this.reach !== TRANSPORT_REACH.local, async () =>
+        toolResult(
+          tool,
+          this.forCaller(await this.invokeToolHandler(tool, args, undefined, undefined)),
+        ),
       ),
     );
   }
@@ -601,6 +610,16 @@ export class MCPServer {
   async handleRequest(
     request: JsonRpcRequest,
     identity?: RequestIdentity,
+  ): Promise<JsonRpcResponse | null> {
+    // The config this server was given holds for the whole request - the
+    // handler or resource, the parking of a large result and the wording of
+    // an error: never the file the process environment names.
+    return withConfigFile(this.configPath, () => this.answerRequest(request, identity));
+  }
+
+  private async answerRequest(
+    request: JsonRpcRequest,
+    identity: RequestIdentity | undefined,
   ): Promise<JsonRpcResponse | null> {
     if (typeof request !== "object" || request === null) {
       return errorResponse(null, INVALID_REQUEST, "request must be an object");
@@ -824,7 +843,12 @@ export class MCPServer {
     }
     // TODO(task 2.10 WP2a): resources served from the folds need no vault.
     if (this.vault === null) throw vaultRequired(undefined);
-    const policy = await openRulePolicy();
+    const policy = {
+      ...(await openRulePolicy()),
+      ...(resourceReadsBacklinks(uri)
+        ? await (await import("./rule-claims-operations.ts")).resourceBacklinkOperations()
+        : {}),
+    };
     const content = readResource(
       {
         policy,

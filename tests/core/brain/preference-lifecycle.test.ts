@@ -18,7 +18,7 @@ import {
   writePreference,
   type WritePreferenceInput,
 } from "../../../src/core/rules/preference.ts";
-import { readLifecycle } from "../../../src/core/brain/notes/page-meta/lifecycle.ts";
+import { readLifecycle } from "../../../src/core/paths/index.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 

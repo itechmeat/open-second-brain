@@ -286,3 +286,165 @@ export const RULES_BLOCK_MARKERS: Readonly<
     end: "<!-- >>> open-second-brain lessons <<< -->",
   }),
 });
+
+// The read side of the marker-fenced managed block (`install/managed-block.ts` holds the editor).
+
+export interface BlockOpts {
+  readonly beginMarker?: string;
+  readonly endMarker?: string;
+}
+
+export interface ResolvedOpts {
+  readonly begin: string;
+  readonly end: string;
+}
+
+export function resolveBlockMarkers(opts: BlockOpts): ResolvedOpts {
+  return {
+    begin: opts.beginMarker ?? DEFAULT_BEGIN_MARKER,
+    end: opts.endMarker ?? DEFAULT_END_MARKER,
+  };
+}
+
+export interface LineMatches {
+  readonly beginIdxs: number[];
+  readonly endIdxs: number[];
+}
+
+export function findBlockMarkers(lines: ReadonlyArray<string>, opts: ResolvedOpts): LineMatches {
+  const beginIdxs: number[] = [];
+  const endIdxs: number[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i] === opts.begin) beginIdxs.push(i);
+    if (lines[i] === opts.end) endIdxs.push(i);
+  }
+  return { beginIdxs, endIdxs };
+}
+
+export function splitBlockLines(text: string): string[] {
+  if (text.length === 0) return [];
+  // Normalise CRLF to LF for processing; we'll restore on join.
+  const normalised = text.replace(/\r\n/g, "\n");
+  const lines = normalised.split("\n");
+  // If the source had a trailing newline, the final split entry is an empty
+  // string. Drop it; we restore the trailing newline on output.
+  if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
+  return lines;
+}
+
+export function hasManagedBlock(current: string, opts: BlockOpts = {}): boolean {
+  const resolved = resolveBlockMarkers(opts);
+  const lines = splitBlockLines(current);
+  const { beginIdxs, endIdxs } = findBlockMarkers(lines, resolved);
+  return beginIdxs.length === 1 && endIdxs.length === 1 && endIdxs[0]! > beginIdxs[0]!;
+}
+
+export function extractManagedBlock(current: string, opts: BlockOpts = {}): string | null {
+  const resolved = resolveBlockMarkers(opts);
+  const lines = splitBlockLines(current);
+  const { beginIdxs, endIdxs } = findBlockMarkers(lines, resolved);
+  if (beginIdxs.length !== 1 || endIdxs.length !== 1) return null;
+  const begin = beginIdxs[0]!;
+  const end = endIdxs[0]!;
+  if (end <= begin) return null;
+  return lines.slice(begin + 1, end).join("\n");
+}
+
+// The agent instruction files of a workspace and the block body the installer writes.
+
+/**
+ * The workspace agent-instruction files the write-back audit reads, in priority
+ * order, AGENTS.md first. Deliberately the same fixed, short, explicit
+ * list posture as the vault instruction-file ceiling: discovery is by
+ * existence over THIS list, not by glob - a pattern-discovered file is a
+ * second convention, and the contract must not drift per host.
+ */
+export const AGENT_INSTRUCTION_FILES: ReadonlyArray<string> = Object.freeze([
+  "AGENTS.md",
+  "CLAUDE.md",
+  "GEMINI.md",
+]);
+
+/**
+ * Host family to the ordered agent-instruction files the host reads at a
+ * workspace root, first existing entry wins per host. This is
+ * the PRECEDENCE table - which file an operative host actually reads - and
+ * is deliberately a different shape from {@link AGENT_INSTRUCTION_FILES},
+ * which is the existence-loop list the write-back audit walks. The
+ * installer shares this definition, so each value is an ordered list even
+ * where the repository names only one file per host.
+ *
+ * Evidence, entry by entry:
+ *
+ *   - `claude-code` reads `CLAUDE.md` - REPO-CITED,
+ *     `docs/cross-project-pointer.md:15`.
+ *   - `codex`, `cursor`, `aider` read `AGENTS.md` - REPO-CITED,
+ *     `docs/cross-project-pointer.md:16-17` ("Codex, Cursor, Aider, and
+ *     other tools that follow the `agents.md` convention").
+ *   - `opencode` reads `AGENTS.md` - REPO-CITED,
+ *     `docs/brainstorm/opencode-native-integration/variants.md` ("opencode
+ *     reads AGENTS.md natively").
+ *   - `gemini-cli` reads `GEMINI.md` - NAME-IMPLIED ONLY. No repo document
+ *     states it (the cross-project pointer predates the Gemini entry), and
+ *     upstream `context.fileName` can rename the surface. Recorded as the
+ *     open question the instruction-file-ceiling and removed-tool-sweep
+ *     docblocks carry; the finding vocabulary stays honest because a
+ *     shadow is claimed only from files this tree actually audited.
+ *
+ * There is no claude-code INSTALL target (the adapters write MCP configs
+ * only), so "which host is operative here" cannot be derived from an
+ * install manifest - detection keys on which candidate files co-exist plus
+ * this table, never on manifests.
+ */
+export const HOST_INSTRUCTION_PRECEDENCE = Object.freeze({
+  "claude-code": Object.freeze(["CLAUDE.md"]),
+  codex: Object.freeze(["AGENTS.md"]),
+  cursor: Object.freeze(["AGENTS.md"]),
+  opencode: Object.freeze(["AGENTS.md"]),
+  aider: Object.freeze(["AGENTS.md"]),
+  "gemini-cli": Object.freeze(["GEMINI.md"]),
+} as const);
+
+/** Closed union over {@link HOST_INSTRUCTION_PRECEDENCE} keys. */
+export type HostInstructionName = keyof typeof HOST_INSTRUCTION_PRECEDENCE;
+
+/**
+ * The canonical managed-block body the installer writes between the
+ * settled markers, and the body every audited file is graded against in
+ * practice: a block installed by `src/core/install/
+ * instruction-block.ts` carries exactly this text, so a drifted block is
+ * one that diverged from it.
+ *
+ * Content, by contract: the same-turn atomic-fact write
+ * gate - the `marker_writeback` guardrail token verbatim, the same-turn
+ * rule, the atomic-fact rule - merged with the cross-project-pointer
+ * usage content (read the active preferences at session start, `brain_feedback`,
+ * `brain_apply_evidence`, the dream owner rule). One body, one block:
+ * the editor holds exactly one pair per spelling, so the docs' pointer
+ * block and the write gate must be the same block or they fight.
+ *
+ * Static by design. It names tools and commands, never a path (design
+ * D12), so the body is byte-identical in every vault and a vault move or
+ * a store-only switch never drifts an installed block. It quotes no vault memory
+ * content, ever: it is instructions, not memory.
+ */
+export const CANONICAL_WRITEBACK_BLOCK_BODY: string = [
+  "## Open Second Brain",
+  "",
+  "This project shares an Obsidian-compatible vault with an active",
+  "observing-memory layer. At session start, read the current preferences",
+  "with `brain_context` (MCP) or `o2b brain export --format llms-txt` (CLI).",
+  "",
+  "Record taste signals via `brain_feedback` (MCP) or `o2b brain feedback`",
+  "(CLI). After producing a durable artifact, call `brain_apply_evidence`",
+  "with `result: applied | violated | outdated` for any preference whose",
+  "`scope` matches.",
+  "",
+  "When a dream owner is bound, live dream runs only on the owner's device:",
+  "ask `o2b dream owner` (MCP `brain_dream_owner`) before a live",
+  "`o2b brain dream`. Unbound and legacy brains retain live passes from",
+  "any device. A dry run is always fine.",
+  "",
+  "Memory write gate: apply the marker_writeback guardrail. Record memory",
+  "as atomic facts in the same turn each fact is learned, never batched.",
+].join("\n");

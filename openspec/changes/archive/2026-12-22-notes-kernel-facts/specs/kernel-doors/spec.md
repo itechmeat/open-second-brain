@@ -46,3 +46,22 @@ The three files that defined the refusal vocabulary, the key and the check of th
 
 - **WHEN** a write a permissions document denies raises its refusal in `src/core/rules/write-disposition.ts`
 - **THEN** a tool that imports `WriteRefusedError` from the `core/paths` door recognises it by `instanceof`
+
+### Requirement: The kernel doors hold the notes facts other modules read
+
+The door of `core/paths` SHALL export, from existing kernel files, the readers of the page tier and lifecycle, the read of a marker-fenced managed block, the agent instruction file tables with the block body the installer writes, the vocabulary of a note write and the refusals of a note write. The door of `core/text` SHALL export the scan for hardcoded home paths. Both in addition to the names their inventories held before, and lowering them SHALL add no file to any load point.
+
+#### Scenario: The added rows of the inventory
+
+- **WHEN** the inventories of the two doors are compared with their pinned lists in `tests/contract/kernel-doors.test.ts`
+- **THEN** besides the names they held before, they include the rows of the following table
+
+| Module | Values | Types |
+| --- | --- | --- |
+| `core/paths` | `AGENT_INSTRUCTION_FILES`, `ARTIFACT_MAX_BYTES`, `CANONICAL_WRITEBACK_BLOCK_BODY`, `CREATE_NOTE_IF_EXISTS`, `CreateNoteError`, `HOST_INSTRUCTION_PRECEDENCE`, `INDEX_EVIDENCE`, `INDEX_EVIDENCE_STATES`, `INDEX_REFRESH`, `INDEX_REFRESHES`, `MAX_BATCH_OPERATIONS`, `NOTE_CONFIG_INVALID_CODE`, `NOTE_LIFECYCLE_ACTION`, `NOTE_LIFECYCLE_ACTIONS`, `NOTE_REVERT_ERROR`, `NOTE_WRITE_OP`, `NOTE_WRITE_OPS`, `NoteLifecycleError`, `NoteRevertError`, `NoteTemplateError`, `NoteTitleResolutionError`, `PAGE_STALE_DAYS_DEFAULT`, `PAGE_TIER_DEFAULT`, `PENDING_STAGED_DIAGNOSTIC_CODE`, `PENDING_STAGE_CONFLICT_CODE`, `PendingStageConflictError`, `ScaffoldStubError`, `WRITE_BATCH_RECEIPT_STATUS`, `WRITE_PATH_ADVISORY_KEY`, `WriteBatchError`, `ageDaysFromIso`, `extractManagedBlock`, `findBlockMarkers`, `hasManagedBlock`, `isIndexEvidenceState`, `isIndexRefresh`, `isNoteLifecycleAction`, `isNoteWriteOp`, `isPageLifecycle`, `isPageTier`, `isStale`, `readLifecycle`, `readTier`, `resolveBlockMarkers`, `splitBlockLines`, `tierWeight` | `BlockOpts`, `CreateNoteErrorCode`, `CreateNoteIfExists`, `HostInstructionName`, `IndexEvidenceState`, `IndexRefresh`, `LineMatches`, `NoteDocumentViolation`, `NoteLifecycleAction`, `NoteLifecycleErrorCode`, `NoteRevertErrorCode`, `NoteTemplateErrorCode`, `NoteTitleResolutionErrorCode`, `NoteWriteOp`, `ResolvedOpts`, `ScaffoldStubErrorCode`, `WriteBatchErrorCode`, `WriteBatchReceiptStatus` |
+| `core/text` | `HYGIENE_ALLOW_MARKER`, `scanHardcodedPaths` | `HardcodedPathDetector`, `HardcodedPathFinding` |
+
+#### Scenario: A refusal raised by the notes module
+
+- **WHEN** a note creation raises `CreateNoteError` in `src/core/brain/notes/create-note.ts`
+- **THEN** the error code registry of the tools, which imports the class from the `core/paths` door, classifies it by `instanceof`

@@ -14,16 +14,6 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { join } from "node:path";
 
-import {
-  acceptBridge,
-  bridgePairKey,
-  discoverBridges,
-  dismissBridge,
-  readDismissedBridges,
-  writeBridgeProposals,
-  BRIDGE_DEFAULT_MAX_PROPOSALS,
-  BRIDGE_DEFAULT_MIN_SIMILARITY,
-} from "../../../core/brain/link-graph/bridge-discovery.ts";
 import { appendMetric } from "../../../core/audit/metrics.ts";
 import {
   createSafeguard,
@@ -75,6 +65,11 @@ export async function cmdBrainBridges(argv: string[]): Promise<number> {
 
   try {
     if (action === "accept") {
+      const { acceptBridge } = await (
+        await import("../../../core/brain/link-graph/index.ts")
+      )
+        .openLinkGraph()
+        .bridges();
       const claims = await (
         await import("../../../core/claims/index.ts")
       )
@@ -104,6 +99,11 @@ export async function cmdBrainBridges(argv: string[]): Promise<number> {
     }
 
     if (action === "dismiss") {
+      const { bridgePairKey, dismissBridge } = await (
+        await import("../../../core/brain/link-graph/index.ts")
+      )
+        .openLinkGraph()
+        .bridges();
       const added = dismissBridge(vault, positional[1]!, positional[2]!);
       if (asJson) {
         okJson({ dismissed: bridgePairKey(positional[1]!, positional[2]!), added });
@@ -190,6 +190,13 @@ export async function cmdBrainBridges(argv: string[]): Promise<number> {
     // way this scan can actually be stopped. Proposals are written in one
     // atomic write after the scan, so a killed run leaves no half file.
     try {
+      const {
+        BRIDGE_DEFAULT_MAX_PROPOSALS,
+        BRIDGE_DEFAULT_MIN_SIMILARITY,
+        discoverBridges,
+        readDismissedBridges,
+        writeBridgeProposals,
+      } = await (await import("../../../core/brain/link-graph/index.ts")).openLinkGraph().bridges();
       const dismissed = readDismissedBridges(vault);
       const report = discoverBridges(store, {
         ...(max !== undefined ? { maxProposals: max } : {}),

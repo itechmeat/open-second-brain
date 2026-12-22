@@ -54,7 +54,7 @@ import {
   AGENT_INSTRUCTION_FILES,
   CANONICAL_WRITEBACK_BLOCK_BODY,
   HOST_INSTRUCTION_PRECEDENCE,
-} from "../brain/notes/writeback-contract.ts";
+} from "../paths/index.ts";
 import { renderUnifiedDiff } from "../diff.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { ManagedBlockError, insertManagedBlock, type BlockOpts } from "./managed-block.ts";

@@ -20,7 +20,7 @@ const WHITESPACE_RUN_RE = /\s+/g;
 /**
  * The separators whose RUNS are interchangeable at match time, folded to
  * the one canonical join. Space, hyphen and underscore only: a
- * `notes/link-candidates.ts` basename is a slug, so those three are the
+ * link candidate (`core/vault.ts`) basename is a slug, so those three are the
  * spellings one token sequence answers to in this store; dot and slash
  * carry structure (`Node.js`, a path) and are never folded.
  */

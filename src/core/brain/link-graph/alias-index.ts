@@ -29,10 +29,44 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { memoryFromStore, storePagesIn } from "../../rules/memory-pages.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
+import type { RulesPagesGroup } from "../../rules/index.ts";
+import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { brainDirs } from "../paths.ts";
-import { requireVaultAdapter, WIKILINK_AUDIT } from "../../vault-adapter/index.ts";
+import { requireVaultAdapter } from "../../vault-adapter/index.ts";
+
+/**
+ * Names of the audits that read wikilinks across vault pages, as their
+ * refusals print them: each entry point calls `requireVaultAdapter` with
+ * its name from here, so every surface names the feature the same way.
+ */
+export const WIKILINK_AUDIT = Object.freeze({
+  mocAudit: "the map-of-content audit",
+  unlinkedMentions: "the unlinked-mentions audit",
+  aliasIndex: "the wikilink alias index",
+  conceptCluster: "the concept cluster",
+} as const);
+
+/** The page view of the preference fold an alias walk reads from its caller. */
+export type AliasPagePolicy = Pick<RulesPagesGroup, "storePagesIn">;
+
+/** The page views of the preference fold a mention or cluster read takes from its caller. */
+export type PreferencePagePolicy = Pick<
+  RulesPagesGroup,
+  "storePageInPreferenceFolders" | "storePagesIn"
+>;
+
+/** The members of {@link PreferencePagePolicy}, asserted before any read. */
+export const PREFERENCE_PAGE_MEMBERS = Object.freeze([
+  "storePageInPreferenceFolders",
+  "storePagesIn",
+] as const satisfies ReadonlyArray<keyof PreferencePagePolicy>);
+
+/** The members of {@link AliasPagePolicy}, asserted before any read. */
+export const ALIAS_PAGE_MEMBERS = Object.freeze(["storePagesIn"] as const satisfies ReadonlyArray<
+  keyof AliasPagePolicy
+>);
 
 /**
  * Frozen `aliasLowerNFC → canonicalId` map. Keys are pre-normalised
@@ -48,11 +82,12 @@ export type AliasIndex = ReadonlyMap<string, string>;
  * The returned map is frozen. Re-call to refresh; there is no
  * incremental update path on purpose.
  */
-export function buildAliasIndex(vaultOrNull: string | null): AliasIndex {
+export function buildAliasIndex(vaultOrNull: string | null, policy: AliasPagePolicy): AliasIndex {
+  requirePolicyOperations(policy, ALIAS_PAGE_MEMBERS, "buildAliasIndex");
   const vault = requireVaultAdapter(vaultOrNull, WIKILINK_AUDIT.aliasIndex);
   const map = new Map<string, string>();
   // First-wins: only set when the key isn't taken yet.
-  forEachAliasClaim(vault, (key, canonicalId) => {
+  forEachAliasClaim(vault, policy, (key, canonicalId) => {
     if (!map.has(key)) map.set(key, canonicalId);
   });
   return Object.freeze(map) as AliasIndex;
@@ -70,10 +105,11 @@ export type AliasClaims = ReadonlyMap<string, ReadonlyArray<string>>;
  * Every claimant of every alias, under the same normalisation and
  * shadowing rules as `buildAliasIndex`, without resolving collisions.
  */
-export function listAliasClaims(vaultOrNull: string | null): AliasClaims {
+export function listAliasClaims(vaultOrNull: string | null, policy: AliasPagePolicy): AliasClaims {
+  requirePolicyOperations(policy, ALIAS_PAGE_MEMBERS, "listAliasClaims");
   const vault = requireVaultAdapter(vaultOrNull, WIKILINK_AUDIT.aliasIndex);
   const map = new Map<string, string[]>();
-  forEachAliasClaim(vault, (key, canonicalId) => {
+  forEachAliasClaim(vault, policy, (key, canonicalId) => {
     const claimants = map.get(key);
     if (claimants === undefined) map.set(key, [canonicalId]);
     else if (!claimants.includes(canonicalId)) claimants.push(canonicalId);
@@ -82,7 +118,11 @@ export function listAliasClaims(vaultOrNull: string | null): AliasClaims {
 }
 
 /** Visit every (alias key, canonical id) claim in deterministic order. */
-function forEachAliasClaim(vault: string, visit: (key: string, canonicalId: string) => void): void {
+function forEachAliasClaim(
+  vault: string,
+  policy: AliasPagePolicy,
+  visit: (key: string, canonicalId: string) => void,
+): void {
   const dirs = brainDirs(vault);
 
   // Collect every on-disk canonical id (lower-cased + NFC) in one
@@ -95,7 +135,9 @@ function forEachAliasClaim(vault: string, visit: (key: string, canonicalId: stri
   const fromStore = memoryFromStore(vault);
   const pagesOf = (dir: string): ReadonlyArray<AliasPage> =>
     fromStore
-      ? storePagesIn(vault, dir).map((page) => ({ name: `${page.id}.md`, meta: () => page.meta }))
+      ? policy
+          .storePagesIn(vault, dir)
+          .map((page) => ({ name: `${page.id}.md`, meta: () => page.meta }))
       : legacyPages(dir);
   const preferences = pagesOf(dirs.preferences);
   const retired = pagesOf(dirs.retired);

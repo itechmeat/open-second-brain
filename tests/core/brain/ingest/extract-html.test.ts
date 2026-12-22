@@ -23,7 +23,7 @@ import {
   REDACTION_PLACEHOLDER,
   SCAN_TRUNCATED_MARKER,
 } from "../../../../src/core/redactor.ts";
-import { extractTagValues, stripCode } from "../../../../src/core/tags.ts";
+import { extractTagValues, stripCode } from "../../../../src/core/text/index.ts";
 import { extractWikilinks } from "../../../../src/core/vault.ts";
 import { fakeCredential } from "../../../helpers/fake-credentials.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";

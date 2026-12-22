@@ -13,8 +13,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buildConceptCluster } from "../../../../src/core/brain/link-graph/concept-cluster.ts";
+import { openLinkGraph } from "../../../../src/core/brain/link-graph/index.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+
+const { buildConceptCluster } = await openLinkGraph().conceptCluster();
 
 let vault: string;
 
@@ -56,7 +59,7 @@ afterEach(() => {
 
 describe("buildConceptCluster - shape", () => {
   test("clean vault returns envelope with empty linkers + frozen", () => {
-    const r = buildConceptCluster(vault, "pref-missing", { nowMs: NOW_MS });
+    const r = buildConceptCluster(vault, "pref-missing", { policy: testRulePolicy, nowMs: NOW_MS });
     expect(r.targetId).toBe("pref-missing");
     expect(r.linkers).toEqual([]);
     expect(r.unlinkedMentions).toEqual([]);
@@ -74,7 +77,7 @@ describe("buildConceptCluster - shape", () => {
       principle: "p",
       title: "Subject Line",
     });
-    const r = buildConceptCluster(vault, "pref-tgt", { nowMs: NOW_MS });
+    const r = buildConceptCluster(vault, "pref-tgt", { policy: testRulePolicy, nowMs: NOW_MS });
     expect(r.targetTitle).toBe("Subject Line");
   });
 
@@ -85,7 +88,10 @@ describe("buildConceptCluster - shape", () => {
       status: "confirmed",
       principle: "p",
     });
-    const r = buildConceptCluster(vault, "pref-titleless", { nowMs: NOW_MS });
+    const r = buildConceptCluster(vault, "pref-titleless", {
+      policy: testRulePolicy,
+      nowMs: NOW_MS,
+    });
     expect(r.targetTitle).toBe("pref-titleless");
   });
 });
@@ -108,7 +114,7 @@ describe("buildConceptCluster - linkers", () => {
       },
       "I reference [[pref-tgt]] in this body.",
     );
-    const r = buildConceptCluster(vault, "pref-tgt", { nowMs: NOW_MS });
+    const r = buildConceptCluster(vault, "pref-tgt", { policy: testRulePolicy, nowMs: NOW_MS });
     expect(r.linkers.length).toBe(1);
     expect(r.linkers[0]?.source).toBe("pref-linker");
     expect(r.linkers[0]?.sourceKind).toBe("preference");
@@ -139,7 +145,7 @@ describe("buildConceptCluster - linkers", () => {
       },
       "Mentions [[pref-tgt]] in body.",
     );
-    const r = buildConceptCluster(vault, "pref-tgt", { nowMs: NOW_MS });
+    const r = buildConceptCluster(vault, "pref-tgt", { policy: testRulePolicy, nowMs: NOW_MS });
     expect(r.linkers.length).toBe(2);
     const sources = r.linkers.map((l: { source: string }) => l.source).toSorted();
     expect(sources).toEqual(["pref-a", "pref-b"]);
@@ -162,7 +168,7 @@ describe("buildConceptCluster - linkers", () => {
       },
       "See [[pref-tgt#Important]] for details.",
     );
-    const r = buildConceptCluster(vault, "pref-tgt", { nowMs: NOW_MS });
+    const r = buildConceptCluster(vault, "pref-tgt", { policy: testRulePolicy, nowMs: NOW_MS });
     expect(r.linkers[0]?.targetAnchor).toBe("Important");
   });
 });
@@ -186,7 +192,7 @@ describe("buildConceptCluster - unlinked mentions toggle", () => {
       },
       "I mention Subject Line in prose.",
     );
-    const r = buildConceptCluster(vault, "pref-tgt", { nowMs: NOW_MS });
+    const r = buildConceptCluster(vault, "pref-tgt", { policy: testRulePolicy, nowMs: NOW_MS });
     expect(r.unlinkedMentions.length).toBe(0);
   });
 
@@ -208,7 +214,11 @@ describe("buildConceptCluster - unlinked mentions toggle", () => {
       },
       "I mention Subject Line in prose.",
     );
-    const r = buildConceptCluster(vault, "pref-tgt", { nowMs: NOW_MS, includeUnlinked: true });
+    const r = buildConceptCluster(vault, "pref-tgt", {
+      policy: testRulePolicy,
+      nowMs: NOW_MS,
+      includeUnlinked: true,
+    });
     expect(r.unlinkedMentions.length).toBe(1);
     expect(r.unlinkedMentions[0]?.source).toBe("pref-linker");
   });
@@ -225,7 +235,7 @@ describe("buildConceptCluster - determinism", () => {
       status: "confirmed",
       principle: "p",
     });
-    const r = buildConceptCluster(vault, "pref-tgt", { nowMs: NOW_MS });
+    const r = buildConceptCluster(vault, "pref-tgt", { policy: testRulePolicy, nowMs: NOW_MS });
     expect(r).toBeDefined();
   });
 });

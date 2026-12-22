@@ -7,7 +7,11 @@ import { defaultConfigPath } from "../../core/config.ts";
  * registry, which preserves the public FEEDBACK_TOOLS surface.
  */
 
-import { WRITE_REFUSAL_CODES, WriteRefusedError } from "../../core/paths/index.ts";
+import {
+  WRITE_REFUSAL_CODES,
+  WriteRefusedError,
+  PENDING_STAGED_DIAGNOSTIC_CODE,
+} from "../../core/paths/index.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { privateWithheld, withPrivateShown } from "../../core/store/caller-reach.ts";
@@ -21,13 +25,7 @@ import { resolveAgentName } from "../../core/config.ts";
 import { computePayloadHash, lookupKey, rememberKey } from "../../core/brain/idempotency-ledger.ts";
 import { preferencePathOf } from "../../core/brain/paths.ts";
 import { ROUTE_STAGE, timeStageSync } from "../../core/route-scope.ts";
-import {
-  adviseIncomingFeedback,
-  adviseUnroutableCapture,
-  captureRoutingHintField,
-  type CaptureRoutingHint,
-  type WriteConflictAdvisory,
-} from "../../core/brain/notes/write-advisory.ts";
+import type { CaptureRoutingHint, WriteConflictAdvisory } from "../../core/brain/notes/index.ts";
 import { loadFeedbackDefaultScopeSafe } from "../../core/brain/policy/config-exports.ts";
 import { sha256Hex } from "../../core/integrity/index.ts";
 import { validateBrainFeedbackInput } from "../../core/brain/sessions/validate-feedback.ts";
@@ -41,7 +39,6 @@ import {
 import { appendLogEvent, mirrorReportFields } from "../../core/brain/log.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
-import { PENDING_STAGED_DIAGNOSTIC_CODE } from "../../core/brain/notes/pending/pending-lanes.ts";
 import { nextCommandField, requireNextStep } from "../../core/brain/next-step.ts";
 import { resolvePermission } from "../../core/brain/policy/permissions/resolve.ts";
 import { computeDedupHash } from "../../core/brain/dedup-hash.ts";
@@ -445,6 +442,14 @@ export async function toolBrainFeedback(
     }),
     origin: contextRecordOrigin(ctx),
   };
+  // Loaded before the first write: from here to the answer nothing waits, so
+  // a retry of the same key never runs between the signal and its marker, and
+  // a failed load leaves nothing written.
+  const { adviseIncomingFeedback, adviseUnroutableCapture, captureRoutingHintField } = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .advisories();
   let sigResult;
   try {
     sigResult = rules.writeSignal(vault, signalInput, {
@@ -737,6 +742,7 @@ export async function toolBrainFeedback(
     parseStoreSignal: rules.parseStoreSignal,
   };
   const advisory: WriteConflictAdvisory | null = adviseIncomingFeedback(vault, {
+    warn: (line) => void process.stderr.write(line),
     policy: advisoryReads,
     principle,
     ...(readable !== undefined ? { readable } : {}),
@@ -749,6 +755,7 @@ export async function toolBrainFeedback(
   // no scope, so no scoped recall reaches it. Non-blocking like the
   // advisory, and absent entirely when this vault uses no scopes yet.
   const routingHint: CaptureRoutingHint | null = adviseUnroutableCapture(vault, {
+    warn: (line) => void process.stderr.write(line),
     policy: advisoryReads,
     ...(readable !== undefined ? { readable } : {}),
     ...(effectiveScope !== undefined ? { scope: effectiveScope } : {}),
