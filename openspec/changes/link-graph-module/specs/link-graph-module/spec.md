@@ -74,7 +74,7 @@ A function of the module that reads through the rules, claims, notes or policy m
 #### Scenario: One policy value
 
 - **WHEN** a command passes the composed policy value to the doctor, the digest or the explorer
-- **THEN** the pass reads the backlink index through that value and imports no file of the link graph
+- **THEN** the pass reads the backlink index through that value and takes only types from the link graph door
 
 ### Requirement: A missing operation is refused by name
 
@@ -153,7 +153,7 @@ The graph SHALL ignore self links and unknown endpoints, count distinct directed
 
 ### Requirement: Mention mining protects private input and bounds writes
 
-Mining SHALL use the supplied home, vault and time, through a handle that `openSessionMining({ vault, home })` returns and that its host closes. It SHALL withhold a private turn, refuse secret-shaped candidates and abbreviate the supplied home prefix before persisting a path key. It SHALL deduplicate by family, key and session across turns and readable ledger seeds. It SHALL count excess keys beyond 512 per session and leave failed appends retryable.
+Mining SHALL use the supplied home, vault and time, through a handle that `openSessionMining({ vault, home })` returns and that its host closes. It SHALL withhold a private turn, refuse secret-shaped candidates and abbreviate the supplied home prefix before persisting a path mined from prose. It SHALL deduplicate by family, key and session across turns and readable ledger seeds. It SHALL count excess keys beyond 512 per session and leave failed appends retryable.
 
 #### Scenario: Repeated import and dry run
 
@@ -162,12 +162,17 @@ Mining SHALL use the supplied home, vault and time, through a handle that `openS
 
 #### Scenario: Sensitive input and limits
 
-- **WHEN** separate turns contain a private region, a secret-shaped candidate, a custom home path and more than 512 distinct admitted keys for one session
-- **THEN** no private text, secret or home prefix is persisted, the path uses its abbreviated form and additional new keys count as overflow
+- **WHEN** separate turns contain a private region, a secret-shaped candidate, a path in prose under a custom home and more than 512 distinct admitted keys for one session
+- **THEN** no private text or secret is persisted, the path uses its abbreviated form and additional new keys count as overflow
+
+#### Scenario: Tokens in code
+
+- **WHEN** a turn names a path inside a code span or a fenced block
+- **THEN** its key keeps the spelling of the turn
 
 ### Requirement: Repairs require evidence and confirmation
 
-Both repair operations SHALL default to dry runs and reject an incorrect apply phrase before writes. The repair command SHALL withhold application when any proposed holdout fails resolution or hydration. Orphan repair SHALL refuse incomplete reads and preserve the observation when detaching a reference. Both the session id collection and the orphan repair SHALL take a required observation instant. Each lane SHALL default to at most 25 writes per run.
+Both repair operations SHALL default to dry runs and reject an incorrect apply phrase before writes. The repair command SHALL withhold application when any proposed holdout fails resolution or hydration. Orphan repair SHALL refuse incomplete reads and preserve the observation when detaching a reference. Both the session id collection and the orphan repair SHALL take a required observation instant. Each lane SHALL default to at most 25 repairs per run.
 
 #### Scenario: Store-only lifecycle evidence
 
@@ -183,6 +188,11 @@ Both repair operations SHALL default to dry runs and reject an incorrect apply p
 
 - **WHEN** 26 proven dangling references are submitted for confirmed repair with default limits
 - **THEN** 25 are detached, their observation bodies survive and the remaining reference is reported as skipped by the cap
+
+#### Scenario: Stub notes and the limit
+
+- **WHEN** a confirmed repair run also asks to create the missing targets
+- **THEN** the limit counts the links it adds and not the stub notes it creates
 
 ### Requirement: State follows its owner
 

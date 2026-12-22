@@ -45,7 +45,7 @@
  */
 
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { basename, join } from "node:path";
 
 import { normalizeAgentArgument } from "../../agent-identity.ts";
@@ -58,13 +58,9 @@ import type { FrontmatterMap } from "../../types.ts";
 
 import { UnclassifiedRepairCodeError, requireMechanicalRepair } from "../applier-capability.ts";
 
-import {
-  collectAllBasenames,
-  requireBasenameReads,
-  RETIRED_READ_MEMBERS,
-} from "../notes/record-reads.ts";
+import { collectAllBasenames } from "../notes/record-reads.ts";
 import type { BasenameReadPolicy } from "../notes/index.ts";
-import { runDoctor } from "./run.ts";
+import { requireDoctorPolicy, runDoctor } from "./run.ts";
 import { MARKDOWN_NEUTRALIZE_MODE } from "../text/neutralize-markdown.ts";
 import { scanDanglingWorkruns, WORKRUN_PHASE } from "../../dream/dream-workrun.ts";
 import {
@@ -823,8 +819,7 @@ function repairRefs(item: RepairItem): ReadonlyArray<string> {
  * changed disk. Idempotent: a second non-dry-run call finds nothing to do.
  */
 export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutcome {
-  requireBasenameReads(opts?.policy, "applyRepair");
-  requirePolicyOperations(opts.policy, RETIRED_READ_MEMBERS, "applyRepair");
+  requireDoctorPolicy(opts?.policy, "applyRepair");
   // Vault-identity write guard (context-integrity-gates, Unit J), placed
   // per the one rule the three appliers now share: at the entry point,
   // before any other work, and only when the call will write. A dry run

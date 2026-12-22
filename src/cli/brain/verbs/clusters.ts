@@ -283,6 +283,13 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
     // `interrupt.ts`). Leaving SIGINT alone keeps the keystroke lethal,
     // which is the only way this pass can actually be stopped.
     try {
+      const { COMMUNITY_DEFAULT_MIN_SIZE, detectCommunities, graphStats, materializeClusterNotes } =
+        await (
+          await import("../../../core/brain/link-graph/index.ts")
+        )
+          .openLinkGraph()
+          .groups("communities", "graphStats");
+      // Created after the load, so the budget covers the pass alone.
       const safeguard = createSafeguard({
         operation: OPERATION.clusters,
         timeoutMs: resolveSafeguardTimeoutMs(
@@ -291,12 +298,6 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
           process.env,
         ),
       });
-      const { COMMUNITY_DEFAULT_MIN_SIZE, detectCommunities, graphStats, materializeClusterNotes } =
-        await (
-          await import("../../../core/brain/link-graph/index.ts")
-        )
-          .openLinkGraph()
-          .groups("communities", "graphStats");
       const communities = detectCommunities(store, {
         ...(minSize !== undefined ? { minSize } : {}),
         safeguard,
