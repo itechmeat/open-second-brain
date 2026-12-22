@@ -8,12 +8,7 @@ import { writeRuleSummary } from "../rules/rule-subject-summary.ts";
 import type { BoardPageStep, PulseViewOperations } from "../pulse/view-operations.ts";
 import { describeAutoView, runAutoViewPass } from "./auto-render.ts";
 import { VIEW_DREAM_BUDGET_MS } from "./constants.ts";
-import type {
-  DreamOptions,
-  DreamPassStep,
-  DreamRunSummary,
-  TailStage,
-} from "../dream/dream-types.ts";
+import type { DreamOptions, DreamPassStep, DreamRunSummary, TailStage } from "../dream/index.ts";
 
 /**
  * Render the human view at the end of a pass that wrote (design D7): the

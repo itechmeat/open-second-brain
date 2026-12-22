@@ -31,7 +31,7 @@ rg -n '\bcatch\b' src/core/dream
 git grep -n 'core/dream/' -- 'src/**/module.json'                    # declared modules that except a file of the unit
 ```
 
-**Preconditions.** Both parts of `search-door`, both parts of `store-migration-door`, and both corrections of Decision 2 are merged. `MissingOperationError` arrives with the first part of `search-door`.
+**Preconditions.** Both parts of `search-door` and both corrections of Decision 2 are merged. `core/store-migration` need not be declared (Decision 10). `MissingOperationError` arrives with the first part of `search-door`.
 
 ## Decision 1. One pull request, after two corrections
 
@@ -170,9 +170,7 @@ There is no common container. A function declares a `Pick` of what it reads. `dr
 | notes | `linkCandidateSchemaHint`, `buildLinkCandidateManifest` | D1, from the group of the notes handle that holds them, or their kernel home. They are moving; task 0.2 finds their owner |
 | search | `classifyFreshnessTrend` | Decision 3 |
 | rules | `preferencePageProse` of `queue/rollup-work.ts` | a member of `dreamPass`; the queue and the context of a work operation carry it to the pass and to the executors alike. It is optional there, as the board host is, because a queue that serves no rollup needs none; the rollup operation, the agent executor, the server of an agent's session and the front door require it by name |
-| store migration | `repairLaneEntryIds` | D1, from the new group `laneRepair` |
-| store migration | `beginWorkerLogAttempt`, `workerLogAttemptHeader` | its group `worker`, awaited by the caller of the due step |
-| store migration | `requireDetachedLauncher` and its type | a required member of the due step; the type from the door |
+| store migration | `repairLaneEntryIds`, `beginWorkerLogAttempt`, `workerLogAttemptHeader`, `requireDetachedLauncher` and its type | none yet: recorded exceptions until that module is declared (Decision 10) |
 | decision model | values of `config`, `questions`, `questions-topics`, `request-floor`, `run`, `state`, `egress-guard`, `use-thresholds`, `topic-operation-vocabulary` | its present groups `config`, `run`, `questions`, `topicQuestions`, `operations`, `thresholds`, `egress`, awaited by the two executors through a dynamic import of the door; the status, the outcome of a pass and the offer to the agent take four functions as members (`decisionModelModeFor`, `decisionThresholdsPathFor`, `mayShareRecord`, `resolveDecisionModelConfig`) |
 
 **The shape of D4 to D6.** `src/core/dream/place.ts` holds their types and nothing that runs.
@@ -213,7 +211,7 @@ Calls only the scope covers, because the function of the other unit takes no con
 
 | Synchronous today | What happens |
 | --- | --- |
-| `storeMigrationHost()` | the store migration change makes it asynchronous; it then awaits the group `owner` |
+| `storeMigrationHost()` | stays synchronous and keeps its edge to `owner/owner.ts` until the declaration of `core/store-migration` makes it asynchronous (Decision 10) |
 | `ensureBrainStore()`, called by the dispatcher and by `init.ts` | stays synchronous and keeps its edge to `owner/create.ts` until its unit is declared (Decision 7) |
 | `openDreamExecutor()` | takes the group `executor` as a parameter; the command that starts the server awaits it. The names it reads at load are lowered (Decision 3) |
 | `readDreamGates()` of the tool | takes `validateDreamGateOverrides` and `DreamGateOverrideError` from the group `pass`, which the handler has awaited |
@@ -299,6 +297,8 @@ The column "Leaves" counts files before a group the point really uses loads some
 
 **The day check.** `trigger/check.ts` loads `due.ts` by `require` today, and `trigger/record.ts` loads the local lock twice in the same way. The lock is loaded at every traced point that loads `record.ts` (M), so those two become static imports. The check is split. `dreamDayLook` stays synchronous and light in `check.ts`; it answers "nothing", or returns the input of the due step. `runDueDreamDay` in `due.ts` does the rest and is the only member of the group `dayDue`. The look and the two readers of the day record are the group `dayLook`, which the server loads before it serves; one group for both would load the due step on a closed day. The session hook is asynchronous and awaits `dayDue` only when the look asks for it. In the MCP server `checkDreamDay` becomes asynchronous. It marks the day as checked before it awaits, so that parallel calls start one step, reads the stamp of the record again after the wait, because the step writes the record, and takes the mark back when the step fails. A refusal as stale leaves the day unmarked, as today. Because `initialize` waits now, a request that arrives while it is answered is answered after it, in the order of the base. The claim file still prevents a second worker.
 
+**Load points of the graph.** The measurement counts the static closure of every point, which is not the list of traced routes above. Of its 665 points the files that arrive are only `window-ledgers.ts`, at 28 points where it replaces planning files, and the opener, at 13 points that open the door. Every point but one holds fewer files than on the base or as many; the exception is `src/mcp/rule-claims-operations.ts`, which holds the two files of the door beside itself. `accepted-loads.json` lists the 41 files.
+
 **`dream.auto`.** The settings writer calls `forgetDreamOwnerCheck` only for this key, and it does so after the write. `brain settings` and the settings tool therefore ask `resolveSettingName(name).key`, the function the writer itself uses, and load the group `forget` before the write when the key is `dream.auto`. A comparison of the raw text would miss `brain.dream.auto` and a padded name. A name this function refuses is left to the writer, which refuses it with the value in its message. For any other key they pass an operation that raises an error if it is called. That form exists twice, in `role-tokens.ts` and `schema-mutate-store.ts`. The writers of pulse names and order, of the primary agent and of the health baseline never write the key, so they pass it too and lose their import of `trigger/forget.ts`.
 
 Time is stated for `active-inject`, `brain dream` and `dream run`: the median of 20 runs on base and head.
@@ -339,22 +339,25 @@ The composers are a group of their own, because a status, the doctor and the que
 | --- | --- | --- |
 | Files under `tests`, `scripts/feature-catalog.ts`, `scripts/store-golden.ts` | Development | recorded (D5) |
 | Under `src/core/board/`: `board-candidates-operation.ts`, `board-item-spec.ts`, `board-questions-operations.ts`, `dream-operations.ts`, `dream-reads.ts`, `dream-step.ts`; under `src/core/topics/`: `decide-auto.ts`, `decide-operations.ts`, `decide-produce.ts`, `planning.ts`, `wording-operation.ts` | Work of undeclared units inside a pass, and registration at load | 3, the door when its own module is declared |
-| Under `src/core/brain/doctor/`: the four dream checks, `inbox-archive-check.ts`, `preference-hygiene.ts`, `repair.ts`, `store-integrity.ts` | Synchronous checks | 3 |
+| Under `src/core/brain/doctor/`: the four dream checks, `inbox-archive-check.ts`, `preference-hygiene.ts`, `repair.ts`, `run.ts`, `store-integrity.ts`, `store-side-pass.ts` | Synchronous checks | 3 |
 | `src/core/brain/index.ts`; under `src/core/delivery/`: `digest-brief.ts`, `inject-governor.ts`, `pin.ts` | Forwarded names and pure rules read at load | 3 |
 | `src/core/upkeep/init-store.ts` | A synchronous claim inside the creation of a store | 3 |
+| `src/cli/store-migration-host.ts` | It hands `claimDreamOwner` to the synchronous finish of a migration, whose operations the declaration of `core/store-migration` makes a value of its caller | 3, the door with that declaration |
 | `src/core/maintenance/ensure-current.ts` | One synchronous call on a path with no file to spare | 3 |
 | `hooks/active-inject.ts`, the look and its notice code | A synchronous read at the start of a session, in a hook that no module will own | 5, open question 4 |
 | `src/mcp/tool-error-codes.ts`, the two error classes | The table compares classes while it loads | 5, open question 4 |
 
-Type imports of all these files, and of the files that import only types, move to the door, because a type loads nothing. The other shipped importers move to the door: `src/cli/brain/verbs/dream.ts`, `reject.ts`, `set-primary.ts`, `settings.ts`, `summary.ts`; the five files of `src/cli/dream/` that import the unit; `src/cli/store.ts`, `src/cli/store-migration-host.ts`; `src/core/upkeep/maintenance/lane-tasks.ts`; `src/core/brain/review-candidates.ts`; `src/mcp/server.ts`, `src/mcp/dream-executor.ts` and, under `src/mcp/brain/`, `brief-view-tools.ts`, `dream-owner-tool.ts`, `dream-tools.ts`, `settings-tools.ts`. The names `feedback-tools.ts` and `config-template.ts` take are lowered by Decision 3. `session-lifecycle.ts` and `dream-transcript.ts` read the marker from the `core/paths` door. The door test pins the final list from the command of the context.
+Type imports of all these files, and of the files that import only types, move to the door, because a type loads nothing. The other shipped importers move to the door: `src/cli/brain/verbs/dream.ts`, `reject.ts`, `set-primary.ts`, `settings.ts`, `summary.ts`; the five files of `src/cli/dream/` that import the unit; `src/cli/store.ts`; `src/core/upkeep/maintenance/lane-tasks.ts`; `src/core/brain/review-candidates.ts`; `src/mcp/server.ts`, `src/mcp/dream-executor.ts` and, under `src/mcp/brain/`, `brief-view-tools.ts`, `dream-owner-tool.ts`, `dream-tools.ts`, `settings-tools.ts`. The names `feedback-tools.ts` and `config-template.ts` take are lowered by Decision 3. `session-lifecycle.ts` and `dream-transcript.ts` read the marker from the `core/paths` door. The door test pins the final list, and holds that no edge past the door is of a type alone.
+
+**The two censuses that follow a handle know the door.** `tests/helpers/opener-forms.ts` reads the forms in which a file takes the handle, and `openDream` is one of the openers the census of durable writes and the visibility census follow. So a composer names each member it hands over and never passes a loaded group on as a whole: a write that a pass reaches through its operations keeps its handlers in the census.
 
 ## Decision 8. Declaration
 
-Layer `domain`, tier 2, level declared. `allow` and `exceptions` are the lines the measurement prints after the slices. No exception names a shim, a host file or a file of a later module. The module imports nothing of `node:child_process` itself any more, because D6 passes the probe. It still reaches it through the snapshot files, which start a program and belong to no declared module. So `forbidExternal` is omitted, as step 3 of the graduation page allows, and the contract page names the condition that adds it: the declaration of `core/snapshots`. The exception of `core/brain/sessions` for `dream-session.ts` is deleted before the declaration.
+Layer `domain`, tier 2, level declared. `allow` and `exceptions` are the lines the measurement prints after the slices. No exception names a shim, a host file or a file of a later module. Three exceptions name files that `core/store-migration` claims, `detached-launcher.ts`, `lane-id-repair.ts` and `worker-log.ts`: that module is not declared yet, stands before this one in the catalogue and is planned for them, so the form of the graduation page applies. Its declaration turns the three into its door, with the member `laneRepair` of the operations of a pass and the required launcher of the day check. The module imports nothing of `node:child_process` itself any more, because D6 passes the probe. It still reaches it through the snapshot files, which start a program and belong to no declared module. So `forbidExternal` is omitted, as step 3 of the graduation page allows, and the contract page names the condition that adds it: the declaration of `core/snapshots`. The exception of `core/brain/sessions` for `dream-session.ts` is deleted before the declaration.
 
 Of the 77 carried entries, those of C2, C3, L1 and R4 end. The D1 entries of outside importers remain as far as Decision 7 records them. The evidence states the count of each unmet condition of graduation.
 
-Four rows of `docs/module-store-remainder.md` name this module: the one of `src/core/store/constants.ts` with two setting keys, and those of `events-mark.ts`, `read-view.ts` and `viewed-read.ts` under `src/core/store/read/`. The last three expire on the day of the declaration. None of them is a file of the dream alone: the rule module and the reading files of the store import them too (M). The two keys are read by the settings writer and the settings fold as well (M). So before the declaration all four rows are corrected to the storage owner with its predicate; no file moves. The inventory refuses two rows of one file with the same owner and layer, so the two keys join the present row of `constants.ts` for `core/store-engine` in the layer `domain`. The catalogue row of `core/dream` still says `hypothesis`; the declaration settles it in both forms of the catalogue.
+Four rows of `docs/module-store-remainder.md` name this module: the one of `src/core/store/constants.ts` with two setting keys, and those of `events-mark.ts`, `read-view.ts` and `viewed-read.ts` under `src/core/store/read/`. The last three expire on the day of the declaration. None of them is a file of the dream alone: the rule module and the reading files of the store import them too (M). The two keys are read by the settings writer and the settings fold as well (M). The catalogue rows of `core/pulse`, `core/brain/temporal` and `core/pages` lose `core/dream`, which none of them imports any more. So before the declaration all four rows of the remainder are corrected to the storage owner with its predicate; no file moves. The inventory refuses two rows of one file with the same owner and layer, so the two keys join the present row of `constants.ts` for `core/store-engine` in the layer `domain`. The catalogue row of `core/dream` still says `hypothesis`; the declaration settles it in both forms of the catalogue.
 
 `docs/modules/core/dream.md` lists the state on disk, the two process values of Decision 7 and seven promises: one owner for each set of records and a gate that follows it; an interrupted pass is finished, not repeated; a device waits for the coverage it takes over; a rule is retired or rewritten only behind a snapshot and is reported truthfully; work is applied once; a dry run writes nothing; brains do not affect each other.
 
@@ -392,6 +395,18 @@ If the replay shows a behaviour the model forbids, the work stops with the code 
 5. The censuses keep their populations and allowed counts: write sites, append shards, migration gates, window contexts, progress, self spawn, vault guards and brain literals. A write reached through a port keeps its handler. Three of them recognise a site by its text, so the text stays: `launcher.spawn(` in `due.ts`, the `o2bCommand(` call in `agent-executor.ts`, and the direct write calls of the dream files that `vault-guard-census.test.ts` lists with a reason. The census of window contexts reads imports only and cannot see a clock or a log reader that arrives as a member of D1. The operations test therefore also refuses a member of D1 or D2 whose binding is `logDayReader`, `readStoreLogEvents` or an export of `evidence-read.ts`.
 6. Reports of `brain dream`, `dream run`, the statuses and the tools are recorded on the base, after both corrections, and compared byte for byte.
 7. Each guard and promise has one recorded run that fails with the behaviour removed.
+
+## Decision 10. What the declaration of `core/store-migration` replaces
+
+That unit stands before this one in the catalogue and is not declared yet. Nothing of the declaration of `core/dream` depends on it: the graduation page gives an exception the form "claims this file and the import uses its door" for exactly this case. The change that declares `core/store-migration` makes these edits, because only then does its door exist:
+
+1. Its handle gets the group `laneRepair` with `repairLaneEntryIds` of `lane-id-repair.ts` alone. `loadDreamOperations` takes the group, `repairLaneEntryIds` joins the checked members of a pass, and `dream.ts` loses its import. The row of the operations test gives the refusal by name.
+2. The caller of the due step awaits the two members of the worker log and hands them to `runDueDreamDay`. Today `due.ts` imports them.
+3. The type of the detached launcher comes from that door, and the caller supplies the check of it.
+4. The three exceptions of `module.json` go, and `core/store-migration` joins `allow`.
+5. `src/cli/store-migration-host.ts` awaits the group `owner`, and its line leaves the recorded edges of the door test and the baseline.
+
+Loads are measured again then: the files of that door arrive at the routes that run a pass.
 
 ## Risks
 

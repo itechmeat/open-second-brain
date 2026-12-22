@@ -9,13 +9,13 @@
  * demand, but for the composers and the two executors, which do it before
  * the work they load it for.
  */
-import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 
 import { openDream } from "../../src/core/dream/index.ts";
-import { measureTree } from "../../scripts/boundaries/measure-save.ts";
+import { measureTree, type Measurement } from "../../scripts/boundaries/measure-save.ts";
 import { DREAM_GROUPS, DREAM_TYPES } from "../helpers/dream-groups.ts";
 import { OUTSIDE_A_METHOD, openerFacts } from "../helpers/opener-facts.ts";
 
@@ -36,6 +36,102 @@ const LOADS_ON_DEMAND = [
 
 /** Members two groups hold: the server of an agent session takes its own from one group. */
 const SHARED_WITH_EXECUTOR = ["dreamQueueOn", "openDreamOwnerStore", "readDreamOwner"];
+
+/**
+ * The shipped edges past the door, by the reason each stays: a later change of the
+ * importing unit ends it. Tests of the inside read the inside.
+ */
+const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<string>>>>> = {
+  "waits for store migration": {
+    "src/cli/store-migration-host.ts": ["owner/owner.ts"],
+  },
+  "undeclared unit": {
+    "src/core/board/board-candidates-operation.ts": [
+      "owner/owner.ts",
+      "queue/queue.ts",
+      "queue/records.ts",
+    ],
+    "src/core/board/board-item-spec.ts": ["owner/owner.ts", "queue/queue.ts", "queue/records.ts"],
+    "src/core/board/board-questions-operations.ts": ["queue/queue.ts", "queue/records.ts"],
+    "src/core/board/dream-operations.ts": ["queue/operations.ts"],
+    "src/core/board/dream-reads.ts": ["queue/queue.ts"],
+    "src/core/board/dream-step.ts": ["owner/owner.ts"],
+    "src/core/topics/decide-auto.ts": [
+      "owner/gate.ts",
+      "queue/agent-executor.ts",
+      "queue/decision-executor.ts",
+      "queue/queue.ts",
+    ],
+    "src/core/topics/decide-operations.ts": [
+      "queue/constants.ts",
+      "queue/operations.ts",
+      "queue/queue.ts",
+      "queue/records.ts",
+      "queue/rollup-work.ts",
+    ],
+    "src/core/topics/decide-produce.ts": [
+      "queue/constants.ts",
+      "queue/decision-executor.ts",
+      "queue/queue.ts",
+    ],
+    "src/core/topics/planning.ts": ["owner/owner.ts", "queue/queue.ts"],
+    "src/core/topics/wording-operation.ts": ["queue/queue.ts", "queue/records.ts"],
+  },
+  "synchronous check": {
+    "src/core/brain/doctor/dream-owner-check.ts": ["owner/constants.ts", "owner/status.ts"],
+    "src/core/brain/doctor/dream-queue-check.ts": [
+      "queue/agent-config.ts",
+      "queue/agent-verified.ts",
+      "queue/constants.ts",
+      "queue/status-view.ts",
+    ],
+    "src/core/brain/doctor/dream-replay-check.ts": [
+      "replay/behind.ts",
+      "replay/pass.ts",
+      "replay/plan.ts",
+      "replay/transfer.ts",
+    ],
+    "src/core/brain/doctor/dream-trigger-check.ts": ["trigger/constants.ts", "trigger/status.ts"],
+    "src/core/brain/doctor/inbox-archive-check.ts": [
+      "dream-scan.ts",
+      "replay/behind.ts",
+      "replay/records.ts",
+    ],
+    "src/core/brain/doctor/preference-hygiene.ts": ["dream-plan.ts"],
+    "src/core/brain/doctor/repair.ts": ["dream-workrun.ts"],
+    "src/core/brain/doctor/run.ts": ["dream-scan.ts", "queue/status-view.ts"],
+    "src/core/brain/doctor/store-integrity.ts": ["dream-workrun.ts"],
+    "src/core/brain/doctor/store-side-pass.ts": ["queue/status-view.ts"],
+  },
+  "read at load": {
+    "src/core/brain/index.ts": ["dream-gates.ts", "dream-step.ts"],
+    "src/core/delivery/digest-brief.ts": ["dream-workrun.ts"],
+    "src/core/delivery/inject-governor.ts": ["decay.ts"],
+    "src/core/delivery/pin.ts": ["pin.ts"],
+  },
+  "start path": {
+    "hooks/active-inject.ts": ["trigger/check.ts", "trigger/constants.ts"],
+    "src/core/maintenance/ensure-current.ts": ["owner/gate.ts"],
+    "src/core/upkeep/init-store.ts": ["owner/create.ts"],
+  },
+  "error table": {
+    "src/mcp/tool-error-codes.ts": ["owner/gate.ts", "replay/behind.ts"],
+  },
+};
+
+/** The recorded D1 lines of shipped files into the module, from the committed baseline. */
+function recordedEdges(): string[] {
+  const root = join(REPO, "boundaries", "baseline");
+  return readdirSync(root, { recursive: true, encoding: "utf8" })
+    .filter((name) => name.endsWith(".jsonl"))
+    .flatMap((name) => readFileSync(join(root, name), "utf8").split("\n"))
+    .filter((line) => line !== "")
+    .map((line) => JSON.parse(line) as { rule: string; file: string; target?: string })
+    .filter(({ rule, file }) => rule === "D1" && !/^(?:tests|scripts)\//.test(file))
+    .filter(({ target }) => target?.startsWith("src/core/dream/") === true)
+    .map(({ file, target }) => `${file} ${target!.slice("src/core/dream/".length)}`)
+    .toSorted();
+}
 
 const sorted = (names: Iterable<string>): string[] => [...names].toSorted();
 const cap = (name: string): string => name[0]!.toUpperCase() + name.slice(1);
@@ -146,14 +242,35 @@ describe("the door of core/dream", () => {
 });
 
 describe("the load shape of the dream door", () => {
-  test("the static closure of the door is the door and its opener", () => {
+  let measurement: Measurement;
+  beforeAll(() => {
     const measured = measureTree(REPO);
     if ("errors" in measured) throw new Error(measured.errors.join("\n"));
-    const loads = measured.measurement.loads;
+    ({ measurement } = measured);
+  });
+
+  test("the static closure of the door is the door and its opener", () => {
+    const loads = measurement.loads;
     expect(loads.get("src/core/dream/index.ts")?.files.toSorted()).toEqual([
       "src/core/dream/index.ts",
       "src/core/dream/open.ts",
     ]);
+  });
+
+  test("the shipped edges past the door are the recorded ones, and the door carries every type", () => {
+    const listed = Object.values(RECORDED).flatMap((files) =>
+      Object.entries(files).flatMap(([file, targets]) => targets.map((t) => `${file} ${t}`)),
+    );
+    expect(recordedEdges()).toEqual(sorted(listed));
+    // A type loads nothing, so every edge past the door is there for a value.
+    const typeOnly = measurement.inputs.graph.edges.filter(
+      ({ from, to, kinds }) =>
+        to.startsWith("src/core/dream/") &&
+        !from.startsWith("src/core/dream/") &&
+        to !== "src/core/dream/index.ts" &&
+        kinds.every((kind) => kind === "type"),
+    );
+    expect(typeOnly.map(({ from, to }) => `${from} ${to}`)).toEqual([]);
   });
 
   test("the opener imports nothing at load, and each group exactly its files", () => {

@@ -59,7 +59,7 @@
  */
 
 import { vaultRelativeOf } from "../brain/no-vault.ts";
-import type { DreamOperations } from "./dream-types.ts";
+import type { RulesDreamPassGroup } from "../rules/index.ts";
 import { observedReuseRates } from "../audit/observed-use.ts";
 import { describe as describeValue } from "../text/index.ts";
 import type { BrainConfig, BrainPreference } from "../brain/types.ts";
@@ -161,7 +161,7 @@ export interface SalienceGateVerdict {
 
 export interface SalienceFoldSetInput {
   /** The rules operations the scores are computed with. */
-  readonly operations: Pick<DreamOperations, "computeConfidence" | "computeLessons">;
+  readonly operations: Pick<RulesDreamPassGroup, "computeConfidence" | "computeLessons">;
   /** The vault, or `null` with none (design D14). */
   readonly vault: string | null;
   readonly preferences: ReadonlyArray<SalienceCandidate>;

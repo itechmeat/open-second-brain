@@ -708,7 +708,30 @@ export async function serveDreamExecutor(
   const { openRules } = await import("../core/rules/index.ts");
   const { openDream } = await import("../core/dream/index.ts");
   const { preferencePageProse } = await openRules().dreamPass();
-  const dream = await openDream().executor();
+  const serving = await openDream().executor();
+  const dream: DreamExecutorGroup = {
+    openDreamOwnerStore: serving.openDreamOwnerStore,
+    readDreamOwner: serving.readDreamOwner,
+    dreamSessionTask: serving.dreamSessionTask,
+    dreamWorkAsk: serving.dreamWorkAsk,
+    dreamWorkReads: serving.dreamWorkReads,
+    dreamWorkServe: serving.dreamWorkServe,
+    answerWork: serving.answerWork,
+    answerWorkBatch: serving.answerWorkBatch,
+    dreamQueueOn: serving.dreamQueueOn,
+    readDreamWork: serving.readDreamWork,
+    releaseRunWork: serving.releaseRunWork,
+    takeWork: serving.takeWork,
+    takeWorkBatch: serving.takeWorkBatch,
+    appendDreamRunCallUnderLock: serving.appendDreamRunCallUnderLock,
+    checkDreamRun: serving.checkDreamRun,
+    readDreamRunCalls: serving.readDreamRunCalls,
+    withAuthorizedDreamRun: serving.withAuthorizedDreamRun,
+    DREAM_WORK_SERVE_FAILED: serving.DREAM_WORK_SERVE_FAILED,
+    isTakeCall: serving.isTakeCall,
+    runAdmits: serving.runAdmits,
+    serveTake: serving.serveTake,
+  };
   const opened = openDreamExecutor({ ...options, dream, preferencePageProse });
   if (!opened.ok) {
     stderr.write(

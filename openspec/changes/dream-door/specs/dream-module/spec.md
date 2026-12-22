@@ -113,7 +113,7 @@ Every operation of another module, every process fact, every resolved place and 
 
 ### Requirement: The composers pass the real operations
 
-`pass-operations.ts` SHALL be the only file that builds the operations of a pass and of a scan from the doors of rules, policy, notes, search and store migration, unless the design names a caller that builds the scan operations from groups it holds. Each member SHALL be the binding its owner declares.
+`pass-operations.ts` SHALL be the only file that builds the operations of a pass and of a scan from the doors of rules, policy and the decision model, unless the design names a caller that builds the scan operations from groups it holds. Each member SHALL be the binding its owner declares.
 
 #### Scenario: A permissive stand-in
 

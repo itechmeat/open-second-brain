@@ -13,7 +13,7 @@ The owner protocol has a model but no replay against the code and no seeded faul
 One pull request, after those corrections.
 
 - A test for every safety property that has none, written before any code moves.
-- Names that a lower owner declares are imported from it. Operations of rules, policy, notes, search and store migration arrive through ports, loaded by one composer before a pass starts. Device, configuration, process, clock and program start come from the caller.
+- Names that a lower owner declares are imported from it. Operations of rules, policy and the decision model arrive through ports, loaded by one composer before a pass starts. Device, configuration, process, clock and program start come from the caller.
 - A missing member is refused by name before the first read or write, and no catch hides it.
 - The day check is split into a light synchronous look and a due step. The three `require` calls end.
 - `src/core/dream/index.ts` exports `openDream` and types. The values are members of groups that load by literal dynamic imports.
@@ -32,12 +32,10 @@ Reports, exit codes, records, plans, prompts, the order of served work and store
 
 - `rules-light-door`: the handle gains two read groups.
 - `policy-module`: the handle gains one read group.
-- `search-module`: the handle gains one read group.
-- `store-migration-module`: the handle gains one group.
 - `kernel-doors`: the paths door holds the names of the dream session, the owner files, the steps, the gates and two refusal codes; the text door holds `describe`.
 
 ## Impact
 
-- Code: `src/core/dream/`, the openers of the four modules, the commands and tools that run or manage the pass, the session hook, the MCP server, the maintenance lane and `verification/dream-owner/`.
-- Preconditions: both parts of `search-door` and of `store-migration-door`, and both corrections. The slices named in `tasks.md` start before that.
+- Code: `src/core/dream/`, the openers of rules and policy, the commands and tools that run or manage the pass, the session hook, the MCP server, the maintenance lane and `verification/dream-owner/`.
+- Preconditions: both parts of `search-door`, and both corrections. The module does not wait for the declaration of `core/store-migration`: it takes three files of that unit by recorded exceptions, and Decision 10 of the design names what that declaration replaces.
 - Not changed: commands, options, tools, settings, the store format and the owner protocol.

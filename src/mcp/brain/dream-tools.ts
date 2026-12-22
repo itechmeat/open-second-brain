@@ -172,9 +172,8 @@ export async function toolBrainDream(
   const agentArg = coerceStr(args, "agent", false);
   const agent = normalizeAgentArgument(agentArg) ?? resolveAgentName(ctx.configPath ?? undefined);
   const door = openDream();
-  const pass = await door.pass();
-  const { dream } = pass;
-  const gates = readDreamGates(args, pass);
+  const { dream, DreamGateOverrideError, validateDreamGateOverrides } = await door.pass();
+  const gates = readDreamGates(args, { DreamGateOverrideError, validateDreamGateOverrides });
   const stepArg = coerceStr(args, "step", false);
   // One view for the whole call: every branch below reports preference
   // and signal ids, and the staged lifecycle reports them twice.

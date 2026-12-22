@@ -19,7 +19,7 @@ import {
 import type { WindowEvidence } from "./replay/window.ts";
 import { countersForShared } from "../store/read/store-entities.ts";
 import { isPinned } from "./pin.ts";
-import type { DreamOperations } from "./dream-types.ts";
+import type { RulesDreamPassGroup } from "../rules/index.ts";
 import { parseWikilink, renderPrefLink } from "../brain/wikilink.ts";
 import {
   BRAIN_APPLY_RESULT,
@@ -186,7 +186,7 @@ export function scanApplyEvidence(evidence: WindowEvidence): ApplyEvidenceEntry[
 
 /** The applied and violated counts of `pref` as the dream scan counts evidence. */
 function priorCounters(
-  operations: DreamOperations,
+  operations: RulesDreamPassGroup,
   vault: string | null,
   slug: string,
   pref: { readonly applied_count: number; readonly violated_count: number },
@@ -213,7 +213,7 @@ function resolveMergeAlias(slug: string, aliases: ReadonlyMap<string, string>): 
 }
 
 export function planRefresh(
-  operations: DreamOperations,
+  operations: RulesDreamPassGroup,
   vault: string | null,
   scan: ScanResult,
   evidence: ApplyEvidenceEntry[],

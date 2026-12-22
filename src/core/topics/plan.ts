@@ -56,14 +56,14 @@ import type {
   QuietPrompt,
   SplitProposal,
   TopicShortfall,
-} from "../dream/topic-plan-types.ts";
+} from "../dream/index.ts";
 export type {
   MergeProposal,
   PlanSettings,
   QuietPrompt,
   SplitProposal,
   TopicShortfall,
-} from "../dream/topic-plan-types.ts";
+} from "../dream/index.ts";
 import { canonicalTopicScope, TOPIC_TITLE_MAX } from "./records.ts";
 import { routeKey, type TopicFold, type TopicHeadField, type TopicState } from "./fold.ts";
 import {

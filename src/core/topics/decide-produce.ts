@@ -31,16 +31,10 @@ import {
   DreamQueueIncompleteSnapshotError,
   produceWorkBatch,
   readDreamWork,
-  type DreamQueue,
-  type ProduceSpec,
 } from "../dream/queue/queue.ts";
-import {
-  askedAgainOccurrence,
-  DREAM_WORK_LIFE_OVER_NOTE,
-  type DreamWorkStateName,
-} from "../dream/queue/constants.ts";
+import { askedAgainOccurrence, DREAM_WORK_LIFE_OVER_NOTE } from "../dream/queue/constants.ts";
 import { RELEASE_EGRESS_REFUSED, RELEASE_SHADOW } from "../dream/queue/decision-executor.ts";
-import type { DreamWorkItem } from "../dream/queue/fold.ts";
+import type { DreamQueue, DreamWorkItem, DreamWorkStateName, ProduceSpec } from "../dream/index.ts";
 import { TOPIC_WORDING_OPERATION, wordingProduceSpec } from "./wording-operation.ts";
 import {
   CLOSED_OPERATIONS,

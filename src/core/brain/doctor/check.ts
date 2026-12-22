@@ -22,8 +22,7 @@ import type {
   NotesRecordReadsGroup,
   RetiredReadPolicy,
 } from "../notes/index.ts";
-import type { DreamOwnerStatusReads } from "../../dream/owner/status.ts";
-import type { DreamDecisionReads } from "../../dream/place.ts";
+import type { DreamDecisionReads, DreamOwnerStatusReads } from "../../dream/index.ts";
 import type { RuleCallerPort, RulesDreamScanGroup } from "../../rules/index.ts";
 import type { PreferenceRecord } from "./records.ts";
 import type { OwnerProtection } from "../secrets/owner-protection.ts";

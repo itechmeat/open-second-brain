@@ -92,10 +92,28 @@ export type DecisionExecutorResult =
     };
 
 /** What a request is built, sent and judged with, besides the configuration. */
-type DecisionOperations = DecisionModelGroupsOf<
-  "egress" | "operations" | "questions" | "run" | "thresholds" | "topicQuestions"
-> &
-  DecisionModelGroupsOf<"config">;
+type DecisionOperations = Pick<
+  DecisionModelGroupsOf<
+    "config" | "egress" | "operations" | "questions" | "run" | "thresholds" | "topicQuestions"
+  >,
+  | "EVENT_KIND_QUESTIONS"
+  | "HUMAN_READABLE_QUESTIONS"
+  | "MILESTONE_DONE_QUESTIONS"
+  | "PAIR_VERDICT_LIMITS"
+  | "QUESTION_RESOLVED_QUESTIONS"
+  | "THRESHOLD_NAME"
+  | "TOPIC_DECISION_LIMITS"
+  | "TOPIC_NEW_QUESTIONS"
+  | "TOPIC_ROUTE_QUESTIONS"
+  | "TOPIC_SAME_QUESTIONS"
+  | "appliedThreshold"
+  | "clip"
+  | "decisionModelModeFor"
+  | "estimateTokens"
+  | "mayShareRecord"
+  | "mayStartRequest"
+  | "runDecision"
+>;
 
 /** Whether this executor may take `item` now under `cfg`. */
 function takeable(
@@ -289,30 +307,47 @@ export async function runDecisionExecutor(
   // Every group is loaded before the first lease: an installation replaced
   // while the executor runs must not change its code half way.
   const decisions = (await import("../../decision-model/index.ts")).openDecisionModel();
-  const config = await decisions.config();
-  const cfg = config.resolveDecisionModelConfig(
+  const { decisionModelModeFor, decisionThresholdsPathFor, resolveDecisionModelConfig } =
+    await decisions.config();
+  const cfg = resolveDecisionModelConfig(
     {
       env,
       config: place.config().data,
       vault: queue.vault ?? place.vault(),
       protectToOwner: options.protectToOwner,
       markSource: options.platformDirsEnv,
-      thresholdsPath: config.decisionThresholdsPathFor({}, place.configPath),
+      thresholdsPath: decisionThresholdsPathFor({}, place.configPath),
       resolveSecret: place.resolveSecret,
     },
     place.configPath,
   );
   if (cfg.status !== "active") return { status: "not-configured" };
+  const groups = await decisions.groups(
+    "egress",
+    "operations",
+    "questions",
+    "run",
+    "thresholds",
+    "topicQuestions",
+  );
   const model: DecisionOperations = {
-    ...config,
-    ...(await decisions.groups(
-      "egress",
-      "operations",
-      "questions",
-      "run",
-      "thresholds",
-      "topicQuestions",
-    )),
+    decisionModelModeFor,
+    EVENT_KIND_QUESTIONS: groups.EVENT_KIND_QUESTIONS,
+    HUMAN_READABLE_QUESTIONS: groups.HUMAN_READABLE_QUESTIONS,
+    MILESTONE_DONE_QUESTIONS: groups.MILESTONE_DONE_QUESTIONS,
+    PAIR_VERDICT_LIMITS: groups.PAIR_VERDICT_LIMITS,
+    QUESTION_RESOLVED_QUESTIONS: groups.QUESTION_RESOLVED_QUESTIONS,
+    THRESHOLD_NAME: groups.THRESHOLD_NAME,
+    TOPIC_DECISION_LIMITS: groups.TOPIC_DECISION_LIMITS,
+    TOPIC_NEW_QUESTIONS: groups.TOPIC_NEW_QUESTIONS,
+    TOPIC_ROUTE_QUESTIONS: groups.TOPIC_ROUTE_QUESTIONS,
+    TOPIC_SAME_QUESTIONS: groups.TOPIC_SAME_QUESTIONS,
+    appliedThreshold: groups.appliedThreshold,
+    clip: groups.clip,
+    estimateTokens: groups.estimateTokens,
+    mayShareRecord: groups.mayShareRecord,
+    mayStartRequest: groups.mayStartRequest,
+    runDecision: groups.runDecision,
   };
   const run = options.run ?? randomUUID();
   const asked = Object.fromEntries(

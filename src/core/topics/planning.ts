@@ -75,11 +75,13 @@ import { foldTopics } from "./fold.ts";
 import { planTopics } from "./plan.ts";
 import type {
   CreatedTopic,
+  DreamQueue,
+  DreamWorkState,
   MergeProposal,
   RoutedRecord,
   TopicPlanningReport,
   TopicShortfall,
-} from "../dream/topic-plan-types.ts";
+} from "../dream/index.ts";
 export type {
   CreatedTopic,
   MergeProposal,
@@ -90,7 +92,7 @@ export type {
   TopicPlanningError,
   TopicPlanningReport,
   TopicShortfall,
-} from "../dream/topic-plan-types.ts";
+} from "../dream/index.ts";
 import {
   emptyTopicVerdicts,
   legacyTopicGroupKey,
@@ -103,13 +105,11 @@ import {
   type VerdictWriteCounts,
 } from "./verdict-writes.ts";
 import { readDreamOwner } from "../dream/owner/owner.ts";
-import type { DreamWorkState } from "../dream/queue/fold.ts";
 import {
   dreamQueueOn,
   markAppliedByPlanning,
   readDreamWork,
   recheckAccepted,
-  type DreamQueue,
 } from "../dream/queue/queue.ts";
 import { BUILTIN_USE_THRESHOLDS } from "../decision-model/questions.ts";
 import {

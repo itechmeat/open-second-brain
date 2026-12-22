@@ -1,6 +1,6 @@
 import type { ScanResult, SignalRecord } from "../dream-plan.ts";
 import type { CollectEvidenceOptions, CollectedEvidence, EvidenceDay } from "../../rules/index.ts";
-import type { DreamOperations } from "../dream-types.ts";
+import type { RulesDreamPassGroup } from "../../rules/index.ts";
 import type { BrainLogEntry } from "../../brain/log.ts";
 import { isoDateAt } from "../../paths/index.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../brain/types.ts";
@@ -65,7 +65,7 @@ export function createWindowContext<Evidence = WindowEvidence>(
 
 /** What the evidence of a window is read and matched with. */
 type EvidenceOperations = Pick<
-  DreamOperations,
+  RulesDreamPassGroup,
   "matchEvidenceForSlug" | "privateEvidenceCounts" | "readEvidenceDays"
 >;
 

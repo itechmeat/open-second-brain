@@ -7,10 +7,10 @@ import { describeTopicPlanning, runAutoTopicPlanning } from "./planning.ts";
 import type {
   DreamOptions,
   DreamPassStep,
-  DreamRunSummary,
   DreamQueuePass,
+  DreamRunSummary,
   TailStage,
-} from "../dream/dream-types.ts";
+} from "../dream/index.ts";
 
 /**
  * Plan topics before the render (design D9): on the dream owner's device

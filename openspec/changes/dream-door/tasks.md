@@ -14,7 +14,7 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 
 ## Order of the slices
 
-**Can start now.** These slices share no file with the open work on search and store migration, except where the table says so. Compare the file lists with the open branches again before a slice starts:
+**Can start now.** These slices share no file with the open work on search, except where the table says so. Compare the file lists with the open branches again before a slice starts:
 
 | Slice | Files it touches |
 | --- | --- |
@@ -26,7 +26,7 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 
 **Wait for part 1 of search:** 2.2, the other half of 2.3, 3.2, 3.5, 3.6, and the groups of rules and policy in 3.3. The refusals need `MissingOperationError`, and the files overlap.
 
-**Wait for both neighbours:** the groups of search and store migration in 3.3, 3.4, then section 4, then sections 5, 6, 8 and 9. Section 4 needs the ports of 3.4 to 3.6, and section 5 needs the opener of 6.1, so 6.1 comes before it. Pins and baseline files are regenerated on the merged base, not in the early slices.
+**Wait for part 2 of search:** section 4, then sections 5, 6, 8 and 9. Nothing waits for store migration (design Decision 10). Section 4 needs the ports of 3.4 to 3.6, and section 5 needs the opener of 6.1, so 6.1 comes before it. Pins and baseline files are regenerated on the merged base, not in the early slices.
 
 ## 0. Base
 
@@ -56,7 +56,7 @@ Each of 3.4 to 3.6 begins with the failing rows of G6 for its port and brings th
 
 - [x] 3.1 The two lazy loads of the local lock in `trigger/record.ts` become static imports. The load sets of every traced point stay equal.
 - [x] 3.2 The refusal helpers and the two error classes that become subclasses.
-- [ ] 3.3 Add the read groups `dreamPass` and `dreamScan` of rules, `dreamSettings` of policy, with door tests, group types and lines of the contract pages. Done. The group `laneRepair` of store migration waits for the door of that module; until then `dream.ts` imports the repair itself.
+- [x] 3.3 Add the read groups `dreamPass` and `dreamScan` of rules, `dreamSettings` of policy, with door tests, group types and lines of the contract pages. The group `laneRepair` belongs to the change that declares `core/store-migration` (design Decision 10); until then `dream.ts` imports the repair itself.
 - [x] 3.4 D1 and D2 with `pass-operations.ts`; then every caller of a pass and of the scan, tests through one fixture. Write `tests/contract/dream-operations.test.ts`.
 - [x] 3.5 D3, D4, D5 and D7. Remove every ambient read the command of the context lists. Pass the configuration as a value through every call the second run of G5 names, among them those of `replay/window.ts`, `dream-report.ts` and `queue/decision-executor.ts`; add no use of `withConfigFile`. Exercise a live, a stopped and a reused process number.
 - [x] 3.6 D6 and the groups of the decision model in the two executors and the status. Compare prompts, limits, thresholds and records with the base through a fake provider and a fake launcher.
@@ -77,7 +77,7 @@ Each of 3.4 to 3.6 begins with the failing rows of G6 for its port and brings th
 - [x] 6.1 Write `index.ts`, `open.ts` and `tests/contract/dream-door.test.ts`.
 - [ ] 6.2 Move the commands, then the tools and the server, then the lane and `review-candidates.ts`. Compare load sets after each step.
 - [x] 6.3 `brain settings` and the settings tool load the group `forget` before the write, only when `resolveSettingName` gives `dream.auto`; test the prefixed and the padded name. The writers that never write that key pass the operation that raises.
-- [ ] 6.4 Turn the type imports of recorded importers to the door. Pin the recorded edges.
+- [x] 6.4 Turn the type imports of recorded importers to the door. Pin the recorded edges.
 - [ ] 6.5 Write `tests/cli/dream-routes.test.ts`. Lower pins with slack. State the times.
 
 ## 7. Protocol evidence (design "Contract and tier 2 evidence")
@@ -91,8 +91,8 @@ Each of 3.4 to 3.6 begins with the failing rows of G6 for its port and brings th
 
 ## 8. Declaration (design Decision 8)
 
-- [ ] 8.1 Correct the four rows of `docs/module-store-remainder.md` from the importers of each file; the two setting keys join the present row of their file, owner and layer.
-- [ ] 8.2 Write `module.json` from the measurement, without `forbidExternal` and with its condition on the contract page, write `accepted-loads.json` from the growth Decision 6 names, settle `hypothesis` of the catalogue row, regenerate the baseline, and write `docs/modules/core/dream.md` with its seven promises, each with its test. Update the contract pages of the four neighbours and the catalogue files the checks name.
+- [x] 8.1 Correct the four rows of `docs/module-store-remainder.md` from the importers of each file; the two setting keys join the present row of their file, owner and layer.
+- [x] 8.2 Write `module.json` from the measurement, without `forbidExternal` and with its condition on the contract page, write `accepted-loads.json` from the growth Decision 6 names, settle `hypothesis` of the catalogue row, regenerate the baseline, and write `docs/modules/core/dream.md` with its seven promises, each with its test. Update the contract pages of the four neighbours and the catalogue files the checks name.
 
 ## 9. Acceptance
 

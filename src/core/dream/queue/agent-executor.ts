@@ -363,16 +363,21 @@ export async function runAgentExecutor(
   };
   const configured =
     options.commands ?? (cfg.command === null ? [] : [cfg.command, ...cfg.fallbacks]);
-  const operations =
-    options.operations ??
-    agentOperations(
-      place,
-      env,
-      options.protectToOwner,
-      options.platformDirsEnv,
-      // Loaded before the first lease, as the groups of the decision executor.
-      await (await import("../../decision-model/index.ts")).openDecisionModel().config(),
-    );
+  let operations = options.operations;
+  if (operations === undefined) {
+    // Loaded before the first lease, as the groups of the decision executor.
+    const { decisionModelModeFor, decisionThresholdsPathFor, resolveDecisionModelConfig } = await (
+      await import("../../decision-model/index.ts")
+    )
+      .openDecisionModel()
+      .config();
+    const { protectToOwner, platformDirsEnv } = options;
+    operations = agentOperations(place, env, protectToOwner, platformDirsEnv, {
+      decisionModelModeFor,
+      decisionThresholdsPathFor,
+      resolveDecisionModelConfig,
+    });
+  }
   const allowed = new Set(operations);
   // Ready work the session could be handed now: an item of an operation that
   // serves only once its serve built what it is handed, a stale one closed,

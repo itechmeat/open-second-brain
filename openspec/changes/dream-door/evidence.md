@@ -52,3 +52,15 @@ The due day of the server and of the hook is covered in `tests/mcp/dream-day-che
 Two faults of this change were found by existing tests and repaired. The server answered a `tools/list` sent directly after `initialize` first, because `initialize` waits now; a request waits for the opening in progress. And the settings verb refused the name of a device setting before the writer did, with a message that lacked the value; the writer refuses it again.
 
 A write of `dream.auto` clears the remembered owner check under the plain, the prefixed and the padded name, and a write of another key does not.
+
+## The censuses, the recorded edges and the declaration (tasks 6.4, 8.1, 8.2)
+
+The census of durable writes and the visibility census follow the handle of the dream door now. Before that, a write reached through the door had no handler in the census. The first run refused six files that passed a loaded group on as a whole or used it unbound: the composer of the operations, the two executors, the server of an agent session, the dream tool and the server. Each names its members now. The census then found one site and one caller it could not see before, because the due step was loaded by `require`: the check of the dream agent, which only a command runs, and the log of the detached worker, whose rows were reviewed again. A hole in the list of files a group loads, for a file loaded only for what it registers, binds nothing in the census.
+
+The same run found an import cycle of types among `dream-types.ts`, `dream-refresh.ts`, `salience-gate.ts` and `replay/window.ts`, which this change had made. The three readers take the type of the rules group they use.
+
+The recorded edges past the door are 60 in 30 shipped files, by reason in `RECORDED` of `tests/contract/dream-door.test.ts`. None is of a type alone.
+
+The declaration lists 7 modules and 60 exceptions, equal to the lines of the measurement; no `inner`, `later`, `host`, `shim` or carried line is left of the 77. Of the conditions of graduation, 60 exceptions, 60 entries of the baseline and one exception on the contract page are open.
+
+Against the saved base the measurement reports 665 load points, 41 files that arrive, all of them in `accepted-loads.json`, and no finding. The totals fall or stay at every point but `src/mcp/rule-claims-operations.ts`, which has 3 files in place of 1.

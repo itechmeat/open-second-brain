@@ -55,16 +55,17 @@
  * holds the prefix of the terminal effect.
  */
 
-import type { DreamPlace } from "../dream/place.ts";
+import type {
+  DreamPlace,
+  DreamWorkAnswer,
+  DreamWorkContext,
+  DreamWorkInput,
+  DreamWorkItem,
+  DreamWorkOperation,
+} from "../dream/index.ts";
 import { createHash } from "node:crypto";
 import { lstatSync } from "node:fs";
 
-import type { DreamWorkAnswer, DreamWorkItem } from "../dream/queue/fold.ts";
-import type {
-  DreamWorkContext,
-  DreamWorkInput,
-  DreamWorkOperation,
-} from "../dream/queue/operations.ts";
 import { readDreamOwner } from "../dream/owner/owner.ts";
 import { dreamQueueForPass, readDreamWork, recheckAccepted } from "../dream/queue/queue.ts";
 import { dreamWorkInputHash } from "../dream/queue/records.ts";

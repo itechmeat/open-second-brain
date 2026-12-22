@@ -793,14 +793,8 @@ export class MCPServer {
    * standard error, and the next call looks again.
    */
   private async checkDreamDay(notes: boolean, forWrite: boolean): Promise<string | null> {
-    const dream = openDream();
-    let look: DreamDayLookGroup;
-    try {
-      look = await dream.dayLook();
-    } catch (err) {
-      reportDayCheckFailure(err);
-      return null;
-    }
+    const look = await loadDayLook();
+    if (look === null) return null;
     // From here to the mark nothing waits, so of two calls in parallel one
     // looks and the other finds the day marked.
     const today = new Date().toISOString().slice(0, 10);
@@ -847,7 +841,7 @@ export class MCPServer {
       // The look itself may write the record (a line shown).
       this.dayChecked = { day: today, stamp: stamp() };
       const { note } =
-        "due" in seen ? (await dream.dayDue()).runDueDreamDay(seen.due) : seen.result;
+        "due" in seen ? (await openDream().dayDue()).runDueDreamDay(seen.due) : seen.result;
       this.dayChecked = { day: today, stamp: stamp() };
       return notes && note !== undefined ? note : null;
     } catch (err) {
@@ -1115,6 +1109,18 @@ function sortedReplacer(_key: string, value: unknown): unknown {
 
 /** The member of `error.data` every JSON-RPC error answer carries. */
 const ERROR_DATA_CODE_KEY = "code";
+
+/** The look of the dream day check, or null when its code cannot be loaded, which standard error names. */
+async function loadDayLook(): Promise<DreamDayLookGroup | null> {
+  try {
+    const { dreamDayLook, dreamDayRecordStamp, dreamOwnerCheckForgotten } =
+      await openDream().dayLook();
+    return { dreamDayLook, dreamDayRecordStamp, dreamOwnerCheckForgotten };
+  } catch (err) {
+    reportDayCheckFailure(err);
+    return null;
+  }
+}
 
 /** Name why the dream day check could not run on standard error; the request goes on. */
 function reportDayCheckFailure(err: unknown): void {

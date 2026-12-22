@@ -19,12 +19,16 @@
  * `undefined`, and the pass runs as it would with nothing produced.
  */
 
-import type { DreamAgentHost, DreamPlace } from "../dream/place.ts";
+import type {
+  ClosedQuestionsRun,
+  DreamAgentHost,
+  DreamOperations,
+  DreamPlace,
+} from "../dream/index.ts";
 import { runAgentExecutor } from "../dream/queue/agent-executor.ts";
 import { runDecisionExecutor } from "../dream/queue/decision-executor.ts";
 import { assertDreamOwner } from "../dream/owner/gate.ts";
 import { dreamQueueOn } from "../dream/queue/queue.ts";
-import type { ClosedQuestionsRun, DreamOperations } from "../dream/dream-types.ts";
 import { loadBrainConfig } from "../brain/policy/config-exports.ts";
 import type { DecisionProvider } from "../decision-model/index.ts";
 import { readTopicQuestionState } from "./decide-operations.ts";

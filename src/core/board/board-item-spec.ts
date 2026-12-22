@@ -41,17 +41,15 @@
  * producing device, when the item is handed ({@link boardQuestionServed}).
  */
 
-import type { DreamPlace } from "../dream/place.ts";
+import type { DreamPlace, DreamWorkState, ProduceSpec } from "../dream/index.ts";
 import { lstatSync, statSync } from "node:fs";
 
 import { readDreamOwner } from "../dream/owner/owner.ts";
-import type { DreamWorkState } from "../dream/queue/fold.ts";
 import {
   dreamQueueForPass,
   dreamWorkItemBody,
   produceWork,
   readDreamWork,
-  type ProduceSpec,
 } from "../dream/queue/queue.ts";
 import { dreamWorkInputHash } from "../dream/queue/records.ts";
 import { privateWithheld } from "../store/caller-reach.ts";

@@ -13,7 +13,7 @@ import type { BoardPageStep, PulseViewOperations } from "../../pulse/view-operat
 import { collectBetweenSteps } from "../../runtime/collect-garbage.ts";
 import { topicDreamPassStep } from "../../topics/dream-topic-step.ts";
 import { viewDreamPassStep } from "../../view/dream-view-step.ts";
-import type { DreamHost } from "../../dream/dream-types.ts";
+import type { DreamHost } from "../../dream/index.ts";
 
 /**
  * The host record of a live dream pass: topic, board and view steps, heal

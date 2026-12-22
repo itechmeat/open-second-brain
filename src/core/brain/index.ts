@@ -82,16 +82,17 @@ export { DREAM_STEP, DREAM_STEP_RUNNABLE, DREAM_GATE, DREAM_GATE_NAMES } from ".
 export type { DreamStep, DreamGateName } from "../paths/index.ts";
 export { DreamStepNotRunnableError, runDreamStep } from "../dream/dream-step.ts";
 export type {
-  DreamStepResult,
-  DreamScanStepResult,
+  DreamGateOverrides,
   DreamHealEnrichStepResult,
-} from "../dream/dream-step.ts";
+  DreamOptions,
+  DreamScanStepResult,
+  DreamStepResult,
+} from "../dream/index.ts";
 export {
   DreamGateOverrideError,
   parseDreamGateOverrides,
   validateDreamGateOverrides,
 } from "../dream/dream-gates.ts";
-export type { DreamGateOverrides, DreamOptions } from "../dream/dream.ts";
 
 // ----- Active-preferences digest --------------------------------------------
 export { regenerateActive, regenerateActiveQuiet } from "../rules/active.ts";

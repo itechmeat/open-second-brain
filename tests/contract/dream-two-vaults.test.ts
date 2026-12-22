@@ -9,13 +9,7 @@ import { testPlace } from "../helpers/dream-place.ts";
 import { afterEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { existsSync } from "node:fs";
 
-import { dreamOwnerStatus } from "../../src/core/dream/owner/status.ts";
-import { replayStatus } from "../../src/core/dream/replay/status-view.ts";
-import { DreamRunClaimHeldError, holdDreamRunClaim } from "../../src/core/dream/trigger/outcome.ts";
-import {
-  dreamTriggerClaimPath,
-  dreamTriggerRecordPath,
-} from "../../src/core/dream/trigger/record.ts";
+import { openDream } from "../../src/core/dream/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import * as localLock from "../../src/core/store/local-lock.ts";
 import { dream } from "../helpers/dream.ts";
@@ -31,6 +25,14 @@ import {
 import { testDreamStatus } from "../helpers/dream-operations.ts";
 
 setDefaultTimeout(30_000);
+
+const {
+  dreamOwnerStatus,
+  dreamTriggerClaimPath,
+  dreamTriggerRecordPath,
+  holdDreamRunClaim,
+  replayStatus,
+} = await openDream().groups("owner", "replayStatus", "run");
 
 const FIRST = new Date("2026-05-14T20:00:00Z");
 const SECOND = new Date("2026-05-15T20:00:00Z");
@@ -119,7 +121,7 @@ test("a claim that one brain failed to give back is given back for that brain on
   const again = hold(given);
   expect(existsSync(claimOf(other))).toBe(true);
   // Its new claim is no failed release: a second run is refused.
-  expect(() => hold(given)).toThrow(DreamRunClaimHeldError);
+  expect(() => hold(given)).toThrow(expect.objectContaining({ name: "DreamRunClaimHeldError" }));
   again();
   expect(existsSync(claimOf(given))).toBe(false);
   // The other's was remembered all along.
