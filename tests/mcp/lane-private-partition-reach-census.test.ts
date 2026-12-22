@@ -422,6 +422,25 @@ describe("the census search on a small tree", () => {
     expect(reads("src/core/save.ts::saveByPort::writeLaneText")).toContain("via:listEnds@ends.ts");
   });
 
+  test("a caller's port declared in a form the census cannot read fails it", () => {
+    const scanPorts = (files: Record<string, string>): unknown =>
+      scanCensus(tree({ "src/mcp/handler.ts": "export function handle(): void {}\n", ...files }));
+    for (const header of [
+      "export interface RuleClaimsPort\n{\n",
+      "export interface RuleClaimsPort extends Other {\n",
+      "export type RuleClaimsPort = {\n",
+    ]) {
+      expect(() =>
+        scanPorts({
+          "src/core/rules/claims-port.ts": `${header}  readonly listEnds: ClaimsEndsGroup["listEnds"];\n}\n`,
+        }),
+      ).toThrow('no "export interface RuleClaimsPort {" the census can follow');
+    }
+    expect(() =>
+      scanPorts({ "src/core/brain/policy/open.ts": "export type RulePolicyPort = {\n}\n" }),
+    ).toThrow('no "export interface RulePolicyPort {" the census can follow');
+  });
+
   test("a claims operation called on the policy across a line break is the same edge", () => {
     const fixture = tree({
       "src/mcp/split-handler.ts": [
@@ -609,6 +628,26 @@ if (rules.writeSignal !== null) {
   test("an opener forwards its members and calls none, so it is no reader above their writes", () => {
     const files = {
       ...rulesTree(handleBody(BOUND_SIGNALS)),
+      // Each group binds its one module to a name of its own, so both members are calls the opener's text names.
+      "src/core/rules/open.ts": [
+        "export function openRules() {",
+        "  return {",
+        "    async signals() {",
+        '      const signal = await import("./signal.ts");',
+        "      return {",
+        "        writeSignal: signal.writeSignal,",
+        "      };",
+        "    },",
+        "    async state() {",
+        '      const signalState = await import("./signal-state.ts");',
+        "      return {",
+        "        storeSignal: signalState.storeSignal,",
+        "      };",
+        "    },",
+        "  };",
+        "}",
+        "",
+      ].join("\n"),
       "src/core/rules/signal-state.ts": [
         'import { listLaneFiles } from "../../store/lane-pages.ts";',
         "export function storeSignal(vault: string): string[] {",
