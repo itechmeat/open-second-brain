@@ -82,10 +82,7 @@ import {
 } from "../../../src/core/claims/entities/registry.ts";
 import { resolvePersonNicknameMap } from "../../../src/core/claims/entities/person-nicknames.ts";
 import { listAttentionFlows } from "../../../src/core/delivery/attention-flows.ts";
-import {
-  dismissHallwayKey,
-  readDismissedHallwayKeys,
-} from "../../../src/core/brain/link-graph/hallways.ts";
+import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import {
   CO_OCCURRENCE_SCHEMA_VERSION,
   readCoOccurrenceSuggestions,
@@ -145,6 +142,8 @@ import { LANE_MODES, makeLaneEnv, type LaneEnv } from "./fixtures/lane-env.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { SOURCE_CLEANUP_EFFECTS } from "../../helpers/destructive-effects.ts";
+
+const { dismissHallwayKey, readDismissedHallwayKeys } = await openLinkGraph().hallways();
 
 let lane: LaneEnv | null = null;
 afterEach(() => {

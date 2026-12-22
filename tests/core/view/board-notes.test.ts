@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 
 import { BOARD_RECORD_KINDS } from "../../../src/core/board/constants.ts";
-import { buildBacklinkIndex } from "../../../src/core/brain/link-graph/backlinks.ts";
+import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { noteLifecycle } from "../../../src/core/brain/notes/lifecycle.ts";
 import { findDuplicateCandidates } from "../../../src/core/upkeep/page-dedup.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
@@ -34,6 +34,8 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../helpers/destructive-effects.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+
+const { buildBacklinkIndex } = await openLinkGraph().backlinks();
 
 let bed: BoardBed | undefined;
 let env: StoreEnv | undefined;

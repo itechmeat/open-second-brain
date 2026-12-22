@@ -11,7 +11,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-import { buildBacklinkIndex } from "../../../src/core/brain/link-graph/backlinks.ts";
+import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { preferencePath } from "../../../src/core/brain/paths.ts";
 import {
   derivedPreferenceBody,
@@ -38,6 +38,8 @@ import {
   switchDevice,
   withMemoryFixture,
 } from "./fixtures/memory-twins.ts";
+
+const { buildBacklinkIndex } = await openLinkGraph().backlinks();
 
 let env: StoreEnv | undefined;
 afterEach(() => {

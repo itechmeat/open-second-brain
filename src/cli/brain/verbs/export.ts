@@ -3,21 +3,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { atomicWriteFileSync, renameWithRetry } from "../../../core/fs-atomic.ts";
-import {
-  EXPORT_FORMAT,
-  EXPORT_FORMATS,
-  exportPreferencesJson,
-  exportPreferencesLlmsTxtDetailed,
-  isExportFormat,
-  preferenceDenialNotice,
-  type ExportFormat,
-  type PreferenceDenial,
-} from "../../../core/brain/portability/export.ts";
-import {
-  streamTranscriptConversations,
-  type TranscriptConversation,
-  type TranscriptExportOptions,
-  type TranscriptExportSummary,
+import type { ExportFormat, PreferenceDenial } from "../../../core/brain/portability/index.ts";
+import type {
+  TranscriptConversation,
+  TranscriptExportOptions,
+  TranscriptExportSummary,
 } from "../../../core/brain/export-transcripts.ts";
 import {
   EGRESS_OUTCOME,
@@ -34,6 +24,7 @@ import {
   ok,
   parse,
   parseOptionalIsoDate,
+  preferenceRowOperations,
   usageError,
   type BrainVerbFlags,
 } from "../helpers.ts";
@@ -42,7 +33,7 @@ import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate
 /**
  * `o2b brain export --format <format> [--out <file>] [--force]`.
  *
- * Three formats, one dispatch: {@link EXPORT_FORMAT} is the key set of
+ * Three formats, one dispatch: {@link ExportFormat} types the key set of
  * {@link FORMAT_HANDLERS}, so a format the vocabulary declares and nobody
  * implemented does not compile. The verb used to compare the raw argv
  * string against two inline literals while the type that named them sat
@@ -55,6 +46,9 @@ import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate
  * llms-txt is already text and is redacted as text.
  */
 const EGRESS_SITE = "brain-export";
+
+/** The format that exports session logs, held to the vocabulary by type. */
+const TRANSCRIPTS_FORMAT = "transcripts-jsonl" satisfies ExportFormat;
 
 /**
  * What one format produced. Four arms.
@@ -98,7 +92,13 @@ function released(
 
 async function exportJson(flags: BrainVerbFlags): Promise<FormatOutcome> {
   const { vault } = brainVerbContext(flags, { vault: "store" });
-  const verdict = redactForEgress(EGRESS_SITE, exportPreferencesJson(vault));
+  const { exportPreferencesJson } = await (
+    await import("../../../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("preferences");
+  const envelope = exportPreferencesJson(vault, await preferenceRowOperations());
+  const verdict = redactForEgress(EGRESS_SITE, envelope);
   if (verdict.outcome !== EGRESS_OUTCOME.released) {
     return { kind: "refused", detail: verdict.detail };
   }
@@ -113,7 +113,12 @@ async function exportJson(flags: BrainVerbFlags): Promise<FormatOutcome> {
 
 async function exportLlmsTxt(flags: BrainVerbFlags): Promise<FormatOutcome> {
   const { vault } = brainVerbContext(flags, { vault: "store" });
-  const detail = exportPreferencesLlmsTxtDetailed(vault);
+  const { exportPreferencesLlmsTxtDetailed } = await (
+    await import("../../../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("preferences");
+  const detail = exportPreferencesLlmsTxtDetailed(vault, await preferenceRowOperations());
   const verdict = redactForEgress(EGRESS_SITE, detail.text);
   if (verdict.outcome !== EGRESS_OUTCOME.released) {
     return { kind: "refused", detail: verdict.detail };
@@ -229,7 +234,7 @@ async function exportTranscripts(flags: BrainVerbFlags): Promise<FormatOutcome> 
     return {
       kind: "usage",
       detail:
-        `--format ${EXPORT_FORMAT.transcriptsJsonl} requires --transcripts <file|dir> naming ` +
+        `--format ${TRANSCRIPTS_FORMAT} requires --transcripts <file|dir> naming ` +
         "the session logs to export; this build has no machine-wide transcript discovery",
     };
   }
@@ -243,6 +248,9 @@ async function exportTranscripts(flags: BrainVerbFlags): Promise<FormatOutcome> 
     ...(typeof flags["runtime"] === "string" ? { runtime: flags["runtime"] } : {}),
   };
 
+  // The transcript reader loads for its own format alone.
+  const { streamTranscriptConversations } =
+    await import("../../../core/brain/export-transcripts.ts");
   const spool = spoolPathFor(flags["out"] as string | undefined);
   // `wx`: a spool path that already exists is somebody else's file, and
   // truncating it would be this verb destroying data it never named.
@@ -409,9 +417,9 @@ function reportEmptyCorpus(summary: TranscriptExportSummary): void {
 const FORMAT_HANDLERS: Readonly<
   Record<ExportFormat, (flags: BrainVerbFlags) => Promise<FormatOutcome>>
 > = Object.freeze({
-  [EXPORT_FORMAT.json]: exportJson,
-  [EXPORT_FORMAT.llmsTxt]: exportLlmsTxt,
-  [EXPORT_FORMAT.transcriptsJsonl]: exportTranscripts,
+  json: exportJson,
+  "llms-txt": exportLlmsTxt,
+  [TRANSCRIPTS_FORMAT]: exportTranscripts,
 });
 
 export async function cmdBrainExport(argv: string[]): Promise<number> {
@@ -427,6 +435,11 @@ export async function cmdBrainExport(argv: string[]): Promise<number> {
     "include-prompt-derived": { type: "boolean" },
   });
   const format = flags["format"];
+  const { EXPORT_FORMATS, isExportFormat, preferenceDenialNotice } = await (
+    await import("../../../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("preferences");
   if (!isExportFormat(format)) {
     return usageError(`--format is required and must be one of ${EXPORT_FORMATS.join("|")}`);
   }

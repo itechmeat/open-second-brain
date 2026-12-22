@@ -12,9 +12,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { findUnlinkedMentions } from "../../../../src/core/brain/link-graph/unlinked-mentions.ts";
+import { openLinkGraph } from "../../../../src/core/brain/link-graph/index.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+
+const { findUnlinkedMentions } = await openLinkGraph().unlinked();
 
 let vault: string;
 

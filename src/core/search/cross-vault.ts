@@ -25,8 +25,6 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { ORIGIN_REACH, ORIGIN_REACH_REASON } from "../brain/portability/origin-reach.ts";
-import { listSearchOrigins } from "../brain/portability/origins.ts";
 import { isStoreRecordPath } from "./brain-store/constants.ts";
 import { storeIndexPath } from "./brain-store/location.ts";
 import { resolveSearchConfig } from "./search-config.ts";
@@ -195,6 +193,11 @@ export async function searchAcrossVaults(
    */
   activeConfig?: ResolvedSearchConfig,
 ): Promise<SearchOutcome> {
+  const { ORIGIN_REACH, ORIGIN_REACH_REASON, listSearchOrigins } = await (
+    await import("../brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("origins");
   const origins = listSearchOrigins(configPath, activeVault);
   const limit = Math.max(1, Math.min(100, opts.limit ?? 10));
   // Cards mode (disclosure: "cards") puts each origin's hits on `outcome.cards`

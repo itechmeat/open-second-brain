@@ -24,11 +24,13 @@ import {
   ORPHAN_REPAIR_WRITE_CAP,
   runOrphanRepair,
 } from "../../../../src/core/brain/link-graph/orphan-repair.ts";
-import { collectKnownSessionIds } from "../../../../src/core/brain/link-graph/session-refs.ts";
+import { openLinkGraph } from "../../../../src/core/brain/link-graph/index.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { acquireLockSync } from "../../../../src/core/brain/sync-lockfile.ts";
+
+const { collectKnownSessionIds } = await openLinkGraph().sessionRefs();
 
 let vault: string;
 

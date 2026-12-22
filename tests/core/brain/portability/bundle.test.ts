@@ -11,7 +11,6 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * this file covers the envelope, the schema guard, and the graph half.
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -24,6 +23,7 @@ import {
   exportBankBundle,
   importBankBundle,
 } from "../../../../src/core/brain/portability/bundle.ts";
+import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 
 let vault: string;
 beforeEach(() => {
@@ -41,7 +41,7 @@ describe("exportBankBundle", () => {
   test("emits a schema-versioned envelope composing the existing exporters", () => {
     note("Notes/Alpha.md", "---\ntitle: Alpha\n---\nlinks to [[Beta]].\n");
     note("Notes/Beta.md", "---\ntitle: Beta\nkind: brain-source\n---\nleaf.\n");
-    const bundle = exportBankBundle(vault);
+    const bundle = exportBankBundle(vault, { policy: testPortabilityPolicy });
     expect(bundle.schema).toBe(BANK_BUNDLE_SCHEMA_VERSION);
     expect(typeof bundle.generated_at).toBe("string");
     expect(bundle.graph.nodes.some((n) => n.id === "Alpha")).toBe(true);
@@ -55,8 +55,8 @@ describe("exportBankBundle", () => {
   test("the content sections are deterministic across two exports", () => {
     note("Notes/B.md", "---\ntitle: B\n---\nsee [[A]].\n");
     note("Notes/A.md", "---\ntitle: A\n---\nleaf.\n");
-    const first = exportBankBundle(vault);
-    const second = exportBankBundle(vault);
+    const first = exportBankBundle(vault, { policy: testPortabilityPolicy });
+    const second = exportBankBundle(vault, { policy: testPortabilityPolicy });
     // generated_at is a snapshot timestamp; the content sections are stable.
     expect(JSON.stringify(first.graph)).toBe(JSON.stringify(second.graph));
     expect(JSON.stringify(first.pages)).toBe(JSON.stringify(second.pages));
@@ -67,14 +67,14 @@ describe("exportBankBundle", () => {
 describe("importBankBundle", () => {
   test("round-trips: export from one vault reconstructs page stubs in another", () => {
     note("Notes/Alpha.md", "---\ntitle: Alpha\n---\nlinks to [[Beta]].\n");
-    const bundle = exportBankBundle(vault);
+    const bundle = exportBankBundle(vault, { policy: testPortabilityPolicy });
 
     const dest = mkdtempSync(join(tmpdir(), "o2b-bank-dest-"));
     try {
       const result = importBankBundle(
         dest,
         bundle,
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
+        { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
         defaultConfigPath(),
       );
       expect(result.schema).toBe(BANK_BUNDLE_SCHEMA_VERSION);
@@ -87,13 +87,13 @@ describe("importBankBundle", () => {
 
   test("reports pages and sources as carried-not-restored, preferences as restored", () => {
     note("Notes/Alpha.md", "---\ntitle: Alpha\nkind: note\n---\nx\n");
-    const bundle = exportBankBundle(vault);
+    const bundle = exportBankBundle(vault, { policy: testPortabilityPolicy });
     const dest = mkdtempSync(join(tmpdir(), "o2b-bank-dest2-"));
     try {
       const result = importBankBundle(
         dest,
         bundle,
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
+        { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
         defaultConfigPath(),
       );
       expect(result.pagesCarried).toBe(bundle.pages.length);
@@ -107,12 +107,12 @@ describe("importBankBundle", () => {
 
   test("honours the conflict mode delegated to importVaultGraph", () => {
     note("Notes/Alpha.md", "---\ntitle: Alpha\n---\nx\n");
-    const bundle = exportBankBundle(vault);
+    const bundle = exportBankBundle(vault, { policy: testPortabilityPolicy });
     // skip leaves an existing page untouched.
     const r1 = importBankBundle(
       vault,
       bundle,
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
+      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
       defaultConfigPath(),
     );
     expect(r1.graph.skipped).toContain("Notes/Alpha.md");
@@ -123,7 +123,7 @@ describe("importBankBundle", () => {
       importBankBundle(
         vault,
         { schema: "999", graph: { nodes: [] } },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       ),
     ).toThrow(BankImportError);
@@ -134,7 +134,7 @@ describe("importBankBundle", () => {
       importBankBundle(
         vault,
         null as never,
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       ),
     ).toThrow(BankImportError);
@@ -142,7 +142,7 @@ describe("importBankBundle", () => {
       importBankBundle(
         vault,
         42 as never,
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv() },
         defaultConfigPath(),
       ),
     ).toThrow(BankImportError);
@@ -155,7 +155,7 @@ describe("importBankBundle", () => {
         schema: BANK_BUNDLE_SCHEMA_VERSION,
         graph: { nodes: "not-an-array" as never },
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(result.graph.created).toEqual([]);
@@ -170,7 +170,7 @@ describe("importBankBundle", () => {
     const result = importBankBundle(
       vault,
       bundle,
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
+      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv(), mode: "skip" },
       defaultConfigPath(),
     );
     expect(result.graph.rejected.length).toBe(1);

@@ -1,6 +1,5 @@
 /**
- * Portability format fixture builder (change
- * `notes-portability-and-link-graph-doors`, tasks 0.7, 3.1 and 3.2).
+ * Portability format fixture builder (change `portability-module`).
  *
  * Builds one vault from literal text at `join(dir, "portability-fixture")`,
  * pins the clock and every file time, receives the export functions as

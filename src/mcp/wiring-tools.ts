@@ -40,10 +40,7 @@
  * question, `expose_host_paths`, off the same config.
  */
 
-import {
-  linkedProjectsStatus,
-  type LinkedProjectStatus,
-} from "../core/brain/portability/pointer.ts";
+import type { LinkedProjectStatus } from "../core/brain/portability/index.ts";
 import { defaultConfigPath } from "../core/config.ts";
 import { VAULT_NOT_CONFIGURED_REASON, buildInstallEnv } from "../core/install/env.ts";
 import { defaultRegistry } from "../core/install/registry.ts";
@@ -131,7 +128,12 @@ function projectEntry(status: LinkedProjectStatus, ctx: ServerContext): Record<s
  * complete one. The CLI verb is uncapped and stays so: it renders to a
  * terminal, not into model context.
  */
-function viewProjects(ctx: ServerContext): Record<string, unknown> {
+async function viewProjects(ctx: ServerContext): Promise<Record<string, unknown>> {
+  const { linkedProjectsStatus } = await (
+    await import("../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("pointer");
   const links = linkedProjectsStatus(ctx.configPath ?? defaultConfigPath());
   const returned = links.slice(0, WIRING_MAX_PROJECTS);
   return {
@@ -203,7 +205,7 @@ function viewHosts(ctx: ServerContext): Record<string, unknown> {
 }
 
 const WIRING_VIEW_HANDLERS: Readonly<
-  Record<string, (ctx: ServerContext) => Record<string, unknown>>
+  Record<string, (ctx: ServerContext) => Record<string, unknown> | Promise<Record<string, unknown>>>
 > = Object.freeze({
   [PROJECTS_VIEW]: viewProjects,
   [HOSTS_VIEW]: viewHosts,

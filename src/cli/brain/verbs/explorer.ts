@@ -12,10 +12,7 @@ import {
   type ExplorerParseFailure,
   type LiveServerHandle,
 } from "../../../core/brain/explorer.ts";
-import {
-  preferenceDenialNotice,
-  type PreferenceDenial,
-} from "../../../core/brain/portability/export.ts";
+import type { PreferenceDenial } from "../../../core/brain/portability/index.ts";
 import {
   EGRESS_OUTCOME,
   EGRESS_REDACTION_NOTICE,
@@ -135,7 +132,14 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
     // in the file, so they are not in the number either - what stayed out
     // is named on stderr beside the notice.
     ok(`exported ${verdict.payload.nodes.length} nodes to ${exportPath}`);
-    if (noticeDenials.length > 0) process.stderr.write(preferenceDenialNotice(noticeDenials));
+    if (noticeDenials.length > 0) {
+      const { preferenceDenialNotice } = await (
+        await import("../../../core/brain/portability/index.ts")
+      )
+        .openPortability()
+        .groups("preferences");
+      process.stderr.write(preferenceDenialNotice(noticeDenials));
+    }
     if (verdict.redacted) process.stderr.write(EGRESS_REDACTION_NOTICE);
     return 0;
   }

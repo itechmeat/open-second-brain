@@ -10,7 +10,7 @@ import {
 import { dirname, join } from "node:path";
 
 import { APALACHE_VERSION, verifyModels } from "../../scripts/verify-models.ts";
-import type { CheckerCall } from "../../scripts/verification/runner.ts";
+import { CHECK_TIMEOUT_MS, type CheckerCall } from "../../scripts/verification/runner.ts";
 import type { CheckerOutcome } from "../../scripts/verification/verdict.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import {
@@ -288,6 +288,18 @@ describe("runs with a stand-in checker", () => {
       "checks.json",
       "controls.qnt",
       "model.qnt",
+    ]);
+  });
+
+  test("every check runs under the one declared limit of six minutes", async () => {
+    const root = rootWith({ a: { checks: SAMPLE } });
+    const result = await run([], root);
+    expect(result.exitCode).toBe(0);
+    expect(CHECK_TIMEOUT_MS).toBe(360_000);
+    expect(result.calls.map((call) => call.timeoutMs)).toEqual([
+      CHECK_TIMEOUT_MS,
+      CHECK_TIMEOUT_MS,
+      CHECK_TIMEOUT_MS,
     ]);
   });
 

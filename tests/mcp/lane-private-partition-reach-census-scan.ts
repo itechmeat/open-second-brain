@@ -10,9 +10,9 @@
  *     (every file under `src/mcp/` and what it imports, transitively; a
  *     dynamic import of a relative module named by a string literal is
  *     followed like a static one, so a handler that loads a door or any
- *     other module at its point of use keeps what it reaches; of the opener
- *     of the notes door, the imports of a group are followed once a
- *     reachable module loads that group, so a group no server module loads
+ *     other module at its point of use keeps what it reaches; of the openers
+ *     of the notes and portability doors, the imports of a group are followed
+ *     once a reachable module loads that group, so a group no server module loads
  *     adds no module the server cannot reach).
  *  2. In those modules under `src/core/` and `src/mcp/`, every call of a
  *     durable write primitive ({@link WRITE_PRIMITIVES}): a lane write, a
@@ -53,8 +53,10 @@
  * `RulePolicyPort` declared `<member>: <Group>["<groupMember>"]`, stands
  * for the function `<name>` of `<file>`, so `policy.checkWriteBinding(...)`
  * is the edge of the import of the write binding it replaces. The rules
- * and claims operations a notes writer reads from the same `policy` are
- * named by the ports of `src/core/brain/notes/note-walk.ts`: a member of
+ * and claims operations a notes writer or a portability operation reads
+ * from the same `policy` are named by the ports of
+ * `src/core/brain/notes/note-walk.ts` and of the files under
+ * `src/core/brain/portability/`: a member of
  * `Pick<Rules<Name>Group, "<member>">` is the member the rules opener
  * forwards, and one of `Pick<Claims<Name>Group, "<member>">` the member the
  * claims opener forwards. The ports of the link graph files name theirs the
@@ -84,7 +86,7 @@
  * count each row was reviewed at.
  */
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
 import { OUTSIDE_A_METHOD, openerFacts } from "../helpers/opener-facts.ts";
@@ -229,9 +231,12 @@ function openerGroupFiles(open: string): Array<{ readonly group: string; readonl
 export function reachableModules(roots: CensusRoots = ROOTS): string[] {
   const seen = new Set<string>();
   const queue = tsFiles(join(roots.src, "mcp"));
-  const { notes, linkGraph } = lightDoorsOf(roots.src);
+  const { notes, portability, linkGraph } = lightDoorsOf(roots.src);
   /** The doors followed group by group, each with the groups a reachable module loads. */
-  const byGroup = [notes, linkGraph].map((door) => ({ door, loaded: new Set<string>() }));
+  const byGroup = [notes, portability, linkGraph].map((door) => ({
+    door,
+    loaded: new Set<string>(),
+  }));
   const loadsGroup = (loaded: ReadonlySet<string>, group: string): boolean =>
     group === OUTSIDE_A_METHOD || loaded.has(group) || loaded.has(ANY_GROUP);
   /** The files of the loaded groups not yet seen, once the opener is reached; they may load further groups. */
@@ -686,6 +691,21 @@ function notesPortOf(src: string): CallerPort {
 }
 
 /**
+ * The members the port types of the portability files pick from a group.
+ * The door and its opener forward type names and declare no port. A group
+ * is named by a `Pick` with literal member names only, as in the notes port.
+ */
+function portabilityPortOf(src: string): CallerPort {
+  const members = new Map<keyof LightDoors, Set<string>>();
+  const dir = join(src, "core", "brain", "portability");
+  for (const file of existsSync(dir) ? tsFiles(dir) : []) {
+    if (["index.ts", "open.ts"].includes(basename(file))) continue;
+    portMembers("portability", readFileSync(file, "utf8"), members, false);
+  }
+  return { label: "portability", members };
+}
+
+/**
  * The members the port types of the link graph files name: a member a
  * `Pick` takes from a group, one typed by the group member of its own
  * name, and one typed `typeof <member>`, which is the link graph function
@@ -1014,6 +1034,7 @@ interface LightDoors {
   readonly rules: LightDoor;
   readonly claims: LightDoor;
   readonly notes: LightDoor;
+  readonly portability: LightDoor;
   readonly linkGraph: LightDoor;
 }
 
@@ -1036,6 +1057,7 @@ function lightDoorsOf(src: string): LightDoors {
     rules: doorOf("rules", "openRules"),
     claims: doorOf("claims", "openClaims"),
     notes: doorOf("brain/notes", "openNotes"),
+    portability: doorOf("brain/portability", "openPortability"),
     linkGraph: doorOf("brain/link-graph", "openLinkGraph"),
   };
 }
@@ -1159,8 +1181,8 @@ function callGraph(
   const nodes = new Map<string, Node>();
   const byFile = new Map<string, Map<string, Node[]>>();
   const links = new Map<string, ModuleLinks>();
-  const { rules, claims, notes, linkGraph } = lightDoors;
-  const doors = [rules, claims, notes, linkGraph];
+  const { rules, claims, notes, portability, linkGraph } = lightDoors;
+  const doors = [rules, claims, notes, portability, linkGraph];
   const linkOf = (file: string): ModuleLinks => {
     let l = links.get(file);
     if (l === undefined) {
@@ -1317,7 +1339,7 @@ export function scanCensus(roots: CensusRoots = ROOTS): CensusSite[] {
     modules,
     claimsPortOf(SRC),
     policyPortOf(SRC),
-    [notesPortOf(SRC), linkGraphPortOf(SRC)],
+    [notesPortOf(SRC), portabilityPortOf(SRC), linkGraphPortOf(SRC)],
     lightDoorsOf(SRC),
   );
   // The readers of the caller's fold, to a fixed point over the graph.

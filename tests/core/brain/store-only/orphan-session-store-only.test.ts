@@ -25,7 +25,7 @@ import {
   OrphanRepairStoreUnreadableError,
   runOrphanRepair,
 } from "../../../../src/core/brain/link-graph/orphan-repair.ts";
-import { collectKnownSessionIds } from "../../../../src/core/brain/link-graph/session-refs.ts";
+import { openLinkGraph } from "../../../../src/core/brain/link-graph/index.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { storeSignal } from "../../../../src/core/rules/signal-state.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
@@ -33,6 +33,8 @@ import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { SIGNAL_STATE_KIND } from "../../../../src/core/store/fold-signals.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
+
+const { collectKnownSessionIds } = await openLinkGraph().sessionRefs();
 
 let env: StoreEnv | undefined;
 const NOW_MS = Date.parse("2026-06-02T00:00:00Z");

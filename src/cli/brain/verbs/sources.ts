@@ -1,6 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { aggregateSources } from "../../../core/brain/portability/sources.ts";
-import { fail, parse, resolveBrainVault } from "../helpers.ts";
+import { fail, parse, resolveBrainVault, sourceReadOperations } from "../helpers.ts";
 
 /**
  * `o2b brain sources [--json]` - read-only dashboard of the brain's
@@ -14,7 +13,12 @@ export async function cmdBrainSources(argv: string[]): Promise<number> {
   let report;
   try {
     const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
-    report = aggregateSources(vault);
+    const { aggregateSources } = await (
+      await import("../../../core/brain/portability/index.ts")
+    )
+      .openPortability()
+      .groups("sources");
+    report = aggregateSources(vault, await sourceReadOperations());
   } catch (exc) {
     return fail(`sources failed: ${(exc as Error).message ?? exc}`);
   }

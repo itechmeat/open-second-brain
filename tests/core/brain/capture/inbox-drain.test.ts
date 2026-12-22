@@ -42,10 +42,12 @@ import { capturesProcessedDir } from "../../../../src/core/brain/paths.ts";
 import { listObligations } from "../../../../src/core/commitments/obligations.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
-import { createIdeaHubStager } from "../../../../src/core/brain/link-graph/hub-candidates.ts";
+import { openLinkGraph } from "../../../../src/core/brain/link-graph/index.ts";
 import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../../src/core/commitments/obligations.ts";
 import { evaluateIngestAdmission } from "../../../../src/core/upkeep/storage/gate.ts";
 import { linkGraphSettings } from "../../../helpers/policy-capabilities.ts";
+
+const { createIdeaHubStager } = await openLinkGraph().hubs();
 
 const NOW = new Date("2026-07-19T12:00:00Z");
 /** Two ideographs: a word of a script written without word spaces, with no Latin slug. */

@@ -8,7 +8,8 @@
  * naming the file and the line.
  *
  * A light door exports one opener (`openRules` of `core/rules`,
- * `openClaims` of `core/claims`, `openNotes` of `core/brain/notes`). The caller names the doors it follows
+ * `openClaims` of `core/claims`, `openNotes` of `core/brain/notes`,
+ * `openPortability` of `core/brain/portability`). The caller names the doors it follows
  * and every rule below holds for each; the examples show the rules door.
  *
  * Followed:

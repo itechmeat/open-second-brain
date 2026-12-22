@@ -144,3 +144,106 @@ The census of the static value closures gave the same edges on that tree: `graph
 - `bun run boundaries:measure -- --compare` against the saved base: `load points 383 added 0 removed 1 findings 0`, with no accept file; the removed point is the opener's literal import of `src/core/rules/lifecycle/session-codec.ts`, and the three figures (`declared`, `proposals`, `unlisted`) are unchanged. The listing of the module prints six inner files of `core/rules`, as design Decision 3 states, and no `shim`, `later`, `host` or `forbidden` line; its two `reachable` lines, from `src/core/config.ts` to `pointer.ts` and `profiles.ts`, are those of the base.
 - `package-files.txt` loses the five deleted files and its two maxima are measured again (2463 packed paths). The OpenClaw bundle is rebuilt with the pinned Bun in a clean copy with its own install, and a second clean copy gives the same bytes: `openclaw/index.js` changes, because the text door now evaluates the codec constants beside the wiki-link formats.
 - `docs/module-catalogue.json` and `docs/module-catalogue.md`: the undeclared rows `core/store-migration` and `core/pulse` no longer list `core/brain/portability`, reconciled with `python3 -I scripts/catalogue/measure.py fill` and the rendered table rows.
+
+## Traced loads of the declaration
+
+Source files loaded in a fresh process under the resolve tracer, on the declaration of notes and on the tree with this part.
+
+| Owned command | Base | Tree |
+| --- | --- | --- |
+| `brain export` (`json`, `llms-txt`) | 367 | 360 |
+| `brain bank-export` | 410 | 374 |
+| `brain bank-import` | 448 | 443 |
+| `brain graph-export` | 327 | 324 |
+| `brain graph-import` | 406 | 376 |
+| `brain okf-export`, `brain okf-import` | 342 | 342 |
+| `brain knowledge-pack list` | 488 | 415 |
+| `brain knowledge-pack export`, `preview` | 488 | 431 |
+| `brain knowledge-pack install` | 513 | 490 |
+| `brain knowledge-pack uninstall` | 488 | 474 |
+| `brain project list`, `status` | 319 | 320 |
+| `brain sources` | 347 | 349 |
+| `brain source list` | 320 | 320 |
+| `brain codec` | 320 | 318 |
+| `vault profile list` | 327 | 325 |
+
+| Other route | Base | Tree |
+| --- | --- | --- |
+| `vault map` | 409 | 375 |
+| `vault status` | 370 | 365 |
+| `brain explorer --export` | 1111 | 1111 |
+| `search` | 876 | 871 |
+| `status`, `doctor`, `brain digest` | 719, 1073, 584 | 717, 1071, 582 |
+| `brain today`, `brain note` | 462, 423 | 460, 421 |
+
+| Tool | Base | Tree |
+| --- | --- | --- |
+| `brain_sources` | 1618 | 1618 |
+| `brain_switch_vault` | 1618 | 1615 |
+| `second_brain_wiring` (`projects`) | 1618 | 1615 |
+| `second_brain_wiring`, `brain_backlinks`, `brain_brief` | 1618 | 1612 |
+| `brain_note`, `brain_search` | 1620, 1635 | 1614, 1629 |
+
+No hook loads more. `session-capture` goes from 654 to 652, `recall-inject` 553 to 548, `gap-promote` 546 to 541, `active-inject` 937 to 935, `subagent-inject` 673 to 671 and `stop-advisory-deliver` 95 to 92; `post-write-reminder` (84), `pretool-host-backup` (74) and `pulse-gate` (76) are unchanged, and every other measured hook loads two files less.
+
+Three owned results load more, `project list` and `project status` one file and `sources` two: the door and its opener, less what the vault pointer edge saves. The compensation came first: the transcript reader, the guard and the gates left the branches that do not use them, and `brain export` loads 360 files where the door alone gave 373. The output and exit code of each route equal those of the base, apart from temporary paths and the digest of a pack made from a vault with a random name.
+
+The route pins of the rules, notes, claims and link graph tests are upper bounds and stay at the figures of those changes; every one of those routes passes.
+
+## Comparison of the declaration
+
+`bun run boundaries:measure -- --compare` with `--declared 1` and no accept file prints `load points 470 added 16 removed 0 findings 0`, `declared 12 13`, `proposals 40 40` and `unlisted 2 2`. Of the 454 load points of the base, 371 load fewer files and none loads more: the MCP entry 1621 to 1615, the OpenClaw entry 121 to 119, `src/core/config.ts` 84 to 81, `src/cli/vault.ts` 334 to 329.
+
+## Known violations
+
+Each was made alone in a disposable copy, the last two in a detached worktree of the head, and the named check failed:
+
+| Violation | Failing check |
+| --- | --- |
+| The door exports `probeOriginReach` | the inventory of the door test |
+| `OKF_VERSION` or `OKF_SCHEMA_VERSION` changed | the format test |
+| The `name=` and `version=` lines of the pack digest swapped | the written-out digest of the format test |
+| The member check of the restore, or of the exports, removed | the refusal tests |
+| The check of the trial window removed | the refusal test of the window |
+| A group loads one more file | the load test |
+| A denied rule carried by an export | promise 4 |
+| An eighth promise on the contract page | the page test |
+| A handler imports an inner file | rule D1 |
+| An exception deleted, or an unused module in `allow` | rule M2 |
+| A condition in the wrong form | rule M1 |
+| An exception in the form `the import is removed`, with the base | rule M1, naming the file and the expected form |
+| `src/core/rules/memory-pages.ts` imports the door by type | the module cycle test names the edge; the listing prints it as `reachable`; the comparison prints a new proposal, `proposals 40 41` and `unlisted 2 3`, and exits 1 |
+
+A verb that takes a page exporter through the handle without the class filter is a control inside the content-class census, in each form the census follows.
+
+## The published SDK call
+
+The test file of the last release for `src/core/brain/sdk.ts`, which calls `createBrain(vault)` and the methods with the released options, passes on this tree with one import path changed (6 pass). `tests/core/brain/sdk-published-call.test.ts` holds every method of the call. The file is no load point and no file under `src/` imports it, so the comparison and every traced figure are those stated above.
+
+## Records of the declaration
+
+- The baseline gains the five D1 entries of `src/core/brain/sdk.ts` and `src/core/brain/explorer.ts` and those of test files, and loses the thirteen D1 entries of the module's own files. `boundaries/recorded.txt` gains the module.
+- `package-files.txt` gains the door, the opener and `module.json` and loses `role-tokens.ts`.
+- The OpenClaw bundle is rebuilt with the pinned Bun from a clean copy with its own install: `src/core/config.ts` now takes the vault pointer reads from the paths door.
+- Both catalogue forms state the declared `allow` and the intended modules, and `core/runtime` no longer lists this module.
+
+## On the tree with the link graph door
+
+The tables above are measured on the base of this part. With the link graph module declared as well, every traced command and tool loads the same number of files or fewer than on either tree before the two were joined, and the pins hold these figures:
+
+| Command or tool | Before | Joined |
+| --- | --- | --- |
+| `brain export` (`json`, `llms-txt`) | 360 | 358 |
+| `brain bank-export` | 374 | 372 |
+| `brain bank-import` | 443 | 439 |
+| `brain okf-export`, `brain okf-import` | 342 | 340 |
+| `brain knowledge-pack list` | 415 | 412 |
+| `brain knowledge-pack export`, `preview` | 431 | 427 |
+| `brain knowledge-pack install` | 490 | 486 |
+| `brain knowledge-pack uninstall` | 474 | 471 |
+| `brain sources` | 349 | 347 |
+| `brain explorer --export` | 1111 | 1108 |
+| `brain_sources` | 1618 | 1603 |
+| `brain_switch_vault`, `second_brain_wiring` (`projects`) | 1615 | 1600 |
+
+The other pinned commands keep their figures. The comparison with either tree gives no finding; the modules declared go from 13 to 14, and the proposals and unlisted figures stay at 40 and 2.

@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { writeCaptureNote } from "../../src/core/sources/capture/capture-note.ts";
-import { loadStagedHubRecords } from "../../src/core/brain/link-graph/hub-candidates.ts";
+import { openLinkGraph } from "../../src/core/brain/link-graph/index.ts";
 import { existingObligationSlug } from "../../src/core/commitments/obligations.ts";
 import { removeLegacy } from "../core/store-migration/fixtures/outcome.ts";
 import { runMigration } from "../core/store-migration/fixtures/migrate.ts";
@@ -25,6 +25,8 @@ import {
   type MigrationBench,
 } from "../core/store-migration/fixtures/migration-env.ts";
 import { testMarkerGrammar } from "../helpers/rule-policy.ts";
+
+const { loadStagedHubRecords } = await openLinkGraph().hubs();
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 4);
 

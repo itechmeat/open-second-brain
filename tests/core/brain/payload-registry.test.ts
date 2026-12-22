@@ -52,6 +52,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 
 let vault: string;
 
@@ -425,7 +426,7 @@ describe("export policy", () => {
     );
 
     for (const exported of [
-      JSON.stringify(exportBankBundle(vault)),
+      JSON.stringify(exportBankBundle(vault, { policy: testPortabilityPolicy })),
       JSON.stringify(buildOkfBundle(vault)),
     ]) {
       expect(exported).not.toContain(BLOB.slice(0, 200));

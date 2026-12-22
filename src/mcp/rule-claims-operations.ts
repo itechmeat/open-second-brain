@@ -22,6 +22,7 @@ import type {
 } from "../core/brain/notes/index.ts";
 import type { MarkerGrammarPort } from "../core/brain/text/neutralize-markdown.ts";
 import type { MergedLinkPolicy } from "../core/upkeep/lint-consolidate.ts";
+import type { SourceReadPort } from "../core/brain/portability/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../core/brain/link-graph/index.ts";
 import type { IntakeReviewPort } from "../core/sources/intake/intake-reach.ts";
 import type { PageLintPolicy } from "../core/upkeep/page-lint.ts";
@@ -277,4 +278,14 @@ export async function noteBatchOperations(): Promise<
     applyEvidencePrivacy: rules.applyEvidencePrivacy,
     isApplyEvidenceTargetPresent: rules.isApplyEvidenceTargetPresent,
   };
+}
+
+/** The signal page readers the sources dashboard reads. */
+export async function sourceReadOperations(): Promise<SourceReadPort> {
+  const rules = await (
+    await import("../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("pages", "signals");
+  return { memoryFolderPages: rules.memoryFolderPages, parseSignalPage: rules.parseSignalPage };
 }

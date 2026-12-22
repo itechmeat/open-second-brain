@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8966391 bytes
-# Maximum unpacked size: 30611565 bytes
+# Maximum packed size: 8974905 bytes
+# Maximum unpacked size: 30652913 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -831,8 +831,11 @@ src/core/brain/policy/write-refusal-exit.ts
 src/core/brain/portability/bundle.ts
 src/core/brain/portability/export.ts
 src/core/brain/portability/graph.ts
+src/core/brain/portability/index.ts
 src/core/brain/portability/knowledge-pack.ts
+src/core/brain/portability/module.json
 src/core/brain/portability/okf.ts
+src/core/brain/portability/open.ts
 src/core/brain/portability/origin-reach.ts
 src/core/brain/portability/origins.ts
 src/core/brain/portability/pack-stamp.ts
@@ -841,7 +844,6 @@ src/core/brain/portability/pointer.ts
 src/core/brain/portability/preference-restore.ts
 src/core/brain/portability/profiles.ts
 src/core/brain/portability/recall-sources.ts
-src/core/brain/portability/role-tokens.ts
 src/core/brain/portability/sources.ts
 src/core/brain/present-time.ts
 src/core/brain/privacy-marker-restamp.ts

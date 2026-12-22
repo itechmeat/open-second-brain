@@ -10,7 +10,6 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
-import { aggregateSources } from "../../core/brain/portability/sources.ts";
 import { brainArtifactSlug, normaliseWikilinkTarget } from "../../core/brain/wikilink.ts";
 import { diffAgentSources, type AgentSourceDiffMode } from "../../core/audit/agent-source/diff.ts";
 import {
@@ -247,7 +246,13 @@ export async function toolBrainSources(
   _args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   void _args;
-  const report = aggregateSources(ctx.vault);
+  const { aggregateSources } = await (
+    await import("../../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("sources");
+  const { sourceReadOperations } = await import("../rule-claims-operations.ts");
+  const report = aggregateSources(ctx.vault, await sourceReadOperations());
   return {
     sources: report.sources,
     total_active: report.total_active,

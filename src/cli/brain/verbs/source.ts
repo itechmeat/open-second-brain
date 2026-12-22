@@ -9,11 +9,6 @@
 import { resolve } from "node:path";
 
 import { defaultConfigPath } from "../../../core/config.ts";
-import {
-  addRecallSource,
-  listRecallSources,
-  removeRecallSource,
-} from "../../../core/brain/portability/recall-sources.ts";
 import { fail, normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 
 export async function cmdBrainSource(argv: string[]): Promise<number> {
@@ -28,6 +23,12 @@ export async function cmdBrainSource(argv: string[]): Promise<number> {
   });
   const config = defaultConfigPath();
   const json = flags["json"] === true;
+
+  const { addRecallSource, listRecallSources, removeRecallSource } = await (
+    await import("../../../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("recallSources");
 
   try {
     const owner = resolveBrainVault(flags["vault"] as string | undefined, config);

@@ -20,7 +20,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import { buildBacklinkIndex, backlinkCount } from "../../../src/core/brain/link-graph/backlinks.ts";
+import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import {
   buildLiveServer,
   collectExplorerData,
@@ -43,6 +43,8 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+
+const { buildBacklinkIndex } = await openLinkGraph().backlinks();
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
 const hostInputs = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
@@ -320,10 +322,8 @@ describe("collectExplorerData", () => {
     });
     const g = collectExplorerData(vault, { policy: testRulePolicy, ...hostInputs() });
     const node = g.nodes.find((n) => n.id === "pref-target");
-    const expected = backlinkCount(
-      buildBacklinkIndex(vault, undefined, { policy: testRulePolicy }),
-      "pref-target",
-    );
+    const index = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
+    const expected = index.get("pref-target")?.length ?? 0;
     expect(node!.backlink_count).toBe(expected);
     expect(node!.backlink_count).toBeGreaterThanOrEqual(2);
   });

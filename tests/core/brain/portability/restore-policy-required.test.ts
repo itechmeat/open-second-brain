@@ -1,18 +1,21 @@
 /**
  * A preference restore takes its policy operations from the caller. A
- * caller that passes none, or a value without the members the writer
- * reads, gets every row refused and no rule written: a missing member is
- * never read as a default that lets a row land.
+ * caller that passes none, or a value without one of the members the restore
+ * reads, is refused by name before any read or write: a missing member is
+ * never read as a refused row or as a default that lets a row land.
  */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
-import { restorePreferences } from "../../../../src/core/brain/portability/preference-restore.ts";
+import {
+  PREFERENCE_RESTORE_MEMBERS,
+  restorePreferences,
+} from "../../../../src/core/brain/portability/preference-restore.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { tempDirs } from "../../../helpers/temp-dir.ts";
+import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 
 const mkTemp = tempDirs();
 
@@ -38,41 +41,89 @@ const ROW: Readonly<Record<string, unknown>> = {
   body: "",
 };
 
+/** The vault of the last {@link restoreWith} call, for a call that throws. */
+let lastVault = "";
+
+const preferencesOf = (vault: string): ReadonlyArray<string> =>
+  readdirSync(brainDirs(vault).preferences);
+
 function restoreWith(policy: unknown): {
   restored: ReadonlyArray<string>;
-  failed: number;
-  written: ReadonlyArray<string>;
+  failed: ReadonlyArray<string>;
 } {
   const root = mkTemp("o2b-restore-policy-");
   const vault = join(root, "vault");
   mkdirSync(brainDirs(vault).preferences, { recursive: true });
   mkdirSync(brainDirs(vault).log, { recursive: true });
+  lastVault = vault;
   const configPath = join(root, "config.yaml");
   writeFileSync(configPath, `vault: ${vault}\nagent_name: restore-probe\n`);
   const result = restorePreferences(vault, [ROW], {
-    policy: policy as typeof testRulePolicy,
+    policy: policy as typeof testPortabilityPolicy,
     platformDirsEnv: processDirsEnv(),
     configPath,
+    now: () => new Date("2026-06-01T00:00:00Z"),
   });
   return {
     restored: result.restored,
-    failed: result.failed.length,
-    written: readdirSync(brainDirs(vault).preferences),
+    failed: result.failed.map((failure) => failure.detail),
   };
 }
 
-describe("a restore without the policy operations it reads", () => {
-  test("no policy value refuses the row and writes nothing", () => {
-    expect(restoreWith(undefined)).toEqual({ restored: [], failed: 1, written: [] });
+describe("a restore without the operations it reads", () => {
+  test("no policy value is refused before any write", () => {
+    expect(() => restoreWith(undefined)).toThrow("missing the policy value");
+    expect(preferencesOf(lastVault)).toEqual([]);
   });
 
-  test("a value without the writer's members refuses the row and writes nothing", () => {
-    expect(restoreWith({})).toEqual({ restored: [], failed: 1, written: [] });
-  });
+  for (const member of PREFERENCE_RESTORE_MEMBERS) {
+    test(`a value without ${member} is refused by name, and nothing is written`, () => {
+      const lacking: Record<string, unknown> = { ...testPortabilityPolicy };
+      delete lacking[member];
+      expect(() => restoreWith(lacking)).toThrow(
+        new TypeError(`restorePreferences requires the policy operation ${member} from the caller`),
+      );
+      expect(preferencesOf(lastVault)).toEqual([]);
+    });
+  }
 
   test("the complete policy restores the row", () => {
-    const outcome = restoreWith(testRulePolicy);
+    const outcome = restoreWith(testPortabilityPolicy);
     expect(outcome.restored).toEqual(["pref-carried-rule"]);
-    expect(outcome.failed).toBe(0);
+    expect(outcome.failed).toEqual([]);
+  });
+});
+
+describe("the trial window of a restored rule", () => {
+  const window = (days: unknown) => ({
+    ...testPortabilityPolicy,
+    loadBrainConfig: () => ({ dream: { unconfirmed_window_days: days } }),
+  });
+  const untilOf = (vault: string): string =>
+    /unconfirmed_until: "?([^"\n]+)/u.exec(
+      readFileSync(join(brainDirs(vault).preferences, "pref-carried-rule.md"), "utf8"),
+    )![1]!;
+
+  test("a window that is no positive integer is refused before any write", () => {
+    for (const days of [0, -1, 1.5, Number.NaN, "14", null]) {
+      expect(() => restoreWith(window(days))).toThrow(RangeError);
+      expect(preferencesOf(lastVault)).toEqual([]);
+    }
+  });
+
+  test("a confirmed row lands on trial for the window the settings name", () => {
+    expect(restoreWith(window(3)).restored).toEqual(["pref-carried-rule"]);
+    expect(untilOf(lastVault)).toBe("2026-06-04T00:00:00Z");
+  });
+
+  test("settings that cannot be loaded give the shipped window", () => {
+    const failing = {
+      ...testPortabilityPolicy,
+      loadBrainConfig: () => {
+        throw new Error("no settings here");
+      },
+    };
+    expect(restoreWith(failing).restored).toEqual(["pref-carried-rule"]);
+    expect(untilOf(lastVault)).toBe("2026-06-15T00:00:00Z");
   });
 });
