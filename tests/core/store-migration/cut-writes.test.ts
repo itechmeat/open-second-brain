@@ -308,10 +308,10 @@ describe("a copy the disk cut part way", () => {
   test.skipIf(IS_WINDOWS)("a state rollback: the next run restores the file", () => {
     legacy = makeLegacyVault("o2b-state-cut-");
     const rel = ".open-second-brain/hook-state/big";
-    const secret = ".open-second-brain/secrets/big";
+    const guarded = ".open-second-brain/secrets/big";
     const body = "B".repeat(64 * 1024);
     legacy.write(rel, body);
-    legacy.write(secret, body);
+    legacy.write(guarded, body);
     const destination = join(legacy.parent, "destination");
     applyStateMigration(
       planStateMigration({ vault: legacy.vault, destination, env: {}, config: {} }),
@@ -320,7 +320,7 @@ describe("a copy the disk cut part way", () => {
     cutWrite("state", destination);
     const again = applyStateRollback(planStateRollback({ destination }), OWNER_COPIES);
     expect(again.refused.filter((r) => r.code === "source_diverged")).toEqual([]);
-    for (const path of [rel, secret]) {
+    for (const path of [rel, guarded]) {
       expect(readFileSync(join(legacy.vault, path), "utf8")).toBe(body);
     }
   });
