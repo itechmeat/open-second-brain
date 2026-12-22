@@ -1,0 +1,54 @@
+# View edit authority
+
+## ADDED Requirements
+
+### Requirement: Only the owner's editor and the view writer reach an input page
+
+A page of the human view whose edits are read back as the owner's SHALL be written by the view writer and by the owner in an editor only. Every other writer of Open Second Brain SHALL refuse such a page by name before its first write, or pass it over and name it in its report, whether or not the page exists.
+
+#### Scenario: A note at the vault root that is a page of the view
+
+- **WHEN** the view folder is the vault root and an agent creates, updates or appends to `rules.md`, `about-me.md`, `decisions.md` or a year page, alone or in a batch, in any letter case
+- **THEN** the call is refused as a write into the human view folder, and the next render reads no edit
+
+#### Scenario: An import that names a page
+
+- **WHEN** a graph or a bank bundle holds a node whose path is a page of the view
+- **THEN** the node is reported as rejected, and the other nodes are imported
+
+#### Scenario: An export to a page
+
+- **WHEN** a command exports to a path that is a page of the view, or to a folder of its pages
+- **THEN** it is refused before anything is written
+
+#### Scenario: A user's own note beside the pages
+
+- **WHEN** the view folder is the vault root and an agent writes `topics/plan.md`, which is no page of the view
+- **THEN** the write goes on
+
+### Requirement: The guard follows the page, not its spelling
+
+The refusal SHALL hold for every place of the view folder (the vault root, a folder in the vault, a folder that holds the vault), and for every spelling a file system may open the page under: letter case, Unicode form, ignored characters, trailing dots, and a link on the way. When the machine configuration cannot be read, the write SHALL be refused.
+
+#### Scenario: Another spelling of a page
+
+- **WHEN** the view folder is the vault root and an agent writes `RULES.md`, or `rules.md` with an ignored character in it, or a path that reaches the page through a link
+- **THEN** the write is refused as one to `rules.md` is
+
+### Requirement: A page is known by its own line
+
+A writer that is not the view's SHALL not replace a file that carries the view's id line, wherever the file lies, and SHALL name the page in the refusal.
+
+#### Scenario: A page of another machine's view
+
+- **WHEN** this machine has no view folder, a synced folder holds a page of the view, and a command would overwrite it
+- **THEN** the command is refused and the page keeps its bytes
+
+### Requirement: The owner's edit is read as before
+
+An edit the owner makes to a page in an editor SHALL be read and recorded with the owner's authority, as before.
+
+#### Scenario: A reworded rule
+
+- **WHEN** the owner rewords a rule on `rules.md` in an editor and the view renders
+- **THEN** the rule carries the new wording with human authority

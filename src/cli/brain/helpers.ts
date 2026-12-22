@@ -43,6 +43,7 @@ import type {
   NoteAttributePolicy,
   NoteRootsPolicy,
   NoteTargetPolicy,
+  NoteViewGuardPolicy,
   PendingPageResolutionPolicy,
   PendingResolutionPolicy,
   PendingSignalReads,
@@ -237,7 +238,12 @@ export function usageError(message: string): number {
   return 2;
 }
 export { ISO_8601_RE, parseOptionalIsoDate } from "../coerce.ts";
-export { NO_VAULT_ERROR, normalizeFlagString, resolveOptionalVault } from "../helpers.ts";
+export {
+  assertDestinationOutsideView,
+  NO_VAULT_ERROR,
+  normalizeFlagString,
+  resolveOptionalVault,
+} from "../helpers.ts";
 
 export { BRAIN_HELP, MAINTENANCE_USAGE, VERB_HELP } from "./help-text.ts";
 export { printUpgradePlanText, renderUnifiedDiff } from "./upgrade-render.ts";
@@ -286,6 +292,12 @@ export async function policyGroups<K extends PolicyGroupName>(
 ): Promise<PolicyGroupsOf<K>> {
   const { openPolicy } = await import("../../core/brain/policy/index.ts");
   return openPolicy({ vault: null, configPath: "unused" }).groups(...names);
+}
+
+/** The view folder guard of a command that writes a path its input names. */
+export async function viewGuardOperations(): Promise<NoteViewGuardPolicy> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("gates");
+  return { viewFolderRefusalWith: rules.viewFolderRefusalWith };
 }
 
 /** The view folder guard, the owner gate and the review disposition of a note write. */

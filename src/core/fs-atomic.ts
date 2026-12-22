@@ -185,6 +185,56 @@ export interface RenameRetrySeams {
 }
 
 /**
+ * The id line of a page the human view writer rendered
+ * (`view/pages.ts`, `view/topic-pages.ts`), at the start of any line: an
+ * owner may have put a property block or a title above it.
+ */
+const VIEW_PAGE_LINE_RE = /^\uFEFF?[ \t]*<!-- open-second-brain-view store=\S+ page=/mu;
+
+/** Whether `text` is a page of the human view, by the id line the view writer gives it. */
+export function isViewPageText(text: string): boolean {
+  return VIEW_PAGE_LINE_RE.test(text);
+}
+
+/**
+ * A write refused because its target is a page of the human view. The view
+ * reads every change of its pages as the owner's edit, with the owner's
+ * authority, so no other writer replaces one, whatever path, link or
+ * configuration led to it. The view writer itself does not write here
+ * (`view/page-io.ts`).
+ */
+export class ViewPageWriteError extends Error {
+  readonly code = "VIEW_PAGE" as const;
+  /** Absolute path of the page. */
+  readonly path: string;
+
+  constructor(path: string) {
+    super(
+      `${basename(path)} is a page of the human view, written by the view writer only: ` +
+        "a change there would count as the owner's edit. The write was refused and the page " +
+        "left as it is; record the change with the tool of what the page shows",
+    );
+    this.name = "ViewPageWriteError";
+    this.path = path;
+  }
+}
+
+/** Whether the file at `path` is a page of the human view; an absent or unreadable one is none. */
+export function isViewPageFile(path: string): boolean {
+  if (!path.toLowerCase().endsWith(".md")) return false;
+  try {
+    return isViewPageText(readFileSync(path, "utf8"));
+  } catch {
+    return false; // the write itself says what stands in its way
+  }
+}
+
+/** Throw {@link ViewPageWriteError} when the file at `target` is a page of the human view. */
+function assertNotViewPage(target: string): void {
+  if (isViewPageFile(target)) throw new ViewPageWriteError(target);
+}
+
+/**
  * Atomic overwrite. Returns `true` when it wrote, `false` when
  * `skipIfUnchanged` short-circuited an identical write.
  */
@@ -196,6 +246,7 @@ export function atomicWriteFileSync(
   const expected = opts.expectBefore;
   if (expected !== undefined) assertExpectedBefore(target, expected);
   if (opts.skipIfUnchanged && isUnchanged(target, contents)) return false;
+  assertNotViewPage(target);
   withTempFile(
     target,
     contents,
@@ -342,6 +393,7 @@ export function atomicWriteText(
   opts.validate?.(candidate);
   if (opts.skipIfUnchanged && isUnchanged(targetPath, candidate)) return false;
   const deadline = opts.deadline;
+  assertNotViewPage(targetPath);
   withTempFile(
     targetPath,
     candidate,

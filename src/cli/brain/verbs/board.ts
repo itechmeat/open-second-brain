@@ -59,7 +59,15 @@ import {
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
 import { BOARD_HOST } from "../../../core/install/board-host.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
-import { brainVerbContext, fail, ok, parse, resolveBrainAgent, usageError } from "../helpers.ts";
+import {
+  assertDestinationOutsideView,
+  brainVerbContext,
+  fail,
+  ok,
+  parse,
+  resolveBrainAgent,
+  usageError,
+} from "../helpers.ts";
 
 /** The line of every board action below local reach (design L3). */
 const BOARD_LOCAL_REACH_LINE = "brain_board: the board is served at local reach only";
@@ -285,6 +293,7 @@ export async function cmdBrainBoard(argv: string[]): Promise<number> {
     // an existing file is kept unless asked: both known from argv alone,
     // so they are asked before anything is read (as `o2b brain export`).
     assertDestinationOutsideGatedVault(outPath);
+    await assertDestinationOutsideView(outPath);
     if (existsSync(outPath) && flags["force"] !== true) {
       return fail(`${outPath} exists; pass --force to overwrite`);
     }

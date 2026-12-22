@@ -3,9 +3,19 @@ import { permissionWarningSinkFor } from "../../../core/runtime/permission-warni
 import { readFileSync } from "node:fs";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
-import { BankImportError, importBankBundle } from "../../../core/brain/portability/bundle.ts";
+import {
+  BankImportError,
+  importBankBundle,
+} from "../../../core/brain/portability/bundle-import.ts";
 import type { GraphImportMode } from "../../../core/brain/portability/graph.ts";
-import { brainVerbContext, fail, parse, resolveBrainAgent, openRulePolicy } from "../helpers.ts";
+import {
+  brainVerbContext,
+  fail,
+  parse,
+  resolveBrainAgent,
+  openRulePolicy,
+  viewGuardOperations,
+} from "../helpers.ts";
 
 const MODES: ReadonlyArray<GraphImportMode> = ["skip", "overwrite", "merge"];
 
@@ -77,7 +87,7 @@ export async function cmdBrainBankImport(argv: string[]): Promise<number> {
       vault,
       bundle,
       {
-        policy: await openRulePolicy(),
+        policy: { ...(await openRulePolicy()), ...(await viewGuardOperations()) },
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(vault, config),
         mode: mode as GraphImportMode,

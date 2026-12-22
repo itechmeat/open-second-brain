@@ -29,6 +29,7 @@ import {
 } from "../../../core/egress/guard.ts";
 import { treeCarriesPromptDerived } from "../../../core/sources/provenance/content-class.ts";
 import {
+  assertDestinationOutsideView,
   brainVerbContext,
   fail,
   ok,
@@ -433,7 +434,10 @@ export async function cmdBrainExport(argv: string[]): Promise<number> {
 
   const outPath = flags["out"] as string | undefined;
   // A destination the caller names is no way past a migration gate.
-  if (outPath !== undefined) assertDestinationOutsideGatedVault(outPath);
+  if (outPath !== undefined) {
+    assertDestinationOutsideGatedVault(outPath);
+    await assertDestinationOutsideView(outPath);
+  }
   // Asked BEFORE the handler runs, not after. This check used to sit at
   // the very end, so `--out` naming an existing file read, hashed and
   // redacted a whole machine's transcripts and then refused over a flag

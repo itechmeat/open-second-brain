@@ -3,7 +3,14 @@ import { defaultConfigPath } from "../core/config.ts";
  * Shared CLI utilities used across subcommand modules.
  */
 
+import { basename, dirname, resolve } from "node:path";
+
 import { resolveVault } from "../core/config.ts";
+import { isViewPageFile, ViewPageWriteError } from "../core/fs-atomic.ts";
+import { isPathInsideResolved } from "../core/fs/index.ts";
+import { configuredViewTargetDirWith } from "../core/paths/index.ts";
+import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { CliError } from "./argparse.ts";
 import {
   EMBEDDING_KEY_CONFIG,
   EMBEDDING_KEY_ENV,
@@ -187,4 +194,40 @@ export function reindexStartInput(): ReindexStartInput {
       spawnFreshenChild(args);
     },
   };
+}
+
+/** A file name a file system may open as a Markdown page: ignored characters, trailing dots and streams included. */
+const MARKDOWN_FILE_RE = /\.md(?:[. ]*|:.*)$/iu;
+
+/**
+ * Refuse a destination the caller named (an export's `--out`) when it is a
+ * page of the human view, present or missing, or, with `folder`, a folder
+ * of the view: the view would read the export as the owner's edit. A file
+ * that is no Markdown page is none of the view's inputs and is not judged.
+ */
+export async function assertDestinationOutsideView(
+  destination: string,
+  kind: "file" | "folder" = "file",
+): Promise<void> {
+  const path = resolve(destination);
+  const host = processDirsEnv();
+  if (kind === "file") {
+    const name = basename(path).replace(/\p{Default_Ignorable_Code_Point}/gu, "");
+    if (!MARKDOWN_FILE_RE.test(name)) return;
+    if (isViewPageFile(path)) throw new ViewPageWriteError(path);
+  } else {
+    // A folder outside the view needs no page name to be judged.
+    const view = configuredViewTargetDirWith(host);
+    if (view === null || !isPathInsideResolved(path, view, host.platform)) return;
+  }
+  const { viewFolderRefusalWith } = await (
+    await import("../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("gates");
+  // Judged from the destination's own folder: the view may stand anywhere.
+  const refusal = viewFolderRefusalWith(dirname(path), basename(path), "an export", host, {
+    container: kind === "folder",
+  });
+  if (refusal !== null) throw new CliError(refusal);
 }

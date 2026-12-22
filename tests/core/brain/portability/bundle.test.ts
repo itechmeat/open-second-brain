@@ -20,10 +20,12 @@ import { join } from "node:path";
 
 import {
   BANK_BUNDLE_SCHEMA_VERSION,
-  BankImportError,
   exportBankBundle,
-  importBankBundle,
 } from "../../../../src/core/brain/portability/bundle.ts";
+import {
+  BankImportError,
+  importBankBundle,
+} from "../../../../src/core/brain/portability/bundle-import.ts";
 
 let vault: string;
 beforeEach(() => {
