@@ -38,7 +38,8 @@ import {
 // reads from the registry who answers each item.
 import "../../core/topics/decide-operations.ts";
 import "../../core/board/dream-operations.ts";
-import { CliError, parseFlags } from "../argparse.ts";
+import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
+import { withConfigFile } from "../../core/paths/index.ts";
 import { sortedReplacer } from "../helpers.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
@@ -58,13 +59,20 @@ function writeJson(value: unknown): void {
 }
 
 export function cmdQueue(argv: ReadonlyArray<string>): number {
-  const { flags, positional } = parseFlags(argv, {
+  const parsed = parseFlags(argv, {
     state: { type: "string" },
     reason: { type: "string" },
     vault: { type: "string" },
     config: { type: "string" },
     json: { type: "boolean" },
   });
+  // Every read and write below, the default ones too, is of this config's brain.
+  return withConfigFile(parsed.flags["config"] as string | undefined, () =>
+    queueUnderConfig(parsed),
+  );
+}
+
+function queueUnderConfig({ flags, positional }: ParsedArgs): number {
   const configPath = flags["config"] as string | undefined;
   const json = flags["json"] === true;
   const vault = (flags["vault"] as string | undefined) ?? resolveVault(configPath);

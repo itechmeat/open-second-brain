@@ -96,6 +96,8 @@ export interface DreamChangedSummaryInput {
   readonly gatedRetires: ReadonlyArray<DreamGatedRetireEntry>;
   /** Slugs the evidence gate held back; excluded from `retired`. */
   readonly gatedSlugs: ReadonlySet<string>;
+  /** `ret-*` ids by slug, where the retired page took another name than `ret-<slug>`. */
+  readonly retiredIds: ReadonlyMap<string, string>;
   readonly moved: ReadonlyArray<string>;
   /** Signal ids archived (or, on a dry run, that would be). */
   readonly archived: ReadonlyArray<string>;
@@ -117,7 +119,7 @@ export function buildChangedSummary(input: DreamChangedSummaryInput): DreamRunSu
     confirmed: Array.from(refresh.confirmed.values()).map((s) => `pref-${s}`),
     retired: plan.retires
       .filter((r) => !gatedSlugs.has(r.slug))
-      .map((r) => ({ id: `ret-${r.slug}`, reason: r.reason })),
+      .map((r) => ({ id: input.retiredIds.get(r.slug) ?? `ret-${r.slug}`, reason: r.reason })),
     contradictions: Array.from(plan.contradictionTopics),
     moved_to_processed: input.moved,
     // Absent rather than empty, so a run that archived nothing keeps the
