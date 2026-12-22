@@ -671,7 +671,7 @@ const PORT_NAMED =
 const PORT_OWN = /readonly\s+([A-Za-z0-9_$]+)\s*:\s*typeof\s+\1\s*;/g;
 
 /** A port member typed by a function, in any form {@link PORT_OWN} does not read. */
-const PORT_TYPED = /^\s*(?:readonly\s+)?[A-Za-z0-9_$]+\??\s*:\s*\(?\s*typeof\s+[^;,=]+;/m;
+const PORT_TYPED = /readonly\s+[A-Za-z0-9_$]+\??\s*:\s*typeof\s+[^;]+;/;
 
 /** A rules, claims or notes group, or the module of the rules or claims door, named in a port. */
 const PORT_SOURCE =
