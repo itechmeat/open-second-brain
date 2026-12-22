@@ -12,6 +12,7 @@
  *    fails changes nothing else;
  *  - it leaves with the private partition.
  */
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import {
@@ -68,15 +69,16 @@ function setup(prefix: string): { e: StoreEnv; id: string; storeId: string } {
   setSystemTime(new Date(T0));
   const id = card(e.vault, "Water the plants");
   setSystemTime();
-  return { e, id, storeId: configuredBoardStore()!.storeId };
+  return { e, id, storeId: configuredBoardStore(OWN_STORE)!.storeId };
 }
 
 function dreamStep(e: StoreEnv): void {
   runBoardDreamStep({
+    dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),
     vault: e.vault,
-    store: configuredBoardStore()!,
+    store: configuredBoardStore(OWN_STORE)!,
     nowMs: T0 + 31 * DAY_MS,
     owned: true,
   });
@@ -84,7 +86,12 @@ function dreamStep(e: StoreEnv): void {
 
 /** The read the session start hook makes for its notice: at local reach, with its source of the board. */
 function hookRead(e: StoreEnv) {
-  return pendingDreamDigest(e.vault, undefined, TRANSPORT_REACH.local, sessionBoardSource(e.vault));
+  return pendingDreamDigest(
+    e.vault,
+    undefined,
+    TRANSPORT_REACH.local,
+    sessionBoardSource(e.vault, OWN_STORE),
+  );
 }
 
 describe("the board's writer removes the day state where a quiet question can open, and only there", () => {
@@ -131,7 +138,12 @@ describe("a read for the notice that found nothing to ask keeps the day", () => 
     ).toBeNull();
     expect(existsSync(path)).toBe(false);
     expect(
-      pendingDreamDigest(e.vault, undefined, TRANSPORT_REACH.remote, sessionBoardSource(e.vault)),
+      pendingDreamDigest(
+        e.vault,
+        undefined,
+        TRANSPORT_REACH.remote,
+        sessionBoardSource(e.vault, OWN_STORE),
+      ),
     ).toBeNull();
     expect(existsSync(path)).toBe(false);
     expect(hookRead(e)).toBeNull();

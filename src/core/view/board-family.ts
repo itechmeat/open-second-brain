@@ -49,7 +49,8 @@
 import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { buildBoard, type BoardAnswer, type BoardItem } from "../board/projection.ts";
+import type { BoardAnswer, BoardItem } from "../board/index.ts";
+import { buildBoard } from "../board/projection.ts";
 import { PartitionUnavailableError } from "../store/appender.ts";
 import {
   SETTING_BOARD_VAULT_BOARD,

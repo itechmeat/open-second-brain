@@ -35,10 +35,6 @@
       "until": "core/audit claims this file and the import uses its door"
     },
     {
-      "imports": "core/board/machine-settings.ts",
-      "until": "core/board claims this file and the import uses its door"
-    },
-    {
       "imports": "core/brain/checkpoint-store.ts",
       "until": "a module claims this file and the import uses its door"
     },

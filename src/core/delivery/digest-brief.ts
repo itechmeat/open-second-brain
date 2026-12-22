@@ -9,20 +9,16 @@ import { logDayReader } from "../brain/log-days.ts";
 import { workrunPath, WORKRUN_PHASE } from "../dream/dream-workrun.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
+import type { QuietQuestion, BoardStoreSource, SessionBoardSource } from "../board/index.ts";
 import {
   QUIET_QUESTIONS_MORE_COMMAND,
   quietCardQuestions,
   quietTitlesFence,
-  type QuietQuestion,
 } from "../board/dream-step.ts";
 import { quietNoticeShownToday, recordQuietNoticeDay } from "../board/quiet-notice-day.ts";
-import {
-  boardShardsUnread,
-  requireBoardStoreSource,
-  type BoardStoreSource,
-} from "../board/read.ts";
+import { boardShardsUnread, requireBoardStoreSource } from "../board/read.ts";
 import { MissingOperationError } from "../paths/index.ts";
-import { boardSessionStore, type SessionBoardSource } from "../board/session-block.ts";
+import { boardSessionStore } from "../board/session-block.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
 
 const DELIVERED_LIMIT = 20;

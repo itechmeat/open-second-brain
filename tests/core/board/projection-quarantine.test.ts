@@ -3,6 +3,7 @@
  * the board of a caller at local reach. Where the lane's records cannot be
  * read, nothing is known to be held: the items the pages name stay shown.
  */
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { rmSync, writeFileSync } from "node:fs";
 
@@ -27,7 +28,7 @@ afterEach(() => env.cleanup());
 
 /** The owner's record that holds `lane/entry` in quarantine, or releases it. */
 function quarantine(lane: string, entry: string, quarantined: boolean): void {
-  appendRecord(configuredBoardStore()!, {
+  appendRecord(configuredBoardStore(OWN_STORE)!, {
     partition: "shared",
     stream: "events",
     kind: CONTENT_QUARANTINE_KIND,

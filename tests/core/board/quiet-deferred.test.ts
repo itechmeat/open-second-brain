@@ -1,3 +1,4 @@
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
 import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
@@ -40,6 +41,7 @@ function quietPair(prefix: string): { d: DreamEnv; todo: string; deferred: strin
   const deferred = card(d.e.vault, "Fix the fence");
   ok(d.e.vault, { action: "defer", id: deferred, condition: "the parts arrive" }, humanContext());
   runBoardDreamStep({
+    dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),
     vault: d.e.vault,

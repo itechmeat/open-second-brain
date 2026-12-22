@@ -9,7 +9,7 @@
  * the pass by being added to the registry array in `doctor.ts`.
  */
 
-import { type BoardStoreSource } from "../../board/read.ts";
+import type { BoardStoreSource } from "../../board/index.ts";
 import type { TransportReach } from "../../graph/transport-reach.ts";
 import type { SearchConfigOperations } from "../../search/index.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";

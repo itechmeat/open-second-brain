@@ -16,6 +16,8 @@
  * Each test has one store environment and one git sandbox; the host roots
  * live under the environment's home folder.
  */
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -84,7 +86,7 @@ function setup(prefix: string) {
   const sb = (sandbox = gitSandbox(prefix));
   const home = join(e.parent, "home");
   mkdirSync(home, { recursive: true });
-  const store = configuredBoardStore()!;
+  const store = configuredBoardStore(OWN_STORE)!;
   return { e, sb, home, store, host: { home, env: {} } };
 }
 
@@ -943,7 +945,13 @@ describe("enumerateSessionLogs (12.1)", () => {
       fs.unlinkSync(link);
       symlinkSync(join(srv, "a"), link);
       retargeted = false;
-      const reads = await readBoardDreamLogs(e.vault, { host, store, boardHost: BOARD_HOST });
+      const reads = await readBoardDreamLogs(e.vault, {
+        host,
+        store,
+        configPath: undefined,
+        boardHost: BOARD_HOST,
+        dream: TEST_DREAM,
+      });
       expect(retargeted).toBe(true);
       expect(
         reads?.logs?.map((log) => [log.path, log.size, log.turns.map((turn) => turn.text)]),

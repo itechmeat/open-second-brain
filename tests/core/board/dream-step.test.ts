@@ -9,6 +9,7 @@
  * Each test has one store environment; the clock is moved by days from
  * `T0` (`fixtures/dream.ts`).
  */
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { chmodSync, cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -68,6 +69,7 @@ const step = (
   over: Partial<Parameters<typeof runBoardDreamStep>[0]> = {},
 ) =>
   runBoardDreamStep({
+    dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),
     vault: d.e.vault,

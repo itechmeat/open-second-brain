@@ -17,8 +17,7 @@
  * `board-family.ts` passes every name in.
  */
 
-import type { BoardColumn } from "../board/constants.ts";
-import type { BoardItem, BoardItemDetail } from "../board/projection.ts";
+import type { BoardColumn, BoardItem, BoardItemDetail } from "../board/index.ts";
 import { MARK_CONFLICT, MARK_LOOKS_DONE } from "../board/projection-rows.ts";
 import { boardYamlString, escapeBoardText } from "./board-escape.ts";
 

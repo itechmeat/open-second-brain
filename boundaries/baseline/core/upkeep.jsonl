@@ -41,7 +41,11 @@
 {"rule":"D1","file":"src/core/upkeep/lint-consolidate.ts","target":"src/core/rules/preference-page-write.ts"}
 {"rule":"D1","file":"src/core/upkeep/lint-consolidate.ts","target":"src/core/rules/preference-store.ts"}
 {"rule":"D1","file":"src/core/upkeep/maintenance/action-scorer.ts","target":"src/core/rules/trust/maintenance-action.ts"}
+{"rule":"D1","file":"src/core/upkeep/maintenance/board-dream-work.ts","target":"src/core/board/board-candidates-operation.ts"}
+{"rule":"D1","file":"src/core/upkeep/maintenance/board-dream-work.ts","target":"src/core/board/board-questions-operations.ts"}
+{"rule":"D1","file":"src/core/upkeep/maintenance/board-dream-work.ts","target":"src/core/dream/queue/operations.ts"}
 {"rule":"D1","file":"src/core/upkeep/maintenance/collect.ts","target":"src/core/rules/trust/maintenance-action.ts"}
+{"rule":"D1","file":"src/core/upkeep/maintenance/dream-pass-steps.ts","target":"src/core/board/dream-step.ts"}
 {"rule":"D1","file":"src/core/upkeep/maintenance/lane-tasks.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/upkeep/maintenance/lane.ts","target":"src/core/brain/policy/load.ts"}
 {"rule":"D1","file":"src/core/upkeep/maintenance/lane.ts","target":"src/core/brain/policy/safeguard.ts"}

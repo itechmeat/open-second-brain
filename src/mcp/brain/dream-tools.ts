@@ -12,7 +12,7 @@ import { defaultConfigPath, machinePlace } from "../../core/config.ts";
 
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
-import "../../core/board/dream-operations.ts";
+import "../../core/upkeep/maintenance/board-dream-work.ts";
 import { resolveAgentName, resolveNearDuplicateRetireSiblingsEnabled } from "../../core/config.ts";
 import {
   openDream,
@@ -22,7 +22,11 @@ import {
   type DreamRunSummary,
   type RecordDreamOutcomeOptions,
 } from "../../core/dream/index.ts";
-import { dreamPassHost } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
+import {
+  boardDreamInputs,
+  dreamPassHost,
+  passHealEnrichment,
+} from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import {
@@ -30,7 +34,8 @@ import {
   prepareClosedQuestions,
   type PrepareClosedQuestionsOptions,
 } from "../../core/topics/decide-auto.ts";
-import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
+import { openBoard } from "../../core/board/index.ts";
+import { boardStoreSource } from "../../core/runtime/board-store.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
 import { DREAM_GATE_NAMES } from "../../core/paths/index.ts";
 import { gatedOwnerScopeView, type OwnerScopeView } from "../../core/brain/owner-scope-view.ts";
@@ -240,7 +245,7 @@ export async function toolBrainDream(
       return {
         ...runDreamStep(ctx.vault, stepArg, {
           operations,
-          healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null).healEnrichment,
+          healEnrichment: passHealEnrichment,
           safeguard: toolSafeguard(ctx, OPERATION.dream),
           place,
           ...(onProgress ? { onProgress } : {}),
@@ -287,7 +292,7 @@ export async function toolBrainDream(
       policy,
       // `apply` runs the pass live; `stage` and `validate` dry-run it.
       host: dreamPassHost(
-        BOARD_HOST,
+        await boardDreamInputs(BOARD_HOST, boardStoreSource(place.configPath)),
         PULSE_VIEW_OPERATIONS,
         action === "apply" ? await PULSE_VIEW_OPERATIONS.boardPage.load(place.configPath) : null,
       ),
@@ -396,6 +401,8 @@ export async function toolBrainDream(
     "owner",
     "run",
   );
+  const board = await boardDreamInputs(BOARD_HOST, boardStoreSource(place.configPath));
+  const { readBoardDreamLogs } = await openBoard().dreamLogs();
   // One deadline for the whole tool call, not one per pass. `dream()` is
   // synchronous, so an unbounded call blocks the server's event loop for
   // its entire duration and the client cannot even time out and reissue;
@@ -431,7 +438,7 @@ export async function toolBrainDream(
         // Preview the run being guarded, overrides and all.
         ...(gates !== undefined ? { gates } : {}),
       },
-      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null),
+      dreamPassHost(board, PULSE_VIEW_OPERATIONS, null),
     );
     const previewList = dreamChangeList(preview);
     enforceCountGuard({
@@ -485,9 +492,7 @@ export async function toolBrainDream(
       dryRun || deadlineMs === 0 ? undefined : await prepareClosedQuestions(vault, decideOptions);
     // The board's reads of this machine's session logs: none below local
     // reach, bounded, never throws (change task-board).
-    const boardReads = dryRun
-      ? undefined
-      : ((await readBoardDreamLogs(vault, { boardHost: BOARD_HOST })) ?? undefined);
+    const boardReads = dryRun ? undefined : ((await readBoardDreamLogs(vault, board)) ?? undefined);
     const outcome = (result: RecordDreamOutcomeOptions["result"]): void => {
       if (dryRun) return;
       recordDreamOutcome(vault, {
@@ -522,7 +527,7 @@ export async function toolBrainDream(
           place,
         },
         dreamPassHost(
-          BOARD_HOST,
+          board,
           PULSE_VIEW_OPERATIONS,
           dryRun ? null : await PULSE_VIEW_OPERATIONS.boardPage.load(place.configPath),
         ),

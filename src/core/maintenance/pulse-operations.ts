@@ -9,7 +9,7 @@ import { existsSync } from "node:fs";
 
 import { boardHtmlPath, BOARD_HTML_REFRESH_MIN_MS } from "../pages/html-paths.ts";
 import { readDeviceId, VIEW_TARGET_HOST } from "../config.ts";
-import type { BoardPages } from "../board/board-pages.ts";
+import type { BoardPages } from "../board/index.ts";
 import type { PulseSnapshot } from "../pulse/types.ts";
 import type {
   BoardPageStep,

@@ -1,8 +1,8 @@
 /** Test adapter for the dream entry: live passes receive the production host record. */
+import { TEST_BOARD } from "./board-dream.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import * as real from "../../src/core/dream/dream.ts";
 import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
-import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { testPlace } from "./dream-place.ts";
@@ -34,6 +34,6 @@ export function dream(
     host ??
       (resolved.dryRun === true
         ? undefined
-        : dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep())),
+        : dreamPassHost(TEST_BOARD, PULSE_VIEW_OPERATIONS, loadedBoardPageStep())),
   );
 }

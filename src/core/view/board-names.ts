@@ -15,4 +15,4 @@ export {
   isProjectPageFileName,
   projectPageName,
 } from "../board/board-names.ts";
-export type { BoardFamilyChoice, BoardFamilyNames } from "../board/board-names.ts";
+export type { BoardFamilyChoice, BoardFamilyNames } from "../board/index.ts";

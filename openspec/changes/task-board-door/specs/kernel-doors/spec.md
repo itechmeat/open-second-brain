@@ -30,6 +30,20 @@ The `core/paths` door SHALL export the two readers of a transcript's first lines
 - **WHEN** the path names a pipe, a folder or a link the readers refuse today
 - **THEN** each reader gives the answer it gave before
 
+### Requirement: The paths door parses the further roots of transcripts
+
+The `core/paths` door SHALL export the key of the further roots of Claude Code transcripts and the two functions that parse it from a machine configuration and an environment the caller read. Their answers, with the lines that name an ignored value, SHALL not change.
+
+#### Scenario: The sessions module asks for the roots
+
+- **WHEN** the scanners of the sessions module read the setting
+- **THEN** they import the parser from the `core/paths` door, and the declaration of the module names no file of `core/board`
+
+#### Scenario: A configuration that cannot be read
+
+- **WHEN** the reader of the configuration throws
+- **THEN** the answer holds the roots of the environment and one fixed line that repeats nothing of the file
+
 ### Requirement: The files door compares real paths
 
 The `core/fs` door SHALL export `inVault`, `realPathOf`, `realPathKeyLookup` and `realPathResolver`, each declared in a file the module has already. Their answers SHALL not change, for a path that exists, for one that does not and for one that leaves the vault through a link.

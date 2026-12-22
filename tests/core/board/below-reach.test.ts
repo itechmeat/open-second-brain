@@ -4,6 +4,7 @@
  * the store it is handed or looks at the configured one. The tool above
  * them refuses first, so only a direct call shows the guard of each.
  */
+import { TEST_BOARD, TEST_DREAM } from "../../helpers/board-dream.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -112,7 +113,7 @@ describe("below local reach the board reads nothing", () => {
     const summary = { run_id: "r-1" } as never;
     refusesUnread(
       (store) =>
-        withBoardPass(summary, { place: testPlace() } as never, d.e.vault, store, true, BOARD_HOST),
+        withBoardPass(summary, { place: testPlace() } as never, d.e.vault, store, true, TEST_BOARD),
       summary,
     );
   });
@@ -136,7 +137,13 @@ describe("below local reach the board reads nothing", () => {
 
   test("readBoardDreamLogs makes no reads", async () => {
     const logs = (store: StoreHandle) =>
-      readBoardDreamLogs(d.e.vault, { store, host: d.host, boardHost: BOARD_HOST });
+      readBoardDreamLogs(d.e.vault, {
+        store,
+        configPath: undefined,
+        host: d.host,
+        boardHost: BOARD_HOST,
+        dream: TEST_DREAM,
+      });
     const below = watched();
     expect(await withPrivateWithheld(true, () => logs(below.store))).toBeNull();
     expect(below.read).toEqual([]);

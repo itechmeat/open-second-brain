@@ -14,6 +14,8 @@
  * The hook runs in a child process over one store environment
  * (`fixtures/board-hook.ts`); its background workers are recorded, never run.
  */
+import { OWN_STORE } from "../helpers/own-store.ts";
+import { TEST_DREAM } from "../helpers/board-dream.ts";
 import { testPlace } from "../helpers/dream-place.ts";
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -61,10 +63,11 @@ function quietCards(e: StoreEnv, titles: ReadonlyArray<string>): string[] {
   setSystemTime(new Date(T0));
   const ids = titles.map((title) => card(e.vault, title));
   runBoardDreamStep({
+    dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),
     vault: e.vault,
-    store: configuredBoardStore()!,
+    store: configuredBoardStore(OWN_STORE)!,
     nowMs: T0 + 31 * DAY_MS,
     owned: true,
   });
@@ -88,7 +91,7 @@ describe("a notice only quiet questions make pending, once a UTC day (lead rulin
     const { e, spawns } = setup("o2b-hook-quiet-day-");
     shortStandingRules(e);
     const [id] = quietCards(e, [`Quiet ${MARKER} card`]);
-    const storeId = configuredBoardStore()!.storeId;
+    const storeId = configuredBoardStore(OWN_STORE)!.storeId;
     const first = await runBoardHook(e, e.vault, { spawns });
     expect(first.exit).toBe(0);
     expect(first.context).toContain("Keep changes small");
@@ -149,7 +152,7 @@ describe("a split delivery keeps no board content (lead ruling on the report of 
     longStandingRules(e);
     quietCards(e, [`Quiet ${MARKER} card`]);
     readyCards(e, "app", 1, `Ready ${MARKER}`);
-    const storeId = configuredBoardStore()!.storeId;
+    const storeId = configuredBoardStore(OWN_STORE)!.storeId;
 
     const split = await runBoardHook(e, app, { spawns, env: SPLIT, payload: CLAUDE });
     expect(split.exit).toBe(0);
@@ -178,7 +181,7 @@ describe("a split given up delivers the payload whole (review of WP13, finding 3
     longStandingRules(e);
     quietCards(e, [`Quiet ${MARKER} card`]);
     readyCards(e, "app", 1, `Ready ${MARKER}`);
-    const storeId = configuredBoardStore()!.storeId;
+    const storeId = configuredBoardStore(OWN_STORE)!.storeId;
     // A regular file where the hook's state folder belongs makes every write of the queue fail.
     const stateDir = dirname(hookStateFilePath(e.vault, SESSION));
     mkdirSync(dirname(stateDir), { recursive: true });
@@ -229,7 +232,7 @@ describe("the context receipt holds nothing of a quiet question (design L4.11; r
       `Quiet ${MARKER} Gamma and a longer tail`,
     ];
     const ids = quietCards(e, titles);
-    const storeId = configuredBoardStore()!.storeId;
+    const storeId = configuredBoardStore(OWN_STORE)!.storeId;
     for (const id of ids.slice(1)) ok(e.vault, { action: "ack", id });
     // A payload of the quiet-only notice alone gives a receipt that holds
     // the pulse board's turn reminder only (change pulse-notices, D11: an
@@ -294,7 +297,7 @@ describe("the receipt of a split delivery holds nothing of the board (review of 
     );
     writeActive(e, `# Active Brain Preferences\n\n${prefs.join("\n")}\n`);
     const [alpha, gamma] = quietCards(e, [`Quiet ${MARKER} Alpha`, `Quiet ${MARKER} Gamma`]);
-    const storeId = configuredBoardStore()!.storeId;
+    const storeId = configuredBoardStore(OWN_STORE)!.storeId;
     ok(e.vault, { action: "ack", id: gamma! });
     const [readyAlpha] = readyCards(e, "app", 1, `Ready ${MARKER} Alpha`);
 

@@ -15,6 +15,7 @@
  * Each test has one store environment and one git sandbox; the host roots
  * live under the environment's home folder.
  */
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
@@ -50,7 +51,7 @@ function setup(prefix: string) {
   mkdirSync(home, { recursive: true });
   const linked = sb.path("linked", true);
   writeVaultPointer(linked, e.vault);
-  return { e, sb, home, linked, store: configuredBoardStore()!, host: { home, env: {} } };
+  return { e, sb, home, linked, store: configuredBoardStore(OWN_STORE)!, host: { home, env: {} } };
 }
 
 const projects = (home: string): string => join(home, ".claude", "projects", "-p");
@@ -73,10 +74,11 @@ describe("regular files only (review of WP12, ruling 5)", () => {
         `import { configuredBoardStore } from ${srcModule("core/board/read.ts")};
 import { detectedSessionAdapter } from ${srcModule("core/board/provenance.ts")};
 import { BOARD_HOST } from ${srcModule("core/install/board-host.ts")};
+import { boardStoreSource } from ${srcModule("core/runtime/board-store.ts")};
 import { enumerateSessionLogs } from ${srcModule("core/board/session-logs.ts")};
 const found = await enumerateSessionLogs({ boardHost: BOARD_HOST,
   vault: ${JSON.stringify(e.vault)},
-  store: configuredBoardStore()!,
+  store: configuredBoardStore(boardStoreSource(undefined))!,
   host: { home: ${JSON.stringify(home)}, env: {} },
 });
 console.log(JSON.stringify({

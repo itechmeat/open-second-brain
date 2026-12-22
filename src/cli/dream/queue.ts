@@ -22,7 +22,7 @@ import { resolveVault } from "../../core/config.ts";
 // The topic and board operations register at module load; the queue view
 // reads from the registry who answers each item.
 import "../../core/topics/decide-operations.ts";
-import "../../core/board/dream-operations.ts";
+import "../../core/upkeep/maintenance/board-dream-work.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
 import { sortedReplacer } from "../helpers.ts";

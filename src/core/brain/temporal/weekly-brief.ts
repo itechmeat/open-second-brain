@@ -26,10 +26,10 @@ import {
   HISTORY_ALIAS,
 } from "../../board/constants.ts";
 import { foldBoard } from "../../board/fold.ts";
+import type { BoardStoreChoice } from "../../board/index.ts";
 import {
   boardHeld,
   boardShardsUnread,
-  type BoardStoreChoice,
   boardStoreOf,
   readBoardRecords,
   requireBoardStoreChoice,

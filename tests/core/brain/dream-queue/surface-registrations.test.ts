@@ -48,6 +48,14 @@ describe("the queue surfaces load the operation registrations", () => {
     "src/core/brain/doctor/dream-queue-check.ts",
     "src/cli/dream/status.ts",
     "src/cli/dream/queue.ts",
+    "src/cli/dream/run.ts",
+    "src/cli/dream/owner.ts",
+    "src/cli/topic.ts",
+    "src/cli/brain/verbs/dream.ts",
+    "src/core/delivery/digest.ts",
+    "src/core/upkeep/maintenance/lane-tasks.ts",
+    "src/mcp/dream-executor.ts",
+    "src/mcp/server.ts",
   ]) {
     test(`${surface} registers the topic and board operations`, () => {
       expect(registeredBy(surface)).toEqual({ topic: true, board: true });

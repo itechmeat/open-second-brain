@@ -6,6 +6,7 @@
  * launched agent that takes and answers through the MCP dream executor in
  * this process. Nothing here keeps state between tests.
  */
+import { TEST_DREAM } from "../../../helpers/board-dream.ts";
 import { testPlace } from "../../../helpers/dream-place.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -112,6 +113,7 @@ export async function boardPass(env: OpsEnv) {
     // As the pass's own apply (`applyAtPassStart`): a queue that cannot be read applies nothing.
   }
   return runBoardDreamStep({
+    dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),
     vault: env.d.e.vault,

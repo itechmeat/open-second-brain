@@ -15,6 +15,7 @@
  * Each test has one store environment, switched, whose home folder holds
  * the host roots (`fixtures/dream.ts`).
  */
+import { TEST_BOARD } from "../../helpers/board-dream.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import {
@@ -57,7 +58,6 @@ import {
 import { writeSource } from "./fixtures/projection.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -252,7 +252,7 @@ describe("the reads stay out of the front door and never fail the pass (14.0)", 
     restores.push(() => spy.mockRestore());
     jest.useFakeTimers();
     restores.push(() => jest.useRealTimers());
-    const pending = readBoardDreamLogs(d.e.vault, { boardHost: BOARD_HOST });
+    const pending = readBoardDreamLogs(d.e.vault, TEST_BOARD);
     jest.advanceTimersByTime(BOARD_DREAM_READS_BOUND_MS - 1);
     let settled = false;
     void pending.then(() => (settled = true));

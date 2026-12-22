@@ -12,6 +12,7 @@
  * fixture holds a real path of this machine, an account id or a real
  * transcript.
  */
+import { OWN_STORE } from "../../../helpers/own-store.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -203,7 +204,7 @@ describe("the head reaches the consumer", () => {
     const found = await enumerateSessionLogs({
       boardHost: BOARD_HOST,
       vault: e.vault,
-      store: configuredBoardStore()!,
+      store: configuredBoardStore(OWN_STORE)!,
       host: { home, env: {} },
     });
     expect(found.logs.map((entry) => [entry.path, entry.runtime, entry.cwd])).toEqual([
@@ -541,7 +542,7 @@ describe("the head reader keeps the former first-line reader's cases", () => {
     const found = await enumerateSessionLogs({
       boardHost: BOARD_HOST,
       vault: e.vault,
-      store: configuredBoardStore()!,
+      store: configuredBoardStore(OWN_STORE)!,
       host: { home, env: {} },
     });
     expect(found.logs.map((entry) => [entry.path, entry.runtime, entry.cwd])).toEqual([

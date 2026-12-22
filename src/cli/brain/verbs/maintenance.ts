@@ -59,6 +59,7 @@ import {
 import { isCustomLaneTask } from "../../../core/upkeep/maintenance/custom-task-id.ts";
 import { buildLaneTasks } from "../../../core/upkeep/maintenance/lane-tasks.ts";
 import { o2bCommand } from "../../../core/maintenance/o2b-command.ts";
+import { boardStoreSource } from "../../../core/runtime/board-store.ts";
 import { dreamPassHostAtStart } from "../../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../../core/install/board-host.ts";
 import type { RelinkAnchorsReport } from "../../../core/upkeep/maintenance/relink-anchors-task.ts";
@@ -410,7 +411,13 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
           env: process.env,
           o2bCommand,
           boardHost: BOARD_HOST,
-          dreamHost: dreamPassHostAtStart(BOARD_HOST, PULSE_VIEW_OPERATIONS, config),
+          boardSource: boardStoreSource(config),
+          dreamHost: dreamPassHostAtStart(
+            BOARD_HOST,
+            boardStoreSource(config),
+            PULSE_VIEW_OPERATIONS,
+            config,
+          ),
           vault,
           configPath: config,
           warn: permissionWarningSinkFor(vault, config),

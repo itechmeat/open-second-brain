@@ -40,12 +40,17 @@
  * nothing of the session logs. Nothing here writes anything.
  */
 
-import { claudeSessionRootsSettingOf } from "./machine-settings.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
-import { requireBoardHost, type BoardHost, type SessionRootsContext } from "../paths/index.ts";
+import {
+  claudeSessionRootsSettingOf,
+  requireBoardHost,
+  type BoardHost,
+  type SessionRootsContext,
+} from "../paths/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readLocal } from "./action-writes.ts";
-import { readDreamWork } from "../dream/queue/queue.ts";
+import type { DreamWorkState } from "../dream/index.ts";
+import { requireBoardDream, type BoardDreamFunctions } from "./board-item-spec.ts";
 import {
   readPointedLog,
   type BoardOfferLog,
@@ -60,7 +65,14 @@ import {
 } from "./dream-step.ts";
 import type { BoardCard } from "./fold-types.ts";
 import { readSessionTurns } from "./provenance.ts";
-import { boardHeld, machineBoardStore } from "./read.ts";
+import {
+  boardConfigPath,
+  boardHeld,
+  boardStoreOf,
+  configPathOption,
+  requireBoardStoreTarget,
+  type BoardStoreTarget,
+} from "./read.ts";
 import { offerOpen } from "./scan-ledger.ts";
 import {
   ENUMERATION_HOST,
@@ -70,13 +82,14 @@ import {
   SESSION_LOGS_PER_PASS,
 } from "./session-logs.ts";
 
-export interface ReadBoardDreamLogsOptions {
+/** The store and its configuration, the host, and the reader of the queue. */
+export type ReadBoardDreamLogsOptions = BoardStoreTarget & {
   /** The machine to ask (its home folder and environment); the host's own when absent. */
   readonly host?: SessionRootsContext;
-  readonly store?: StoreHandle;
   /** The session facts and view target resolution the caller supplies. */
   readonly boardHost: BoardHost;
-}
+  readonly dream: Pick<BoardDreamFunctions, "readDreamWork">;
+};
 
 /**
  * The most the reads may take (change task-board, WP14 14.0): past it the
@@ -115,12 +128,12 @@ const READS_HOST = Object.freeze([
 ] as const);
 
 /** The machine the host runs on, with the operator's extra session roots. */
-function machineOf(boardHost: BoardHost): SessionRootsContext {
+function machineOf(boardHost: BoardHost, configPath: string | undefined): SessionRootsContext {
   const env = boardHost.environment();
   return {
     home: env["HOME"] ?? boardHost.homeFolder(),
     env,
-    claudeSessionRoots: claudeSessionRootsSettingOf(() => boardHost.machineConfig(undefined), env)
+    claudeSessionRoots: claudeSessionRootsSettingOf(() => boardHost.machineConfig(configPath), env)
       .roots,
   };
 }
@@ -136,21 +149,29 @@ export async function readBoardDreamLogs(
   options: ReadBoardDreamLogsOptions,
 ): Promise<BoardDreamReads | null> {
   const boardHost = requireBoardHost(options.boardHost, "readBoardDreamLogs", READS_HOST);
+  requireBoardStoreTarget(options, "readBoardDreamLogs");
+  const { readDreamWork } = requireBoardDream(options.dream, "readBoardDreamLogs", [
+    "readDreamWork",
+  ]);
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     if (privateWithheld()) return null;
-    const store = options.store ?? machineBoardStore();
+    const store = boardStoreOf(options);
     if (store === null || !boardHeld(store)) return null;
     // As `discoverSessions` asks this machine: the home folder its environment
     // names, and the operator's extra Claude Code session roots carried in
     // (`claude_session_roots` in the machine config, or its environment twin).
     // The reads are fail-soft, so a machine config that cannot be read leaves
     // the extra roots out rather than failing the pass.
-    const host = options.host ?? machineOf(boardHost);
+    const configPath = boardConfigPath(options);
+    const host = options.host ?? machineOf(boardHost, configPath);
     const bound = new Promise<null>((resolve) => {
       timer = setTimeout(() => resolve(null), BOARD_DREAM_READS_BOUND_MS);
     });
-    return await Promise.race([readLogs(vault, store, host, boardHost), bound]);
+    return await Promise.race([
+      readLogs({ vault, store, host, boardHost, configPath, readDreamWork }),
+      bound,
+    ]);
   } catch {
     return null;
   } finally {
@@ -159,12 +180,15 @@ export async function readBoardDreamLogs(
 }
 
 /** The reads themselves, of `store` on the machine `host`. */
-async function readLogs(
-  vault: string | null,
-  store: StoreHandle,
-  host: SessionRootsContext,
-  boardHost: BoardHost,
-): Promise<BoardDreamReads> {
+async function readLogs(input: {
+  readonly vault: string | null;
+  readonly store: StoreHandle;
+  readonly host: SessionRootsContext;
+  readonly boardHost: BoardHost;
+  readonly configPath: string | undefined;
+  readonly readDreamWork: BoardDreamFunctions["readDreamWork"];
+}): Promise<BoardDreamReads> {
+  const { vault, store, host, boardHost, configPath, readDreamWork } = input;
   const local = readLocal(store);
   const wanted = relayedSessions(local.fold.cards.values()).slice(0, SESSION_LOGS_PER_PASS);
   const queued = readDreamWork(store);
@@ -185,6 +209,7 @@ async function readLogs(
     store,
     host,
     boardHost,
+    ...configPathOption(configPath),
     sessions: new Set(wanted),
     seen: new Set(Object.keys(reconciled.entries)),
     open: new Set(
@@ -257,7 +282,7 @@ async function readLogs(
  */
 async function readOpenOfferLogs(
   store: StoreHandle,
-  queued: ReturnType<typeof readDreamWork>,
+  queued: DreamWorkState,
   boardHost: BoardHost,
 ): Promise<{ applied: Map<string, BoardPointedLog>; read: Map<string, boolean> }> {
   const applied = new Map<string, BoardPointedLog>();

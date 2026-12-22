@@ -22,6 +22,8 @@
  * the child (`fixtures/record-board-reads-preload.ts`, a spy on
  * `readBoardRecords`), its background workers are recorded, never run.
  */
+import { OWN_STORE } from "../helpers/own-store.ts";
+import { TEST_DREAM } from "../helpers/board-dream.ts";
 import { testPlace } from "../helpers/dream-place.ts";
 import {
   afterEach,
@@ -49,7 +51,7 @@ import { configuredBoardStore } from "../../src/core/board/read.ts";
 import * as resolver from "../../src/core/board/project-resolver.ts";
 import { quietNoticeDayPath } from "../../src/core/board/quiet-notice-day.ts";
 import { setBrainSetting } from "../../src/core/brain/policy/settings-write.ts";
-import { recordQuietNoticeDay } from "../../hooks/lib/board-session.ts";
+import { recordQuietNoticeDay } from "../../src/core/board/quiet-notice-day.ts";
 import {
   BOARD_SESSION_PROBE_MS,
   buildAgentContextBlocks,
@@ -118,10 +120,11 @@ function quietCard(e: StoreEnv, title: string): string {
   setSystemTime(new Date(T0));
   const id = card(e.vault, title);
   runBoardDreamStep({
+    dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),
     vault: e.vault,
-    store: configuredBoardStore()!,
+    store: configuredBoardStore(OWN_STORE)!,
     nowMs: T0 + 31 * DAY_MS,
     owned: true,
   });
@@ -131,7 +134,7 @@ function quietCard(e: StoreEnv, title: string): string {
 
 /** The quiet notice delivered today on this device, as the hook records it. */
 function deliveredToday(): string {
-  const storeId = configuredBoardStore()!.storeId;
+  const storeId = configuredBoardStore(OWN_STORE)!.storeId;
   expect(recordQuietNoticeDay(storeId)).toBe(true);
   return storeId;
 }
@@ -199,7 +202,7 @@ describe("the hook reads the board only where something can be shown (lead rulin
     const { e, sb, spawns } = setup("o2b-hook-reads-quiet-");
     const loose = sb.path("loose", true);
     const id = quietCard(e, "Water the plants");
-    const storeId = configuredBoardStore()!.storeId;
+    const storeId = configuredBoardStore(OWN_STORE)!.storeId;
     const first = await counted(e, loose, spawns);
     expect(first.reads).toBe(1);
     expect(first.run.context).toContain(QUIET_HEAD);
@@ -224,10 +227,11 @@ function oldCard(e: StoreEnv, title: string): string {
 /** The dream step 31 days after T0: it raises a question on every card quiet since T0. */
 function dreamStep(e: StoreEnv): void {
   runBoardDreamStep({
+    dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),
     vault: e.vault,
-    store: configuredBoardStore()!,
+    store: configuredBoardStore(OWN_STORE)!,
     nowMs: T0 + 31 * DAY_MS,
     owned: true,
   });
@@ -239,7 +243,7 @@ function dreamStep(e: StoreEnv): void {
  * nothing; both payloads hold no board text, so they are equal.
  */
 async function checkedToday(e: StoreEnv, cwd: string, spawns: string): Promise<HookRun> {
-  const storeId = configuredBoardStore()!.storeId;
+  const storeId = configuredBoardStore(OWN_STORE)!.storeId;
   expect(existsSync(quietNoticeDayPath(storeId))).toBe(false);
   const first = await counted(e, cwd, spawns);
   expect(first.reads).toBe(1);
@@ -288,7 +292,7 @@ describe("the day state also records a day with nothing to ask (lead ruling on t
     readyCards(e, "app", 2);
     await checkedToday(e, loose, spawns);
     dreamStep(e);
-    const storeId = configuredBoardStore()!.storeId;
+    const storeId = configuredBoardStore(OWN_STORE)!.storeId;
     expect(existsSync(quietNoticeDayPath(storeId))).toBe(false);
     const next = await counted(e, loose, spawns);
     expect(next.reads).toBe(1);
@@ -306,7 +310,7 @@ describe("the day state also records a day with nothing to ask (lead ruling on t
     readyCards(e, "app", 2);
     await checkedToday(e, loose, spawns);
     ok(e.vault, { action: "undo", id });
-    const storeId = configuredBoardStore()!.storeId;
+    const storeId = configuredBoardStore(OWN_STORE)!.storeId;
     expect(existsSync(quietNoticeDayPath(storeId))).toBe(false);
     const next = await counted(e, loose, spawns);
     expect(next.reads).toBe(1);

@@ -1,0 +1,37 @@
+# Module `core/board`
+
+The domain module of Open Second Brain that owns this machine's private task board: the cards of the user's sessions, their columns and histories, the capture of new work, the text and export forms of the board, and the board's part of the daily pass. It is used through its door, `src/core/board/index.ts`. The door exports `openBoard()`, the constants that tables of commands, tools and hooks read while they load, and types; every operation is a member of one of the 7 groups of the handle, loaded with its own files at the point of use. The groups with their files are pinned in `tests/helpers/board-groups.ts`, to which `tests/contract/board-door.test.ts` holds the opener. Promises 1 to 6 are tested through that door in `tests/contract/board-promises.test.ts`, promise 7 in `tests/contract/board-two-vaults.test.ts`.
+
+A caller supplies three things, and the module resolves none of them. `BoardStoreSource`, built by `src/core/runtime/board-store.ts`, looks at the configured store, opens it for a write, and names its root and the configuration path. `BoardHost` gives the environment of the calling session, the home folder, the machine configuration, the agent name, the layout of a repository and the session folders. `BoardDreamInputs` hands the step of a pass the functions of the queue and of the owner, which its entry has loaded before the pass starts. An entry refuses a value without a member it reads with a `MissingOperationError` that names the member, before its first read or write, below local reach too; no catch of the module hides that refusal. `tests/core/board/store-source-order.test.ts`, `host-members-required.test.ts` and `dream-inputs-required.test.ts` hold each member at each entry.
+
+The module builds three work operations for the queue of the daily pass and registers none: `src/core/upkeep/maintenance/board-dream-work.ts` registers them when a surface that reads the queue loads.
+
+## State
+
+In a store the module keeps the stream `board` of the private partition: the cards with their moves, notes, claims and proposals, and the placements of projected items. On the device, in the state folder of the store, it keeps the page of the board, the index of the transcripts of sessions, the day of the quiet notice and the ledger of the session logs it has read. In a vault it keeps nothing.
+
+The board shows items it does not own: the pledges and the obligations of `core/commitments` and the milestones of `core/topics`. It writes them only through the writers of those modules.
+
+One value outlives a call: the work items whose session log cannot be reached (`unreachedItems` in `board-candidates-operation.ts`), held for each store by its id. It is listed under Exceptions.
+
+## Promises
+
+1. The board is a function of its records: the same records give the same cards, columns and histories whatever their order, and a record read twice counts once.
+2. The board answers only at local reach, on a machine that holds the private partition. Below local reach every entry gives its fixed refusal or nothing and reads nothing. A machine that lost the partition loses the page and the transcript index with it.
+3. Every record of the board is private and of this device, and a record of another device changes nothing. A pledge or an obligation whose page the caller may not read is answered as one that does not exist.
+4. A transition is checked before anything is written, and a refused one writes nothing. Showing the board writes no card. A freeze and a held migration gate keep the effect they have on the writers of the store.
+5. A captured card rests on a source that was checked: a quote is kept only when a turn of the role its kind may claim holds it. Card text reaches an agent only inside a fence that marks it as data.
+6. The caller passes the store, the host and the functions of the pass. One configuration decides every read and write of a call, and a missing operation is refused by name.
+7. Vaults do not affect each other: work on one board changes nothing that is shown of or written into another in the same process.
+
+## Known limits
+
+- Seven functions of other modules take a vault and no configuration, and resolve the rest themselves: `listPledges`, `listObligations`, `fulfillPledge`, `completeObligation`, `readTriggers` and `createTriggers` of `core/commitments`, and `readLineageLedger` of `core/audit`. One configuration decides for them because a command and a tool run with the scope of the configuration they were given (`withConfigFile`), and only for that reason.
+- A store that cannot be opened gives an empty lane fold and no error, so a pledge in quarantine is shown while the store cannot be read.
+- Importers outside keep recorded edges to inner files where they read in one synchronous call for a module that has no door yet, or where the door would raise the load of a hook or a command. `tests/contract/board-door.test.ts` pins each with its files.
+
+## Exceptions
+
+- C1 the reach of the caller (`store/caller-reach.ts`): until no file of the board reads it and the caller passes the reach. The store reads the same scope, and two sources could disagree
+- C1 the configuration of the lane functions, of `laneVaultRoot` without a vault, of `deviceStateDirFor` and of the session ledger: until each of them takes a configuration
+- S1 the unreachable work items (`unreachedItems` in `board-candidates-operation.ts`, keyed by store id): until the composition of the server holds one board handle for its lifetime and the value becomes that handle's state

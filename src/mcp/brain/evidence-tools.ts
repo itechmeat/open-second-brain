@@ -8,7 +8,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
-import "../../core/board/dream-operations.ts";
+import "../../core/upkeep/maintenance/board-dream-work.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import {
   attachNoteToTopic,

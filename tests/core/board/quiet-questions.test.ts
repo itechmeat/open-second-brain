@@ -1,3 +1,5 @@
+import { recordQuietNoticeDay } from "../../../src/core/board/quiet-notice-day.ts";
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
 import { OWN_STORE } from "../../helpers/own-store.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
@@ -75,6 +77,7 @@ function twelveQuiet(prefix: string): { d: DreamEnv; ids: string[]; longestFirst
     ok(d.e.vault, { action: "move", id: ids[i - 1]!, column: "doing" }, humanContext());
   }
   runBoardDreamStep({
+    dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),
     vault: d.e.vault,
@@ -145,6 +148,7 @@ describe("how many quiet questions are named (lead ruling on the report of WP12,
     writeSource(d.e.vault);
     const ids = [1, 2].map((i) => card(d.e.vault, `Quiet ${DREAM_MARKER} card ${i}`));
     runBoardDreamStep({
+      dream: TEST_DREAM,
       boardHost: BOARD_HOST,
       place: testPlace(),
       vault: d.e.vault,
@@ -297,6 +301,7 @@ describe("the command the count line names (lead ruling on the report of WP12, i
     const deferred = card(d.e.vault, "Fix the fence");
     ok(d.e.vault, { action: "defer", id: deferred, condition: "the parts arrive" }, humanContext());
     runBoardDreamStep({
+      dream: TEST_DREAM,
       boardHost: BOARD_HOST,
       place: testPlace(),
       vault: d.e.vault,
@@ -344,6 +349,7 @@ describe("the command the count line names (lead ruling on the report of WP12, i
         );
       }
       runBoardDreamStep({
+        dream: TEST_DREAM,
         boardHost: BOARD_HOST,
         place: testPlace(),
         vault: d.e.vault,
@@ -402,6 +408,7 @@ function oneQuiet(prefix: string): { d: DreamEnv; storeId: string } {
   writeSource(d.e.vault);
   card(d.e.vault, `Quiet ${DREAM_MARKER} card`);
   runBoardDreamStep({
+    dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),
     vault: d.e.vault,
@@ -421,7 +428,9 @@ describe("a notice only quiet questions make pending is shown once a UTC day (it
     expect(first?.key).toBe(BOARD_QUIET_DIGEST_KEY);
     expect(existsSync(quietNoticeDayPath(storeId))).toBe(false);
     // The hook's record after it delivered the notice.
-    recordNoticeDelivered(d.e.vault, first, `before\n${first!.text}\nafter`);
+    recordNoticeDelivered(d.e.vault, first, `before\n${first!.text}\nafter`, {
+      recordQuietNoticeDay,
+    });
     expect(readFileSync(quietNoticeDayPath(storeId), "utf8")).toBe("2026-11-01");
     expect(
       pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, { source: OWN_STORE }),
@@ -442,7 +451,9 @@ describe("a notice only quiet questions make pending is shown once a UTC day (it
     const notice = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, {
       source: OWN_STORE,
     });
-    recordNoticeDelivered(d.e.vault, notice, "a payload without the notice");
+    recordNoticeDelivered(d.e.vault, notice, "a payload without the notice", {
+      recordQuietNoticeDay,
+    });
     expect(existsSync(quietNoticeDayPath(storeId))).toBe(false);
     expect(
       pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, { source: OWN_STORE })?.text,
@@ -458,7 +469,9 @@ describe("a notice only quiet questions make pending is shown once a UTC day (it
         source: OWN_STORE,
       });
       expect(notice?.key).toBe(BOARD_QUIET_DIGEST_KEY);
-      expect(() => recordNoticeDelivered(d.e.vault, notice, notice!.text)).not.toThrow();
+      expect(() =>
+        recordNoticeDelivered(d.e.vault, notice, notice!.text, { recordQuietNoticeDay }),
+      ).not.toThrow();
     }
   });
 

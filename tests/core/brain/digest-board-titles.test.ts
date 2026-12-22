@@ -10,6 +10,7 @@
  * line (one line, control and format characters dropped, `<` and `>`
  * escaped) and loses its backticks.
  */
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
@@ -50,6 +51,7 @@ function hostileBoard(prefix: string): { d: DreamEnv; ids: string[] } {
     return card(d.e.vault, title);
   });
   runBoardDreamStep({
+    dream: TEST_DREAM,
     boardHost: BOARD_HOST,
     place: testPlace(),
     vault: d.e.vault,

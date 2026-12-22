@@ -5,10 +5,11 @@
  * is still shown. The writers behind the actions are held one by one in
  * `tests/core/store/store-native-stop.test.ts`.
  */
+import { testBoard } from "../../helpers/board-dream.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { BOARD_ACTIONS, type BoardAction } from "../../../src/core/board/constants.ts";
 import type { BoardActionRequest } from "../../../src/core/board/actions.ts";
 import { withBoardPass } from "../../../src/core/board/dream-step.ts";
@@ -100,9 +101,9 @@ const pass = () =>
     {} as never,
     { now: later, place: testPlace(env.configPath) } as never,
     env.vault,
-    configuredBoardStore(),
+    configuredBoardStore(OWN_STORE),
     true,
-    BOARD_HOST,
+    testBoard(env.configPath),
   );
 
 function brain(switched: boolean): void {

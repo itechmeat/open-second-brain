@@ -22,6 +22,7 @@
  * `board-family.ts` passes the folder and page names in as values.
  */
 
+import type { BoardColumn, BoardItem } from "../board/index.ts";
 import {
   BOARD_COLUMNS,
   COLUMN_DOING,
@@ -29,9 +30,7 @@ import {
   COLUMN_INBOX,
   COLUMN_TODO,
   COLUMN_WAITING,
-  type BoardColumn,
 } from "../board/constants.ts";
-import type { BoardItem } from "../board/projection.ts";
 import { MARK_CONFLICT, MARK_LOOKS_DONE } from "../board/projection-rows.ts";
 import { boardYamlString, escapeBoardText } from "./board-escape.ts";
 

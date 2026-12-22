@@ -417,18 +417,8 @@
       "units": ["core/board"],
       "groups": [],
       "hypothesis": false,
-      "allow": [
-        "core/audit",
-        "core/commitments",
-        "core/dream",
-        "core/fs",
-        "core/graph",
-        "core/paths",
-        "core/sources",
-        "core/store-engine",
-        "core/text",
-        "core/topics"
-      ]
+      "allow": ["core/dream", "core/fs", "core/paths", "core/store-engine", "core/text"],
+      "intended": ["core/audit", "core/commitments", "core/graph", "core/sources", "core/topics"]
     },
     {
       "name": "core/pulse",

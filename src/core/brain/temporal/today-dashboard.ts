@@ -27,12 +27,8 @@
 import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 import { COLUMN_DONE, COLUMN_INBOX } from "../../board/constants.ts";
 import { buildBoard } from "../../board/projection.ts";
-import {
-  boardHeld,
-  configuredBoardStore,
-  requireBoardStoreSource,
-  type BoardStoreSource,
-} from "../../board/read.ts";
+import type { BoardStoreSource } from "../../board/index.ts";
+import { boardHeld, configuredBoardStore, requireBoardStoreSource } from "../../board/read.ts";
 import { boardDueSoonDays } from "../../board/triggers.ts";
 import { privateWithheld } from "../../store/caller-reach.ts";
 import { neutralizeSingleLine } from "../policy/untrusted-source.ts";

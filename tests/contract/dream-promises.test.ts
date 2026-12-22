@@ -5,6 +5,7 @@
  * agent is asked. The seventh, that brains do not affect each other, is
  * `dream-two-vaults.test.ts`.
  */
+import { TEST_BOARD } from "../helpers/board-dream.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -44,7 +45,7 @@ const { assertDreamOwner, claimDreamOwner, maintainDreamOwner, readDreamOwner, t
 const { stageDream, applyDreamBundle } = await openDream().staged();
 const { replayStatus } = await openDream().replayStatus();
 const operations = await loadDreamOperations();
-const host = dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep());
+const host = dreamPassHost(TEST_BOARD, PULSE_VIEW_OPERATIONS, loadedBoardPageStep());
 
 const HUMAN = { writer: "o2b", authority: "human" as const };
 

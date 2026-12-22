@@ -6,6 +6,7 @@
  * recently written first) and fifteen for logs it never named (the oldest
  * first); a kind that does not fill its share leaves it to the other.
  */
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -34,7 +35,7 @@ function setup(prefix: string) {
   mkdirSync(home, { recursive: true });
   mkdirSync(linked, { recursive: true });
   writeVaultPointer(linked, e.vault);
-  return { e, home, linked, store: configuredBoardStore()!, host: { home, env: {} } };
+  return { e, home, linked, store: configuredBoardStore(OWN_STORE)!, host: { home, env: {} } };
 }
 
 /** `count` logs named `<prefix>-<n>`, each one minute after the last from `minute`; their paths. */

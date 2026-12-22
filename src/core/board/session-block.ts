@@ -57,7 +57,6 @@ import {
   boardHeld,
   boardStoreOf,
   configuredBoardStore,
-  machineBoardStore,
   readBoardFold,
   requireBoardStoreChoice,
   requireBoardStoreSource,
@@ -167,12 +166,16 @@ const heldOf = (store: StoreHandle | null): StoreHandle | null =>
  * The store whose board a session start may show, with the board on it read
  * only when first asked for ({@link SessionBoardSource}), or `null` where
  * {@link boardSessionStore} gives no store; `null` too when the store cannot
- * be looked at. Nothing of the board is read here. Never throws. The store
- * is the machine's own: the session start hook hands no source yet.
+ * be looked at. Nothing of the board is read here. Throws only the refusal
+ * of a source that lacks a function.
  */
-export function sessionBoardSource(vault: string | null): SessionBoardSource | null {
+export function sessionBoardSource(
+  vault: string | null,
+  source: BoardStoreSource,
+): SessionBoardSource | null {
+  requireBoardStoreSource(source, "sessionBoardSource", ["look"]);
   try {
-    const store = privateWithheld() ? null : heldOf(machineBoardStore());
+    const store = boardSessionStore(source);
     if (store === null) return null;
     let made: SessionBoard | null | undefined;
     const readOnce = (): SessionBoard | null => {

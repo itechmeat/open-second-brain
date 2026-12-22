@@ -8,6 +8,8 @@
  *
  * Each test that needs a store has one store environment.
  */
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -45,7 +47,7 @@ const ENTRY = { "/logs/a.jsonl": { completed: 1, outstanding: null } };
 
 function setup(prefix: string) {
   const e = (env = makeStoreEnv(prefix));
-  const store = configuredBoardStore()!;
+  const store = configuredBoardStore(OWN_STORE)!;
   const path = scanLedgerPath(store.storeId);
   return { e, store, path, folder: dirname(path) };
 }
@@ -116,6 +118,7 @@ describe("a ledger that is present and cannot be read (review of WP12, ruling 8)
     mkdirSync(folder, { recursive: true });
     writeFileSync(path, "{ torn", "utf8");
     const result = runBoardDreamStep({
+      dream: TEST_DREAM,
       boardHost: BOARD_HOST,
       place: testPlace(),
       vault: e.vault,

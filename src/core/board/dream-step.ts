@@ -80,7 +80,6 @@ import { DAY_MS } from "../store/constants.ts";
 import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readViewWriter } from "../topics/writer-state.ts";
-import { withDreamPassLock } from "../dream/owner/owner.ts";
 export type { BoardDreamReads, BoardSessionLogs, BoardSessionRead } from "../dream/index.ts";
 import { readLocal, type LocalRead } from "./action-writes.ts";
 import {
@@ -92,10 +91,9 @@ import {
   PROPOSAL_QUIET,
   STATE_DEFERRED,
 } from "./constants.ts";
-import { offerSessionLogs } from "./board-candidates-operation.ts";
+import { offerSessionLogs, OFFER_DREAM } from "./board-candidates-operation.ts";
+import { requireBoardDream, type BoardDreamFunctions } from "./board-item-spec.ts";
 import { offerBoardQuestions } from "./board-questions-operations.ts";
-// The board's dream work operations are registered for the pass that applies their answers.
-import "./dream-operations.ts";
 import { expireInbox } from "./expire.ts";
 import { quietQuestionOpen } from "./fold.ts";
 import type { BoardCard, BoardFold } from "./fold-types.ts";
@@ -105,9 +103,11 @@ import {
   boardHeld,
   boardShardsUnread,
   boardStoreOf,
-  machineBoardStore,
+  configuredBoardStore,
   requireBoardStoreChoice,
+  requireBoardStoreSource,
   type BoardStoreChoice,
+  type BoardStoreSource,
 } from "./read.ts";
 import { readScanLedger } from "./scan-ledger.ts";
 import { boardTitleLine, type SessionBoard } from "./session-block.ts";
@@ -168,6 +168,18 @@ export interface BoardDreamContext {
   readonly reads?: BoardDreamReads;
   /** The host the entry of the pass supplies. */
   readonly boardHost: BoardHost;
+  /** The functions of the pass, from its entry. */
+  readonly dream: Pick<BoardDreamFunctions, (typeof OFFER_DREAM)[number]>;
+}
+
+/**
+ * What the entry of a pass hands the board: the host, the store of its one
+ * configuration, and the functions of the pass, loaded before it starts.
+ */
+export interface BoardDreamInputs {
+  readonly boardHost: BoardHost;
+  readonly source: BoardStoreSource;
+  readonly dream: BoardDreamFunctions;
 }
 
 export interface BoardDreamStepResult {
@@ -292,9 +304,18 @@ function viewWriterHere(store: StoreHandle): boolean {
 /** What the step asks of the host. */
 const STEP_HOST = Object.freeze(["agentName"] as const);
 
+/** What the step asks of its caller, checked by name before anything is read. */
+function requireStepInputs(inputs: BoardDreamInputs, operation: string): BoardDreamInputs {
+  requireBoardHost(inputs.boardHost, operation, STEP_HOST);
+  requireBoardStoreSource(inputs.source, operation, ["look"]);
+  requireBoardDream(inputs.dream, operation, [...OFFER_DREAM, "withDreamPassLock"]);
+  return inputs;
+}
+
 /** Run the board's step in the dream pass (see the module docblock). */
 export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepResult {
   const boardHost = requireBoardHost(context.boardHost, "runBoardDreamStep", STEP_HOST);
+  const dream = requireBoardDream(context.dream, "runBoardDreamStep", OFFER_DREAM);
   const { vault, store, nowMs } = context;
   const target = { store, configPath: context.place.configPath };
   const warnings: Array<{ code: string; message: string }> = [];
@@ -356,6 +377,7 @@ export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepRes
         vault,
         place: context.place,
         store,
+        dream,
         logs: reads.logs ?? [],
         ...(reads.pointed !== undefined ? { pointed: reads.pointed } : {}),
       }).warnings,
@@ -363,7 +385,7 @@ export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepRes
   });
   // The closed questions about the cards that exist (WP14 14.1e): on the dream owner's device only.
   guard("questions", () => {
-    if (context.owned) offerBoardQuestions({ vault, place: context.place, store });
+    if (context.owned) offerBoardQuestions({ vault, place: context.place, store, dream });
   });
   return { warnings, offeredLogs, withheldLogs, ...(captureOff ? { captureOff: true } : {}) };
 }
@@ -419,16 +441,16 @@ export function withBoardPass(
   vault: string | null,
   store: StoreHandle | null,
   owned: boolean,
-  boardHost: BoardHost,
+  inputs: BoardDreamInputs,
 ): DreamRunSummary {
-  requireBoardHost(boardHost, "withBoardPass", STEP_HOST);
+  const { boardHost, source, dream } = requireStepInputs(inputs, "withBoardPass");
   if (opts.dryRun === true) return summary;
   // A freeze or a migration that began since the pass did stops it here, by
   // name: the catch below is for a store or a lock, never for a refusal.
   assertStoreNativeWrite({ vault, configPath: opts.place.configPath });
   try {
     if (privateWithheld()) return summary;
-    const board = store ?? machineBoardStore(opts.place.configPath);
+    const board = store ?? configuredBoardStore(source);
     if (board === null || !boardHeld(board)) return summary;
     const run = (): DreamRunSummary => {
       const reads = opts.boardReads;
@@ -439,6 +461,7 @@ export function withBoardPass(
         nowMs: (opts.now ?? new Date()).getTime(),
         owned: store !== null && owned,
         boardHost,
+        dream,
         ...(reads !== undefined ? { reads } : {}),
       });
       return {
@@ -446,7 +469,7 @@ export function withBoardPass(
         board: boardOutcome(result, reads !== undefined && reads.storeId === board.storeId),
       };
     };
-    return store !== null ? run() : withDreamPassLock(board, run);
+    return store !== null ? run() : dream.withDreamPassLock(board, run);
   } catch (err) {
     if (err instanceof MissingOperationError) throw err;
     // A store that cannot be opened, or the pass lock held past its wait:
@@ -598,15 +621,15 @@ export function renderQuietQuestions(
 }
 
 /**
- * The board step of the pass list, with the pass-start apply reads it hands
- * its operation. What the step asks of the host is checked here, before a
- * pass starts, so a missing operation never reads as a pass with no board.
+ * The board step of the pass list. What it asks of its caller is checked
+ * here, before a pass starts, so a missing operation never reads as a pass
+ * with no board.
  */
-export function boardDreamPassStep(inputs: { readonly boardHost: BoardHost }): DreamPassStep {
-  const boardHost = requireBoardHost(inputs.boardHost, "boardDreamPassStep", STEP_HOST);
+export function boardDreamPassStep(inputs: BoardDreamInputs): DreamPassStep {
+  requireStepInputs(inputs, "boardDreamPassStep");
   return {
     name: "board",
     run: ({ summary, opts, vault, store, owned }) =>
-      withBoardPass(summary, opts, vault, store, owned, boardHost),
+      withBoardPass(summary, opts, vault, store, owned, inputs),
   };
 }

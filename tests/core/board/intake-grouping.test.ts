@@ -133,7 +133,7 @@ describe("ruling 3: a written record the fold after the write does not hold", ()
   test("is reported not applied, never created with an identity no card has", async () => {
     const e = setup("o2b-intake-grouping-missing-");
     const src = await oneTurn(e);
-    const store = configuredBoardStore()!;
+    const store = configuredBoardStore(OWN_STORE)!;
     const original = actionWrites.readLocal;
     // Every read after the first sees the board as it was before the write.
     const before = original(store);
@@ -160,7 +160,7 @@ describe("ruling 3: a written record the fold after the write does not hold", ()
   test("a create the fold took as an alias of an earlier card answers that card, never the alias's own identity", async () => {
     const e = setup("o2b-intake-grouping-alias-");
     const src = await oneTurn(e);
-    const store = configuredBoardStore()!;
+    const store = configuredBoardStore(OWN_STORE)!;
     const original = actionWrites.readLocal;
     const empty = original(store);
     const items = [

@@ -47,8 +47,6 @@ import type {
   DreamWorkItem,
   DreamWorkOperation,
 } from "../dream/index.ts";
-import { readDreamWork } from "../dream/queue/queue.ts";
-import { dreamWorkInputHash } from "../dream/queue/records.ts";
 import { requireBoardHost } from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
@@ -60,9 +58,14 @@ import {
   boardItemSpec,
   boardQuestionServed,
   openForQuestion,
+  PRODUCE_DREAM,
   produceBoardItem,
+  requireBoardDream,
+  requireDreamWork,
   subjectParts,
+  type BoardDreamFunctions,
   type BoardItemRead,
+  type BoardItemRequest,
 } from "./board-item-spec.ts";
 import {
   BOARD_ROUTE_ITEMS_PER_PASS,
@@ -103,6 +106,7 @@ function choiceRejection(answer: { readonly value?: unknown }, item: DreamWorkIt
 
 /** The item's input as the store holds it now (see the module docblock). */
 function currentInput(item: DreamWorkItem, context: DreamWorkContext): DreamWorkInput | null {
+  const { dreamWorkInputHash } = requireDreamWork(context.work, "board question input");
   if (item.body.payload["device"] !== context.store.device) return null;
   // A read that cannot be made now is no subject gone (review of WP14, ruling 8).
   if (privateWithheld() || !boardHeld(context.store)) {
@@ -121,12 +125,14 @@ async function serveQuestion(
   item: DreamWorkItem,
   context: DreamWorkContext,
 ): Promise<Readonly<Record<string, unknown>> | null> {
+  const work = requireDreamWork(context.work, "board question serve");
   if (item.body.payload["device"] !== context.store.device) return null;
   return boardQuestionServed(
     context.store,
     item.body.operation,
     item.body.subject,
     item.body.input_hash,
+    work,
   );
 }
 
@@ -162,6 +168,7 @@ function applyOf(
   act: (item: DreamWorkItem, answer: DreamWorkAnswer, context: DreamWorkContext) => string[],
 ) {
   return (item: DreamWorkItem, answer: DreamWorkAnswer, context: DreamWorkContext): string[] => {
+    requireBoardHost(context.boardHost, "board question apply", ["agentName"]);
     if (item.body.payload["device"] !== context.store.device) return [rejected("other-device")];
     const input = currentInput(item, context);
     // A board read that is not whole: not the answer's fault, applied again later.
@@ -279,7 +286,7 @@ export function samePairsToExamine(
  */
 function offerSubjects(
   store: StoreHandle,
-  at: { readonly vault: string | null; readonly place: DreamPlace },
+  at: Pick<BoardItemRequest, "vault" | "place" | "dream">,
   operation: string,
   subjects: ReadonlyArray<string>,
   bound: number,
@@ -316,13 +323,15 @@ export function offerBoardQuestions(input: {
   readonly vault: string | null;
   readonly place: DreamPlace;
   readonly store: StoreHandle;
+  readonly dream: Pick<BoardDreamFunctions, (typeof PRODUCE_DREAM)[number]>;
 }): { readonly produced: number } {
+  const dream = requireBoardDream(input.dream, "offerBoardQuestions", PRODUCE_DREAM);
   const { vault, store } = input;
-  const at = { vault, place: input.place };
+  const at = { vault, place: input.place, dream };
   if (privateWithheld() || !boardHeld(store)) return { produced: 0 };
   const local = readLocal(store);
   if (local.incomplete.length > 0) return { produced: 0 };
-  const queue = readDreamWork(store);
+  const queue = dream.readDreamWork(store);
   if (queue.unreadable.length > 0) return { produced: 0 };
   const topics = readTopicsOf(store);
   const cards = local.fold.cards;

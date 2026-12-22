@@ -41,9 +41,9 @@ import { AGENT_PROGRAMS } from "../../core/runtime/run-program.ts";
 import { RUNNING_PROCESS } from "../../core/runtime/process-alive.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
-import "../../core/board/dream-operations.ts";
+import "../../core/upkeep/maintenance/board-dream-work.ts";
 import { resolveVault, defaultConfigPath, machinePlace } from "../../core/config.ts";
-import { dreamPassHost } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
+import { boardDreamInputs, dreamPassHost } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import { isLockContention, withBackgroundLockWait } from "../../core/store/local-lock.ts";
@@ -53,7 +53,8 @@ import {
   resolveSafeguardTimeoutMs,
 } from "../../core/brain/policy/index.ts";
 import { decideBudgetWithin, prepareClosedQuestions } from "../../core/topics/decide-auto.ts";
-import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
+import { openBoard } from "../../core/board/index.ts";
+import { boardStoreSource } from "../../core/runtime/board-store.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
 import { describeErrorChain, openRulePolicy } from "../brain/helpers.ts";
@@ -435,6 +436,8 @@ async function runOnePass(
   // front door writes to the work queue already.
   const operations = await dream.loadDreamOperations();
   const pass = await openDream().pass();
+  const board = await boardDreamInputs(BOARD_HOST, boardStoreSource(place.configPath));
+  const { readBoardDreamLogs } = await openBoard().dreamLogs();
   // One deadline for the whole run: the safeguard starts before the
   // model work, which spends the deadline first, never more than its own
   // budget, and the pass gets what is left. A catch-up pass gives the
@@ -460,7 +463,7 @@ async function runOnePass(
           ...(catchUpLeftMs !== undefined ? { agentBudgetMs: catchUpLeftMs } : {}),
         });
   // The board's reads of this machine's session logs (bounded, never throws; change task-board).
-  const boardReads = (await readBoardDreamLogs(vault, { boardHost: BOARD_HOST })) ?? undefined;
+  const boardReads = (await readBoardDreamLogs(vault, board)) ?? undefined;
   const safeguard = runSafeguard ?? createSafeguard({ operation: OPERATION.dream, timeoutMs });
   const agentAnswered = closedQuestions?.agent?.answered ?? 0;
   const report = {
@@ -498,7 +501,7 @@ async function runOnePass(
           ...(boardReads !== undefined ? { boardReads } : {}),
           safeguard,
         },
-        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, boardPage),
+        dreamPassHost(board, PULSE_VIEW_OPERATIONS, boardPage),
       ),
     );
   } catch (err) {

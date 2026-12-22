@@ -11,7 +11,7 @@
  * shows.
  */
 
-import "../core/board/dream-operations.ts";
+import "../core/upkeep/maintenance/board-dream-work.ts";
 import { resolvedTransportReach, TRANSPORT_REACH } from "../core/graph/transport-reach.ts";
 import { withPrivateWithheld } from "../core/store/caller-reach.ts";
 import { TopicActionError } from "../core/topics/actions.ts";

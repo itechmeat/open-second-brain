@@ -8,9 +8,11 @@
  * its sessions and which adapter reads them) and the session adapters
  * themselves (`core/brain/sessions/types.ts`, which re-exports these
  * names so every importer keeps its path). Beside the vocabulary stands the
- * one reader of the head an adapter is chosen from; it imports the files
- * module only.
+ * one reader of the head an adapter is chosen from, and the setting that
+ * names further roots of transcripts; it imports the files module only.
  */
+
+import { isAbsolute } from "node:path";
 
 import { readRegularHeadBytes } from "../fs/index.ts";
 
@@ -242,3 +244,94 @@ export const DREAM_EXECUTOR_TOOLS = Object.freeze([
   DREAM_WORK_ANSWER,
   DREAM_WORK_FINISH,
 ] as const);
+
+/**
+ * The machine config key of the extra Claude Code session roots, with its
+ * environment twin: unset (no extra root), or a JSON array of absolute
+ * directories, each a Claude Code `projects` folder. The scanners walk the
+ * roots the host declares itself plus these.
+ */
+export const CLAUDE_SESSION_ROOTS_KEY = [
+  "OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS",
+  "claude_session_roots",
+] as const;
+
+/** What the extra Claude Code session roots setting gives. */
+export interface ClaudeSessionRootsSetting {
+  /** The extra `projects` folders, absolute paths, in the order they were named. */
+  readonly roots: ReadonlyArray<string>;
+  /** The values that were ignored, one line each naming the key and its source. */
+  readonly problems: ReadonlyArray<string>;
+}
+
+/** The array of absolute directories `claude_session_roots` takes, or `null`. */
+function claudeRoots(raw: string): string[] | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed)) return null;
+  if (!parsed.every((part): part is string => typeof part === "string")) return null;
+  if (!parsed.every((part) => part.trim() !== "" && isAbsolute(part))) return null;
+  return [...parsed];
+}
+
+/**
+ * The extra Claude Code session roots from the machine config's value and
+ * the environment (the environment wins), with a value the key does not
+ * take ignored and named.
+ */
+export function claudeSessionRootsSetting(
+  config: Readonly<Record<string, string | undefined>>,
+  env: Readonly<Record<string, string | undefined>>,
+): ClaudeSessionRootsSetting {
+  const [twin, key] = CLAUDE_SESSION_ROOTS_KEY;
+  const problems: string[] = [];
+  let roots: ReadonlyArray<string> = [];
+  for (const [source, raw] of [
+    [`${key} in the machine config`, config[key]],
+    [twin, env[twin]],
+  ] as const) {
+    if (raw === undefined) continue;
+    const parsed = claudeRoots(raw);
+    if (parsed === null) problems.push(`${key}: ${source} holds a value it does not take`);
+    else roots = parsed;
+  }
+  return { roots, problems };
+}
+
+/**
+ * The line named when the machine config of this process is present but
+ * cannot be read or parsed. Fixed words that hold nothing of the file's
+ * content: a report that echoes the failure's detail echoes the operator's
+ * file, and the scanners have no place for that.
+ */
+const MACHINE_CONFIG_UNREADABLE_PROBLEM =
+  "machine config could not be read; its settings are not in force";
+
+/**
+ * The extra Claude Code session roots of what the caller reads: the machine
+ * config `readConfig` answers and the environment twin in `env`. A config
+ * that is absent reads as no setting; a config that is present and cannot
+ * be read is named in `problems` and its settings are not in force - the
+ * environment twin is still parsed, so a root named there still holds.
+ */
+export function claudeSessionRootsSettingOf(
+  readConfig: () => Readonly<Record<string, string | undefined>>,
+  env: Readonly<Record<string, string | undefined>>,
+): ClaudeSessionRootsSetting {
+  try {
+    return claudeSessionRootsSetting(readConfig(), env);
+  } catch {
+    // A config that is absent does not throw: the catch is only the
+    // present-but-unreadable condition, and the environment twin is still
+    // parsed there, so a root named there still holds.
+    const twin = claudeSessionRootsSetting({}, env);
+    return {
+      roots: twin.roots,
+      problems: [MACHINE_CONFIG_UNREADABLE_PROBLEM, ...twin.problems],
+    };
+  }
+}

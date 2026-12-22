@@ -41,17 +41,16 @@
  * producing device, when the item is handed ({@link boardQuestionServed}).
  */
 
-import type { DreamPlace, DreamWorkState, ProduceSpec } from "../dream/index.ts";
+import type {
+  DreamGroupsOf,
+  DreamPlace,
+  DreamWorkFunctions,
+  DreamWorkState,
+  ProduceSpec,
+} from "../dream/index.ts";
+import { requirePolicyOperations } from "../paths/index.ts";
 import { lstatSync, statSync } from "node:fs";
 
-import { readDreamOwner } from "../dream/owner/owner.ts";
-import {
-  dreamQueueForPass,
-  dreamWorkItemBody,
-  produceWork,
-  readDreamWork,
-} from "../dream/queue/queue.ts";
-import { dreamWorkInputHash } from "../dream/queue/records.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readTopicsOf, type TopicRead } from "../topics/read.ts";
@@ -62,6 +61,47 @@ import { isDelegatedTurn, type SourceTurn } from "./provenance.ts";
 import { boardHeld } from "./read.ts";
 import { hashRegularPrefix } from "../fs/index.ts";
 import { offerReturned } from "./scan-ledger.ts";
+
+/**
+ * The functions of the daily pass the board calls, from the groups `queue`
+ * and `owner` of the door of the dream module. The caller has loaded them;
+ * the board imports none.
+ */
+export type BoardDreamFunctions = Pick<
+  DreamGroupsOf<"queue" | "owner">,
+  | "dreamQueueForPass"
+  | "dreamWorkItemBody"
+  | "produceWork"
+  | "readDreamOwner"
+  | "readDreamWork"
+  | "recheckAccepted"
+  | "withDreamPassLock"
+>;
+
+/** What {@link produceBoardItem} calls of the pass. */
+export const PRODUCE_DREAM = Object.freeze([
+  "readDreamOwner",
+  "readDreamWork",
+  "dreamWorkItemBody",
+  "dreamQueueForPass",
+  "produceWork",
+] as const satisfies ReadonlyArray<keyof BoardDreamFunctions>);
+
+/** `dream` with the functions `members` names, or a refusal by name before any read or write. */
+export function requireBoardDream<K extends keyof BoardDreamFunctions>(
+  dream: Pick<BoardDreamFunctions, K>,
+  operation: string,
+  members: ReadonlyArray<K>,
+): Pick<BoardDreamFunctions, K> {
+  requirePolicyOperations(dream, members, operation);
+  return dream;
+}
+
+/** The functions of the queue a work operation is handed in its context, checked the same way. */
+export function requireDreamWork(work: DreamWorkFunctions, operation: string): DreamWorkFunctions {
+  requirePolicyOperations(work, ["dreamWorkInputHash"], operation);
+  return work;
+}
 
 export const BOARD_CANDIDATES_OPERATION = "board-candidates";
 export const BOARD_SAME_OPERATION = "board-same";
@@ -343,7 +383,9 @@ export function boardQuestionServed(
   operation: string,
   subject: string,
   inputHash: string,
+  work: DreamWorkFunctions,
 ): Readonly<Record<string, unknown>> | null {
+  const { dreamWorkInputHash } = requireDreamWork(work, "boardQuestionServed");
   if (privateWithheld() || !boardHeld(store)) return null;
   const built = questionBuilt(store, operation, subject, {});
   if (built === null || "unavailable" in built) return null;
@@ -390,6 +432,8 @@ export interface BoardItemRequest {
   readonly offer?: CandidatesOffer;
   /** Who writes the item record; `o2b` when absent. */
   readonly writer?: string;
+  /** The functions of the pass, from its entry. */
+  readonly dream: Pick<BoardDreamFunctions, (typeof PRODUCE_DREAM)[number]>;
   /** What the producer already read for this pass, whole ({@link BoardItemRead}). */
   readonly read?: BoardItemRead;
 }
@@ -404,6 +448,8 @@ export function produceBoardItem(
   store: StoreHandle,
   request: BoardItemRequest,
 ): ProduceBoardItemAnswer {
+  const { dreamQueueForPass, dreamWorkItemBody, produceWork, readDreamOwner, readDreamWork } =
+    requireBoardDream(request.dream, "produceBoardItem", PRODUCE_DREAM);
   const none = { status: "none" as const };
   let owner;
   try {

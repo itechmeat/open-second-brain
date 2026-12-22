@@ -68,25 +68,25 @@ Each of 3.2 and 3.3 begins with the failing rows of G7 for its members and bring
 
 - [x] 3.1 The memory of unreachable work items becomes a map by store id.
 - [x] 3.2 The members of `BoardHost` and `SessionHost`, `claudeSessionRootsSettingOf(read)`, the structural types of a session root and of a repository layout, and every reader of the process inside the board, with every caller of a changed function. The three host errors become subclasses of `MissingOperationError`.
-- [ ] 3.3 `BoardStoreSource`, `src/core/runtime/board-store.ts` and `tests/core/board/store-source-order.test.ts`; then every caller: the command and the tool, the briefs and the digest with their commands and tools, the doctor with its three entries, and after `dream-door` the session hook, `session-lifecycle.ts` and the lane. The path reaches every function of another module that takes one. Done but for the three files that follow `dream-door`, and with them `machineBoardStore`, the optional source of `configuredBoardStore` and the source inside `sessionBoardSource`.
+- [x] 3.3 `BoardStoreSource`, `src/core/runtime/board-store.ts` and `tests/core/board/store-source-order.test.ts`; then every caller: the command and the tool, the briefs and the digest with their commands and tools, the doctor with its three entries, and after `dream-door` the session hook, `session-lifecycle.ts` and the lane. The path reaches every function of another module that takes one. `machineBoardStore` and the source inside `sessionBoardSource` end with it.
 
 ## 4. The daily pass (design Decision 5)
 
-- [ ] 4.1 The group `queue` gains the members `BoardDreamInputs` names; the context of a work operation gains `work` and `boardReads`, in both places that make one; `beforePass` ends; the catches of the queue around an operation rethrow a missing operation; the group test, the types and the contract page of the dream follow.
-- [ ] 4.2 `BoardDreamInputs` through `boardDreamPassStep`, `readBoardDreamLogs` and their callers in the commands, the tool, the executor and the lane. The step checks its inputs when it is made. `applyReads` ends.
+- [x] 4.1 The group `queue` gains the members `BoardDreamInputs` names; the context of a work operation gains `work` and `boardReads`, in both places that make one; `beforePass` ends; the catches of the queue around an operation rethrow a missing operation; the group test, the types and the contract page of the dream follow.
+- [x] 4.2 `BoardDreamInputs` through `boardDreamPassStep`, `readBoardDreamLogs` and their callers in the commands, the tool, the executor and the lane. The step checks its inputs when it is made. `applyReads` ends.
 - [ ] 4.3 Compare the records, the summary and the order of the operations with those of 0.3.
 
 ## 5. Door and consumers (design Decision 7)
 
 - [x] 5.1 Write `index.ts`, `open.ts`, `tests/helpers/board-groups.ts` and `tests/contract/board-door.test.ts`; teach the opener to `tests/helpers/opener-forms.ts`.
-- [ ] 5.2 Move the importers in this order: the command of the board and the opener of the pulse page (done; the leave of the partition keeps its edge); the board tool and the capture tool (done); the hooks, with `hooks/active-inject.ts` after `dream-door`; last the two commands and the tool that run a pass, and the lane. Compare load sets after each step.
-- [ ] 5.3 Turn the type imports of recorded importers to the door. Pin the recorded edges.
+- [x] 5.2 Move the importers in this order: the command of the board and the opener of the pulse page (done; the leave of the partition keeps its edge); the board tool and the capture tool (done); the hooks, with `hooks/active-inject.ts` after `dream-door`; last the two commands and the tool that run a pass, and the lane. Compare load sets after each step.
+- [x] 5.3 Turn the type imports of recorded importers to the door. Pin the recorded edges.
 - [ ] 5.4 Write `tests/contract/board-loads.test.ts` and `tests/cli/board-routes.test.ts`. Write `accepted-loads.json` and the `route` figures. Lower the pins with slack.
 
 ## 6. Declaration (design Decision 8)
 
-- [ ] 6.1 Write `tests/contract/board-seams.test.ts` and `tests/contract/board-promises.test.ts`.
-- [ ] 6.2 Write `module.json` from the measurement, settle the catalogue row, regenerate the baseline, and write `docs/modules/core/board.md` with its seven promises, each with its test, and its three exceptions. Update the contract pages of the neighbours and the catalogue files the checks name.
+- [x] 6.1 Write `tests/contract/board-seams.test.ts` and `tests/contract/board-promises.test.ts`.
+- [x] 6.2 Write `module.json` from the measurement, settle the catalogue row, regenerate the baseline, and write `docs/modules/core/board.md` with its seven promises, each with its test, and its three exceptions. Update the contract pages of the neighbours and the catalogue files the checks name.
 
 ## 7. Acceptance
 

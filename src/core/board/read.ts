@@ -29,7 +29,6 @@
  * here writes anything.
  */
 
-import { resolveDeviceId } from "../config.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import {
   SETTING_BOARD_CAPTURE,
@@ -38,8 +37,7 @@ import {
 } from "../store/constants.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
-import { heldPartitionsChecked, inspectStore, type StoreHandle } from "../store/store-open.ts";
-import { deviceStateDirFor, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
+import { heldPartitionsChecked, type StoreHandle } from "../store/store-open.ts";
 import { TOPIC_STREAM } from "../topics/constants.ts";
 import {
   BOARD_INBOX_EXPIRY_DAYS_DEFAULT,
@@ -207,6 +205,7 @@ export function requireBoardStoreTarget(
 
 /** The store of a checked call; the source's own error when its store cannot be inspected. */
 export function boardStoreOf(target: BoardStoreChoice | BoardStoreTarget): StoreHandle | null {
+  if (target.source === undefined) return target.store;
   return target.store ?? configuredBoardStore(target.source);
 }
 
@@ -229,39 +228,6 @@ export function configPathOption(configPath: string | undefined): { readonly con
 }
 
 /**
- * Look at the store the machine config at `configPath` names, without
- * opening it: the look of a {@link BoardStoreSource} for the three callers
- * that do not hand one over yet (the pass, its session logs, the session
- * start).
- */
-export function lookAtMachineBoardStore(configPath?: string): ConfiguredBoardStoreLook {
-  let store: StoreHandle | null = null;
-  try {
-    const found = inspectStore(resolveConfiguredStoreRoot(configPath).root);
-    if (found === null) return { store: null };
-    store = {
-      root: found.root,
-      storeId: found.storeId,
-      device: "",
-      deviceStateDir: deviceStateDirFor(found.storeId),
-      partitions: found.partitions,
-    };
-  } catch (error) {
-    return { error };
-  }
-  let device: string;
-  try {
-    device = resolveDeviceId(configPath);
-  } catch (error) {
-    // A device identity that cannot be resolved (an unreadable machine
-    // config) is its own error, never "no store" (lead ruling 8 on the
-    // review of the WP8 fixes).
-    return { error };
-  }
-  return { store: device === "" ? null : { ...store, device } };
-}
-
-/**
  * Look at the store of `source` without opening it: a handle built from a
  * read-only inspection, which creates and refreshes nothing; `null` when
  * there is no store or no device id; the store's own error when it exists
@@ -277,20 +243,14 @@ const storeOfLook = (look: ConfiguredBoardStoreLook): StoreHandle | null => {
   return look.store;
 };
 
-/** {@link lookAtMachineBoardStore} as a handle or `null`, its error thrown. */
-export function machineBoardStore(configPath?: string): StoreHandle | null {
-  return storeOfLook(lookAtMachineBoardStore(configPath));
-}
-
 /**
  * The store of `source` as a handle (see {@link lookAtConfiguredBoardStore}),
  * or `null` when there is none or this machine has no device id. A store
  * that exists and cannot be inspected throws its own error: no caller
  * answers it as "no store" (lead ruling on the review of WP2, finding 3).
- * Only the session lifecycle names no source yet.
  */
-export function configuredBoardStore(source?: BoardStoreSource): StoreHandle | null {
-  return source === undefined ? machineBoardStore() : storeOfLook(source.look());
+export function configuredBoardStore(source: BoardStoreSource): StoreHandle | null {
+  return storeOfLook(source.look());
 }
 
 /**

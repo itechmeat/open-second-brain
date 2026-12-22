@@ -4,6 +4,7 @@
  * never as a failed part of a pass, a default agent, a card of no project
  * or a session with no adapter.
  */
+import { TEST_BOARD, TEST_DREAM } from "../../helpers/board-dream.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { OWN_STORE } from "../../helpers/own-store.ts";
@@ -145,18 +146,23 @@ const ENTRIES: ReadonlyArray<
   [
     "boardDreamPassStep, before a pass starts",
     ["agentName"],
-    (boardHost) => boardDreamPassStep({ boardHost }),
+    (boardHost) => boardDreamPassStep({ ...TEST_BOARD, boardHost }),
   ],
   [
     "withBoardPass",
     ["agentName"],
-    (boardHost) => withBoardPass({} as never, {} as never, env.vault, untouched, true, boardHost),
+    (boardHost) =>
+      withBoardPass({} as never, {} as never, env.vault, untouched, true, {
+        ...TEST_BOARD,
+        boardHost,
+      }),
   ],
   [
     "runBoardDreamStep",
     ["agentName"],
     (boardHost) =>
       runBoardDreamStep({
+        dream: TEST_DREAM,
         vault: env.vault,
         store: untouched,
         nowMs: now.getTime(),
@@ -178,7 +184,13 @@ const ENTRIES: ReadonlyArray<
       "sessions.isDreamSessionTranscript",
       "view.configuredViewTargetDir",
     ],
-    (boardHost) => readBoardDreamLogs(env.vault, { boardHost, store: untouched }),
+    (boardHost) =>
+      readBoardDreamLogs(env.vault, {
+        boardHost,
+        store: untouched,
+        configPath: undefined,
+        dream: TEST_BOARD.dream,
+      }),
   ],
   [
     "enumerateSessionLogs",

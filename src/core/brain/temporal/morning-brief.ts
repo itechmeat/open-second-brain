@@ -13,13 +13,9 @@
  * recall-budget primitive so one oversized entry cannot dominate.
  */
 
-import { requireBoardStoreSource, type BoardStoreSource } from "../../board/read.ts";
-import {
-  quietCardQuestions,
-  renderQuietQuestions,
-  type QuietQuestion,
-  type QuietReader,
-} from "../../board/dream-step.ts";
+import type { BoardStoreSource, QuietQuestion, QuietReader } from "../../board/index.ts";
+import { requireBoardStoreSource } from "../../board/read.ts";
+import { quietCardQuestions, renderQuietQuestions } from "../../board/dream-step.ts";
 import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
 import { posix } from "node:path";
 

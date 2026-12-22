@@ -1,1 +1,8 @@
+{"rule":"D1","file":"src/core/pages/html-state.ts","target":"src/core/board/board-pages.ts"}
+{"rule":"D1","file":"src/core/pages/html-state.ts","target":"src/core/board/constants.ts"}
+{"rule":"D1","file":"src/core/pages/html-state.ts","target":"src/core/board/read.ts"}
+{"rule":"D1","file":"src/core/pages/html-state.ts","target":"src/core/board/show-answer.ts"}
+{"rule":"D1","file":"src/core/pages/opener.ts","target":"src/core/board/machine-settings.ts"}
 {"rule":"D1","file":"src/core/pages/pulse/web-board.ts","target":"src/core/rules/scoped-rule-key.ts"}
+{"rule":"D1","file":"src/core/pages/render-html.ts","target":"src/core/board/constants.ts"}
+{"rule":"D1","file":"src/core/pages/render-html.ts","target":"src/core/board/render-text.ts"}

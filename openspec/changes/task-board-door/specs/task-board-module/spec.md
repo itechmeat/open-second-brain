@@ -8,7 +8,7 @@ The module of Open Second Brain that owns this machine's private task board: its
 
 ### Requirement: The unit is a declared domain module
 
-The directory `src/core/board/` SHALL be the declared module `core/board`, with layer `domain` and tier 1, a door `index.ts` and a `module.json`. Its `allow` SHALL be exactly the declared modules its files import. Every other imported source file SHALL be listed once in `exceptions` in the form rule M1 gives. No exception SHALL name a shim, a host file or a file planned for a later module. No file SHALL move and no shim SHALL be left.
+The directory `src/core/board/` SHALL be the declared module `core/board`, with layer `domain` and tier 1, a door `index.ts` and a `module.json`. Its `allow` SHALL be exactly the declared modules its files import. Every other imported source file SHALL be listed once in `exceptions` in the form rule M1 gives. No exception SHALL name a shim, a host file or a file planned for a later module.
 
 #### Scenario: The gate accepts the declaration
 
@@ -24,6 +24,15 @@ The directory `src/core/board/` SHALL be the declared module `core/board`, with 
 
 - **WHEN** a file of the module reads `process.env`
 - **THEN** the gate fails with a finding of rule C2
+
+### Requirement: Only the registration file moves
+
+The file that registers the work operations of the board SHALL leave `src/core/board/`, because a declared module has no edge to an inner file of another. No other file SHALL move and no shim SHALL be left.
+
+#### Scenario: A surface that reads the queue loads
+
+- **WHEN** a command, a tool or a pass that reads the queue loads
+- **THEN** the three operations of the board are registered, in the same order as before
 
 ### Requirement: The door holds the opener, the vocabulary and the types
 
@@ -145,7 +154,7 @@ No function, source or host member a caller passes SHALL have a default or be op
 
 ### Requirement: The board takes the pass from its caller
 
-The module SHALL import types of `core/dream` through its door and no value, except the registration of its work operations. The functions of the queue and of the owner SHALL arrive with the input of the step, with the options of a read, or with the context of a work operation. The set and order of the registered operations SHALL stay those of the base at every surface.
+The module SHALL import types of `core/dream` through its door and no value. It SHALL build its work operations, and a file outside SHALL register them when a surface that reads the queue loads. The functions of the queue and of the owner SHALL arrive with the input of the step, with the options of a read, or with the context of a work operation. The set and order of the registered operations SHALL stay those of the base at every surface.
 
 #### Scenario: The same requests and records
 
@@ -154,7 +163,7 @@ The module SHALL import types of `core/dream` through its door and no value, exc
 
 #### Scenario: A value import of the dream
 
-- **WHEN** a board file other than the registration imports a value of the dream
+- **WHEN** a board file imports a value of the dream
 - **THEN** the seams test fails and names that edge
 
 ### Requirement: State at module level is kept by store

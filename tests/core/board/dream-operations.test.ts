@@ -1,3 +1,4 @@
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 /**
  * The board's queue operations (task-board WP14 14.1b, 14.1c; design D8,
@@ -33,10 +34,7 @@ import {
   queueStatusAt,
 } from "../../../src/core/dream/queue/queue.ts";
 import { waitingByOperation } from "../../../src/core/dream/queue/status-view.ts";
-import {
-  dreamWorkBodyRejection,
-  dreamWorkInputHash,
-} from "../../../src/core/dream/queue/records.ts";
+import { dreamWorkBodyRejection } from "../../../src/core/dream/queue/records.ts";
 import { DREAM_WORK_ITEM_KIND } from "../../../src/core/dream/queue/constants.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -371,12 +369,14 @@ describe("every board item is private and of this device (14.1b; design D29 I2, 
       // oxlint-disable-next-line no-await-in-loop -- one pass after another
       await boardPass(e);
       produceBoardItem(e.store(), {
+        dream: TEST_DREAM,
         place: testPlace(),
         vault: e.d.e.vault,
         operation: SAME,
         subject: pair,
       });
       produceBoardItem(e.store(), {
+        dream: TEST_DREAM,
         place: testPlace(),
         vault: e.d.e.vault,
         operation: ROUTE,
@@ -440,12 +440,14 @@ describe("the recheck, the device rule and the apply of the board operations (14
     writeLog(e, "s-1", plainTurns(3));
     await boardPass(e);
     produceBoardItem(e.store(), {
+      dream: TEST_DREAM,
       place: testPlace(),
       vault: e.d.e.vault,
       operation: SAME,
       subject: pair,
     });
     produceBoardItem(e.store(), {
+      dream: TEST_DREAM,
       place: testPlace(),
       vault: e.d.e.vault,
       operation: ROUTE,
@@ -486,6 +488,7 @@ describe("the recheck, the device rule and the apply of the board operations (14
     // The second log's item is produced by the step alone: the first stays accepted.
     writeLog(e, "s-2", plainTurns(3));
     runBoardDreamStep({
+      dream: TEST_DREAM,
       boardHost: BOARD_HOST,
       place: testPlace(),
       vault: e.d.e.vault,
@@ -533,12 +536,14 @@ describe("the recheck, the device rule and the apply of the board operations (14
     const e = setup("o2b-ops-questions-");
     const { a, b, t, pair, route } = cardsAndTopic(e);
     produceBoardItem(e.store(), {
+      dream: TEST_DREAM,
       place: testPlace(),
       vault: e.d.e.vault,
       operation: SAME,
       subject: pair,
     });
     produceBoardItem(e.store(), {
+      dream: TEST_DREAM,
       place: testPlace(),
       vault: e.d.e.vault,
       operation: ROUTE,
@@ -694,6 +699,7 @@ describe("the recheck, the device rule and the apply of the board operations (14
       const e = setup(`o2b-ops-stale-${change}-`);
       const { a, t, route } = cardsAndTopic(e);
       produceBoardItem(e.store(), {
+        dream: TEST_DREAM,
         place: testPlace(),
         vault: e.d.e.vault,
         operation: ROUTE,
@@ -752,6 +758,7 @@ describe("the recheck, the device rule and the apply of the board operations (14
       const path = writeLog(e, "s-1", plainTurns(3));
       await boardPass(e);
       produceBoardItem(e.store(), {
+        dream: TEST_DREAM,
         place: testPlace(),
         vault: e.d.e.vault,
         operation: SAME,

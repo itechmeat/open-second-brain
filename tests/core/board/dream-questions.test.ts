@@ -9,6 +9,7 @@
  * pass 700 lines with these). The routing rule itself:
  * `route-candidates.test.ts`.
  */
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import {
   afterEach,
@@ -162,7 +163,12 @@ describe("the production below local reach (the rules: every board entry point r
       for (const spy of spies) spy.mockRestore();
     });
     const answer = withPrivateWithheld(true, () =>
-      offerBoardQuestions({ place: testPlace(), vault: e.d.e.vault, store: e.store() }),
+      offerBoardQuestions({
+        dream: TEST_DREAM,
+        place: testPlace(),
+        vault: e.d.e.vault,
+        store: e.store(),
+      }),
     );
     expect(answer).toEqual({ produced: 0 });
     expect(spies.map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0]);
@@ -355,13 +361,13 @@ describe("the bound of board-same items (part B point 4)", () => {
 });
 
 describe("no threshold of the planner in the board's questions (14.1e)", () => {
-  test("a census of dream-operations.ts, route-candidates.ts and board-questions-operations.ts: no number but 0 and 1 in their code (comments and strings left out), and no import from the topic planner", () => {
-    const dir = join(import.meta.dir, "..", "..", "..", "src", "core", "board");
-    const planner = /from\s+"\.\.\/topics\/(?:plan|planning|candidates|plan-outcome)\.ts"/u;
+  test("a census of board-dream-work.ts, route-candidates.ts and board-questions-operations.ts: no number but 0 and 1 in their code (comments and strings left out), and no import from the topic planner", () => {
+    const dir = join(import.meta.dir, "..", "..", "..", "src", "core");
+    const planner = /from\s+"(?:\.\.\/)+topics\/(?:plan|planning|candidates|plan-outcome)\.ts"/u;
     for (const name of [
-      "dream-operations.ts",
-      "route-candidates.ts",
-      "board-questions-operations.ts",
+      "upkeep/maintenance/board-dream-work.ts",
+      "board/route-candidates.ts",
+      "board/board-questions-operations.ts",
     ]) {
       const text = readFileSync(join(dir, name), "utf8");
       expect(planner.test(text)).toBe(false);

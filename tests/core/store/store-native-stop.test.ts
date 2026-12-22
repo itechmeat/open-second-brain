@@ -6,13 +6,14 @@
  * rules and the content repairs. Each is refused with the error the vault
  * guard gives a page write, before its first write.
  */
+import { testBoard } from "../../helpers/board-dream.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import type { DreamPassStep } from "../../../src/core/dream/index.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { runBoardAction } from "../../../src/core/board/actions.ts";
 import { boardDreamPassStep } from "../../../src/core/board/dream-step.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
@@ -119,7 +120,7 @@ const pass = (step: DreamPassStep, now: Date): unknown =>
     summary: {},
     opts: { now, place: testPlace(env.configPath) },
     vault: env.vault,
-    store: configuredBoardStore(),
+    store: configuredBoardStore(OWN_STORE),
     owned: true,
     stages: {},
     queue: null,
@@ -172,7 +173,7 @@ function writers(): Array<readonly [string, () => unknown]> {
     ["milestone close", () => act({ action: "close", id: `milestone:${owner}/m1` })],
     [
       "the board's part of a pass",
-      () => pass(boardDreamPassStep({ boardHost: BOARD_HOST }), later),
+      () => pass(boardDreamPassStep(testBoard(env.configPath)), later),
     ],
     ["the topics' part of a pass", () => pass(topicDreamPassStep(), later)],
     ["pulse raise", () => raise("Another?")],

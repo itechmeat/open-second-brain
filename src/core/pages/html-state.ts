@@ -104,33 +104,24 @@ import {
   BOARD_HTML_STAGE_REL,
   BOARD_HTML_STAMP_REL,
 } from "../store/store-paths.ts";
-import {
-  BOARD_SLICES,
-  type BoardSlice,
-  REFUSAL_LOCAL_ONLY,
-  REFUSAL_NEEDS_PRIVATE,
-} from "../board/constants.ts";
-import {
-  NEVER_OPENED,
-  REFUSAL_HTML_REFUSED,
-  type BoardHtmlPublication,
-  type BoardHtmlPublish,
-  type BoardHtmlPublishOptions,
-  type BoardPages,
-  type HtmlStamp,
-} from "../board/board-pages.ts";
+import type {
+  BoardSlice,
+  BoardHtmlPublication,
+  BoardHtmlPublish,
+  BoardHtmlPublishOptions,
+  BoardPages,
+  HtmlStamp,
+  BoardReadContext,
+  BoardShowRequest,
+} from "../board/index.ts";
+import { BOARD_SLICES, REFUSAL_LOCAL_ONLY, REFUSAL_NEEDS_PRIVATE } from "../board/constants.ts";
+import { NEVER_OPENED, REFUSAL_HTML_REFUSED } from "../board/board-pages.ts";
 import { noDesktopReason } from "./desktop.ts";
 import { boardHtmlPath } from "./html-paths.ts";
 import { openerProgram, openTarget } from "./opener.ts";
 import { boardHeld } from "../board/read.ts";
 import { renderBoardHtml } from "./render-html.ts";
-import {
-  levelSelector,
-  parseBoardLevel,
-  showBoardAnswer,
-  type BoardReadContext,
-  type BoardShowRequest,
-} from "../board/show-answer.ts";
+import { levelSelector, parseBoardLevel, showBoardAnswer } from "../board/show-answer.ts";
 
 export { NEVER_OPENED, REFUSAL_HTML_REFUSED };
 export type { BoardHtmlPublication, BoardHtmlPublish, BoardHtmlPublishOptions, HtmlStamp };

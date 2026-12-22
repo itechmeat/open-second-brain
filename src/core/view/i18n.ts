@@ -5,7 +5,8 @@
  * the language it was written in.
  */
 
-import { columnLabel, type BoardColumn } from "../board/constants.ts";
+import type { BoardColumn } from "../board/index.ts";
+import { columnLabel } from "../board/constants.ts";
 import type { PersonFacet } from "../rules/rule-subject.ts";
 import type { TopicLogClass, TopicShownStatus } from "../topics/constants.ts";
 

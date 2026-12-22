@@ -5,17 +5,17 @@
  * default surface is a machine setting"). The environment and the platform
  * are passed in; Obsidian's places are looked for in temp homes only.
  */
+import {
+  CLAUDE_SESSION_ROOTS_KEY,
+  claudeSessionRootsSetting,
+} from "../../../src/core/paths/index.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { isDesktop, noDesktopReason } from "../../../src/core/pages/desktop.ts";
-import {
-  boardMachineSettings,
-  claudeSessionRootsSetting,
-  CLAUDE_SESSION_ROOTS_KEY,
-} from "../../../src/core/board/machine-settings.ts";
+import { boardMachineSettings } from "../../../src/core/board/machine-settings.ts";
 import {
   obsidianConfigPlaces,
   obsidianPresent,

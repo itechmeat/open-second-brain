@@ -126,6 +126,7 @@ On a brain that keeps its pages the page of A changes while the event and the gr
 | `realPathOf`, `realPathKeyLookup`, `realPathResolver` | the same file; `host-facts.ts` imports `realPathOf` for its own use and forwards the three names it exports today |
 | the names `regular-file.ts` and `state-destination.ts` forward | the doors of `core/fs` and `core/paths`. Both files are deleted |
 | `readSessionDetectHead`, `tryReadSessionDetectHead` | `src/core/paths/session-adapter.ts`, beside the two bounds they read. The exception of `core/brain/sessions` for `regular-file.ts` is deleted |
+| `claudeSessionRootsSetting`, `claudeSessionRootsSettingOf` and their key | `src/core/paths/session-adapter.ts`, exported by the door. The scanners of the sessions module, the pulse board and the board read them there. A declared module may keep no edge to an inner file of another (rule D1), so `discover.ts` cannot keep one to `machine-settings.ts` once the board is declared, and the door of the board would raise the load of `session-capture` |
 | `BOARD_ACTIONS`, `BOARD_SLICES`, `BOARD_READY_HEADING`, `BOARD_READY_ORIGIN`, `BOARD_FENCE_ORIGIN`, `SESSION_BLOCK_MAX_CHARS` | `constants.ts` of the board, so that tables and hooks read them without the actions, the slices and the renderers |
 
 After this `constants.ts` imports nothing, and no `inner` or `shim` line is left. No new file appears at any load point. The allowed list gains `core/text` and loses `core/rules` and `core/brain/policy`; the measurement decides.
@@ -147,7 +148,7 @@ The three functions stay apart because each has an answer the others cannot give
 
 A function that a pass or a writer calls with the handle it already holds takes the handle in place of the source. Where the function hands the path on, the handle comes with the key `configPath`, checked as the one of the source is; a render of the pages, which takes no path, names `undefined`. The today and morning briefs take the source as the request for their board section, and none for a brief without one. The notice of the digest takes the source or the board the session hook has read; at local reach it refuses the absence of both by name.
 
-Three readers without a source stay until the seams of the dream arrive: `machineBoardStore`, for the pass and its session logs, `configuredBoardStore` called with nothing, for `session-lifecycle.ts`, and `sessionBoardSource`, for the session hook. Each reads the machine's own configuration, as before.
+No reader of the board resolves a store of its own: the pass and its session logs take the source from the entry of the pass, `session-lifecycle.ts` builds it from the configuration of its options, and the session hook from the configuration it runs with.
 
 **The order of an action stays the board's:** refuse a missing member; below local reach answer the fixed refusal and call nothing; remove a lost page over `root`; look, and throw the error of the look; answer `needs-private`; act.
 
@@ -161,7 +162,7 @@ Three readers without a source stay until the seams of the dream arrive: `machin
 | `repositoryLayout(directory, options)` | the git reader in `project-resolver.ts` |
 | `sessionRoots(context)`, of `SessionHost` | `resolveSessionRootsFor` and `SESSION_RUNTIME_IDS` in `session-logs.ts` |
 
-`claudeSessionRootsSettingOfProcess` becomes `claudeSessionRootsSettingOf(read)`, a pure function over what the caller read; `discover.ts` of the sessions module, host code, reads the configuration itself. A writer names the agent or passes the host that does; the type and the first statement of `writeBoardRecords` ask for one of the two. The session hook passes the git reader alone, the one member the resolver reads, because `BOARD_HOST` would load the session adapters there. Each site keeps its own rule for the home folder. `process.platform` is no process state and stays. `environment()` asks for the environment of the caller at each call and keeps no copy, so a connection of the shared server sees its own.
+`claudeSessionRootsSettingOfProcess` becomes `claudeSessionRootsSettingOf(read)`, a pure function over what the caller read, in the paths door (Decision 3); `discover.ts` of the sessions module, host code, reads the configuration itself. A writer names the agent or passes the host that does; the type and the first statement of `writeBoardRecords` ask for one of the two. The session hook passes the git reader alone, the one member the resolver reads, because `BOARD_HOST` would load the session adapters there. Each site keeps its own rule for the home folder. `process.platform` is no process state and stays. `environment()` asks for the environment of the caller at each call and keeps no copy, so a connection of the shared server sees its own.
 
 The types of these members are structural types beside `BoardHost`: the board imports no type of a host file either, because rule M2 reads every kind of edge. The time limit of the git reader is the default of the host, not of the board.
 
@@ -200,7 +201,7 @@ Every other catch stands behind an entry that has checked. The catches of the qu
 | `readDreamWork`, for `readBoardDreamLogs` | its options, from the same group |
 | `dreamWorkInputHash`, inside `currentInput` and `serve` of a work operation | the context of the operation, which the queue makes in two places, `Step.context` and `serveContext`: `work: { dreamWorkInputHash }` |
 | the reads of a running apply | the context, as `boardReads`, set only while `applyAccepted` runs. `applyReads`, `withBoardApplyReads` and `beforePass` of the pass step end. The type of the reads is declared beside the context, since the types of the pass import the queue |
-| `registerDreamWorkOperation` | one value edge of `dream-operations.ts` stays (Decision 7) |
+| `registerDreamWorkOperation` | no import of the board: the file that registers leaves it (Decision 7) |
 
 `unreachedItems` holds ids of work items in one set for the process, so a thousand items of one store can evict those of another. It becomes a map by store id with the present bound and order for each store. It is an exception to S1 until the composition root holds a board handle. A handle passed through the queue was planned before; the registry has no place for one, and a store id as key gives the same separation.
 
@@ -254,17 +255,18 @@ A group exists only for a caller that moves now. The briefs, the pulse board, th
 | Tests | Development | recorded (D5) |
 | `morning-brief.ts`, `today-dashboard.ts`, `weekly-brief.ts`; `digest.ts`, `digest-brief.ts` | Synchronous texts of undeclared modules | 3, the door when its own module is declared |
 | `board-check.ts`, `dream-queue-check.ts` of the doctor | Synchronous checks | 3 |
-| `dream-pass-steps.ts`; `lane-tasks.ts` for the registration | The step of a synchronous pass, and work at load | 3 |
+| `dream-pass-steps.ts` | The step of a synchronous pass | 3 |
+| `board-dream-work.ts` of upkeep | The registration at load, for every surface that reads the queue | 3 |
 | `rename.ts` of the pulse board; seven files of `src/core/view/`; `html-state.ts`, `opener.ts`, `render-html.ts` of `src/core/pages/` | Synchronous readers of undeclared modules | 3 |
 | `store-partition.ts` of the commands | The door would pass the base of its load | 3 |
-| `session-lifecycle.ts`; `discover.ts` of the sessions module | Synchronous, and two files more would pass the base of `session-capture` | 3 |
-| The registration by side effect: `dream.ts`, `note.ts`, `topic.ts`, `queue.ts`, `run.ts`, `status.ts` of the commands; `dream-tools.ts`, `evidence-tools.ts`, `topic-tools.ts`, `dream-executor.ts`, `resources-topic-readers.ts` of the tools | The order of registration is the order in which work is served | 5, open question 1 |
+| `session-lifecycle.ts` | Synchronous, and two files more would pass the base of `session-capture` | 3 |
+| `board-receipt.ts` of the hooks | It reads two constants while it loads, at hooks that may gain no file | 3 |
 
-`dream-operations.ts` keeps its one value edge into the dream for the same reason; it stays a D1 entry of the baseline. `tests/contract/board-door.test.ts` pins the list of recorded edges, and the test of the registry pins the set and order of the operations at each surface.
+**The registration.** `dream-operations.ts` built the three work operations and registered them by its value edge to the registry of the dream. A file of a declared module may have no such edge, not even a recorded one, so the file moves out of the board to `src/core/upkeep/maintenance/board-dream-work.ts`, beside the steps of a pass, where the board and the registry meet. It keeps its text, its effect at load and its place in each importer, so the set and the order of the operations at every surface stay, and each load point holds the same number of files. Its recorded edge to the registry follows it by the rule for a moved file; its edges to the board are recorded with the others. An explicit call, as the topics have it, was not taken: the digest, the doctor and the notes read the queue in synchronous code. A list the dream takes from its caller stays open question 1. `tests/contract/board-door.test.ts` pins the list of recorded edges, and the test of the registry pins the set and order of the operations at each surface.
 
 ## Decision 8. Declaration
 
-Layer `domain`, tier 1, level declared. `allow` and `exceptions` are the lines the measurement prints after the slices. No exception names a shim, a host file or a file of a later module. Unmet conditions of graduation: 1 (the registration edge), 2 (exceptions), 3 (recorded edges) and 5 (the exceptions to Review rules). The exception of the sessions module for `regular-file.ts` ends with the file; the one for `machine-settings.ts` becomes the recorded edge of `discover.ts`, whose reads of the machine configuration are its own: its declaration names `core/config.ts` until the runtime module has a door.
+Layer `domain`, tier 1, level declared. `allow` and `exceptions` are the lines the measurement prints after the slices. No exception names a shim, a host file or a file of a later module. Unmet conditions of graduation: 2 (exceptions), 3 (recorded edges) and 5 (the exceptions to Review rules). The exception of the sessions module for `regular-file.ts` ends with the file, and the one for `machine-settings.ts` with the setting that moves to the paths door.
 
 **Topics.** If topics has its door when this change lands, its edges become imports of that door where the names are read at load, and values of its groups through the inputs of Decision 4 elsewhere; a synchronous fold that cannot wait keeps a recorded edge. If it has none, the edges are exceptions, and the declaration of topics settles them. Neither order changes the board's door.
 
@@ -290,7 +292,7 @@ The exceptions:
 
 1. Behaviour: the four characterization files, both route files and every test under `tests/core/board/` stay as they are, except for the way a test passes the store and the host.
 2. `tests/contract/board-door.test.ts`: groups, members, files, identical bindings, the door closure, recorded edges. `tests/helpers/board-groups.ts` holds the lists, and `tests/helpers/opener-forms.ts` learns the opener, so that both censuses keep their populations.
-3. `tests/contract/board-seams.test.ts`: no board file resolves a configuration, reads process state or imports a value of the dream except the registration; no `let`, `Set`, `Map` or `WeakMap` at module level except the one of Decision 5.
+3. `tests/contract/board-seams.test.ts`: no board file resolves a configuration, reads process state or imports a value of the dream; no `let`, `Set`, `Map` or `WeakMap` at module level except the one of Decision 5.
 4. `tests/contract/board-promises.test.ts`: one block for each promise, through the door.
 5. `tests/core/board/store-source-order.test.ts`: a source that records its calls holds the order of Decision 4.
 6. `tests/contract/board-loads.test.ts` and `tests/cli/board-routes.test.ts`: the table of Decision 6 as sets.
@@ -300,7 +302,7 @@ The exceptions:
 
 - **A guard is lost while a parameter is added.** Eight of the thirty guards have no test today. G1 comes before any other slice of the same file.
 - **The decoy test passes because of the scope.** Its second run has none.
-- **The order of the queue changes.** The registration does not move, and a test pins the order at each surface.
+- **The order of the queue changes.** The registration keeps its effect at load and its place in each importer, and a test runs each surface.
 - **Two branches change the same lists.** `src/core/paths/index.ts`, the kernel door inventory and two sections of contract pages are shared with the dream change. The one that merges second takes both sides and regenerates.
 
 ## Open questions

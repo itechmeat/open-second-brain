@@ -67,7 +67,7 @@ export function one(answer: CaptureAnswer): CaptureResult {
 
 /** This device's board fold on the configured store. */
 export function boardFold() {
-  const store = configuredBoardStore();
+  const store = configuredBoardStore(OWN_STORE);
   if (store === null) throw new Error("no store");
   return readLocal(store).fold;
 }

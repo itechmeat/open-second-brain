@@ -71,10 +71,9 @@ import { DERIVED_STORE_DIR } from "../path-constants.ts";
 import { progressCounter, type ProgressSink } from "../progress.ts";
 import { OPERATION, type Safeguard } from "../policy/index.ts";
 import { acquireLockSyncWithRetry, ingestLockRemedy } from "../sync-lockfile.ts";
-import { isoSecondAt } from "../../paths/index.ts";
+import { claudeSessionRootsSettingOf, isoSecondAt } from "../../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { machineStatePath } from "../../state/machine-state.ts";
-import { claudeSessionRootsSettingOf } from "../../board/machine-settings.ts";
 import { discoverConfig } from "../../config.ts";
 
 /** Only ledger schema this build understands. Anything else is refused. */

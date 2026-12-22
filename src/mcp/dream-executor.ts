@@ -53,7 +53,7 @@ import { BOARD_HOST } from "../core/install/board-host.ts";
 // The operations a session may answer register at module load: these of the topics
 // and the board, and those of the dream module with its group `executor`.
 import "../core/topics/decide-operations.ts";
-import "../core/board/dream-operations.ts";
+import "../core/upkeep/maintenance/board-dream-work.ts";
 import { PROTOCOL_VERSION, SERVER_VERSION } from "./protocol.ts";
 
 export const DREAM_EXECUTOR_PROFILE = "dream-executor";

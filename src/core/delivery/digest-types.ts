@@ -14,8 +14,7 @@ import {
 } from "../upkeep/maintenance/collect.ts";
 import type { ActionItem } from "../upkeep/maintenance/action-scorer.ts";
 import { type LinkOutputFormat } from "../brain/wikilink.ts";
-import type { QuietReader } from "../board/dream-step.ts";
-import type { BoardStoreSource } from "../board/read.ts";
+import type { QuietReader, BoardStoreSource } from "../board/index.ts";
 import type { BrainConfidence, TrustVerdict } from "../brain/types.ts";
 
 // ----- Public types ---------------------------------------------------------

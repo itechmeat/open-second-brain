@@ -32,27 +32,15 @@ const OPENER_TYPES: ReadonlyArray<string> = [
 ];
 
 /**
- * The importers that name a value of a file behind the door. The hooks,
- * the commands and the tool that run a pass, and the lane leave this list
- * when they move; the others read in one synchronous call for a module
- * that has no door of its own, or have no room for the door in their load.
+ * The importers that name a value of a file behind the door. They read in
+ * one synchronous call for a module that has no door of its own, have no
+ * room for the door in their load, or register the work of the board.
  */
 const RECORDED_EDGES: Readonly<Record<string, string[]>> = {
-  "hooks/active-inject.ts": ["session-block.ts"],
-  "hooks/lib/agent-context-blocks.ts": ["constants.ts", "project-resolver.ts", "session-block.ts"],
   "hooks/lib/board-receipt.ts": ["constants.ts"],
-  "hooks/lib/board-session.ts": ["quiet-notice-day.ts"],
-  "src/cli/brain/verbs/dream.ts": ["dream-operations.ts", "dream-reads.ts"],
-  "src/cli/brain/verbs/note.ts": ["dream-operations.ts"],
-  "src/cli/dream/queue.ts": ["dream-operations.ts"],
-  "src/cli/dream/run.ts": ["dream-operations.ts", "dream-reads.ts"],
-  "src/cli/dream/status.ts": ["dream-operations.ts"],
   "src/cli/store-partition.ts": ["departure.ts"],
-  "src/cli/topic.ts": ["dream-operations.ts"],
   "src/core/brain/doctor/board-check.ts": ["capture-health.ts"],
-  "src/core/brain/doctor/dream-queue-check.ts": ["dream-operations.ts"],
   "src/core/brain/session-lifecycle.ts": ["read.ts", "session-paths.ts"],
-  "src/core/brain/sessions/discover.ts": ["machine-settings.ts"],
   "src/core/brain/temporal/morning-brief.ts": ["dream-step.ts", "read.ts"],
   "src/core/brain/temporal/today-dashboard.ts": [
     "constants.ts",
@@ -67,13 +55,16 @@ const RECORDED_EDGES: Readonly<Record<string, string[]>> = {
     "read.ts",
     "session-block.ts",
   ],
-  "src/core/delivery/digest.ts": ["dream-operations.ts", "dream-step.ts"],
+  "src/core/delivery/digest.ts": ["dream-step.ts"],
   "src/core/pages/html-state.ts": ["board-pages.ts", "constants.ts", "read.ts", "show-answer.ts"],
   "src/core/pages/opener.ts": ["machine-settings.ts"],
   "src/core/pages/render-html.ts": ["constants.ts", "render-text.ts"],
-  "src/core/pulse/rename.ts": ["intake.ts", "machine-settings.ts", "provenance.ts"],
+  "src/core/pulse/rename.ts": ["intake.ts", "provenance.ts"],
+  "src/core/upkeep/maintenance/board-dream-work.ts": [
+    "board-candidates-operation.ts",
+    "board-questions-operations.ts",
+  ],
   "src/core/upkeep/maintenance/dream-pass-steps.ts": ["dream-step.ts"],
-  "src/core/upkeep/maintenance/lane-tasks.ts": ["dream-operations.ts", "dream-reads.ts"],
   "src/core/view/board-base.ts": ["constants.ts"],
   "src/core/view/board-family.ts": ["projection.ts"],
   "src/core/view/board-names.ts": ["board-names.ts"],
@@ -81,11 +72,6 @@ const RECORDED_EDGES: Readonly<Record<string, string[]>> = {
   "src/core/view/board-page.ts": ["constants.ts", "projection-rows.ts"],
   "src/core/view/constants.ts": ["constants.ts"],
   "src/core/view/i18n.ts": ["constants.ts"],
-  "src/mcp/brain/dream-tools.ts": ["dream-operations.ts", "dream-reads.ts"],
-  "src/mcp/brain/evidence-tools.ts": ["dream-operations.ts"],
-  "src/mcp/brain/topic-tools.ts": ["dream-operations.ts"],
-  "src/mcp/dream-executor.ts": ["dream-operations.ts"],
-  "src/mcp/resources-topic-readers.ts": ["dream-operations.ts"],
 };
 
 /** Each import or re-export of a file that keeps a value, as the file it names. */

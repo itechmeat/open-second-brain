@@ -16,6 +16,7 @@
  * decision executor takes none: it takes only operations whose ask names
  * a decision model use.
  */
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import {
   afterEach,
@@ -115,6 +116,7 @@ async function produced(
     [ROUTE, `${idOf(a)}|${t}`],
   ] as const) {
     boardItemSpec.produceBoardItem(e.store(), {
+      dream: TEST_DREAM,
       place: testPlace(),
       vault: e.d.e.vault,
       operation,

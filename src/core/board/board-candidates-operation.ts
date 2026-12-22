@@ -51,7 +51,7 @@
  *    a device other than the one its payload names ends
  *    `rejected:other-device`, and its recheck there cancels it.
  *
- * The operation is built by `dream-operations.ts`, which registers it and
+ * The operation is built by `board-dream-work.ts` of upkeep, which registers it and
  * holds the prefix of the terminal effect.
  */
 
@@ -66,9 +66,6 @@ import type {
 import { createHash } from "node:crypto";
 import { lstatSync } from "node:fs";
 
-import { readDreamOwner } from "../dream/owner/owner.ts";
-import { dreamQueueForPass, readDreamWork, recheckAccepted } from "../dream/queue/queue.ts";
-import { dreamWorkInputHash } from "../dream/queue/records.ts";
 import { readLineageLedger } from "../audit/lineage/ledger.ts";
 import { resolveSessionLineage } from "../audit/lineage/resolve.ts";
 import { requireBoardHost, requireSessionHost, type SessionHost } from "../paths/index.ts";
@@ -77,8 +74,12 @@ import type { StoreHandle } from "../store/store-open.ts";
 import {
   BOARD_CANDIDATES_OPERATION,
   boardItemSpec,
+  PRODUCE_DREAM,
   produceBoardItem,
+  requireBoardDream,
+  requireDreamWork,
   servedTurns,
+  type BoardDreamFunctions,
 } from "./board-item-spec.ts";
 import { BOARD_TITLE_MAX_CHARS, type ProjectVia } from "./constants.ts";
 import {
@@ -199,12 +200,12 @@ async function serveCandidates(
   item: DreamWorkItem,
   context: DreamWorkContext,
 ): Promise<Readonly<Record<string, unknown>> | null> {
-  const payload = item.body.payload;
-  if (payload["device"] !== context.store.device) return null;
-  if (privateWithheld() || !boardHeld(context.store)) return null;
   const boardHost = requireBoardHost(context.boardHost, "board-candidates serve", [
     "sessions.detectAdapterFromHead",
   ]);
+  const payload = item.body.payload;
+  if (payload["device"] !== context.store.device) return null;
+  if (privateWithheld() || !boardHeld(context.store)) return null;
   const read = await readPointedLog(item.body.subject, payload, boardHost.sessions);
   if (read !== null && "unreached" in read) markUnreached(context.store.storeId, item.id);
   if (read === null || "changed" in read) return null;
@@ -284,6 +285,9 @@ function completedOf(fold: OfferQueueFold, path: string, device: string): number
   return completed;
 }
 
+/** What {@link offerSessionLogs} calls of the pass. */
+export const OFFER_DREAM = Object.freeze([...PRODUCE_DREAM, "recheckAccepted"] as const);
+
 /**
  * Offer the next range of each of `logs` (see the module docblock); how
  * many items were produced, and the warnings. `pointed` is what the reads
@@ -297,14 +301,16 @@ export function offerSessionLogs(input: {
   readonly store: StoreHandle;
   readonly logs: ReadonlyArray<BoardOfferLog>;
   readonly pointed?: ReadonlyMap<string, boolean>;
+  readonly dream: Pick<BoardDreamFunctions, (typeof OFFER_DREAM)[number]>;
 }): {
   readonly produced: number;
   readonly warnings: ReadonlyArray<{ code: string; message: string }>;
 } {
+  const dream = requireBoardDream(input.dream, "offerSessionLogs", OFFER_DREAM);
   const { vault, place, store, logs } = input;
   const warnings: Array<{ code: string; message: string }> = [];
   const before = readScanLedger(store.storeId);
-  const queued = readDreamWork(store);
+  const queued = dream.readDreamWork(store);
   let ledger = reconcileOffers(before, { items: queued.items, unreadable: queued.unreadable });
   let produced = 0;
   const stale: string[] = [];
@@ -358,6 +364,7 @@ export function offerSessionLogs(input: {
       const made = produceBoardItem(store, {
         vault,
         place,
+        dream,
         operation: BOARD_CANDIDATES_OPERATION,
         subject: key,
         offer: {
@@ -405,9 +412,10 @@ export function offerSessionLogs(input: {
   // written and answers null); a waiting one is closed by its next take (ruling 4).
   const accepted = stale.filter((id) => queued.items.get(id)?.state === "accepted");
   if (accepted.length > 0) {
-    const owner = readDreamOwner(store).owner;
+    const owner = dream.readDreamOwner(store).owner;
     if (owner !== null && owner.device === store.device) {
-      recheckAccepted(dreamQueueForPass(store, owner, { vault, place, writer: "o2b" }), accepted);
+      const queue = dream.dreamQueueForPass(store, owner, { vault, place, writer: "o2b" });
+      dream.recheckAccepted(queue, accepted);
     }
   }
   return { produced, warnings };
@@ -542,6 +550,7 @@ export function boardCandidatesOperation(deps: {
     // Every answer reaches apply, which ends one it cannot apply in the one terminal path.
     validate: () => null,
     currentInput(item: DreamWorkItem, context: DreamWorkContext): DreamWorkInput | null {
+      const { dreamWorkInputHash } = requireDreamWork(context.work, "board-candidates input");
       const payload = item.body.payload;
       if (payload["device"] !== context.store.device) return null;
       // A read that cannot be made now is no subject gone (review of WP14, ruling 8).

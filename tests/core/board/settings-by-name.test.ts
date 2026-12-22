@@ -233,7 +233,7 @@ describe("the board's settings by name (9.0)", () => {
     }
     expect(ruleOf("board.quiet_days").valid(0)).toBe(false);
     expect(ruleOf("board.quiet_days").valid(1)).toBe(true);
-    const store = configuredBoardStore()!;
+    const store = configuredBoardStore(OWN_STORE)!;
     appendRecord(store, {
       partition: "shared",
       stream: "settings",

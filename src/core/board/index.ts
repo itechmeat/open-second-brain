@@ -35,6 +35,32 @@ export {
   WAITING_ON,
 } from "./constants.ts";
 export type { BoardActionAnswer, BoardActionContext, BoardActionRequest } from "./actions.ts";
-export type { BoardAction } from "./constants.ts";
+export type { BoardDreamFunctions } from "./board-item-spec.ts";
+export type { BoardFamilyChoice, BoardFamilyNames } from "./board-names.ts";
+export type {
+  BoardHtmlPublication,
+  BoardHtmlPublish,
+  BoardHtmlPublishOptions,
+  BoardPages,
+  HtmlStamp,
+  NoDesktopReason,
+  OpenResult,
+  OpenerProgram,
+} from "./board-pages.ts";
+export type { BoardAction, BoardColumn, BoardSlice } from "./constants.ts";
+export type { BoardDreamInputs, QuietQuestion, QuietReader } from "./dream-step.ts";
 export type { ExportFormat } from "./export.ts";
-export type { BoardCaptureProject, BoardCurrentProject } from "./projection.ts";
+export type { SessionIntakeSource } from "./intake.ts";
+export type { BoardOpenCommand } from "./machine-settings.ts";
+export type {
+  BoardAnswer,
+  BoardCaptureProject,
+  BoardCurrentProject,
+  BoardItem,
+  BoardItemDetail,
+} from "./projection.ts";
+export type { SessionTurnsRead } from "./provenance.ts";
+export type { BoardStoreChoice, BoardStoreSource } from "./read.ts";
+export type { TextItem } from "./render-text.ts";
+export type { SessionBoardSource } from "./session-block.ts";
+export type { BoardReadContext, BoardShowRequest } from "./show-answer.ts";

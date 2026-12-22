@@ -11,6 +11,7 @@
  * and they share its one read (lead ruling on the report of WP12, item 4;
  * when it is read at all: `active-inject-board-reads.test.ts`).
  */
+import { TEST_DREAM } from "../helpers/board-dream.ts";
 import { testPlace } from "../helpers/dream-place.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
@@ -124,7 +125,7 @@ describe("boardSessionBlock refuses before it reads", () => {
     const settings = spies(streamRead, ["readStreamRecords"]);
     const readers = boardReaders();
     const files = spies(fs, FS_READERS);
-    const board = withPrivateWithheld(true, () => sessionBoardSource(e.vault));
+    const board = withPrivateWithheld(true, () => sessionBoardSource(e.vault, OWN_STORE));
     expect(board).toBeNull();
     expect({ files: files(), stores: stores(), settings: settings(), readers: readers() }).toEqual({
       files: 0,
@@ -197,15 +198,16 @@ describe("the hook's glue asks the same check before it resolves the session's p
     readyCards(e, "app", 1);
     card(e.vault, "Water the plants");
     runBoardDreamStep({
+      dream: TEST_DREAM,
       boardHost: BOARD_HOST,
       place: testPlace(),
       vault: e.vault,
-      store: boardRead.configuredBoardStore()!,
+      store: boardRead.configuredBoardStore(OWN_STORE)!,
       nowMs: Date.now() + 31 * 86_400_000,
       owned: true,
     });
     const reads = spies(boardRead, ["readBoardRecords"]);
-    const board = sessionBoardSource(e.vault);
+    const board = sessionBoardSource(e.vault, OWN_STORE);
     const notice = pendingDreamDigest(e.vault, undefined, TRANSPORT_REACH.local, board);
     const blocks = await glue(e.vault, app, board);
     expect(notice?.text).toMatch(/\nc-[0-9a-z]+: Water the plants\n/u);

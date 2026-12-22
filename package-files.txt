@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9063669 bytes
-# Maximum unpacked size: 31048385 bytes
+# Maximum packed size: 9066658 bytes
+# Maximum unpacked size: 31065173 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -493,7 +493,6 @@ src/core/board/capture.ts
 src/core/board/check.ts
 src/core/board/constants.ts
 src/core/board/departure.ts
-src/core/board/dream-operations.ts
 src/core/board/dream-reads.ts
 src/core/board/dream-step.ts
 src/core/board/expire.ts
@@ -507,6 +506,7 @@ src/core/board/index.ts
 src/core/board/intake-join.ts
 src/core/board/intake.ts
 src/core/board/machine-settings.ts
+src/core/board/module.json
 src/core/board/normalise.ts
 src/core/board/obsidian.ts
 src/core/board/open.ts
@@ -2200,6 +2200,7 @@ src/core/upkeep/hygiene/types.ts
 src/core/upkeep/init-store.ts
 src/core/upkeep/lint-consolidate.ts
 src/core/upkeep/maintenance/action-scorer.ts
+src/core/upkeep/maintenance/board-dream-work.ts
 src/core/upkeep/maintenance/collect.ts
 src/core/upkeep/maintenance/custom-task-id.ts
 src/core/upkeep/maintenance/custom-tasks.ts

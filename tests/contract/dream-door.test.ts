@@ -51,16 +51,7 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
     "src/cli/store-migration-host.ts": ["owner/owner.ts"],
   },
   "undeclared unit": {
-    "src/core/board/board-candidates-operation.ts": [
-      "owner/owner.ts",
-      "queue/queue.ts",
-      "queue/records.ts",
-    ],
-    "src/core/board/board-item-spec.ts": ["owner/owner.ts", "queue/queue.ts", "queue/records.ts"],
-    "src/core/board/board-questions-operations.ts": ["queue/queue.ts", "queue/records.ts"],
-    "src/core/board/dream-operations.ts": ["queue/operations.ts"],
-    "src/core/board/dream-reads.ts": ["queue/queue.ts"],
-    "src/core/board/dream-step.ts": ["owner/owner.ts"],
+    "src/core/upkeep/maintenance/board-dream-work.ts": ["queue/operations.ts"],
     "src/core/topics/decide-auto.ts": [
       "owner/gate.ts",
       "queue/agent-executor.ts",
