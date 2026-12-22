@@ -117,8 +117,8 @@ The tests extend files that exist where one fits, so that one isolated test edit
 
 - [x] 5.1 Write the door test and see it fail. Write `open.ts` and `index.ts`. Measure the closure of each group.
 - [x] 5.2.1 Put the contents of `probe.ts` into the watchdog, remove the file and its row.
-- [ ] 5.2.2 Write `module.json` from the measured lines and update the catalogue row. The gate accepts it only without the `inner` line of 3.5.2, so it comes after 2.1.2.
-- [ ] 5.3 With the declaration, run `bun run boundaries:update -- --base origin/main`, `boundaries:check`, `boundaries:catalogue` and `boundaries:cycles`.
+- [x] 5.2.2 Write `module.json` from the measured lines and update the catalogue row. The gate accepts it only without the `inner` line of 3.5.2, so it comes after 2.1.2.
+- [x] 5.3 With the declaration, run `bun run boundaries:update -- --base origin/main`, `boundaries:check`, `boundaries:catalogue` and `boundaries:cycles`.
 - [x] 5.4 Move the commands and the hook of design Decision 7, one group for each action, and trace each. An importer that raises a total goes back to its recorded edge, and the design says so.
 - [x] 5.5 Move the tools and the library importers. Trace one tool that uses the module and one that does not.
 - [x] 5.6 Write `docs/modules/core/upkeep.md` and the promise test. Pin the remaining edges with their dispositions.
