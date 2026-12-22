@@ -88,17 +88,17 @@ Each is one commit that depends on no seam. 2.1 to 2.4 are merged from the chang
 
 Each slice begins with the failing cases of a missing member and brings the catches around it.
 
-- [ ] 4.1 T1. The listing prints no `host` line. Done: the outcome of the last planning pass takes the device and the platform folders from the status block, and the closed questions refuse a missing host operation by name (`questions-host-facts.test.ts`). Open: the device and the agent of `decide-auto.ts` and `planning.ts`, whose callers are in the dream and the lane.
-- [ ] 4.2 T2 and the type of the owner protection; `decide-produce.ts` joins `decide-auto.ts`. Done: the type and the join. Open: T2, whose callers are in the dream and the lane. A setting that cannot be read gives the default budget, as on the base.
-- [ ] 4.3 T3 in the composer. Compare questions, thresholds and records with the base through a fake provider.
-- [ ] 4.4 T4 and T5. The step takes its operations from `dreamPassHost`.
-- [ ] 4.5 T6. The explicit registration at every surface, `dream owner` and `brain_dream_owner` among them; the effect import of `queue/rollup-work.ts` leaves; `tests/core/brain/dream-queue/surface-registrations.test.ts` runs the surfaces and compares set and order with 0.3. The callers of `runDoctor` are the commands, the tools and the repair file; each awaits the registration before the call.
-- [ ] 4.6 `tests/contract/topics-operations.test.ts`; its part for T7 came with 3.4. No file but the composer has a value edge to the dream or the decision model.
+- [x] 4.1 T1. The device, the agent and the platform folders arrive with the place of the pass; the closed questions refuse a missing host operation by name (`questions-host-facts.test.ts`).
+- [x] 4.2 T2 and the type of the owner protection; `decide-produce.ts` joins `decide-auto.ts`. The settings are read with the operations of the dream. A setting that cannot be read gives the default budget, as on the base.
+- [x] 4.3 T3 in the composer. The questions, thresholds and records are compared through the fake provider by the unchanged cases of `tests/core/topics`.
+- [x] 4.4 T4 and T5. The step takes its operations from `dreamPassHost`.
+- [x] 4.5 T6. The explicit registration at every surface; the effect import of `queue/rollup-work.ts` leaves; `surface-registrations.test.ts` runs 23 surfaces and compares set and order with 0.3. The callers of `runDoctor` await the registration in `doctorReadOperations`.
+- [x] 4.6 `topics-operations.test.ts` for T7 and `topics-pass-operations.test.ts` for the others. No file but the composer has a value edge to the dream or the decision model.
 
 ## 5. Refusals and acceptance of part 1 (design Decision 5)
 
-- [ ] 5.1 One line of evidence for each of the 15 catches and for the callers of the last row, each with a case or with the reason why no port call lies inside.
-- [ ] 5.2 The entries check before the early answers for a missing store and a missing device.
+- [x] 5.1 One line of evidence for each of the 15 catches and for the callers of the last row, each with a case or with the reason why no port call lies inside.
+- [x] 5.2 The entries check before the early answers for a missing store and a missing device.
 - [ ] 5.3 The violations of Decision 1 for part 1 in a disposable copy, `bun run boundaries:update` and `bun run boundaries:check`, both with `-- --base origin/main`, the load comparison, `bun run fmt:check`, `bun run check:paths:strict`, `bun run catalog:check`, the full suite in four shards.
 
 # Part 2
@@ -106,7 +106,7 @@ Each slice begins with the failing cases of a missing member and brings the catc
 ## 6. Door (design Decision 8)
 
 - [ ] 6.1 `index.ts`, `open.ts`, `tests/helpers/topics-groups.ts`, `tests/contract/topics-door.test.ts` and `topics-loads.test.ts`.
-- [ ] 6.2 The composer opens the door of the dream. The types of the dream come from its door.
+- [x] 6.2 The composer opens the door of the dream. The types of the dream come from its door. Done with part 1, since that door exists.
 
 ## 7. Consumers (design Decision 8)
 

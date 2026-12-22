@@ -9,7 +9,6 @@ import { join } from "node:path";
 
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { renderDigest } from "../../src/core/delivery/digest.ts";
-import { DREAM_WORK_LIFE_OVER_NOTE } from "../../src/core/dream/queue/constants.ts";
 import { readDreamWorkAt } from "../../src/core/dream/queue/queue.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
@@ -43,7 +42,6 @@ afterEach(() => f.cleanup());
 test("each member of the review operations is the binding of its owner", () => {
   expect(Object.keys(review).toSorted()).toEqual([...TOPIC_REVIEW_MEMBERS].toSorted());
   expect(review.readDreamWorkAt).toBe(readDreamWorkAt);
-  expect(review.DREAM_WORK_LIFE_OVER_NOTE).toBe(DREAM_WORK_LIFE_OVER_NOTE);
 });
 
 describe.each([...TOPIC_REVIEW_MEMBERS])("without %s", (member) => {

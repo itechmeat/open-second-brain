@@ -53,6 +53,7 @@ import {
   resolveSafeguardTimeoutMs,
 } from "../../core/brain/policy/index.ts";
 import { decideBudgetWithin, prepareClosedQuestions } from "../../core/topics/decide-auto.ts";
+import { loadTopicPassOperations } from "../../core/topics/dream-operations.ts";
 import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
@@ -435,6 +436,7 @@ async function runOnePass(
   // front door writes to the work queue already.
   const operations = await dream.loadDreamOperations();
   const pass = await openDream().pass();
+  const topicOperations = await loadTopicPassOperations();
   // One deadline for the whole run: the safeguard starts before the
   // model work, which spends the deadline first, never more than its own
   // budget, and the pass gets what is left. A catch-up pass gives the
@@ -455,6 +457,7 @@ async function runOnePass(
           place,
           agentHost: AGENT_PROGRAMS,
           operations,
+          topicOperations,
           background: true,
           ...(deadlineMs !== undefined ? { deadlineMs } : {}),
           ...(catchUpLeftMs !== undefined ? { agentBudgetMs: catchUpLeftMs } : {}),
@@ -498,7 +501,7 @@ async function runOnePass(
           ...(boardReads !== undefined ? { boardReads } : {}),
           safeguard,
         },
-        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, boardPage),
+        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, boardPage, topicOperations),
       ),
     );
   } catch (err) {

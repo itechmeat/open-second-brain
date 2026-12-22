@@ -1,3 +1,4 @@
+import { withTopicPass } from "../../helpers/topic-operations.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { testDreamOperations } from "../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
@@ -14,7 +15,6 @@ import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { dream } from "../../helpers/dream.ts";
-import { withTopicPass } from "../../../src/core/topics/dream-topic-step.ts";
 import { dreamQueueOn } from "../../../src/core/dream/queue/queue.ts";
 import { withModelWork } from "../../../src/core/dream/queue/pass.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";

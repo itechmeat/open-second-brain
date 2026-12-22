@@ -1,0 +1,72 @@
+/**
+ * Test adapters for the topics: what the topics take from the dream and
+ * the decision model, loaded once and registered with the work queue, and
+ * the functions that take it with it supplied, as the production callers do.
+ */
+import { withTopicPass as withPass } from "../../src/core/topics/dream-topic-step.ts";
+import * as ask from "../../src/core/topics/decide-auto.ts";
+import * as questions from "../../src/core/topics/decide-operations.ts";
+import * as planning from "../../src/core/topics/planning.ts";
+import { loadTopicPassOperations } from "../../src/core/topics/dream-operations.ts";
+import type { StoreHandle } from "../../src/core/store/store-open.ts";
+import type { DreamWorkReads } from "../../src/core/dream/index.ts";
+import { testPlace } from "./dream-place.ts";
+
+export const testTopicOperations = await loadTopicPassOperations();
+
+export const { CLOSED_OPERATIONS, isClosedOperation, THRESHOLD_NAME, useOfOperation } =
+  testTopicOperations;
+
+export function readTopicQuestionState(
+  store: StoreHandle,
+  nowMs: number,
+  reads?: DreamWorkReads,
+): questions.TopicQuestionState | null {
+  return questions.readTopicQuestionState(store, nowMs, testTopicOperations, reads);
+}
+
+export class TopicQuestionReader extends questions.TopicQuestionReader {
+  constructor(store: StoreHandle, reads?: DreamWorkReads) {
+    super(store, testTopicOperations, reads);
+  }
+}
+
+export function closedProduceSpec(
+  question: questions.ClosedQuestion,
+): ReturnType<typeof questions.closedProduceSpec> {
+  return questions.closedProduceSpec(question, testTopicOperations);
+}
+
+export function closedInputHash(question: questions.ClosedQuestion): string {
+  return questions.closedInputHash(question, testTopicOperations);
+}
+
+export function produceTopicQuestions(
+  queue: Parameters<typeof ask.produceTopicQuestions>[0],
+  state: questions.TopicQuestionState,
+  options: Parameters<typeof ask.produceTopicQuestions>[2],
+): ask.ProduceTopicQuestionsResult {
+  return ask.produceTopicQuestions(queue, state, options, testTopicOperations);
+}
+
+/** One planning pass; the place is this machine under `configPath`, which the undo commands name. */
+export function runTopicPlanning(
+  store: StoreHandle,
+  options: Omit<planning.TopicPlanningOptions, "operations" | "place"> &
+    Partial<Pick<planning.TopicPlanningOptions, "operations" | "place">>,
+): planning.TopicPlanningReport {
+  return planning.runTopicPlanning(store, {
+    operations: testTopicOperations,
+    place: testPlace(options.configPath),
+    ...options,
+  });
+}
+
+export function withTopicPass(
+  summary: Parameters<typeof withPass>[0],
+  opts: Parameters<typeof withPass>[1],
+  stage?: Parameters<typeof withPass>[3],
+  queue?: Parameters<typeof withPass>[4],
+): ReturnType<typeof withPass> {
+  return withPass(summary, opts, testTopicOperations, stage, queue);
+}

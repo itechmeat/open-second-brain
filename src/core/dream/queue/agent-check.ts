@@ -7,10 +7,10 @@
  * called, within its limit; the result is recorded on the machine by the
  * command's hash. The throwaway store is removed by its exact paths.
  *
- * The canary operation `agent-check` is registered at module load, not
- * for the duration of the call as the design says: the session's server
- * is another process and knows only what production registers. It is
- * never produced outside a check's own store.
+ * The canary operation `agent-check` (`dream-session.ts`) is registered at
+ * module load, not for the duration of the call as the design says: the
+ * session's server is another process and knows only what production
+ * registers. It is never produced outside a check's own store.
  */
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -26,31 +26,19 @@ import type { DreamAgentHost, DreamPlace } from "../place.ts";
 import { resolveDreamAgentConfig, type DreamAgentCommand } from "./agent-config.ts";
 import { requireAgentHost, runAgentSession, type AgentSessionRun } from "./agent-executor.ts";
 import { dreamAgentStateDir, recordDreamAgentVerification } from "./agent-verified.ts";
-import { registerDreamWorkOperation } from "./operations.ts";
+import {
+  AGENT_CHECK_OPERATION,
+  CANARY_OPTIONS,
+  CANARY_WORD,
+  registerAgentCheckWork,
+} from "./dream-session.ts";
 import { dreamQueueOn, produceWork, readDreamWork } from "./queue.ts";
 import { DREAM_WORK_ANSWER, DREAM_WORK_FINISH, DREAM_WORK_TAKE } from "../../paths/index.ts";
 
-export const AGENT_CHECK_OPERATION = "agent-check";
 /** The longest a check waits for its session. */
 export const AGENT_CHECK_LIMIT_MS = 120_000;
-const CANARY_WORD = "canary";
-const CANARY_OPTIONS = ["red", "blue", "green"] as const;
-const CANARY_CHOICE = "blue";
 
-registerDreamWorkOperation({
-  name: AGENT_CHECK_OPERATION,
-  closedPredecessor: "release",
-  validate(answer, item) {
-    if (item.body.payload["kind"] === "closed") {
-      return answer.value === CANARY_CHOICE ? null : `the answer is ${CANARY_CHOICE}`;
-    }
-    return typeof answer.text === "string" && answer.text.toLowerCase().includes(CANARY_WORD)
-      ? null
-      : `the answer is the word ${CANARY_WORD}`;
-  },
-  currentInput: (item) => ({ input_hash: item.body.input_hash }),
-  apply: () => [],
-});
+registerAgentCheckWork();
 
 export type AgentCheckResult =
   | {

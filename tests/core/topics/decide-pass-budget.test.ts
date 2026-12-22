@@ -1,3 +1,4 @@
+import { readTopicQuestionState, produceTopicQuestions } from "../../helpers/topic-operations.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 /**
  * The model budget of a pass (change `dream-closed-questions`, design
@@ -11,17 +12,15 @@ import { testPlace } from "../../helpers/dream-place.ts";
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import {
-  RELEASE_SHADOW,
-  runDecisionExecutor,
-} from "../../../src/core/dream/queue/decision-executor.ts";
+import { openDream } from "../../../src/core/dream/index.ts";
+import { runDecisionExecutor } from "../../../src/core/dream/queue/decision-executor.ts";
 import { MIN_REQUEST_MS } from "../../../src/core/decision-model/request-floor.ts";
-import { readTopicQuestionState } from "../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../src/core/topics/decide-auto.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, T0, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+
+const { RELEASE_SHADOW } = await openDream().executors();
 
 let f: ClosedFixture;
 

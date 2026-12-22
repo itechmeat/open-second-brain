@@ -110,3 +110,8 @@ export const DREAM_QUEUE_RETRY_COMMAND = "o2b dream queue retry";
 
 /** Error code of a queue write on a brain with no dream owner. */
 export const DREAM_QUEUE_UNBOUND_CODE = "dream_queue_unbound";
+
+/** Release reasons of the decision executor (kept by the fold with the item's input). */
+export const RELEASE_SHADOW = "shadow";
+export const RELEASE_EGRESS_REFUSED = "egress-refused";
+export const RELEASE_COST_GATE = "cost_gate";

@@ -35,6 +35,7 @@ import type {
 import { stripPrivateRegions } from "../../redactor.ts";
 import { requireDreamPlace } from "../owner/gate.ts";
 import type { DreamPlace } from "../place.ts";
+import { RELEASE_COST_GATE, RELEASE_EGRESS_REFUSED, RELEASE_SHADOW } from "./constants.ts";
 import type { DreamWorkItem } from "./fold.ts";
 import { askedOperationNames, dreamWorkAsk, dreamWorkElsewhere } from "./operations.ts";
 import {
@@ -50,11 +51,6 @@ import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /** The agent an answer of this executor names. */
 export const DECISION_EXECUTOR_AGENT = "decision-model";
-
-/** Release reasons of this executor (kept by the fold with the item's input). */
-export const RELEASE_SHADOW = "shadow";
-export const RELEASE_EGRESS_REFUSED = "egress-refused";
-export const RELEASE_COST_GATE = "cost_gate";
 
 export interface DecisionExecutorOptions {
   readonly protectToOwner: OwnerProtection;

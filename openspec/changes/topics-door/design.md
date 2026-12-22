@@ -173,22 +173,24 @@ There is no common container. A function names with `Pick` what it reads. No mem
 | Port | Members | Used by | Passed by |
 | --- | --- | --- | --- |
 | T1 host facts | the device, the agent, the platform folders | `decide-auto.ts`, `planning.ts`, `plan-outcome.ts` | the commands, the tools, the lane and the status block |
-| T2 budget | the model budget of the pass, as a value resolved from the settings of the vault | `decide-auto.ts` | the same callers |
-| T3 facts of the questions | from `questions`: `BUILTIN_USE_THRESHOLDS`; from `topicQuestions`: `EVENT_KIND_OPTIONS`, `TOPIC_DECISION_LIMITS`, `TOPIC_SAME_QUESTIONS`, `TOPIC_USE_QUESTION_VERSION`; from `operations`: `CLOSED_OPERATIONS`, `THRESHOLD_NAME`, `isClosedOperation`, `operationOfUse`, `useOfOperation` | `decide-operations.ts`, `verdicts.ts`, `planning.ts` | the composer, from the three groups of the decision model |
+| T2 budget | `loadBrainConfig` and `preferencePageProse` of the operations of the dream, which every caller holds | `decide-auto.ts` | the commands, the tools and the lane |
+| T3 facts of the questions | from `questions`: `BUILTIN_USE_THRESHOLDS`; from `topicQuestions`: `EVENT_KIND_OPTIONS`, `TOPIC_DECISION_LIMITS`, `TOPIC_SAME_QUESTIONS`, `TOPIC_USE_QUESTION_VERSION`; from `operations`: `CLOSED_OPERATIONS`, `THRESHOLD_NAME`, `isClosedOperation`, `useOfOperation` | `decide-operations.ts`, `verdicts.ts`, `planning.ts` | the composer, from the three groups of the decision model |
 | T4 work of the dream | `dreamQueueOn`, `readDreamWork`, `readDreamWorkLater`, `produceWorkBatch`, `closeDuplicateWork`, `markAppliedByPlanning`, `recheckAccepted`, `dreamWorkItemBody`, `dreamWorkInputHash`, `askedAgainOccurrence`, `DreamQueueIncompleteSnapshotError`, `DREAM_WORK_LIFE_OVER_NOTE`, `readDreamOwner` | `planning.ts`, `decide-operations.ts`, `decide-auto.ts` | the composer |
 | T5 executors | `assertDreamOwner`, `runDecisionExecutor`, `runAgentExecutor`, `RELEASE_EGRESS_REFUSED`, `RELEASE_SHADOW` | `decide-auto.ts` | the composer |
 | T6 registry | `registerDreamWorkOperation`, `dreamWorkOperation` | the registration | the composer, the doctor, the three commands and the server of the queue, and `brain_dream_owner` |
-| T7 standing work | `readDreamWorkAt`, `DREAM_WORK_LIFE_OVER_NOTE` | the merge hints of the review | the callers of the review |
+| T7 standing work | `readDreamWorkAt` | the merge hints of the review | the callers of the review |
 
-**The composer.** `src/core/topics/dream-operations.ts` holds `loadTopicPassOperations` for T3 to T6 and `loadTopicReviewOperations` for T7 with the facts `verdicts.ts` needs. It is the only file of the unit that loads values of the dream or the decision model. In part 1 it loads files of the dream by literal dynamic imports, since the dream has no door yet; in part 2 it opens the door, and no other file changes.
+**The composer.** `src/core/topics/dream-operations.ts` holds `loadTopicPassOperations` for T3 to T6, `registerTopicWork` for the surfaces that only read the queue, and `loadTopicReviewOperations` for T7. It is the only file of the unit that loads values of the dream or the decision model, and it loads them through the doors of both. The door of the decision model is opened only where questions are asked, so the review and the digest do not load it: the hints of `topic-same` carry the version of their own item and need no fact of the questions.
 
-**The step stays synchronous.** The pass calls its steps inside one synchronous run. `topicDreamPassStep(operations)` closes over members its caller has awaited, and `dreamPassHost` in `dream-pass-steps.ts` takes them as a parameter. `dreamPassHostAtStart` is asynchronous and loads them itself, so its two callers do not change.
+The ports and the check of the planning stand in `decide-questions.ts`, beside the texts and shapes the questions are made of, because every file that takes a port loads it.
+
+**The step stays synchronous.** The pass calls its steps inside one synchronous run. `topicDreamPassStep(operations)` closes over members its caller has awaited, and `dreamPassHost` in `dream-pass-steps.ts` takes them as a parameter. `dreamPassHostAtStart` is asynchronous and loads them itself, so its two callers do not change. `loadTopicPassOperations` registers the operations too: planning rechecks accepted answers through the registry, and that entry has no other place to register them.
 
 **The registration.** `registerTopicWorkOperations` registers the eight operations in their present order. A name that is registered already is left as it is, so a server can call it for every request. That is safe because an operation is a function of code alone and takes its store from the context of the queue. The doctor, `dream status`, `dream queue`, `dream owner`, `brain_dream_owner`, the executor server and every pass call it. `dream owner` has the operations today only because it imports the other two commands. The three commands become asynchronous; a synchronous reader, such as the doctor, is called after its asynchronous caller awaited the registration.
 
-`decide-operations.ts` also loads `queue/rollup-work.ts` of the dream for its effect. That import leaves with T6: the status view, the pass and the server of the queue load the file themselves. The merge hints need no registration: the fold of the queue reads the traits of an operation for readiness, order and review only, never for a finished item of `topic-same`. `tests/contract/topics-operations.test.ts` holds that in a process that registered none.
+`decide-operations.ts` also loads `queue/rollup-work.ts` of the dream for its effect. That import leaves with T6: the status view, the pass and the server of the queue load the file themselves. The order of the registry is the order a session is offered work in. Each surface therefore registers at the place the effect import had: the topics after the rollup, and before the board where the board was loaded after them. For the executor server the agent check comes last, so its registration is a function, `registerAgentCheckWork`, in the file of the session task, and the server no longer loads the program that starts sessions. The merge hints need no registration: the fold of the queue reads the traits of an operation for readiness, order and review only, never for a finished item of `topic-same`. `tests/contract/topics-operations.test.ts` holds that in a process that registered none.
 
-`tests/core/brain/dream-queue/surface-registrations.test.ts` today loads a file and looks at the registry; it then runs the surface and compares the whole list with the one recorded on the base.
+`tests/core/brain/dream-queue/surface-registrations.test.ts` runs each surface in a process of its own and compares the whole list, in order, with the one recorded on the base.
 
 **The configuration.** A function that reads or writes takes the path as a required parameter. `undefined` keeps its meaning, the configuration of the process, because callers on recorded edges pass it today. An undo command names a path only when the caller named one, which the characterization test holds.
 
@@ -199,11 +201,12 @@ The rules of the neighbouring modules hold. An entry checks every member it need
 | Catch | Absorbs today | Rule |
 | --- | --- | --- |
 | `decide-auto.ts`, the whole of `prepareClosedQuestions` | everything, answered as no questions | entry and rethrow |
-| `decide-auto.ts`, the budget | a settings error, answered as the default budget | leaves with T2; the caller keeps that answer |
+| `decide-auto.ts`, the budget | a settings error, answered as the default budget | entry and rethrow |
 | `planning.ts`, `runAutoTopicPlanning` | everything, answered as an error report | entry and rethrow |
-| `planning.ts`, two catches around the plan and the marks of the queue | a failed write, answered with what landed | rethrow |
+| `planning.ts`, around the marks of the queue | a failed write, answered with what landed | rethrow |
+| `planning.ts`, around the records of the plan | a failed write, answered with what landed | none: no port inside, the owner is read again before it |
 | `planning.ts`, a batch of records | nothing: it keeps the records that landed and throws | none: no port inside |
-| `decide-operations.ts`, the merge hints | everything, answered as no hints | entry in the review, and rethrow |
+| `verdicts.ts`, the merge hints | everything, answered as no hints | entry in the review, and rethrow |
 | `plan-outcome.ts`, write and read | everything, answered as no outcome | entry before the block |
 | `note-topic.ts`, three catches | a store that cannot be judged, a name, a failed assignment | entry before the note is written |
 | `dream-topic-step.ts`, the deadline | nothing: the stop of the pass is kept for the report | none: no port inside |
@@ -223,7 +226,11 @@ One file is new: `dream-operations.ts`. Three small files join a neighbour that 
 | `decide-produce.ts` | joins `decide-auto.ts`, its only importer; about 430 lines (P) |
 | `undo-fold.ts` | joins `records.ts`, which every route that folds loads; about 250 lines (P) |
 
-`planning.ts` and `plan.ts` are not cut: each is one algorithm, and no load or port asks for it. The unit has 27 files after part 1 and 29 after part 2.
+`dream-topic-step.ts` takes the line of the dream report from `planning.ts`: the step is its only reader, and `planning.ts` stays below its size on the base. The answer values move from `decide-operations.ts` to `decide-questions.ts` for the same reason.
+
+Outside the unit two joins pay for the composer at every route that loads it. `topic-operation-vocabulary.ts` of the decision model joins `questions-topics.ts`, the only file it imports and one the same group loads. The three release reasons of the decision executor move to the constants of the queue, so the view of the queue no longer loads the executor.
+
+`planning.ts` and `plan.ts` are not cut further: each is one algorithm, and no load or port asks for it. The unit has 27 files after part 1 and 29 after part 2.
 
 ## Decision 7. Loads
 

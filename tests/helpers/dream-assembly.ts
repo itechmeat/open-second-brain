@@ -2,6 +2,7 @@
  * Test adapters for the dream assembly operations that take host inputs:
  * each wrapper supplies the production host operation the caller would.
  */
+import { testTopicOperations } from "./topic-operations.ts";
 import { RUNNING_PROCESS } from "../../src/core/runtime/process-alive.ts";
 import { AGENT_PROGRAMS } from "../../src/core/runtime/run-program.ts";
 import { testPlace } from "./dream-place.ts";
@@ -87,7 +88,13 @@ export function buildLaneTasks(
       boardHost: options.boardHost ?? BOARD_HOST,
       dreamHost:
         options.dreamHost ??
-        (async () => dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep())),
+        (async () =>
+          dreamPassHost(
+            BOARD_HOST,
+            PULSE_VIEW_OPERATIONS,
+            loadedBoardPageStep(),
+            testTopicOperations,
+          )),
     },
     searchMembers,
   );
@@ -97,8 +104,9 @@ export function prepareClosedQuestions(
   vault: string | null,
   options: Omit<
     decide.PrepareClosedQuestionsOptions,
-    "o2bCommand" | "boardHost" | "agentHost" | "operations"
+    "o2bCommand" | "boardHost" | "agentHost" | "operations" | "topicOperations"
   > & {
+    topicOperations?: decide.PrepareClosedQuestionsOptions["topicOperations"];
     operations?: decide.PrepareClosedQuestionsOptions["operations"];
     agentHost?: decide.PrepareClosedQuestionsOptions["agentHost"];
     o2bCommand?: decide.PrepareClosedQuestionsOptions["o2bCommand"];
@@ -108,6 +116,7 @@ export function prepareClosedQuestions(
   return decide.prepareClosedQuestions(vault, {
     agentHost: AGENT_PROGRAMS,
     operations: testDreamOperations,
+    topicOperations: testTopicOperations,
     ...options,
     o2bCommand: options.o2bCommand ?? o2bCommand,
     boardHost: options.boardHost ?? BOARD_HOST,

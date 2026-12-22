@@ -21,6 +21,8 @@ import { RUNNING_PROCESS } from "../../runtime/process-alive.ts";
 import { machinePlace } from "../../config.ts";
 import "../../board/dream-operations.ts";
 import { decideBudgetWithin, prepareClosedQuestions } from "../../topics/decide-auto.ts";
+import { loadTopicPassOperations } from "../../topics/dream-operations.ts";
+
 import { readBoardDreamLogs } from "../../board/dream-reads.ts";
 import { defaultConfigSnapshotGate } from "../../snapshots/snapshot-gate.ts";
 import { appendMetric } from "../../audit/metrics.ts";
@@ -180,9 +182,10 @@ export function buildLaneTasks(
         // Everything the pass and its record are made of is loaded before
         // the claim and the first write: the front door writes to the work
         // queue already.
-        const [operations, { decisions }] = await Promise.all([
+        const [operations, { decisions }, topicOperations] = await Promise.all([
           loadDreamOperations(),
           loadDreamStatusOperations(),
+          loadTopicPassOperations(),
         ]);
         requireDreamOutcome({ place, decisions }, "the dream task of the lane");
         // The trigger's claim for the whole live run (front door, pass and
@@ -206,6 +209,7 @@ export function buildLaneTasks(
                   place,
                   agentHost: AGENT_PROGRAMS,
                   operations,
+                  topicOperations,
                   runAt: now,
                   ...(deadlineMs !== undefined ? { deadlineMs } : {}),
                 });

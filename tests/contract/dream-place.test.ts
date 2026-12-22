@@ -53,6 +53,7 @@ import { discoverConfig } from "../../src/core/config.ts";
 import { hostDetachedLauncher } from "../../src/core/maintenance/detached-launcher.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { openDreamExecutor } from "../../src/mcp/dream-executor.ts";
+import { testTopicOperations } from "../helpers/topic-operations.ts";
 import { prepareClosedQuestions } from "../../src/core/topics/decide-auto.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
@@ -380,6 +381,7 @@ describe("an absent reader of a rule's prose is refused by name", () => {
         agentHost: h.agentHost,
         boardHost: BOARD_HOST,
         o2bCommand: () => ["o2b"],
+        topicOperations: testTopicOperations,
         operations,
         ...own(),
       });

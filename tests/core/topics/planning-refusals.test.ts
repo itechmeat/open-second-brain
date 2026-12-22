@@ -6,6 +6,11 @@
  * dry pass writes nothing at the step itself, and each closed question is
  * unavailable, never current, over a state that cannot be read.
  */
+import {
+  CLOSED_OPERATIONS,
+  withTopicPass,
+  testTopicOperations,
+} from "../../helpers/topic-operations.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
@@ -13,9 +18,7 @@ import type { DreamRunSummary } from "../../../src/core/dream/dream-types.ts";
 import type { DreamWorkItem } from "../../../src/core/dream/queue/fold.ts";
 import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
 import * as dreamQueue from "../../../src/core/dream/queue/queue.ts";
-import { CLOSED_OPERATIONS } from "../../../src/core/topics/decide-operations.ts";
 import { readTopics } from "../../../src/core/topics/read.ts";
-import { withTopicPass } from "../../../src/core/topics/dream-topic-step.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { testDreamOperations } from "../../helpers/dream-operations.ts";
@@ -73,7 +76,7 @@ describe("topic planning refuses what it cannot judge", () => {
   test("topic records that arrive after the read stop the pass, and the next one plans", () => {
     const read = dreamQueue.readDreamWork;
     let arrived: Record<string, string> = {};
-    const second = spyOn(dreamQueue, "readDreamWork").mockImplementationOnce((...args) => {
+    const second = spyOn(testTopicOperations, "readDreamWork").mockImplementationOnce((...args) => {
       f.seedTopic("Written by another pass");
       arrived = fileContents(root);
       return read(...args);

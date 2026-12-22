@@ -6,16 +6,18 @@
  * task 3.1). Every session is the fake agent (`fake-dream-agent.ts`)
  * talking to a real `o2b mcp --tool-profile dream-executor` server.
  */
+import {
+  CLOSED_OPERATIONS,
+  readTopicQuestionState,
+  produceTopicQuestions,
+} from "../../../helpers/topic-operations.ts";
 import { testAgentStateDir, testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { agentOperations, runAgentExecutor } from "../../../helpers/dream-assembly.ts";
 import { readDreamAgentLastRun } from "../../../../src/core/dream/queue/agent-verified.ts";
 import { dreamRunsDir } from "../../../../src/core/dream/queue/run-record.ts";
-import { CLOSED_OPERATIONS } from "../../../../src/core/topics/decide-operations.ts";
 import { prepareClosedQuestions } from "../../../helpers/dream-assembly.ts";
-import { readTopicQuestionState } from "../../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../../src/core/topics/decide-auto.ts";
 import { TOPIC_ASSIGN_KIND } from "../../../../src/core/topics/constants.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
 import { join, relative } from "node:path";

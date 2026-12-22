@@ -24,7 +24,6 @@
 import { machinePlace } from "../core/config.ts";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
-
 import { withBackgroundLockWait } from "../core/store/local-lock.ts";
 import type {
   AnswerInput,
@@ -50,10 +49,6 @@ import {
 } from "../core/paths/index.ts";
 import type { StoreHandle } from "../core/store/store-open.ts";
 import { BOARD_HOST } from "../core/install/board-host.ts";
-// The operations a session may answer register at module load: these of the topics
-// and the board, and those of the dream module with its group `executor`.
-import "../core/topics/decide-operations.ts";
-import "../core/board/dream-operations.ts";
 import { PROTOCOL_VERSION, SERVER_VERSION } from "./protocol.ts";
 
 export const DREAM_EXECUTOR_PROFILE = "dream-executor";
@@ -708,11 +703,16 @@ export async function serveDreamExecutor(
   const { openRules } = await import("../core/rules/index.ts");
   const { openDream } = await import("../core/dream/index.ts");
   const { preferencePageProse } = await openRules().dreamPass();
+  // Registered in the order a session is offered them: rollup, topics, board, agent check.
   const serving = await openDream().executor();
+  await (await import("../core/topics/dream-operations.ts")).registerTopicWork();
+  await import("../core/board/dream-operations.ts");
+  serving.registerAgentCheckWork();
   const dream: DreamExecutorGroup = {
     openDreamOwnerStore: serving.openDreamOwnerStore,
     readDreamOwner: serving.readDreamOwner,
     dreamSessionTask: serving.dreamSessionTask,
+    registerAgentCheckWork: serving.registerAgentCheckWork,
     dreamWorkAsk: serving.dreamWorkAsk,
     dreamWorkReads: serving.dreamWorkReads,
     dreamWorkServe: serving.dreamWorkServe,

@@ -6,6 +6,7 @@
  * after its capture reaches neither a shared record nor a hosted provider,
  * also when an item was planned from it before.
  */
+import { readTopicQuestionState, produceTopicQuestions } from "../../helpers/topic-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
@@ -15,11 +16,7 @@ import { appendRecord } from "../../../src/core/store/appender.ts";
 import type { StorePartition } from "../../../src/core/store/constants.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { TOPIC_MILESTONE_KIND, TOPIC_QUESTION_KIND } from "../../../src/core/topics/constants.ts";
-import {
-  closedQuestions,
-  readTopicQuestionState,
-} from "../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../src/core/topics/decide-auto.ts";
+import { closedQuestions } from "../../../src/core/topics/decide-operations.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask } from "./fixtures/closed-run.ts";

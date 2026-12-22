@@ -5,6 +5,7 @@
  * or in its items, not in the words a routing question matches a topic
  * by, and never asked about as an open question a record may resolve.
  */
+import { readTopicQuestionState } from "../../helpers/topic-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -14,10 +15,7 @@ import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
 import { TOPIC_QUESTION_KIND } from "../../../src/core/topics/constants.ts";
-import {
-  closedQuestions,
-  readTopicQuestionState,
-} from "../../../src/core/topics/decide-operations.ts";
+import { closedQuestions } from "../../../src/core/topics/decide-operations.ts";
 import type { TopicCandidate } from "../../../src/core/topics/candidates.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { planTopics, type PlanSettings } from "../../../src/core/topics/plan.ts";

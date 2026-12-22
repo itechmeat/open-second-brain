@@ -72,11 +72,7 @@ import type {
   SourceReadPort,
 } from "../../core/brain/portability/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../../core/brain/link-graph/index.ts";
-import type {
-  RuleCallerPort,
-  RulesDreamScanGroup,
-  RulesSignalsGroup,
-} from "../../core/rules/index.ts";
+import type { RuleCallerPort, RulesDreamScanGroup } from "../../core/rules/index.ts";
 
 import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";
 import {
@@ -446,7 +442,7 @@ export async function noteLifecycleOperations(): Promise<
   };
 }
 
-/** The record views, the notes operations and the link graph operations the doctor pass reads. */
+/** What the doctor pass reads; the work of the queue is registered, the topics before the board. */
 export async function doctorReadOperations(): Promise<
   BasenameReadPolicy &
     RetiredReadPolicy &
@@ -460,8 +456,9 @@ export async function doctorReadOperations(): Promise<
     DreamStatusOperations["settings"]
 > {
   const { openDream } = await import("../../core/dream/index.ts");
-  const { loadDreamStatusOperations } = await openDream().operations();
-  const { decisions, settings } = await loadDreamStatusOperations();
+  await (await import("../../core/topics/dream-operations.ts")).registerTopicWork();
+  await import("../../core/board/dream-operations.ts");
+  const dream = await (await openDream().operations()).loadDreamStatusOperations();
   const rules = await (
     await import("../../core/rules/index.ts")
   )
@@ -500,11 +497,11 @@ export async function doctorReadOperations(): Promise<
     pageIdToPath: notes.pageIdToPath,
     reportMergeChain: notes.reportMergeChain,
     markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
-    decisionModelModeFor: decisions.decisionModelModeFor,
-    decisionThresholdsPathFor: decisions.decisionThresholdsPathFor,
-    mayShareRecord: decisions.mayShareRecord,
-    resolveDecisionModelConfig: decisions.resolveDecisionModelConfig,
-    loadBrainConfig: settings.loadBrainConfig,
+    decisionModelModeFor: dream.decisions.decisionModelModeFor,
+    decisionThresholdsPathFor: dream.decisions.decisionThresholdsPathFor,
+    mayShareRecord: dream.decisions.mayShareRecord,
+    resolveDecisionModelConfig: dream.decisions.resolveDecisionModelConfig,
+    loadBrainConfig: dream.settings.loadBrainConfig,
   };
 }
 

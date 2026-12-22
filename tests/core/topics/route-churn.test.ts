@@ -7,6 +7,11 @@
  * asked once at a time, a take folds once per round, and a session's
  * reader keeps the plan while nothing it is built from changes.
  */
+import {
+  closedProduceSpec,
+  readTopicQuestionState,
+  produceTopicQuestions,
+} from "../../helpers/topic-operations.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import * as foldModule from "../../../src/core/dream/queue/fold.ts";
@@ -16,12 +21,7 @@ import {
   takeWorkBatch,
   type DreamQueue,
 } from "../../../src/core/dream/queue/queue.ts";
-import {
-  closedProduceSpec,
-  closedQuestion,
-  readTopicQuestionState,
-} from "../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../src/core/topics/decide-auto.ts";
+import { closedQuestion } from "../../../src/core/topics/decide-operations.ts";
 import * as candidatesModule from "../../../src/core/topics/candidates.ts";
 import * as planModule from "../../../src/core/topics/plan.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";

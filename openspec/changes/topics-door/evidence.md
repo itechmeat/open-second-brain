@@ -22,6 +22,34 @@ Each guard was removed once in a disposable copy of the tree, the named test ran
 | G12 | the cut of an undo cycle | `fold-undo-cycle.test.ts` | the fold does not end |
 | T1 | the check of the owner protection and of the three host operations in `prepareClosedQuestions` | `questions-host-facts.test.ts`, eight cases | the call resolves, or answers no refusal |
 | T1 | the check of the device and the platform folders in `readTopicPlanOutcome` | the same, two cases | the answer is "no pass yet" |
+| T3 to T5 | the entry of `runTopicPlanning` | `topics-pass-operations.test.ts`, 18 cases | no refusal by name |
+| T3 to T5 | the entry of `runAutoTopicPlanning`, with no store and with no device | the same, 18 cases | the early answer |
+| T3 to T5 | the entry of the topic step, a dry run among them | the same, 18 cases | the summary comes back |
+| T3 to T5 | the entry of `prepareClosedQuestions` | the same, 21 cases | the answer is "no questions" |
+| T2 | the check of `loadBrainConfig` and `preferencePageProse` there | the same, two cases | the answer is "no questions" |
+| T6 | the entry of `registerTopicWorkOperations` | the same, 13 cases | a `TypeError` without the name |
+| T6 | the registration by the composer of a pass | `surface-registrations.test.ts`, eight surfaces | the eight operations are missing |
+| T6 | the board before the topics in the executor server | the same, one surface | another order |
+
+## Catches
+
+Each rethrow was removed once in the same way. "Another failure" is a plain `Error` thrown by the same member, which stays absorbed as on the base.
+
+| Catch | Port call inside | Held by |
+| --- | --- | --- |
+| `decide-auto.ts`, `prepareClosedQuestions` | T3 to T5 | `topics-pass-operations.test.ts`: the refusal leaves, another failure answers "no questions"; four cases fail without the rethrow |
+| `decide-auto.ts`, the budget | T2 | the same: the refusal leaves, another failure takes the default budget |
+| `planning.ts`, `runAutoTopicPlanning` | T3 and T4 | the same: the refusal leaves, another failure is the report of an error |
+| `planning.ts`, the marks of the queue | T4 | the same |
+| `planning.ts`, the records of the plan | none | the owner is read again before the block, and the block only appends |
+| `planning.ts`, a batch of records | none | the appender alone |
+| `verdicts.ts`, the merge hints | T7 | `topics-operations.test.ts` |
+| `plan-outcome.ts`, write and read | none | the entries check the host facts before the block |
+| `note-topic.ts`, three catches | none | they take no operation of the dream or the decision model |
+| `dream-topic-step.ts`, the deadline | none | the safeguard of the pass alone |
+| `writer-state.ts`, two reads | none | a file of the device |
+
+The callers that absorb failures await the composer before their block, and the entries above check what they are handed before any answer: the maintenance lane, `brain dream`, `dream run`, `brain_dream`. The doctor registers in `doctorReadOperations`, which every caller of `runDoctor` awaits outside its own block.
 
 ## Files loaded
 
@@ -50,16 +78,31 @@ Measured with 39 entry forms in processes of their own, on the merged base (the 
 
 The one file that arrives is `src/core/topics/dream-operations.ts`, at the review and the digest.
 
+Measured again with the ports, against the merged door of the dream. Only files of `src` are counted, so the figures are lower than those above.
+
+| Entry | Base | Now |
+| --- | --- | --- |
+| `brain doctor`, `brain health` | 990, 948 | 989, 947 |
+| `brain status`, `brain summary`, `brain trigger scan` | 1030, 994, 956 | 1029, 993, 955 |
+| `dream status`, `dream queue`, `dream owner` | 723, 715, 722 | 718, 710, 717 |
+| `dream queue retry` | 736 | 731 |
+| `dream run`, `brain dream`, `brain dream stage`, `brain maintenance run` | 813, 822, 817, 921 | the same |
+| `brain digest` | 540 | 539 |
+| `topic list`, `topic review` | 382 | 381 |
+| the executor server | 534 | 530 |
+
+At the four entries that stay equal the composer arrives and the vocabulary file of the decision model leaves.
+
 ## Work operations registered
 
-The order in which each surface registers them. It is the same before and after, except that `topic list` and `brain digest` register the three operations of the board alone, since they no longer load the closed questions.
+The order in which each surface registers them, on the base and now. `tests/core/brain/dream-queue/surface-registrations.test.ts` runs every surface of this table in a process of its own.
 
 - T: `topic-wording`, `topic-route`, `topic-new`, `topic-same`, `event-kind`, `question-resolved`, `milestone-done`, `human-readable`.
 - B: `board-candidates`, `board-same`, `board-route`.
 
 | Surface | Set in order |
 | --- | --- |
-| `brain doctor`, `brain status` | `rollup-summary`, T, B |
-| `dream run`, `dream status`, `dream queue`, `dream owner` | `agent-check`, B, `rollup-summary`, T |
-| `brain dream`, `brain maintenance run`, `brain_dream`, `brain_dream_owner`, `brain_doctor` | B, `rollup-summary`, T |
-| the executor server | `rollup-summary`, `agent-check`, T, B |
+| `brain doctor`, `brain health`, `brain status`, `brain summary`, `brain trigger scan` | `rollup-summary`, T, B |
+| `dream status`, `dream queue`, `dream queue retry`, `dream owner`, `dream run`, `brain dream` with and without `--dry-run`, `brain dream stage`, `brain maintenance run` | B, `rollup-summary`, T |
+| `brain_dream` with and without `dry_run`, `brain_dream_owner`, `brain_doctor`, `brain_health`, `brain_brief`, `brain_trigger`, `brain_maintenance` | B, `rollup-summary`, T |
+| the executor server | `rollup-summary`, T, B, `agent-check` |

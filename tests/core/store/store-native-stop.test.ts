@@ -26,6 +26,7 @@ import { undoRepairs } from "../../../src/core/repairs/undo.ts";
 import { openRules } from "../../../src/core/rules/index.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
+import { testTopicOperations } from "../../helpers/topic-operations.ts";
 import { topicDreamPassStep } from "../../../src/core/topics/dream-topic-step.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { changedPaths, treeEntries } from "../../helpers/vault-digest.ts";
@@ -168,7 +169,10 @@ function writers(): Array<readonly [string, () => unknown]> {
     ["pledge close", () => act({ action: "close", id: `pledge:${slug}` })],
     ["milestone close", () => act({ action: "close", id: `milestone:${owner}/m1` })],
     ["the board's part of a pass", () => pass(boardDreamPassStep, later)],
-    ["the topics' part of a pass", () => pass(topicDreamPassStep, later)],
+    [
+      "the topics' part of a pass",
+      () => pass(() => topicDreamPassStep(testTopicOperations), later),
+    ],
     ["pulse raise", () => raise("Another?")],
     ["pulse move", () => movePulseItem(store, token, "outside", pulseContext())],
     ["pulse adopt", () => adoptPulseGroup(store, "old", "outside", pulseContext())],

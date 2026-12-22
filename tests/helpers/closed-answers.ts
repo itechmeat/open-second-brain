@@ -1,3 +1,4 @@
+import { readTopicQuestionState, produceTopicQuestions } from "./topic-operations.ts";
 import { testPlace } from "./dream-place.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
@@ -30,9 +31,7 @@ import {
 } from "../../src/core/dream/queue/queue.ts";
 import { dream } from "./dream.ts";
 import type { StoreHandle } from "../../src/core/store/store-open.ts";
-import { readTopicQuestionState } from "../../src/core/topics/decide-operations.ts";
 import { STANDING_MARK } from "../../src/core/topics/verdicts.ts";
-import { produceTopicQuestions } from "../../src/core/topics/decide-auto.ts";
 
 /** The store's device holds the dream owner role, settled. */
 export function bindTestDreamOwner(store: StoreHandle, now?: () => number): void {

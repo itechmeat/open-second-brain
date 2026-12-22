@@ -10,10 +10,10 @@ import { defaultConfigPath, machinePlace } from "../../core/config.ts";
  */
 
 import { resolveVault } from "../../core/config.ts";
-// The topic and board operations register at module load; the queue view
-// reads from the registry who answers each item.
-import "../../core/topics/decide-operations.ts";
+// The queue view reads from the registry who answers each item: the board
+// registers when its file loads, the topics where the queue is read.
 import "../../core/board/dream-operations.ts";
+import { registerTopicWork } from "../../core/topics/dream-operations.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
 import { sortedReplacer } from "../helpers.ts";
@@ -41,6 +41,7 @@ async function statusUnderConfig({ flags, positional }: ParsedArgs): Promise<num
   const place = machinePlace(configPath);
   const vault = (flags["vault"] as string | undefined) ?? resolveVault(configPath);
   const dream = await openDream().groups("operations", "dayStatus", "queueStatus", "replayStatus");
+  await registerTopicWork();
   const { decisions, settings } = await dream.loadDreamStatusOperations();
   const day = dream.dreamDayStatus(vault, place, { settings });
   const queue = dream.queueStatus(vault, {

@@ -27,6 +27,10 @@
  * Silent where there is no queue: a brain still in the legacy tree, a
  * machine with no store. Below local reach the private partition is
  * withheld, as everywhere.
+ *
+ * The queue view reads from the registry who answers each item: the
+ * caller of the doctor registers the operations of the topics and the
+ * board before the pass (`doctorReadOperations`).
  */
 
 import { DREAM_QUEUE_COMMAND, DREAM_WORK_BACKLOG_MS } from "../../dream/queue/constants.ts";
@@ -35,10 +39,6 @@ import {
   queueStatus,
   waitingByOperation,
 } from "../../dream/queue/status-view.ts";
-// The topic and board operations register at module load; the queue view
-// reads from the registry who answers each item.
-import "../../topics/decide-operations.ts";
-import "../../board/dream-operations.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 import { discoverConfig, machinePlace } from "../../config.ts";
 import { resolveDreamAgentConfig } from "../../dream/queue/agent-config.ts";

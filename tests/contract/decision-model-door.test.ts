@@ -25,6 +25,28 @@ interface Forwarded {
   readonly types: ReadonlyArray<string>;
 }
 
+const OPERATION_VALUES: ReadonlyArray<string> = [
+  "CLOSED_OPERATIONS",
+  "THRESHOLD_NAME",
+  "isClosedOperation",
+  "operationOfUse",
+  "useOfOperation",
+];
+const TOPIC_QUESTION_VALUES: ReadonlyArray<string> = [
+  "EVENT_KIND_OPTIONS",
+  "EVENT_KIND_QUESTIONS",
+  "HEAD_SELECT_QUESTIONS",
+  "HUMAN_READABLE_QUESTIONS",
+  "MILESTONE_DONE_QUESTIONS",
+  "NEIGHBOUR_RELEVANT_QUESTIONS",
+  "QUESTION_RESOLVED_QUESTIONS",
+  "TOPIC_DECISION_LIMITS",
+  "TOPIC_NEW_QUESTIONS",
+  "TOPIC_ROUTE_QUESTIONS",
+  "TOPIC_SAME_QUESTIONS",
+  "TOPIC_USE_QUESTION_VERSION",
+];
+
 const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./advisory.ts": {
     values: ["advisoryDecisionConfig", "advisoryUseActive", "pageEgressFacts"],
@@ -104,21 +126,8 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: [],
   },
   "./questions-topics.ts": {
-    values: [
-      "EVENT_KIND_OPTIONS",
-      "EVENT_KIND_QUESTIONS",
-      "HEAD_SELECT_QUESTIONS",
-      "HUMAN_READABLE_QUESTIONS",
-      "MILESTONE_DONE_QUESTIONS",
-      "NEIGHBOUR_RELEVANT_QUESTIONS",
-      "QUESTION_RESOLVED_QUESTIONS",
-      "TOPIC_DECISION_LIMITS",
-      "TOPIC_NEW_QUESTIONS",
-      "TOPIC_ROUTE_QUESTIONS",
-      "TOPIC_SAME_QUESTIONS",
-      "TOPIC_USE_QUESTION_VERSION",
-    ],
-    types: ["TopicUse"],
+    values: [...TOPIC_QUESTION_VALUES, ...OPERATION_VALUES],
+    types: ["ClosedOperation", "ClosedUse", "TopicUse"],
   },
   "./questions.ts": {
     values: [
@@ -160,16 +169,6 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     values: ["decisionThresholdsPath", "parseThresholdsStore", "writeThresholdEntry"],
     types: [],
   },
-  "./topic-operation-vocabulary.ts": {
-    values: [
-      "CLOSED_OPERATIONS",
-      "THRESHOLD_NAME",
-      "isClosedOperation",
-      "operationOfUse",
-      "useOfOperation",
-    ],
-    types: ["ClosedOperation", "ClosedUse"],
-  },
   "./use-thresholds.ts": { values: ["appliedThreshold"], types: [] },
 };
 
@@ -181,7 +180,7 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
   provider: ["./provider.ts"],
   questions: ["./questions.ts"],
   topicQuestions: ["./questions-topics.ts"],
-  operations: ["./topic-operation-vocabulary.ts"],
+  operations: ["./questions-topics.ts"],
   skillQuestions: ["./questions-skills.ts"],
   advisory: ["./advisory.ts", "./answers.ts"],
   verdicts: ["./pair-verdict.ts"],
@@ -195,6 +194,13 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
   thresholds: ["./thresholds.ts", "./use-thresholds.ts"],
   thresholdFit: ["./thresholds-fit.ts"],
 };
+/** The two groups that share one file, each with its own part of the values. */
+const SHARED_FILE_GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
+  operations: OPERATION_VALUES,
+  topicQuestions: TOPIC_QUESTION_VALUES,
+};
+const groupValues = (group: string, file: string): ReadonlyArray<string> =>
+  SHARED_FILE_GROUPS[group] ?? INVENTORY[file]!.values;
 /** The read group that repeats the members the rerank of a search reads, by their file. */
 const RERANK_GROUP: Readonly<Record<string, ReadonlyArray<string>>> = {
   "./contract.ts": ["DecisionProviderError"],
@@ -313,7 +319,7 @@ describe("the door of core/decision-model", () => {
         ([group, files]) =>
           [
             group,
-            Object.fromEntries(files.map((file) => [file, INVENTORY[file]!.values])),
+            Object.fromEntries(files.map((file) => [file, groupValues(group, file)])),
           ] as const,
       ),
       ["rerank", RERANK_GROUP],
@@ -339,7 +345,11 @@ describe("the door of core/decision-model", () => {
       }),
     );
     expect(
-      sorted(Object.values(GROUP_FILES).flatMap((fs) => fs.flatMap((f) => INVENTORY[f]!.values))),
+      sorted(
+        Object.entries(GROUP_FILES).flatMap(([group, fs]) =>
+          fs.flatMap((f) => groupValues(group, f)),
+        ),
+      ),
     ).toEqual(memberValues);
     const [merged, config, run] = await Promise.all([
       openDecisionModel().groups("config", "run"),

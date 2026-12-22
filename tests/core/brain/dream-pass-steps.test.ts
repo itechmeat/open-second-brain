@@ -1,3 +1,4 @@
+import { testTopicOperations } from "../../helpers/topic-operations.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { testDreamOperations } from "../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
@@ -52,7 +53,9 @@ afterEach(() => {
 describe("the dream pass step list", () => {
   test("the production list is topic, board and view, in that order", () => {
     expect(
-      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null).passSteps.map((step) => step.name),
+      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null, testTopicOperations).passSteps.map(
+        (step) => step.name,
+      ),
     ).toEqual(["topics", "board", "view"]);
   });
 

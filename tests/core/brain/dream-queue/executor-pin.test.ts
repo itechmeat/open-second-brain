@@ -1,3 +1,7 @@
+import {
+  readTopicQuestionState,
+  produceTopicQuestions,
+} from "../../../helpers/topic-operations.ts";
 import { testAgentStateDir, testPlace } from "../../../helpers/dream-place.ts";
 /**
  * The pin of the seven topic operations' executors (change task-board,
@@ -32,8 +36,6 @@ import {
   TOPIC_MILESTONE_KIND,
   TOPIC_QUESTION_KIND,
 } from "../../../../src/core/topics/constants.ts";
-import { readTopicQuestionState } from "../../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../../src/core/topics/decide-auto.ts";
 import { openDreamExecutor } from "../../../../src/mcp/dream-executor.ts";
 import { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";

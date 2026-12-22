@@ -22,33 +22,17 @@
 import type {
   ClosedQuestionsRun,
   DreamAgentHost,
+  DreamExecutorsGroup,
   DreamOperations,
   DreamPlace,
   DreamQueue,
+  DreamQueueGroup,
   DreamWorkItem,
   DreamWorkStateName,
   ProduceSpec,
 } from "../dream/index.ts";
-import { runAgentExecutor } from "../dream/queue/agent-executor.ts";
-import {
-  RELEASE_EGRESS_REFUSED,
-  RELEASE_SHADOW,
-  runDecisionExecutor,
-} from "../dream/queue/decision-executor.ts";
-import { assertDreamOwner } from "../dream/owner/gate.ts";
-import {
-  closeDuplicateWork,
-  dreamQueueOn,
-  dreamWorkItemBody,
-  DreamQueueIncompleteSnapshotError,
-  produceWorkBatch,
-  readDreamWork,
-} from "../dream/queue/queue.ts";
-import { askedAgainOccurrence, DREAM_WORK_LIFE_OVER_NOTE } from "../dream/queue/constants.ts";
-import { loadBrainConfig } from "../brain/policy/config-exports.ts";
 import type { DecisionProvider } from "../decision-model/index.ts";
 import {
-  CLOSED_OPERATIONS,
   closedProduceSpec,
   closedQuestions,
   readTopicQuestionState,
@@ -57,7 +41,12 @@ import {
   type ClosedQuestion,
   type TopicQuestionState,
 } from "./decide-operations.ts";
-import { TOPIC_WORDING_OPERATION, wordingProduceSpec } from "./decide-questions.ts";
+import {
+  TOPIC_QUESTION_MEMBERS,
+  TOPIC_WORDING_OPERATION,
+  wordingProduceSpec,
+  type TopicQuestionOperations,
+} from "./decide-questions.ts";
 import { withBackgroundLockWait } from "../store/local-lock.ts";
 import {
   MissingOperationError,
@@ -72,6 +61,35 @@ import {
 /** The model budget of a live pass when `dream.model_budget_ms` is unset. */
 export const DREAM_MODEL_BUDGET_MS = 20_000;
 
+/** What asking the closed questions takes from the dream and the decision model (`dream-operations.ts`). */
+export interface TopicAskOperations
+  extends
+    TopicQuestionOperations,
+    Pick<
+      DreamQueueGroup,
+      | "DreamQueueIncompleteSnapshotError"
+      | "askedAgainOccurrence"
+      | "closeDuplicateWork"
+      | "dreamQueueOn"
+      | "produceWorkBatch"
+    >,
+    DreamExecutorsGroup {}
+
+/** The members of {@link TopicAskOperations}, complete by its type. */
+export const TOPIC_ASK_MEMBERS: Readonly<Record<keyof TopicAskOperations, true>> = {
+  ...TOPIC_QUESTION_MEMBERS,
+  DreamQueueIncompleteSnapshotError: true,
+  RELEASE_EGRESS_REFUSED: true,
+  RELEASE_SHADOW: true,
+  askedAgainOccurrence: true,
+  assertDreamOwner: true,
+  closeDuplicateWork: true,
+  dreamQueueOn: true,
+  produceWorkBatch: true,
+  runAgentExecutor: true,
+  runDecisionExecutor: true,
+};
+
 export interface PrepareClosedQuestionsOptions {
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
@@ -84,7 +102,9 @@ export interface PrepareClosedQuestionsOptions {
   /** How the dream agent's program is found and started. */
   readonly agentHost: DreamAgentHost;
   /** The operations of the pass about to run: what an item of its queue is reread with. */
-  readonly operations: Pick<DreamOperations, "preferencePageProse">;
+  readonly operations: Pick<DreamOperations, "loadBrainConfig" | "preferencePageProse">;
+  /** What the topics take from the dream and the decision model, loaded before the pass. */
+  readonly topicOperations: TopicAskOperations;
   /** Wall clock (default `Date.now`): the budget runs on it. */
   readonly now?: () => number;
   /** The date the dream run is for (its `now`), when it has one. */
@@ -124,11 +144,19 @@ export function decideBudgetWithin(
   return Math.max(0, timeoutMs - elapsedMs);
 }
 
-/** The model budget of `vault`'s live passes, in ms. */
-export function dreamModelBudgetMs(vault: string | null, configPath: string): number {
+/**
+ * The model budget of `vault`'s live passes, in ms, read with the caller's
+ * `loadBrainConfig`: settings that cannot be read give the default budget.
+ */
+function dreamModelBudgetMs(
+  { loadBrainConfig }: Pick<DreamOperations, "loadBrainConfig">,
+  vault: string | null,
+  configPath: string,
+): number {
   try {
     return loadBrainConfig(vault, configPath).dream.model_budget_ms ?? DREAM_MODEL_BUDGET_MS;
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return DREAM_MODEL_BUDGET_MS;
   }
 }
@@ -148,24 +176,30 @@ export async function prepareClosedQuestions(
   requireOwnerProtection(options.protectToOwner);
   requireOperationFacts(
     options,
-    ["platformDirsEnv", "boardHost", "o2bCommand", "place", "agentHost"],
+    ["platformDirsEnv", "boardHost", "o2bCommand", "place", "agentHost", "topicOperations"],
     "the closed questions",
   );
-  requirePolicyOperations(options.operations, ["preferencePageProse"], "the closed questions");
+  requirePolicyOperations(
+    options.operations,
+    ["preferencePageProse", "loadBrainConfig"],
+    "the closed questions",
+  );
+  const topics = options.topicOperations;
+  requireOperationFacts(topics, Object.keys(TOPIC_ASK_MEMBERS), "the closed questions");
   try {
     const { place } = options;
     // No question is produced and no model asked for a pass that is refused.
-    const gate = assertDreamOwner(vault, { live: true, place });
+    const gate = topics.assertDreamOwner(vault, { live: true, place });
     if (gate.status !== "owner") return undefined;
     if (place.readDeviceId() === null) return undefined;
     const clock = options.now ?? Date.now;
     const startedAt = Date.now();
     const budget = Math.min(
-      dreamModelBudgetMs(vault, place.configPath),
+      dreamModelBudgetMs(options.operations, vault, place.configPath),
       options.deadlineMs ?? Number.POSITIVE_INFINITY,
     );
     const until = clock() + budget;
-    const queue = dreamQueueOn(gate.store, {
+    const queue = topics.dreamQueueOn(gate.store, {
       vault,
       writer: options.agent ?? place.agentName(),
       place,
@@ -173,13 +207,13 @@ export async function prepareClosedQuestions(
       boardHost: options.boardHost,
     });
     const at = options.runAt?.getTime() ?? clock();
-    const state = readTopicQuestionState(gate.store, at);
+    const state = readTopicQuestionState(gate.store, at, topics);
     if (state === null) return undefined;
     // Production is unconditional (design D1): a quiet brain's backlog is
     // never stuck behind a pass that finds nothing else to change.
-    const produce = () => produceTopicQuestions(queue, state, { until, clock });
+    const produce = () => produceTopicQuestions(queue, state, { until, clock }, topics);
     const produced = options.background === true ? withBackgroundLockWait(produce) : produce();
-    const executed = await runDecisionExecutor(queue, {
+    const executed = await topics.runDecisionExecutor(queue, {
       until,
       clock,
       protectToOwner: options.protectToOwner,
@@ -191,7 +225,7 @@ export async function prepareClosedQuestions(
     // The launched agent (change `dream-launched-agent`, design D4): what
     // only an agent may answer, under its own budget, clamped to what the
     // caller has left.
-    const agent = await runAgentExecutor(queue, gate.owner, {
+    const agent = await topics.runAgentExecutor(queue, gate.owner, {
       protectToOwner: options.protectToOwner,
       platformDirsEnv: options.platformDirsEnv,
       o2bCommand: options.o2bCommand,
@@ -272,14 +306,16 @@ const OPEN_STATES: ReadonlySet<DreamWorkStateName> = new Set([
   "awaiting-review",
 ]);
 
-/** Releases after which no taker offers the item again for the same input. */
-const SET_ASIDE: ReadonlySet<string> = new Set([RELEASE_SHADOW, RELEASE_EGRESS_REFUSED]);
+/** The releases after which no taker offers an item again for the same input. */
+type SetAsideReasons = Pick<TopicAskOperations, "RELEASE_EGRESS_REFUSED" | "RELEASE_SHADOW">;
 
 /** Whether no taker offers `item` again for its own input. */
-function setAside(item: DreamWorkItem): boolean {
+function setAside(item: DreamWorkItem, reasons: SetAsideReasons): boolean {
   const release = item.last_release;
   return (
-    release !== null && release.input_hash === item.body.input_hash && SET_ASIDE.has(release.reason)
+    release !== null &&
+    release.input_hash === item.body.input_hash &&
+    (release.reason === reasons.RELEASE_SHADOW || release.reason === reasons.RELEASE_EGRESS_REFUSED)
   );
 }
 
@@ -304,6 +340,14 @@ export const TOPIC_REASK_MAX = 5;
 function nextAsking(
   spec: ProduceSpec,
   queued: ReadonlyMap<string, DreamWorkItem>,
+  {
+    askedAgainOccurrence,
+    DREAM_WORK_LIFE_OVER_NOTE,
+    dreamWorkItemBody,
+  }: Pick<
+    TopicAskOperations,
+    "DREAM_WORK_LIFE_OVER_NOTE" | "askedAgainOccurrence" | "dreamWorkItemBody"
+  >,
 ): ProduceSpec | null {
   let asking = spec;
   for (let n = 1; ; n += 1) {
@@ -332,10 +376,13 @@ function subjectKey(spec: {
  * no taker offers it again until its input changes, so a changed input
  * needs its own item.
  */
-function openItemsBySubject(items: Iterable<DreamWorkItem>): Map<string, string> {
+function openItemsBySubject(
+  items: Iterable<DreamWorkItem>,
+  reasons: SetAsideReasons,
+): Map<string, string> {
   const open = new Map<string, string>();
   for (const item of items) {
-    if (!OPEN_STATES.has(item.state) || setAside(item)) continue;
+    if (!OPEN_STATES.has(item.state) || setAside(item, reasons)) continue;
     const key = subjectKey(item.body);
     if (!open.has(key)) open.set(key, item.id);
   }
@@ -356,30 +403,31 @@ export function produceTopicQuestions(
   queue: DreamQueue,
   state: TopicQuestionState,
   options: { readonly until: number; readonly clock: () => number },
+  operations: TopicAskOperations,
 ): ProduceTopicQuestionsResult {
   // Each qualifying group's wording item rides beside its `topic-new` item
   // (change `dream-launched-agent`, design D6): same occurrence, so both
   // land in one batch.
   // Questions an older build asked again are closed first, the newest of
   // each kept: the take rechecks that one.
-  const duplicates = closeDuplicateWork(
+  const duplicates = operations.closeDuplicateWork(
     queue,
-    new Set<string>([...CLOSED_OPERATIONS, TOPIC_WORDING_OPERATION]),
-    setAside,
+    new Set<string>([...operations.CLOSED_OPERATIONS, TOPIC_WORDING_OPERATION]),
+    (item) => setAside(item, operations),
   );
-  const snapshot = readDreamWork(queue.store);
+  const snapshot = operations.readDreamWork(queue.store);
   if (snapshot.unreadable.length > 0) {
-    throw new DreamQueueIncompleteSnapshotError(snapshot.unreadable);
+    throw new operations.DreamQueueIncompleteSnapshotError(snapshot.unreadable);
   }
   const queued = snapshot.items;
-  const open = openItemsBySubject(snapshot.items.values());
+  const open = openItemsBySubject(snapshot.items.values(), operations);
   const wordings = new Map<string, ProduceSpec>();
   const questions = closedQuestions(state).toSorted(byOccurrence);
   const asking = new Map<ClosedQuestion, ProduceSpec>();
   for (const question of questions) {
-    const spec = closedProduceSpec(question);
+    const spec = closedProduceSpec(question, operations);
     if (open.has(subjectKey(spec))) continue;
-    const next = nextAsking(spec, queued);
+    const next = nextAsking(spec, queued, operations);
     if (next !== null) asking.set(question, next);
   }
   const newQuestionOf = new Map(
@@ -392,18 +440,18 @@ export function produceTopicQuestions(
     let after = entry.after;
     if (after !== null) {
       const question = newQuestionOf.get(entry.group.key);
-      const spec = question === undefined ? undefined : closedProduceSpec(question);
+      const spec = question === undefined ? undefined : closedProduceSpec(question, operations);
       const fresh = question === undefined ? undefined : asking.get(question);
       after =
         (spec === undefined ? undefined : open.get(subjectKey(spec))) ??
-        (fresh === undefined ? undefined : dreamWorkItemBody(fresh).id) ??
+        (fresh === undefined ? undefined : operations.dreamWorkItemBody(fresh).id) ??
         after;
       if (queued.get(after)?.state === "closed") continue;
     }
     const spec = wordingProduceSpec(after === entry.after ? entry : { ...entry, after });
     if (open.has(subjectKey(spec))) continue;
     // Asked again, like its question, when the queue closed its asking.
-    const next = nextAsking(spec, queued);
+    const next = nextAsking(spec, queued, operations);
     if (next !== null) wordings.set(entry.group.key, next);
   }
   const pending = questions.filter((question) => asking.has(question));
@@ -414,7 +462,7 @@ export function produceTopicQuestions(
     wordings.delete(q.subject);
     return wording === undefined ? [spec] : [spec, wording];
   };
-  const asked = Object.fromEntries(CLOSED_OPERATIONS.map((op) => [op, 0])) as Record<
+  const asked = Object.fromEntries(operations.CLOSED_OPERATIONS.map((op) => [op, 0])) as Record<
     ClosedOperation,
     number
   >;
@@ -436,7 +484,7 @@ export function produceTopicQuestions(
       for (const spec of wordings.values()) specs.push({ spec, operation: null });
       wordings.clear();
     }
-    const result = produceWorkBatch(
+    const result = operations.produceWorkBatch(
       queue,
       specs.map((s) => s.spec),
     );
@@ -450,7 +498,7 @@ export function produceTopicQuestions(
     done += chunk.length;
   }
   if (pending.length === 0 && wordings.size > 0 && options.clock() < options.until) {
-    const result = produceWorkBatch(queue, [...wordings.values()]);
+    const result = operations.produceWorkBatch(queue, [...wordings.values()]);
     for (const item of result.items) {
       if (item.created) produced += 1;
       else existing += 1;

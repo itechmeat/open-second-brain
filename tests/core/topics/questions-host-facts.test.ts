@@ -19,6 +19,7 @@ import {
 import { readTopicPlanOutcome } from "../../../src/core/topics/plan-outcome.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { testDreamOperations } from "../../helpers/dream-operations.ts";
+import { testTopicOperations } from "../../helpers/topic-operations.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { fileContents } from "./fixtures/store-files.ts";
 
@@ -48,6 +49,7 @@ function options(m: ClosedFixture): PrepareClosedQuestionsOptions {
     place: testPlace(m.configPath),
     agentHost: AGENT_PROGRAMS,
     operations: testDreamOperations,
+    topicOperations: testTopicOperations,
     now: m.still,
     env: {},
   };
@@ -77,6 +79,7 @@ for (const member of [
   "place",
   "agentHost",
   "operations",
+  "topicOperations",
 ] as const) {
   test.each(CASES)(`without ${member} %s the call is refused by name`, async (_name, bound) => {
     const m = brain(bound);

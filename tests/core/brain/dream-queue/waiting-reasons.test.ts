@@ -17,7 +17,6 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { dreamQueueCheck } from "../../../../src/core/brain/doctor/dream-queue-check.ts";
 import type { DoctorFindings } from "../../../../src/core/brain/doctor/check.ts";
 import { queueStatusAt, releaseWork, takeWork } from "../../../../src/core/dream/queue/queue.ts";
-import { RELEASE_COST_GATE } from "../../../../src/core/dream/queue/decision-executor.ts";
 import {
   describeQueueStatus,
   waitingByOperation,
@@ -102,7 +101,7 @@ describe("the reasons a closed question waits", () => {
       item: lease.id,
       generation: lease.generation,
       lease_token: lease.lease_token,
-      reason: RELEASE_COST_GATE,
+      reason: "cost_gate",
     });
     const waiting = groups("topic_route:enforce")[0]!;
     expect(waiting.reasons).toEqual({ "cost-gate": 1 });

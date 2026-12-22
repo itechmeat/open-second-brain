@@ -65,22 +65,6 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
     "src/core/board/dream-operations.ts": ["queue/operations.ts"],
     "src/core/board/dream-reads.ts": ["queue/queue.ts"],
     "src/core/board/dream-step.ts": ["owner/owner.ts"],
-    "src/core/topics/decide-auto.ts": [
-      "owner/gate.ts",
-      "queue/agent-executor.ts",
-      "queue/constants.ts",
-      "queue/decision-executor.ts",
-      "queue/queue.ts",
-    ],
-    "src/core/topics/decide-operations.ts": [
-      "queue/constants.ts",
-      "queue/operations.ts",
-      "queue/queue.ts",
-      "queue/records.ts",
-      "queue/rollup-work.ts",
-    ],
-    "src/core/topics/decide-questions.ts": ["queue/queue.ts", "queue/records.ts"],
-    "src/core/topics/planning.ts": ["owner/owner.ts", "queue/constants.ts", "queue/queue.ts"],
   },
   "synchronous check": {
     "src/core/brain/doctor/dream-owner-check.ts": ["owner/constants.ts", "owner/status.ts"],

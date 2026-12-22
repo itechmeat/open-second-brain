@@ -11,50 +11,35 @@
  * informational there (it never changes precedence).
  */
 
-import type { DecisionResponse, TopicUse } from "../decision-model/index.ts";
-import { TOPIC_USE_QUESTION_VERSION } from "../decision-model/questions-topics.ts";
+import type { DecisionModelTopicQuestionsGroup, TopicUse } from "../decision-model/index.ts";
 
 /**
  * The `verdict` field of a store record a dream-time use wrote in
  * `enforce`. Identifiers and numbers only - never text.
  */
 export type { TopicVerdictBody } from "../dream/index.ts";
-import type { DreamQueueGroup, DreamWorkState, TopicVerdictBody } from "../dream/index.ts";
+import type {
+  DreamQueueGroup,
+  DreamWorkItem,
+  DreamWorkState,
+  TopicVerdictBody,
+} from "../dream/index.ts";
 import { MissingOperationError, requireOperationFacts } from "../paths/index.ts";
 import type { StorePartition } from "../store/constants.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 
+/** What the standing verdicts are read with. */
+export interface TopicVerdictOperations
+  extends
+    Pick<DreamQueueGroup, "DREAM_WORK_LIFE_OVER_NOTE">,
+    Pick<DecisionModelTopicQuestionsGroup, "TOPIC_USE_QUESTION_VERSION"> {}
+
 /** What the topic review reads from the dream; its caller hands it over (`dream-operations.ts`). */
-export interface TopicReviewOperations extends Pick<
-  DreamQueueGroup,
-  "DREAM_WORK_LIFE_OVER_NOTE" | "readDreamWorkAt"
-> {}
+export interface TopicReviewOperations extends Pick<DreamQueueGroup, "readDreamWorkAt"> {}
 
 export const TOPIC_REVIEW_MEMBERS = Object.freeze([
   "readDreamWorkAt",
-  "DREAM_WORK_LIFE_OVER_NOTE",
 ] as const satisfies ReadonlyArray<keyof TopicReviewOperations>);
-
-/**
- * Build the `verdict` field for a store record a dream-time use wrote in
- * `enforce`. `provider` is the preset name; `confidence` is the
- * probability of the option the use acted on.
- */
-export function verdictBody(
-  use: TopicUse,
-  response: Pick<DecisionResponse, "model">,
-  provider: string,
-  confidence: number,
-): TopicVerdictBody {
-  return {
-    use,
-    model: response.model,
-    provider,
-    version: TOPIC_USE_QUESTION_VERSION[use],
-    mode: "enforce",
-    confidence,
-  };
-}
 
 /**
  * The key of a create group: its leader, the first of its member record
@@ -261,20 +246,28 @@ export const NO_STANDING: StandingVerdicts = {
   expired: new Set(),
 };
 
-/** The verdict body of an answer value. */
+/** The verdict body of an answer value, asked with `version` of the question. */
 export function verdictOfAnswer(
   use: TopicUse,
   value: { readonly provider: string; readonly model: string },
   confidence: number,
+  version: number,
 ): TopicVerdictBody {
   return {
     use,
     model: value.model,
     provider: value.provider,
-    version: TOPIC_USE_QUESTION_VERSION[use],
+    version,
     mode: "enforce",
     confidence,
   };
+}
+
+/** The settled items of the queue, in the order they were settled. */
+function settledItems(state: DreamWorkState): DreamWorkItem[] {
+  return [...state.items.values()]
+    .filter((item) => item.settled_seq !== null)
+    .toSorted((a, b) => a.settled_seq! - b.settled_seq!);
 }
 
 /**
@@ -286,18 +279,14 @@ export function verdictOfAnswer(
  */
 export function standingVerdicts(
   state: DreamWorkState,
-  { DREAM_WORK_LIFE_OVER_NOTE }: Pick<TopicReviewOperations, "DREAM_WORK_LIFE_OVER_NOTE">,
+  { DREAM_WORK_LIFE_OVER_NOTE, TOPIC_USE_QUESTION_VERSION: versions }: TopicVerdictOperations,
 ): StandingVerdicts {
   const none = new Map<string, TopicVerdictBody>();
   const vetoes = new Map<string, TopicVerdictBody>();
   const vetoSizes = new Map<string, number>();
   const approvals = new Map<string, TopicVerdictBody>();
-  const same = new Map<string, TopicVerdicts["sameTopics"][number]>();
   const expired = new Set<string>();
-  const settled = [...state.items.values()]
-    .filter((item) => item.settled_seq !== null)
-    .toSorted((a, b) => a.settled_seq! - b.settled_seq!);
-  for (const item of settled) {
+  for (const item of settledItems(state)) {
     if (
       item.state === "closed" &&
       item.body.operation === "topic-route" &&
@@ -315,7 +304,10 @@ export function standingVerdicts(
       // too unsure to decide (abstained) ends the question as its life's
       // end does: the record is free to group, and is not asked again.
       if (mark === STANDING_MARK.none) {
-        none.set(item.body.subject, verdictOfAnswer("topic_route", value as never, conf(value)));
+        none.set(
+          item.body.subject,
+          verdictOfAnswer("topic_route", value as never, conf(value), versions.topic_route),
+        );
         expired.delete(item.body.subject);
       } else if (mark === ABSTAINED) {
         expired.add(item.body.subject);
@@ -326,27 +318,40 @@ export function standingVerdicts(
     } else if (op === "topic-new") {
       vetoes.delete(item.body.subject);
       approvals.delete(item.body.subject);
-      const verdict = verdictOfAnswer("topic_new", value as never, conf(value));
+      const verdict = verdictOfAnswer("topic_new", value as never, conf(value), versions.topic_new);
       if (mark === STANDING_MARK.veto) {
         vetoes.set(item.body.subject, verdict);
         const members = item.body.payload["members"];
         if (Array.isArray(members)) vetoSizes.set(item.body.subject, members.length);
       } else if (mark === STANDING_MARK.approved) approvals.set(item.body.subject, verdict);
-    } else if (op === "topic-same") {
-      if (mark !== STANDING_MARK.same && mark !== STANDING_MARK.different) continue;
-      const [a, b] = item.body.subject.split("..") as [string, string];
-      same.set(item.body.subject, {
-        a,
-        b,
-        option: mark,
-        verdict: {
-          ...verdictOfAnswer("topic_same", value as never, conf(value)),
-          version: Number(item.body.prompt_version),
-        },
-      });
     }
   }
-  return { none, vetoes, vetoSizes, approvals, same: [...same.values()], expired };
+  return { none, vetoes, vetoSizes, approvals, same: standingSame(state), expired };
+}
+
+/**
+ * The pair hints of the finished `topic-same` answers, the one settled
+ * last about each pair. The version is the item's own: the hint names the
+ * question the model was asked.
+ */
+function standingSame(state: DreamWorkState): StandingVerdicts["same"] {
+  const same = new Map<string, StandingVerdicts["same"][number]>();
+  for (const item of settledItems(state)) {
+    if (item.body.operation !== "topic-same" || item.state !== "finished") continue;
+    if (item.answer === null || item.applied === null) continue;
+    const mark = item.applied.effects[0];
+    if (mark !== STANDING_MARK.same && mark !== STANDING_MARK.different) continue;
+    const [a, b] = item.body.subject.split("..") as [string, string];
+    const value = item.answer.value as Record<string, unknown>;
+    const version = Number(item.body.prompt_version);
+    same.set(item.body.subject, {
+      a,
+      b,
+      option: mark,
+      verdict: verdictOfAnswer("topic_same", value as never, conf(value), version),
+    });
+  }
+  return [...same.values()];
 }
 
 function conf(value: Record<string, unknown>): number {
@@ -368,7 +373,7 @@ export function standingMergeHints(
   requireOperationFacts(operations, TOPIC_REVIEW_MEMBERS, "standingMergeHints");
   try {
     const work = operations.readDreamWorkAt(root, partitions);
-    return work.unreadable.length > 0 ? null : standingVerdicts(work, operations).same;
+    return work.unreadable.length > 0 ? null : standingSame(work);
   } catch (err) {
     if (err instanceof MissingOperationError) throw err;
     return null;

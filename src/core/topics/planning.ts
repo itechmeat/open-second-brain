@@ -38,10 +38,14 @@
  * nothing twice.
  */
 
-import { TOPIC_WORDING_OPERATION, wordingInputHash } from "./decide-questions.ts";
+import {
+  requireTopicPlanning,
+  TOPIC_WORDING_OPERATION,
+  wordingInputHash,
+  type TopicPlanningOperations,
+} from "./decide-questions.ts";
 import { join } from "node:path";
 
-import { readDeviceId, resolveAgentName, machinePlace } from "../config.ts";
 import { shellWord } from "../shell-quote.ts";
 import {
   appendedBeforeFailure,
@@ -50,14 +54,7 @@ import {
   type AppendInput,
   type AppendResult,
 } from "../store/appender.ts";
-import {
-  SETTING_TOPIC_MIN_RECORDS,
-  SETTING_TOPIC_MIN_SESSIONS,
-  SETTING_TOPIC_QUIET_DAYS,
-  type StorePartition,
-  type StoreStream,
-} from "../store/constants.ts";
-import { foldSettings, settingValue } from "../store/fold-settings.ts";
+import { type StorePartition, type StoreStream } from "../store/constants.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
@@ -68,19 +65,17 @@ import { resolveLockWaitBudgetMs } from "../brain/sync-lockfile.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import { TOPIC_ASSIGN_KIND, TOPIC_CREATE_KIND, TOPIC_STREAM, VIEW_STATE_DIR } from "./constants.ts";
 import { recordTopicPlanOutcome } from "./plan-outcome.ts";
-import { isTopicPlanningInput, topicCandidates } from "./candidates.ts";
-import { decisionTitlesOfCatchUp } from "./decision-titles.ts";
+import { isTopicPlanningInput } from "./candidates.ts";
 import { topicBodyRejection } from "./records.ts";
 import { foldTopics } from "./fold.ts";
 import { planTopics } from "./plan.ts";
 import type {
   CreatedTopic,
+  DreamPlace,
   DreamQueue,
   DreamWorkState,
-  MergeProposal,
   RoutedRecord,
   TopicPlanningReport,
-  TopicShortfall,
 } from "../dream/index.ts";
 export type {
   CreatedTopic,
@@ -107,23 +102,12 @@ import {
   type TopicVerdicts,
 } from "./verdicts.ts";
 import { writeVerdictRecords, type VerdictWriteCounts } from "./verdict-writes.ts";
-import { DREAM_WORK_LIFE_OVER_NOTE } from "../dream/queue/constants.ts";
-import { readDreamOwner } from "../dream/owner/owner.ts";
-import {
-  dreamQueueOn,
-  markAppliedByPlanning,
-  readDreamWork,
-  recheckAccepted,
-} from "../dream/queue/queue.ts";
-import { BUILTIN_USE_THRESHOLDS } from "../decision-model/questions.ts";
+import { MissingOperationError } from "../paths/index.ts";
 import {
   closedInputHash,
   closedQuestion,
-  isClosedOperation,
-  wordingGroups,
-  THRESHOLD_NAME,
   topicQuestionStateOf,
-  useOfOperation,
+  wordingGroups,
   type TopicQuestionState,
 } from "./decide-operations.ts";
 
@@ -138,6 +122,10 @@ const PLAN_LOCK = "topic-plan";
 
 export interface TopicPlanningOptions {
   readonly agent: string;
+  /** This machine under the config naming the store. */
+  readonly place: DreamPlace;
+  /** What the pass takes from the dream and the decision model. */
+  readonly operations: TopicPlanningOperations;
   /**
    * The dream work queue of a live pass that holds the pass lock on the
    * owner's device. Absent on the owner's device: the queue is opened
@@ -192,7 +180,10 @@ type WriterGate =
  * on anything but the view writer - the same gate, so one machine
  * decides and every machine folds the stored result (design D20).
  */
-export function writerGate(store: StoreHandle, options: TopicPlanningOptions): WriterGate {
+export function writerGate(
+  store: StoreHandle,
+  options: Pick<TopicPlanningOptions, "agent" | "now">,
+): WriterGate {
   const settings = catchUpSettings(store, options.now);
   if (settings === null) {
     return { ok: false, report: { status: "incomplete-read", shards: ["shared/settings"] } };
@@ -222,7 +213,7 @@ function planningGate(
 ):
   | { readonly ok: true; readonly queue: DreamQueue | null }
   | { readonly ok: false; readonly report: TopicPlanningReport } {
-  const owner = readDreamOwner(store, options.now).owner;
+  const owner = options.operations.readDreamOwner(store, options.now).owner;
   if (owner !== null) {
     if (owner.device !== store.device) {
       return { ok: false, report: { status: "not-owner", owner: owner.device } };
@@ -231,10 +222,10 @@ function planningGate(
       ok: true,
       queue:
         options.queue ??
-        dreamQueueOn(store, {
+        options.operations.dreamQueueOn(store, {
           vault: null,
           writer: options.agent,
-          place: machinePlace(options.configPath),
+          place: options.place,
           ...(options.now !== undefined ? { now: options.now } : {}),
         }),
     };
@@ -248,6 +239,7 @@ export function runTopicPlanning(
   store: StoreHandle,
   options: TopicPlanningOptions,
 ): TopicPlanningReport {
+  requireTopicPlanning(options, "topic planning");
   const clock = options.now ?? Date.now;
   const before = planningGate(store, options);
   if (!before.ok) return before.report;
@@ -283,6 +275,7 @@ function planUnderLock(
   clock: () => number,
   queue: DreamQueue | null,
 ): TopicPlanningReport {
+  const { operations } = options;
   const fence = topicRecordIds(store);
   // Only what planning folds is kept (`isTopicPlanningInput`): a migrated
   // store's log is mostly events no topic is made of.
@@ -307,17 +300,18 @@ function planUnderLock(
   }
   // The queue's fold, read under the planning lock: the answers to apply
   // and the verdicts that stand (design D2).
-  const work = queue === null ? null : readDreamWork(store, { now: clock() });
+  const work = queue === null ? null : operations.readDreamWork(store, { now: clock() });
   if (work !== null && work.unreadable.length > 0) {
     return { status: "incomplete-read", shards: work.unreadable };
   }
   const question = topicQuestionStateOf(
     read,
     clock(),
-    work === null ? NO_STANDING : standingVerdicts(work, { DREAM_WORK_LIFE_OVER_NOTE }),
+    work === null ? NO_STANDING : standingVerdicts(work, operations),
+    operations,
   );
   const { fold, candidates, settings, signals } = question;
-  const answers = work === null ? null : acceptedAnswers(work, question);
+  const answers = work === null ? null : acceptedAnswers(work, question, operations);
   const verdicts = mergeVerdicts(standingAsVerdicts(question.standing), answers?.verdicts);
   const plan = planTopics(fold, candidates, settings, clock(), verdicts, signals.captures);
   /** Ids written per answered subject (`<operation>:<subject>`). */
@@ -435,7 +429,7 @@ function planUnderLock(
   // The owner gate ran before the reads above; a forced takeover takes no
   // lock, so the role is read again here, right before the first write.
   if (queue !== null) {
-    const owner = readDreamOwner(store, options.now).owner;
+    const owner = options.operations.readDreamOwner(store, options.now).owner;
     if (owner === null || owner.device !== store.device) {
       return { status: "not-owner", owner: owner?.device ?? "none" };
     }
@@ -476,9 +470,10 @@ function planUnderLock(
       ...answers.abstained.map((entry) => ({ ...entry, effects: [ABSTAINED] })),
     ];
     try {
-      markAppliedByPlanning(queue, marks);
-      recheckAccepted(queue, answers.stale);
+      operations.markAppliedByPlanning(queue, marks);
+      operations.recheckAccepted(queue, answers.stale);
     } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       return {
         status: "error",
         error: errorText(err),
@@ -665,7 +660,13 @@ type MutableVerdicts = {
  * D5): an answer whose subject no longer asks the same question is stale;
  * one below its use's threshold abstains.
  */
-function acceptedAnswers(work: DreamWorkState, question: TopicQuestionState): AcceptedAnswers {
+function acceptedAnswers(
+  work: DreamWorkState,
+  question: TopicQuestionState,
+  operations: TopicPlanningOperations,
+): AcceptedAnswers {
+  const { BUILTIN_USE_THRESHOLDS, isClosedOperation, THRESHOLD_NAME, useOfOperation } = operations;
+  const versions = operations.TOPIC_USE_QUESTION_VERSION;
   const v = emptyTopicVerdicts() as unknown as MutableVerdicts;
   const decided: Array<{
     item: string;
@@ -696,7 +697,10 @@ function acceptedAnswers(work: DreamWorkState, question: TopicQuestionState): Ac
       // The launched agent's wording (change `dream-launched-agent`, design
       // D6): applied when planning creates the group's topic, and only then.
       const entry = wordingGroups(question).find((g) => g.group.key === item.body.subject);
-      if (entry === undefined || wordingInputHash(entry.members) !== item.body.input_hash) {
+      if (
+        entry === undefined ||
+        wordingInputHash(entry.members, operations) !== item.body.input_hash
+      ) {
         stale.push(id);
         continue;
       }
@@ -723,7 +727,7 @@ function acceptedAnswers(work: DreamWorkState, question: TopicQuestionState): Ac
     // subject): records joining or leaving the group do not end it.
     if (
       current === null ||
-      (op !== "topic-new" && closedInputHash(current) !== item.body.input_hash)
+      (op !== "topic-new" && closedInputHash(current, operations) !== item.body.input_hash)
     ) {
       stale.push(id);
       continue;
@@ -752,7 +756,7 @@ function acceptedAnswers(work: DreamWorkState, question: TopicQuestionState): Ac
         v.routes.set(subject, {
           topic: choice === "none" ? null : choice,
           privateInput: current.private,
-          verdict: verdictOfAnswer(use, author, confidence),
+          verdict: verdictOfAnswer(use, author, confidence, versions[use]),
         });
         decided.push({
           ...accepted,
@@ -765,7 +769,7 @@ function acceptedAnswers(work: DreamWorkState, question: TopicQuestionState): Ac
         const veto = p < threshold;
         const members = item.body.payload["members"];
         v.vetoes.set(subject, {
-          verdict: verdictOfAnswer(use, author, p),
+          verdict: verdictOfAnswer(use, author, p, versions[use]),
           veto,
           ...(Array.isArray(members) ? { members: members.length } : {}),
         });
@@ -785,7 +789,7 @@ function acceptedAnswers(work: DreamWorkState, question: TopicQuestionState): Ac
           a,
           b,
           option: choice,
-          verdict: verdictOfAnswer(use, author, confidence),
+          verdict: verdictOfAnswer(use, author, confidence, versions[use]),
         });
         decided.push({ ...accepted, key, mark: choice });
         continue;
@@ -796,7 +800,7 @@ function acceptedAnswers(work: DreamWorkState, question: TopicQuestionState): Ac
           kind: choice,
           topic: String(input["topic"]),
           privateInput: current.private,
-          verdict: verdictOfAnswer(use, author, confidence),
+          verdict: verdictOfAnswer(use, author, confidence, versions[use]),
         });
         decided.push({ ...accepted, key });
         continue;
@@ -808,7 +812,7 @@ function acceptedAnswers(work: DreamWorkState, question: TopicQuestionState): Ac
           owner: choice.slice(0, slash),
           question: choice.slice(slash + 1),
           privateInput: current.private,
-          verdict: verdictOfAnswer(use, author, confidence),
+          verdict: verdictOfAnswer(use, author, confidence, versions[use]),
         });
         decided.push({ ...accepted, key });
         continue;
@@ -821,15 +825,15 @@ function acceptedAnswers(work: DreamWorkState, question: TopicQuestionState): Ac
           owner: subject.slice(0, slash),
           milestone: subject.slice(slash + 1),
           privateInput: current.private,
-          verdict: verdictOfAnswer(use, author, p),
+          verdict: verdictOfAnswer(use, author, p, versions[use]),
         });
         decided.push({ ...accepted, key });
         continue;
       }
       case "human-readable":
         if (p === null) break;
-        if (p < threshold) v.hidden.set(subject, verdictOfAnswer(use, author, p));
-        else v.kept.set(subject, verdictOfAnswer(use, author, p));
+        if (p < threshold) v.hidden.set(subject, verdictOfAnswer(use, author, p, versions[use]));
+        else v.kept.set(subject, verdictOfAnswer(use, author, p, versions[use]));
         decided.push({ ...accepted, key });
         continue;
     }
@@ -870,32 +874,37 @@ function errorText(err: unknown): string {
 /**
  * {@link runTopicPlanning} for the store and device the machine config
  * names, as the dream pass runs it: `null` when this machine uses no
- * store or has no device id. Fail-open: an error is returned, never thrown.
+ * store or has no device id. Fail-open: an error is returned, never thrown,
+ * but for the refusal of a missing operation.
  */
-export function runAutoTopicPlanning(
-  options: {
-    readonly configPath?: string;
-    readonly now?: () => number;
-    /** The dream work queue of the live pass on the owner's device. */
-    readonly queue?: DreamQueue;
-    /**
-     * Asked once the store is known to be in use, right before planning:
-     * `false` plans nothing and answers `null` (a dream pass past its
-     * deadline). Asked again under the planning lock, before the first
-     * write (`deferred`).
-     */
-    readonly mayPlan?: () => boolean;
-  } = {},
-): TopicPlanningReport | null {
+export function runAutoTopicPlanning(options: {
+  readonly place: DreamPlace;
+  readonly operations: TopicPlanningOperations;
+  /** The config file every undo command of the report names. */
+  readonly configPath?: string;
+  readonly now?: () => number;
+  /** The dream work queue of the live pass on the owner's device. */
+  readonly queue?: DreamQueue;
+  /**
+   * Asked once the store is known to be in use, right before planning:
+   * `false` plans nothing and answers `null` (a dream pass past its
+   * deadline). Asked again under the planning lock, before the first
+   * write (`deferred`).
+   */
+  readonly mayPlan?: () => boolean;
+}): TopicPlanningReport | null {
+  requireTopicPlanning(options, "topic planning");
   try {
-    const { root } = resolveConfiguredStoreRoot(options.configPath);
+    const { root } = resolveConfiguredStoreRoot(options.place.configPath);
     if (inspectStore(root) === null) return null;
-    const device = readDeviceId(options.configPath);
+    const device = options.place.readDeviceId();
     if (device === null) return null;
     if (options.mayPlan !== undefined && !options.mayPlan()) return null;
     const store = openStore({ root, device });
     const report = runTopicPlanning(store, {
-      agent: resolveAgentName(options.configPath),
+      agent: options.place.agentName(),
+      place: options.place,
+      operations: options.operations,
       ...(options.queue !== undefined ? { queue: options.queue } : {}),
       ...(options.now !== undefined ? { now: options.now } : {}),
       ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
@@ -916,6 +925,7 @@ export function runAutoTopicPlanning(
     }
     return report;
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return {
       status: "error",
       error: errorText(err),
@@ -929,180 +939,4 @@ export function runAutoTopicPlanning(
       applied: 0,
     };
   }
-}
-
-/** One line for the dream report. */
-export function describeTopicPlanning(
-  report: NonNullable<ReturnType<typeof runAutoTopicPlanning>>,
-): string {
-  switch (report.status) {
-    case "no-writer":
-      return "no machine plans topics yet (no view writer)";
-    case "not-owner":
-      return `this machine plans no topics; topic judgment runs on the dream owner's device ${report.owner}`;
-    case "not-writer":
-      return `this machine plans no topics; the view writer is ${report.writer}`;
-    case "incomplete-read":
-      return "topics were not planned: some shards could not be read";
-    case "released":
-      return `topics were not planned: the view writer role moved to ${report.to}`;
-    case "waiting-for-claim":
-      return "this machine just took the view writer role; it plans topics from its next pass";
-    case "raced":
-      return "topics were not planned: another pass wrote topic records meanwhile";
-    case "deferred":
-      return "topics were not planned: the pass ran out of time while it waited for the planning lock";
-    case "error":
-      return describeError(report);
-    case "planned":
-      return (
-        `${report.created.length} topic(s) created, ${report.routed.length} record(s) routed, ` +
-        `${report.merges.length} merge and ${report.splits.length} split proposal(s)` +
-        `${modelMergeNote(report.merges)}, ${report.quiet.length} quiet topic(s)` +
-        decidedNote(report) +
-        invalidNote(report) +
-        shortfallNote(report)
-      );
-  }
-}
-
-/**
- * The topics the pass planned but did not create because the fold would
- * refuse their record (a project name too long for a topic scope): their
- * records stay free, so without this a pass that made nothing for that
- * reason would name no cause.
- */
-function invalidNote(report: Extract<TopicPlanningReport, { status: "planned" }>): string {
-  if (report.invalidCreates.length === 0) return "";
-  const named = report.invalidCreates
-    .slice(0, SHORTFALLS_NAMED)
-    .map((c) => `${c.scope.slice(0, 80)}${c.scope.length > 80 ? "..." : ""} (${c.reason})`);
-  const rest = report.invalidCreates.length - named.length;
-  return (
-    `; ${plural(report.invalidCreates.length, "planned topic was", "planned topics were")} not ` +
-    `created because the topic record would be refused: ${named.join("; ")}` +
-    (rest > 0 ? `; and ${rest} more` : "")
-  );
-}
-
-/** Projects a pass that created nothing names, at most. */
-const SHORTFALLS_NAMED = 3;
-
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
-/** "2 notes, 1 signal and 1 decision": the kinds a group holds. */
-function kindsText(kinds: TopicShortfall["closest"]["kinds"]): string {
-  const parts = [
-    ...(kinds.note > 0 ? [plural(kinds.note, "note", "notes")] : []),
-    ...(kinds.signal > 0 ? [plural(kinds.signal, "signal", "signals")] : []),
-    ...(kinds.decision > 0 ? [plural(kinds.decision, "decision", "decisions")] : []),
-  ];
-  return parts.length <= 1
-    ? parts.join("")
-    : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
-}
-
-/** Why the records no topic holds got no topic. */
-function shortfallText(
-  s: TopicShortfall,
-  thresholds: Extract<TopicPlanningReport, { status: "planned" }>["thresholds"],
-): string {
-  const reasons: string[] = [];
-  if (s.free > 0) {
-    const { records, sessions, kinds } = s.closest;
-    const more = [
-      ...(records < thresholds.minRecords
-        ? [plural(thresholds.minRecords - records, "more record", "more records")]
-        : []),
-      ...(sessions < thresholds.minSessions
-        ? [plural(thresholds.minSessions - sessions, "more session", "more sessions")]
-        : []),
-    ];
-    reasons.push(
-      `of the ${plural(s.free, "record", "records")} no topic holds, the group of related records closest to a topic ` +
-        `has ${plural(records, "record", "records")} (${kindsText(kinds)}) from ` +
-        `${plural(sessions, "session", "sessions")}` +
-        (more.length > 0
-          ? `, ${more.join(" and ")} short of a topic, which needs ${thresholds.minRecords} records ` +
-            `from ${thresholds.minSessions} sessions (topics.new_min_records, topics.new_min_sessions)`
-          : ""),
-    );
-  }
-  if (s.belowBar > 0) {
-    reasons.push(
-      `${plural(s.belowBar, "group of related records is", "groups of related records are")} ` +
-        `below the bar for a new topic, which needs ${thresholds.minNotes} notes or decisions ` +
-        `from ${thresholds.minNoteSessions} sessions on ${thresholds.minNoteDays} days, the newest ` +
-        `within ${thresholds.quietDays} days (topics.new_min_notes, topics.new_min_note_sessions, ` +
-        "topics.new_min_note_days, topics.quiet_days); rule signals never count",
-    );
-  }
-  if (s.asked > 0) {
-    reasons.push(
-      `${plural(s.asked, "group that qualified waits", "groups that qualified wait")} for the ` +
-        "dream agent's approval and wording",
-    );
-  }
-  if (s.vetoed > 0) {
-    reasons.push(
-      `a decision model vetoed ${plural(s.vetoed, "group", "groups")} that qualified, for this pass`,
-    );
-  }
-  if (s.heldBack > 0) {
-    reasons.push(
-      `${plural(s.heldBack, "record", "records")} a topic once held (an undone topic or assignment) ` +
-        "are routed to a fitting topic but never grouped again",
-    );
-  }
-  return reasons.join("; ");
-}
-
-/**
- * Why a pass that created nothing made no topic of the records no topic
- * holds: the group of related records closest to a topic, with how many
- * more records or sessions a topic needs, the groups a decision model
- * vetoed, and the records held back because a topic held them once.
- */
-function shortfallNote(report: Extract<TopicPlanningReport, { status: "planned" }>): string {
-  if (report.created.length > 0 || report.shortfall === null) return "";
-  const text = shortfallText(report.shortfall, report.thresholds);
-  return text === "" ? "" : `; no topic was made: ${text}`;
-}
-
-/** ", N decided by a decision model" when records of the pass carry a verdict (design D10). */
-function decidedNote(
-  report: Extract<TopicPlanningReport, { status: "planned" } | { status: "error" }>,
-): string {
-  const decided =
-    report.routed.filter((r) => r.verdict !== undefined).length +
-    report.created.filter((c) => c.verdict !== undefined).length +
-    report.derived +
-    report.resolutions +
-    report.completions +
-    report.hidden +
-    report.kept;
-  return decided > 0 ? `, ${decided} decided by a decision model` : "";
-}
-
-/** A failed pass: its error, and what landed before it. */
-function describeError(report: Extract<TopicPlanningReport, { status: "error" }>): string {
-  const done = report.created.length + report.routed.length;
-  const landed =
-    done > 0
-      ? ` (${report.created.length} topic(s) created and ${report.routed.length} record(s) routed before it)`
-      : "";
-  return `topics could not be planned: ${report.error}${landed}${decidedNote(report)}`;
-}
-
-/** The model-judged merge proposals, with their confidence (design D10). */
-function modelMergeNote(merges: ReadonlyArray<MergeProposal>): string {
-  const judged = merges.filter((m) => m.verdict !== undefined);
-  if (judged.length === 0) return "";
-  return (
-    ` (of which ${judged.length} judged by a decision model, confidence ` +
-    judged.map((m) => m.verdict!.confidence.toFixed(2)).join(", ") +
-    ")"
-  );
 }

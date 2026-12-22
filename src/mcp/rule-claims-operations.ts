@@ -169,7 +169,10 @@ export async function noteLifecycleOperations(): Promise<
   };
 }
 
-/** The record views, the notes operations and the link graph operations the doctor pass reads. */
+/**
+ * The record views, the notes operations and the link graph operations the
+ * doctor pass reads, with the operations of the work queue registered.
+ */
 export async function doctorReadOperations(): Promise<
   BasenameReadPolicy &
     RetiredReadPolicy &
@@ -182,6 +185,10 @@ export async function doctorReadOperations(): Promise<
     DreamStatusOperations["decisions"] &
     DreamStatusOperations["settings"]
 > {
+  // The doctor reads the work queue, and reads from the registry who answers
+  // each item: the topics register first and the board after them.
+  await (await import("../core/topics/dream-operations.ts")).registerTopicWork();
+  await import("../core/board/dream-operations.ts");
   const { loadDreamStatusOperations } = await openDream().operations();
   const { decisions, settings } = await loadDreamStatusOperations();
   const rules = await (

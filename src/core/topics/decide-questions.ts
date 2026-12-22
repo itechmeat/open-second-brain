@@ -16,9 +16,14 @@
  * writes anything.
  */
 
-import type { DreamWorkAsk, ProduceSpec } from "../dream/index.ts";
-import { dreamWorkItemBody } from "../dream/queue/queue.ts";
-import { dreamWorkInputHash } from "../dream/queue/records.ts";
+import type { DreamQueueGroup, DreamWorkAsk, DreamWorkItem, ProduceSpec } from "../dream/index.ts";
+import type {
+  DecisionModelOperationsGroup,
+  DecisionModelQuestionsGroup,
+  DecisionModelTopicQuestionsGroup,
+} from "../decision-model/index.ts";
+import { requireOperationFacts } from "../paths/index.ts";
+import type { TopicVerdictOperations } from "./verdicts.ts";
 import type { StorePartition } from "../store/constants.ts";
 import type { PlanAskedGroup } from "./plan.ts";
 import { TOPIC_TITLE_MAX } from "./records.ts";
@@ -152,11 +157,156 @@ export function wordingProduceSpec(entry: WordingGroup): ProduceSpec {
 }
 
 /** The input hash of a group's wording item. */
-export function wordingInputHash(members: WordingGroup["members"]): string {
+export function wordingInputHash(
+  members: WordingGroup["members"],
+  { dreamWorkInputHash }: Pick<DreamQueueGroup, "dreamWorkInputHash">,
+): string {
   return dreamWorkInputHash(wordingInput(members));
 }
 
 /** The id an item for `spec` has. */
-export function itemIdOf(spec: ProduceSpec): string {
+export function itemIdOf(
+  spec: ProduceSpec,
+  { dreamWorkItemBody }: Pick<DreamQueueGroup, "dreamWorkItemBody">,
+): string {
   return dreamWorkItemBody(spec).id;
+}
+
+// ----- Answer values -------------------------------------------------------
+
+/** The value of an answer to a choice question. */
+export interface ChoiceAnswerValue {
+  readonly choice: string;
+  /** The probability of the chosen option; absent when the answerer gave none. */
+  readonly confidence?: number;
+  readonly provider: string;
+  readonly model: string;
+  /** The threshold the answerer's configuration applies to this model (absent: built-in). */
+  readonly threshold?: number;
+}
+
+/** The value of an answer to a yes-or-no question: the probability of yes. */
+export interface ProbabilityAnswerValue {
+  readonly p: number;
+  readonly provider: string;
+  readonly model: string;
+  readonly threshold?: number;
+}
+
+const CHOICE_OPERATIONS: ReadonlySet<string> = new Set([
+  "topic-route",
+  "topic-same",
+  "event-kind",
+  "question-resolved",
+]);
+
+/** Whether `operation` is answered with a choice (else with a probability). */
+export function isChoiceOperation(operation: string): boolean {
+  return CHOICE_OPERATIONS.has(operation);
+}
+
+function isUnit(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
+}
+
+/** Why `value` is not an answer to `item`, or `null`. */
+export function closedAnswerRejection(value: unknown, item: DreamWorkItem): string | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return "the answer must be an object";
+  }
+  const v = value as Record<string, unknown>;
+  if (typeof v["provider"] !== "string" || v["provider"] === "") return "missing provider";
+  if (typeof v["model"] !== "string" || v["model"] === "") return "missing model";
+  if (v["threshold"] !== undefined && !isUnit(v["threshold"])) {
+    return "threshold must be a probability";
+  }
+  if (isChoiceOperation(item.body.operation)) {
+    const options = item.body.answer_schema["options"];
+    if (typeof v["choice"] !== "string") return "missing choice";
+    if (!Array.isArray(options) || !options.includes(v["choice"])) {
+      return `the choice ${v["choice"]} is not one of the item's options`;
+    }
+    if (v["confidence"] !== undefined && !isUnit(v["confidence"])) {
+      return "confidence must be a probability";
+    }
+    return null;
+  }
+  if (!isUnit(v["p"])) return "p must be a probability";
+  return null;
+}
+
+// ----- What the questions are made with ------------------------------------
+
+/** What the closed questions take from the dream and the decision model (`dream-operations.ts`). */
+export interface TopicQuestionOperations
+  extends
+    TopicVerdictOperations,
+    Pick<
+      DreamQueueGroup,
+      "dreamWorkInputHash" | "dreamWorkItemBody" | "readDreamWork" | "readDreamWorkLater"
+    >,
+    Pick<
+      DecisionModelTopicQuestionsGroup,
+      "EVENT_KIND_OPTIONS" | "TOPIC_DECISION_LIMITS" | "TOPIC_SAME_QUESTIONS"
+    >,
+    Pick<DecisionModelOperationsGroup, "CLOSED_OPERATIONS" | "useOfOperation"> {}
+
+/** The members of {@link TopicQuestionOperations}, complete by its type. */
+export const TOPIC_QUESTION_MEMBERS: Readonly<Record<keyof TopicQuestionOperations, true>> = {
+  CLOSED_OPERATIONS: true,
+  DREAM_WORK_LIFE_OVER_NOTE: true,
+  EVENT_KIND_OPTIONS: true,
+  TOPIC_DECISION_LIMITS: true,
+  TOPIC_SAME_QUESTIONS: true,
+  TOPIC_USE_QUESTION_VERSION: true,
+  dreamWorkInputHash: true,
+  dreamWorkItemBody: true,
+  readDreamWork: true,
+  readDreamWorkLater: true,
+  useOfOperation: true,
+};
+
+/** What the registration of the operations takes beside what their questions do. */
+export interface TopicWorkOperations
+  extends
+    TopicQuestionOperations,
+    Pick<DreamQueueGroup, "dreamWorkOperation" | "registerDreamWorkOperation"> {}
+
+/** The members of {@link TopicWorkOperations}, complete by its type. */
+export const TOPIC_WORK_MEMBERS: Readonly<Record<keyof TopicWorkOperations, true>> = {
+  ...TOPIC_QUESTION_MEMBERS,
+  dreamWorkOperation: true,
+  registerDreamWorkOperation: true,
+};
+
+/** What a planning pass takes from the dream and the decision model (`dream-operations.ts`). */
+export interface TopicPlanningOperations
+  extends
+    TopicQuestionOperations,
+    Pick<
+      DreamQueueGroup,
+      "dreamQueueOn" | "markAppliedByPlanning" | "readDreamOwner" | "recheckAccepted"
+    >,
+    Pick<DecisionModelQuestionsGroup, "BUILTIN_USE_THRESHOLDS">,
+    Pick<DecisionModelOperationsGroup, "THRESHOLD_NAME" | "isClosedOperation"> {}
+
+/** The members of {@link TopicPlanningOperations}, complete by its type. */
+export const TOPIC_PLANNING_MEMBERS: Readonly<Record<keyof TopicPlanningOperations, true>> = {
+  ...TOPIC_QUESTION_MEMBERS,
+  BUILTIN_USE_THRESHOLDS: true,
+  THRESHOLD_NAME: true,
+  dreamQueueOn: true,
+  isClosedOperation: true,
+  markAppliedByPlanning: true,
+  readDreamOwner: true,
+  recheckAccepted: true,
+};
+
+/** Refuse by name, before any read or write, a planning pass that lacks what it is made with. */
+export function requireTopicPlanning(
+  options: { readonly place: unknown; readonly operations: unknown } | undefined,
+  consumer: string,
+): void {
+  requireOperationFacts(options, ["place", "operations"], consumer);
+  requireOperationFacts(options!.operations, Object.keys(TOPIC_PLANNING_MEMBERS), consumer);
 }

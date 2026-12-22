@@ -7,6 +7,7 @@
  * and two planning processes on the view writer each leave exactly one
  * topic per cluster.
  */
+import { runTopicPlanning } from "../../helpers/topic-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,7 +18,6 @@ import { readPartition } from "../../../src/core/store/state-digest.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import {
-  runTopicPlanning,
   topicPlanLockTarget,
   type TopicPlanningReport,
 } from "../../../src/core/topics/planning.ts";

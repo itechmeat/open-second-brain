@@ -24,10 +24,8 @@ import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { TOPIC_MERGE_KIND } from "../../../src/core/topics/constants.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { topicPairsForSame } from "../../../src/core/topics/plan.ts";
-import {
-  describeTopicPlanning,
-  type TopicPlanningReport,
-} from "../../../src/core/topics/planning.ts";
+import { describeTopicPlanning } from "../../../src/core/topics/dream-topic-step.ts";
+import type { TopicPlanningReport } from "../../../src/core/topics/planning.ts";
 import { FakeDecisionProvider, startFakeSystemOne } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask, plan } from "./fixtures/closed-run.ts";

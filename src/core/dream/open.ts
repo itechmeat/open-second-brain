@@ -194,12 +194,12 @@ export interface DreamAgentGroup
       "dreamAgentStateDir" | "dreamAgentVerification" | "readDreamAgentLastRun"
     > {}
 
-/** The executor group: what the server of an agent session serves with; loading it registers the rollup and the canary work. */
+/** The executor group: what the server of an agent session serves with; loading it registers the rollup work. */
 export interface DreamExecutorGroup
   extends
     Pick<typeof import("./owner/gate.ts"), "openDreamOwnerStore">,
     Pick<typeof import("./owner/owner.ts"), "readDreamOwner">,
-    Pick<typeof import("./queue/dream-session.ts"), "dreamSessionTask">,
+    Pick<typeof import("./queue/dream-session.ts"), "dreamSessionTask" | "registerAgentCheckWork">,
     Pick<
       typeof import("./queue/operations.ts"),
       "dreamWorkAsk" | "dreamWorkReads" | "dreamWorkServe"
@@ -231,10 +231,8 @@ export interface DreamExecutorsGroup
   extends
     Pick<typeof import("./owner/gate.ts"), "assertDreamOwner">,
     Pick<typeof import("./queue/agent-executor.ts"), "runAgentExecutor">,
-    Pick<
-      typeof import("./queue/decision-executor.ts"),
-      "RELEASE_EGRESS_REFUSED" | "RELEASE_SHADOW" | "runDecisionExecutor"
-    > {}
+    Pick<typeof import("./queue/constants.ts"), "RELEASE_EGRESS_REFUSED" | "RELEASE_SHADOW">,
+    Pick<typeof import("./queue/decision-executor.ts"), "runDecisionExecutor"> {}
 
 /** The groups by the name of their method. */
 export interface DreamGroups {
@@ -487,7 +485,6 @@ export function openDream(): DreamHandle {
         ownerGate,
         ownerOwner,
         ,
-        ,
         queueDreamSession,
         queueOperations,
         queueQueue,
@@ -497,7 +494,6 @@ export function openDream(): DreamHandle {
         import("./owner/gate.ts"),
         import("./owner/owner.ts"),
         import("./queue/rollup-work.ts"),
-        import("./queue/agent-check.ts"),
         import("./queue/dream-session.ts"),
         import("./queue/operations.ts"),
         import("./queue/queue.ts"),
@@ -508,6 +504,7 @@ export function openDream(): DreamHandle {
         openDreamOwnerStore: ownerGate.openDreamOwnerStore,
         readDreamOwner: ownerOwner.readDreamOwner,
         dreamSessionTask: queueDreamSession.dreamSessionTask,
+        registerAgentCheckWork: queueDreamSession.registerAgentCheckWork,
         dreamWorkAsk: queueOperations.dreamWorkAsk,
         dreamWorkReads: queueOperations.dreamWorkReads,
         dreamWorkServe: queueOperations.dreamWorkServe,
@@ -529,16 +526,18 @@ export function openDream(): DreamHandle {
       };
     },
     async executors(): Promise<DreamExecutorsGroup> {
-      const [ownerGate, queueAgentExecutor, queueDecisionExecutor] = await Promise.all([
-        import("./owner/gate.ts"),
-        import("./queue/agent-executor.ts"),
-        import("./queue/decision-executor.ts"),
-      ]);
+      const [ownerGate, queueAgentExecutor, queueConstants, queueDecisionExecutor] =
+        await Promise.all([
+          import("./owner/gate.ts"),
+          import("./queue/agent-executor.ts"),
+          import("./queue/constants.ts"),
+          import("./queue/decision-executor.ts"),
+        ]);
       return {
         assertDreamOwner: ownerGate.assertDreamOwner,
         runAgentExecutor: queueAgentExecutor.runAgentExecutor,
-        RELEASE_EGRESS_REFUSED: queueDecisionExecutor.RELEASE_EGRESS_REFUSED,
-        RELEASE_SHADOW: queueDecisionExecutor.RELEASE_SHADOW,
+        RELEASE_EGRESS_REFUSED: queueConstants.RELEASE_EGRESS_REFUSED,
+        RELEASE_SHADOW: queueConstants.RELEASE_SHADOW,
         runDecisionExecutor: queueDecisionExecutor.runDecisionExecutor,
       };
     },

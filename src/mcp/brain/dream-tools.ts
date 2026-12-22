@@ -22,7 +22,8 @@ import {
   type DreamRunSummary,
   type RecordDreamOutcomeOptions,
 } from "../../core/dream/index.ts";
-import { dreamPassHost } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
+import { runHealEnrichment } from "../../core/upkeep/heal-run.ts";
+import { dreamPassHostFor } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import {
@@ -30,6 +31,7 @@ import {
   prepareClosedQuestions,
   type PrepareClosedQuestionsOptions,
 } from "../../core/topics/decide-auto.ts";
+import { loadTopicPassOperations } from "../../core/topics/dream-operations.ts";
 import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
 import { DREAM_GATE_NAMES } from "../../core/paths/index.ts";
@@ -240,7 +242,7 @@ export async function toolBrainDream(
       return {
         ...runDreamStep(ctx.vault, stepArg, {
           operations,
-          healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null).healEnrichment,
+          healEnrichment: runHealEnrichment,
           safeguard: toolSafeguard(ctx, OPERATION.dream),
           place,
           ...(onProgress ? { onProgress } : {}),
@@ -254,6 +256,7 @@ export async function toolBrainDream(
     }
   }
 
+  const topicOperations = await loadTopicPassOperations();
   if (action !== "run") {
     if (gates !== undefined) {
       throw new MCPError(
@@ -286,10 +289,12 @@ export async function toolBrainDream(
       operations,
       policy,
       // `apply` runs the pass live; `stage` and `validate` dry-run it.
-      host: dreamPassHost(
+      host: await dreamPassHostFor(
         BOARD_HOST,
         PULSE_VIEW_OPERATIONS,
-        action === "apply" ? await PULSE_VIEW_OPERATIONS.boardPage.load(place.configPath) : null,
+        place.configPath,
+        action === "apply",
+        topicOperations,
       ),
       now,
       platformDirsEnv: processDirsEnv(),
@@ -431,7 +436,13 @@ export async function toolBrainDream(
         // Preview the run being guarded, overrides and all.
         ...(gates !== undefined ? { gates } : {}),
       },
-      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null),
+      await dreamPassHostFor(
+        BOARD_HOST,
+        PULSE_VIEW_OPERATIONS,
+        place.configPath,
+        false,
+        topicOperations,
+      ),
     );
     const previewList = dreamChangeList(preview);
     enforceCountGuard({
@@ -462,6 +473,7 @@ export async function toolBrainDream(
     place,
     agentHost: AGENT_PROGRAMS,
     operations,
+    topicOperations,
     ...(nowDate ? { runAt: nowDate } : {}),
     ...(deadlineMs !== undefined ? { deadlineMs } : {}),
     ...(agent ? { agent } : {}),
@@ -521,10 +533,12 @@ export async function toolBrainDream(
           ...(onProgress ? { onProgress } : {}),
           place,
         },
-        dreamPassHost(
+        await dreamPassHostFor(
           BOARD_HOST,
           PULSE_VIEW_OPERATIONS,
-          dryRun ? null : await PULSE_VIEW_OPERATIONS.boardPage.load(place.configPath),
+          place.configPath,
+          !dryRun,
+          topicOperations,
         ),
       );
     } catch (exc) {

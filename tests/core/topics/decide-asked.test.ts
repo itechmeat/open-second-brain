@@ -1,3 +1,4 @@
+import { readTopicQuestionState, produceTopicQuestions } from "../../helpers/topic-operations.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 /**
  * What the device-local "asked" set did, the queue now holds (change
@@ -14,8 +15,6 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 
 import { runDecisionExecutor } from "../../../src/core/dream/queue/decision-executor.ts";
-import { readTopicQuestionState } from "../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../src/core/topics/decide-auto.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask, plan } from "./fixtures/closed-run.ts";

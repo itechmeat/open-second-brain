@@ -8,6 +8,7 @@
  * changed, is ignored and the subject waits.
  */
 
+import { runTopicPlanning } from "../../helpers/topic-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
@@ -24,7 +25,6 @@ import {
 } from "../../../src/core/topics/constants.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { planTopics, type TopicPlan } from "../../../src/core/topics/plan.ts";
-import { runTopicPlanning } from "../../../src/core/topics/planning.ts";
 import {
   emptyTopicVerdicts,
   topicGroupKey,

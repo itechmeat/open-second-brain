@@ -4,6 +4,11 @@
  * per eligible subject, however old, oldest first, never twice for the
  * same input, bounded only by the deadline.
  */
+import {
+  closedProduceSpec,
+  readTopicQuestionState,
+  produceTopicQuestions,
+} from "../../helpers/topic-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { DREAM_WORK_LIFE_OVER_NOTE } from "../../../src/core/dream/queue/constants.ts";
@@ -15,17 +20,8 @@ import {
 } from "../../../src/core/dream/queue/queue.ts";
 import { dreamWorkResourceBarrier } from "../../../src/core/dream/queue/records.ts";
 import { TOPIC_USE_QUESTION_VERSION } from "../../../src/core/decision-model/questions-topics.ts";
-import {
-  closedProduceSpec,
-  closedQuestion,
-  closedQuestions,
-  readTopicQuestionState,
-} from "../../../src/core/topics/decide-operations.ts";
-import {
-  PRODUCE_CHUNK,
-  produceTopicQuestions,
-  TOPIC_REASK_MAX,
-} from "../../../src/core/topics/decide-auto.ts";
+import { closedQuestion, closedQuestions } from "../../../src/core/topics/decide-operations.ts";
+import { PRODUCE_CHUNK, TOPIC_REASK_MAX } from "../../../src/core/topics/decide-auto.ts";
 import { closedFixture, T0, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 
 let f: ClosedFixture;

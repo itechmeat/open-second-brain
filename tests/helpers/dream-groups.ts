@@ -135,8 +135,7 @@ export const DREAM_GROUPS: Readonly<
     "./owner/gate.ts": ["openDreamOwnerStore"],
     "./owner/owner.ts": ["readDreamOwner"],
     "./queue/rollup-work.ts": [],
-    "./queue/agent-check.ts": [],
-    "./queue/dream-session.ts": ["dreamSessionTask"],
+    "./queue/dream-session.ts": ["dreamSessionTask", "registerAgentCheckWork"],
     "./queue/operations.ts": ["dreamWorkAsk", "dreamWorkReads", "dreamWorkServe"],
     "./queue/queue.ts": [
       "answerWork",
@@ -158,11 +157,8 @@ export const DREAM_GROUPS: Readonly<
   executors: {
     "./owner/gate.ts": ["assertDreamOwner"],
     "./queue/agent-executor.ts": ["runAgentExecutor"],
-    "./queue/decision-executor.ts": [
-      "RELEASE_EGRESS_REFUSED",
-      "RELEASE_SHADOW",
-      "runDecisionExecutor",
-    ],
+    "./queue/constants.ts": ["RELEASE_EGRESS_REFUSED", "RELEASE_SHADOW"],
+    "./queue/decision-executor.ts": ["runDecisionExecutor"],
   },
 };
 

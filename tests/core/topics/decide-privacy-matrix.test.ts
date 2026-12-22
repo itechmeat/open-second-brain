@@ -1,3 +1,8 @@
+import {
+  readTopicQuestionState,
+  produceTopicQuestions,
+  runTopicPlanning,
+} from "../../helpers/topic-operations.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 /**
  * The partition rule of every record a dream-time use writes (design
@@ -47,10 +52,7 @@ import {
 } from "../../../src/core/topics/constants.ts";
 import { runDecisionExecutor } from "../../../src/core/dream/queue/decision-executor.ts";
 import { answerWork, dreamQueueOn, takeWork } from "../../../src/core/dream/queue/queue.ts";
-import { readTopicQuestionState } from "../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../src/core/topics/decide-auto.ts";
 import { bindTestDreamOwner } from "../../helpers/closed-answers.ts";
-import { runTopicPlanning } from "../../../src/core/topics/planning.ts";
 import { claimSettled, claimViewWriter, readViewWriter } from "../../../src/core/view/writer.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";

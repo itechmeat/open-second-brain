@@ -1,3 +1,8 @@
+import {
+  readTopicQuestionState,
+  produceTopicQuestions,
+  runTopicPlanning,
+} from "../../../helpers/topic-operations.ts";
 import { testPlace } from "../../../helpers/dream-place.ts";
 /**
  * Test helper of the closed questions: produce the questions of a
@@ -6,12 +11,7 @@ import { testPlace } from "../../../helpers/dream-place.ts";
  */
 import { answerWork, takeWork } from "../../../../src/core/dream/queue/queue.ts";
 import { runDecisionExecutor } from "../../../../src/core/dream/queue/decision-executor.ts";
-import { readTopicQuestionState } from "../../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../../src/core/topics/decide-auto.ts";
-import {
-  runTopicPlanning,
-  type TopicPlanningReport,
-} from "../../../../src/core/topics/planning.ts";
+import type { TopicPlanningReport } from "../../../../src/core/topics/planning.ts";
 import type { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
 import type { ClosedFixture } from "./closed-fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
