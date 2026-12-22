@@ -498,7 +498,7 @@ function dreamRun(
   // repaired, and never a reason to fail the pass.
   if (!dryRun && (vault === null || isStoreOnly({ vault }))) {
     try {
-      repairLaneEntryIds(vault);
+      repairLaneEntryIds(vault, configPath);
     } catch {
       // The next pass tries again.
     }

@@ -253,3 +253,51 @@ describe("a session checkpoint", () => {
     expect(brainEntries(b.given)).toEqual(given);
   });
 });
+
+describe("the repairs", () => {
+  /** A page an earlier release filed under the id of the file beside it. */
+  function misfile(brain: Brain): void {
+    appendRecord(openStore({ root: brain.store, device: "dev-b" }), {
+      partition: "shared",
+      stream: "events",
+      kind: "lane-entry",
+      agent: "o2b",
+      body: {
+        authority: "agent",
+        lane: "entities",
+        entry: "x.json",
+        fields: { kind: "note" },
+        text: "The page.\n",
+        migrated: { key: "Brain/entities/x.json.md", sum: "sum" },
+      },
+    });
+  }
+
+  test("lane ids are repaired in the given brain, and the other keeps its own and no marker", () => {
+    misfile(b.given);
+    misfile(b.other);
+    const repairs = writesGivenOnly(() => repairLaneEntryIds(b.given.vault, b.given.configPath));
+    expect(repairs.map((r) => r.to)).toEqual(["entities/x.json.md"]);
+  });
+
+  test("a drifted rule is found and stamped again in the given brain", () => {
+    confirmRule(b.given, "drift", "0".repeat(64));
+    confirmRule(b.other, "drift", "0".repeat(64));
+    const at = { configPath: b.given.configPath };
+    expect(collectDriftedSlugs(b.given.vault, at)).toEqual(["drift"]);
+    const plan = planRemediation(
+      { driftedSlugs: ["drift"], contradictions: [], staleClaims: [], conceptGaps: [] },
+      { stepCap: 5 },
+    );
+    const outcome = writesGivenOnly(() =>
+      applyRemediation(b.given.vault, plan, {
+        dryRun: false,
+        platformDirsEnv: processDirsEnv(),
+        ...at,
+      }),
+    );
+    expect(outcome.applied.map((s) => s.target)).toEqual(["drift"]);
+    expect(collectDriftedSlugs(b.given.vault, at)).toEqual([]);
+    expect(collectDriftedSlugs(b.other.vault)).toEqual(["drift"]);
+  });
+});
