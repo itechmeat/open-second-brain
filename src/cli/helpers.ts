@@ -8,10 +8,11 @@ import type {
  * Shared CLI utilities used across subcommand modules.
  */
 
+import { readFileSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
 import { resolveVault } from "../core/config.ts";
-import { isViewPageFile, ViewPageWriteError } from "../core/fs-atomic.ts";
+import { isViewPageFile, isViewPageText, ViewPageWriteError } from "../core/fs-atomic.ts";
 import { isPathInsideResolved } from "../core/fs/index.ts";
 import { configuredViewTargetDirWith } from "../core/paths/index.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
@@ -257,29 +258,63 @@ export async function searchConfigOperations(configPath: string): Promise<Search
 /** A file name a file system may open as a Markdown page: ignored characters, trailing dots and streams included. */
 const MARKDOWN_FILE_RE = /\.md(?:[. ]*|:.*)$/iu;
 
+/** The file a write to `path` reaches through the symbolic links at its last component. */
+function linkedFile(path: string): string {
+  let at = path;
+  for (let hop = 0; hop < 40; hop += 1) {
+    try {
+      at = resolve(realpathSync(dirname(at)), readlinkSync(at));
+    } catch {
+      return at; // no link, or nothing there
+    }
+  }
+  return at;
+}
+
+/** Whether the file at `path` has a second name and holds a page of the human view. */
+function isHardLinkToViewPage(path: string): boolean {
+  try {
+    return statSync(path).nlink > 1 && isViewPageText(readFileSync(path, "utf8"));
+  } catch {
+    return false; // absent, or the write itself says what stands in its way
+  }
+}
+
 /**
  * Refuse a destination the caller named (an export's `--out`) when it is a
  * page of the human view, present or missing, or, with `folder`, a folder
  * of the view: the view would read the export as the owner's edit. A file
- * that is no Markdown page is none of the view's inputs and is not judged.
- * `holds` names the folders an export makes in its destination: each is
- * judged as the destination is.
+ * that is no Markdown page is none of the view's inputs and is not judged,
+ * unless it is a link to one. `holds` names the folders an export makes in
+ * its destination: each is judged as the destination is. `configPath` is
+ * the machine config the command was given.
  */
 export async function assertDestinationOutsideView(
   destination: string,
   kind: "file" | "folder" = "file",
   holds: ReadonlyArray<string> = [],
+  configPath?: string,
 ): Promise<void> {
-  for (const name of holds) await assertDestinationOutsideView(join(destination, name), kind);
+  for (const name of holds) {
+    await assertDestinationOutsideView(join(destination, name), kind, [], configPath);
+  }
   const path = resolve(destination);
   const host = processDirsEnv();
   if (kind === "file") {
+    const target = linkedFile(path);
+    if (target !== path) await assertDestinationOutsideView(target, kind, [], configPath);
+    if (isHardLinkToViewPage(path)) {
+      throw new CliError(
+        `${destination} is a link to a page of the human view, which the export would overwrite; ` +
+          "name another destination",
+      );
+    }
     const name = basename(path).replace(/\p{Default_Ignorable_Code_Point}/gu, "");
     if (!MARKDOWN_FILE_RE.test(name)) return;
     if (isViewPageFile(path)) throw new ViewPageWriteError(path);
   } else {
     // A folder outside the view needs no page name to be judged.
-    const view = configuredViewTargetDirWith(host);
+    const view = configuredViewTargetDirWith(host, configPath);
     if (view === null || !isPathInsideResolved(path, view, host.platform)) return;
   }
   const { viewFolderRefusalWith } = await (
@@ -290,6 +325,7 @@ export async function assertDestinationOutsideView(
   // Judged from the destination's own folder: the view may stand anywhere.
   const refusal = viewFolderRefusalWith(dirname(path), basename(path), "an export", host, {
     container: kind === "folder",
+    ...(configPath !== undefined ? { configPath } : {}),
   });
   if (refusal !== null) throw new CliError(refusal);
 }

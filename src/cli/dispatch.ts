@@ -928,7 +928,7 @@ async function cmdExportConfig(argv: string[]): Promise<number> {
   const output = String(flags["output"]);
   // A destination the caller names is no way past a migration gate.
   assertDestinationOutsideGatedVault(output);
-  await assertDestinationOutsideView(output);
+  await assertDestinationOutsideView(output, "file", [], flags["config"] as string | undefined);
   try {
     mkdirSync(resolve(output, ".."), { recursive: true });
     writeFileSync(output, JSON.stringify(verdict.payload, sortedReplacer, 2) + "\n", "utf8");

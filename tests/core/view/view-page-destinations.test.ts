@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -122,6 +123,50 @@ test("a page of another machine's view is refused by its own id line", async () 
   await expect(assertDestinationOutsideView(join(vault, "rules.md"))).rejects.toThrow(
     /page of the human view/,
   );
+});
+
+test.each([
+  ["a symbolic link", symlinkSync],
+  ["a hard link", linkSync],
+] as const)("an export through %s of another name leaves the page as it is", async (_n, link) => {
+  const page = join(vault, "rules.md");
+  const dump = join(vault, "dump.json");
+  writeFileSync(page, PAGE);
+  try {
+    link(page, dump);
+  } catch {
+    return; // this system makes no such link
+  }
+  const result = await runCli(["export-config", "--output", dump]);
+  expect(result.returncode).not.toBe(0);
+  expect(result.stderr).toContain("human view");
+  expect(readFileSync(page, "utf8")).toBe(PAGE);
+});
+
+test("an export through a link plants no missing page of the view", async () => {
+  process.env[VIEW_TARGET_ENV] = vault;
+  const dump = join(vault, "dump.json");
+  try {
+    symlinkSync(join(vault, "rules.md"), dump);
+  } catch {
+    return; // this system makes no such link
+  }
+  await expect(assertDestinationOutsideView(dump)).rejects.toThrow(/human view/);
+  // A link to a file that is no page stays a destination.
+  symlinkSync(join(vault, "mine.json"), join(vault, "other.json"));
+  await assertDestinationOutsideView(join(vault, "other.json"));
+});
+
+test("the view of the configuration the command names is judged, not the default one", async () => {
+  delete process.env[VIEW_TARGET_ENV];
+  const config = join(vault, "given.yaml");
+  writeFileSync(config, `vault: ${vault}\nview_target: ${vault}\n`);
+  const page = join(vault, "rules.md");
+  await assertDestinationOutsideView(page);
+  const result = await runCli(["export-config", "--config", config, "--output", page]);
+  expect(result.returncode).not.toBe(0);
+  expect(result.stderr).toContain("human view");
+  expect(existsSync(page)).toBe(false);
 });
 
 test("the config export leaves a page as it is", async () => {
