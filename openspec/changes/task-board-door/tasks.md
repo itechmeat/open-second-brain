@@ -92,5 +92,5 @@ Each of 3.2 and 3.3 begins with the failing rows of G7 for its members and bring
 
 - [x] 7.1 Run the violations of Decision 1 and each guard of section 1 in a disposable copy.
 - [x] 7.2 Compare the recorded answers, records and files of 0.3.
-- [ ] 7.3 Run `bun run typecheck`, `bun run lint`, `bun run pack:check`, `bun run boundaries:catalogue`, `bun run boundaries:check`, `bun run boundaries:measure -- --module core/board --compare` against the saved base, `bun run fmt:check`, `bun run check:paths:strict`, `bun run catalog:check`, `openspec validate task-board-door --strict`, the full suite, and the Python plugin tests if a tool description changed.
-- [ ] 7.4 Remove the evidence folder and every temporary copy.
+- [x] 7.3 Run `bun run typecheck`, `bun run lint`, `bun run pack:check`, `bun run boundaries:catalogue`, `bun run boundaries:check`, `bun run boundaries:measure -- --module core/board --compare` against the saved base, `bun run fmt:check`, `bun run check:paths:strict`, `bun run catalog:check`, `openspec validate task-board-door --strict`, the full suite, and the Python plugin tests if a tool description changed.
+- [x] 7.4 Remove the evidence folder and every temporary copy.

@@ -99,3 +99,9 @@ Each was made alone in a disposable copy, and the named test or the gate failed.
 - The base is the dream module, the search module and the corrections of topics and of the freeze together. No total of the 43 points stands above it; the table of Decision 6 holds both figures.
 - The comparison of all 675 load points with `accepted-loads.json` has no finding.
 - 325 pinned figures of 18 route and hook tests were measured again, and each pin with slack is lowered to its figure.
+
+## Checks at the end
+
+- The whole suite in four shards on the bun of the build: 44494 pass, 73 skip, 3 fail. The three were an importer list that did not know the door, a preview of the door tool that two constant imports held back, and a source of the dream the ownership list had not named. They are repaired, and their files with every test of the board, the pages, the view and the hooks pass: 4614, then the register of forwarding paths alone. The suite was not run again as a whole.
+- Types, lint, pack list, boundaries, load comparison, format, paths, catalog, links, mirrors and this specification: no finding. The bundle does not change.
+- No description or schema of a tool changed, so the Python plugin tests were not run.
