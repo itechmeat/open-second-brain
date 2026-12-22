@@ -131,6 +131,11 @@ import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
  */
 export type ReferencePlace = "vault" | "shared" | "private" | "machine";
 
+/** Whether a caller below local reach may be told of something in `place`. */
+export function isNameablePlace(place: ReferencePlace): boolean {
+  return place === "vault" || place === "shared";
+}
+
 /** A place that may name payloads and could not be read. */
 export interface UnreadReferencePlace {
   /** Named like {@link PayloadReferrer.path}; `.` for the vault folder itself. */
@@ -300,15 +305,13 @@ export function scanPayloadReferences(
     .filter((path) => path.trim() !== "")
     .map((path) => path.replace(/(?<=.)\/+$/, ""));
   let unlisted = 0;
-  const miss = (
-    path: string,
-    reason: string,
-    ignorable = true,
-    place: ReferencePlace = "vault",
-  ): void => {
+  let unlistedNameable = false;
+  const miss = (path: string, reason: string, ignorable: boolean, place: ReferencePlace): void => {
     if (ignorable && ignored.some((at) => path === at || path.startsWith(`${at}/`))) return;
-    if (unread.length >= MAX_UNREAD_LISTED) unlisted++;
-    else unread.push(Object.freeze({ path, reason, ignorable, place }));
+    if (unread.length >= MAX_UNREAD_LISTED) {
+      unlisted++;
+      unlistedNameable ||= isNameablePlace(place);
+    } else unread.push(Object.freeze({ path, reason, ignorable, place }));
   };
   const outside: OutsideReferences = vaultOnly
     ? { folders: [], gaps: [] }
@@ -340,10 +343,12 @@ export function scanPayloadReferences(
     at: "",
     everyFile: false,
     visit: (rel, path, linked) =>
-      scanVaultFile(rel, path, linked, add, (reason) => miss(rel, reason)),
+      scanVaultFile(rel, path, linked, add, (reason) =>
+        miss(rel, reason, true, vaultFilePlace(rel)),
+      ),
     miss: (rel, reason) => {
       if (rel === "") closed.add(vault);
-      miss(rel === "" ? "." : rel, reason, rel !== "");
+      miss(rel === "" ? "." : rel, reason, rel !== "", vaultFilePlace(rel));
     },
   });
   if (own) opened.push(vault);
@@ -374,12 +379,13 @@ export function scanPayloadReferences(
   const expanded = new Set<string>();
   const queue = [...refs.keys()];
   const contained = new Map<string, ReadonlyArray<string>>();
+  const unreadPayloads = new Map<string, string>();
   while (queue.length > 0) {
     const sha256 = queue.shift()!;
     if (expanded.has(sha256)) continue;
     expanded.add(sha256);
     const inner = payloadRefsInside(vault, sha256, configPath, (reason) =>
-      miss(posix.join(BRAIN_PAYLOADS_REL, `${sha256}.txt`), reason),
+      unreadPayloads.set(sha256, reason),
     );
     contained.set(sha256, inner);
     for (const child of inner) if (!expanded.has(child)) queue.push(child);
@@ -395,10 +401,15 @@ export function scanPayloadReferences(
   const remote = spread((r) => r.remoteReadable);
   // A payload may be named below local reach only when a file that may be
   // names it, directly or through such a payload.
-  const nameable = spread((r) => r.place === "vault" || r.place === "shared");
+  const nameable = spread((r) => isNameablePlace(r.place));
+  const payloadPlace = (sha256: string): ReferencePlace =>
+    nameable.has(sha256) ? "vault" : "private";
+  for (const [sha256, reason] of unreadPayloads) {
+    miss(posix.join(BRAIN_PAYLOADS_REL, `${sha256}.txt`), reason, true, payloadPlace(sha256));
+  }
   for (const [sha256, inner] of contained) {
     const path = posix.join(BRAIN_PAYLOADS_REL, `${sha256}.txt`);
-    const place = nameable.has(sha256) ? "vault" : "private";
+    const place = payloadPlace(sha256);
     for (const child of inner) add(child, { path, place, remoteReadable: remote.has(sha256) });
   }
   if (unlisted > 0) {
@@ -407,7 +418,7 @@ export function scanPayloadReferences(
         path: MORE_UNREAD,
         reason: `${unlisted} more place(s) could not be read either`,
         ignorable: false,
-        place: "machine",
+        place: unlistedNameable ? "vault" : "machine",
       }),
     );
   }
@@ -790,6 +801,12 @@ function nearestRoot(roots: ReadonlySet<string>, path: string): string | null {
   }
 }
 
+/** Where a path of the vault folder lies: a store kept there has its private partition too. */
+function vaultFilePlace(rel: string): ReferencePlace {
+  const held = `${STORE_VAULT_DIR}/private`;
+  return rel === held || rel.startsWith(`${held}/`) ? "private" : "vault";
+}
+
 function scanVaultFile(
   rel: string,
   path: string,
@@ -821,11 +838,7 @@ function scanVaultFile(
   // read (see the module docblock). A store in the vault that cannot be
   // opened is met here as plain files. A folder outside may hold anything,
   // a copy of the private partition too, so it is not named below local reach.
-  const place = linked
-    ? "machine"
-    : rel.startsWith(`${STORE_VAULT_DIR}/private/`)
-      ? "private"
-      : "vault";
+  const place = linked ? "machine" : vaultFilePlace(rel);
   for (const sha256 of refsInFile(path, miss)) {
     add(sha256, { path: rel, place, remoteReadable: false });
   }

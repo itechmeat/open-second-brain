@@ -43,7 +43,7 @@ The system SHALL list and remove payloads under the same machine config it count
 
 ### Requirement: An incomplete count removes nothing
 
-The system SHALL call no payload unreferenced while a place that may name one could not be read. `o2b brain payload gc` SHALL then name each such place with a reason, remove nothing and exit 1.
+The system SHALL call no payload unreferenced while a place that may name one could not be read. `o2b brain payload gc` SHALL then name each such place with a reason, remove nothing and exit 1. With no payload stored it SHALL read nothing, name no place and exit 0.
 
 #### Scenario: Unreadable page or folder
 
@@ -67,7 +67,7 @@ The system SHALL call no payload unreferenced while a place that may name one co
 
 ### Requirement: The finding keeps the private partition hidden
 
-The doctor SHALL report an incomplete count as `payload-scan-incomplete`. Below local reach a gap in the private partition or the machine's own state SHALL change no finding, any other gap SHALL be reported without path, reason or number, no payload SHALL be called unreferenced, and a missing one SHALL be reported only by references outside those two places. With no payload stored the doctor SHALL read the vault alone.
+The doctor SHALL report an incomplete count as `payload-scan-incomplete`. Below local reach a gap in the private partition or the machine's own state SHALL change no finding, any other gap SHALL be reported without path, reason or number, no payload SHALL be called unreferenced, and a missing one SHALL be reported only by references outside those two places. A list of bound vaults, a bound vault and a store that cannot be opened count as the machine's own state. With no payload stored the doctor SHALL read the vault alone and report no incomplete count.
 
 #### Scenario: Unreadable private shard below local reach
 

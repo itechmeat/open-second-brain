@@ -252,6 +252,7 @@ describe("importVaultGraph", () => {
       );
     expect(merge().merged).toEqual(["Notes/Alpha.md"]);
     const once = readFileSync(page, "utf8");
+    expect(once.split("[[Page\\]]")).toHaveLength(2);
     expect(merge().merged).toEqual(["Notes/Alpha.md"]);
     expect(readFileSync(page, "utf8")).toBe(once);
   });
@@ -264,6 +265,9 @@ describe("importVaultGraph", () => {
       "- ```js\n  code\n  ```",
       "> ```\n> code\n> ```",
       "- ```js\n  code\nparagraph",
+      "- > ~~~\n  > code\n  > ~~~",
+      "> ~~~\n> a\n\n> ~~~\n> b\n> ~~~",
+      "> - ~~~\n>   a\n>\n>   b\n>   ~~~",
       "    ~~~\n    indented code\n    ~~~",
     ]) {
       const text = `---\ntitle: Alpha\n---\n${body}\n`;
@@ -289,6 +293,7 @@ describe("importVaultGraph", () => {
     for (const text of [
       "---\ntitle: Alpha\n---\n~~~\nexample",
       "---\ntitle: Alpha\n---\n```\n\t~~~\ncode",
+      "---\ntitle: Alpha\n---\n> - ~~~\n>   a\n>\n>   b",
     ]) {
       writeFileSync(page, text);
       const res = importVaultGraph(

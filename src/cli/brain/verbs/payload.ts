@@ -197,7 +197,7 @@ function payloadGc(
   }
   // A vault this machine does not know to be bound is not in the list, and
   // a payload only it names is called unreferenced.
-  ok(`vaults read: ${result.vaultsRead.join(", ")}`);
+  if (result.vaultsRead.length > 0) ok(`vaults read: ${result.vaultsRead.join(", ")}`);
   if (!complete) {
     for (const gap of result.unread) process.stderr.write(`not read: ${gap.path}: ${gap.reason}\n`);
     return fail(

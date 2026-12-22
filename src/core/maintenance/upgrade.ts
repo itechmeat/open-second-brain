@@ -299,8 +299,8 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeA
   if (escapingLinks.length > 0) {
     process.stderr.write(
       `warning: the snapshot of this upgrade records symbolic links that escape the Brain tree ` +
-        `(${escapingLinks.join(", ")}); a rollback of this run will refuse the archive until they ` +
-        "are replaced. The upgrade replaces each such link with a regular file.\n",
+        `(${escapingLinks.join(", ")}); a rollback of this run will refuse the archive. ` +
+        "The upgrade replaces each named link with a regular file.\n",
     );
   }
   // Through the gate, not `createSnapshot` directly: the gate is what
@@ -415,30 +415,40 @@ function managedTarget(vault: string, file: UpgradeFilePlan): string {
   return lstatSync(target, { throwIfNoEntry: false })?.isFile() === true ? target : path;
 }
 
-/** Whether the snapshot's symlink check would refuse `path` on restore. */
+/** Links followed before a chain is taken for a loop, as the system does. */
+const MAX_LINK_HOPS = 40;
+
+/**
+ * Whether the restore refuses the snapshot for `path`: for a link there, in
+ * its chain or in the place of a folder on the way. Every link is judged as
+ * the restore judges it: by its text, resolved in a tree that is not this
+ * vault. A link in an entry the snapshot leaves out is not judged.
+ */
 function snapshotRefusesLink(vault: string, path: string): boolean {
-  if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() !== true) return false;
-  const recorded = readlinkSync(path);
-  if (isAbsolute(recorded)) return true;
   const brain = resolve(brainDirs(vault).brain);
-  let depth = relative(brain, dirname(path))
-    .split(sep)
-    .filter((part) => part !== "" && part !== ".").length;
-  for (const part of linkTargetParts(recorded)) {
-    if (part === "" || part === ".") continue;
-    if (part === "..") {
-      depth -= 1;
-      if (depth < 0) return true;
-    } else {
-      depth += 1;
+  // No folder can be called this, so a target that climbs out of `Brain/`
+  // and back in by name does not land in the tree; the restore refuses it too.
+  const extracted = resolve(sep, "\0");
+  let walked: string[] = [];
+  let ahead = relative(brain, path).split(sep);
+  let hops = 0;
+  while (ahead.length > 0) {
+    const [name, ...rest] = ahead as [string, ...string[]];
+    if (walked.length === 0 && isSnapshotExcludedEntry(name)) return false;
+    const at = join(brain, ...walked, name);
+    if (lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink() !== true) {
+      walked.push(name);
+      ahead = rest;
+      continue;
     }
+    hops += 1;
+    if (hops > MAX_LINK_HOPS) return false;
+    const inTree = relative(extracted, resolve(extracted, ...walked, readlinkSync(at)));
+    if (inTree === ".." || inTree.startsWith(`..${sep}`) || isAbsolute(inTree)) return true;
+    walked = [];
+    ahead = [...(inTree === "" ? [] : inTree.split(sep)), ...rest];
   }
-  try {
-    const target = realpathSync(path);
-    return !target.startsWith(`${realpathSync(brain)}${sep}`);
-  } catch {
-    return false;
-  }
+  return false;
 }
 
 function planBrainYaml(vault: string, configPath: string): UpgradeFilePlan {
