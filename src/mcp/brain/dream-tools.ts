@@ -371,7 +371,7 @@ export async function toolBrainDream(
       default: {
         return {
           action,
-          bundles: listDreamBundles(ctx.vault).map((b) => ({
+          bundles: listDreamBundles(ctx.vault, configOpt.configPath).map((b) => ({
             run_id: b.runId,
             status: b.status,
             staged_at: b.stagedAt,

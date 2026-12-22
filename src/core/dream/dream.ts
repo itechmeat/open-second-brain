@@ -496,7 +496,7 @@ function dreamRun(
   // Lane entries an earlier release filed under another path's id are
   // moved to their own (`store-migration/lane-id-repair.ts`); a no-op once
   // repaired, and never a reason to fail the pass.
-  if (!dryRun && (vault === null || isStoreOnly({ vault }))) {
+  if (!dryRun && (vault === null || isStoreOnly({ vault, configPath }))) {
     try {
       repairLaneEntryIds(vault);
     } catch {
@@ -630,7 +630,10 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
   //    the whole `Brain/` tree between two of the pass's five
   //    checkpoints; the stream, by contrast, is this counter's, which
   //    already owns a `scan` stage.
-  const fullScan = scanBrain(vault, opts.safeguard ? { safeguard: opts.safeguard } : {});
+  const fullScan = scanBrain(vault, {
+    configPath,
+    ...(opts.safeguard ? { safeguard: opts.safeguard } : {}),
+  });
   opts.onScanPreferences?.(fullScan.preferences);
   const scan =
     opts.previewReadable === undefined

@@ -51,7 +51,7 @@ export const inboxArchivableCheck: DoctorCheck = {
     const cfg = ctx.config;
     if (cfg === undefined || !archiveEnabled(cfg)) return;
     const windowDays = cfg.dream.contradiction_window_days;
-    const scan = scanInboxForArchive(ctx.vault);
+    const scan = scanInboxForArchive(ctx.vault, ctx.configPath);
     // On a brain the replay serves, the next pass judges the next window
     // first (dream replay design D10), so the count is that window's.
     const archivable = selectArchivableSignals(

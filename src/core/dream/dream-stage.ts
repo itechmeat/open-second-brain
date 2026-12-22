@@ -282,9 +282,9 @@ function appliedRoot(vault: string): string {
 }
 
 /** Active inbox signals (not processed/) with content hashes. */
-function scanSources(vault: string): DreamStageSource[] {
+function scanSources(vault: string, configPath: string | undefined): DreamStageSource[] {
   const inbox = brainDirs(vault).inbox;
-  if (isStoreOnly({ vault })) {
+  if (isStoreOnly({ vault, ...(configPath !== undefined ? { configPath } : {}) })) {
     // A store-only machine: the live inbox signals of the fold, each hashed
     // over the page it renders, so stage and apply compare like with like.
     return storePagesIn(vault, inbox)
@@ -424,7 +424,7 @@ function stageUnderConfig(vault: string, opts: DreamStageOptions): DreamStageBun
   );
   const plan = projectDreamPlan(summary);
   const salience = projectSalienceGate(summary.salience_gate);
-  const sources = scanSources(vault);
+  const sources = scanSources(vault, opts.configPath);
   const stagedAt = isoSecond(opts.now);
   // Second-resolution ids can collide (same --now, same second): take
   // the first free -N suffix instead of overwriting a prior bundle.
@@ -849,7 +849,7 @@ function retriageUnderConfig(
     const currentThreshold = resolveSalienceThreshold(cfg);
     const items = collectSalienceFoldSet({
       vault,
-      preferences: scanBrain(vault).preferences,
+      preferences: scanBrain(vault, { configPath: opts.configPath }).preferences,
       cfg,
       now: opts.now,
     });
@@ -939,8 +939,12 @@ function discardUnderConfig(vault: string, configPath: string, runId: string): b
   });
 }
 
-/** Staged + applied bundles, newest staged_at first. */
-export function listDreamBundles(vault: string): DreamBundleInfo[] {
+/** Staged + applied bundles of the brain `configPath` names, newest staged_at first. */
+export function listDreamBundles(vault: string, configPath?: string): DreamBundleInfo[] {
+  return withConfigFile(configPath, () => listUnderConfig(vault));
+}
+
+function listUnderConfig(vault: string): DreamBundleInfo[] {
   const out: DreamBundleInfo[] = [];
   for (const [root, status] of [
     [stagedRoot(vault), "staged"],

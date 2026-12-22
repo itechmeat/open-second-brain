@@ -530,7 +530,7 @@ async function brainDream(argv: string[]): Promise<number> {
     }
 
     if (action === "list") {
-      const bundles = listDreamBundles(vaultFor(`dream ${action}`));
+      const bundles = listDreamBundles(vaultFor(`dream ${action}`), config);
       if (asJson) {
         okJson({
           bundles: bundles.map((b) => ({

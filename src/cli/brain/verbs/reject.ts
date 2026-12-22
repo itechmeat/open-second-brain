@@ -114,7 +114,9 @@ export async function cmdBrainReject(argv: string[]): Promise<number> {
   if (resolveNearDuplicateRetireSiblingsEnabled(config)) {
     try {
       siblings = rules.planRetireSiblings(
-        rules.retireSiblingPool(scanBrain(vault).preferences.map((p) => p.pref)),
+        rules.retireSiblingPool(
+          scanBrain(vault, { configPath: config }).preferences.map((p) => p.pref),
+        ),
         [
           {
             id: `pref-${slug}`,

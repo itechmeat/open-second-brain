@@ -86,6 +86,8 @@ export interface ScanBrainOptions {
    * the full run exactly what it did before.
    */
   readonly onProgress?: ProgressSink;
+  /** The machine config whose store the pages are read from; absent: the default config. */
+  readonly configPath?: string;
 }
 
 /** The per-file boundary every collector crosses: deadline, then tick. */
@@ -116,9 +118,13 @@ function markdownFilesIn(dir: string): string[] {
  * the store's folds on a store-only one (task 2.10), already sorted by
  * name the same way.
  */
-function memoryPagesIn(vault: string | null, folder: MemoryFolder): MemoryPage[] {
+function memoryPagesIn(
+  vault: string | null,
+  folder: MemoryFolder,
+  configPath: string | undefined,
+): MemoryPage[] {
   return (
-    storeMemoryPages(vault, folder) ??
+    storeMemoryPages(vault, folder, configPath !== undefined ? { configPath } : {}) ??
     markdownFilesIn(brainDirs(legacyVaultOf(vault, "memoryPagesIn"))[folder]).map((full) =>
       legacyMemoryPage(legacyVaultOf(vault, "memoryPagesIn"), folder, basename(full)),
     )
@@ -293,20 +299,21 @@ function scanBrainRun(
   progress: ProgressCounter,
 ): ScanResult {
   const dirs = brainDirsOf(vault);
+  const { configPath } = opts;
   // The four listings are `readdirSync` with no parse, so front-loading
   // them costs a directory read each and buys the stage its denominator:
   // the file count IS the unit this stage ticks in, and a reader watching
   // a bare counter cannot tell a scan a tenth of the way through from one
   // about to finish. The stage still opens before the first checkpoint,
   // so an already-elapsed guard leaves a stream that spoke once.
-  const inbox = memoryPagesIn(vault, "inbox");
-  const processed = memoryPagesIn(vault, "processed");
+  const inbox = memoryPagesIn(vault, "inbox", configPath);
+  const processed = memoryPagesIn(vault, "processed", configPath);
   // Archived signals are read as inactive history: the plan never counts
   // them, but a preference whose evidence link resolves to one still
   // derives its sign from it (see `deriveActiveSign`).
-  const archived = memoryPagesIn(vault, "archived");
-  const preferenceFiles = memoryPagesIn(vault, "preferences");
-  const retiredFiles = memoryPagesIn(vault, "retired");
+  const archived = memoryPagesIn(vault, "archived", configPath);
+  const preferenceFiles = memoryPagesIn(vault, "preferences", configPath);
+  const retiredFiles = memoryPagesIn(vault, "retired", configPath);
   progress.start(
     SCAN_STAGE,
     inbox.length +
@@ -350,7 +357,7 @@ function scanBrainRun(
     collect();
   }
 
-  const archivedNames = archivedNamesOf(vault, dirs.archived);
+  const archivedNames = archivedNamesOf(vault, dirs.archived, configPath);
   return {
     signals: withFreeSignalIds(signals, inbox, processed, archivedNames),
     preferences,
@@ -401,8 +408,16 @@ export function sameFile(a: string, b: string): boolean {
 }
 
 /** The archived folder's entry names; the rebuilt pages' names on a store-only machine. */
-function archivedNamesOf(vault: string | null, dir: string): ReadonlySet<string> {
-  const stored = storeMemoryPages(vault, "archived");
+function archivedNamesOf(
+  vault: string | null,
+  dir: string,
+  configPath: string | undefined,
+): ReadonlySet<string> {
+  const stored = storeMemoryPages(
+    vault,
+    "archived",
+    configPath !== undefined ? { configPath } : {},
+  );
   return stored === null ? entryNamesIn(dir) : new Set(stored.map((page) => page.name));
 }
 
@@ -427,14 +442,14 @@ export interface InboxArchiveScan {
  * check: the same walk and the same per-file skips, so the check selects
  * from exactly the records the pass would.
  */
-export function scanInboxForArchive(vault: string | null): InboxArchiveScan {
+export function scanInboxForArchive(vault: string | null, configPath?: string): InboxArchiveScan {
   const dirs = brainDirsOf(vault);
-  const inbox = memoryPagesIn(vault, "inbox");
+  const inbox = memoryPagesIn(vault, "inbox", configPath);
   const signals: SignalRecord[] = [];
   collectSignals(inbox, true, signals, [], { step: () => {} });
   return {
     inboxFiles: inbox.length,
     signals,
-    archivedNames: archivedNamesOf(vault, dirs.archived),
+    archivedNames: archivedNamesOf(vault, dirs.archived, configPath),
   };
 }

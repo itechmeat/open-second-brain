@@ -42,7 +42,7 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 - [x] 1.4 G2 and G3: the failed snapshot and the restore.
 - [x] 1.5 G4: the bundle applied and not archived, in `dream-stage-lifecycle.test.ts`.
 - [ ] 1.6 G5 for `dream run`, the lane, the tools, the scan and the staged forms, with the scope of the correction in place. The second run, without the scope, lists the calls that lack a parameter; it is green at the end of section 3.
-- [ ] 1.7 G7: two brains in one process, with a failed claim release in each.
+- [x] 1.7 G7: two brains in one process, with a failed claim release in each.
 
 ## 2. Names and ledgers (design Decisions 3 and 6)
 
