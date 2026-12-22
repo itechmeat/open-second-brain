@@ -792,9 +792,8 @@ export function tarPathArg(path: string, platform: NodeJS.Platform = process.pla
  * directory this walk could not read would be archived EMPTY, and bsdtar
  * (macOS, Windows `tar.exe`) reports success for that - a recovery point
  * silently missing data. An entry that vanished mid-walk (ENOENT) is left
- * out, and noted in `notes` unless its name is a lock's or an atomic write's:
- * a page renamed meanwhile is in the tree under a name this listing may not
- * have. Any other error is thrown as a {@link BrainSnapshotError} naming the
+ * out, and noted in `notes` unless its name is an atomic write's: a page
+ * renamed meanwhile is in the tree under a name this listing may not have. Any other error is thrown as a {@link BrainSnapshotError} naming the
  * path.
  */
 export function sortedMembers(
@@ -806,7 +805,7 @@ export function sortedMembers(
   const abs = Buffer.concat([Buffer.from(vault), SLASH, rel]);
   const name = memberName(rel);
   const vanished = (): Buffer[] => {
-    if (!isAtomicWriteTemp(name) && !name.endsWith(".lock")) notes?.vanished.push(rel);
+    if (!isAtomicWriteTemp(name)) notes?.vanished.push(rel);
     return [];
   };
   let entries: Buffer[];
@@ -821,7 +820,9 @@ export function sortedMembers(
     // Any answer but content leaves it out, `vanished` included: an entry
     // gone between this `lstat` and the classifier's read is not in the tree.
     const unread = (): unknown => notes?.locks.add(rel.toString("hex"));
-    if (productTransientKind(abs, name, stat, beside, unread) !== null) return [];
+    const kind = productTransientKind(abs, name, stat, beside, unread);
+    if (kind === "vanished") return vanished();
+    if (kind !== null) return [];
     if (!stat.isDirectory()) {
       // An empty `<target>.lock` the rule above does not know: archived, and
       // remembered, because a lock helper's file looks like this between its
@@ -1059,9 +1060,12 @@ export function createSnapshot(
       const members = listTop().flatMap((e) =>
         sortedMembers(vault, Buffer.concat([Buffer.from(`${BRAIN_ROOT_REL}/`), e]), runId, notes),
       );
-      const [gone] = notes.vanished;
+      if (notes.vanished.length > 0 && attempt < SNAPSHOT_VANISHED_ATTEMPTS) continue;
+      // Locks come and go for as long as writers work: a name that ends as
+      // theirs never fails the snapshot, once the tree was listed again for a
+      // content file of that name that was only renamed.
+      const gone = notes.vanished.find((rel) => !memberName(rel).endsWith(".lock"));
       if (gone !== undefined) {
-        if (attempt < SNAPSHOT_VANISHED_ATTEMPTS) continue;
         throw new BrainSnapshotError(
           `${gone.toString()} vanished while Brain/ was listed, each of ${attempt} times, so the ` +
             "archive could miss a file that was only renamed; run it again once sync is quiet",

@@ -8,7 +8,7 @@
  * file outside the vault root.
  */
 
-import { lstatSync, realpathSync, statSync } from "node:fs";
+import { lstatSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import {
   basename,
   dirname,
@@ -293,6 +293,47 @@ function assertNotAFile(path: string): void {
   err.code = "ENOTDIR";
   err.path = path;
   throw err;
+}
+
+/** How many links that lead nowhere {@link landingPath} follows: a chain that turns on itself ends. */
+const MAX_DANGLING_HOPS = 40;
+
+/**
+ * The real path of `path`, or of its deepest existing ancestor with the
+ * missing tail appended. A link whose target is not there yet is followed
+ * to that target, since a plain write through it creates the target. It
+ * never throws: what cannot be resolved stays as written.
+ */
+export function landingPath(path: string): string {
+  let head = resolve(path);
+  const tail: string[] = [];
+  let hops = 0;
+  for (;;) {
+    try {
+      return join(realpathSync(head), ...tail.toReversed());
+    } catch {
+      const parent = dirname(head);
+      const target = hops < MAX_DANGLING_HOPS ? linkTargetOf(head) : null;
+      if (target !== null) {
+        hops += 1;
+        head = target;
+        continue;
+      }
+      if (parent === head) return resolve(path);
+      tail.push(basename(head));
+      head = parent;
+    }
+  }
+}
+
+/** The absolute path the link at `path` names, or `null` when `path` is no link. */
+function linkTargetOf(path: string): string | null {
+  try {
+    const target = readlinkSync(path);
+    return resolve(realpathSync(dirname(path)), target);
+  } catch {
+    return null;
+  }
 }
 
 /**
