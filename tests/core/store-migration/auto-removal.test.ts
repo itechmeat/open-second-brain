@@ -180,6 +180,14 @@ describe("the session line", () => {
     expect(autoRemovalNoticeFor(removed, T0, false)?.code).toBe("legacy_tree_removed");
     expect(autoRemovalNoticeFor({ ...removed, shown_removed: true }, T0, false)).toBeNull();
   });
+
+  test("the folder of the versions a move replaced is named, however long the reason is", () => {
+    const replaced = "/state/legacy-archive/2026-11-08.replaced";
+    for (const outcome of ["removed", "refused"] as const) {
+      const state = { at: T0.toISOString(), outcome, reason: "r".repeat(300), replaced };
+      expect(autoRemovalNoticeFor(state, T0, true)?.message).toContain(replaced);
+    }
+  });
 });
 
 describe("a vault whose cohort is two machines", () => {

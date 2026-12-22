@@ -43,6 +43,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const AT = "2026-11-08T10:00:00.000Z";
 const PAGE = "Brain/preferences/pref-open.md";
+const INDEX = ".open-second-brain/brain.sqlite";
 const LATE = "Brain/inbox/2026-11-08-secret.md";
 /** Every how many changes a run is stopped, to bound the time; 1 stops at every one. */
 const STEP = 17;
@@ -162,13 +163,12 @@ describe("what a removal of an earlier release left when it stopped", () => {
 
   test("an index started again empty in the vault does not stop the removal", () => {
     const r = ready();
-    const index = ".open-second-brain/brain.sqlite";
-    const old = r.before.get(index)!;
+    const old = r.before.get(INDEX)!;
     expect(old.length).toBeGreaterThan(0);
     mkdirSync(r.archive, { recursive: true });
     renameSync(join(r.a.vault, ".open-second-brain"), join(r.archive, ".open-second-brain"));
     journal(r);
-    r.a.write(index, "");
+    r.a.write(INDEX, "");
     expectRemoved(r, remove(r).result);
     // Neither index is kept: a rebuild recreates it.
     const kept = filesBelow(dirname(r.archive));
@@ -287,14 +287,17 @@ describe("a tree put back into the vault across volumes", () => {
   test("a page written in the vault since stays, beside the version it replaced", () => {
     const r = heldBack();
     r.a.write(PAGE, "written since\n");
+    // An index started again meanwhile: the one it replaces is not kept.
+    r.a.write(INDEX, "");
     // Half a copy the stopped run was making is not left behind either.
     writeFileSync(`${r.archive}.partial`, "half");
     const result = remove(r).result;
     expect(result).toMatchObject({ removed: false, reason: "held-back" });
     if (result?.removed !== false || result.reason !== "held-back") throw new Error("not held");
     expect(readFileSync(at(result.replaced!, PAGE), "utf8")).toBe(r.before.get(PAGE)!);
+    expect(filesBelow(result.replaced!).map((path) => basename(path))).toEqual([basename(PAGE)]);
     expect(existsSync(`${r.archive}.partial`)).toBe(false);
-    expect(lost(r, new Map([...r.before, [PAGE, "written since\n"]]))).toEqual([]);
+    expect(lost(r, new Map([...r.before, [PAGE, "written since\n"]]))).toEqual([INDEX]);
     const kept = filesBelow(dirname(r.archive)).map((path) => readFileSync(path, "utf8"));
     expect(kept).toContain(r.before.get(PAGE)!);
   });

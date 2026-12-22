@@ -341,15 +341,23 @@ function moveAcross(from: string, to: string, staging: string, replaced: string)
 /** Where the versions a move of `archive` replaces are kept: beside it. */
 const replacedBeside = (archive: string): string => `${archive}.replaced`;
 
-/** That folder when it holds a file, else undefined. */
-function replacedKept(archive: string): string | undefined {
+/**
+ * That folder when it holds a file, else undefined. An index or a cache the
+ * move replaced is dropped first: it is as rebuildable as in the archive.
+ */
+function replacedKept(
+  vault: string,
+  archive: string,
+  catalogue: ReturnType<typeof migrationCatalogue>,
+): string | undefined {
   const replaced = replacedBeside(archive);
+  if (existsSync(replaced)) dropRebuildable(vault, replaced, catalogue);
   return existsSync(replaced) && !holdsNoFile(replaced) ? replaced : undefined;
 }
 
 /** What an error adds to name that folder, once it holds a file. */
-function replacedNote(archive: string): string {
-  const replaced = replacedKept(archive);
+function replacedNote(...of: Parameters<typeof replacedKept>): string {
+  const replaced = replacedKept(...of);
   return replaced === undefined ? "" : `; the versions the move replaced are kept in ${replaced}`;
 }
 
@@ -436,7 +444,12 @@ function heldBackRefusal(
  * A root the vault holds again (sync recreated it) cannot go back; then
  * the journal stays, so the archive is named and a rollback still refuses.
  */
-function putBack(vault: string, archive: string, journal: string): void {
+function putBack(
+  vault: string,
+  archive: string,
+  journal: string,
+  catalogue: ReturnType<typeof migrationCatalogue>,
+): void {
   const blocked: string[] = [];
   const staging = putBackStaging(vault);
   for (const top of readdirSync(archive).toSorted()) {
@@ -452,7 +465,7 @@ function putBack(vault: string, archive: string, journal: string): void {
     throw new Error(
       `the legacy tree could not be put back from ${archive}: the vault holds ` +
         `${blocked.join(", ")} again; move them back by hand, then run the removal again` +
-        replacedNote(archive),
+        replacedNote(vault, archive, catalogue),
     );
   }
   rmSync(journal, { force: true });
@@ -711,12 +724,12 @@ function removeUnderGate(
   // Held back: the item is in no store this machine writes, and the tree
   // would be its only copy. A resumed removal puts back what it moved.
   if (transition.held_back > 0) {
-    if (resumed !== null) putBack(vault, resumed.archive, journal);
+    if (resumed !== null) putBack(vault, resumed.archive, journal, catalogue);
     return heldBackRefusal(
       store,
       transition.held_back,
       pending,
-      resumed === null ? undefined : replacedKept(resumed.archive),
+      resumed === null ? undefined : replacedKept(vault, resumed.archive, catalogue),
     );
   }
 
@@ -748,26 +761,28 @@ function removeUnderGate(
     ...(options.archiveImportHooks !== undefined ? { hooks: options.archiveImportHooks } : {}),
   });
   if (final.held_back > 0) {
-    putBack(vault, archive, journal);
-    return heldBackRefusal(store, final.held_back, pending, replacedKept(archive));
+    putBack(vault, archive, journal, catalogue);
+    return heldBackRefusal(
+      store,
+      final.held_back,
+      pending,
+      replacedKept(vault, archive, catalogue),
+    );
   }
   // A legacy writer that opened a file before the move keeps appending to
   // it in the archive (POSIX moves an open file with its handle). Recording
   // the removal now would leave what it wrote after the last pass only in
   // this machine's archive: the tree goes back, and the next run retries.
   if (!final.converged) {
-    putBack(vault, archive, journal);
+    putBack(vault, archive, journal, catalogue);
     throw new Error(
       `the moved legacy tree kept changing through ${final.passes} import passes; it was put ` +
         "back. Run the removal again once the machines on the old release are quiet" +
-        replacedNote(archive),
+        replacedNote(vault, archive, catalogue),
     );
   }
   const skipped = dropRebuildable(vault, archive, catalogue);
-  // An index the move replaced is as rebuildable as the one it left out.
-  const replaced = replacedBeside(archive);
-  if (existsSync(replaced)) dropRebuildable(vault, replaced, catalogue);
-  const kept = replacedKept(archive);
+  const replaced = replacedKept(vault, archive, catalogue);
   appendRecord(store, {
     partition: "shared",
     stream: MIGRATION_STREAM,
@@ -808,7 +823,7 @@ function removeUnderGate(
   return {
     removed: true,
     archive,
-    ...(kept === undefined ? {} : { replaced: kept }),
+    ...(replaced === undefined ? {} : { replaced }),
     moved,
     skipped: skipped.map((s) => s.path),
     skipped_sizes: skipped.toSorted((x, y) => y.bytes - x.bytes || x.path.localeCompare(y.path)),
