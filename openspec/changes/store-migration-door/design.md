@@ -73,11 +73,9 @@ A declared unit may keep no edge to an inner file of a declared module, and six 
 | A restore never writes or deletes through a link or outside its root; restored secrets and their folders are readable by their owner only | second | `restore-paths.test.ts` |
 | A store of an unknown format is refused by an open, an append, an initialisation and a migration before any write, and the session hooks survive it | second | `tests/core/store/newer-format.test.ts` |
 | Two vaults on one store have their own watermark and throttle | second | `two-vault-throttle.test.ts` |
-| One removal marker for each vault; a torn marker, `rollback.json` or `removal.json` is told from an absent one; a cut log row does not swallow the next; a damaged snapshot falls back to the kept copy | second, expected | no test yet; task 0.3 confirms the line and names its test |
+| One removal marker for each vault; a torn marker, `rollback.json` or `removal.json` is told from an absent one; a cut log row does not swallow the next; a damaged snapshot falls back to the kept copy | second | `torn-records.test.ts` |
 | A freeze survives the migration and the rollback, whether or not its marker can be read; a freeze that was lifted does not return | part 1, a change of its own before the ports | `freeze-carried.test.ts` |
 | A token revoked or rotated on the switched machine does not become valid by a rollback, also when the machine kept a map of its own | part 1, as above | `device-config.test.ts` |
-
-The row on the removal marker is not proven. A line of it that the merged correction does not hold becomes a line of the next table, with its test written first.
 
 **Without a test.** Section 1 of the tasks writes these on the merged corrections, before other files of the unit change. G7 and G8 describe the state after the ports and are written with each port.
 
@@ -173,7 +171,7 @@ Task 4.1 repeats the list on the merged base, one evidence row for each catch. T
 
 ## Decision 6. Loads
 
-**The base.** For each part it is the merged tree it starts from. Search part 1 and the two corrections change files below, so task 0.3 measures again, and the design is corrected with the result. The comparison is of sets: for each traced point the evidence lists the files that left and that arrived. A file may arrive only if this section names it for that point, and no total rises at a hook or a route of another module. No pin is raised; a pin with slack is lowered.
+**The base.** For each part it is the merged tree it starts from. The base below is the tree with search part 1 and without this change (M). The head is part 1 without M4 and M5, with the corrections merged (M); M4 and M5 add no file by design, and task 6.2 measures them. The comparison is of sets: for each traced point the evidence lists the files that left and that arrived. A file may arrive only if this section names it for that point, and no total rises at a hook or a route of another module. No pin is raised; a pin with slack is lowered.
 
 **New files of part 1.** `auto-removal-notice.ts` holds the state record, `peekAutoRemovalNotice` and `startAutoLegacyRemoval` with its check. `relocation-surface.ts` holds the relocation line and its texts. `hooks/lib/device-audit-dir.ts` holds `deviceHookAuditDir`, which the four hooks import; `auto-render.ts` loses it. `ensure-current.ts` imports `auto-worker.ts` on its foreground path only. `src/cli/store.ts` imports `store-move.ts` when that verb runs.
 
@@ -182,38 +180,45 @@ Task 4.1 repeats the list on the merged base, one evidence row for each catch. T
 | Set | Files |
 | --- | --- |
 | W, the run | of the unit: `backup`, `brain-settings`, `catalogue`, `cohort-in-flight`, `cohort-status`, `convert`, `destinations`, `device-evidence`, `device-silence`, `device-state-layout`, `dry-run`, `exporters`, `import-batch`, `incremental-reads`, `lane-entry-records`, `lane-map`, `later`, `legacy-claims`, `legacy-scan`, `local-state`, `migrate`, `migration-host`, `move-into-vault`, `outcome`, `removal`, `retire-adopted`, `rollback`, `row-records`, `sizes`, `surface-map`, `sync-leftovers`, `transition-watermark`, `transition`, `auto-removal` |
-| F, what only the run needs | `permissions/legacy-conflict.ts` of policy, `owner-only-copy.ts` and `device-token-path.ts` of secrets, `commitments/decisions/receipts.ts`, `project-history/git/store.ts` and `git/reader.ts`, `runtime/device-config.ts`, `runtime/permission-warnings.ts`, `state/layout-names.ts`, `state/surfaces.ts`, `store/removal-marker.ts`, `store/read/signals.ts`, `brain/offset-cursor.ts` |
+| F, what only the run needs | `permissions/legacy-conflict.ts` of policy, `owner-only-copy.ts` and `device-token-path.ts` of secrets, `commitments/decisions/receipts.ts`, `project-history/git/store.ts` and `git/reader.ts`, `runtime/device-config.ts`, `runtime/permission-warnings.ts`, `state/layout-names.ts`, `state/surfaces.ts`, `store/read/signals.ts`, `brain/offset-cursor.ts` |
 | H, the host record | `src/cli/store-migration-host.ts`, `brain/vault-seed.ts`, `dream/owner/create.ts`, `dream/owner/status.ts`, `store/store-init.ts`, `upkeep/init-store.ts`, `view/writer.ts` |
 
 **Files that may arrive.** N: `auto-removal-notice.ts`. L: `relocation-surface.ts`. A: `hooks/lib/device-audit-dir.ts`. B: `src/core/rules/index.ts` and `src/core/rules/open.ts`. C: `src/core/claims/index.ts` and `src/core/claims/open.ts`. S: of secrets `index.ts`, `attestation-paths.ts`, `bundle.ts`, `exec.ts`, `sync-exposure.ts` and `token-store.ts`. D, part 2: `index.ts` and `open.ts` of the unit. `store/store-relocation.ts` stays where L is loaded.
 
-| Traced point | Base (M) | Left by part 1 (P) | Arrives | Head at most (P) |
+| Traced point | Base (M) | Left (M) | Arrived (M) | Head (M) |
 | --- | --- | --- | --- | --- |
-| `active-inject` | 930 | 57: W, F, H, `auto-worker`, `auto-claimed-writes` | N, L | 875 |
-| `subagent-inject` | 666 | 68: W, F and the snapshot files | N, L | 600 |
-| `subagent-inject`, sub-agent delivery | 669 | 63, as above | N, L | 608 |
-| `pulse-reply` | 533 | 168: the view pass with 21 files of the unit | A | 366 |
-| `pulse-session-end` | 525 | 168, as above | A | 358 |
-| `stop-log-guardrail` | 511 | 266, as above | A | 246 |
-| `view-render` | 487 | 29: inner files of claims, rules, policy, secrets, project history and commitments | A, B; `preference-body.ts`, `preference-store.ts`, `store/preference-fields.ts` and `audit/attestation/store-facts.ts` stay | 465; 467 with D |
-| `status` | 712 | 70: W, F and the snapshot files | N, L | 644 |
-| `onboarding` | 752 | 69, as above | N, L | 685 |
-| `brain doctor`, `brain status` | 1067, 1117 | 33: the part of W the doctor does not read | N, L | 1036, 1086 |
-| `store status` | 540 | 124: W, F and the snapshot files | N, L | 418 |
-| `brain_status`, `brain_doctor`, `second_brain_status`, `brain_note` | 1615, 1612, 1597, 1599 | 20 each | N, L | 1597, 1594, 1579, 1581 |
+| `active-inject` | 832 | 54 | N, L | 780 |
+| `subagent-inject` | 461 | 94 | N, L | 369 |
+| `subagent-inject`, sub-agent delivery | 483 | 80 | N, L | 405 |
+| `pulse-reply` | 523 | 157 | - | 366 |
+| `pulse-session-end` | 515 | 158 | - | 357 |
+| `stop-log-guardrail` | 501 | 231 | - | 270 |
+| `view-render` | 477 | 15 | B | 464 |
+| `status` | 555 | 76 | L | 480 |
+| `onboarding` | 559 | 93 | N, L | 468 |
+| `brain doctor` | 985 | 28 | L | 958 |
+| `brain status` | 1030 | 28 | L | 1003 |
+| `brain dream` | 819 | 2 | B | 819 |
+| `brain_status` | 1522 | 19 | N, L | 1505 |
+| `brain_doctor` | 1516 | 19 | N, L | 1499 |
+| `second_brain_status` | 1500 | 19 | N, L | 1483 |
+| `brain_note` | 1496 | 19 | N, L | 1479 |
 
-The other ten hook rows load no file of the unit (M) and do not change. `brain dream` (853), `brain upgrade` (714), `brain note` (419), `state status` (256) and the notes tools stay at or below their base. The dream pass needs B for M3; the three files of the view pass that it loses pay for them. If the measurement leaves no room, the pass takes the two functions from its own rules handle.
+The other traced hooks and `brain upgrade`, `brain note` and `store status` load the same files on base and head. The trace counts the files below `src`, so A is not in these figures: it adds one file below `hooks` where a hook reads the audit folder. `brain dream` needs B for M3 and pays with two files of the view pass. The files that left are listed by point in `evidence.md`.
 
 **Own routes**
 
-| Route | Base (M) | Part 1 | Part 2 |
-| --- | --- | --- | --- |
-| `brain migrate-store`, five forms; `update --dry-run` | 908 each; 912 | 14 inner files leave, B, C and S arrive (P). The other files of the three doors are loaded today | D arrives; each form loads its own groups only, so `--force-release-gate`, `--dry-run` and `--rollback` fall |
-| `state status`, and `state migrate` without `--apply` | 256 | no file arrives | D and the search door with its opener |
-| `state migrate` and `state rollback` with `--apply` | not traced | the static closure of the secrets door, 56 files beyond the traced form (P), listed by name in the evidence. A move of keys and secrets pays for the door that protects them | as above |
-| `store move-into-vault`; migrate, rollback and removal runs that finish | not traced | measured in task 0.3 | D |
+| Route | Base (M) | Left (M) | Arrived in part 1 (M) | Head (M) | Part 2 (P) |
+| --- | --- | --- | --- | --- | --- |
+| `brain migrate-store`, a run and a resume that finish | 703 | 1 | B, C, S; of policy `index.ts`, `open.ts`, `protect-targets.ts` and `safeguard.ts`; `claims/schema-pack.ts`; `src/cli/owner-copies.ts`; N | 719 | D arrives; a form loads its own groups only |
+| `--rollback`, `--remove-legacy` | 703 | 4 | B, S, `src/cli/owner-copies.ts`, N | 709 | D arrives; a form loads its own groups only |
+| `--dry-run` | 710 | 4 | B, `src/cli/owner-copies.ts`, N | 710 | D arrives; a form loads its own groups only |
+| `state migrate` without `--apply` | 299 | 54 | `shell-quote.ts` | 246 | D arrives; a form loads its own groups only |
+| `state migrate` and `state rollback` with `--apply` | 299 | 13 | S; `crypto.ts`, `device-token-path.ts`, `envelope.ts`, `store.ts` and `value-cipher.ts` of secrets; `agent-identity.ts`, `reliability/audit.ts`, `shell-quote.ts`, `strings.ts`, `src/cli/owner-copies.ts` | 302 | D arrives; a form loads its own groups only |
+| `store move-into-vault`, up to its refusal of a store root the person set | 518 | 104 | N, L | 416 | D arrives; a form loads its own groups only |
+| `update --dry-run` | 714 | 1 | as a run, without N | 729 | as above |
 
-These routes may not exceed their base except for the files named here. Each gets a pin. Time is measured beside the files for `active-inject`, `view-render` and the owned routes: the median of 20 runs on base and head, stated and not pinned.
+These routes may not exceed their base except for the files named here. A move of keys and secrets pays for the door that protects them. Each gets a pin (task 9.3). Time is measured beside the files for `active-inject`, `view-render` and the owned routes: the median of 20 runs on base and head, stated and not pinned.
 
 ## Decision 7. The door (part 2)
 
@@ -275,5 +280,4 @@ The row of `src/core/migration-gate.ts` in `docs/module-store-remainder.md` expi
 
 ## Open questions
 
-1. Whether the dream pass has room for the rules door (task 5.4). Decision 6 names the fallback.
-2. Dated 2026-12-22: when `hooks/lib/active-context.ts` takes the door. Recommendation: with the change that makes the start of a session read its notices asynchronously; until then its edge stays recorded.
+1. Dated 2026-12-22: when `hooks/lib/active-context.ts` takes the door. Recommendation: with the change that makes the start of a session read its notices asynchronously; until then its edge stays recorded.
