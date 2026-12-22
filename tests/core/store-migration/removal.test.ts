@@ -53,6 +53,7 @@ import { readRemovalMarker, sameVaultPath } from "../../../src/core/rules/gates/
 import { RollbackRefusedError } from "../../../src/core/store-migration/rollback.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { setSilenceDays } from "./fixtures/silence.ts";
+import { STOPPED, stopFs } from "./fixtures/stopped-fs.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
@@ -317,17 +318,20 @@ describe("removing the legacy tree", () => {
       LEGACY_ARCHIVE_DIR,
       first.toISOString().replace(/[:.]/g, "-"),
     );
-    // `Brain` cannot move: something already sits at its archive place.
-    mkdirSync(join(archive, "Brain", "blocker"), { recursive: true });
-    expect(() =>
-      removeLegacyTree(a.vault, a.store(), { agent: "t", force: true, now: first }),
-    ).toThrow();
+    // Stopped once the first root is in the archive, before `Brain` moves.
+    const faults = stopFs(1, [archive]);
+    try {
+      expect(() =>
+        removeLegacyTree(a.vault, a.store(), { agent: "t", force: true, now: first }),
+      ).toThrow(STOPPED);
+    } finally {
+      faults.restore();
+    }
     expect(existsSync(join(a.vault, ".open-second-brain"))).toBe(false);
     expect(readRemovalInProgress(a.store())?.archive).toBe(archive);
     // Half removed: a rollback would rebuild half a tree.
     expect(() => rollback(a.vault)).toThrow(RollbackRefusedError);
 
-    rmSync(join(archive, "Brain"), { recursive: true, force: true });
     const done = removeLegacyTree(a.vault, a.store(), {
       agent: "t",
       force: true,

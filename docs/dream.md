@@ -167,6 +167,28 @@ window for more than three days: the owner's device and agent, its last
 covered day, and the command that takes the role here (`o2b dream owner
 --here`).
 
+### Two brains on one machine
+
+A pass works on the brain of the config it was given. With `--config <file>`
+on any `o2b dream` verb, or an MCP server started with `--config`, every read
+and write is of that file's vault and store, whatever
+`OPEN_SECOND_BRAIN_CONFIG` names, and the agent a pass starts gets the same
+config. What names a place directly still outranks the vault and store of
+every config, a given one too: `VAULT_DIR`, the vault a linked project folder
+names, and `OPEN_SECOND_BRAIN_STORE_ROOT`. Before a pass on another brain,
+unset the variables and run it outside a linked folder. `--vault` names the
+vault of the pass alone, not the store.
+
+### What a pass never replaces
+
+On a brain that is still served from its files, a retired rule or a consumed
+signal can meet another text under its name. The text that is there stays.
+The rule retires as `ret-<slug>-2`, the signal is kept as `sig-<date>-<slug>-2`
+with the same id inside, and the log and the rules name them that way. A
+retirement that cannot be written leaves the rule active and is reported as a
+`retire-failed` warning with the reason. A consumed signal that cannot be renamed
+stops the pass with an error that names it, before any rule is written.
+
 ### The state of the day
 
 `o2b dream status` shows whether automatic dream is on, whether this device

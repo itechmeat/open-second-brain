@@ -45,6 +45,8 @@ interface Route {
   readonly base: number;
   /** What the JSON answer holds; absent for a command that answers in text. */
   readonly answer?: Record<string, unknown>;
+  /** What the output says, for a command that answers in text or refuses. */
+  readonly says?: string;
   /** The exit code of the command on the fixture, when it is not zero. */
   readonly exitCode?: number;
   /** Writes what the command needs into the fixture and answers the arguments to add. */
@@ -191,6 +193,7 @@ const ROUTES: ReadonlyArray<Route> = [
     pin: 958,
     base: 1038,
     exitCode: 1,
+    says: "[ERROR]",
   },
   {
     args: ["status", "--json"],
@@ -213,13 +216,18 @@ const ROUTES: ReadonlyArray<Route> = [
     opens: true,
     pin: 1034,
     base: 1119,
+    says: "could not be parsed, so the graph would be incomplete",
   },
   {
     args: ["validate", "--paths", "Notes/route-pin.md", "--json"],
     opens: true,
     pin: 374,
     base: 382,
-    answer: {},
+    answer: {
+      ok: false,
+      selected: 1,
+      findings: [{ severity: "error", page: "Notes/route-pin.md" }],
+    },
     exitCode: 1,
   },
   {
@@ -334,6 +342,7 @@ describe("the commands that hand notes operations to other modules", () => {
       const trace = traceCliRoute(args, envFor(f), f.root, ROUTE_NOW_ISO);
       expect(trace.exitCode).toBe(route.exitCode ?? 0);
       if (route.answer !== undefined) expect(JSON.parse(trace.stdout)).toMatchObject(route.answer);
+      if (route.says !== undefined) expect(trace.stdout + trace.stderr).toContain(route.says);
       console.log(
         `brain ${route.args.join(" ")}: ${trace.files.length} files (before ${route.base})`,
       );
