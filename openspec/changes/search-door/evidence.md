@@ -138,11 +138,20 @@ Each run disabled one behaviour in a disposable copy of the tree and ran `bun te
 | The group `config` imports `search.ts` too | the group case of the load test |
 | `open.ts` imports `search.ts` statically | the closure case and the opener case of the load test |
 | A test imports `brain-store/constants.ts` without an entry | the boundaries gate, rule D1 |
-| `measureVault` checks the members of its configuration after the copy, all of them or only those a setting asks for | the link measurement case of `tests/contract/search-operations-required.test.ts` |
-| A missing operation in a sampled query of the rerank fit is no signal; the refusal does not wait for the other queries | the two refusal cases of `tests/core/search/rerank-fit-check.test.ts` |
-| A missing operation in the doctor pass of the trigger scan is a skipped source | the refusal case of `tests/core/brain/trigger-scan.test.ts` |
-| A context pack loads its last groups after the demand log is written | the pack case of `tests/cli/search-load-failure.test.ts` |
-| `status` loads its store groups outside the guard; `search query` loads its renderer after the refresh | the status and the query case of the same file |
+
+The guards added after the review were run one at a time, each with `bun test <file>`. The untouched copy passes all four files together: 51 pass, 0 fail.
+
+| Behaviour removed | File | Assertion that fails |
+| --- | --- | --- |
+| `measureVault` checks no member before the copy | `tests/contract/search-operations-required.test.ts` | the link measurement case expects a `MissingOperationError`, nothing is raised |
+| `measureVault` checks only the members every setting needs | the same | the same assertion, for the first member a secret reference asks for |
+| `measureVault` leaves out the members of the decision model | the same | the same assertion, for the first member of the decision model |
+| A missing operation in a sampled query of the rerank fit is no signal | `tests/core/search/rerank-fit-check.test.ts` | the refusal case expects the raised error, an inapplicable verdict is returned |
+| The refusal does not wait for the other queries | the same | the settling case expects no answer yet, `answered` is true |
+| A missing operation in the doctor pass of the trigger scan is a skipped source | `tests/core/brain/trigger-scan.test.ts` | the scan is expected to throw, it does not |
+| A context pack loads its last groups after the demand log is written | `tests/cli/search-load-failure.test.ts` | the demand log is expected to be empty, it holds a record |
+| `status` loads its store groups outside the guard | the same | the exit code is expected to be 0, it is 1 |
+| `search query` loads its renderer after the refresh | the same | the group `index` is expected not to be asked for, it is |
 
 Promise 6 fills the state list of the contract page: the build starts of two vaults are in flight together, both stores are caught up, a writer of one index is open while the other is indexed, feedback is folded for one vault, and an old index is counted for each. Two values are not filled there. `servedBuilds` is keyed by the open index itself, and `busySwitchWarned` only limits a repeated warning, so neither can carry a result from one vault to another.
 
