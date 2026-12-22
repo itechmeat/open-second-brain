@@ -680,6 +680,9 @@ function withSignalId(text: string, id: string): string {
 /** Why a planned free name cannot be used after all. */
 const NAME_TAKEN = "the name was taken since the scan";
 
+/** Why a page that was given its new id does not get its new name. */
+const PAGE_CHANGED = "the page changed while it was renamed";
+
 /** Remove a claimed name while it is still the empty page the claim made. */
 function releaseSignalName(path: string): void {
   if (existsSync(path) && statSync(path).size === 0) unlinkWithRetry(path);
@@ -711,6 +714,8 @@ function settleSignalName<T extends { readonly id: string; readonly path: string
       rewritten = true;
       renameWithRetry(sig.path, path, {}, () => {
         if (existsSync(path) && statSync(path).size > 0) throw new Error(NAME_TAKEN);
+        // Another writer's page has not the new id: it stays where it is.
+        if (readFileSync(sig.path, "utf8") !== renamed) throw new Error(PAGE_CHANGED);
       });
     } catch (err) {
       try {

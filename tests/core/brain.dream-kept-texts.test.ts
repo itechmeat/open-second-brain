@@ -387,6 +387,29 @@ describe("a consumed signal whose name is taken in processed/", () => {
     expect(readFileSync(claimed, "utf8")).toBe("another text\n");
   });
 
+  test("a page replaced between its new id and its new name stays, and no id is cited for it", () => {
+    const again = secondSignalOfTheDay();
+    const claimed = join(brainDirs(vault).inbox, "sig-2026-05-14-a-2.md");
+    const edited = readFileSync(again, "utf8").replace("tester", "somebody else");
+    const rename = fs.renameSync;
+    const race = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      rename(from, to);
+      // An editor or a sync client puts its own version there right after.
+      if (to === again) writeFileSync(again, edited);
+    });
+    try {
+      expect(() => pass("2026-05-15")).toThrow("the page changed while it was renamed");
+    } finally {
+      race.mockRestore();
+    }
+    expect(readFileSync(again, "utf8")).toBe(edited);
+    expect(existsSync(claimed)).toBe(false);
+    expect(pass("2026-05-15").moved_to_processed).toEqual(["sig-2026-05-14-a-2"]);
+    expect(readFileSync(processedSignalPath(vault, "2026-05-14", "a-2"), "utf8")).toContain(
+      "somebody else",
+    );
+  });
+
   test.each([
     ["is still empty", undefined],
     ["was filled by another writer", "another text\n"],
