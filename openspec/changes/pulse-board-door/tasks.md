@@ -22,18 +22,18 @@ No slice waits for an unfinished neighbour. The tables name the files a slice sh
 | K correction | separate change | `handler.ts`, `src/core/pages/pulse/watch.ts`, their tests | no neighbour; H, I and J follow it |
 | A safety tests | 1.1 to 1.4 | new files under `tests/core/pulse/` and `tests/contract/` | no one |
 | B kernel names | 2.1 | `reply.ts`, `session-block.ts`, `checkpoint-plan.ts`, `identity.ts`, `records.ts` | no neighbour; H follows in `session-block.ts` |
-| C policy group | 4.1 | `src/core/brain/policy/open.ts`, `src/core/brain/policy/index.ts`, the policy door test | `dream-door` adds a group to the same files |
-| D server facts | 3.3 | `src/core/runtime/process-identity.ts`, `outdated-facts.ts`, `outdated-marks.ts`, `tests/core/pulse/outdated-server-list.test.ts` | no one |
+| C policy group | 4.1 | `src/core/brain/policy/open.ts`, `src/core/brain/policy/index.ts`, `src/core/brain/policy/settings-write.ts`, `docs/modules/core/brain/policy.md`, the policy door test | `dream-door` adds a group to the same files |
+| D server facts | 3.3 | `src/core/runtime/process-identity.ts`, `outdated-facts.ts`, `outdated-marks.ts`, its callers `src/mcp/stale-server.ts` and `src/core/pages/pulse/watch-state.ts`, `tests/core/pulse/outdated-server-list.test.ts` | no one |
 | E runner | 3.4 | new `src/core/runtime/pulse-command.ts`, `trigger-run.ts`, the trigger part of `src/cli/brain/verbs/pulse.ts` | no neighbour; M follows in the command |
-| F model port | 4.3 | `ask-verdict.ts`, `hooks/lib/pulse-ask-check.ts`, `scripts/pulse-ask-closings.ts` | no one |
+| F model port | 4.3 | `ask-verdict.ts`, `hooks/lib/pulse-ask-check.ts`, `scripts/pulse-ask-closings.ts` | no one; the hook also passes the reader of the configuration, so nothing waits for H |
 | G protocol staging | 7.5 | `tests/verification/pulse/faults.ts`, `tests/verification/pulse/fault-loader.test.ts` | no one |
 
 **Wait for another slice of this change:**
 
 | Slice | Tasks | Waits for | Files | Shared with |
 | --- | --- | --- | --- | --- |
-| H host facts | 3.1, 3.2, 3.5 | K, B, D | `view-operations.ts`, `handler.ts`, `snapshot.ts`, `trigger.ts`, `rename.ts`, `move.ts`, `session-block.ts`, `project-names.ts`, `project-order.ts`, `src/core/maintenance/pulse-operations.ts`, their callers | `human-view-door`: `src/core/view/pulse-page.ts`, `src/core/view/render.ts`, `src/core/view/auto-render.ts`, `src/cli/view.ts` |
-| I settings writers | 4.2 | C, H | `project-names.ts`, `project-order.ts`, `handler.ts` | `dream-door`: the cut of `src/core/dream/trigger/forget.ts` |
+| H host facts | 3.1, 3.2, 3.5 | K, B, D | `view-operations.ts`, `handler.ts`, `snapshot.ts`, `trigger.ts`, `rename.ts`, `move.ts`, `session-block.ts`, `project-names.ts`, `project-order.ts`, `identity.ts`, `seen.ts`, `adopt.ts`, `src/core/maintenance/pulse-operations.ts`; their callers `src/core/pages/pulse/watch.ts`, `src/cli/brain/verbs/pulse.ts`, `pulse-owner.ts`, `pulse-watch.ts`, `src/mcp/brain/pulse-tools.ts`, `context-active-tools.ts`, the hooks | `human-view-door`: `src/core/view/pulse-page.ts`, `src/core/view/render.ts`, `src/core/view/auto-render.ts`, `src/cli/view.ts` |
+| I settings writers | 4.2 | C, H | `project-names.ts`, `project-order.ts`, `handler.ts`; their callers `seen.ts`, `src/core/pages/pulse/watch.ts`, `src/cli/brain/verbs/pulse-owner.ts`, `src/mcp/brain/pulse-tools.ts` | `dream-door`: the cut of `src/core/dream/trigger/forget.ts` |
 | J refusals | 5.1 to 5.3 | E, F, I | the files of design Decision 5 | no one |
 | L door, declaration | 6.1 to 6.5 | J | new `index.ts`, `open.ts`, `module.json`; `docs/module-catalogue.json`, `docs/module-store-remainder.md`, `boundaries/` | every module being declared; generated files are rebuilt after a rebase |
 | M importers | 7.1 to 7.4, 7.6 | L, G | the importers of design Decision 7, `tests/verification/pulse/` | `task-board-door`: `src/cli/brain/verbs/pulse-watch.ts`; `dream-door`: `src/core/upkeep/maintenance/dream-pass-steps.ts` |
@@ -72,14 +72,14 @@ Only K, H, I and J touch `handler.ts`, one after the other. Whichever of two cha
 
 ## 4. Settings and model (Decision 4)
 
-- [ ] 4.1 Add the group `boardSettings` to the policy handle, with its type, its door test and the scenarios of the `policy-module` delta.
+- [ ] 4.1 Add the group `boardSettings` to the policy handle, with the two entry functions of Decision 4, its type, its line in `docs/modules/core/brain/policy.md`, the raised counts of its door test and the scenarios of the `policy-module` delta.
 - [ ] 4.2 Convert `project-names.ts` and `project-order.ts` to `PulseSettingsOperations`. Cut the import of `src/core/dream/trigger/forget.ts` unless that is already merged; a test proves that no board writer calls the raising member.
 - [ ] 4.3 Convert `ask-verdict.ts` to `PulseModelOperations`; the hook passes the members from the groups of the decision model.
 
 ## 5. Refusals (Decision 5)
 
 - [ ] 5.1 Check members first at each entry point, before its early returns.
-- [ ] 5.2 Rethrow `MissingOperationError` in every catch listed in 0.3. Add the outside checks at the hooks and at `context-active-tools.ts`.
+- [ ] 5.2 Rethrow `MissingOperationError` in every catch listed in 0.3 that runs before an append. At the hooks and at `context-active-tools.ts` name the member on standard error around the call into the board and go on; a test shows that a session start still gives its rules.
 - [ ] 5.3 `missing-operation.test.ts` covers each entry with each of its members, and asserts that nothing was read from, or written to, the store. The module listing shows no `inner` and no `host` line.
 
 ## 6. Door and declaration (Decisions 7 and 8)
@@ -96,14 +96,14 @@ Only K, H, I and J touch `handler.ts`, one after the other. Whichever of two cha
 - [ ] 7.2 Move the hooks one by one. Trace every pinned hook after each; an importer that raises a total goes back to its recorded edge.
 - [ ] 7.3 Measure the room of the server's two routes, then move the tool files that fit.
 - [ ] 7.4 Pin the remaining edges in the door test with their dispositions. Turn type imports to the door.
-- [ ] 7.5 Stage each fault patch in a disposable copy of the tracked tree; keep the refusal of a patch that does not apply.
-- [ ] 7.6 Point the adapter files at the group `fold` and update `mapping.md`.
+- [ ] 7.5 Stage each fault patch in a disposable copy of `src/` and `package.json` with a directory link to the packages; keep the refusal of a patch that does not apply. The child still loads the staged `fold.ts`.
+- [ ] 7.6 Point the adapter files and the child at the group `fold`, the child at the one of the staged copy, and update `mapping.md`.
 
 ## 8. Contract and acceptance
 
 - [ ] 8.1 Write `docs/modules/core/pulse.md` and `tests/contract/pulse-promises.test.ts`. Record a disabled-behaviour run for each promise and guard.
 - [ ] 8.2 Compare with the capture of 0.5 and the digests of 0.4: equal.
-- [ ] 8.3 Compare loads with `$T/base` for every route of Decision 6. No total is above its base; lower the pins that gained slack.
+- [ ] 8.3 Compare loads with `$T/base` for every route of Decision 6. No total is above its base; lower the pins that gained slack. Write `accepted-loads.json` only for what the comparison lists.
 - [ ] 8.4 Run each violation of Decision 1's table and see it fail with its own message.
 - [ ] 8.5 Run `bun run verify:models --only pulse` and `bun test tests/verification/pulse`: fifteen rows, each with control and witness, within half of the leg's timeout.
 - [ ] 8.6 Regenerate with `bun run scripts/pack-manifest.ts --write`, `bun run catalog:build` and `bun run sync-plugin-mirrors`. The surface snapshots and the golden store do not change.

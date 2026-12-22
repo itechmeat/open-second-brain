@@ -62,7 +62,7 @@ A second pull request would only merge a module with half of its ports. The corr
 
 **No neighbour is waited for.** The board's imports of the task board, the topics and egress are `exception` lines, which a declaration may carry; no file of store migration is imported. Whichever change declares second turns the entry into an import of the door. The only dream file imported is cut here (Decision 4).
 
-The delta for policy adds to a capability that `policy-door` creates. It is archived after that change; if the capability is still missing at the archive, it is carried there first.
+The delta for policy adds to a capability that `policy-door` creates. That change is merged and not archived yet, as are the other light doors. This change is archived after it; if the capability is still missing at the archive, it is carried there first.
 
 | Step of `docs/module-graduation.md` | Decided in |
 | --- | --- |
@@ -90,7 +90,7 @@ The delta for policy adds to a capability that `policy-door` creates. It is arch
 | An unreadable shard refuses the write or marks the board incomplete | `handler-write.test.ts`, `project-names-write.test.ts`, `project-order.test.ts`, `seen.test.ts`, `watch-loop.test.ts` |
 | A write stays in the store that was read (all writers but the renumber) | `board-write-store.test.ts`, `owner-settings-store.test.ts`, `project-order.test.ts`, `project-names-write.test.ts`, `seen.test.ts` |
 | A child session writes nothing | `handler-write.test.ts`, `rename.test.ts`, `tests/mcp/brain-pulse.test.ts`, `tests/hooks/pulse-session-end.test.ts` |
-| What only the owner may do is refused to others | `project-order.test.ts`, `move.test.ts`, `rename.test.ts`, `tests/hooks/pulse-gate.test.ts` |
+| What only the owner may do is refused to others, and a relayed name or letters need the owner's quoted words | `project-order.test.ts`, `move.test.ts`, `rename.test.ts`, `seen.test.ts`, `tests/hooks/pulse-gate.test.ts` |
 | A partial append is reported; retention keeps what is open | `partial-write.test.ts`, `append-order.test.ts`, `retention.test.ts` |
 | The snapshot is whole or absent | `snapshot.test.ts` |
 | The change command comes from the configuration file only | `trigger.test.ts`, `trigger-dispatch.test.ts`, `queue-lifecycle.test.ts` |
@@ -113,7 +113,7 @@ The delta for policy adds to a capability that `policy-door` creates. It is arch
 | G1 | A frozen store gets no record from any writer | raise, session end, name, order and move refuse; adopt and seen were not reached by the probe |
 | G2 | While the migration gate is held, a board write goes to the store and changes no vault file | holds for raise, move and session end; adopt and seen were not reached |
 | G3 | A pulse record of the private partition reaches no answer, snapshot, index, page, block or change document | holds for answer and snapshot; the rest was not probed |
-| G4 | Each missing member is refused by name before the first effect | fails: without `refreshPage` or `renderPage` a write answers `ok` and no page is written |
+| G4 | Each missing member is refused by name before the first effect, and a hook that meets the refusal names it and still gives its other output | fails: without `refreshPage` or `renderPage` a write answers `ok` and no page is written; the outermost catch of `hooks/active-inject.ts` and `hooks/stop-log-guardrail.ts` is silent |
 | G5 | Two vaults in one process do not affect each other | not probed |
 | G6 | A changed environment, home folder or account of the process changes nothing | fails by construction: the unit reads them |
 | G7 | An account that cannot be read withholds by the home folder's name | holds by reading the code |
@@ -138,19 +138,20 @@ Each function declares a `Pick` of the port, holding only what its run uses. All
 
 | Port | Members | Filled from |
 | --- | --- | --- |
-| `PulseViewOperations` (exists) | as today: `renderPage`, `refreshPage`, `pageFile`, `pageLocation`, `launch`, `servedAddress`, `outdatedServers`, `boardPage` | `src/core/maintenance/pulse-operations.ts` |
+| `PulseViewOperations` (exists) | as today: `renderPage`, `refreshPage`, `pageFile`, `pageLocation`, `launch`, `servedAddress`, `outdatedServers`, `boardPage`; the options of `launch` gain `configPath` | `src/core/maintenance/pulse-operations.ts` |
 | `PulseHostFacts` | `env`, `agentName`, `deviceId`, `config`, `pulseCommand`, `pulseCommandTimeoutMs`, `pulseCommandWindowMs`, `repositoryRoot`, `repositoryRootNameBefore`, `sessionRoots`, `user`, `alive`, `startIdentity`, `serverFacts` | the same composer |
-| `PulseSettingsOperations` | `setBrainSetting`, `unsetBrainSetting`, `storeCommit`, `storeCommitPrivate`, `resolveSettingName`, `BrainSettingError` | the new policy group `boardSettings` |
+| `PulseSettingsOperations` | `setBrainSetting`, `unsetBrainSetting`, `writeStoreSettingEntries`, `storeSettingEntriesPrivate`, `BrainSettingError` | the new policy group `boardSettings` |
 | `PulseModelOperations` | the values `ask-verdict.ts` imports from the decision model today | the groups `config`, `run`, `questions`, `thresholds` of the decision model |
 | `PulseDispatcherHost` | `pid`, `alive`, `startIdentity`, `liveness`, `onStop`, `runCommand`, `stopCommandTree` | `pulseDispatcherHost()` in the new host file `src/core/runtime/pulse-command.ts` |
 
-- **Values are read when they are read today.** `agentName`, `deviceId`, `config` and the command readers are functions with the configuration path as argument, not values read ahead: a watch service sees a changed configuration at its next check. `env` is the environment of the call: `callerEnv()` in the tool, `process.env` in commands and hooks. `setBrainSetting` and `storeCommit` keep their unwrapped form with an explicit context and store.
-- **`user` is `{ home, account }`.** `account` is required; `null` says it could not be read, and the home folder's name is still withheld. `serverHostName` and `serverFolderName` take it.
+- **Values are read when they are read today.** `agentName`, `deviceId`, `config` and the command readers are functions with the configuration path as argument, not values read ahead: a watch service sees a changed configuration at its next check. `env` is the environment of the call: `callerEnv()` in the tool, `process.env` in commands and hooks. `setBrainSetting` keeps its unwrapped form with an explicit context and store.
+- **No raw commit leaves policy.** `storeCommit` takes any record of any setting and leaves the rules of who may write it to its caller, so the group does not hold it. `writeStoreSettingEntries` writes entries of list settings to the store it is given and refuses an agent where `writeSharedSettingEntries` does. It does not look at the configuration, which may name another store by then; that is why the existing writer does not serve. `storeSettingEntriesPrivate` gives the privacy verdict over the same entries and writes nothing.
+- **`user` is `{ home, account }`.** `home` also goes to `projectPlaceOf`, which reads the home folder of the process when no caller names one. `account` is required; `null` says it could not be read, and the home folder's name is still withheld. `serverHostName` and `serverFolderName` take it.
 - **The readers of `/proc`** (`ownStartInstant`, `firstArgument` and the raw part of `processServerFacts`) move to `src/core/runtime/process-identity.ts`. It is loaded wherever `outdated-facts.ts` is (M) and imports only runtime modules, so no file arrives. Naming, withholding and the comparison of accounts stay in the board, over the raw facts. The user id is one of those facts.
 - **The runner** (`runPulseCommandOnce`, `stopCommandTree`, `notStarted`, `CapturedStream`) moves to `pulse-command.ts`, with `settleMs` and `captureLimit` as arguments. That file imports nothing of the board. `onStop` returns a remover. It is loaded by a literal dynamic import in `trigger run` and `trigger test` only.
-- **The start of the dispatcher** already goes through `launch.spawnSelfDetached`. The environment spread of `trigger.ts` moves into the composer, which adds the configuration path to its own process's environment.
+- **The start of the dispatcher** already goes through `launch.spawnSelfDetached`. The environment spread of `trigger.ts` moves into the composer, unchanged: the environment as the process sees it at that moment, with the configuration path the refresh read. In the shared process that view is the one of the running connection, as today.
 - **Dream.** `handler.ts` passes the settings writer a function of `dream/trigger/forget.ts`. The writers of board names and order never write the setting that needs it, so they pass a member that raises `MissingOperationError` if it is ever called. `dream-door` plans the same edit; whichever merges second drops it.
-- **The one exception** is `wake-signal.ts`, which reads the platform once at load to choose a channel form. It is constant for a process and is stated on the contract page.
+- `wake-signal.ts` reads the platform once at load to choose a channel form. Rule C2 does not count the platform as process state, so this is no exception.
 
 `repo-root.ts`, `process-identity.ts` and `config.ts` are loaded at every traced point that loads the composer (M), so filling `PulseHostFacts` there adds no file to a hook. Settings, model and dispatcher members are passed only by the callers that use them.
 
@@ -159,8 +160,8 @@ Each function declares a `Pick` of the port, holding only what its run uses. All
 `requirePulseViewOperations` and its launch counterpart check today only that the record is present. They become checks by member. Their two error classes extend `MissingOperationError`, which extends `TypeError` as they do now, so existing assertions keep their meaning.
 
 1. An entry point checks every member its run needs before the first read, write, start or early return.
-2. A catch inside the module that would turn the error into another answer rethrows it first.
-3. An outside caller whose own block is best effort checks before that block, or reports the name in its audit.
+2. A catch inside the module that would turn the error into another answer rethrows it first, as long as nothing was appended. After an append the answer stays the one of today, with `board_error`: a throw there would make a caller repeat a recorded write, and the check of point 1 has already refused a missing member.
+3. An outside caller whose own block is best effort reports the name on standard error and goes on. The hooks do this around the call into the board, not in their outermost catch, so a missing member costs the board's part and not the rules, the digest or the guardrail.
 
 | Place | What a missing member looks like without the rule |
 | --- | --- |
@@ -172,9 +173,10 @@ Each function declares a `Pick` of the port, holding only what its run uses. All
 | `trigger.ts`: fresh beat, command, start, queue, queue check | no command configured |
 | `trigger-run.ts`: agent of records, stop of the tree, start, record of the command | a failed command |
 | `outdated-facts.ts`: names of the user, project name | a name shown or withheld wrongly |
-| `hooks/pulse-reply.ts`, `hooks/pulse-session-end.ts`, `hooks/lib/pulse-watch-start.ts`, `hooks/lib/pulse-ask-check.ts`, `src/mcp/brain/context-active-tools.ts` | a silent hook or an absent block |
+| `hooks/pulse-reply.ts`, `hooks/pulse-session-end.ts`, `hooks/lib/pulse-watch-start.ts`, `hooks/lib/pulse-ask-check.ts`, `hooks/lib/agent-context-blocks.ts`, `src/mcp/brain/context-active-tools.ts` | a silent hook or an absent block |
+| `src/mcp/stale-server.ts`, `src/mcp/brain/owner-quote.ts`, `src/core/view/render.ts`, `src/core/view/auto-render.ts`, `src/cli/update.ts`, `src/core/pages/pulse/watch.ts` | no mark, no quote found, an old page |
 
-The remaining catch lines guard file, lock, parse or process errors and call no member. Task 0.3 reads all 73 again on the merged base and records each as one of the two kinds.
+The four plain `TypeError`s of `askVerdictConfig` become `MissingOperationError`, which is one. The remaining catch lines guard file, lock, parse or process errors and call no member. Task 0.3 reads all 73 again on the merged base and records each as one of the two kinds.
 
 `hooks/lib/pulse-watch-start.ts` has two `require` calls. They exist before this change and stay as recorded: they load the page service and the detached launcher, which are host code.
 
@@ -202,7 +204,7 @@ Total files, and files of the unit, at each route. "May leave" counts files no o
 - **The tool.** `src/mcp/brain/pulse-tools.ts` needs two files of room on the server's two routes, and at most one is projected. The handler moves if the group loads leave two files unloaded there. Task 7.3 measures this before the edit; without room the tool keeps recorded edges, and the design is corrected.
 - **Not traced:** the stop hook with the model on, the route of the watch service, the subcommands that record the owner's authority, and `o2b view`. `verbs/pulse.ts` imports the owner's subcommands statically, so they load at least the set of `list`. Task 0.2 traces all of them on temporary stores.
 
-A pin is lowered where files leave and is never raised.
+A pin is lowered where files leave and is never raised. The files that `boundaries:measure --compare` lists as added and D6 does not admit are written to `accepted-loads.json` with the reason here; none is expected beyond the arrivals above. The three groups that commands open on demand (`boardSettings`, the decision model, `pulse-command.ts`) are stated from their `route` lines.
 
 ## Decision 7. The door
 
@@ -227,7 +229,7 @@ A pin is lowered where files leave and is never raised.
 
 The door test pins each group's members and files. Task 6.2 measures the closure of each group and joins groups whose closures are equal; `sessionEnd` and `call` are both declared in `handler.ts` and are the likely case. Names that only tests import get no place in the door; tests keep their recorded edges.
 
-**Importers that move**, subject to Decision 6: `src/cli/brain/verbs/pulse.ts`, `pulse-owner.ts`, `pulse-watch.ts`, `src/cli/update.ts`, `src/core/serving/shared/watch-module.ts`, `src/mcp/brain/pulse-tools.ts` (its handler), `context-active-tools.ts`, `owner-quote.ts`, `src/mcp/stale-server.ts`, and in `hooks/` `pulse-reply.ts`, `pulse-session-end.ts`, `lib/agent-context-blocks.ts`, `lib/pulse-watch-start.ts`, `lib/pulse-ask-check.ts`. A file moves as a whole or not at all, except that `pulse-tools.ts` keeps one edge to the constants its schema reads at load. Type imports of `src/core/maintenance/` and `src/core/upkeep/` turn to the door's types, which load nothing.
+**Importers that move**, subject to Decision 6: `src/cli/brain/verbs/pulse.ts`, `pulse-owner.ts`, `pulse-watch.ts`, `src/cli/update.ts`, `src/core/serving/shared/watch-module.ts`, `src/mcp/brain/pulse-tools.ts` (its handler), `context-active-tools.ts`, `owner-quote.ts`, and in `hooks/` `pulse-reply.ts`, `pulse-session-end.ts`. A file moves as a whole or not at all, except that `pulse-tools.ts` keeps its edges to the five files of constants its schema and texts read at load: `constants.ts`, `ask-rule.ts`, `language-rule.ts`, `notice-rule.ts`, `replace-plan.ts`. A synchronous helper of a file that moves takes the members from its asynchronous entry. Type imports of `src/core/maintenance/` and `src/core/upkeep/` turn to the door's types, which load nothing.
 
 **Recorded edges**, with the disposition of `docs/module-graduation.md`:
 
@@ -237,26 +239,28 @@ The door test pins each group's members and files. Task 6.2 measures the closure
 | `hooks/pulse-gate.ts` | 5: one constants file, no room for two more |
 | files under `src/core/pages/pulse/` | 3: when the page service is declared |
 | `src/core/view/`: `auto-render.ts`, `decisions-page.ts`, `dream-view-step.ts`, `pulse-page.ts`, `pulse-render.ts`, `render.ts` | 3: `human-view-door` |
-| `src/cli/install/pulse-watch-unit.ts` | 5: synchronous |
+| `src/cli/install/pulse-watch-unit.ts`, `src/mcp/stale-server.ts`, `hooks/lib/pulse-watch-start.ts`, `hooks/lib/agent-context-blocks.ts` | 5: synchronous, called from synchronous code |
+| `hooks/lib/pulse-ask-check.ts` | 5: builds a pattern from the board's token form while it loads |
 | `scripts/pulse-ask-closings.ts` | development, not shipped |
 
 ## Decision 8. Declaration, records and contract page
 
+- `forbidExternal` (M3) is omitted while an importer with a recorded edge reaches a target it would name; it is added when the last recorded edge of disposition 3 ends.
 - `module.json`: `layer` `domain`, `tier` 2, `allow` the `allow` lines printed after Decisions 3 and 4, one `exceptions` entry per remaining `exception` line. In the catalogue row `core/dream` leaves `allow`; `core/board`, `core/topics` and `core/egress` stay there as planned.
 - The level is the one the report prints; conditions 2 and 3 may stay unmet, with the changes expected to meet them stated in the pull request.
 - Three rows of `docs/module-store-remainder.md` plan to give the board the settings names, the order limit and the name grammar that `store/constants.ts`, `store/fold-settings.ts` and `store/setting-grammar.ts` hold. The settings writer and the fold of settings read them too, so taking them would make the store depend on the board. The rows are corrected to the storage owner, with the reason.
 - Declared modules that list a file of the unit as an exception turn to the door or keep a recorded edge under the rule of Decision 6.
-- `docs/modules/core/pulse.md`, at most 80 lines, has the state (none), the promises and the one exception of Decision 4.
+- `docs/modules/core/pulse.md`, at most 80 lines, has the promises and the state the module owns: the records of the pulse stream, and in the device-local folder of a store the snapshot with its index, the spellings, the marks of outdated servers, and the queue, the liveness file and the log of the change command. It has no `## Exceptions`. No value of a vault stays in the process.
 
 The seven promises:
 
 1. Any order, grouping or repetition of the same records gives the same board.
 2. Numbers are never used again, and a displaced item stays addressable.
-3. Only a board write appends, in the fixed order of refusals, to the store it was decided from and to the shared partition; a repeated write adds nothing; a frozen store gets nothing.
+3. Only a board write appends, in the fixed order of refusals, to the store it was decided from and to the shared partition; what is the owner's needs the owner's authority or quoted words; a repeated write adds nothing; a frozen store gets nothing; a held migration gate changes no vault file.
 4. A snapshot is written whole or not at all, from a whole read.
 5. The change command neither slows nor fails a write, runs in one dispatcher at a time, and close changes make one call.
 6. Host values come from the caller, and a missing member is refused by name before any effect.
-7. Two vaults in one process do not affect each other.
+7. Vaults do not affect each other.
 
 ## Decision 9. Tests and tier 2 evidence
 
@@ -265,7 +269,7 @@ The seven promises:
 - `tests/contract/pulse-promises.test.ts` has one part per promise, through the door; `pulse-two-vaults.test.ts` holds promise 7.
 - `tests/core/pulse/host-values.test.ts` and `missing-operation.test.ts` hold Decisions 4 and 5, the latter as a table of every entry and member.
 - Census rows (`vault-guard-census`, `context-census`, `self-spawn-census`, the migration gate table) move with the code they count; no count is loosened.
-- **Protocol.** `verification/pulse` stays byte-identical except `mapping.md`, which names the door. `dictionary.ts`, `replay.ts`, `properties.ts` and `fault-child.ts` reach the fold through the group `fold`; `PulseAnswer` and `PulseClose` are derived from `FoldedItem`. `faults.ts` applies each patch to a disposable copy of the tracked tree, whose own door the child loads. The time stays within half of the leg's timeout.
+- **Protocol.** `verification/pulse` stays byte-identical except `mapping.md`, which names the door. `dictionary.ts`, `replay.ts`, `properties.ts` and `fault-child.ts` reach the fold through the group `fold`, opened by a top-level `await`; `PulseAnswer` and `PulseClose` are derived from `FoldedItem`. `faults.ts` applies each patch in a disposable copy of `src/` and `package.json`, whose own door the child loads; the packages are reached by a directory link, a junction on Windows. The copy is staged first while the child still loads the staged `fold.ts`; the child turns to the staged door when the door exists. The rewriting of specifiers goes away; the test of a specifier that resolves to no file stays, and expects the refusal of a copy that does not load. The time stays within half of the leg's timeout.
 - Every guard and promise has one recorded disabled-behaviour run.
 
 ## Risks

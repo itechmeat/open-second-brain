@@ -74,7 +74,7 @@ The command handlers, the tool handler and every importer the design moves SHALL
 
 ### Requirement: Host values come from the caller
 
-No file of the module SHALL read the process environment, the home folder, the account, this process's identity or uptime or the machine configuration, look at another process, register or remove a signal handler, or start a program. These values and effects SHALL arrive from the caller through the ports of the design. The platform constant of the wake signal is the one exception, and the contract page SHALL name it.
+No file of the module SHALL read the process environment, the home folder, the account, this process's identity or uptime or the machine configuration, look at another process, register or remove a signal handler, or start a program. These values and effects SHALL arrive from the caller through the ports of the design.
 
 #### Scenario: A decoy environment
 
@@ -98,7 +98,7 @@ No file of the module SHALL read the process environment, the home folder, the a
 
 ### Requirement: A missing operation is refused by name
 
-An entry point SHALL check every member its run needs before its first read, write, program start or early answer, and SHALL raise `MissingOperationError` with the name of the member. No catch in the module or around a call into it SHALL turn that error into an empty answer, a warning or a successful write. An absent member is missing; a member that returns `null` is not.
+An entry point SHALL check every member its run needs before its first read, write, program start or early answer, and SHALL raise `MissingOperationError` with the name of the member. Before an append, no catch in the module SHALL turn that error into an empty answer, a warning or a success. A best-effort caller SHALL name the member. An absent member is missing; a member that returns `null` is not.
 
 #### Scenario: The page operation is missing
 
@@ -113,11 +113,11 @@ An entry point SHALL check every member its run needs before its first read, wri
 #### Scenario: A hook reports it and goes on
 
 - **WHEN** a member is missing in the start of a session, in the reply hook or at the end of a session
-- **THEN** the hook ends as before for the host, and the name of the member is in its audit or on standard error
+- **THEN** the hook still gives the output that does not come from the board, and the name of the member is on standard error
 
 ### Requirement: The environment of a call is unchanged in the shared process
 
-In the shared MCP process the child role of a board write SHALL be read from the environment of the connection that made the call. The module SHALL pass the start of the dispatcher no environment: the caller's start SHALL use the environment of its own process, with the configuration path the refresh read when there is one.
+In the shared MCP process the child role of a board write SHALL be read from the environment of the connection that made the call. The module SHALL pass the start of the dispatcher no environment: the caller's start SHALL use the environment it used before, with the configuration path the refresh read when there is one.
 
 #### Scenario: A child session in the shared process
 
@@ -182,7 +182,7 @@ A board write SHALL append to the store and to device-local files only, so it SH
 
 #### Scenario: A raise during a migration
 
-- **WHEN** a raise, a move and the end of a session are made while the migration gate of the vault is held
+- **WHEN** a raise, a mark as seen, an adoption, a move, a display name, an order and the end of a session are made while the migration gate of the vault is held
 - **THEN** their records are in the store, and every file of the vault is byte-identical
 
 ### Requirement: The local page lives in the host group
@@ -239,7 +239,7 @@ The change SHALL compare the set of files each hook, command and tool loads with
 
 ### Requirement: The merge is verified through the door
 
-The model of the board merge SHALL keep its fifteen rows with their invariants, controls, witnesses, bounds, kept traces and fault patches byte-identical, and `fold.ts` SHALL stay byte-identical. The replay, the fault loader and the property tests SHALL reach the fold only through the door, and each seeded fault SHALL run in a disposable copy of the tracked tree.
+The model of the board merge SHALL keep its fifteen rows with their invariants, controls, witnesses, bounds, kept traces and fault patches byte-identical, and `fold.ts` SHALL stay byte-identical. The replay, the fault loader and the property tests SHALL reach the fold only through the door, and each seeded fault SHALL run in a disposable copy of the source tree.
 
 #### Scenario: The model checks
 

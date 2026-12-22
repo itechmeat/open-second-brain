@@ -4,7 +4,7 @@
 
 ### Requirement: The policy handle has a group for settings writes bound to a store
 
-The policy handle SHALL have the further group `boardSettings`, which holds `setBrainSetting`, `unsetBrainSetting`, `storeCommit`, `storeCommitPrivate`, `resolveSettingName` and `BrainSettingError`. Its writers SHALL take the whole write context, the store included, and SHALL write to that store only. The door SHALL export its type `PolicyBoardSettingsGroup`. Every member the handle had before SHALL stay in its group.
+The policy handle SHALL have the further group `boardSettings`, which holds `setBrainSetting`, `unsetBrainSetting`, `writeStoreSettingEntries`, `storeSettingEntriesPrivate` and `BrainSettingError`, and no raw commit. Its writers SHALL take the whole write context, the store included, and SHALL write to that store only. The door SHALL export its type `PolicyBoardSettingsGroup`. Every member the handle had before SHALL stay in its group.
 
 #### Scenario: The configuration changes before the write
 
@@ -15,6 +15,11 @@ The policy handle SHALL have the further group `boardSettings`, which holds `set
 
 - **WHEN** the door test compares the group with the files that declare its names
 - **THEN** each member behaves as that file's function, and `BrainSettingError` is the same class
+
+#### Scenario: An agent writes an entry only the operator may write
+
+- **WHEN** `writeStoreSettingEntries` is called with agent authority for an operator-only setting
+- **THEN** it is refused with the code `operator_only_setting`, and the store gets no record
 
 #### Scenario: A private verdict
 

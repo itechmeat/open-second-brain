@@ -31,7 +31,7 @@ Commands, tools, answers, exit codes, records, pages, the change command's input
 
 ### Modified Capabilities
 
-- `policy-module`: the handle gains the group `boardSettings`, the settings writes bound to a given store.
+- `policy-module`: the handle gains the group `boardSettings`, the settings writes bound to a given store, with no raw commit among them.
 
 ## Impact
 
