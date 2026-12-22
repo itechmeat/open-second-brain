@@ -1783,6 +1783,7 @@ export const VERB_HELP: Record<string, string> = {
     "usage: o2b brain git <ingest|status|find|mine> [args] [--vault V] [--json]\n" +
     "ingest <repo-path> [--max-count N]  walk a worktree read-only, store\n" +
     "commit/tag records + digest note under Brain/projects/git/<repo-key>/.\n" +
+    "At most N commits a run (default 1000); run it again for what is left.\n" +
     "status  per-repo watermarks and record counts.\n" +
     "find [text] [--repo K] [--file F] [--author A] [--since S] [--until U]\n" +
     "[--limit N]  query ingested history newest-first.\n" +

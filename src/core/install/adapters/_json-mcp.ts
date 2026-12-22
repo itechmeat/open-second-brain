@@ -19,7 +19,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { HOST_FILE_WRITE, atomicWriteFileSync } from "../../fs-atomic.ts";
 import { renderUnifiedDiff } from "../../diff.ts";
 import { redactStructured } from "../../redactor.ts";
 import type { InstallTargetId } from "../../runtime/host-facts.ts";
@@ -414,7 +414,7 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       const contentChanged = merged !== onDisk.raw;
       if (!opts.dryRun && contentChanged) {
         ensureParent(path);
-        atomicWriteFileSync(path, merged);
+        atomicWriteFileSync(path, merged, HOST_FILE_WRITE);
       }
 
       // Re-apply with byte-identical content: keep the previous
@@ -471,7 +471,7 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       const raw = readFileOrEmpty(path);
       const next = removeMcpServers(raw, { topLevelKey: topKey });
       if (!opts.dryRun && next !== raw) {
-        atomicWriteFileSync(path, next);
+        atomicWriteFileSync(path, next, HOST_FILE_WRITE);
       }
       removed_keys.push(`${topKey}.${O2B_KEY_FULL}`, `${topKey}.${O2B_KEY_WRITER}`);
       if (!opts.dryRun) removeEntry(env.vault, spec.target);

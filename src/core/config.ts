@@ -255,7 +255,10 @@ export function setConfigValue(key: string, value: string, path?: string): strin
       .map(([k, v]) => `${k}: "${v}"`)
       .join("\n") + "\n";
   ensureConfigDirectory(resolved);
-  atomicWriteText(resolved, body, { mode: configWriteMode(resolved, discovery.exists) });
+  atomicWriteText(resolved, body, {
+    mode: configWriteMode(resolved, discovery.exists),
+    followLink: true,
+  });
   return resolved;
 }
 
@@ -279,7 +282,10 @@ export function setConfigJsonValue(key: string, value: unknown, path?: string): 
       .map(([k, v]) => `${k}: "${v}"`)
       .join("\n") + "\n";
   ensureConfigDirectory(resolved);
-  atomicWriteText(resolved, body, { mode: configWriteMode(resolved, discovery.exists) });
+  atomicWriteText(resolved, body, {
+    mode: configWriteMode(resolved, discovery.exists),
+    followLink: true,
+  });
   return resolved;
 }
 

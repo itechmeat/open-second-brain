@@ -29,7 +29,7 @@ import { callerSpawnEnv } from "../../runtime/connection-context.ts";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { HOST_FILE_WRITE, atomicWriteFileSync } from "../../fs-atomic.ts";
 import { INSTALL_TARGET_ID } from "../../runtime/host-facts.ts";
 import {
   handshakeNote,
@@ -224,7 +224,7 @@ function applyViaFile(
   const merged = mergeMcpServers(current, payload);
   if (!dryRun) {
     ensureParent(path);
-    atomicWriteFileSync(path, merged);
+    atomicWriteFileSync(path, merged, HOST_FILE_WRITE);
   }
   stderr.write(`copilot-cli: wrote MCP config to ${path} (file-fallback mode)\n`);
   return path;
@@ -263,7 +263,7 @@ function uninstallViaFile(
   if (!existsSync(path)) return { path, touched: false };
   const current = readFileSync(path, "utf8");
   const next = removeMcpServers(current);
-  if (!dryRun && next !== current) atomicWriteFileSync(path, next);
+  if (!dryRun && next !== current) atomicWriteFileSync(path, next, HOST_FILE_WRITE);
   return { path, touched: next !== current };
 }
 

@@ -4,7 +4,7 @@
  * (Project History Suite, t_c812752c).
  */
 
-import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, beforeEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,7 +15,9 @@ import {
   GitIngestError,
   ingestGitHistory,
 } from "../../../../src/core/project-history/git/ingest.ts";
+import * as reader from "../../../../src/core/project-history/git/reader.ts";
 import {
+  appendGitRecords,
   gitStoreDir,
   listGitCommits,
   listGitTags,
@@ -180,6 +182,140 @@ test("maxCount bounds the initial walk and surfaces the truncation", () => {
   expect(commits.map((c) => c.subject)).toEqual(["commit 3", "commit 4"]);
   // A bounded initial walk must SAY it skipped older history.
   expect(res.warning).toMatch(/older history not ingested/);
+});
+
+// ----- nothing between two reads is lost ------------------------------------
+
+/** Commit `n` numbered files in one go. */
+function commitRange(from: number, to: number): string[] {
+  const shas: string[] = [];
+  for (let i = from; i <= to; i += 1) {
+    git("commit", "-q", "--allow-empty", "-m", `c${i}`);
+    shas.push(git("rev-parse", "HEAD"));
+  }
+  return shas;
+}
+
+const storedShas = () =>
+  listGitCommits(vault, repoKey(repo))
+    .map((c) => c.sha)
+    .toSorted();
+const reachable = () => git("rev-list", "HEAD").split("\n").toSorted();
+const mark = () => readGitState(vault, repoKey(repo)).state?.lastSha;
+
+test("an incremental run past its bound says what is left, and later runs read it", () => {
+  const [first] = commitRange(1, 1);
+  ingestGitHistory(vault, repo, { maxCount: 3 });
+  commitRange(2, 9);
+
+  const second = ingestGitHistory(vault, repo, { maxCount: 3 });
+  expect(second.newCommits).toBe(3);
+  expect(second.remainingCommits).toBe(5);
+  expect(second.warning).toMatch(/5 commit\(s\) left unread.*run the ingest again/);
+  expect(second.watermark).toBe(first!);
+  expect(mark()).toBe(first!);
+
+  // Commits made meanwhile join the queue.
+  commitRange(10, 10);
+  expect(ingestGitHistory(vault, repo, { maxCount: 3 }).remainingCommits).toBe(3);
+  const last = ingestGitHistory(vault, repo, { maxCount: 3 });
+  expect(last.remainingCommits).toBe(0);
+  expect(last.warning).toBeNull();
+  expect(storedShas()).toEqual(reachable());
+  expect(mark()).toBe(git("rev-parse", "HEAD"));
+});
+
+test("a history with merges is read whole whatever the bound cuts", () => {
+  commitRange(1, 2);
+  ingestGitHistory(vault, repo);
+  git("checkout", "-q", "-b", "side");
+  commitRange(10, 14);
+  git("checkout", "-q", "main");
+  commitRange(20, 24);
+  git("merge", "-q", "--no-ff", "-m", "merge side", "side");
+  commitRange(30, 31);
+  let runs = 0;
+  while (ingestGitHistory(vault, repo, { maxCount: 2 }).remainingCommits > 0) {
+    runs += 1;
+    expect(runs).toBeLessThan(10);
+  }
+  expect(storedShas()).toEqual(reachable());
+});
+
+test("commits an earlier version passed over come back with an ordinary run", () => {
+  const all = commitRange(1, 9);
+  ingestGitHistory(vault, repo);
+  const key = repoKey(repo);
+  // What that version left: the oldest and the newest stored, the mark at the head.
+  const kept = listGitCommits(vault, key).filter((c) => [all[0], all[7], all[8]].includes(c.sha));
+  rmSync(gitStoreDir(vault, key), { recursive: true, force: true });
+  appendGitRecords(vault, key, kept);
+  writeGitState(vault, key, { repoPath: repo, lastSha: all[8]!, lastIngestedAt: "t" });
+
+  const bounded = ingestGitHistory(vault, repo, { maxCount: 4 });
+  expect([bounded.newCommits, bounded.remainingCommits]).toEqual([4, 2]);
+  expect(ingestGitHistory(vault, repo).newCommits).toBe(2);
+  expect(storedShas()).toEqual(all.toSorted());
+});
+
+test("a run interrupted before the mark moved is finished by the next one", () => {
+  const all = commitRange(1, 1);
+  ingestGitHistory(vault, repo);
+  const before = readGitState(vault, repoKey(repo)).state!;
+  all.push(...commitRange(2, 6));
+  ingestGitHistory(vault, repo, { maxCount: 2 });
+  writeGitState(vault, repoKey(repo), before);
+  const res = ingestGitHistory(vault, repo);
+  expect([res.newCommits, res.remainingCommits]).toEqual([3, 0]);
+  expect(storedShas()).toEqual(all.toSorted());
+});
+
+test("a rewritten history is read whole, with the old mark alive or gone", () => {
+  commitRange(1, 3);
+  ingestGitHistory(vault, repo);
+  for (const gone of [false, true]) {
+    git("reset", "-q", "--hard", "HEAD~1");
+    commitRange(gone ? 40 : 20, gone ? 45 : 25);
+    if (gone) {
+      writeGitState(vault, repoKey(repo), {
+        repoPath: repo,
+        lastSha: "0".repeat(40),
+        lastIngestedAt: "t",
+      });
+    }
+    let res = ingestGitHistory(vault, repo, { maxCount: 2 });
+    expect(res.mode).toBe(gone ? "rescan" : "incremental");
+    expect(res.remainingCommits).toBeGreaterThan(0);
+    for (let runs = 0; res.remainingCommits > 0 && runs < 10; runs += 1) {
+      res = ingestGitHistory(vault, repo, { maxCount: 2 });
+    }
+    const stored = new Set(storedShas());
+    expect(reachable().filter((sha) => !stored.has(sha))).toEqual([]);
+  }
+});
+
+test("history before a bounded first run stays out until a larger bound asks for it", () => {
+  commitRange(1, 6);
+  const first = ingestGitHistory(vault, repo, { maxCount: 2 });
+  expect(first.remainingCommits).toBe(0);
+  const idle = ingestGitHistory(vault, repo);
+  expect([idle.newCommits, idle.warning]).toEqual([0, null]);
+  expect(ingestGitHistory(vault, repo, { maxCount: 5 }).newCommits).toBe(3);
+  expect(storedShas()).toHaveLength(5);
+});
+
+test("a failing git leaves the mark alone and is reported", () => {
+  const [first] = commitRange(1, 1);
+  ingestGitHistory(vault, repo);
+  commitRange(2, 3);
+  const read = spyOn(reader, "readCommitsBySha").mockReturnValue(null);
+  try {
+    expect(() => ingestGitHistory(vault, repo)).toThrow(/watermark was not moved/);
+  } finally {
+    read.mockRestore();
+  }
+  expect(mark()).toBe(first!);
+  expect(ingestGitHistory(vault, repo).newCommits).toBe(2);
 });
 
 test("non-repo paths raise a domain error; empty repos ingest cleanly", () => {

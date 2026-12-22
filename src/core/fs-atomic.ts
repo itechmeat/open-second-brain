@@ -13,22 +13,44 @@
 
 import { isUtf8 } from "node:buffer";
 import {
+  accessSync,
   closeSync,
+  constants,
   existsSync,
+  fchmodSync,
+  fchownSync,
+  fstatSync,
   fsyncSync,
   linkSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
+  readlinkSync,
+  realpathSync,
   renameSync,
+  statSync,
+  type Stats,
   unlinkSync,
   writeSync,
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
 export interface AtomicWriteOptions {
-  /** File mode for the new inode; omitted callers keep the existing 0644 default. */
+  /**
+   * File mode for the new inode, whatever the target had. Omitted, a file
+   * that exists keeps its own access ({@link keepAccess}) and a new one
+   * gets `newFileMode`.
+   */
   readonly mode?: number;
+  /** Mode of a file that did not exist; 0644 when omitted. */
+  readonly newFileMode?: number;
+  /**
+   * Write through a symbolic link: the link stays and the file it names is
+   * replaced ({@link linkedFile}). Off by default, where the rename
+   * replaces the link itself by a file.
+   */
+  readonly followLink?: boolean;
   /**
    * Skip the write when the target already holds byte-identical content. Off
    * by default (a write always happens). When on, an unchanged target is left
@@ -63,6 +85,105 @@ export interface AtomicWriteOptions {
    * pin it with.
    */
   readonly retry?: RenameRetrySeams;
+}
+
+/**
+ * How a file that belongs to another program is written (a host's
+ * configuration): it may hold keys of other servers, and a person may keep
+ * it elsewhere behind a symbolic link. The link stays, an existing file
+ * keeps its mode, and a new one is private.
+ */
+export const HOST_FILE_WRITE: AtomicWriteOptions = Object.freeze({
+  followLink: true,
+  newFileMode: 0o600,
+});
+
+/** Mode of the temporary file until its content is whole, when it replaces an existing file. */
+const PRIVATE_MODE = 0o600;
+
+/** Links followed before a chain counts as a loop, the bound Linux uses. */
+const LINK_CHAIN_LIMIT = 40;
+
+/**
+ * The file a write to `path` lands in: `path` itself, or the end of the
+ * chain when it is a symbolic link, wherever that is. A link whose file is
+ * absent names the file to create, as opening it for writing would; when
+ * the folder of that file is absent too (an unmounted disk, a removed
+ * checkout) the write is refused rather than the folder invented.
+ *
+ * An existing file must also be readable. The caller merges into what it
+ * read, and a reader that takes an unreadable file for an empty one would
+ * replace everything in it.
+ */
+function linkedFile(path: string): string {
+  let file = path;
+  for (let depth = 0; isSymbolicLink(file); depth += 1) {
+    if (depth >= LINK_CHAIN_LIMIT) throw new Error(`too many symbolic links at ${path}`);
+    // A relative link counts from the real folder it lies in.
+    file = resolve(realpathSync(dirname(file)), readlinkSync(file));
+    if (!existsSync(dirname(file))) {
+      throw new Error(
+        `${path} is a symbolic link to ${file}, whose folder does not exist; nothing was ` +
+          "written. Restore the folder or remove the link, then retry.",
+      );
+    }
+  }
+  if (existsSync(file)) accessSync(file, constants.R_OK);
+  return file;
+}
+
+function isSymbolicLink(path: string): boolean {
+  return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+}
+
+/**
+ * What an existing file at `target` grants, for the file that replaces it;
+ * null when there is none, or on Windows, where a mode says only
+ * "read-only" and a new file takes the access list of its folder.
+ */
+function accessOf(target: string): Stats | null {
+  if (process.platform === "win32") return null;
+  try {
+    const stat = statSync(target, { throwIfNoEntry: false });
+    return stat?.isFile() === true ? stat : null;
+  } catch {
+    return null; // Not reachable: the write itself reports why.
+  }
+}
+
+/**
+ * Give the open, still private file `fd` the access of the file it
+ * replaces. The group's bits are kept only with the group itself: under
+ * another group they would open the file to people the original was closed
+ * to. Never past the original: where a step is refused the file stays
+ * narrower.
+ */
+function keepAccess(fd: number, original: Stats): void {
+  let mode = original.mode & 0o777;
+  const own = fstatSync(fd);
+  const sameOwner = own.uid === original.uid && own.gid === original.gid;
+  if (
+    !sameOwner &&
+    !tryChown(fd, original.uid, original.gid) &&
+    !tryChown(fd, own.uid, original.gid)
+  ) {
+    mode &= ~0o070;
+  }
+  if ((own.mode & 0o777) === mode) return;
+  try {
+    fchmodSync(fd, mode);
+  } catch {
+    // A filesystem without modes, or one that refuses: private is safe.
+  }
+}
+
+function tryChown(fd: number, uid: number, gid: number): boolean {
+  try {
+    fchownSync(fd, uid, gid);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -186,13 +307,16 @@ export interface RenameRetrySeams {
 
 /**
  * Atomic overwrite. Returns `true` when it wrote, `false` when
- * `skipIfUnchanged` short-circuited an identical write.
+ * `skipIfUnchanged` short-circuited an identical write. An existing file
+ * keeps its access unless `mode` names another, and until the rename the
+ * temporary file is never open to anyone the original was closed to.
  */
 export function atomicWriteFileSync(
-  target: string,
+  path: string,
   contents: string,
   opts: AtomicWriteOptions = {},
 ): boolean {
+  const target = opts.followLink === true ? linkedFile(path) : path;
   const expected = opts.expectBefore;
   if (expected !== undefined) assertExpectedBefore(target, expected);
   if (opts.skipIfUnchanged && isUnchanged(target, contents)) return false;
@@ -210,7 +334,7 @@ export function atomicWriteFileSync(
       // again before each attempt.
       renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
     },
-    opts.mode,
+    opts.mode ?? accessOf(target) ?? opts.newFileMode ?? 0o644,
   );
   return true;
 }
@@ -325,6 +449,8 @@ export interface AtomicWriteTextOptions {
    * hook's).
    */
   readonly deadline?: { readonly at: number; readonly now?: () => number };
+  /** Write through a symbolic link, as {@link AtomicWriteOptions.followLink}. */
+  readonly followLink?: boolean;
 }
 
 /**
@@ -335,11 +461,12 @@ export interface AtomicWriteTextOptions {
  * `skipIfUnchanged` short-circuited an identical write.
  */
 export function atomicWriteText(
-  targetPath: string,
+  path: string,
   candidate: string,
   opts: AtomicWriteTextOptions = {},
 ): boolean {
   opts.validate?.(candidate);
+  const targetPath = opts.followLink === true ? linkedFile(path) : path;
   if (opts.skipIfUnchanged && isUnchanged(targetPath, candidate)) return false;
   const deadline = opts.deadline;
   withTempFile(
@@ -591,12 +718,14 @@ export interface AtomicCreateExclusiveOptions {
  * file is unlinked on any failure; durability fsync of the parent directory
  * is best-effort after a successful commit, and skipped when `flushDir`
  * answers `false` (a caller whose deadline passed during the commit).
+ * `access` is the mode of the file, or the existing file whose access it
+ * takes over; then it is private until its content is whole.
  */
 function withTempFile(
   target: string,
   contents: string,
   commit: (tmpPath: string) => void,
-  mode: number = 0o644,
+  access: number | Stats,
   flushDir?: () => boolean,
 ): void {
   const dir = dirname(target);
@@ -614,12 +743,13 @@ function withTempFile(
   let fd: number | null = null;
   let committed = false;
   try {
-    fd = openSync(tmpPath, "wx", mode);
+    fd = openSync(tmpPath, "wx", typeof access === "number" ? access : PRIVATE_MODE);
     const buf = Buffer.from(contents, "utf8");
     let written = 0;
     while (written < buf.byteLength) {
       written += writeSync(fd, buf, written, buf.byteLength - written);
     }
+    if (typeof access !== "number") keepAccess(fd, access);
     fsyncSync(fd);
     closeSync(fd);
     fd = null;

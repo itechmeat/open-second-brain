@@ -42,6 +42,7 @@ import { configuredStore } from "../../store/read/store-entities.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 
 import {
+  HOST_FILE_WRITE,
   atomicCreateFileSyncExclusive,
   atomicWriteFileSync,
   isFileAlreadyExists,
@@ -556,10 +557,13 @@ function assertApprovedUnchanged(approved: ProtectCompute, derived: ProtectCompu
  */
 function writePreviewedHostFile(compute: ProtectCompute): void {
   if (compute.before === "" && !existsSync(compute.destination)) {
-    atomicWriteFileSync(compute.destination, compute.after);
+    atomicWriteFileSync(compute.destination, compute.after, HOST_FILE_WRITE);
     return;
   }
-  atomicWriteFileSync(compute.destination, compute.after, { expectBefore: compute.before });
+  atomicWriteFileSync(compute.destination, compute.after, {
+    ...HOST_FILE_WRITE,
+    expectBefore: compute.before,
+  });
 }
 
 export function unprotect(opts: UnprotectOptions): UnprotectResult {

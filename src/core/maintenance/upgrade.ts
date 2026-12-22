@@ -149,6 +149,9 @@ export function planUpgrade(vault: string, configPath: string = defaultConfigPat
   return Object.freeze(sealWithDigest({ files: Object.freeze(files), pending, errors }));
 }
 
+/** Vault-relative folder of the preference pages the repair pass reads. */
+const PREFERENCES_REL = "Brain/preferences";
+
 // ----- applyUpgrade --------------------------------------------------------
 
 /**
@@ -282,7 +285,12 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeA
   for (const file of plan.files) {
     if (file.status !== "update") continue;
     try {
-      atomicWriteFileSync(join(vault, file.path), file.after, { expectBefore: file.before });
+      atomicWriteFileSync(join(vault, file.path), file.after, {
+        expectBefore: file.before,
+        // The plan refuses a managed file that links out of the vault; a
+        // preference page carries no such check, so its link is not followed.
+        followLink: !file.path.startsWith(`${PREFERENCES_REL}/`),
+      });
     } catch (err) {
       // A drift leaves the edit on disk, so its remedy must not destroy
       // it: no rollback at all, only a re-plan that reads the edit.
@@ -705,13 +713,13 @@ function insertLinesAtSectionEnd(
  * empty again.
  */
 function planCorruptedPreferences(vault: string): UpgradeFilePlan[] {
-  const dir = join(vault, "Brain", "preferences");
+  const dir = join(vault, PREFERENCES_REL);
   if (!existsSync(dir)) return [];
   const plans: UpgradeFilePlan[] = [];
   for (const name of readdirSync(dir).toSorted()) {
     if (!name.endsWith(".md")) continue;
     const abs = join(dir, name);
-    const rel = `Brain/preferences/${name}`;
+    const rel = `${PREFERENCES_REL}/${name}`;
     let before: string;
     try {
       before = readFileSync(abs, "utf8");

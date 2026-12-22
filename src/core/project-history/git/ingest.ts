@@ -4,9 +4,18 @@
  * One run = read new commits + tags from a worktree, attribute carrying
  * releases via tag ranges, append records (store dedups), advance the
  * watermark, regenerate the digest note. Incremental by default: the
- * watermark sha bounds the walk to `<last>..HEAD`. Two degraded paths
- * both fall back to a FULL re-scan with a reported warning instead of
- * failing or duplicating:
+ * watermark sha bounds the walk to `<last>..HEAD`.
+ *
+ * A run reads at most `maxCount` commits, and the watermark never passes a
+ * commit an incremental run left unread: while anything of `<last>..HEAD`
+ * is left it stays where it is, the run says how many are left, and the
+ * next one goes on with what the store does not hold. The store, not the
+ * watermark, says what was read, so a history with merges needs no order
+ * and an interrupted run nothing of its own. The same look at the store
+ * finds the commits an earlier version passed over ({@link unreadCommits}).
+ *
+ * Two degraded paths both fall back to a FULL re-scan with a reported
+ * warning instead of failing or duplicating:
  *
  *   - watermark sha no longer resolves in the repo (force-push,
  *     history rewrite) -> `mode: "rescan"`, store dedup absorbs overlap;
@@ -28,8 +37,16 @@ import { dirname, resolve } from "node:path";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { renderGitDigest } from "./digest.ts";
 import { repoKey as deriveRepoKey } from "./identity.ts";
-import { readCommits, readTags, revListRange, shaExists } from "./reader.ts";
-import type { GitCommit, GitTag } from "./reader.ts";
+import {
+  readCommits,
+  readCommitsBySha,
+  readHistoryGraph,
+  readNewestShas,
+  readTags,
+  revListRange,
+  shaExists,
+} from "./reader.ts";
+import type { GitCommit, GitHistoryEntry, GitTag } from "./reader.ts";
 import {
   appendGitRecords,
   gitDigestPath,
@@ -47,17 +64,23 @@ export const DEFAULT_MAX_COUNT = 1000;
 export type GitIngestMode = "initial" | "incremental" | "rescan";
 
 export class GitIngestError extends Error {
-  readonly code: "NOT_A_REPO";
+  readonly code: "NOT_A_REPO" | "READ_FAILED";
 
-  constructor(message: string) {
+  constructor(message: string, code: "NOT_A_REPO" | "READ_FAILED" = "NOT_A_REPO") {
     super(message);
     this.name = "GitIngestError";
-    this.code = "NOT_A_REPO";
+    this.code = code;
   }
 }
 
 export interface IngestGitHistoryOptions {
-  /** Bound the walk; git keeps the NEWEST commits. Default 1000. */
+  /**
+   * The most commits this run reads. Default 1000. A first run and a
+   * re-scan take the NEWEST; an incremental run takes the oldest unread
+   * ones and leaves the rest to the next run. Named by the caller, it also
+   * says how far back the history is wanted: an incremental run then reads
+   * the newest `maxCount` commits the store does not hold.
+   */
   readonly maxCount?: number;
   readonly now?: Date;
 }
@@ -71,6 +94,8 @@ export interface IngestGitHistoryResult {
   readonly newTags: number;
   /** New watermark sha, or null when the repo has no commits. */
   readonly watermark: string | null;
+  /** Commits this run left unread for the next one. */
+  readonly remainingCommits: number;
   /** Absolute path of the regenerated digest note. */
   readonly digestPath: string;
   /** Degradation reason (re-scan cause), or null on a clean run. */
@@ -106,6 +131,50 @@ function attributeReleases(
   return bySha;
 }
 
+/**
+ * The commits of `history` still to be read, parents first: those of
+ * `wanted` that are not in `known`, and every other one missing from
+ * `known` although a commit below it is there. The second kind was passed
+ * over: a bounded first run leaves out the oldest part of a history, which
+ * has nothing known below it, while a bounded incremental run of an
+ * earlier version left a hole above what it had.
+ */
+function unreadCommits(
+  history: ReadonlyArray<GitHistoryEntry>,
+  known: ReadonlySet<string>,
+  wanted: ReadonlySet<string>,
+): string[] {
+  const aboveKnown = new Set<string>();
+  const unread: string[] = [];
+  for (const { sha, parents } of history) {
+    const above = parents.some((parent) => known.has(parent) || aboveKnown.has(parent));
+    if (above) aboveKnown.add(sha);
+    if (!known.has(sha) && (above || wanted.has(sha))) unread.push(sha);
+  }
+  return unread;
+}
+
+/** Names the commits of `batch` git gave in a form the reader cannot parse; `null` when none. */
+function unparsedWarning(
+  batch: ReadonlyArray<string>,
+  commits: ReadonlyArray<GitCommit>,
+): string | null {
+  const read = new Set(commits.map((commit) => commit.sha));
+  const lost = batch.filter((sha) => !read.has(sha));
+  if (lost.length === 0) return null;
+  const names = lost.slice(0, 3).map((sha) => sha.slice(0, 7));
+  return `${lost.length} commit(s) could not be parsed and are not stored: ${names.join(", ")}`;
+}
+
+/** `value`, or a refusal: a run that could not read git must not look like one that found nothing. */
+function readOrRefuse<T>(value: T | null, repo: string): T {
+  if (value !== null) return value;
+  throw new GitIngestError(
+    `git could not read the history of ${repo}; the watermark was not moved`,
+    "READ_FAILED",
+  );
+}
+
 /** Ingest one repo's history into the vault store + digest note. */
 export function ingestGitHistory(
   vault: string,
@@ -124,6 +193,7 @@ export function ingestGitHistory(
   let mode: GitIngestMode;
   let sinceSha: string | undefined;
   let warning: string | null = null;
+  let remaining = 0;
   if (probe.error !== null) {
     mode = "rescan";
     warning = `watermark unreadable, falling back to full re-scan: ${probe.error}`;
@@ -139,14 +209,30 @@ export function ingestGitHistory(
     sinceSha = probe.state.lastSha;
   }
 
-  const commits = readCommits(repo, {
-    maxCount,
-    ...(sinceSha !== undefined ? { sinceSha } : {}),
-  });
-  if (commits === null) {
+  const history = readHistoryGraph(repo);
+  if (history === null) {
     throw new GitIngestError(`not a git repository (or git unavailable): ${repo}`);
   }
-  if (commits.length >= maxCount && mode !== "incremental") {
+  const head = history.at(-1)?.sha ?? null;
+  const known = new Set(listGitCommits(vault, key).map((commit) => commit.sha));
+  let commits: ReadonlyArray<GitCommit> = [];
+  if (head !== null && sinceSha !== undefined) {
+    const wanted = new Set(readOrRefuse(revListRange(repo, sinceSha, head), repo));
+    if (opts.maxCount !== undefined) {
+      for (const sha of readOrRefuse(readNewestShas(repo, maxCount), repo)) wanted.add(sha);
+    }
+    const unread = unreadCommits(history, known, wanted);
+    const batch = unread.slice(0, maxCount);
+    commits = readOrRefuse(readCommitsBySha(repo, batch), repo);
+    remaining = unread.length - batch.length;
+    warning = unparsedWarning(batch, commits);
+  } else if (head !== null) {
+    commits = readOrRefuse(readCommits(repo, { maxCount }), repo);
+    if (commits.length === 0) readOrRefuse(null, repo);
+    for (const { sha } of commits) known.add(sha);
+    remaining = unreadCommits(history, known, new Set()).length;
+  }
+  if (commits.length >= maxCount && history.length > commits.length && mode !== "incremental") {
     // A bounded initial/rescan walk kept only the NEWEST maxCount
     // commits; older history is outside the watermark and will not
     // arrive on later incremental runs. Surface that instead of letting
@@ -155,6 +241,12 @@ export function ingestGitHistory(
       (warning === null ? "" : `${warning}; `) +
       `walk bounded at ${maxCount} commit(s) - older history not ingested ` +
       "(re-run with a higher --max-count to backfill)";
+  }
+  if (remaining > 0) {
+    warning =
+      (warning === null ? "" : `${warning}; `) +
+      `${remaining} commit(s) left unread, this run reads at most ${maxCount} ` +
+      "(run the ingest again to read them)";
   }
   const tags = readTags(repo) ?? [];
 
@@ -183,14 +275,18 @@ export function ingestGitHistory(
   const batch: GitRecord[] = [...newTagRecords, ...newCommitRecords];
   const appendResult = appendGitRecords(vault, key, batch);
 
-  // Advance the watermark to the newest commit we saw this run. On an
-  // INCREMENTAL run with no new commits the previous watermark still
-  // holds; on a re-scan the prior watermark is the very sha that failed
+  // Advance the watermark to the head this run read. An INCREMENTAL run
+  // that left commits unread keeps the previous one, so they stay inside
+  // the next run's range, and so does one with no head to move to; on a re-scan the prior watermark is the very sha that failed
   // to resolve, so writing it back would loop the repo through rescan
   // warnings forever - clear the state instead and let the next run
   // start clean as an initial walk.
   const newest =
-    commits.at(-1)?.sha ?? (mode === "incremental" ? (probe.state?.lastSha ?? null) : null);
+    sinceSha === undefined
+      ? (commits.at(-1)?.sha ?? null)
+      : remaining > 0
+        ? sinceSha
+        : (head ?? sinceSha);
   if (newest !== null) {
     writeGitState(vault, key, { repoPath: repo, lastSha: newest, lastIngestedAt: now });
   } else if (mode === "rescan") {
@@ -216,6 +312,7 @@ export function ingestGitHistory(
     skippedCommits: appendResult.skipped,
     newTags: appendResult.appendedTags,
     watermark: newest,
+    remainingCommits: remaining,
     digestPath,
     warning,
   });
