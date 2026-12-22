@@ -49,14 +49,14 @@ const OWNED: ReadonlyArray<{
     name: "moc-audit",
     args: ["brain", "moc-audit", "hub", "--json"],
     exitCode: 1,
-    pin: 410,
+    pin: 408,
     base: 445,
   },
   {
     name: "bridges accept",
     args: ["brain", "bridges", "accept", "alpha.md", "beta.md", "--json"],
     exitCode: 0,
-    pin: 446,
+    pin: 445,
     base: 634,
   },
   {
@@ -65,14 +65,14 @@ const OWNED: ReadonlyArray<{
     args: ["brain", "bridges", "list", "--json"],
     exitCode: 0,
     opensDoor: false,
-    pin: 395,
+    pin: 394,
     base: 631,
   },
   {
     name: "backlinks",
     args: ["brain", "backlinks", "pref-hub", "--json"],
     exitCode: 0,
-    pin: 430,
+    pin: 428,
     base: 465,
   },
   {
@@ -80,68 +80,68 @@ const OWNED: ReadonlyArray<{
     args: ["brain", "clusters", "list", "--json"],
     exitCode: 0,
     opensDoor: false,
-    pin: 440,
+    pin: 439,
     base: 639,
   },
   {
     name: "co-occurrence",
     args: ["brain", "co-occurrence", "--json"],
     exitCode: 0,
-    pin: 322,
+    pin: 321,
     base: 335,
   },
   {
     name: "hallways",
     args: ["brain", "hallways", "mine", "--json"],
     exitCode: 0,
-    pin: 355,
+    pin: 354,
     base: 367,
   },
   {
     name: "links",
     args: ["brain", "links", "normalize", "--json"],
     exitCode: 0,
-    pin: 379,
+    pin: 378,
     base: 620,
   },
   {
     name: "orphan-repair",
     args: ["brain", "orphan-repair", "--json"],
     exitCode: 0,
-    pin: 346,
+    pin: 345,
     base: 354,
   },
   {
     name: "repair-lane",
     args: ["brain", "repair-lane", "--json"],
     exitCode: 0,
-    pin: 457,
+    pin: 455,
     base: 505,
   },
   {
     name: "synthesise",
     args: ["brain", "synthesise", "pref-hub", "--json"],
     exitCode: 0,
-    pin: 363,
+    pin: 362,
     base: 398,
   },
   {
     name: "unlinked",
     args: ["brain", "unlinked", "pref-hub", "--json"],
     exitCode: 0,
-    pin: 354,
+    pin: 353,
     base: 387,
   },
 ];
 
 /** The unowned command at the same demand point, pinned at its measured figure. */
 const INBOX_DRAIN_ARGS = ["brain", "inbox-drain", "--json"] as const;
-const INBOX_DRAIN_PIN = 527;
+const INBOX_DRAIN_PIN = 525;
 /** Its figure before the link graph door. */
 const INBOX_DRAIN_BASE = 564;
 
 /** The figure of a cluster run over an index, and its figure before the link graph door. */
-const CLUSTERS_RUN_PIN = 635;
+const CLUSTERS_RUN_PIN = 445;
 const CLUSTERS_RUN_BASE = 641;
 
 let template: Fixture;

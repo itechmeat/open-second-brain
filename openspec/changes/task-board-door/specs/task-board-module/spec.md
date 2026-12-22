@@ -154,7 +154,7 @@ No function, source or host member a caller passes SHALL have a default or be op
 
 ### Requirement: The board takes the pass from its caller
 
-The module SHALL import types of `core/dream` through its door and no value. It SHALL build its work operations, and a file outside SHALL register them when a surface that reads the queue loads. The functions of the queue and of the owner SHALL arrive with the input of the step, with the options of a read, or with the context of a work operation. The set and order of the registered operations SHALL stay those of the base at every surface.
+The module SHALL import types of `core/dream` through its door and no value. It SHALL build its work operations, and a file outside SHALL register them when a surface that reads the queue loads. The functions of the queue and of the owner SHALL arrive with the input of the step, with the options of a read, or with the context of a work operation. The set and order of the registered operations SHALL stay those of the base at every surface that reads the queue.
 
 #### Scenario: The same requests and records
 
@@ -337,7 +337,7 @@ No hook, command, tool or start of the launcher SHALL load more files than on th
 #### Scenario: Files the door rule does not admit
 
 - **WHEN** the loads are compared with the base
-- **THEN** the accepted loads of the change name the opener and the source builder, and no other file
+- **THEN** the accepted loads of the change name the opener, the source builder, the file that registers the work operations, and the repository reader at the executor of a session, and no other file
 
 #### Scenario: A static import of the actions
 

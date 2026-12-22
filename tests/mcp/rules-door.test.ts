@@ -36,14 +36,14 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 /** The resolved files each tool loads in a fresh process on this head. */
 const HEAD_PINS: Readonly<Record<string, number>> = {
-  brain_feedback: 1460,
-  brain_apply_evidence: 1459,
-  brain_expire: 1462,
-  brain_retention: 1455,
-  brain_audit: 1457,
-  brain_extract_signals: 1469,
-  brain_lifecycle: 1462,
-  brain_rules: 1455,
+  brain_feedback: 1444,
+  brain_apply_evidence: 1441,
+  brain_expire: 1444,
+  brain_retention: 1437,
+  brain_audit: 1439,
+  brain_extract_signals: 1451,
+  brain_lifecycle: 1444,
+  brain_rules: 1437,
 };
 
 /** The resolved files each tool loaded on the base, before the door. */

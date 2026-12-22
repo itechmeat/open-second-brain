@@ -41,6 +41,8 @@ The same run after the store source of slice 3.3:
 
 The morning brief and the digest no longer show it. `completeObligation` and `listPledges` take no configuration and stand on the list of Decision 4.
 
+The last run, with the module declared and the pass handed over, gives the same list on both brains and nothing more. Each call on it is a function of another module that takes no configuration: the lane functions the contract page names, and the ledgers of the checkpoint and the part of the pass outside the board.
+
 ## Observations
 
 - A store that cannot be opened gives an empty lane fold and no error, so a pledge in quarantine is shown while the store cannot be read.
@@ -65,3 +67,35 @@ The morning brief and the digest no longer show it. `completeObligation` and `li
 ## Recorded answers
 
 The recording of the base was repeated with the new code on the same two synthetic brains: every subcommand and action, the checkpoint, the briefs, the doctor, a session start, a pass, a leave, the records and the device files. Both forms equal the recording of the base, line by line. The index metrics file of the brain that keeps its pages appears in some runs of the base and not in others.
+
+The recording was repeated with the module declared and the functions of the pass handed over: 1610 lines for the brain that keeps its pages and 1653 for the one served from the store, equal to the recording of the base in every line. That covers the records, the summary and the work items of a pass.
+
+## Registration
+
+- The operations each surface registers were listed in a process of its own, on the base and after: the same names in the same order at every surface that reads the queue. The morning brief, the brief of the digest and the instructions of the server register nothing any more; no function they load reads the queue.
+- Every caller outside the dream that reads the queue is reached only through a file that loads the registration. `surface-registrations.test.ts` holds eleven of them.
+
+## Violations
+
+Each was made alone in a disposable copy, and the named test or the gate failed.
+
+| Violation | What fails |
+| --- | --- |
+| the guard of local reach removed from `boardHeldHere`, `completeItem`, `checkTask`, `withBoardPass`, `readBoardDreamLogs`, `boardSessionStore`, `boardSessionBlock` | its own case of `below-reach.test.ts` |
+| the store id of the reads of an apply not compared | `dream-operations.test.ts` |
+| the quarantine filter of pledges; of obligations | `projection-quarantine.test.ts` |
+| the stop in `write.ts`; in `withBoardPass` | `write-stops.test.ts` |
+| the memory of unreachable items not kept by store | `dream-candidates-pointer.test.ts` |
+| the check of the inputs at `withBoardPass`, `boardDreamPassStep`, `offerSessionLogs`, `offerBoardQuestions`, `produceBoardItem`; of the context at `board-candidates` and at a board question | its own case of `dream-inputs-required.test.ts` |
+| the registration not loaded by the digest | `surface-registrations.test.ts` |
+| `readDreamWork` imported by `dream-reads.ts` | `board-seams.test.ts` |
+| `actions.ts` imported by `src/mcp/brain/board-tools.ts` while it loads | `board-door.test.ts` |
+| a value of `actions.ts` exported by the door | `board-door.test.ts`, `board-loads.test.ts` |
+| `process.env` read in a board file | the boundaries gate, rule C2 |
+| an import in no list | the boundaries gate, rule M2 |
+
+## Loads at the end
+
+- The base is the dream module, the search module and the corrections of topics and of the freeze together. No total of the 43 points stands above it; the table of Decision 6 holds both figures.
+- The comparison of all 675 load points with `accepted-loads.json` has no finding.
+- 325 pinned figures of 18 route and hook tests were measured again, and each pin with slack is lowered to its figure.

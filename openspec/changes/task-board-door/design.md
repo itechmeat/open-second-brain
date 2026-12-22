@@ -199,7 +199,7 @@ Every other catch stands behind an entry that has checked. The catches of the qu
 | --- | --- |
 | `dreamQueueForPass`, `produceWork`, `dreamWorkItemBody`, `readDreamWork`, `recheckAccepted`, `dreamWorkInputHash`, `readDreamOwner`, `withDreamPassLock`, for the step of a pass | `BoardDreamInputs`, a parameter of `boardDreamPassStep`. The entries that build the host of a pass have awaited the groups `queue` and `owner` |
 | `readDreamWork`, for `readBoardDreamLogs` | its options, from the same group |
-| `dreamWorkInputHash`, inside `currentInput` and `serve` of a work operation | the context of the operation, which the queue makes in two places, `Step.context` and `serveContext`: `work: { dreamWorkInputHash }` |
+| `dreamWorkInputHash`, inside `currentInput` and `serve` of a work operation | the context of the operation, which `dreamWorkContext` of the queue builds: `work: { dreamWorkInputHash }` |
 | the reads of a running apply | the context, as `boardReads`, set only while `applyAccepted` runs. `applyReads`, `withBoardApplyReads` and `beforePass` of the pass step end. The type of the reads is declared beside the context, since the types of the pass import the queue |
 | `registerDreamWorkOperation` | no import of the board: the file that registers leaves it (Decision 7) |
 
@@ -277,7 +277,7 @@ A group exists only for a caller that moves now. The briefs, the pulse board, th
 | `session-lifecycle.ts` | Synchronous, and two files more would pass the base of `session-capture` | 3 |
 | `board-receipt.ts` of the hooks | It reads two constants while it loads, at hooks that may gain no file | 3 |
 
-**The registration.** `dream-operations.ts` built the three work operations and registered them by its value edge to the registry of the dream. A file of a declared module may have no such edge, not even a recorded one, so the file moves out of the board to `src/core/upkeep/maintenance/board-dream-work.ts`, beside the steps of a pass, where the board and the registry meet. It keeps its text, its effect at load and its place in each importer, so the set and the order of the operations at every surface stay, and each load point holds the same number of files. Its recorded edge to the registry follows it by the rule for a moved file; its edges to the board are recorded with the others. An explicit call, as the topics have it, was not taken: the digest, the doctor and the notes read the queue in synchronous code. A list the dream takes from its caller stays open question 1. `tests/contract/board-door.test.ts` pins the list of recorded edges, and the test of the registry pins the set and order of the operations at each surface.
+**The registration.** `dream-operations.ts` built the three work operations and registered them by its value edge to the registry of the dream. A file of a declared module may have no such edge, not even a recorded one, so the file moves out of the board to `src/core/upkeep/maintenance/board-dream-work.ts`, beside the steps of a pass, where the board and the registry meet. It keeps its text, its effect at load and its place in each importer, so the set and the order of the operations stay at every surface that reads the queue (M). The morning brief, the brief of the digest and the instructions of the server, which read no queue, register nothing any more: they held the registration only because the step of the pass imported it. Its recorded edge to the registry follows it by the rule for a moved file; its edges to the board are recorded with the others. An explicit call, as the topics have it, was not taken: the digest, the doctor and the notes read the queue in synchronous code. A list the dream takes from its caller stays open question 1. `tests/contract/board-door.test.ts` pins the list of recorded edges, and the test of the registry pins the set and order of the operations at each surface.
 
 ## Decision 8. Declaration
 
@@ -291,7 +291,7 @@ Layer `domain`, tier 1, level declared. `allow` and `exceptions` are the lines t
 
 1. The board is a function of its records.
 2. It answers only at local reach on a machine that holds it; a lost partition takes the device files with it.
-3. Every record is private and of this device; withheld and hidden things are not told apart.
+3. Every record is private and of this device; an item whose page the caller may not read is answered as a missing one.
 4. A transition is checked before anything is written; showing the board writes no card; a freeze and a held gate keep their effect.
 5. A captured card rests on a verified source, and card text reaches an agent only as fenced data.
 6. The caller passes the store, the host and the pass; one configuration decides; a missing operation is refused by name.
@@ -306,7 +306,7 @@ The exceptions:
 ## Decision 9. Tests
 
 1. Behaviour: the four characterization files, both route files and every test under `tests/core/board/` stay as they are, except for the way a test passes the store and the host.
-2. `tests/contract/board-door.test.ts`: groups, members, files, identical bindings, the door closure, recorded edges. `tests/helpers/board-groups.ts` holds the lists, and `tests/helpers/opener-forms.ts` learns the opener, so that both censuses keep their populations.
+2. `tests/contract/board-door.test.ts`: groups, members, files, identical bindings, the door closure, recorded edges. `tests/helpers/board-groups.ts` holds the lists, and `tests/helpers/opener-forms.ts` learns the opener, so that both censuses keep their populations. `tests/core/brain/dream-queue/surface-registrations.test.ts` loads each surface that reads the queue in a process of its own.
 3. `tests/contract/board-seams.test.ts`: no board file resolves a configuration, reads process state or imports a value of the dream; no `let`, `Set`, `Map` or `WeakMap` at module level except the one of Decision 5.
 4. `tests/contract/board-promises.test.ts`: one block for each promise, through the door.
 5. `tests/core/board/store-source-order.test.ts`: a source that records its calls holds the order of Decision 4.

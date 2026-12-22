@@ -49,7 +49,7 @@ Two lines run side by side: 2.1, 2.3, 3.1 and 2.2, 2.4. They meet in `src/core/p
 - [x] 1.1 G1: `tests/core/board/below-reach.test.ts`, one case for each function of the row, each run once with its guard removed. `boardHeldHere` gains its guard.
 - [x] 1.2 G2: reads of a second store in the apply of an answer.
 - [x] 1.3 G3: `tests/core/board/projection-quarantine.test.ts`, for a pledge, an obligation and a lane whose state cannot be read.
-- [ ] 1.4 G4: `tests/contract/board-one-configuration.test.ts`. The second run, without the scope, lists the calls that lack a parameter; at the end of section 4 it is green but for the calls the contract page lists. The run after 3.3 stands in `evidence.md`; the one after section 4 is open.
+- [x] 1.4 G4: `tests/contract/board-one-configuration.test.ts`. The second run, without the scope, lists the calls that lack a parameter; at the end of section 4 it is green but for the calls the contract page lists. Both runs stand in `evidence.md`.
 - [x] 1.5 G5 and G6: `tests/core/board/write-stops.test.ts`, for both forms of a brain and both stops.
 - [x] 1.6 G8: `tests/contract/board-two-vaults.test.ts`. The case of the memory of unreachable items is written with 3.1, failing first, beside the other cases of the pointer in `tests/core/board/dream-candidates-pointer.test.ts`.
 - [x] 1.7 Run each test of the table of held properties alone. Correct a row that names the wrong test.
@@ -74,14 +74,14 @@ Each of 3.2 and 3.3 begins with the failing rows of G7 for its members and bring
 
 - [x] 4.1 The group `queue` gains the members `BoardDreamInputs` names; the context of a work operation gains `work` and `boardReads`, in both places that make one; `beforePass` ends; the catches of the queue around an operation rethrow a missing operation; the group test, the types and the contract page of the dream follow.
 - [x] 4.2 `BoardDreamInputs` through `boardDreamPassStep`, `readBoardDreamLogs` and their callers in the commands, the tool, the executor and the lane. The step checks its inputs when it is made. `applyReads` ends.
-- [ ] 4.3 Compare the records, the summary and the order of the operations with those of 0.3.
+- [x] 4.3 Compare the records, the summary and the order of the operations with those of 0.3.
 
 ## 5. Door and consumers (design Decision 7)
 
 - [x] 5.1 Write `index.ts`, `open.ts`, `tests/helpers/board-groups.ts` and `tests/contract/board-door.test.ts`; teach the opener to `tests/helpers/opener-forms.ts`.
 - [x] 5.2 Move the importers in this order: the command of the board and the opener of the pulse page (done; the leave of the partition keeps its edge); the board tool and the capture tool (done); the hooks, with `hooks/active-inject.ts` after `dream-door`; last the two commands and the tool that run a pass, and the lane. Compare load sets after each step.
 - [x] 5.3 Turn the type imports of recorded importers to the door. Pin the recorded edges.
-- [ ] 5.4 Write `tests/contract/board-loads.test.ts` and `tests/cli/board-routes.test.ts`. Write `accepted-loads.json` and the `route` figures. Lower the pins with slack.
+- [x] 5.4 Write `tests/contract/board-loads.test.ts` and `tests/cli/board-routes.test.ts`. Write `accepted-loads.json` and the `route` figures. Lower the pins with slack.
 
 ## 6. Declaration (design Decision 8)
 
@@ -90,7 +90,7 @@ Each of 3.2 and 3.3 begins with the failing rows of G7 for its members and bring
 
 ## 7. Acceptance
 
-- [ ] 7.1 Run the violations of Decision 1 and each guard of section 1 in a disposable copy.
-- [ ] 7.2 Compare the recorded answers, records and files of 0.3.
+- [x] 7.1 Run the violations of Decision 1 and each guard of section 1 in a disposable copy.
+- [x] 7.2 Compare the recorded answers, records and files of 0.3.
 - [ ] 7.3 Run `bun run typecheck`, `bun run lint`, `bun run pack:check`, `bun run boundaries:catalogue`, `bun run boundaries:check`, `bun run boundaries:measure -- --module core/board --compare` against the saved base, `bun run fmt:check`, `bun run check:paths:strict`, `bun run catalog:check`, `openspec validate task-board-door --strict`, the full suite, and the Python plugin tests if a tool description changed.
 - [ ] 7.4 Remove the evidence folder and every temporary copy.
