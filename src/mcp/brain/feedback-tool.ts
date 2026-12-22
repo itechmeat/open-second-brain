@@ -442,6 +442,14 @@ export async function toolBrainFeedback(
     }),
     origin: contextRecordOrigin(ctx),
   };
+  // Loaded before the first write: from here to the answer nothing waits, so
+  // a retry of the same key never runs between the signal and its marker, and
+  // a failed load leaves nothing written.
+  const { adviseIncomingFeedback, adviseUnroutableCapture, captureRoutingHintField } = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .advisories();
   let sigResult;
   try {
     sigResult = rules.writeSignal(vault, signalInput, {
@@ -733,11 +741,6 @@ export async function toolBrainFeedback(
     parseSignal: rules.parseSignal,
     parseStoreSignal: rules.parseStoreSignal,
   };
-  const { adviseIncomingFeedback, adviseUnroutableCapture, captureRoutingHintField } = await (
-    await import("../../core/brain/notes/index.ts")
-  )
-    .openNotes()
-    .advisories();
   const advisory: WriteConflictAdvisory | null = adviseIncomingFeedback(vault, {
     warn: (line) => void process.stderr.write(line),
     policy: advisoryReads,

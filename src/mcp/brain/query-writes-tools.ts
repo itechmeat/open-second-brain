@@ -93,11 +93,6 @@ export async function toolBrainWrites(
       `brain_writes: 'action' must be one of ${BRAIN_WRITES_ACTIONS.join(", ")}`,
     );
   }
-  const { LogWindowBoundError, isLegacyPairDevice, listNoteWrites } = await (
-    await import("../../core/brain/notes/index.ts")
-  )
-    .openNotes()
-    .history();
   const rawOp = coerceStr(args, "op", false);
   if (rawOp !== null && !isNoteWriteOp(rawOp)) {
     throw new MCPError(
@@ -105,6 +100,11 @@ export async function toolBrainWrites(
       `brain_writes: 'op' must be one of ${Object.values(NOTE_WRITE_OP).join(", ")}`,
     );
   }
+  const { LogWindowBoundError, isLegacyPairDevice, listNoteWrites } = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .history();
   const agent = coerceStr(args, "agent", false);
   const device = deviceArg(isLegacyPairDevice, args);
   const path = coerceStr(args, "path", false);

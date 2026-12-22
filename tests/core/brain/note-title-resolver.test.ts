@@ -296,16 +296,36 @@ describe("a vault root that is not absolute", () => {
     for (const root of ["", " ", relative(process.cwd(), vault) || "."]) {
       if (isAbsolute(root)) continue; // Windows: the temporary folder is on another drive
       expect(() => resolveVaultNotePath(root, "Daily/a.md")).toThrow(RangeError);
-      expect(() =>
-        resolveNoteTarget(
+      for (const target of ["Daily/a.md", "a", "[[a]]"]) {
+        expect(() =>
+          resolveNoteTarget(root, target, processDirsEnv(), defaultConfigPath(), testRulePolicy),
+        ).toThrow(RangeError);
+      }
+    }
+  });
+});
+
+describe("an absolute vault root that does not exist", () => {
+  test("holds no note, so each kind of target is refused with its own code", () => {
+    const codeOf = (target: string): unknown => {
+      const root = join(vault, "missing");
+      try {
+        return resolveNoteTarget(
           root,
-          "Daily/a.md",
+          target,
           processDirsEnv(),
           defaultConfigPath(),
           testRulePolicy,
-        ),
-      ).toThrow(RangeError);
-    }
+        );
+      } catch (error) {
+        return error instanceof NoteTitleResolutionError ? error.code : error;
+      }
+    };
+    expect([codeOf("Daily/a.md"), codeOf("a"), codeOf("[[a]]")]).toEqual([
+      "path_not_found",
+      "not_found",
+      "not_found",
+    ]);
   });
 });
 

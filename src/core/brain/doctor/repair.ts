@@ -45,7 +45,7 @@
  */
 
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { basename, join } from "node:path";
 
 import { normalizeAgentArgument } from "../../agent-identity.ts";
@@ -59,8 +59,7 @@ import type { FrontmatterMap } from "../../types.ts";
 import { UnclassifiedRepairCodeError, requireMechanicalRepair } from "../applier-capability.ts";
 
 import type { KnownBasenamesPort } from "./check.ts";
-import { requireKnownBasenames } from "./records.ts";
-import { runDoctor } from "./run.ts";
+import { requireDoctorPolicy, runDoctor } from "./run.ts";
 import { MARKDOWN_NEUTRALIZE_MODE } from "../text/neutralize-markdown.ts";
 import { scanDanglingWorkruns, WORKRUN_PHASE } from "../../dream/dream-workrun.ts";
 import {
@@ -812,12 +811,6 @@ function repairRefs(item: RepairItem): ReadonlyArray<string> {
   return [page, ...extractWikilinkRichBodies(item.detail).map((b) => parseWikilinkRich(b).target)];
 }
 
-/** The readers of the retired pages the pass behind a repair calls, asserted at the entry. */
-const REPAIR_RETIRED_MEMBERS = Object.freeze([
-  "storeRetiredRecords",
-  "parseRetired",
-] as const satisfies ReadonlyArray<keyof import("./check.ts").DoctorPolicy>);
-
 /**
  * Run the guarded repair. `dryRun: true` returns exactly what would be
  * applied and writes nothing; `dryRun: false` performs each applicable
@@ -825,8 +818,7 @@ const REPAIR_RETIRED_MEMBERS = Object.freeze([
  * changed disk. Idempotent: a second non-dry-run call finds nothing to do.
  */
 export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutcome {
-  requireKnownBasenames(opts?.policy, "applyRepair");
-  requirePolicyOperations(opts.policy, REPAIR_RETIRED_MEMBERS, "applyRepair");
+  requireDoctorPolicy(opts?.policy, "applyRepair");
   // Vault-identity write guard (context-integrity-gates, Unit J), placed
   // per the one rule the three appliers now share: at the entry point,
   // before any other work, and only when the call will write. A dry run

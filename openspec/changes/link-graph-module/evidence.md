@@ -22,9 +22,9 @@ Measured with Bun 1.5.0 on the declaration of the link graph (part B), against i
 | `brain_clusters`, `brain_analytics` | 1618 | 1603 |
 | `brain_moc_audit` | 1618 | 1610 |
 
-Routes of other modules that read the graph: `brain inbox-drain` 564 to 551, `brain doctor` 1073 to 1069, `brain health` 1044 to 1040, `brain status` 1120 to 1116, `brain summary` 1088 to 1084, `brain digest` 584 to 581, `brain explorer` 1111 to 1108, `brain trigger scan` 1052 to 1048, `brain vitals` 1027 to 1017, `brain maintenance run` 1024 to 1011, `brain import-session` 489 to 484, `brain session-grep coverage` 378 to 377, `brain deep-synthesis` 836 to 830, `brain ideas` 527 to 522, `brain weekly` 399 to 395, `brain_doctor` and `brain_health` 1628 to 1618. `brain navmap`, `brain search` and `brain stale-scan` keep their figure in this fixture, which holds no index.
+Routes of other modules that read the graph: `brain inbox-drain` 564 to 551, `brain doctor` 1073 to 1069, `brain health` 1044 to 1040, `brain status` 1120 to 1116, `brain summary` 1088 to 1084, `brain digest` 584 to 581, `brain explorer` 1111 to 1108, `brain trigger scan` 1052 to 1048, `brain vitals` 1027 to 1017, `brain maintenance run` 1024 to 1011, `brain import-session` 489 to 484, `brain session-grep coverage` 378 to 377, `brain deep-synthesis` 836 to 830, `brain ideas` 527 to 522, `brain weekly` 399 to 395, `brain_doctor` and `brain_health` 1628 to 1618. `brain search` keeps its figure in this fixture, which holds no index. The figure of `brain clusters run` in the table is that of its exit without an index too; a run over an index of three notes also loads the door, its opener and the community files, and falls from 641 to 635.
 
-`brain orphan-repair` is the only route that grows. It needs the rules and the notes operations, which now come through two doors and two openers in place of inner imports.
+`brain orphan-repair` is the only measured route that grows. It needs the rules and the notes operations, which now come through two doors and two openers in place of inner imports.
 
 ## Hooks
 

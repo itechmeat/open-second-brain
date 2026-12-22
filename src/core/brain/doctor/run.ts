@@ -57,6 +57,7 @@ import type {
   DoctorFindings,
   DoctorNotesPort,
   InstallationChecks,
+  DoctorPolicy,
 } from "./check.ts";
 import { installationChecks } from "./installation-checks.ts";
 import { inboxArchivableCheck } from "./inbox-archive-check.ts";
@@ -432,13 +433,7 @@ export function runDoctor(
 ): RunDoctorResult {
   // Asked before any check: a check that fails soft would report a
   // missing reader as one more thing it could not measure.
-  requireKnownBasenames(opts?.policy, "runDoctor");
-  requirePolicyOperations(opts.policy, DOCTOR_NOTES_MEMBERS, "runDoctor");
-  requireMarkerGrammar(opts.policy, "runDoctor");
-  requirePolicyOperations(opts.policy, DOCTOR_LINK_GRAPH_MEMBERS, "runDoctor");
-  if (typeof opts.policy.ORPHAN_SESSION_SITE !== "string") {
-    throw new TypeError("runDoctor requires the policy value ORPHAN_SESSION_SITE from the caller");
-  }
+  requireDoctorPolicy(opts?.policy, "runDoctor");
   // The doctor writes nothing: a shard gone since this machine read it is
   // reported, and no shard is recorded as seen.
   // One pass verifies each store byte once: a shard the pass reads again
@@ -978,6 +973,19 @@ const DOCTOR_LINK_GRAPH_MEMBERS = Object.freeze([
   "storeMemoryRead",
   "parseSignal",
 ] as const satisfies ReadonlyArray<keyof (BacklinkIndexPort & OrphanSessionPort)>);
+
+/** Refuse by name, before any read or write, a policy value that lacks a member the pass reads. */
+export function requireDoctorPolicy(policy: DoctorPolicy, consumer: string): void {
+  requireKnownBasenames(policy, consumer);
+  requirePolicyOperations(policy, DOCTOR_NOTES_MEMBERS, consumer);
+  requireMarkerGrammar(policy, consumer);
+  requirePolicyOperations(policy, DOCTOR_LINK_GRAPH_MEMBERS, consumer);
+  if (typeof policy.ORPHAN_SESSION_SITE !== "string") {
+    throw new TypeError(
+      `${consumer} requires the policy value ORPHAN_SESSION_SITE from the caller`,
+    );
+  }
+}
 
 /** Subsystem name the shared context reports an unreadable path under. */
 const CONTEXT_SITE = "brain.doctor.context";
