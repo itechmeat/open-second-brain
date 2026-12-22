@@ -60,6 +60,7 @@ import {
 } from "./marker-routing.ts";
 import {
   buildNoteWalkRules,
+  NOTE_WALK_POLICY_MEMBERS,
   resolveNoteRoots,
   walkMarkdownFiles,
   type NoteWalkPolicy,
@@ -67,8 +68,27 @@ import {
 import { writeSignal } from "../../rules/signal.ts";
 import { isoDate, isoSecond } from "../time.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../types.ts";
+import { requirePolicyOperations } from "../paths.ts";
 
 const MAX_FILE_SIZE_BYTES = 1_048_576; // 1 MiB
+
+/** The rules-language operations a marker write reads from the caller's policy value. */
+const INLINE_SCAN_RULES_POLICY_MEMBERS = Object.freeze([
+  "loadPermissionsDocumentFor",
+  "resolveWriteApprovalLane",
+  "appendDecisionLedger",
+  "loadIntegrityConfigForWrite",
+  "loadIntegrityConfigSafe",
+  "loadSchemaPack",
+  "mergeFrontmatterTiered",
+  "FrontmatterTierConflictError",
+] as const satisfies ReadonlyArray<keyof RuleCallerPort>);
+
+/** The operations {@link scanInline} requires from its caller's policy value. */
+const INLINE_SCAN_POLICY_MEMBERS = Object.freeze([
+  ...NOTE_WALK_POLICY_MEMBERS,
+  ...INLINE_SCAN_RULES_POLICY_MEMBERS,
+] as const satisfies ReadonlyArray<keyof ScanInlineOptions["policy"]>);
 
 export interface ScanInlineOptions {
   /** The policy operations the module reads from its caller. */
@@ -167,6 +187,7 @@ export async function scanInline(
       "scanInline requires the skill proposal queue (skillProposals) from the entry",
     );
   }
+  requirePolicyOperations(opts?.policy, INLINE_SCAN_POLICY_MEMBERS, "scanInline");
   const now = opts.now ?? new Date();
   const errors: ScanInlineErrorEntry[] = [];
   const filesWithMarkers: ScanInlineFileSummary[] = [];

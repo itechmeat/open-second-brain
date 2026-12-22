@@ -53,7 +53,12 @@ import { appendLogEvent } from "../log.ts";
 import { discoverMarkers, type ParsedMarker } from "./inline.ts";
 import { rewriteMarkers, type RewriteOp } from "./inline-rewrite.ts";
 import { resolveNotePath } from "../note-path.ts";
-import type { NoteWalkPolicy, NotesBindingPort } from "./note-walk.ts";
+import {
+  NOTE_WALK_POLICY_MEMBERS,
+  type NoteWalkPolicy,
+  type NotesBindingPort,
+} from "./note-walk.ts";
+import { requirePolicyOperations } from "../paths.ts";
 import {
   assertStandingRulesNotTargeted,
   StandingRulesWriteRefusedError,
@@ -65,6 +70,14 @@ import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 
 /** The `marker_writeback` guardrail flag name, surfaced in refusals. */
 export const MARKER_WRITEBACK_GUARDRAIL = "marker_writeback";
+
+/** The operations {@link applyMarkerWritebacks} requires from its caller's policy value. */
+const MARKER_WRITEBACK_POLICY_MEMBERS = Object.freeze([
+  ...NOTE_WALK_POLICY_MEMBERS,
+  "loadGuardrailsConfigSafe",
+  "governCallerNamedWritePath",
+  "GovernedPathWriteRefusedError",
+] as const satisfies ReadonlyArray<keyof MarkerWritebackOptions["policy"]>);
 
 /** Surface name the governance walls quote in a `refused` row. */
 const MARKER_WRITEBACK_SURFACE = "marker write-back";
@@ -248,6 +261,7 @@ export async function applyMarkerWritebacks(
   vault: string,
   opts: MarkerWritebackOptions,
 ): Promise<MarkerWritebackReport> {
+  requirePolicyOperations(opts?.policy, MARKER_WRITEBACK_POLICY_MEMBERS, "applyMarkerWritebacks");
   // Vault-identity write guard (context-integrity-gates, Unit J). Apply
   // mode writes attributes, an audit event, and consumes markers through
   // `rewriteMarkers`, which takes an absolute path and no vault of its

@@ -88,6 +88,17 @@ export type NoteWalkFilesPolicy = Pick<NotesScopePort, "matchScope" | "mayDescen
 /** The operations a whole note walk reads: its roots, its rules and its files. */
 export type NoteWalkPolicy = NoteRootsPolicy & NoteWalkRulesPolicy & NoteWalkFilesPolicy;
 
+/** The operations a whole note walk requires from its caller's policy value. */
+export const NOTE_WALK_POLICY_MEMBERS = Object.freeze([
+  "getBrainSettingAt",
+  "carryOverBrainSetting",
+  "loadNotesConfigSafe",
+  "resolveVaultScopeAt",
+  "matchScope",
+  "mayDescend",
+  "pathCovers",
+] as const satisfies ReadonlyArray<keyof NoteWalkPolicy>);
+
 /** One markdown file discovered by {@link walkMarkdownFiles}. */
 export interface NoteWalkFile {
   /** Absolute filesystem path. */
