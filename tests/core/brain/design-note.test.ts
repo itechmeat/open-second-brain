@@ -38,10 +38,7 @@ import {
   findSimilarDecisions,
   listDecisions,
 } from "../../../src/core/commitments/decisions/record.ts";
-import {
-  buildLinkCandidateManifest,
-  linkCandidateSchemaHint,
-} from "../../../src/core/brain/notes/link-candidates.ts";
+import { buildLinkCandidateManifest, linkCandidateSchemaHint } from "../../../src/core/vault.ts";
 import type { DesignNoteReads } from "../../../src/core/claims/design-note.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 

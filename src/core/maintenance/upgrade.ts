@@ -32,7 +32,7 @@ import {
 } from "../brain/policy/config-exports.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../brain/config-template.ts";
 import { takeSnapshot } from "../snapshots/snapshot-gate.ts";
-import { manualRevisionAhead, renderBrainManualFor } from "../brain/notes/templates.ts";
+import { manualRevisionAhead, renderBrainManualFor } from "../brain/manifest.ts";
 import { isoSecond } from "../brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";

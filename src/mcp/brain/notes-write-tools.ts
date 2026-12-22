@@ -1,5 +1,13 @@
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
-import { WriteRefusedError } from "../../core/paths/index.ts";
+import {
+  WriteRefusedError,
+  CreateNoteError,
+  CREATE_NOTE_IF_EXISTS,
+  type CreateNoteIfExists,
+  PENDING_STAGED_DIAGNOSTIC_CODE,
+  PendingStageConflictError,
+  WRITE_PATH_ADVISORY_KEY,
+} from "../../core/paths/index.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * The note write tools (`brain_create_note`, `brain_update_note`,
@@ -12,25 +20,16 @@ import { defaultConfigPath } from "../../core/config.ts";
 
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { claimNoteWriteRefresh } from "../../core/search/post-write-refresh.ts";
-import {
-  createNote,
-  CreateNoteError,
-  CREATE_NOTE_IF_EXISTS,
-  type CreateNoteIfExists,
-} from "../../core/brain/notes/create-note.ts";
-import {
-  applyWriteBatch,
-  type AppendNoteOperation,
-  type UpdateNoteOperation,
-  type NoteWriteAudit,
-  type WriteBatchOpResult,
-} from "../../core/brain/notes/write-batch.ts";
+import type {
+  AppendNoteOperation,
+  UpdateNoteOperation,
+  NoteWriteAudit,
+  WriteBatchOpResult,
+  PostWriteRefreshClaim,
+  WritePathAdvisoryField,
+} from "../../core/brain/notes/index.ts";
 import type { ReadableRef } from "../../core/brain/near-duplicate.ts";
 import { nextCommandField } from "../../core/brain/next-step.ts";
-import {
-  PENDING_STAGED_DIAGNOSTIC_CODE,
-  PendingStageConflictError,
-} from "../../core/brain/notes/pending/pending-lanes.ts";
 import {
   lintWrittenPages,
   pageLintField,
@@ -46,11 +45,6 @@ import { resolveNearDuplicateWriteWideningEnabled } from "../../core/config.ts";
 import { ROUTE_STAGE, timeStage, timeStageSync } from "../../core/route-scope.ts";
 import { resolveSearchConfig } from "../../core/search/search-config.ts";
 import type { ResolvedSearchConfig } from "../../core/search/types.ts";
-import { type PostWriteRefreshClaim } from "../../core/brain/notes/index-refresh.ts";
-import {
-  WRITE_PATH_ADVISORY_KEY,
-  type WritePathAdvisoryField,
-} from "../../core/brain/notes/write-path-advisory.ts";
 import { rethrowVaultFrozen } from "../frozen-refusal.ts";
 import { rethrowVaultUnreadable } from "../vault-unreachable.ts";
 import { MCPError } from "../protocol.ts";
@@ -110,6 +104,12 @@ export async function toolBrainCreateNote(
     "template_variables",
     ANY_TEMPLATE_VARIABLE_NAME,
   );
+
+  const { createNote } = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .create();
 
   try {
     const res = createNote(ctx.vault, {
@@ -418,6 +418,11 @@ export async function runSingleWrite<K extends SingleNoteOperation["kind"]>(
   op: Extract<SingleNoteOperation, { readonly kind: K }>,
   tool: string,
 ): Promise<Extract<NoteOpResult, { readonly kind: K }>> {
+  const { applyWriteBatch } = await (
+    await import("../../core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .batch();
   let batch;
   try {
     // A target the caller may not read at its reach is refused exactly

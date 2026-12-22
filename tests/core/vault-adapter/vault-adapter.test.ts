@@ -11,10 +11,8 @@ import { chmodSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
-import { auditMoc } from "../../../src/core/brain/link-graph/moc-audit.ts";
-import { findUnlinkedMentions } from "../../../src/core/brain/link-graph/unlinked-mentions.ts";
+import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { buildAliasIndex } from "../../../src/core/brain/link-graph/alias-index.ts";
-import { buildConceptCluster } from "../../../src/core/brain/link-graph/concept-cluster.ts";
 import { createNote } from "../../../src/core/brain/notes/create-note.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { inspectStore, openStore } from "../../../src/core/store/store-open.ts";
@@ -36,6 +34,12 @@ import {
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { linkGraphSettings } from "../../helpers/policy-capabilities.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+
+const { auditMoc, findUnlinkedMentions, buildConceptCluster } = await openLinkGraph().groups(
+  "conceptCluster",
+  "mocAudit",
+  "unlinked",
+);
 
 let env: StoreEnv | null = null;
 afterEach(() => {
@@ -75,12 +79,21 @@ describe("vault adapter activation", () => {
 
   test("wikilink audits and note tools refuse with no vault", () => {
     expect(() =>
-      auditMoc(null, "x", { configPath: defaultConfigPath(), settings: linkGraphSettings }),
+      auditMoc(null, "x", {
+        policy: testRulePolicy,
+        configPath: defaultConfigPath(),
+        settings: linkGraphSettings,
+      }),
     ).toThrow(VaultAdapterRequiredError);
-    expect(() => findUnlinkedMentions(null, "x")).toThrow(VaultAdapterRequiredError);
-    expect(() => buildAliasIndex(null)).toThrow(VaultAdapterRequiredError);
+    expect(() => findUnlinkedMentions(null, "x", { policy: testRulePolicy })).toThrow(
+      VaultAdapterRequiredError,
+    );
+    expect(() => buildAliasIndex(null, testRulePolicy)).toThrow(VaultAdapterRequiredError);
     expect(() =>
-      buildConceptCluster(null, "x", { nowMs: Date.parse("2026-06-05T12:00:00Z") }),
+      buildConceptCluster(null, "x", {
+        policy: testRulePolicy,
+        nowMs: Date.parse("2026-06-05T12:00:00Z"),
+      }),
     ).toThrow(VaultAdapterRequiredError);
     expect(() =>
       createNote(

@@ -15,7 +15,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
 
-import { bridgePairKey } from "../../src/core/brain/link-graph/bridge-discovery.ts";
+import { openLinkGraph } from "../../src/core/brain/link-graph/index.ts";
 import { attentionFlowsDir } from "../../src/core/brain/paths.ts";
 import {
   procedurePath,
@@ -46,6 +46,8 @@ import {
   seedBridgeIndex,
   writeProposal,
 } from "./lane-private-partition-reach-maintenance-fixture.ts";
+
+const { bridgePairKey } = await openLinkGraph().bridges();
 
 let lane: LaneEnv | null = null;
 afterEach(() => {

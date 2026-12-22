@@ -30,7 +30,7 @@
  */
 
 import { requireRetargetOperations } from "../page-dedup.ts";
-import type { WikilinkRetargetPolicy } from "../../brain/notes/note-walk.ts";
+import type { WikilinkRetargetPolicy } from "../../brain/notes/index.ts";
 import { join } from "node:path";
 import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 

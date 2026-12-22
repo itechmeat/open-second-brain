@@ -29,7 +29,7 @@
  */
 
 import type { PlatformDirsEnv } from "../paths/index.ts";
-import type { PendingResolutionPolicy, PendingSignalReads } from "./notes/note-walk.ts";
+import type { PendingResolutionPolicy, PendingSignalReads } from "./notes/index.ts";
 import { brainDirsForWrite } from "./paths.ts";
 import { writeSignal, type WriteSignalInput } from "../rules/signal.ts";
 import type { BrainSignal, DestructiveSnapshotGate } from "./types.ts";

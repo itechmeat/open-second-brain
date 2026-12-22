@@ -18,7 +18,7 @@
  *    damaged line) is not adopted, so one bad record cannot push this
  *    device's clock into the far future for good.
  *
- * The engine owns these rules; `src/core/store/hlc.ts` re-exports them by name.
+ * The engine owns these rules and its door exports them.
  */
 
 /** One hybrid logical clock stamp. */

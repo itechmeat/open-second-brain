@@ -13,7 +13,6 @@ import {
   summarizeIngestDedup,
   type IngestDedupSurface,
 } from "../../core/audit/dedup-telemetry.ts";
-import { buildConceptCluster } from "../../core/brain/link-graph/concept-cluster.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { buildTimelineIndex } from "../../core/brain/temporal/build-index.ts";
 import { selectEvents } from "../../core/brain/temporal/select-events.ts";
@@ -241,7 +240,18 @@ async function toolBrainConceptSynthesis(
   // pref- or ret- spelling) is answered as an absent one: its own id as
   // the title and an empty cluster. A private log event links nothing.
   const refs = requestRefView(ctx);
+  const { buildConceptCluster } = await (
+    await import("../../core/brain/link-graph/index.ts")
+  )
+    .openLinkGraph()
+    .conceptCluster();
+  const { storePageInPreferenceFolders, storePagesIn } = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .pages();
   const cluster = buildConceptCluster(ctx.vault, targetId, {
+    policy: { storePageInPreferenceFolders, storePagesIn },
     nowMs: Date.now(),
     includeUnlinked,
     ownerScope: gatedOwnerScopeView(

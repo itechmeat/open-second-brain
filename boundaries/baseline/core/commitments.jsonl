@@ -9,6 +9,8 @@
 {"rule":"D1","file":"src/core/commitments/counterparty-brief.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/commitments/decisions/design-note-reads.ts","target":"src/core/claims/design-note.ts"}
 {"rule":"D1","file":"src/core/commitments/decisions/record.ts","target":"src/core/rules/commitment.ts"}
+{"rule":"D1","file":"src/core/commitments/open-loops.ts","target":"src/core/brain/notes/inline.ts"}
+{"rule":"D1","file":"src/core/commitments/open-loops.ts","target":"src/core/brain/notes/note-walk.ts"}
 {"rule":"D1","file":"src/core/commitments/pledge-intake.ts","target":"src/core/claims/atomic-facts.ts"}
 {"rule":"D1","file":"src/core/commitments/pledge-intake.ts","target":"src/core/claims/entities/index-builder.ts"}
 {"rule":"D1","file":"src/core/commitments/pledge-intake.ts","target":"src/core/claims/entities/lexicon.ts"}

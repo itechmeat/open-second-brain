@@ -79,7 +79,12 @@ import {
   type ProgressRefusal,
 } from "./progress.ts";
 import { PROGRESS_REASON, type ProgressSink } from "../core/brain/progress.ts";
-import { listResources, listResourceTemplates, readResource } from "./resources.ts";
+import {
+  listResources,
+  listResourceTemplates,
+  readResource,
+  resourceReadsBacklinks,
+} from "./resources.ts";
 import { evaluateToolSurface, findTool } from "./tools.ts";
 import {
   VAULT_REQUIRED_CODE,
@@ -824,7 +829,12 @@ export class MCPServer {
     }
     // TODO(task 2.10 WP2a): resources served from the folds need no vault.
     if (this.vault === null) throw vaultRequired(undefined);
-    const policy = await openRulePolicy();
+    const policy = {
+      ...(await openRulePolicy()),
+      ...(resourceReadsBacklinks(uri)
+        ? await (await import("./rule-claims-operations.ts")).resourceBacklinkOperations()
+        : {}),
+    };
     const content = readResource(
       {
         policy,

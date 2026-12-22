@@ -14,10 +14,6 @@ import {
   WIKI_LINK_FORMATS,
   type WikiLinkFormat,
 } from "../../../core/text/index.ts";
-import {
-  buildWikilinkIndex,
-  normalizeWikilinks,
-} from "../../../core/brain/link-graph/format-wikilink.ts";
 import { resolveSearchConfig } from "../../../core/search/search-config.ts";
 import { walkVault } from "../../../core/search/walker.ts";
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
@@ -84,6 +80,11 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
     const knownPaths = files.map((f) =>
       f.relPath.endsWith(".md") ? f.relPath.slice(0, -".md".length) : f.relPath,
     );
+    const { buildWikilinkIndex, normalizeWikilinks } = await (
+      await import("../../../core/brain/link-graph/index.ts")
+    )
+      .openLinkGraph()
+      .links();
     const knownIndex = buildWikilinkIndex(knownPaths);
 
     const changes: FileChange[] = [];

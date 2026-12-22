@@ -90,18 +90,17 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/fresh-switch.ts | portable | * | core/store-engine | file-gone | Switch record of a fresh install; reads configuration |
 | src/core/store/gc-hint.ts | host | * | core/runtime | unit-declared:core/runtime | Runtime collector detection and its module-level row counter |
 | src/core/store/held-ledger.ts | compatibility | * | core/store-engine | file-gone | Legacy held partition ledger |
-| src/core/store/hlc.ts | compatibility | * | core/store-engine | file-gone | Named clock re-exports from the door |
 | src/core/store/holder-liveness.ts | host | * | core/runtime | unit-declared:core/runtime | Holder liveness by process probes |
-| src/core/store/lane-authority.ts | domain | * | core/brain/notes | unit-declared:core/brain/notes | Page projection of lane entries |
-| src/core/store/lane-dual-moves.ts | domain | * | core/brain/notes | unit-declared:core/brain/notes | Page projection of lane entries |
-| src/core/store/lane-entry-store.ts | domain | * | core/brain/notes | unit-declared:core/brain/notes | Page projection of lane entries |
-| src/core/store/lane-fold-cache.ts | domain | * | core/brain/notes | unit-declared:core/brain/notes | Page projection of lane entries; keeps a fold cache |
-| src/core/store/lane-pages.ts | domain | * | core/brain/notes | unit-declared:core/brain/notes | Page projection of lane entries with page locks |
-| src/core/store/lane-paths.ts | domain | * | core/brain/notes | unit-declared:core/brain/notes | Page projection of lane entries |
-| src/core/store/lane-raw.ts | domain | * | core/brain/notes | unit-declared:core/brain/notes | Page projection of lane entries |
+| src/core/store/lane-authority.ts | domain | * | core/store-engine | file-gone | Page projection of lane entries; storage reads the file itself |
+| src/core/store/lane-dual-moves.ts | domain | * | core/store-engine | file-gone | Page projection of lane entries; storage reads the file itself |
+| src/core/store/lane-entry-store.ts | domain | * | core/store-engine | file-gone | Page projection of lane entries; storage reads the file itself |
+| src/core/store/lane-fold-cache.ts | domain | * | core/store-engine | file-gone | Page projection of lane entries; keeps a fold cache; storage reads the file itself |
+| src/core/store/lane-pages.ts | domain | * | core/brain/notes | file-gone | Page projection of lane entries with page locks; claimed into notes by a later relocation |
+| src/core/store/lane-paths.ts | domain | * | core/store-engine | file-gone | Page projection of lane entries; storage reads the file itself |
+| src/core/store/lane-raw.ts | domain | * | core/store-engine | file-gone | Page projection of lane entries; storage reads the file itself |
 | src/core/store/lane-reach-guard.ts | domain | * | core/store-engine | file-gone | Access verdict of lane entries below local reach |
-| src/core/store/lane-records.ts | domain | * | core/brain/notes | unit-declared:core/brain/notes | Page projection of lane entries |
-| src/core/store/lane-standing.ts | domain | * | core/brain/notes | unit-declared:core/brain/notes | Page projection of lane entries |
+| src/core/store/lane-records.ts | domain | * | core/store-engine | file-gone | Page projection of lane entries; storage reads the file itself |
+| src/core/store/lane-standing.ts | domain | * | core/store-engine | file-gone | Page projection of lane entries; storage reads the file itself |
 | src/core/store/legacy-kept.ts | compatibility | * | core/store-engine | file-gone | Re-export of the archive path of a kept legacy file, so its existing callers keep their path |
 | src/core/store/legacy-tree.ts | portable | * | core/store-engine | file-gone | Switch fact of a vault that keeps a legacy brain |
 | src/core/store/local-lock.ts | host | BACKGROUND_LOCK_WAIT_MS, BackgroundLockWait, DirLockOptions, LOCK_HOLDER_SUFFIX, STORE_LOCK_STALE_MS, acquireDirLock, describeLockHolder, isLockBusy, isLockContention, pidRuns, refusedByBusyLock, storeLockWaitMs, withBackgroundLockWait, withLocalLock, withLockWaitCap | core/runtime | symbols-gone | Host-side locking bound into the engine through the lock services; reads the wait budget and probes processes |
@@ -175,10 +174,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/ulid.ts | compatibility | * | core/store-engine | file-gone | Identifier generation and the shared identifier predicate |
 | src/core/store/vault-of-store.ts | portable | * | core/store-engine | file-gone | Vault association of a store write, and whether a path is the machine's no-vault root; reads the home directory for that root through the host platform directories under the recorded storage exception, also for its caller src/core/brain/no-vault.ts |
 | src/core/store/verified-prefixes.ts | compatibility | * | core/store-engine | file-gone | Legacy verified-prefix memory over the default resource object with its process mode flags |
-| src/core/vault-adapter/bases.ts | domain | * | core/brain/notes | unit-declared:core/brain/notes | Bundled Bases view templates, template content of notes |
-| src/core/vault-adapter/codes.ts | portable | * | core/store-engine | file-gone | Wire code of the vault adapter refusal shared with the tool contract |
-| src/core/vault-adapter/index.ts | domain | WIKILINK_AUDIT, WikilinkAudit | core/brain/link-graph | symbols-gone | Re-exported names of the wikilink audits that need a vault |
-| src/core/vault-adapter/index.ts | domain | BASES_TEMPLATE_DIR, BASE_TEMPLATES, BaseStampResult, BaseTemplate, basesFor, stampBaseTemplates | core/brain/notes | symbols-gone | Re-exported Bases templates of notes |
+| src/core/vault-adapter/bases.ts | domain | * | core/store-engine | file-gone | Bundled Bases view templates, template content of notes; storage reads the file itself |
+| src/core/vault-adapter/index.ts | domain | BASES_TEMPLATE_DIR, BASE_TEMPLATES, BaseStampResult, BaseTemplate, basesFor, stampBaseTemplates | core/store-engine | symbols-gone | Re-exported Bases templates of bases.ts, which storage reads itself |
 | src/core/vault-adapter/index.ts | portable | VAULT_ADAPTER_REQUIRED_CODE, VAULT_BINDING_MISMATCH_CODE, VaultAdapterRequiredError, VaultBinding, VaultBindingMismatchError, VaultBindingStatus, VaultBindingsUnreadableError, assertNoteVaultForWrite, assertVaultBindingForWrite, bindVaultToStore, requireVaultAdapter, vaultAdapterActive, vaultBindingStatus | core/store-engine | symbols-gone | Vault adapter requirement and vault binding that storage retains |
 | src/core/vault-adapter/vault-binding.ts | portable | * | core/store-engine | file-gone | Vault binding of a store-only vault, portable binding that storage retains; reads configuration |
-| src/core/vault-adapter/wikilink-audits.ts | domain | * | core/brain/link-graph | unit-declared:core/brain/link-graph | Names of the wikilink audits that need a vault |

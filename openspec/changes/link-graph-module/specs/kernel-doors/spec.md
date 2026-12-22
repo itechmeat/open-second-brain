@@ -15,3 +15,12 @@ The `core/text` door SHALL export the value `WIKI_LINK_FORMATS`, the frozen choi
 
 - **WHEN** the module `src/core/brain/link-graph/format-wikilink.ts` is loaded
 - **THEN** it exports neither `WIKI_LINK_FORMATS` nor `isWikiLinkFormat`, and a named import of either or of the type `WikiLinkFormat` fails to type-check
+
+### Requirement: The paths door owns two facts shared across modules
+
+The `core/paths` door SHALL export `MINED_KEY_MAX_LENGTH`, the length limit of a mined mention key, and `VAULT_ADAPTER_REQUIRED_CODE`, the code of the refusal of a machine with no vault, each as the original binding of a file of that module. The tool contract, the vault adapter and the session readers SHALL take them from the paths door or forward that binding.
+
+#### Scenario: The two names through the paths door
+
+- **WHEN** a consumer imports both names from `src/core/paths/index.ts`
+- **THEN** they are the values the mining lane, the vault adapter and the tool contract use, and the inventory pinned by `tests/contract/kernel-doors.test.ts` holds them

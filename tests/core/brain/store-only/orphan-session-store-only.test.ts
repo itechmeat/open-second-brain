@@ -25,7 +25,7 @@ import {
   OrphanRepairStoreUnreadableError,
   runOrphanRepair,
 } from "../../../../src/core/brain/link-graph/orphan-repair.ts";
-import { collectKnownSessionIds } from "../../../../src/core/brain/link-graph/session-refs.ts";
+import { openLinkGraph } from "../../../../src/core/brain/link-graph/index.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { storeSignal } from "../../../../src/core/rules/signal-state.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
@@ -33,6 +33,8 @@ import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { SIGNAL_STATE_KIND } from "../../../../src/core/store/fold-signals.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
+
+const { collectKnownSessionIds } = await openLinkGraph().sessionRefs();
 
 let env: StoreEnv | undefined;
 const NOW_MS = Date.parse("2026-06-02T00:00:00Z");
@@ -64,9 +66,12 @@ function orphanIssues(vault: string): DoctorIssue[] {
   const issues: DoctorIssue[] = [];
   const uncertain: UncertainEntry[] = [];
   orphanSessionCheck.run(
-    { vault, now: new Date("2026-06-02T00:00:00Z"), logs: [] } as unknown as Parameters<
-      typeof orphanSessionCheck.run
-    >[0],
+    {
+      vault,
+      now: new Date("2026-06-02T00:00:00Z"),
+      logs: [],
+      policy: testRulePolicy,
+    } as unknown as Parameters<typeof orphanSessionCheck.run>[0],
     { issues, uncertain },
   );
   expect(uncertain).toEqual([]);
@@ -89,11 +94,12 @@ test("the check names and the repair detaches an orphaned store signal on a vaul
     expect.stringContaining("session:sess-gone#turn-1"),
   ]);
 
-  const plan = runOrphanRepair(env.vault, { nowMs: NOW_MS });
+  const plan = runOrphanRepair(env.vault, { policy: testRulePolicy, nowMs: NOW_MS });
   expect(plan.decisions.map((d) => [d.session_ref, d.action])).toEqual([
     ["session:sess-gone#turn-1", "detach"],
   ]);
   const applied = runOrphanRepair(env.vault, {
+    policy: testRulePolicy,
     nowMs: NOW_MS,
     apply: true,
     confirm: ORPHAN_REPAIR_CONFIRM_PHRASE,
@@ -103,7 +109,9 @@ test("the check names and the repair detaches an orphaned store signal on a vaul
   expect(kept?.frontmatter["session_ref"]).toBeUndefined();
   expect(kept?.frontmatter["topic"]).toBe("orphan-lane");
   expect(orphanIssues(env.vault)).toEqual([]);
-  expect(runOrphanRepair(env.vault, { nowMs: NOW_MS }).decisions).toEqual([]);
+  expect(runOrphanRepair(env.vault, { policy: testRulePolicy, nowMs: NOW_MS }).decisions).toEqual(
+    [],
+  );
   expect(existsSync(join(env.vault, "Brain"))).toBe(false);
 });
 
@@ -154,15 +162,19 @@ test("the repair detaches nothing while a signal lifecycle shard cannot be read"
   const issues: DoctorIssue[] = [];
   const uncertain: UncertainEntry[] = [];
   orphanSessionCheck.run(
-    { vault: env.vault, now: new Date("2026-06-02T00:00:00Z"), logs: [] } as unknown as Parameters<
-      typeof orphanSessionCheck.run
-    >[0],
+    {
+      vault: env.vault,
+      now: new Date("2026-06-02T00:00:00Z"),
+      logs: [],
+      policy: testRulePolicy,
+    } as unknown as Parameters<typeof orphanSessionCheck.run>[0],
     { issues, uncertain },
   );
   expect(issues.filter((issue) => issue.code === ORPHAN_SESSION_REF_CODE)).toEqual([]);
   expect(uncertain.length).toBeGreaterThan(0);
   expect(() =>
     runOrphanRepair(env!.vault, {
+      policy: testRulePolicy,
       nowMs: NOW_MS,
       apply: true,
       confirm: ORPHAN_REPAIR_CONFIRM_PHRASE,
@@ -187,6 +199,19 @@ test("the detach writes nothing while the signal fold is incomplete at write tim
   expect(storeSignal(other)?.frontmatter["topic"]).toBe("other-lane");
   rmSync(shard);
 
-  expect(detachStoreSessionRef(env.vault, id, "session:sess-gone#turn-1")).toBe("skip-incomplete");
+  expect(detachStoreSessionRef(env.vault, id, "session:sess-gone#turn-1", testRulePolicy)).toBe(
+    "skip-incomplete",
+  );
   expect(storeSignal(id)?.frontmatter["session_ref"]).toBe("session:sess-gone#turn-1");
+});
+
+test("a detach without the state route is refused by name", () => {
+  for (const policy of [undefined, {}]) {
+    expect(() => detachStoreSessionRef("unused", "sig-a", "session:gone", policy as never)).toThrow(
+      TypeError,
+    );
+  }
+  expect(() => detachStoreSessionRef("unused", "sig-a", "session:gone", {} as never)).toThrow(
+    "routeSignalState",
+  );
 });

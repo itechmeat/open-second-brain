@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8948714 bytes
-# Maximum unpacked size: 30517106 bytes
+# Maximum packed size: 8962742 bytes
+# Maximum unpacked size: 30597878 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -668,10 +668,11 @@ src/core/brain/link-graph/graph-index.ts
 src/core/brain/link-graph/graph-store.ts
 src/core/brain/link-graph/hallways.ts
 src/core/brain/link-graph/hub-candidates.ts
-src/core/brain/link-graph/minimal-spelling.ts
+src/core/brain/link-graph/index.ts
 src/core/brain/link-graph/moc-audit.ts
+src/core/brain/link-graph/module.json
+src/core/brain/link-graph/open.ts
 src/core/brain/link-graph/orphan-repair.ts
-src/core/brain/link-graph/parse-wikilink.ts
 src/core/brain/link-graph/repair-lane.ts
 src/core/brain/link-graph/session-mining.ts
 src/core/brain/link-graph/session-refs.ts
@@ -692,40 +693,33 @@ src/core/brain/next-step.ts
 src/core/brain/no-vault.ts
 src/core/brain/note-path.ts
 src/core/brain/notes/blank-overwrite-guard.ts
-src/core/brain/notes/content-class-stamp.ts
 src/core/brain/notes/create-note-privacy.ts
 src/core/brain/notes/create-note.ts
 src/core/brain/notes/destructive-effects.ts
 src/core/brain/notes/folder-lifecycle.ts
-src/core/brain/notes/frontmatter-tiers.ts
-src/core/brain/notes/hardcoded-path-scan.ts
 src/core/brain/notes/index-refresh.ts
+src/core/brain/notes/index.ts
 src/core/brain/notes/inline-rewrite.ts
 src/core/brain/notes/inline-scan.ts
 src/core/brain/notes/inline.ts
 src/core/brain/notes/lifecycle.ts
-src/core/brain/notes/link-candidates.ts
 src/core/brain/notes/log-window.ts
-src/core/brain/notes/managed-block-read.ts
 src/core/brain/notes/marker-routing.ts
 src/core/brain/notes/marker-writeback.ts
 src/core/brain/notes/minimal-spelling.ts
+src/core/brain/notes/module.json
 src/core/brain/notes/note-template.ts
 src/core/brain/notes/note-title-resolver.ts
 src/core/brain/notes/note-walk.ts
 src/core/brain/notes/note.ts
-src/core/brain/notes/page-meta/confidence.ts
-src/core/brain/notes/page-meta/lifecycle.ts
+src/core/brain/notes/open.ts
 src/core/brain/notes/page-meta/page-id.ts
-src/core/brain/notes/page-meta/tier.ts
 src/core/brain/notes/pending/pending-lanes.ts
 src/core/brain/notes/pending/staged-reach.ts
 src/core/brain/notes/prompt-prefix.ts
 src/core/brain/notes/record-reads.ts
 src/core/brain/notes/revert.ts
 src/core/brain/notes/scaffold-stub.ts
-src/core/brain/notes/stub-render.ts
-src/core/brain/notes/templates.ts
 src/core/brain/notes/templates/_BRAIN.md.tpl
 src/core/brain/notes/templates/bases/daily.base
 src/core/brain/notes/templates/bases/people.base
@@ -1627,7 +1621,6 @@ src/core/search/capability-tier.ts
 src/core/search/cards.ts
 src/core/search/chunker.ts
 src/core/search/corpus-generation.ts
-src/core/search/correction-coupling.ts
 src/core/search/coverage.ts
 src/core/search/cross-vault.ts
 src/core/search/dangling-targets.ts
@@ -2020,7 +2013,6 @@ src/core/store/freeze-gate.ts
 src/core/store/fresh-switch.ts
 src/core/store/gc-hint.ts
 src/core/store/held-ledger.ts
-src/core/store/hlc.ts
 src/core/store/holder-liveness.ts
 src/core/store/lane-authority.ts
 src/core/store/lane-dual-moves.ts
@@ -2117,7 +2109,6 @@ src/core/surface/skill-rewrite.ts
 src/core/surface/skill-usage.ts
 src/core/surface/skills-dir.ts
 src/core/surface/skills.ts
-src/core/tags.ts
 src/core/text/chunk-tokens.ts
 src/core/text/citation-markers.ts
 src/core/text/entity-commands.ts
@@ -2228,10 +2219,8 @@ src/core/upkeep/vitals.ts
 src/core/upkeep/watchdog.ts
 src/core/validate.ts
 src/core/vault-adapter/bases.ts
-src/core/vault-adapter/codes.ts
 src/core/vault-adapter/index.ts
 src/core/vault-adapter/vault-binding.ts
-src/core/vault-adapter/wikilink-audits.ts
 src/core/vault-backing.ts
 src/core/vault-presence.ts
 src/core/vault-unexaminable.ts

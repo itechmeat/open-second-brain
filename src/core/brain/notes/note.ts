@@ -14,6 +14,7 @@ import {
   requirePlatformDirsEnv,
   resolveAgentNameWith,
   resolveSharedNamespaceWith,
+  isoSecondAt,
 } from "../../paths/index.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { vaultRelative } from "../../path-safety.ts";
@@ -35,7 +36,6 @@ import {
   type AppendLogEventResult,
   type MirrorOutcome,
 } from "../log.ts";
-import { isoSecond } from "../time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
 import type { WriteSubject } from "../../rules/index.ts";
 
@@ -199,7 +199,7 @@ function appendJudgedNote(
     noteSubjectAgent(input) ??
     normalizeAgentArgument(input.agent ?? null) ??
     resolveAgentNameWith(input.platformDirsEnv, input.configPath);
-  const timestamp = isoSecond(input.now ?? new Date());
+  const timestamp = isoSecondAt({ nowMs: (input.now ?? new Date()).getTime() });
   const entry = {
     timestamp,
     eventType: BRAIN_LOG_EVENT_KIND.note,

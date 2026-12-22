@@ -69,11 +69,10 @@ import { isStoreOnly } from "../../store/store-only.ts";
 import { continuityLogDir, listContinuityRecords } from "../../audit/continuity/store.ts";
 import { CONTINUITY_SESSION_ID_KEY } from "../../audit/continuity/types.ts";
 import type { BrainLogEntry } from "../log.ts";
-import { storeMemoryRead } from "../../rules/memory-pages.ts";
-import type { UnreadableLogDay } from "../notes/record-reads.ts";
+import type { RulesPagesGroup, RulesSignalsGroup } from "../../rules/index.ts";
+import type { UnreadableLogDay } from "../notes/index.ts";
 import { brainDirs } from "../paths.ts";
-import { isoDateAt } from "../../paths/index.ts";
-import { parseSignal } from "../../rules/signal.ts";
+import { isoDateAt, requirePolicyOperations } from "../../paths/index.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
 
 /** Subsystem name the resolution sweeps report an unreadable path under. */
@@ -259,6 +258,23 @@ const STORE_LOG_EPOCH = "1970-01-01";
 /** The name a failed store log read is reported under. */
 const STORE_LOG_SITE = "store:log";
 
+/** The signal readers the scan takes from its caller, one per storage mode. */
+export type SessionRefPolicy = Pick<RulesPagesGroup, "storeMemoryRead"> &
+  Pick<RulesSignalsGroup, "parseSignal">;
+
+/** The members of {@link SessionRefPolicy}, asserted before any read. */
+export const SESSION_REF_MEMBERS = Object.freeze([
+  "storeMemoryRead",
+  "parseSignal",
+] as const satisfies ReadonlyArray<keyof SessionRefPolicy>);
+
+/** The orphan scan and the signal readers it takes, as a synchronous caller receives them. */
+export interface OrphanSessionPort extends SessionRefPolicy {
+  readonly ORPHAN_SESSION_SITE: typeof ORPHAN_SESSION_SITE;
+  readonly collectKnownSessionIds: typeof collectKnownSessionIds;
+  readonly scanOrphanedSessionRefs: typeof scanOrphanedSessionRefs;
+}
+
 /** One observation whose parent session could not be found. */
 export interface OrphanFinding {
   /**
@@ -286,9 +302,13 @@ export function scanOrphanedSessionRefs(
   vault: string,
   universe: SessionUniverse,
   swept: SweptPath,
+  policy: SessionRefPolicy,
 ): ReadonlyArray<OrphanFinding> {
+  // Asserted here, before the reads below: each of them answers a failed
+  // read by skipping a signal or by naming an uncertainty.
+  requirePolicyOperations(policy, SESSION_REF_MEMBERS, "scanOrphanedSessionRefs");
   const source = memorySource(vault);
-  if (source !== "legacy") return scanStoreSignals(vault, source, universe, swept);
+  if (source !== "legacy") return scanStoreSignals(vault, source, universe, swept, policy);
   const dirs = brainDirs(vault);
   const findings: OrphanFinding[] = [];
   for (const dir of [dirs.inbox, dirs.processed, dirs.archived]) {
@@ -300,7 +320,7 @@ export function scanOrphanedSessionRefs(
       const path = join(dir, entry.name);
       let sig;
       try {
-        sig = parseSignal(path);
+        sig = policy.parseSignal(path);
       } catch {
         // Parse failures are `signal-invalid`'s findings, not this
         // check's; a file with no readable frontmatter has no ref to
@@ -336,6 +356,7 @@ function scanStoreSignals(
   source: "store" | "none",
   universe: SessionUniverse,
   swept: SweptPath,
+  policy: SessionRefPolicy,
 ): ReadonlyArray<OrphanFinding> {
   if (source === "none") {
     reportSweptFailure(
@@ -355,7 +376,7 @@ function scanStoreSignals(
   // nothing (design D14, fail closed).
   let read;
   try {
-    read = storeMemoryRead(vault, SIGNAL_FOLDERS);
+    read = policy.storeMemoryRead(vault, SIGNAL_FOLDERS);
   } catch (err) {
     reportSweptFailure(
       STORE_SIGNALS_SITE,

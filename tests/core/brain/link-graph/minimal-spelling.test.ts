@@ -29,7 +29,7 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { minimalSpellingFor } from "../../../../src/core/brain/link-graph/minimal-spelling.ts";
+import { minimalSpellingFor } from "../../../../src/core/brain/notes/minimal-spelling.ts";
 import { indexVault } from "../../../../src/core/search/indexer.ts";
 import { Store } from "../../../../src/core/search/store.ts";
 import { createTempVault, makeConfig, writeMd } from "../../../helpers/search-fixtures.ts";

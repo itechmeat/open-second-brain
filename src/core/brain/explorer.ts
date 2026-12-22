@@ -33,7 +33,8 @@ import { readFileSync } from "node:fs";
 import { basename, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { buildBacklinkIndex, type BacklinkIndex } from "./link-graph/backlinks.ts";
+import { requirePolicyOperations } from "../paths/index.ts";
+import type { BacklinkIndex, BacklinkIndexPort } from "./link-graph/index.ts";
 import {
   deniedReservationKey,
   PREFERENCE_DENY_REASON,
@@ -116,6 +117,8 @@ export interface ExplorerGraph {
 }
 
 export interface CollectExplorerDataOptions {
+  /** The backlink index and the page view it reads. */
+  readonly policy: BacklinkIndexPort;
   /** Wall clock for `generated_at`. Defaults to `new Date()`. */
   readonly now?: Date;
   /**
@@ -178,10 +181,16 @@ export function collectExplorerData(
   vault: string,
   opts: CollectExplorerDataOptions,
 ): ExplorerGraph {
+  requirePolicyOperations(
+    opts?.policy,
+    ["buildBacklinkIndex", "storePagesIn"],
+    "collectExplorerData",
+  );
   // Build the backlink index first so node factories can stamp the
   // final count in one pass — avoids the prior write-then-overwrite
   // shape that left a transient `backlink_count: 0` on every node.
-  const backlinkIndex = buildBacklinkIndex(vault);
+  const { policy } = opts;
+  const backlinkIndex = policy.buildBacklinkIndex(vault, undefined, { policy });
   const countFor = (id: string): number => (backlinkIndex.get(id) ?? []).length;
 
   const nodes: ExplorerNode[] = [];
@@ -442,7 +451,7 @@ export interface LiveServerHandle {
  */
 export interface LiveServerOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../rules/index.ts").RuleCallerPort;
+  readonly policy: import("../rules/index.ts").RuleCallerPort & BacklinkIndexPort;
   readonly protectToOwner: OwnerProtection;
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */

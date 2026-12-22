@@ -58,7 +58,6 @@
 {"rule":"D1","file":"src/mcp/owner-scope-refusal.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/mcp/resources-digest-readers.ts","target":"src/core/rules/active.ts"}
 {"rule":"D1","file":"src/mcp/resources-digest-readers.ts","target":"src/core/rules/lessons.ts"}
-{"rule":"D1","file":"src/mcp/resources-digest-readers.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/mcp/resources-record-readers.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/mcp/schema-tools.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/mcp/schema-tools.ts","target":"src/core/rules/preference.ts"}

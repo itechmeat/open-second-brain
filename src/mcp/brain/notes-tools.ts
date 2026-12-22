@@ -24,7 +24,7 @@
  * when the pages the call committed are clean.
  */
 
-import { CREATE_NOTE_IF_EXISTS } from "../../core/brain/notes/create-note.ts";
+import { CREATE_NOTE_IF_EXISTS } from "../../core/paths/index.ts";
 import type { ToolDefinition } from "../tool-contract.ts";
 import {
   toolBrainAppendNote,

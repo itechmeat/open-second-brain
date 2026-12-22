@@ -44,7 +44,12 @@
 
 import type { RuleCallerPort, RulesSignalsGroup } from "../../rules/index.ts";
 import { readFileSync } from "node:fs";
-import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
+import {
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+  isoDateAt,
+  isoSecondAt,
+} from "../../paths/index.ts";
 import { relative, sep } from "node:path";
 
 import { emitIngestDedupReport, type IngestDedupSourceCount } from "../../audit/dedup-telemetry.ts";
@@ -67,7 +72,6 @@ import {
   type MarkerScanPolicy,
   type NoteWalkPolicy,
 } from "./note-walk.ts";
-import { isoDate, isoSecond } from "../time.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../types.ts";
 
 const MAX_FILE_SIZE_BYTES = 1_048_576; // 1 MiB
@@ -334,8 +338,8 @@ export async function scanInline(
             signal: marker.signal,
             agent: marker.agent ?? opts.agent,
             principle: marker.principle,
-            created_at: isoSecond(now),
-            date: isoDate(now),
+            created_at: isoSecondAt({ nowMs: now.getTime() }),
+            date: isoDateAt({ nowMs: now.getTime() }),
             slug: marker.topic,
             ...(marker.scope ? { scope: marker.scope } : {}),
             source: sourceList,

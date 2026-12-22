@@ -32,19 +32,23 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { memoryFromStore, storePagesIn } from "../../rules/memory-pages.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
+import { normalizeDerivedKeys } from "../../store/preference-fields.ts";
+import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { ownerScopeView } from "../owner-scope-view.ts";
 import { relationFromFrontmatterField } from "../../graph/relation-vocab.ts";
 import { normalizeRelationTarget } from "../../graph/frontmatter-relations.ts";
-import { buildAliasIndex } from "./alias-index.ts";
-import { extractWikilinkRichBodies, parseWikilinkRich } from "./parse-wikilink.ts";
+import { ALIAS_PAGE_MEMBERS, buildAliasIndex, type AliasPagePolicy } from "./alias-index.ts";
+import {
+  extractWikilinkRichBodies,
+  parseWikilinkRich,
+  normaliseWikilinkTarget,
+} from "../wikilink.ts";
 import { storeLogDays } from "../log-days.ts";
 import { withoutPrivateEntries } from "../log-events-at-reach.ts";
 import { listLogShardFiles, readLogDay } from "../log-jsonl.ts";
 import { brainDirs } from "../paths.ts";
-import { normalizeDerivedKeys } from "../../rules/preference.ts";
-import { normaliseWikilinkTarget } from "../wikilink.ts";
 
 // ----- Public types --------------------------------------------------------
 
@@ -142,6 +146,18 @@ export interface BacklinkIndex extends ReadonlyMap<string, ReadonlyArray<Backlin
   readonly unparsed: ReadonlyArray<BacklinkParseFailure>;
 }
 
+/** What the index build reads from its caller. */
+export interface BacklinkIndexOptions {
+  /** The page view of the preference and signal folds. */
+  readonly policy: AliasPagePolicy;
+  readonly withholdsPrivate?: boolean;
+}
+
+/** The index build and the page view it reads, as a synchronous caller receives them. */
+export interface BacklinkIndexPort extends AliasPagePolicy {
+  readonly buildBacklinkIndex: typeof buildBacklinkIndex;
+}
+
 // ----- Public API ----------------------------------------------------------
 
 /**
@@ -159,12 +175,14 @@ export interface BacklinkIndex extends ReadonlyMap<string, ReadonlyArray<Backlin
  */
 export function buildBacklinkIndex(
   vault: string,
-  ownerScope?: string | null,
-  opts: { readonly withholdsPrivate?: boolean } = {},
+  ownerScope: string | null | undefined,
+  opts: BacklinkIndexOptions,
 ): BacklinkIndex {
+  requirePolicyOperations(opts?.policy, ALIAS_PAGE_MEMBERS, "buildBacklinkIndex");
+  const { policy } = opts;
   const dirs = brainDirs(vault);
   const view = ownerScopeView(vault, ownerScope ?? null);
-  const aliasIndex = buildAliasIndex(vault);
+  const aliasIndex = buildAliasIndex(vault, policy);
   const unparsed: BacklinkParseFailure[] = [];
   const map = new Map<string, BacklinkRef[]>();
   // Dedup key: `<source>\x00<canonical>\x00<anchor>\x00<block>`.
@@ -220,7 +238,7 @@ export function buildBacklinkIndex(
   // records, read as the pages they would be; the log is not one of them.
   const fromStore = memoryFromStore(vault);
   const pagesOf = (dir: string): ReadonlyArray<SourcePage> =>
-    fromStore ? storeSourcePages(vault, dir) : legacySourcePages(dir);
+    fromStore ? storeSourcePages(vault, dir, policy) : legacySourcePages(dir);
   collectPreferences(pagesOf(dirs.preferences), "preference", push, fail);
   collectPreferences(pagesOf(dirs.retired), "retired", push, fail);
   collectSignals(pagesOf(dirs.inbox), push, fail);
@@ -272,8 +290,12 @@ function legacySourcePages(dir: string): ReadonlyArray<SourcePage> {
 }
 
 /** The store's records whose page sat in `dir`, read as those pages. */
-function storeSourcePages(vault: string, dir: string): ReadonlyArray<SourcePage> {
-  return storePagesIn(vault, dir).map((page) => ({
+function storeSourcePages(
+  vault: string,
+  dir: string,
+  policy: AliasPagePolicy,
+): ReadonlyArray<SourcePage> {
+  return policy.storePagesIn(vault, dir).map((page) => ({
     name: `${page.id}.md`,
     full: page.path,
     read: () => [page.meta, page.body] as const,

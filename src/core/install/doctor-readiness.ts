@@ -123,18 +123,18 @@ import { buildPayload } from "./payload.ts";
 import { defaultRegistry } from "./registry.ts";
 import { registerAllAdapters } from "./adapters/all.ts";
 import { looksLikeServerEntry } from "./adapters/opencode.ts";
-import {
-  AGENT_INSTRUCTION_FILES,
-  WRITEBACK_CONTRACT_FINDING,
-  WRITEBACK_CONTRACT_RECOVERY,
-  auditWorkspaceWritebackContract,
-  resolveShadowedInstructionContracts,
-  type WritebackContractFinding,
-  type WritebackContractShadow,
-} from "../brain/notes/writeback-contract.ts";
+import type {
+  NotesWritebackContractGroup,
+  WritebackContractFinding,
+  WritebackContractShadow,
+} from "../brain/notes/index.ts";
 import type { InstallEnv, ManifestEntry } from "./types.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../paths/index.ts";
+import {
+  resolveDefaultConfigPath,
+  type PlatformDirsEnv,
+  AGENT_INSTRUCTION_FILES,
+} from "../paths/index.ts";
 
 // ----- Constants ------------------------------------------------------------
 
@@ -1792,7 +1792,10 @@ function parseTomlStringArray(value: string): ReadonlyArray<string> | null {
  * `symlink` and `unreadable` are `unknown` - the read was refused or
  * failed, which is evidence about the probe's reach, never about the gate.
  */
-function statusForContractFinding(finding: WritebackContractFinding): ReadinessStatus {
+function statusForContractFinding(
+  WRITEBACK_CONTRACT_FINDING: NotesWritebackContractGroup["WRITEBACK_CONTRACT_FINDING"],
+  finding: WritebackContractFinding,
+): ReadinessStatus {
   switch (finding) {
     case WRITEBACK_CONTRACT_FINDING.conforming:
       return READINESS_STATUS.pass;
@@ -1822,7 +1825,16 @@ function statusForContractFinding(finding: WritebackContractFinding): ReadinessS
  * "carries a broken managed block" - following that file verbatim would
  * copy a broken block, and the row must not say otherwise.
  */
-function writebackShadowRowDetail(shadow: WritebackContractShadow): string {
+function writebackShadowRowDetail(
+  {
+    WRITEBACK_CONTRACT_FINDING,
+    WRITEBACK_CONTRACT_RECOVERY,
+  }: Pick<
+    NotesWritebackContractGroup,
+    "WRITEBACK_CONTRACT_FINDING" | "WRITEBACK_CONTRACT_RECOVERY"
+  >,
+  shadow: WritebackContractShadow,
+): string {
   const carries =
     shadow.contractFinding === WRITEBACK_CONTRACT_FINDING.conforming
       ? "carries the write-back contract"
@@ -1874,17 +1886,26 @@ function writebackShadowRowDetail(shadow: WritebackContractShadow): string {
  * findings, not files.
  */
 export async function probeWritebackContract(opts: ReadinessOptions): Promise<ReadinessVerdict> {
+  const {
+    WRITEBACK_CONTRACT_FINDING,
+    WRITEBACK_CONTRACT_RECOVERY,
+    auditWorkspaceWritebackContract,
+    resolveShadowedInstructionContracts,
+  } = await (await import("../brain/notes/index.ts")).openNotes().writebackContract();
   const workspace = opts.vault;
   const audits = auditWorkspaceWritebackContract(workspace);
   const rows = audits.map((audit) => ({
     path: audit.path,
-    status: statusForContractFinding(audit.finding),
+    status: statusForContractFinding(WRITEBACK_CONTRACT_FINDING, audit.finding),
     detail: audit.detail,
   }));
   const shadowRows = resolveShadowedInstructionContracts(audits).map((shadow) => ({
     path: shadow.readsPath,
     status: READINESS_STATUS.fail,
-    detail: writebackShadowRowDetail(shadow),
+    detail: writebackShadowRowDetail(
+      { WRITEBACK_CONTRACT_FINDING, WRITEBACK_CONTRACT_RECOVERY },
+      shadow,
+    ),
   }));
   const graded = [...rows, ...shadowRows];
   const counts = countByStatus(graded.map((row) => row.status));

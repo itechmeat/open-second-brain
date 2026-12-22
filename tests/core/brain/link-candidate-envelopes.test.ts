@@ -33,7 +33,7 @@ import {
   buildLinkCandidateManifest,
   linkCandidateSchemaHint,
   type LinkCandidateManifest,
-} from "../../../src/core/brain/notes/link-candidates.ts";
+} from "../../../src/core/vault.ts";
 import { planRollupLadder } from "../../../src/core/dream/rollup-ladder.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import {

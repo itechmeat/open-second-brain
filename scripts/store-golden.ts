@@ -259,7 +259,11 @@ async function scenario(
     mergeFrontmatterTiered: claims.mergeFrontmatterTiered,
     FrontmatterTierConflictError: claims.FrontmatterTierConflictError,
   };
-  const { appendBrainNote } = await import("../src/core/brain/notes/note.ts");
+  const { appendBrainNote } = await (
+    await import("../src/core/brain/notes/index.ts")
+  )
+    .openNotes()
+    .log();
   const { writePinnedContext } = await import("../src/core/delivery/pinned.ts");
   const { setBrainSetting } = await import("../src/core/brain/policy/settings-write.ts");
   const { runTopicAction } = await import("../src/core/topics/actions.ts");

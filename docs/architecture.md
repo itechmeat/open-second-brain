@@ -495,8 +495,8 @@ is fail-closed, so a row whose correction is missing or out of reach is
 indistinguishable from an absent one, and a correction pulled in beside its
 predecessor passes the full filter set - status, visibility scope, agent
 scope, reach - because a successor the caller could not read on its own must
-not enter through the correction door. The predicate in
-`src/core/search/correction-coupling.ts` is the rule's only spelling; the
+not enter through the correction door. The predicate
+`couplingVerdict` in `src/core/paths/visibility.ts` is the rule's only spelling; the
 surfaces differ in what they serve, never in what the rule says.
 
 The enforcement lives in `tests/mcp/agent-scope-matrix.test.ts`, and its shape

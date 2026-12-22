@@ -45,9 +45,8 @@ import { nextCommandField, requireNextStep, type NextCommandField } from "../nex
 import { brainDirsOf } from "../paths.ts";
 import type { StoreMemoryPage } from "../../rules/index.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
-import type { NoteAdvisoryPolicy } from "./note-walk.ts";
-import { isoSecond } from "../time.ts";
-import { BRAIN_HEALTH_DEFAULTS, requirePolicyOperations } from "../../paths/index.ts";
+import type { NoteAdvisoryPolicy, NotesWarningSink } from "./note-walk.ts";
+import { BRAIN_HEALTH_DEFAULTS, requirePolicyOperations, isoSecondAt } from "../../paths/index.ts";
 import {
   findNearDuplicates,
   READ_ALL_REFS,
@@ -184,6 +183,8 @@ export interface WriteConflictAdvisory {
 }
 
 export interface AdviseIncomingFeedbackParams {
+  /** Where the warnings of the advisory go; the standard error of the process when absent. */
+  readonly warn?: NotesWarningSink;
   /** The record readers the comparison reads from its caller. */
   readonly policy: NoteAdvisoryPolicy;
   /** The incoming feedback principle to compare. */
@@ -256,6 +257,12 @@ function readableMemoryFiles(
     path: join(dir, name),
     page: null,
   }));
+}
+
+/** Write `line` to the caller's sink, or to the standard error of the process when it supplied none. */
+function writeNotesWarning(sink: NotesWarningSink | undefined, line: string): void {
+  if (sink !== undefined) sink(line);
+  else process.stderr.write(line);
 }
 
 /**
@@ -337,7 +344,7 @@ export function adviseIncomingFeedback(
       appendLogEvent(
         vault,
         {
-          timestamp: isoSecond(params.now ?? new Date()),
+          timestamp: isoSecondAt({ nowMs: (params.now ?? new Date()).getTime() }),
           eventType: BRAIN_LOG_EVENT_KIND.writeConflictAdvisory,
           agent: params.agent,
           body: {
@@ -353,7 +360,8 @@ export function adviseIncomingFeedback(
         { failOpen: true },
       );
     } catch (err) {
-      process.stderr.write(
+      writeNotesWarning(
+        params.warn,
         `warning: append write-conflict-advisory log failed: ${(err as Error).message}\n`,
       );
     }
@@ -361,7 +369,8 @@ export function adviseIncomingFeedback(
     return result;
   } catch (err) {
     // Advisory computation is best-effort and NEVER blocks the write.
-    process.stderr.write(
+    writeNotesWarning(
+      params.warn,
       `warning: write-conflict advisory computation failed: ${(err as Error).message}\n`,
     );
     return null;
@@ -444,6 +453,8 @@ export function captureRoutingHintField(hint: CaptureRoutingHint | null): Captur
 }
 
 export interface AdviseUnroutableCaptureParams {
+  /** Where the warnings of the advisory go; the standard error of the process when absent. */
+  readonly warn?: NotesWarningSink;
   /** The record readers the scope count reads from its caller. */
   readonly policy: NoteAdvisoryPolicy;
   /**
@@ -481,6 +492,7 @@ function countScopeDocuments(
   vault: string | null,
   readable: ReadablePath | undefined,
   policy: NoteAdvisoryPolicy,
+  warn: NotesWarningSink | undefined,
 ): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
   const tally = (scope: string | undefined): void => {
@@ -499,7 +511,8 @@ function countScopeDocuments(
         ).scope,
       );
     } catch (err) {
-      process.stderr.write(
+      writeNotesWarning(
+        warn,
         `warning: capture routing hint skipped unreadable signal ${path}: ${
           (err as Error).message
         }\n`,
@@ -527,7 +540,7 @@ export function adviseUnroutableCapture(
   requirePolicyOperations(params?.policy, NOTE_ADVISORY_POLICY_MEMBERS, "adviseUnroutableCapture");
   if (params.scope?.trim()) return null;
   try {
-    const candidates = [...countScopeDocuments(vault, params.readable, params.policy)]
+    const candidates = [...countScopeDocuments(vault, params.readable, params.policy, params.warn)]
       .map(([scope, documents]) => Object.freeze({ scope, documents }))
       .toSorted((a, b) => b.documents - a.documents || a.scope.localeCompare(b.scope));
     if (candidates.length === 0) return null;
@@ -542,7 +555,7 @@ export function adviseUnroutableCapture(
       appendLogEvent(
         vault,
         {
-          timestamp: isoSecond(params.now ?? new Date()),
+          timestamp: isoSecondAt({ nowMs: (params.now ?? new Date()).getTime() }),
           eventType: BRAIN_LOG_EVENT_KIND.captureRoutingHint,
           agent: params.agent,
           body: {
@@ -557,7 +570,8 @@ export function adviseUnroutableCapture(
         { failOpen: true },
       );
     } catch (err) {
-      process.stderr.write(
+      writeNotesWarning(
+        params.warn,
         `warning: append capture-routing-hint log failed: ${(err as Error).message}\n`,
       );
     }
@@ -565,7 +579,8 @@ export function adviseUnroutableCapture(
     return result;
   } catch (err) {
     // Hint computation is best-effort and NEVER blocks the write.
-    process.stderr.write(
+    writeNotesWarning(
+      params.warn,
       `warning: capture routing hint computation failed: ${(err as Error).message}\n`,
     );
     return null;

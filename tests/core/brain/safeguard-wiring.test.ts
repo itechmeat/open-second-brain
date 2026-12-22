@@ -15,8 +15,7 @@ import { join } from "node:path";
 
 import { dream } from "../../helpers/dream.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
-import { discoverBridges } from "../../../src/core/brain/link-graph/bridge-discovery.ts";
-import { detectCommunities } from "../../../src/core/brain/link-graph/communities.ts";
+import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { runMaintenance } from "../../../src/core/upkeep/maintenance/lane.ts";
 import {
   createSafeguard,
@@ -26,6 +25,11 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
+
+const { discoverBridges, detectCommunities } = await openLinkGraph().groups(
+  "bridges",
+  "communities",
+);
 
 let tmp: string;
 let vault: string;

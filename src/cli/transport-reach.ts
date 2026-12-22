@@ -12,6 +12,6 @@
  * verb makes about its caller is the same claim.
  */
 
-import { TRANSPORT_REACH, type TransportReach } from "../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../core/paths/index.ts";
 
 export const CLI_TRANSPORT_REACH: TransportReach = TRANSPORT_REACH.local;

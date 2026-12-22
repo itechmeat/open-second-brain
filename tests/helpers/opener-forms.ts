@@ -8,7 +8,7 @@
  * naming the file and the line.
  *
  * A light door exports one opener (`openRules` of `core/rules`,
- * `openClaims` of `core/claims`). The caller names the doors it follows
+ * `openClaims` of `core/claims`, `openNotes` of `core/brain/notes`). The caller names the doors it follows
  * and every rule below holds for each; the examples show the rules door.
  *
  * Followed:
@@ -46,7 +46,9 @@
  * name would read the members of one door through the other.
  *
  * The text is read through the lexer of `source-lexer.ts`: a comment or a
- * string never counts as a use, and every position keeps its line.
+ * string never counts as a use nor binds a name, and every position keeps
+ * its line. Only an import specifier is read from the text that keeps string
+ * contents, at the place the code view found it.
  */
 
 import { lexSource, type LexedSource } from "./source-lexer.ts";
@@ -65,13 +67,13 @@ const ARGS = `[^()]*`;
 /** A door module bound to a name by a literal dynamic import or a namespace import. */
 const DOOR_NAME = new RegExp(
   `${KEYWORD}\\s+(?<dynamic>${ID})\\s*${TYPE}=\\s*await\\s+import\\(\\s*${SPEC}\\s*\\)|import\\s+\\*\\s+as\\s+(?<star>${ID})\\s+from\\s*${SPEC}`,
-  "g",
+  "dg",
 );
 
 /** A named import of the door, static or destructured from a literal dynamic import. */
 const DOOR_IMPORT = new RegExp(
   `import\\s*\\{(?<list>[^}]*)\\}\\s*from\\s*${SPEC}|${KEYWORD}\\s*\\{(?<destructured>[^}]*)\\}\\s*${TYPE}=\\s*await\\s+import\\(\\s*${SPEC}\\s*\\)`,
-  "g",
+  "dg",
 );
 
 /**
@@ -108,6 +110,8 @@ const PROMISE_MEMBERS: ReadonlySet<string> = new Set(["then", "catch", "finally"
 const GROUP_MEMBER_READ = new RegExp(
   `^\\.${ID}(?![A-Za-z0-9_$])(?!\\s*(?:\\??\\.|\\[|!(?!=)|(?:as|satisfies)(?![A-Za-z0-9_$])))(?![^\\S\\n]*\\n\\s*\\()`,
 );
+/** The member name such a read names. */
+const GROUP_MEMBER_NAME = new RegExp(`^\\.(${ID})`);
 /** A call-like or asserted continuation on a destructured member alias: `put.call(`, `put?.()`, `put!(`, `put as T`. */
 const ALIAS_CALL_CHAIN =
   /^\s*(?:\?\.|\[|!(?!=)|(?:as|satisfies)(?![A-Za-z0-9_$])|\.\s*(?:call|apply|bind)(?![A-Za-z0-9_$]))/;
@@ -140,6 +144,9 @@ export interface DoorOpener {
   readonly isDoor: (specifier: string) => boolean;
 }
 
+/** The group name that stands for every group of a handle. */
+export const ANY_GROUP = "*";
+
 /** One refused use: the door's label, its 0-based line and the line of code it sits on. */
 export interface OpenerRefusal {
   readonly label: string;
@@ -155,8 +162,15 @@ export interface OpenerForms {
   readonly memberAliases: ReadonlyMap<string, string>;
   /** A member called inline, with its 0-based line. */
   readonly inlineMembers: ReadonlyArray<{ readonly member: string; readonly line: number }>;
+  /**
+   * Every member read on a bound group or destructured from one, called or
+   * not, with its 0-based line.
+   */
+  readonly memberReads: ReadonlyArray<{ readonly member: string; readonly line: number }>;
   /** The specifiers of the door the followed forms name, as written. */
   readonly doors: ReadonlySet<string>;
+  /** The groups the followed forms load, by name; {@link ANY_GROUP} for a `groups(...)` whose names are no literals. */
+  readonly groups: ReadonlySet<string>;
   /** Every use the censuses cannot follow, by line. */
   readonly refusals: ReadonlyArray<OpenerRefusal>;
 }
@@ -184,6 +198,13 @@ function itemOf(raw: string): { readonly orig: string; readonly local: string } 
   if (part === "") return null;
   const [orig, local] = part.split(/\s*(?::|\s+as\s+)\s*/).map((p) => p.trim());
   return orig === undefined || orig === "" ? null : { orig, local: local ?? orig };
+}
+
+/** The import specifier of a match in the code view, whose string contents are blank, as the source writes it. */
+function specifierOf(src: string, match: RegExpMatchArray): string {
+  const span = match.indices?.groups?.spec;
+  if (span === undefined) throw new Error("a door import has no specifier");
+  return src.slice(span[0], span[1]);
 }
 
 /** The forms of one door, with the 0-based line of every name a followed form binds. */
@@ -233,16 +254,17 @@ function formsOf(views: LexedSource, { label, opener, isDoor }: DoorOpener): Bou
 
   const bound = new Map<string, number>();
   const doorNames = new Map<string, string>();
-  for (const m of src.matchAll(DOOR_NAME)) {
+  for (const m of code.matchAll(DOOR_NAME)) {
     const name = m.groups!.dynamic ?? m.groups!.star;
-    if (name === undefined || !isDoor(m.groups!.spec!)) continue;
-    doorNames.set(name, m.groups!.spec!);
+    const spec = specifierOf(src, m);
+    if (name === undefined || !isDoor(spec)) continue;
+    doorNames.set(name, spec);
     bound.set(name, lineOf(src, m.index));
     spans.push([m.index, m.index + m[0].length]);
   }
   const aliases = new Set<string>([opener]);
-  for (const m of src.matchAll(DOOR_IMPORT)) {
-    if (!isDoor(m.groups!.spec!)) continue;
+  for (const m of code.matchAll(DOOR_IMPORT)) {
+    if (!isDoor(specifierOf(src, m))) continue;
     for (const raw of (m.groups!.list ?? m.groups!.destructured ?? "").split(",")) {
       const item = itemOf(raw);
       if (item === null || item.orig !== opener) continue;
@@ -255,11 +277,25 @@ function formsOf(views: LexedSource, { label, opener, isDoor }: DoorOpener): Bou
   const memberNamespaces = new Set<string>();
   const memberAliases = new Map<string, string>();
   const inlineMembers: Array<{ member: string; line: number }> = [];
+  const memberReads: Array<{ member: string; line: number }> = [];
   const handles = new Set<string>();
   const doors = new Set<string>();
+  const groups = new Set<string>();
+  /** Record what one group call loads: its own group, or the literal names given to `groups`. */
+  const loads = (method: string, args: string): void => {
+    if (method !== "groups") {
+      groups.add(method);
+      return;
+    }
+    const items = args.split(",").map((item) => item.trim());
+    for (const item of items.filter((i) => i !== "")) {
+      groups.add(/^(["'])([A-Za-z_$][A-Za-z0-9_$]*)\1$/.exec(item)?.[2] ?? ANY_GROUP);
+    }
+  };
 
   /** Record a member destructured from a bound group, refusing a local that names two members. */
   const addMemberAlias = (index: number, member: string, local: string): void => {
+    memberReads.push({ member, line: lineOf(src, index) });
     const previous = memberAliases.get(local);
     if (previous !== undefined && previous !== member) {
       refuse(
@@ -281,7 +317,7 @@ function formsOf(views: LexedSource, { label, opener, isDoor }: DoorOpener): Bou
 
   /** The binding on the left of the opener call that starts at `start`, or null. */
   const bindingBefore = (start: number): RegExpExecArray | null =>
-    BINDING_BEFORE.exec(src.slice(Math.max(0, start - BINDING_WINDOW), start));
+    BINDING_BEFORE.exec(code.slice(Math.max(0, start - BINDING_WINDOW), start));
   /** The opener called where no group follows: a handle is bound, or the use is refused. */
   const bindHandle = (start: number, end: number): void => {
     const binding = bindingBefore(start);
@@ -311,6 +347,7 @@ function formsOf(views: LexedSource, { label, opener, isDoor }: DoorOpener): Bou
     if (g.handle !== undefined) {
       // A group method called on a handle: `handle.signals(...)`.
       if (!handles.has(g.handle)) continue;
+      loads(g.handleGroup!, g.handleArgs ?? "");
       afterGroup = end;
     } else {
       if (g.literal !== undefined) {
@@ -326,6 +363,7 @@ function formsOf(views: LexedSource, { label, opener, isDoor }: DoorOpener): Bou
         bindHandle(start, end);
         continue;
       }
+      loads(tail[1]!, tail[2] ?? "");
       afterGroup = end + tail[0].length;
     }
 
@@ -387,7 +425,13 @@ function formsOf(views: LexedSource, { label, opener, isDoor }: DoorOpener): Bou
         if (followed(m.index)) continue;
         const after = code.slice(m.index + m[0].length);
         const before = code.slice(0, m.index);
-        if (next.test(after)) continue;
+        if (next.test(after)) {
+          if (destructured) {
+            const member = GROUP_MEMBER_NAME.exec(after)![1]!;
+            memberReads.push({ member, line: lineOf(src, m.index) });
+          }
+          continue;
+        }
         if (/^\s+\./.test(after)) {
           refuse(m.index, `a member of ${what} (\`${name}\`) is read on another line`);
           continue;
@@ -423,8 +467,10 @@ function formsOf(views: LexedSource, { label, opener, isDoor }: DoorOpener): Bou
   }
   // Every literal dynamic import of the door sits in a followed form, or is a type reference
   // (`import("<door>").RulesDigestsGroup`, never awaited); a computed key hides the opener's name.
-  for (const m of src.matchAll(new RegExp(`(?<![A-Za-z0-9_$.])import\\(\\s*${SPEC}\\s*\\)`, "g"))) {
-    if (!isDoor(m.groups!.spec!) || followed(m.index)) continue;
+  for (const m of code.matchAll(
+    new RegExp(`(?<![A-Za-z0-9_$.])import\\(\\s*${SPEC}\\s*\\)`, "dg"),
+  )) {
+    if (!isDoor(specifierOf(src, m)) || followed(m.index)) continue;
     const member = /^\s*\.\s*([A-Za-z_$][A-Za-z0-9_$]*)/.exec(src.slice(m.index + m[0].length));
     const awaited = /await\s*\(?\s*$/.test(src.slice(Math.max(0, m.index - 40), m.index));
     if (member !== null && !PROMISE_MEMBERS.has(member[1]!) && !awaited) continue;
@@ -435,5 +481,14 @@ function formsOf(views: LexedSource, { label, opener, isDoor }: DoorOpener): Bou
     const line = lineOf(src, m.index);
     if (!followed(m.index) && !refusals.some((r) => r.line === line)) refuse(m.index, "the opener");
   }
-  return { memberNamespaces, memberAliases, inlineMembers, doors, refusals, bound };
+  return {
+    memberNamespaces,
+    memberAliases,
+    inlineMembers,
+    memberReads,
+    doors,
+    groups,
+    refusals,
+    bound,
+  };
 }

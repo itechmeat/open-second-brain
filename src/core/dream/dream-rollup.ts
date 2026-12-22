@@ -4,10 +4,7 @@
  * at most once per run. Split from `dream.ts`, which calls it.
  */
 
-import {
-  buildLinkCandidateManifest,
-  type LinkCandidateManifest,
-} from "../brain/notes/link-candidates.ts";
+import { buildLinkCandidateManifest, type LinkCandidateManifest } from "../vault.ts";
 import { gatedOwnerScopeView } from "../brain/owner-scope-view.ts";
 import {
   planRollupLadder,

@@ -64,7 +64,7 @@ import {
 } from "../rules/extract-signals.ts";
 import { classifyDurability, resolveDurabilityDenylist } from "../rules/gates/durability.ts";
 import { listPending, resolveWriteApprovalEnabled } from "../brain/pending.ts";
-import type { PendingSignalReads } from "../brain/notes/note-walk.ts";
+import type { PendingSignalReads } from "../brain/notes/index.ts";
 import { assertResponseCheck } from "../brain/response-checks.ts";
 import {
   EXTRACTED_SIGNALS_SHAPE,

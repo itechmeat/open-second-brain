@@ -45,7 +45,6 @@ import {
   summarizePrefixPass,
   type PromptPrefix,
 } from "../prompt-prefix.ts";
-import { isoSecond } from "../../time.ts";
 import {
   assertCreateMatchAtReach,
   assertLaneWriteAtReach,
@@ -56,6 +55,7 @@ import type {
   WriteSessionPersona,
   WriteSessionRecord,
 } from "./types.ts";
+import { isoSecondAt } from "../../../paths/index.ts";
 
 /** Per-step text cap - a lens answer, not an essay collection. */
 export const PANEL_STEP_MAX_CHARS = 8000;
@@ -327,7 +327,7 @@ function emitPanelPrefixMetric(
   emitPromptPrefixMetric(
     vault,
     {
-      runAt: isoSecond(new Date(now)),
+      runAt: isoSecondAt({ nowMs: Date.parse(now) }),
       summary: summarizePrefixPass({ kind: "write_session", prefixes }),
     },
     gate,

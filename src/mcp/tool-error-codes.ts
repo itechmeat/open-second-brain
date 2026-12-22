@@ -25,7 +25,18 @@
  * no vault path reaches a log at remote reach.
  */
 
-import { WRITE_REFUSAL_CODES } from "../core/paths/index.ts";
+import {
+  WRITE_REFUSAL_CODES,
+  CreateNoteError,
+  NoteLifecycleError,
+  NoteTemplateError,
+  NoteTitleResolutionError,
+  NOTE_REVERT_ERROR,
+  NoteRevertError,
+  ScaffoldStubError,
+  WriteBatchError,
+  PENDING_STAGE_CONFLICT_CODE,
+} from "../core/paths/index.ts";
 import { BrainPreferenceNotFoundError } from "../core/rules/apply-evidence.ts";
 import { CountGuardError } from "../core/brain/count-guard.ts";
 import { QuoteCheckError } from "../core/sources/distill/quote-verdict.ts";
@@ -42,17 +53,14 @@ import { VaultFrozenError } from "../core/brain/freeze-marker.ts";
 import { MigrationInProgressError } from "../core/migration-gate.ts";
 import type { HostMemoryWriteErrorCode } from "../core/brain/host-memory-write.ts";
 import { HostMemoryWriteError } from "../core/brain/host-memory-write.ts";
-import type { CreateNoteErrorCode } from "../core/brain/notes/create-note.ts";
-import { CreateNoteError } from "../core/brain/notes/create-note.ts";
-import type { NoteLifecycleErrorCode } from "../core/brain/notes/lifecycle.ts";
-import { NoteLifecycleError } from "../core/brain/notes/lifecycle.ts";
-import type { NoteTemplateErrorCode } from "../core/brain/notes/note-template.ts";
-import { NoteTemplateError } from "../core/brain/notes/note-template.ts";
-import type { NoteTitleResolutionErrorCode } from "../core/brain/notes/note-title-resolver.ts";
-import { NoteTitleResolutionError } from "../core/brain/notes/note-title-resolver.ts";
-import { NOTE_REVERT_ERROR, NoteRevertError } from "../core/brain/notes/revert.ts";
-import type { ScaffoldStubErrorCode } from "../core/brain/notes/scaffold-stub.ts";
-import { ScaffoldStubError } from "../core/brain/notes/scaffold-stub.ts";
+import type {
+  CreateNoteErrorCode,
+  NoteLifecycleErrorCode,
+  NoteTemplateErrorCode,
+  NoteTitleResolutionErrorCode,
+  ScaffoldStubErrorCode,
+  WriteBatchErrorCode,
+} from "../core/paths/index.ts";
 import { BrainParseError } from "../core/brain/parse-error.ts";
 import { DREAM_NOT_OWNER_CODE } from "../core/dream/owner/constants.ts";
 import { DREAM_REPLAY_BEHIND_CODE, DreamReplayBehindError } from "../core/dream/replay/behind.ts";
@@ -69,8 +77,6 @@ import { ResponseShapeError, SHAPE_VIOLATION_CODES } from "../core/brain/respons
 import { SafeguardAbortError, SafeguardTimeoutError } from "../core/brain/policy/index.ts";
 import type { StorageErrorCode } from "../core/upkeep/storage/capacity-error.ts";
 import { StorageCapacityError } from "../core/upkeep/storage/capacity-error.ts";
-import type { WriteBatchErrorCode } from "../core/brain/notes/write-batch.ts";
-import { WriteBatchError } from "../core/brain/notes/write-batch.ts";
 import { ConfigReadError } from "../core/config.ts";
 import { SEARCH_ERROR_CODES, SearchError } from "../core/search/search-error.ts";
 import { StoreWriteError, type StoreWriteFailure } from "../core/store/store-write.ts";
@@ -83,7 +89,6 @@ import {
   VaultBindingMismatchError,
   VaultBindingsUnreadableError,
 } from "../core/vault-adapter/index.ts";
-import { PENDING_STAGE_CONFLICT_CODE } from "../core/brain/notes/pending/pending-lanes.ts";
 import { MIGRATION_IN_PROGRESS_REFUSAL, VAULT_FROZEN_REFUSAL } from "./frozen-refusal.ts";
 import { OWNER_SCOPE_REFUSALS } from "./owner-scope-refusal.ts";
 import {

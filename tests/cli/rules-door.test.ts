@@ -2,8 +2,7 @@
  * The commands of the rules module through its door: every owned route
  * through `runInProcess` against the store of the captured outputs, equal
  * to its fixture, and its resolved load within the pinned figure and the
- * base ceiling. The unowned `brain note` command is pinned at its traced
- * figure.
+ * base ceiling.
  */
 import {
   afterAll,
@@ -31,7 +30,7 @@ import {
   makeFixture,
   type Fixture,
 } from "../helpers/rules-output-fixture.ts";
-import { traceCliRoute, traceCliUnowned } from "../helpers/route-load-trace.ts";
+import { traceCliRoute } from "../helpers/route-load-trace.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -68,15 +67,6 @@ const BASE_PINS: Readonly<Record<string, number>> = {
   signal: 417,
   lessons: 473,
 };
-
-/**
- * The unowned command pinned at its traced head figure and base ceiling.
- * The rule writers take the claims operations from their caller, so the
- * rules door loads no claims code and the head figure is below the base.
- */
-const BRAIN_NOTE_PIN = 457;
-const BRAIN_NOTE_BASE = 516;
-const BRAIN_NOTE_ARGS = ["brain", "note", "route pin note", "--json"] as const;
 
 let template: Fixture;
 const fresh: Fixture[] = [];
@@ -142,13 +132,4 @@ describe("the command routes of the rules door", () => {
       expect(files.length).toBeLessThanOrEqual((BASE_PINS[command.name] ?? 0) + 600);
     });
   }
-
-  test("brain note, owned by another module, loads within its traced figure and base ceiling", () => {
-    const f = newFixture();
-    const trace = traceCliUnowned([...BRAIN_NOTE_ARGS], envFor(f), f.root, ROUTE_NOW_ISO);
-    expect(trace.exitCode).toBe(0);
-    const files = trace.files;
-    expect(files.length).toBeLessThanOrEqual(BRAIN_NOTE_PIN);
-    expect(files.length).toBeLessThanOrEqual(BRAIN_NOTE_BASE + 600);
-  });
 });

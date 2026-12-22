@@ -37,7 +37,7 @@ import { realVaultRelative } from "../../path-safety.ts";
 import { loadVaultMap, resolveTokens } from "./role-tokens.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
-import { renderStub } from "../notes/stub-render.ts";
+import { renderStub } from "../wikilink.ts";
 import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
 
 export const GRAPH_VERSION = "1";

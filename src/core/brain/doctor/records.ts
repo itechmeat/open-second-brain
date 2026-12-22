@@ -21,13 +21,8 @@ import { join } from "node:path";
 import type { SweptPath } from "../../integrity/index.ts";
 import { memoryFromStore } from "../../rules/memory-pages.ts";
 import { storePreferenceRecords } from "../../rules/memory-page-records.ts";
-import {
-  contextOf,
-  listRecordDir,
-  MARKDOWN_EXT,
-  readLogSnapshot,
-  type LogRecord,
-} from "../notes/record-reads.ts";
+import type { LogRecord } from "../notes/index.ts";
+import { contextOf, listRecordDir, MARKDOWN_EXT, readLogSnapshot } from "../notes/record-reads.ts";
 import { brainDirs } from "../paths.ts";
 import { parsePreference } from "../../rules/preference.ts";
 

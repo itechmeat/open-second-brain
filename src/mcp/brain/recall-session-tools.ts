@@ -16,7 +16,7 @@ import {
   SessionCoverageEntityUnknownError,
   SessionCoverageInfeasibleError,
 } from "../../core/brain/session-recall.ts";
-import { MINED_KEY_MAX_LENGTH } from "../../core/brain/link-graph/session-mining.ts";
+import { MINED_KEY_MAX_LENGTH } from "../../core/paths/index.ts";
 import { resolveTimeBounds } from "./time-bounds.ts";
 import { isPayloadRemotelyReadable } from "../../core/upkeep/payload-inventory.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";

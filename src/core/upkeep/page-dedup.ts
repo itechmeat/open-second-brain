@@ -17,12 +17,8 @@ import { statSync } from "node:fs";
 
 import { compositeScopeKey, scopeFromFrontmatter } from "../scope-key.ts";
 import { memoryFolderPages, type MemoryPage, type StoreMemoryPage } from "../rules/memory-pages.ts";
-import {
-  isMergeResolved,
-  mergePointerLookup,
-  readMergedInto,
-  setMergedInto,
-} from "../brain/notes/page-meta/page-id.ts";
+import { isMergeResolved, mergePointerLookup, readMergedInto } from "../paths/index.ts";
+import { setMergedInto } from "../brain/notes/page-meta/page-id.ts";
 import { normalizeForDedup } from "../text/index.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 
@@ -173,17 +169,19 @@ export function findDuplicateCandidates(vault: string): DedupReport {
 
 // The wikilink retarget is the note lifecycle's own pass as well; it lives
 // in `notes/wikilink-retarget.ts` and is re-exported here by name.
+export type {
+  RetargetWikilinksOptions,
+  WikilinkRetarget,
+  WikilinkRetargetReport,
+  WikilinkRewriteFailure,
+} from "../brain/notes/index.ts";
 export {
   basenameCollides,
   requireRetargetOperations,
   retargetWikilinks,
-  type RetargetWikilinksOptions,
-  type WikilinkRetarget,
-  type WikilinkRetargetReport,
-  type WikilinkRewriteFailure,
 } from "../brain/notes/wikilink-retarget.ts";
 import { requireRetargetOperations, retargetWikilinks } from "../brain/notes/wikilink-retarget.ts";
-import type { WikilinkRetargetPolicy } from "../brain/notes/note-walk.ts";
+import type { WikilinkRetargetPolicy } from "../brain/notes/index.ts";
 
 /**
  * A wikilink rewrite that gave up partway: `rewritten` files were

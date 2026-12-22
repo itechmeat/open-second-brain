@@ -8,7 +8,6 @@
 import { posix } from "node:path";
 import { everyArtifactRefView, type ArtifactRefView } from "../brain/artifact-ref-view.ts";
 import { logEntriesAtReach, logEntryAtReach } from "../brain/log-events-at-reach.ts";
-import { buildBacklinkIndex } from "../brain/link-graph/backlinks.ts";
 import { computeAgentSummary } from "./digest-agent-summary.ts";
 import { findMergeCandidates } from "../rules/merge-candidates.ts";
 import { computeMostApplied } from "../rules/most-applied.ts";
@@ -28,7 +27,7 @@ import {
   PREFERENCE_ID_PREFIX,
   resolveOwnerScopeDelivery,
 } from "../rules/preferences-collect.ts";
-import { isPreferenceVisible } from "../paths/index.ts";
+import { isPreferenceVisible, requirePolicyOperations } from "../paths/index.ts";
 import { gatedOwnerScopeView } from "../brain/owner-scope-view.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
 import { memoryFolderPages } from "../rules/memory-pages.ts";
@@ -66,10 +65,12 @@ export function collectDigestData(
   until: Date,
   agentScope: string | undefined,
   refs: ArtifactRefView,
-  storePagesIn: (vault: string, dir: string) => ReadonlyArray<{ readonly text: string }>,
+  storePagesIn: import("../rules/index.ts").RulesPagesGroup["storePagesIn"],
   configPath: string,
-  policy: import("../brain/policy/index.ts").RulePolicyPort,
+  policy: import("./digest-types.ts").RenderDigestOptions["policy"],
 ): DigestData {
+  requirePolicyOperations(policy, ["buildBacklinkIndex"], "collectDigestData");
+  requirePolicyOperations({ storePagesIn }, ["storePagesIn"], "collectDigestData");
   const sinceMs = since.getTime();
   const untilMs = until.getTime();
   const inWindow = (iso: string | null): boolean => {
@@ -165,7 +166,8 @@ export function collectDigestData(
   // Built once and shared with `computeConnectionHealth` below: both
   // read the same vault state within this digest run, so one
   // full-history backlink scan replaces two.
-  const backlinkIndex = buildBacklinkIndex(vault, undefined, {
+  const backlinkIndex = policy.buildBacklinkIndex(vault, undefined, {
+    policy: { storePagesIn },
     withholdsPrivate: refs.withholdsPrivate === true,
   });
   const inbound = (id: string): number => visibleBacklinkCount(backlinkIndex, id, refs);

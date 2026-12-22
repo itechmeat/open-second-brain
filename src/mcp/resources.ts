@@ -161,6 +161,15 @@ export function listResourceTemplates(): ReadonlyArray<ResourceTemplateDescripto
   return TEMPLATES;
 }
 
+/**
+ * Whether the reader behind `uri` renders from the backlink index, so its
+ * caller adds the index build to the policy operations of the context.
+ */
+export function resourceReadsBacklinks(uri: string): boolean {
+  const { kind } = parseUri(uri);
+  return kind === "backlinks" || kind === "digestLatest";
+}
+
 export function readResource(ctx: ResourceContext, uri: string): ResourceContent {
   const parsed = parseUri(uri);
   switch (parsed.kind) {

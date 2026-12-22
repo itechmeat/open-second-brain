@@ -54,6 +54,11 @@ import {
   requirePolicyOperations,
   resolveAgentNameWith,
   type PlatformDirsEnv,
+  NoteTemplateError,
+  NOTE_WRITE_OP,
+  CreateNoteError,
+  type CreateNoteIfExists,
+  NOTE_CONFIG_INVALID_CODE,
 } from "../../paths/index.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { normalizeAgentArgument } from "../../agent-identity.ts";
@@ -65,9 +70,10 @@ import {
   ORIGIN_CHANNEL_FIELD,
   originChannelStamp,
   type OriginChannelStamp,
+  contentClassCreationStamp,
+  withoutCallerContentClass,
 } from "../../origin-channel.ts";
 import { CONTENT_CLASS_FIELD } from "../../origin-channel.ts";
-import { contentClassCreationStamp, withoutCallerContentClass } from "./content-class-stamp.ts";
 import { isFileAlreadyExists } from "../../fs-atomic.ts";
 import { formatFrontmatter, writeFrontmatterAtomic } from "../../vault.ts";
 import type { InspectResult, VaultScope } from "../policy/index.ts";
@@ -76,13 +82,8 @@ import { requireNextStep } from "../next-step.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import type { NoteOwnerGatePolicy, NoteTargetPolicy, NoteWritePolicy } from "./note-walk.ts";
 import { validateArtifact } from "./write-session/validate.ts";
-import type { WriteSessionError } from "./write-session/types.ts";
-import {
-  NoteTemplateError,
-  renderNoteTemplate,
-  type NoteTemplateVariables,
-} from "./note-template.ts";
-import { NOTE_WRITE_OP, recordNoteWrite } from "./write-record.ts";
+import { renderNoteTemplate, type NoteTemplateVariables } from "./note-template.ts";
+import { recordNoteWrite } from "./write-record.ts";
 import type { PrivacyVerdict } from "../../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { createNotePrivacy } from "./create-note-privacy.ts";
@@ -90,63 +91,10 @@ import { ROUTE_STAGE, timeStageSync } from "../../route-scope.ts";
 import { assertStagedTargetsAtReach, stageForReview } from "./pending/pending-lanes.ts";
 import { substrateSubject, type WriteSubject } from "../../audit/receipts/types.ts";
 
+export { CreateNoteError } from "../../paths/index.ts";
+
 /** The run memo of a caller that reuses the binding and settings reads across one run. */
 type PolicyReadMemo = NonNullable<Parameters<NoteTargetPolicy["checkWriteBinding"]>[3]>;
-
-/** Machine-readable reason a {@link createNote} call was refused. */
-export type CreateNoteErrorCode =
-  | "invalid_path"
-  | "excluded"
-  | "exists"
-  | "outside_vault"
-  | "invalid_document"
-  | "invalid_template"
-  // provenance-at-the-boundary, unit B. The operator's declared
-  // boundary over caller-named destinations, kept distinct from
-  // `excluded` on purpose: vault scope says a path is not part of the
-  // vault at all, the binding says it is a real vault path that this
-  // write surface may not author into.
-  | "write_binding"
-  // The vault's own `Brain/_brain.yaml` exists and does not validate, so
-  // neither the vault scope nor the write binding can be determined.
-  // Distinct from every other code here because it is NOT about the path
-  // the caller named: no argument the caller could send would succeed,
-  // and the operator - not the caller - holds the fix.
-  | "config_invalid"
-  // write-side-trust, Task 13. The caller's frontmatter names an `owner`
-  // the owner-write gate refuses: a foreign token under
-  // `integrity.owner_scope_writes: fail`, or an `owner_write` verdict the
-  // permissions document resolved to deny/ask. Distinct from every other
-  // code because it is about the OWNERSHIP CLAIM, not the path - the
-  // guard runs before any existence check, so the refusal cannot answer
-  // whether the target exists.
-  | "owner_write_refused";
-
-export class CreateNoteError extends Error {
-  readonly code: CreateNoteErrorCode;
-  /**
-   * Coded validator violations. Populated only for `invalid_document`,
-   * where the caller needs the fix list rather than one sentence; empty
-   * for every other code.
-   */
-  readonly violations: ReadonlyArray<WriteSessionError>;
-  constructor(
-    code: CreateNoteErrorCode,
-    message: string,
-    violations: ReadonlyArray<WriteSessionError> = [],
-  ) {
-    super(message);
-    this.name = "CreateNoteError";
-    this.code = code;
-    this.violations = violations;
-  }
-}
-
-/** What to do when the target path is already occupied. */
-export const CREATE_NOTE_IF_EXISTS = Object.freeze(["refuse", "skip"] as const);
-
-/** Policy for an occupied target; `refuse` is the default and the pre-existing behaviour. */
-export type CreateNoteIfExists = (typeof CREATE_NOTE_IF_EXISTS)[number];
 
 export interface CreateNoteInput {
   /** The policy operations the module reads from its caller. */
@@ -295,13 +243,7 @@ export interface ResolvedNoteTarget {
  */
 const WINDOWS_SEP = win32.sep;
 
-/**
- * Registry code for a vault whose Brain config does not load, resolved
- * at module scope so registry drift fails at import rather than inside
- * the refusal it was meant to explain (same rule as the write binding's
- * own exit).
- */
-export const NOTE_CONFIG_INVALID_CODE = "config-invalid";
+/** Resolved at module scope so registry drift fails at import, not inside the refusal. */
 const CONFIG_INVALID_EXIT = requireNextStep(NOTE_CONFIG_INVALID_CODE).nextCommand;
 
 /** Vault-relative spelling of the config file every refusal here names. */

@@ -11,7 +11,7 @@
  * run exits 1 when any failure was collected.
  */
 
-import type { WikilinkRetargetPolicy } from "../../../core/brain/notes/note-walk.ts";
+import type { WikilinkRetargetPolicy } from "../../../core/brain/notes/index.ts";
 import type { DedupCandidate } from "../../../core/upkeep/page-dedup.ts";
 import {
   findDuplicateCandidates,
