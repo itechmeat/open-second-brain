@@ -67,6 +67,11 @@ The configured view folder, the vault, the agent, the device, the import of late
 - **WHEN** a session start runs within the hour of the previous one while the configured view folder is refused
 - **THEN** the pass returns `throttled`, writes nothing, and calls neither the agent nor the folder resolver
 
+#### Scenario: A machine without a store
+
+- **WHEN** an automatic pass runs where no store or no device id exists
+- **THEN** it returns nothing, writes no file and mints no id
+
 #### Scenario: Another brain in the environment
 
 - **WHEN** a pass gets a configuration that names one brain while the environment of the process names another
@@ -88,7 +93,7 @@ The view SHALL receive the fold of the rule subjects, the check of what is held 
 
 ### Requirement: A missing operation is refused by name
 
-An entry of the module that gets a port without a member its run needs SHALL raise `MissingOperationError` with the name of the member and of the entry, before the first read, write, start or early return. No catch inside the module SHALL turn that error into another answer. A hook or a worker whose own block is best effort SHALL name the member on standard error and go on.
+An entry of the module that gets a port without a member its run needs SHALL raise `MissingOperationError` naming the member and the entry, before the first read, write or early return. A pulse record that is absent as a whole SHALL raise its own class, as on the base. No catch inside the module SHALL turn a refusal into another answer. A hook or a worker whose own block is best effort SHALL name the member on standard error and go on.
 
 #### Scenario: The refresh of the pulse page is missing
 
@@ -97,8 +102,8 @@ An entry of the module that gets a port without a member its run needs SHALL rai
 
 #### Scenario: The nightly check is missing
 
-- **WHEN** the dream step gets no `holdBackMisfiled`
-- **THEN** it is refused by name, and no page is written
+- **WHEN** a dream pass is given a view step without `holdBackMisfiled`
+- **THEN** building the step is refused by name, so the dream pass writes nothing
 
 #### Scenario: The hook of a session start
 
@@ -194,6 +199,16 @@ Before a page is replaced, bytes the view did not write SHALL be stored: as reco
 - **WHEN** the owner rewords a generated line and a pass runs
 - **THEN** the store holds a human record of the edit and the page shows the owner's text
 
+#### Scenario: A conflict copy of a page
+
+- **WHEN** a sync tool leaves a conflict copy of a page that holds text the view did not render
+- **THEN** that text is stored before the copy is removed
+
+#### Scenario: The earlier default folder
+
+- **WHEN** the default folder of an earlier release holds a note of the person's own, or a page whose text the new folder does not hold
+- **THEN** that folder stays with its files, and one line says so once
+
 #### Scenario: A large deletion
 
 - **WHEN** the owner deletes most of the keyed lines of a page
@@ -206,7 +221,7 @@ Before a page is replaced, bytes the view did not write SHALL be stored: as reco
 
 ### Requirement: An agent cannot write a page of the view
 
-The note tools SHALL refuse every page and folder the view writes, in a view folder inside the vault and at the vault root, so that no text of an agent is read back as an edit of the owner. The guard and the renderer SHALL take the names of the pages from one list.
+The guard of the note tools SHALL refuse every page the view writes, in a view folder inside the vault and at the vault root, so that no text of an agent is read back as an edit of the owner. The guard and the renderer SHALL take the names of the pages from the `core/paths` door.
 
 #### Scenario: The rules page at the vault root
 
@@ -220,8 +235,8 @@ The note tools SHALL refuse every page and folder the view writes, in a view fol
 
 #### Scenario: A new page of the view
 
-- **WHEN** a page is added to the renderer and not to the list
-- **THEN** the test that compares both fails and names the page
+- **WHEN** a page is added to the renderer and the guard does not know it
+- **THEN** the test that asks the guard about every rendered page fails and names it
 
 ### Requirement: Pages stay in the view folder
 
@@ -239,7 +254,7 @@ A view folder inside the brain tree of the vault or inside the store SHALL be re
 
 ### Requirement: A frozen vault takes no edit
 
-While a vault is frozen, no pass and no acceptance SHALL store an edit of a page, on a machine that has switched to the store and on one that has not. The edited file SHALL stay as the owner left it. A pass without an edit SHALL render as before. While the migration gate is held, a pass SHALL change no vault file other than pages of the view.
+While a vault is frozen or a migration holds it, no pass and no acceptance SHALL store an edit of a page, on a machine that has switched to the store and on one that has not; a gate left over on a switched machine holds nothing. The edited file SHALL stay as the owner left it. A pass without an edit SHALL render as before, and under a held gate SHALL change no vault file other than pages of the view.
 
 #### Scenario: An edit on a machine that has not switched
 

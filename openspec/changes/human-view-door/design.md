@@ -4,21 +4,21 @@
 
 `src/core/view/` renders the store into pages, reads the owner's edits back, keeps replaced versions, and decides which device may write. The catalogue gives it layer `domain` and tier 1.
 
-M is a measurement, P a projection from the import graph. Loads were traced in a fresh process per route on the branch of the search module. Task 0.2 repeats every figure on the merged base.
+M is a measurement, P a projection from the import graph. Loads were traced in a fresh process per route on the base with `view-edit-guards`. Task 0.2 repeats every figure on the merged base.
 
 | Fact | Figure |
 | --- | --- |
-| Files, lines | 40, 9803; above 700 lines are `render.ts` 799 and `corrections.ts` 776 (M) |
+| Files, lines | 40, 9867; above 700 lines are `render.ts` 825 and `corrections.ts` 776 (M) |
 | Inner files of declared modules it imports | 6, all of rules: `rule-subject.ts`, `rule-classify.ts`, `rule-subject-summary.ts`, and under `gates/` `view-names.ts`, `view-paths.ts`, `view-guard.ts` (M) |
 | Host files it imports | 2: `src/core/config.ts`, `src/core/runtime/collect-garbage.ts` (M) |
-| `exception` lines | 62: 29 store and storage files, 12 pulse, 10 topics, 4 board, the 2 host files, and one each of the dream, store migration, atomic writes, quoting and delivery shaping (M) |
+| `exception` lines | 63: 30 store and storage files, 12 pulse, 10 topics, 4 board, the 2 host files, and one each of the dream, store migration, atomic writes, quoting and delivery shaping (M) |
 | Later modules, shims | 0, 0 (M) |
 | Declared modules it depends on (`allow` lines) | 6: fs, integrity, paths, rules, store-engine, text (M) |
 | Carried baseline entries | 8, all of D1 and all into rules (M) |
-| Names and edges from outside | 36 names; 308 edges, 278 of them from tests (M) |
+| Names and edges from outside | 36 names; 316 edges, 286 of them from tests (M) |
 | `require`, dynamic import, child process, changing module state | none (M) |
 | Process state | the platform, read in `default-folder.ts` and `pulse-page.ts` (M) |
-| Catch blocks | 71 (M) |
+| Catch blocks | 72 (M) |
 | Cycles | the unit lies in the one large cycle of planned modules; no line of `boundaries/cycle-cuts.jsonl` names it (M) |
 
 ```sh
@@ -47,9 +47,9 @@ bun run boundaries:cycles
 
 The agreed intent stays: a domain module of tier 1 in place, values that arrive from the caller, a value the base resolves after a step that can stop still resolved at that point, no source file moved, and every guard shown to fail when it is removed.
 
-**Preconditions.** `search-door`, which brings `MissingOperationError` and `requireOperationFacts`, and the correction of Decision 2.
+**Preconditions.** `search-door`, which brings `MissingOperationError` and `requireOperationFacts`, and `view-edit-guards`. Both are in the base.
 
-## Decision 1. One pull request, after one correction
+## Decision 1. One pull request
 
 | Work | Acceptance | A violation that must fail |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ The agreed intent stays: a domain module of tier 1 in place, values that arrive 
 | Door and declaration | the gate accepts the module; the door closure is two files | a value exported by the door |
 | Importers and loads | the limits of Decision 6 | the renderer imported again in `hooks/pulse-reply.ts` |
 
-A second pull request would only merge a module with half of its ports. The correction is separate because it changes what is stored and refused, while this change must be able to state that no result changes.
+A second pull request would only merge a module with half of its ports. `view-edit-guards` stays a change of its own because it alters what is stored and refused, while this one states that no result changes.
 
 **No neighbour is waited for.** Imports of topics, the task board, the pulse board, the dream and store migration are `exception` lines, which a declaration may carry. Whichever change declares second turns the entry into an import of the door.
 
@@ -88,20 +88,24 @@ A second pull request would only merge a module with half of its ports. The corr
 | A decision whose newer version cannot be read lends no title to the pages | `tests/core/topics/decision-title-incomplete.test.ts` |
 | A pass stops between pages when its budget ends | `auto-render.test.ts`, `dream-view-budget.test.ts` |
 | A session start renders at most once an hour | `auto-render.test.ts`, `tests/hooks/view-render.test.ts` |
+| A machine without a store or a device id runs nothing and mints nothing (by reading) | `auto-render.test.ts` |
+| The earlier default folder is renamed, or removed once the new one holds each of its pages, and is kept with a file or an edit the view does not hold (by reading) | `default-folder.test.ts` |
+| A sync conflict copy of a page is stored before it is taken out (by reading) | `view-render.test.ts`, `board-restore.test.ts` |
 | A large deletion is applied only by the owner's acceptance of that version | `accept.test.ts` |
 | Below local reach a topic page is marked as text written by agents | `tests/mcp/brain-topic.test.ts` |
 | A repeated pass writes nothing (by reading) | `view-render.test.ts` |
 | What the owner wrote is captured before it is replaced (by reading) | `page-io.test.ts`, `corrections.test.ts`, `view-kept-versions.test.ts`, `view-edit-provenance.test.ts`, `retire.test.ts` |
 | A record in quarantine reaches no page (by reading) | `decisions-page.test.ts`, `topic-page-content.test.ts` |
 | A folder inside the brain tree is refused, and a forged page path touches no file (by reading) | `target.test.ts`, `retire.test.ts` |
-| A switched machine takes no edit into a frozen store (by reading) | `tests/cli/view-frozen.test.ts` |
+| A frozen store takes no edit, on a switched machine and on one that keeps its pages (by reading) | `tests/cli/view-frozen.test.ts` |
+| No note tool, import or link repair writes a page whose edits count as the owner's (by reading) | `view-page-writers.test.ts`, `view-page-destinations.test.ts` |
 
-**Repaired by the correction `view-edit-guards`.** Each was reproduced on temporary stores.
+**Repaired by `view-edit-guards`, on the base.** Its specification `view-edit-authority` binds the details. The promises of this change restate only what the module must keep.
 
-- F1. With the view folder at the vault root, the guard of the note tools covers `about-me.md`, `decisions.md` and `pulse.md`, but not `rules.md` or a year page below `decisions/`. A note tool can append to `rules.md` or reword a rule; the next pass stores it as the owner's edit, a preference with human authority included. The guard covers every page the view writes, taken from one list, so a new page cannot be forgotten.
-- F2. On a machine that has not switched to the store, the freeze marker is not in the store, and the admission of the store looks only there. `o2b view render` stores the owner's edit and exits 0 while `brain feedback` is refused. Adoption of edits and acceptance of a large edit ask `assertStoreContentWrite` first and are refused, as on a switched machine. The edited file stays as the owner left it. A pass without edits still renders.
-- F3. A board family file edited to the same text again after 30 days is replaced, and `o2b view recover` lists nothing, because a version is kept once for all time. A version whose earlier record has left the recovery window is kept again. The same rule holds wherever a version is kept without being read back.
-- F4. A large edit that repeats one from before a newer edit is not offered again, although the message asks the owner to edit the page again. It is offered again. No data is lost today.
+- F1. A tool of an agent could write `rules.md` or a year page with the view folder at the vault root, and the next pass stored the text as the owner's. Every writer refuses such a page now.
+- F2. A frozen vault took an edit on a machine that has not switched to the store. `assertEditsAdmitted` refuses it before the first record, also while a migration holds the vault.
+- F3. A board family file edited to the same text again was replaced without a recoverable version. `keptAlready` keeps it again.
+- F4. A large edit made again after a newer edit was not offered again. It is.
 
 **Without a test today; written first here.** "Survived" means that the guard was removed and all 84 test files that reach the view still passed (M). Whether a second guard stands behind it was not determined; the task finds out and tests the property, not the line.
 
@@ -113,14 +117,14 @@ A second pull request would only merge a module with half of its ports. The corr
 | G4 | A private region or a private field of a report or a source reaches no lane page | survived |
 | G5 | A private topic item reaches no page | survived |
 | G6 | A private region in an answer of the board or in a decision reaches no page | survived |
-| G7 | A frozen vault gets no content record from any page, on a switched and on an unswitched machine, with the view folder inside and outside the vault | fails for F2 |
-| G8 | While the migration gate is held a pass writes pages, and no other vault file | writes pages (M); this records the behaviour of today |
+| G7 | A frozen vault gets no content record from a page, with the view folder inside the vault as well as outside it | outside held by `tests/cli/view-frozen.test.ts`, inside by no test |
+| G8 | While the migration gate is held a pass without an edit writes pages and no other vault file, and an edit is refused and stays on its page | writes pages (M); this records the behaviour of the base |
 | G9 | One configuration decides: with another brain in the environment nothing of it is read or written | holds for the command (M) |
 | G10 | Two vaults in one process do not affect each other | not probed |
-| G11 | Every page the view writes is closed to the note tools, with a view folder in the vault and at the vault root | fails for F1 |
+| G11 | Every page the renderer writes is one the guard names, so a page added to the renderer alone fails a test | held for the pages of one fixture by `view-page-writers.test.ts` |
 | G12 | Each missing member is refused by name before the first effect | fails: without `refreshPage` a pass answers `rendered` (M) |
 
-G7 and G11 are written with the correction. G12 turns green with Decisions 4 and 5. A row that turns out red for another reason is a fault: it is added to the correction, not repaired silently here.
+G12 turns green with Decisions 4 and 5. A row that turns out red for another reason is a fault: it is repaired in a commit of its own that says so, not silently.
 
 View log records and claims of the writer role are written while a vault is frozen. The admission of the store exempts both by design, and this stays.
 
@@ -128,9 +132,13 @@ View log records and claims of the writer role are written while a vault is froz
 
 **Page names and page paths become facts of `core/paths`.** The view and the guard of the rules module must agree on which pages exist, so the names need one home below both. The contents of `src/core/rules/gates/view-names.ts` and `src/core/rules/gates/view-paths.ts` go into `src/core/paths/view-target.ts`, which holds the view folder already and which the door loads everywhere it is loaded. No route gains a file, and each route that loads the two files today loses them. A new file in `core/paths` would instead arrive at every hook and command. Four names of the view folder setting are declared both there and in the old file; the kernel's binding stays.
 
+`src/core/board/constants.ts` and `src/core/topics/constants.ts` keep copies of some of these names for their own modules. The equality test covers them, so the copies cannot drift.
+
+`pageFileInside` reads links on disk, so the header of `view-target.ts` and the contract page of `core/paths` say that the page path checks read the file system, as `note-path.ts` does.
+
 No file is moved and no shim is left. The two files are removed, `view-guard.ts` and `view-board.ts` import the door, and the group `facts` of the rules handle gives up the 19 members it took from them. No code reads those members (M).
 
-**Five forwarding files are removed.** They hold no logic.
+**Five files are removed.** Four only forward names. `vault-guard.ts` also declares two host wrappers, `viewFolderInVault` and `viewFolderRefusal`, which nothing imports; they are dead code and go with it.
 
 | File | Its importers take the names from |
 | --- | --- |
@@ -138,7 +146,7 @@ No file is moved and no shim is left. The two files are removed, `view-guard.ts`
 | `page-path.ts` | the `core/paths` door |
 | `board-names.ts` | `src/core/board/board-names.ts` |
 | `writer-fold.ts` | `src/core/topics/writer-state.ts` |
-| `vault-guard.ts` | no shipped importer; its test opens the group `gates` of the rules handle |
+| `vault-guard.ts` | no shipped importer; its tests open the group `gates` of the rules handle |
 
 `constants.ts` stays, and takes the page names from the `core/paths` door.
 
@@ -165,9 +173,9 @@ Each function declares a `Pick` of the port, holding only what its run uses. All
 
 ## Decision 5. Refusals
 
-`requirePulseViewOperations` checks today only that the record is present. `pulse-board-door` turns it into a check by member; until that is merged this change checks the members the view uses itself. The ports of this change are checked the same way, with `MissingOperationError`.
+`requirePulseViewOperations` checks today that the record and its `launch` record are present and raises `PulseViewOperationsError` or `PulseLaunchOperationsError`. A test pins both classes, and they stay. A present record without a member the run needs raises `MissingOperationError`, as every port of this change does, whether the record is missing or a member of it. `pulse-board-door` turns `requirePulseViewOperations` into a check by member; until that is merged this change checks the members the view uses itself. The three classes share no base but `TypeError`, so a rethrow names all three, through one predicate of the module.
 
-1. An entry point checks every member its run needs before the first read, write or early return.
+1. An entry point checks every member its run needs before the first read, write or early return. The step of a dream pass is checked when it is built (`viewDreamPassStep`), so a dream pass without a member is refused before its first write and never ends half done. `runAutoViewPass` raises only from its entry check.
 2. A catch inside the module that would turn the error into another answer rethrows it first. The check of point 1 has refused a missing member already, so nothing has been written.
 3. An outside caller whose own block is best effort reports the name on standard error and goes on. The hook of a session start does this around the pass and keeps its exit code 0.
 
@@ -175,6 +183,7 @@ Each function declares a `Pick` of the port, holding only what its run uses. All
 | --- | --- |
 | `auto-render.ts`: the whole pass | an error result, which a dream pass reports as one more line |
 | `dream-view-step.ts`: the check of the rules | nothing: misfiled rules stay on the page about the person |
+| `src/core/pulse/snapshot.ts`, `src/core/pages/pulse/watch.ts`: the refresh of the page by the board and its service | one note of a failure; outside this unit, and refused before by the check of the pulse entry once that is by member |
 | `render.ts`: failure of one page, the pulse page of a pass | one page reported as failed, or a note in the audit |
 | `pulse-page.ts`: configured folder, location, refresh, page of a pass, note of a failure | no folder configured, `failed`, or no line at all |
 | `board-family.ts`: the family | one refused line |
@@ -182,7 +191,7 @@ Each function declares a `Pick` of the port, holding only what its run uses. All
 | `hooks/view-render.ts`: the audit and the outermost catch | a silent hook |
 | `src/cli/brain/verbs/migrate-store.ts`, `src/cli/brain/verbs/repair.ts` | a line in the log of a worker |
 
-The remaining catch blocks guard file, lock and parse errors and call no member. Task 0.3 reads all 71 again on the merged base and records each as one of the two kinds.
+The remaining catch blocks guard file, lock and parse errors and call no member. Task 0.3 reads all 72 again on the merged base and records each as one of the two kinds.
 
 ## Decision 6. Loads
 
@@ -196,15 +205,15 @@ Total source files, and files of the unit, at each route. The projection counts 
 | hook stop, model off | 511 / 34 | about 250 fewer / 0 |
 | hook active inject, own fixture | 868 / 8 | 864 |
 | hook session capture, hook after a write | 491 / 0, 84 / 0 | the same |
-| `o2b view` with each subcommand | 433 / 35 | 431 or fewer; the static closure of 356 falls to 352 for `render`, 248 `writer`, 251 `recover`, 272 `accept` |
-| `o2b store path`, `status`, `init` | 538 / 2 | 537 |
-| `o2b topic show`, `topic list` | 422 / 6 | 421, and fewer for `list` |
-| `o2b brain dream`, `dream run` | 829 / 35, 824 / 35 | 827, 822 |
-| `o2b brain migrate-store --status` | 723 / 34 | 721 |
-| `o2b brain doctor`, `brain status` | 993 / 4, 1038 / 4 | 988, 1033 |
-| `o2b brain pulse --json` | 471 / 7 | 467 |
+| `o2b view` with each subcommand | 418 / 35 | 416 or fewer; the static closure of 356 falls to 352 for `render`, 248 `writer`, 251 `recover`, 272 `accept` |
+| `o2b store path`, `status`, `init` | 523 / 2 | 522 |
+| `o2b topic show`, `topic list` | 407 / 6 | 406, and fewer for `list` |
+| `o2b brain dream`, `dream run` | 814 / 35, 809 / 35 | 812, 807 |
+| `o2b brain migrate-store --status` | 708 / 34 | 706 |
+| `o2b brain doctor`, `brain status` | 979 / 4, 1024 / 4 | 974, 1019 |
+| `o2b brain pulse --json` | 456 / 7 | 452 |
 | tools `brain_topic`, `brain_status`, `brain_pulse` | 1496, 1524, 1494 / 36 | at least 2 fewer |
-| `o2b settings list`, `o2b --version`, `brain repair --help` | 360 / 0, 122 / 0, 306 / 0 | the same |
+| `o2b settings list`, `o2b --version`, `brain repair --help` | 344 / 0, 122 / 0, 290 / 0 | the same |
 
 - **Arrivals.** `index.ts` and `open.ts` of the view where an importer moves to its door, and the same two files of rules where a pass is started and they are not loaded yet. Nothing else may arrive.
 - **The order of the work follows from this.** The two name files and the five forwarders leave first; only then have the routes room for the doors.
@@ -248,6 +257,7 @@ The door test pins the members and the files of each group. Names that only test
 
 - `module.json`: `layer` `domain`, `tier` 1, `allow` the `allow` lines printed after Decisions 3 and 4, one `exceptions` entry per remaining `exception` line. In the catalogue row the units that are not declared stay as planned.
 - The level is the one the report prints. Conditions that stay unmet are stated in the pull request with the change expected to meet them.
+- The capability `rules-light-door` is not in `openspec/specs/` yet: open changes add and modify it. This change modifies the text `search-door` leaves, and is archived after it, the order `search-door` itself states for its own deltas.
 - The row of `docs/module-store-remainder.md` that plans `SETTING_VIEW_ABOUT_ME_LIMIT` for the view is kept or corrected by what its readers are on the merged base.
 - `docs/modules/core/view.md`, at most 80 lines, has the promises and the state the module owns: the pages of the view folder, the view log records and claims in the store, and in the device-local folder of a store the page checksums, the file stats and the stamp of the automatic pass. It has no `## Exceptions`.
 

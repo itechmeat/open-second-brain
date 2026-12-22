@@ -4,7 +4,7 @@ Read `docs/module-conventions.md`, `docs/module-graduation.md`, then `proposal.m
 
 ## Rules
 
-1. The base is the merged `search-door` with the correction `view-edit-guards`. `$T` is a temporary folder of your own; remove it at the end.
+1. The base is `search-door` with `view-edit-guards`. `$T` is a temporary folder of your own; remove it at the end.
 2. Tests use temporary vaults and stores from `tests/helpers/`, never the machine's configuration, vault or store.
 3. Test first: see it fail for the reason it names, then write the code.
 4. No file moves, no shim, no edit of a file under `boundaries/` or `tests/contract/snapshots/` by hand.
@@ -21,15 +21,14 @@ No slice needs the result of an unfinished neighbour. The tables name the files 
 | --- | --- | --- |
 | A safety tests | 1.1 to 1.4 | new files under `tests/core/view/` and `tests/contract/` |
 | B page names | 2.1, 2.2 | `src/core/paths/view-target.ts`, `src/core/paths/index.ts`, `docs/modules/core/paths.md`, `src/core/rules/gates/view-board.ts`, `src/core/rules/gates/view-guard.ts` (imports only), `src/core/rules/open.ts`, `src/core/rules/index.ts`, `docs/modules/core/rules.md`, the door and load tests of both, `constants.ts` |
-| C forwarders | 2.3 | the five files of design Decision 3 and their importers in the unit, `src/mcp/brain/device-path.ts`, `src/core/delivery/store-location.ts`, `src/core/brain/doctor/board-check.ts`, `src/core/brain/doctor/view-writer-check.ts` |
+| C forwarders | 2.3 | the five files of design Decision 3; their importers in the unit `auto-render.ts`, `pulse-page.ts`, `render.ts`, `topic-show.ts`, `lane-view-pages.ts`, `retire.ts` and `board-family.ts` (imports only); `src/cli/view.ts`, `src/mcp/brain/device-path.ts`, `src/core/delivery/store-location.ts`, `src/core/brain/doctor/board-check.ts`, `src/core/brain/doctor/view-writer-check.ts` |
 
-Slice B follows K in `src/core/rules/gates/view-guard.ts`, C follows B in the files that import `page-path.ts`.
+C follows B in the files that import `page-path.ts`, and comes before D, E and F, which edit `auto-render.ts`, `render.ts` and `pulse-page.ts`. `task-board-door` also edits `src/core/rules/gates/view-guard.ts`.
 
 **Can start now, but share a file with a neighbour.** The edits are additions; whichever merges second rebases.
 
 | Slice | Tasks | Files | Shared with |
 | --- | --- | --- | --- |
-| K correction | separate change | `src/core/rules/gates/view-guard.ts`, `page-io.ts`, `corrections.ts`, `board-family.ts`, `accept.ts`, `view-records.ts`, their tests | `task-board-door`: `src/core/rules/gates/view-guard.ts` |
 | D audit folder | 3.1 | new `device-audit-dir.ts` in `hooks/lib/`, `hooks/pulse-reply.ts`, `hooks/pulse-session-end.ts`, `hooks/stop-log-guardrail.ts`, `hooks/view-render.ts`, `auto-render.ts` | `store-migration-door`: the same file with the same content; `pulse-board-door`: the first three hooks |
 | E rule ports | 3.2 | `render.ts`, `rule-pages.ts`, `i18n.ts` | `pulse-board-door`: `render.ts`, one call |
 
@@ -48,7 +47,7 @@ Slice B follows K in `src/core/rules/gates/view-guard.ts`, C follows B in the fi
 
 ## 0. Base
 
-- [ ] 0.1 Confirm by name that `search-door` and `view-edit-guards` are merged. Run `bun run boundaries:check -- --base origin/main`.
+- [ ] 0.1 Confirm by name that `search-door` and `view-edit-guards` are in the base. Run `bun run boundaries:check -- --base origin/main`.
 - [ ] 0.2 Repeat every figure of the design's Context and Decision 6 with its commands and `bun run boundaries:measure -- --save "$T/base"`. Trace also the routes Decision 6 lists as not traced. Correct the design where a figure differs.
 - [ ] 0.3 Read every `catch` of the unit and of its callers, and list which can hide a missing member. Compare with the table of Decision 5.
 - [ ] 0.4 Run `bun test tests/core/view tests/cli/view-door.test.ts tests/contract/view-characterization.test.ts tests/hooks/view-render.test.ts`; all pass before the first edit.
@@ -57,13 +56,13 @@ Slice B follows K in `src/core/rules/gates/view-guard.ts`, C follows B in the fi
 
 - [ ] 1.1 G1: the role is moved between the first look and the lock of the render; no page is written.
 - [ ] 1.2 G2 to G6 in `private-pages.test.ts`: one marked word per source, searched in every file of the view folder and in every shared shard. Remove each guard and the one behind it, and record which test fails.
-- [ ] 1.3 G8, and G9 and G10 on present imports until the door exists. Each case first proves that the write happens on a free vault.
+- [ ] 1.3 G7, G8 and G11, and G9 and G10 on present imports until the door exists. Each case first proves that the write happens on a free vault.
 - [ ] 1.4 G12 as a table of every entry and member. It fails now, turns green with sections 3 and 4, and is merged only green.
-- [ ] 1.5 Report a row that is red for another reason and add it to the correction.
+- [ ] 1.5 Report a row that is red for another reason and repair it in a commit of its own.
 
 ## 2. Names (Decision 3)
 
-- [ ] 2.1 Move the contents of the two name files into `view-target.ts`, export them from the `core/paths` door, and point `view-guard.ts`, `view-board.ts` and the view at it. A test compares the value of each name with the one used before.
+- [ ] 2.1 Move the contents of the two name files into `view-target.ts`, export them from the `core/paths` door, and point `view-guard.ts`, `view-board.ts` and the view at it. A test compares the value of each name with the one used before, the copies in `src/core/board/constants.ts` and `src/core/topics/constants.ts` included. Say in the header of the file and on the contract page that the page path checks read the file system.
 - [ ] 2.2 Remove the two files and their 19 members from the group `facts`. Add the read group `personRules` with its type. Update the pins of both door tests and both contract pages.
 - [ ] 2.3 Remove the five forwarders. Point each importer at the owner of the name; the tests change their import and nothing else. Trace `topic list`, `brain pulse --json` and `brain doctor`: each total falls.
 
@@ -77,8 +76,8 @@ Slice B follows K in `src/core/rules/gates/view-guard.ts`, C follows B in the fi
 
 ## 4. Refusals (Decision 5)
 
-- [ ] 4.1 Check members first at each entry point, before its early returns.
-- [ ] 4.2 Rethrow `MissingOperationError` in every catch listed in 0.3. In the hook and in the two workers name the member on standard error and go on.
+- [ ] 4.1 Check members first at each entry point, before its early returns; the dream step when it is built.
+- [ ] 4.2 Rethrow `MissingOperationError`, `PulseViewOperationsError` and `PulseLaunchOperationsError` in every catch listed in 0.3. In the hook and in the two workers name the member on standard error and go on.
 - [ ] 4.3 `missing-operation.test.ts` covers each entry with each of its members, and asserts that nothing was read from, or written to, the store or the view folder. The module listing shows no `inner` and no `host` line.
 
 ## 5. Door and declaration (Decisions 7 and 8)
@@ -103,4 +102,4 @@ Slice B follows K in `src/core/rules/gates/view-guard.ts`, C follows B in the fi
 - [ ] 7.4 Regenerate with `bun run scripts/pack-manifest.ts --write`, `bun run catalog:build` and `bun run sync-plugin-mirrors`. The surface snapshots and the golden store do not change.
 - [ ] 7.5 Run type check, lint, `fmt:check`, `check:paths:strict`, the contract and architecture tests, then the whole suite once in four shards.
 - [ ] 7.6 State the measured level and unmet conditions. Correct this folder and run `openspec validate human-view-door --strict`.
-- [ ] 7.7 Archive the change after the changes that create the capability `rules-light-door`.
+- [ ] 7.7 Archive the change after `rules-light-door`, `notes-module`, `portability-module` and `search-door`, which add and modify the capability this change modifies.

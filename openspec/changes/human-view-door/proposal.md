@@ -6,13 +6,13 @@ The human view of Open Second Brain renders the store into Markdown pages in a f
 
 The unit has 40 files and no door. It reads six inner files of the rules module and two host files, and it resolves the vault, the agent, the device and the view folder for itself. Three hooks load 34 of its files, and up to 249 files in all, to learn the name of one audit folder. A missing operation can pass for success: with `refreshPage` missing, an automatic pass answers `rendered`.
 
-Reading the code against the promises of the view also found four faults. Text written by an agent can be stored with the authority of the owner when the view folder is the vault root; an edit is taken into a frozen vault on a machine that has not switched to the store; an edit of a board file that repeats an older one is replaced without a recoverable version; and a large edit that repeats an older one is never offered for acceptance again. A correction that merges before this change repairs them (`view-edit-guards`).
+Reading the code against the promises of the view also found four faults in what may write a page and in what is kept of an edit. The change `view-edit-guards`, which is part of the base, repairs them.
 
 This specification was first agreed before policy, rules, claims, notes, the link graph, portability and search got light doors. Its static door, its context object and its list of preconditions no longer fit; the design says what changed and why.
 
 ## What Changes
 
-One pull request, after that correction. No open neighbouring change has to merge first.
+One pull request on that base. No open neighbouring change has to merge first.
 
 - A test for every promise that has none, written before any code moves.
 - The page names and page path checks that the view and the rules share become facts of the `core/paths` door, in a file that door loads already. The two files of the rules module that held them are removed.
@@ -33,7 +33,7 @@ Commands, tools, resources, answers, exit codes, records, pages and stored bytes
 ### Modified Capabilities
 
 - `kernel-doors`: the `core/paths` door holds the page names and the page path checks of the view.
-- `rules-light-door`: the rules handle gives up those names and gains the read group `personRules`.
+- `rules-light-door`: the rules handle gives up those names and gains the read group `personRules`. The capability is added by the open change `rules-light-door` and modified by `notes-module`, `portability-module` and `search-door`, so this change is archived after those four.
 
 ## Impact
 
