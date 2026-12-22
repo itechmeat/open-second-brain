@@ -76,6 +76,7 @@ describe("editFrontmatterText", () => {
       "k: # why",
       "k: Bob's draft # don't publish",
       "k: 'a' # why",
+      "k: Rock, 'n roll # don't publish",
       "k: {a: 1}",
       "k: [{a: 1}]",
       "k:\n  - a # why",
@@ -101,10 +102,18 @@ describe("editFrontmatterText", () => {
 
   test("the space around a new text changes nothing, once or twice", () => {
     const page = "---\na: b\n---\n\n    code\n";
-    const once = editFrontmatterText(page, {}, "\nNew.\n\n");
+    const once = editFrontmatterText(page, {}, "\nNew.\n\n", true);
     expect(once).toBe("---\na: b\n---\n\nNew.\n");
-    expect(editFrontmatterText(once, {}, "\nNew.\n\n")).toBe(once);
-    expect(editFrontmatterText(page, {}, "code\n")).toBe(page);
+    expect(editFrontmatterText(once, {}, "\nNew.\n\n", true)).toBe(once);
+    expect(editFrontmatterText(page, {}, "code\n", true)).toBe(page);
+  });
+
+  test("a text made from the page's own keeps the indentation the parser trims off", () => {
+    const page = "---\na: b\n---\n\n    see [[Old]]\n";
+    const [, text] = parseFrontmatterText(page);
+    expect(editFrontmatterText(page, {}, text.replace("Old", "New"))).toBe(
+      page.replace("Old", "New"),
+    );
   });
 
   test("refuses when a nested field of the same name would still win", () => {
