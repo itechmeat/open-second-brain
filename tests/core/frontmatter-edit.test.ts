@@ -71,11 +71,40 @@ describe("editFrontmatterText", () => {
       expect(() => editFrontmatterText(RICH, { [key]: "x" })).toThrow(FrontmatterEditError);
       expect(() => editFrontmatterText(RICH, { [key]: null })).toThrow(FrontmatterEditError);
     }
-    for (const line of ["k: v # why", "k: {a: 1}", "k: [{a: 1}]", "k:\n  - a # why", "k: &x v"]) {
+    for (const line of [
+      "k: v # why",
+      "k: # why",
+      "k: Bob's draft # don't publish",
+      "k: 'a' # why",
+      "k: {a: 1}",
+      "k: [{a: 1}]",
+      "k:\n  - a # why",
+      "k:\n  - 'a' # why",
+      "k: &x v",
+    ]) {
       expect(() => editFrontmatterText(`---\n${line}\n---\nT\n`, { k: "x" })).toThrow(
         FrontmatterEditError,
       );
     }
+  });
+
+  test("replaces a plain or quoted value that only looks like more", () => {
+    for (const line of [
+      "k: Using {name}",
+      "k: 'a # b'",
+      "k: [\"a # b\", '{c}']",
+      'k:\n  - "[[Issue #12]]"',
+    ]) {
+      expect(editFrontmatterText(`---\n${line}\n---\nT\n`, { k: "x" })).toBe("---\nk: x\n---\nT\n");
+    }
+  });
+
+  test("the space around a new text changes nothing, once or twice", () => {
+    const page = "---\na: b\n---\n\n    code\n";
+    const once = editFrontmatterText(page, {}, "\nNew.\n\n");
+    expect(once).toBe("---\na: b\n---\n\nNew.\n");
+    expect(editFrontmatterText(once, {}, "\nNew.\n\n")).toBe(once);
+    expect(editFrontmatterText(page, {}, "code\n")).toBe(page);
   });
 
   test("refuses when a nested field of the same name would still win", () => {

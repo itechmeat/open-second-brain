@@ -535,7 +535,8 @@ export class FrontmatterEditError extends Error {
 /** Fields to set, by key; `undefined` or `null` removes the key. */
 export type FrontmatterChanges = Readonly<Record<string, FrontmatterValue | null | undefined>>;
 
-const OPENING_FENCE_RE = /^---[^\S\n]*(?:\r?\n|$)/;
+/** The first line of a page that opens a frontmatter block. */
+export const OPENING_FENCE_RE = /^---[^\S\n]*(?:\r?\n|$)/;
 /** A list item that is a plain scalar: no map entry, block text or nested list. */
 const COMPLEX_ITEM_RE = /^(?:[|>{&*!-]|\[(?!\[)|[^"'\s][^"']*:(?:\s|$))/;
 
@@ -576,7 +577,9 @@ export function editFrontmatterText(
     }
     names.push(key);
   }
-  const changesBody = body !== undefined && body !== currentBody;
+  // The text reads back trimmed, so the space around it says nothing.
+  const newBody = body?.trim();
+  const changesBody = newBody !== undefined && newBody !== currentBody;
   if (names.length === 0 && !changesBody) return raw;
 
   const block = matchFrontmatterBlock(text);
@@ -608,16 +611,18 @@ export function editFrontmatterText(
     head = open + lines.map((line) => `${line}\n`).join("") + close;
   }
   if (changesBody) {
-    const start = rest.length - rest.trimStart().length;
+    // The empty lines before the text stay; the indentation of its old first line does not.
+    const lead = /^\s*/.exec(rest)![0].replace(/[^\n]*$/, "");
     const tail = rest.slice(rest.trimEnd().length);
-    if (body === "") {
+    if (newBody === "") {
       head = head.trimEnd() + eol;
       rest = "";
     } else if (rest.trim() === "") {
       head = head === "" ? "" : `${head.trimEnd()}${eol}${eol}`;
-      rest = `${body}${eol}`;
+      rest = `${newBody}${eol}`;
     } else {
-      rest = rest.slice(0, start) + body + tail;
+      head = head.replace(/[^\S\n]+$/, "");
+      rest = lead + newBody + tail;
     }
   }
   const edited = head + rest;
@@ -632,10 +637,17 @@ export function editFrontmatterText(
       throw new FrontmatterEditError(`its field "${key}" would not read back as intended`);
     }
   }
-  if (afterBody !== (body === undefined ? currentBody : body.trim())) {
+  if (afterBody !== (newBody ?? currentBody)) {
     throw new FrontmatterEditError("its text would not read back as intended");
   }
   return mark + edited;
+}
+
+const COMMENT_RE = /(?:^|\s)#/;
+
+/** `value` without its quoted scalars. A quote inside a plain scalar (`Bob's`) opens none. */
+function withoutQuoted(value: string): string {
+  return value.replace(/(^|[[,])\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')/g, "$1");
 }
 
 /** Set (`line`) or remove (`null`) the top-level field `key` in the lines of a block. */
@@ -656,13 +668,18 @@ function editFrontmatterLines(lines: string[], key: string, line: string | null)
   const value = KEY_VALUE_RE.exec(lines[at]!.trim())![2]!;
   const held =
     /^[|>{&*!]/.test(value) ||
-    // Outside quotes: a comment after the value, or a map inside a list.
-    /\s#|\{/.test(value.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, "")) ||
+    // A comment after the value, or a map inside a list.
+    COMMENT_RE.test(withoutQuoted(value)) ||
+    (value.startsWith("[") && withoutQuoted(value).includes("{")) ||
     lines.slice(at + 1, end).some((text) => {
       const trimmed = text.trim();
       if (trimmed === "") return false;
       const item = value === "" ? DASH_ITEM_RE.exec(trimmed) : null;
-      return item === null || COMPLEX_ITEM_RE.test(item[1] ?? "") || /\s#/.test(item[1] ?? "");
+      return (
+        item === null ||
+        COMPLEX_ITEM_RE.test(item[1] ?? "") ||
+        COMMENT_RE.test(withoutQuoted(item[1] ?? ""))
+      );
     });
   if (held) {
     throw new FrontmatterEditError(
