@@ -12,13 +12,14 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  readlinkSync,
   renameSync,
   rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 import { openPolicy, type PolicyHandle } from "../../../src/core/brain/policy/index.ts";
 import { brainManualPath } from "../../../src/core/brain/paths.ts";
@@ -29,6 +30,7 @@ import {
   writeRulesBlock,
 } from "../../../src/core/install/rules-block.ts";
 import { applyUpgrade } from "../../../src/core/maintenance/upgrade.ts";
+import { restoreSnapshot } from "../../../src/core/snapshots/snapshot.ts";
 import { writeDeviceSettings } from "../../../src/core/runtime/device-config.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
@@ -48,8 +50,18 @@ const modeOf = (path: string) => statSync(path).mode & 0o777;
 /** Move `path` to `real` and leave a link to it. */
 function linkAway(path: string, real: string): string {
   mkdirSync(dirname(path), { recursive: true });
+  mkdirSync(dirname(real), { recursive: true });
   renameSync(path, real);
   symlinkSync(real, path);
+  return real;
+}
+
+/** Move `path` to `real` and leave a relative link to it. */
+function linkWithin(path: string, real: string): string {
+  mkdirSync(dirname(path), { recursive: true });
+  mkdirSync(dirname(real), { recursive: true });
+  renameSync(path, real);
+  symlinkSync(relative(dirname(path), real), path);
   return real;
 }
 
@@ -116,15 +128,43 @@ describe.skipIf(IS_WINDOWS)("files closed to others stay closed", () => {
 
   test("an upgrade keeps the mode and the link of a managed file, and its snapshot is private", () => {
     const manual = brainManualPath(env.vault);
-    writeFileSync(manual, readFileSync(manual, "utf8").replace(/^# .*$/m, "# Old title"));
-    const real = linkAway(manual, join(env.vault, "Brain", "manual-kept.md"));
+    const old = readFileSync(manual, "utf8").replace(/^# .*$/m, "# Old title");
+    writeFileSync(manual, old);
+    const real = linkWithin(manual, join(env.vault, "Brain", "manual-kept.md"));
     chmodSync(real, 0o600);
     const result = applyUpgrade(env.vault, { configPath: env.configPath });
     expect(result.files_updated).toContain("Brain/_BRAIN.md");
     expect(lstatSync(manual).isSymbolicLink()).toBe(true);
+    expect(readlinkSync(manual)).toBe("manual-kept.md");
     expect(readFileSync(real, "utf8")).not.toContain("# Old title");
     expect(modeOf(real)).toBe(0o600);
     expect(modeOf(result.snapshot_path)).toBe(0o600);
+
+    restoreSnapshot(env.vault, result.run_id);
+    expect(lstatSync(manual).isSymbolicLink()).toBe(true);
+    expect(readFileSync(real, "utf8")).toBe(old);
+  });
+
+  test("an upgrade replaces an absolute in-Brain link the snapshot cannot restore", () => {
+    const manual = brainManualPath(env.vault);
+    const old = readFileSync(manual, "utf8").replace(/^# .*$/m, "# Old title");
+    writeFileSync(manual, old);
+    const real = linkAway(manual, join(env.vault, "Brain", "manual-absolute.md"));
+    applyUpgrade(env.vault, { configPath: env.configPath });
+    expect(lstatSync(manual).isSymbolicLink()).toBe(false);
+    expect(readFileSync(manual, "utf8")).not.toContain("# Old title");
+    expect(readFileSync(real, "utf8")).toBe(old);
+  });
+
+  test("an upgrade replaces a link into a snapshot-excluded folder", () => {
+    const manual = brainManualPath(env.vault);
+    const old = readFileSync(manual, "utf8").replace(/^# .*$/m, "# Old title");
+    writeFileSync(manual, old);
+    const real = linkWithin(manual, join(env.vault, "Brain", ".artifacts", "manual.md"));
+    applyUpgrade(env.vault, { configPath: env.configPath });
+    expect(lstatSync(manual).isSymbolicLink()).toBe(false);
+    expect(readFileSync(manual, "utf8")).not.toContain("# Old title");
+    expect(readFileSync(real, "utf8")).toBe(old);
   });
 
   test("an upgrade replaces a link of a managed file that its snapshot could not restore", () => {

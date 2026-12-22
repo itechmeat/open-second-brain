@@ -15,8 +15,15 @@
  * `status: "error"` so `--apply` refuses to half-merge.
  */
 
-import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
-import { join, sep } from "node:path";
+import {
+  existsSync,
+  lstatSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  realpathSync,
+} from "node:fs";
+import { isAbsolute, join, sep } from "node:path";
 
 import { atomicWriteFileSync, fileMatchesExpected, isFileDrift } from "../fs-atomic.ts";
 import { digestVerifies, sealWithDigest } from "../integrity/index.ts";
@@ -43,6 +50,7 @@ import {
 } from "../brain/policy/config-exports.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../brain/config-template.ts";
 import { takeSnapshot } from "../snapshots/snapshot-gate.ts";
+import { isSnapshotExcludedEntry } from "../snapshots/snapshot.ts";
 import { manualRevisionAhead, renderBrainManualFor } from "../brain/manifest.ts";
 import { isoSecond } from "../brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
@@ -295,10 +303,8 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeA
   for (const file of plan.files) {
     if (file.status !== "update") continue;
     try {
-      atomicWriteFileSync(join(vault, file.path), file.after, {
-        expectBefore: file.before,
-        followLink: linkStays(vault, file),
-      });
+      const target = managedTarget(vault, file);
+      atomicWriteFileSync(target, file.after, { expectBefore: file.before });
     } catch (err) {
       // A drift leaves the edit on disk, so its remedy must not destroy
       // it: no rollback at all, only a re-plan that reads the edit.
@@ -351,19 +357,27 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeA
 // ----- Internal helpers ----------------------------------------------------
 
 /**
- * Whether the write of `file` goes through a symbolic link at its path.
- * Only into a file of `Brain/` the plan has read: the snapshot taken first
- * holds that file, so a rollback restores it. A link to any other place,
- * or to nothing, is replaced by the file, and the snapshot holds the link.
- * A preference page carries no check of its own, so its link is replaced.
+ * The file a planned update lands in: the path itself, or the referent
+ * when it is a symbolic link the snapshot covers. A kept link is relative
+ * (an absolute target is stored as such and refused on rollback) and its
+ * referent lies under `Brain/` outside the snapshot-excluded entries, so
+ * the snapshot holds that file and a rollback restores it. A link to any
+ * other place, or to nothing, is replaced by the file, and the snapshot
+ * holds the link. A preference page carries no check of its own, so its
+ * link is replaced.
  */
-function linkStays(vault: string, file: UpgradeFilePlan): boolean {
-  if (file.before === null || file.path.startsWith(`${BRAIN_PREFERENCES_REL}/`)) return false;
+function managedTarget(vault: string, file: UpgradeFilePlan): string {
   const path = join(vault, file.path);
+  if (file.before === null || file.path.startsWith(`${BRAIN_PREFERENCES_REL}/`)) return path;
   // Gone since the plan: the compare of the write reports it.
-  if (!existsSync(path)) return false;
-  if (!lstatSync(path).isSymbolicLink()) return false;
-  return realpathSync(path).startsWith(`${realpathSync(brainDirs(vault).brain)}${sep}`);
+  if (!existsSync(path)) return path;
+  if (!lstatSync(path).isSymbolicLink()) return path;
+  if (isAbsolute(readlinkSync(path))) return path;
+  const target = realpathSync(path);
+  const brain = realpathSync(brainDirs(vault).brain);
+  if (!target.startsWith(`${brain}${sep}`)) return path;
+  const top = target.slice(brain.length + 1).split(sep)[0]!;
+  return isSnapshotExcludedEntry(top) ? path : target;
 }
 
 function planBrainYaml(vault: string, configPath: string): UpgradeFilePlan {
