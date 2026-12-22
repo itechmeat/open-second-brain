@@ -20,6 +20,7 @@ import {
   resolvePulseCommandWindowMs,
   VIEW_TARGET_HOST,
 } from "../config.ts";
+import { systemTempRoots } from "../brain/project-identity.ts";
 import type { BoardPages } from "../board/board-pages.ts";
 import { repositoryRoot, repositoryRootNameBefore } from "../fs/index.ts";
 import type {
@@ -100,6 +101,7 @@ const BOARD_PAGE_LOADER: BoardPageStepLoader = {
 export const PULSE_HOST_FACTS: PulseHostFacts = Object.freeze({
   env: () => process.env,
   homeDir: () => homedir(),
+  tempRoots: systemTempRoots,
   agentName: resolveAgentName,
   deviceId: readDeviceId,
   config: discoverConfig,

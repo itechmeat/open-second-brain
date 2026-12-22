@@ -256,7 +256,7 @@ export interface PulseSessionInput extends PulseBlockOptions {
  */
 export function pulseSessionBlock(input: PulseSessionInput): string {
   const view = requirePulseViewOperations(input.view, "pulseSessionBlock", {
-    host: ["deviceId", "homeDir", "repositoryRoot", "repositoryRootNameBefore"],
+    host: ["deviceId", "homeDir", "tempRoots", "repositoryRoot", "repositoryRootNameBefore"],
   });
   requireMembers("pulseSessionBlock", input, ["webAddress"]);
   try {

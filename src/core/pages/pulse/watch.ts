@@ -794,7 +794,7 @@ export async function startPulseWatch(
 ): Promise<PulseWatchStart> {
   const given = requirePulseViewOperations(options.view, "startPulseWatch", {
     view: ["pageFile", "pageLocation"],
-    host: ["agentName", "homeDir", "repositoryRoot", "repositoryRootNameBefore"],
+    host: ["agentName", "homeDir", "tempRoots", "repositoryRoot", "repositoryRootNameBefore"],
   });
   const { configPath } = options;
   // The brain this service holds to its end, whatever the machine config names later.
@@ -987,6 +987,10 @@ export async function startPulseWatch(
     }
   };
 
+  // The settings writes of the order, loaded before the claim: a load that
+  // fails leaves no claim of a service that never ran.
+  const { openPolicy } = await import("../../brain/policy/index.ts");
+  const settings = await openPolicy({ vault: null, configPath }).boardSettings();
   // One service per store and machine: the claim, under the start lock. A
   // running service of another start is reported, its file untouched; a
   // claim that cannot be written starts nothing.
@@ -1082,9 +1086,6 @@ export async function startPulseWatch(
     if (body === null) throw new Error("the board has not been read whole yet");
     return body;
   };
-  // The settings writes of the order, loaded before the listener can take one.
-  const { openPolicy } = await import("../../brain/policy/index.ts");
-  const settings = await openPolicy({ vault: null, configPath }).boardSettings();
   // The page's first write (change pulse-project-order, design D3): the
   // owner's order of the projects through the settings path, then a check
   // at once, as on a byte of the wake channel, so the stream announces it.

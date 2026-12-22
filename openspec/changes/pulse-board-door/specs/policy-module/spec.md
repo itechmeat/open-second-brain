@@ -4,12 +4,22 @@
 
 ### Requirement: The policy handle has a group for settings writes bound to a store
 
-The policy handle SHALL have the further group `boardSettings`, which holds `setBrainSetting`, `unsetBrainSetting`, `writeStoreSettingEntries`, `storeSettingEntriesPrivate` and `BrainSettingError`, and no raw commit. Its writers SHALL take the whole write context, the store included, and SHALL write to that store only. The door SHALL export its type `PolicyBoardSettingsGroup`. Every member the handle had before SHALL stay in its group.
+The policy handle SHALL have the further group `boardSettings` with `setBrainSetting`, `unsetBrainSetting`, `writeStoreSettingEntries`, `storeSettingEntriesPrivate` and `BrainSettingError`, and no raw commit. Its operations SHALL require the store in the context, refuse by name a call without it, and write to that store only. The door SHALL export its type `PolicyBoardSettingsGroup`. Every member the handle had before SHALL stay in its group.
 
 #### Scenario: The configuration changes before the write
 
 - **WHEN** a caller passes the store it read and the configuration names another store by the time of the write
 - **THEN** the record is in the store that was passed, and the other store gets nothing
+
+#### Scenario: A call without the store
+
+- **WHEN** any operation of the group is called with a context that lacks the store
+- **THEN** it is refused with its name before anything is read, and no store and no vault file changes
+
+#### Scenario: A machine whose settings live in the vault file
+
+- **WHEN** such a machine sets a setting through the group with a store
+- **THEN** the record is in that store, and the vault file is unchanged
 
 #### Scenario: The same bindings
 

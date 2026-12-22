@@ -1294,6 +1294,31 @@ describe("the relayed display name (change pulse-project-names, D8)", () => {
     },
   );
 
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a call of a name alone whose entry cannot be appended fails instead of answering recorded",
+    async () => {
+      await call(raise("alpha's"));
+      const settings = join(env.storeRoot, "shared", "settings");
+      mkdirSync(settings, { recursive: true });
+      const before = records().length;
+      chmodSync(settings, 0o555);
+      let failure: unknown = null;
+      try {
+        await relayed([["user", OWNER_TURN]], [nameChange("My App")]);
+      } catch (err) {
+        failure = err;
+      } finally {
+        chmodSync(settings, 0o755);
+      }
+      expect(failure).toBeInstanceOf(Error);
+      expect(records()).toHaveLength(before);
+      expect(nameRecords()).toEqual([]);
+      const again = await relayed([["user", OWNER_TURN]], [nameChange("My App")]);
+      expect(again).toMatchObject({ status: "ok", results: [{ outcome: "recorded" }] });
+      expect(nameRecords()).toHaveLength(1);
+    },
+  );
+
   test("a name the owner said early is recorded when relayed after the owner set another (the accepted remainder)", async () => {
     await call(raise("alpha's"));
     const store = openStore({ root: env.storeRoot, device: "dev-a" });

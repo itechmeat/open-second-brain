@@ -15,12 +15,22 @@ Each row was run in a disposable copy of the tree with one behaviour switched of
 | Promise 3, store of the read | the store in the append context (`handler.ts`) | `board-write-store.test.ts`, `renumber-store.test.ts` | the adoption, the end of a session and the renumber miss the store that was read |
 | Promise 3, partition | `sharedOnly` in the append context (`handler.ts`) | `private-partition.test.ts`, `renumber-store.test.ts`, `handler-write.test.ts`, `write-gates.test.ts` | the end of a session answers `none`, expected `shared-only`; 2 tests fail |
 | Promise 4 | the stop on an unreadable shard (`snapshot.ts`) | promise 4 | no shard is named, expected the unreadable one |
-| Promise 5, failed start | both catches around the start (`trigger.ts`, `handler.ts`) | promise 5 | the write throws `no process` |
+| Promise 5, failed start | the catch around the start (`trigger.ts`) | promise 5 | the answer carries `board_error`, expected none |
 | Promise 5, one dispatcher | the check for a running dispatcher (`trigger-run.ts`) | promise 5 | the second dispatcher made a call, expected none |
 | Promise 6, G4 | the check of the view members (`view-operations.ts`) | promise 6, `missing-operation.test.ts` | the write does not throw, expected `refreshPage`; 32 tests fail |
 | Promise 6, G6 | the environment of the caller (`handler.ts` reads the process) | promise 6, `host-values.test.ts` | the child session writes, expected `child-session`; 3 tests fail |
+| Promise 7, index of spellings | the index a refresh writes is empty (`snapshot.ts`) | `tests/contract/pulse-two-vaults.test.ts` | the index names no item, expected the two of its own vault |
 | Promise 7, G5 | the store of the read (`fold.ts` keeps the first root) | `tests/contract/pulse-two-vaults.test.ts` | an item of its own vault is an unknown number |
 | G3 | the shared partition as the only source (`fold.ts` reads both) | `private-partition.test.ts` | the private text is in one of the nine outputs |
+| G3, traces | the private records folded without their text and id (`fold.ts`) | `private-partition.test.ts` | the outputs differ from those of a brain without the record |
+| G4, transcript | the check in `rename.ts`, the check in `src/core/board/provenance.ts`, or its rethrow, one at a time | `missing-operation.test.ts` | the missing `detectAdapterFromHead` gives no transcript, expected the refusal; 1 test fails each time |
+| G4, check of an ask | the checks of the request, of the limits, or of the question of a wait (`ask-verdict.ts`), one at a time | `missing-operation.test.ts` | no refusal by name; 6, 4 and 2 tests fail |
+| G4, name alone | the error passed on when nothing was committed (`handler.ts`) | `name-only-write.test.ts`, `tests/mcp/brain-pulse.test.ts` | the write does not throw; 3 tests fail |
+| G4, name alone refused | the refusal when nothing was committed (`handler.ts`) | `name-only-write.test.ts` | the answer is `ok`, expected `refused` |
+| G6, temp roots | the caller's temp roots (`identity.ts` leaves them out) | `host-values.test.ts` | the working repository counts as outside projects |
+| Settings writes, store required | the check of the store (`src/core/brain/policy/settings-write.ts`) | `tests/contract/policy-board-settings.test.ts` | the call without a store is not refused by name |
+| Settings writes, store alone | the store path for a given store (`src/core/brain/policy/settings-write.ts`) | `tests/contract/policy-board-settings.test.ts` | a machine on its vault file does not write to the store |
+| Failed start of the service | the settings writes loaded before the claim (`src/core/pages/pulse/watch.ts` loads them after it) | `watch-config-trouble.test.ts` | the service counts as running after the failed start |
 | G4 at the hooks | the line that names the member (`src/core/maintenance/pulse-operations.ts`) | `tests/hooks/pulse-missing-operation.test.ts` | the member is not on standard error; 3 tests fail |
 | G7 | the name of the home folder among the withheld names (`outdated-facts.ts`) | `outdated-server-list.test.ts` | `alice` is shown, expected nothing; 3 tests fail |
 | Direction | an import of the page service in `wake-signal.ts` | `tests/contract/pulse-direction.test.ts` | the edge to `src/core/pages/html-state.ts` is listed |
@@ -33,7 +43,7 @@ Each row was run in a disposable copy of the tree with one behaviour switched of
 Two findings of these runs:
 
 - The case of the second dispatcher passed at first with its guard off: the first dispatcher had already taken the queue. The case now queues a change while the first command runs and starts the second dispatcher there.
-- A failed start of the change command is caught twice, at the start and after the append. With the first catch off the write still answers `ok`, so the row switches both off.
+- A failed start of the change command is caught twice, at the start and after the append. With the first catch off the write still answers `ok`, but with `board_error`. The case now also asks for the waiting queue, the line in the log, a single record and no `board_error`, so it fails with the first catch off alone.
 
 G2, that a write under a held migration gate changes no vault file, has no guard inside the module to switch off: the board writes to the store alone. Its test compares the vault before and after each writer. The page is the view's, so its guard lies there and has the two rows above.
 

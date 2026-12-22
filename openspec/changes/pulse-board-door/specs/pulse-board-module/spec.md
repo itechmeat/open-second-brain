@@ -81,6 +81,11 @@ No file of the module SHALL read the process environment, the home folder, the a
 - **WHEN** the process environment and the home folder point at a decoy directory and the caller passes other values
 - **THEN** every outcome equals the outcome without the decoy, and the decoy stays byte-identical
 
+#### Scenario: A temporary folder of the process alone
+
+- **WHEN** the temporary folder of the process is set to the working repository while the caller passes other temp roots
+- **THEN** the repository stays the project of the call, and it is outside projects only when the caller names it as a temp root
+
 #### Scenario: Another account
 
 - **WHEN** the caller passes an account that differs from the account the process runs as
@@ -98,12 +103,32 @@ No file of the module SHALL read the process environment, the home folder, the a
 
 ### Requirement: A missing operation is refused by name
 
-An entry point SHALL check every member its run needs before its first read, write, program start or early answer, and SHALL raise `MissingOperationError` with the name of the member. Before an append, no catch in the module SHALL turn that error into an empty answer, a warning or a success. A best-effort caller SHALL name the member. An absent member is missing; a member that returns `null` is not.
+An entry point SHALL check every member its run needs before its first read, write, program start or early answer, and SHALL raise `MissingOperationError` with the name of the member. Before an append, no catch in the module SHALL turn that error into an empty answer, a warning or a success. A write that appended nothing SHALL NOT answer that a change was recorded. A best-effort caller SHALL name the member. An absent member is missing; a member that returns `null` is not.
 
 #### Scenario: The page operation is missing
 
 - **WHEN** a raise is made with view operations that lack `refreshPage`
 - **THEN** it is refused by the name `refreshPage`, and no record is appended
+
+#### Scenario: A display name alone that cannot be appended
+
+- **WHEN** a write holds a display name alone, no board record is due, and the settings writer lacks a member, meets a frozen store or no longer accepts the name
+- **THEN** the write fails or is refused, and neither stream gets a record
+
+#### Scenario: A display name after a committed record
+
+- **WHEN** the same append fails after a board record of the call was committed
+- **THEN** the answer is `ok` with `name_warning`, so the record is not sent again
+
+#### Scenario: A transcript reader without its detection
+
+- **WHEN** a relayed name is checked with session operations that lack `detectAdapterFromHead`
+- **THEN** the refusal names it, and no transcript counts as absent
+
+#### Scenario: A question without its secret resolver or a limit
+
+- **WHEN** the check of an ask lacks `resolveSecret` or the length its text is cut to
+- **THEN** it is refused by that name before any text is prepared
 
 #### Scenario: A session block without its fence
 

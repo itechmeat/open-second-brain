@@ -26,7 +26,7 @@ import { partitionDir } from "../../src/core/store/store-paths.ts";
 import type { TestStore } from "../helpers/test-store.ts";
 import { treeSnapshot } from "../helpers/vault-digest.ts";
 import { withChangeText } from "../core/pulse/fixtures/change-text.ts";
-import { viewWith } from "../core/pulse/fixtures/host-record.ts";
+import { boardFiles, viewWith } from "../core/pulse/fixtures/host-record.ts";
 import { deliver, machines, type Machine } from "../core/pulse/fixtures/machines.ts";
 import { repoProject } from "../core/pulse/fixtures/project.ts";
 import { on } from "../core/pulse/fixtures/store-on.ts";
@@ -278,20 +278,31 @@ describe("5. the change command stays out of the way of a write", () => {
     stopCommandTree: () => null,
   });
 
-  test("a start that fails leaves the write recorded", () => {
-    machine();
+  test("a start that fails leaves the write recorded once and the queue waiting, and is logged", () => {
+    const { env, store } = machine();
     write([notice("The baseline")]);
+    const before = boardRecords(env.storeRoot);
+    let starts = 0;
     const broken = viewWith();
     const view: PulseViewOperations = {
       ...broken,
       launch: {
         ...broken.launch,
         spawnSelfDetached: () => {
+          starts += 1;
           throw new Error("no process");
         },
       },
     };
-    expect(write([notice("Recorded all the same")], { view })).toMatchObject({ status: "ok" });
+    const answer = write([notice("Recorded all the same")], { view });
+    expect(answer).toMatchObject({ status: "ok", results: [{ outcome: "recorded" }] });
+    expect(answer).not.toHaveProperty("board_error");
+    expect(starts).toBeGreaterThan(0);
+    expect(boardRecords(env.storeRoot)).toHaveLength(before.length + 1);
+    const files = boardFiles(store);
+    expect(files["trigger-pending.json"]).toContain("Recorded all the same");
+    expect(files["trigger.log"]).toContain("could not start the change command dispatcher");
+    expect(files["trigger.log"]).toContain("no process");
   });
 
   test("close changes make one call, and a second dispatcher leaves the queue to the first", async () => {

@@ -167,7 +167,7 @@ export function serverProjectName(
 ): string | null {
   requireOperationFacts(
     host,
-    ["homeDir", "repositoryRoot", "repositoryRootNameBefore"],
+    ["homeDir", "tempRoots", "repositoryRoot", "repositoryRootNameBefore"],
     "serverProjectName",
   );
   try {

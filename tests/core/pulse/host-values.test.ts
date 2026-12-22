@@ -57,6 +57,7 @@ function machine(): Host {
   const view = viewWith({
     env: () => ({}),
     homeDir: () => home,
+    tempRoots: () => [],
     agentName: () => "given-agent",
     deviceId: () => "dev-a",
   });
@@ -119,6 +120,10 @@ function enterDecoy(m: Host): string {
     OPEN_SECOND_BRAIN_CONFIG: config,
     VAULT_AGENT_NAME: "decoy-agent",
     O2B_DEVICE_ID: "decoy",
+    // The working repository is a temp root of the process alone.
+    TMPDIR: m.work,
+    TEMP: m.work,
+    TMP: m.work,
     [SESSION_ROLE_ENV]: PULSE_CHILD_ROLE,
   };
   for (const [name, value] of Object.entries(values)) {
@@ -140,6 +145,9 @@ describe("the values of the host", () => {
     const before = treeSnapshot(decoy, { mtime: true });
     expect(outcomes(m)).toEqual(expected);
     expect(treeSnapshot(decoy, { mtime: true })).toEqual(before);
+    expect(pulseProjectOf(m.work, null, m.view.host)).toMatchObject({ name: "sample-notes-box" });
+    const roots = { ...m.view.host, tempRoots: () => [m.work] };
+    expect(pulseProjectOf(m.work, null, roots)).toBe("outside");
     // The same folder is the home folder or a project by what the caller names, not by the process.
     expect(pulseProjectOf(decoy, null, m.view.host)).toMatchObject({ name: "decoy" });
   });

@@ -899,13 +899,15 @@ function writeLocked(
   // The relayed display names the same way, under the board's write lock held here.
   const named =
     nameKey === null
-      ? { warning: null, outcomes: [] }
+      ? { warning: null, outcomes: [], refusal: null }
       : appendNames(
           store,
           nameKey,
           nameWrites.map((w) => w.name),
           names,
+          committed > 0,
         );
+  if (named.refusal !== null) return named.refusal;
   // A name another device set since the plan is answered as it is: already recorded.
   const settled = results.map((result) => {
     const at = nameWrites.findIndex((w) => w.index === result.index);
@@ -933,20 +935,37 @@ const why = (cause: string): string =>
  * outcome of each name (`already_recorded` for one another device set
  * since the plan), and `warning` `null` when they are set, else the
  * warning the answer carries (no outcome then: nothing was written).
+ *
+ * The warning is for a write whose board records are committed
+ * (`boardCommitted`), which must not be sent again. With none committed the
+ * call wrote nothing: an error is thrown on, as for a first board append
+ * that fails, and a name that no longer passes is a refusal.
  */
 function appendNames(
   store: StoreHandle,
   key: string,
   written: ReadonlyArray<string>,
   ctx: PulseNameContext,
-): { readonly warning: string | null; readonly outcomes: ReadonlyArray<PulseOutcome> } {
+  boardCommitted: boolean,
+): {
+  readonly warning: string | null;
+  readonly outcomes: ReadonlyArray<PulseOutcome>;
+  readonly refusal: Refused | null;
+} {
   try {
     const done = pulseNamesWriteLocked(store, key, written, ctx);
-    return done.kind === "saved" || done.kind === "unchanged"
-      ? { warning: null, outcomes: done.outcomes }
-      : { warning: why(done.kind), outcomes: [] };
+    if (done.kind === "saved" || done.kind === "unchanged")
+      return { warning: null, outcomes: done.outcomes, refusal: null };
+    if (boardCommitted) return { warning: why(done.kind), outcomes: [], refusal: null };
+    const refusal =
+      done.kind === "incomplete"
+        ? refused("incomplete-read", incompleteMessage(done.shards))
+        : refused("invalid", `the display name was not set (${done.kind}); nothing was written`);
+    return { warning: null, outcomes: [], refusal };
   } catch (err) {
-    return { warning: why(err instanceof Error ? err.message : String(err)), outcomes: [] };
+    if (!boardCommitted) throw err;
+    const warning = why(err instanceof Error ? err.message : String(err));
+    return { warning, outcomes: [], refusal: null };
   }
 }
 

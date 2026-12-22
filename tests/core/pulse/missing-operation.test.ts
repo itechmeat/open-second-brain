@@ -10,6 +10,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
+import { readSessionTurns } from "../../../src/core/board/provenance.ts";
 import type { SessionHost } from "../../../src/core/paths/index.ts";
 import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import {
@@ -89,6 +90,7 @@ function record(shape: Shape, gone: string): Record<string, unknown> {
 const HOST: Shape = {
   env: "function",
   homeDir: "function",
+  tempRoots: "function",
   agentName: "function",
   deviceId: "function",
   config: "function",
@@ -129,8 +131,8 @@ const DISPATCHER: Shape = {
   stopCommandTree: "function",
 };
 const MODEL: Shape = {
-  PULSE_ASK_LIMITS: { value: { answerClipChars: 10, promptClipChars: 10 } },
-  PULSE_ASK_QUESTIONS: { value: {} },
+  PULSE_ASK_LIMITS: { answerClipChars: { value: 10 }, promptClipChars: { value: 10 } },
+  PULSE_ASK_QUESTIONS: { waitId: { value: true }, wait: "function" },
   decisionModelModeFor: "function",
   mayStartRequest: "function",
   runDecision: "function",
@@ -139,6 +141,20 @@ const MODEL: Shape = {
   resolveDecisionModelConfig: "function",
   decisionThresholdsPath: "function",
 };
+
+const ASK_LIMITS = [
+  "PULSE_ASK_LIMITS",
+  "PULSE_ASK_LIMITS.answerClipChars",
+  "PULSE_ASK_LIMITS.promptClipChars",
+];
+/** What a request carries for the model beside its texts. */
+const ASK_INPUT: Shape = {
+  protectToOwner: "function",
+  env: { value: {} },
+  resolveSecret: "function",
+};
+const SESSION_HOST: Shape = { detectAdapterFromHead: "function" };
+const SESSIONS = record(SESSION_HOST, "") as unknown as SessionHost;
 
 const REFRESH = [
   "renderPage",
@@ -153,7 +169,7 @@ const REFRESH = [
   "host.pulseCommandWindowMs",
   "host.pulseCommandDefaultsMs",
 ];
-const PLACE = ["homeDir", "repositoryRoot", "repositoryRootNameBefore"];
+const PLACE = ["homeDir", "tempRoots", "repositoryRoot", "repositoryRootNameBefore"];
 const inHost = (members: ReadonlyArray<string>): string[] => members.map((m) => `host.${m}`);
 const COMMAND_SETTINGS = [
   "pulseCommand",
@@ -331,13 +347,13 @@ const ENTRIES: Readonly<Record<string, Entry>> = {
         env: {},
         harness: null,
         home: "/home",
-        sessions: {} as SessionHost,
+        sessions: SESSIONS,
         host,
       }),
   },
   "readCallerTranscript, its input": {
-    shape: { env: { value: {} }, home: { value: 1 }, sessions: { value: {} } },
-    members: ["env", "home", "sessions"],
+    shape: { env: { value: {} }, home: { value: 1 }, sessions: SESSION_HOST },
+    members: ["env", "home", "sessions.detectAdapterFromHead"],
     run: (input) =>
       readCallerTranscript({
         harness: null,
@@ -387,9 +403,33 @@ const ENTRIES: Readonly<Record<string, Entry>> = {
   },
   askVerdictRequest: {
     shape: MODEL,
-    members: ["PULSE_ASK_LIMITS"],
+    members: ASK_LIMITS,
     run: (model) =>
       askVerdictRequest(model, "", null, restrictToOwner, {}, tripwire("resolveSecret")),
+  },
+  "askVerdictRequest, its input": {
+    shape: ASK_INPUT,
+    members: Object.keys(ASK_INPUT),
+    run: (input: Readonly<Record<string, unknown>>) =>
+      askVerdictRequest(
+        record(MODEL, "") as never,
+        "",
+        null,
+        input["protectToOwner"] as never,
+        input["env"] as never,
+        input["resolveSecret"] as never,
+      ),
+  },
+  "runAskVerdict, its input": {
+    shape: ASK_INPUT,
+    members: Object.keys(ASK_INPUT),
+    run: (input: Readonly<Record<string, unknown>>) =>
+      runAskVerdict(record(MODEL, "") as never, null, {
+        closing: "a line",
+        prompt: null,
+        remainingMs: 1000,
+        ...input,
+      } as never),
   },
   askVerdictMode: {
     shape: MODEL,
@@ -399,14 +439,16 @@ const ENTRIES: Readonly<Record<string, Entry>> = {
   runAskVerdict: {
     shape: MODEL,
     members: [
-      "PULSE_ASK_LIMITS",
+      ...ASK_LIMITS,
       "PULSE_ASK_QUESTIONS",
+      "PULSE_ASK_QUESTIONS.waitId",
+      "PULSE_ASK_QUESTIONS.wait",
       "appliedThreshold",
       "decisionModelModeFor",
       "mayStartRequest",
       "runDecision",
     ],
-    run: (model) => runAskVerdict(model, null, {} as never),
+    run: (model) => runAskVerdict(model, null, record(ASK_INPUT, "") as never),
   },
   askVerdictConfig: {
     shape: MODEL,
@@ -457,11 +499,21 @@ describe("a member that refuses inside a run", () => {
         env: { CLAUDE_CODE_SESSION_ID: "0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f" },
         harness: "claude-code",
         home: "/home",
-        sessions: {} as SessionHost,
+        sessions: SESSIONS,
         host: host({ config, claudeSessionRoots: async () => [] }),
       });
     expect(await failureOf(() => read(missing))).toBeInstanceOf(MissingOperationError);
     expect(await read(failing)).toBeNull();
+  });
+
+  test("reaches the caller of a transcript, while an unreadable one is none", async () => {
+    const read = (detectAdapterFromHead: () => never) => () =>
+      readSessionTurns(import.meta.path, { detectAdapterFromHead } as unknown as SessionHost);
+    expect(await failureOf(read(missing))).toBeInstanceOf(MissingOperationError);
+    expect(
+      await failureOf(() => readSessionTurns(import.meta.path, {} as SessionHost)),
+    ).toBeInstanceOf(MissingOperationError);
+    expect(await read(failing)()).toBeNull();
   });
 
   test("reaches the caller of the model's configuration, while an unreadable one is no model", async () => {
@@ -484,7 +536,12 @@ describe("a member that refuses inside a run", () => {
       runAskVerdict(
         model({ runDecision, decisionModelModeFor: () => "enforce", mayStartRequest: () => true }),
         { hookBudgetMs: 1000 } as never,
-        { closing: "a line", prompt: null, remainingMs: 1000 } as never,
+        {
+          ...record(ASK_INPUT, ""),
+          closing: "a line",
+          prompt: null,
+          remainingMs: 1000,
+        } as never,
       );
     expect(await failureOf(verdict(missing))).toBeInstanceOf(MissingOperationError);
     expect(await verdict(failing)()).toBeNull();

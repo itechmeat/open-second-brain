@@ -43,6 +43,7 @@ import type { PulseSnapshot } from "./types.ts";
 /** Every member a reader of a folder's project uses, checked before its early answers. */
 const PLACE_HOST: ReadonlyArray<keyof PulsePlaceHost> = [
   "homeDir",
+  "tempRoots",
   "repositoryRoot",
   "repositoryRootNameBefore",
 ];
@@ -194,7 +195,10 @@ function projectOfFolder(
   vault: string | null,
   host: PulsePlaceHost,
 ): PulseProjectPlace {
-  const place = projectPlaceOf(dir, vault, { homeDir: host.homeDir() });
+  const place = projectPlaceOf(dir, vault, {
+    homeDir: host.homeDir(),
+    tempRoots: host.tempRoots(),
+  });
   if (place === null) return { project: "outside", root: null };
   const { key, name, via } = place.identity;
   const origin = via === "linked" || via === "named" ? "association" : "repository";

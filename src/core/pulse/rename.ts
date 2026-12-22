@@ -82,6 +82,7 @@ export async function readCallerTranscript(input: {
   readonly host: Pick<PulseHostFacts, "config" | "claudeSessionRoots">;
 }): Promise<SessionTurnsRead | null> {
   requireMembers("readCallerTranscript", input, ["env", "home", "sessions"]);
+  requireMembers("readCallerTranscript", input.sessions, ["detectAdapterFromHead"]);
   requireMembers("readCallerTranscript", input.host, ["config", "claudeSessionRoots"]);
   if (input.harness !== "claude-code") return null;
   const id = input.env[CLAUDE_CODE_SESSION_ENV]?.trim() ?? "";

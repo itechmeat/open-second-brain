@@ -11,6 +11,8 @@ export interface PulseHostFacts {
   readonly env: () => Readonly<Record<string, string | undefined>>;
   /** The home folder of the account the process runs as. */
   readonly homeDir: () => string;
+  /** The temp roots of the machine: a repository there is no project. */
+  readonly tempRoots: () => ReadonlyArray<string>;
   /** The agent name the machine config at `configPath` gives a record. */
   readonly agentName: (configPath?: string) => string;
   /** The device id of this machine, `null` when it has none. */
@@ -54,5 +56,5 @@ export type PulseDispatchHost = PulseCommandSettings & Pick<PulseHostFacts, "ali
 /** What names the project of a working folder. */
 export type PulsePlaceHost = Pick<
   PulseHostFacts,
-  "homeDir" | "repositoryRoot" | "repositoryRootNameBefore"
+  "homeDir" | "tempRoots" | "repositoryRoot" | "repositoryRootNameBefore"
 >;

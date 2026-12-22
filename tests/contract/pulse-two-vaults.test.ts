@@ -11,6 +11,7 @@ import { join } from "node:path";
 
 import { PULSE_SETTINGS } from "../helpers/pulse-settings.ts";
 import { openPulse, type PulseCaller } from "../../src/core/pulse/index.ts";
+import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
 import { withChangeText } from "../core/pulse/fixtures/change-text.ts";
 import { boardFiles, viewWith } from "../core/pulse/fixtures/host-record.ts";
@@ -28,6 +29,12 @@ const envs: StoreEnv[] = [];
 afterEach(() => {
   for (const env of envs.splice(0).toReversed()) env.cleanup();
 });
+
+/** The index of spellings on disk: the items by id, and the ids each spelling names. */
+interface SpellingIndex {
+  readonly items: Readonly<Record<string, unknown>>;
+  readonly spellings: Readonly<Record<string, ReadonlyArray<string>>>;
+}
 
 interface Side {
   readonly env: StoreEnv;
@@ -136,10 +143,8 @@ function run(sides: ReadonlyArray<Side>): Array<Record<string, unknown>> {
 
 test("mixed operations on two vaults leave each with its own board, snapshot, index and queue", () => {
   const [alone] = run([side("lemon")]) as [Record<string, unknown>];
-  const [a, b] = run([side("lemon"), side("maple")]) as [
-    Record<string, unknown>,
-    Record<string, unknown>,
-  ];
+  const [left, right] = [side("lemon"), side("maple")];
+  const [a, b] = run([left, right]) as [Record<string, unknown>, Record<string, unknown>];
   expect(a["read"]).toBe(alone["read"]);
   expect(a["files"]).toEqual(alone["files"]);
   expect(String(b["read"])).toBe(String(a["read"]).replaceAll("lemon", "maple"));
@@ -152,6 +157,24 @@ test("mixed operations on two vaults leave each with its own board, snapshot, in
     expect(text).not.toContain(other);
     const files = held["text"] as Record<string, string>;
     for (const file of ["board.json", "trigger-pending.json"]) expect(files[file]).toContain(own);
-    expect(files["spellings.json"]).toBeDefined();
   }
+  // Each index leads the token, the same in both vaults, to the item of its own store alone.
+  const ids = [left, right].map((s) => {
+    const items = readStreamRecords(s.env.storeRoot, "shared", { stream: "pulse" }).records.flatMap(
+      (r) => (typeof r.body["item"] === "string" ? [r.body["item"]] : []),
+    );
+    return [...new Set(items)].toSorted();
+  });
+  expect(ids[0]).toHaveLength(2);
+  expect(ids[0]!.filter((id) => ids[1]!.includes(id))).toEqual([]);
+  const indexes = [left, right].map(
+    (s) => JSON.parse(boardFiles(s.store)["spellings.json"]!) as SpellingIndex,
+  );
+  for (const [i, index] of indexes.entries()) {
+    expect(Object.keys(index.items).toSorted()).toEqual(ids[i]!);
+    expect([...new Set(Object.values(index.spellings).flat())].toSorted()).toEqual(ids[i]!);
+  }
+  expect(Object.keys(indexes[0]!.spellings).toSorted()).toEqual(
+    Object.keys(indexes[1]!.spellings).toSorted(),
+  );
 });

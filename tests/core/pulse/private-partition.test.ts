@@ -5,7 +5,9 @@
  * answer of a read, the snapshot, the index, the page, a session block or
  * the document of the change command. The same records in the shared
  * partition reach each of them, so an output that could never show them
- * fails here.
+ * fails here. What the board answers and writes is also the same as on a
+ * brain without the private record, so no count, token or refusal tells
+ * that it is there.
  */
 import { afterEach, expect, test } from "bun:test";
 import { appendFileSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
@@ -47,8 +49,27 @@ const caller: PulseCaller = {
   authority: "agent",
 };
 
-/** Every output of a board one of whose items lies in `partition`: its name, and whether it holds the item. */
-async function outputs(partition: "shared" | "private"): Promise<Record<string, boolean>> {
+interface Outputs {
+  /** Each output of the board by name, and whether it holds the item. */
+  readonly holds: Readonly<Record<string, boolean>>;
+  /** The same outputs and the files of the board, with identifiers and times masked. */
+  readonly texts: Readonly<Record<string, string>>;
+}
+
+/** `text` without what differs between two runs of the same calls. */
+const masked = (text: string, parent: string): string =>
+  text
+    .replaceAll(parent, "<folder>")
+    .replaceAll(/[0-9A-HJKMNP-TV-Z]{26}/gu, "<id>")
+    .replaceAll(/[0-9a-f]{64}/gu, "<sum>")
+    .replaceAll(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/gu, "<time>")
+    .replaceAll(
+      /"(pid|size|mtime_ms|ctime_ms|settled)":\s*("[^"]*"|[\d.]+|true|false)/gu,
+      '"$1":<masked>',
+    );
+
+/** The outputs of a board one of whose items lies in `partition`; `null`: a board without that item. */
+async function outputs(partition: "shared" | "private" | null): Promise<Outputs> {
   const env = makeStoreEnv("o2b-pulse-partition-", { dualWrite: false });
   leave.push(() => env.cleanup());
   const parent = realpathSync(env.parent);
@@ -84,12 +105,14 @@ async function outputs(partition: "shared" | "private"): Promise<Record<string, 
       summary: SUBJECT,
     }),
   ];
-  const shard = join(partitionDir(env.storeRoot, partition), PULSE_STREAM, "dev-b");
-  mkdirSync(shard, { recursive: true });
-  appendFileSync(
-    join(shard, `${new Date(at).toISOString().slice(0, 7)}.jsonl`),
-    records.map((record) => `${JSON.stringify(record)}\n`).join(""),
-  );
+  if (partition !== null) {
+    const shard = join(partitionDir(env.storeRoot, partition), PULSE_STREAM, "dev-b");
+    mkdirSync(shard, { recursive: true });
+    appendFileSync(
+      join(shard, `${new Date(at).toISOString().slice(0, 7)}.jsonl`),
+      records.map((record) => `${JSON.stringify(record)}\n`).join(""),
+    );
+  }
 
   const { snapshot } = refreshPulse(store, { view, now: Date.now, configPath: env.configPath });
   const block = pulseSessionBlock({
@@ -134,22 +157,42 @@ async function outputs(partition: "shared" | "private"): Promise<Record<string, 
   for (const [name, text] of Object.entries(texts)) {
     if (name !== "answer by token") expect(`${name}: ${text}`).toContain("For everyone");
   }
+  const refusedWrite = pulseWrite(
+    call,
+    withChangeText({ changes: [{ action: "close", number: "kq1", answer: "Closed" }] }),
+  );
+  const all: Record<string, string> = {
+    ...texts,
+    "write by token": JSON.stringify(refusedWrite),
+    "names of the files": Object.keys(files).toSorted().join(" "),
+    "index file": files["spellings.json"] ?? "",
+  };
   return {
-    ...Object.fromEntries(
-      Object.entries(texts).map(([name, text]) => [name, text.includes(SUBJECT)]),
-    ),
-    // The index holds spellings and ids, never a summary.
-    index: (files["spellings.json"] ?? "").includes(item),
-    "any file of the board": Object.values(files).some(
-      (text) => text.includes(SUBJECT) || text.includes(item),
+    holds: {
+      ...Object.fromEntries(
+        Object.entries(texts).map(([name, text]) => [name, text.includes(SUBJECT)]),
+      ),
+      // The index holds spellings and ids, never a summary.
+      index: (files["spellings.json"] ?? "").includes(item),
+      "any file of the board": Object.values(files).some(
+        (text) => text.includes(SUBJECT) || text.includes(item),
+      ),
+    },
+    texts: Object.fromEntries(
+      Object.entries(all).map(([name, text]) => [name, masked(text, parent)]),
     ),
   };
 }
 
 test("a record of the private partition reaches no output of the board", async () => {
   const shared = await outputs("shared");
-  expect(Object.values(shared)).not.toContain(false);
+  expect(Object.values(shared.holds)).not.toContain(false);
   const kept = await outputs("private");
-  expect(Object.keys(kept)).toEqual(Object.keys(shared));
-  expect(Object.values(kept)).not.toContain(true);
+  expect(Object.keys(kept.holds)).toEqual(Object.keys(shared.holds));
+  expect(Object.values(kept.holds)).not.toContain(true);
+  const without = await outputs(null);
+  expect(kept.texts).toEqual(without.texts);
+  // The shared record shows in each of them, so an equal text means it is absent.
+  for (const name of Object.keys(without.texts).filter((n) => n !== "names of the files"))
+    expect(`${name}: ${shared.texts[name]}`).not.toBe(`${name}: ${without.texts[name]}`);
 });

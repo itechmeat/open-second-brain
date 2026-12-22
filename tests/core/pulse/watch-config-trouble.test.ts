@@ -6,9 +6,10 @@
  * runs in this process on a clock the test moves; the machine config is
  * the test's own, made unreadable by a folder at its path.
  */
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 
+import * as policyModule from "../../../src/core/brain/policy/index.ts";
 import {
   appendPulseWatchLog,
   pulseWatchStatus,
@@ -81,6 +82,33 @@ describe("a machine config that cannot be read while the service runs", () => {
     expect(ended).toBeNull();
     expect(w.log().filter((line) => / machine config cannot be read/.test(line))).toHaveLength(1);
   });
+});
+
+test("a start whose settings writes cannot be loaded leaves no claim, and the next start runs", async () => {
+  const w = watchedMachine(stores, mkTemp, "dev-a", { keys: { pulse_web: "off" } });
+  leave.push(enterMachine(w));
+  const start = () =>
+    startPulseWatch(w.store, {
+      view: PULSE_VIEW_OPERATIONS,
+      configPath: w.config,
+      clock: new TestClock(),
+    });
+  const load = spyOn(policyModule, "openPolicy").mockImplementation(() => {
+    throw new Error("the settings writes cannot be loaded");
+  });
+  let failure: unknown = null;
+  try {
+    await start();
+  } catch (err) {
+    failure = err;
+  } finally {
+    load.mockRestore();
+  }
+  expect(String(failure)).toContain("cannot be loaded");
+  expect(pulseWatchStatus(w.store, w.config)).toMatchObject({ running: false });
+  const started = await start();
+  expect(started.kind).toBe("started");
+  if (started.kind === "started") services.push(started.service);
 });
 
 describe("watch status and the log", () => {

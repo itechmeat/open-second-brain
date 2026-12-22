@@ -48,6 +48,7 @@ import { join, posix, relative } from "node:path";
 
 import { normalizeForQuoteComparison, quoteHaystack } from "../sources/distill/quote-spans.ts";
 import {
+  MissingOperationError,
   requireSessionHost,
   requireViewTargetHost,
   SESSION_ADAPTER_ID,
@@ -141,13 +142,19 @@ export interface SessionTurnsRead {
 /**
  * The turns of the session transcript at `path`, read through the session
  * adapter that recognises its head, with that adapter's id; `null` when no
- * adapter does, or the file cannot be read or parsed.
+ * adapter does, or the file cannot be read or parsed. A host that lacks
+ * the detection is refused by its name: it is no unreadable transcript.
  */
 export async function readSessionTurns(
   path: string,
   sessions: SessionHost,
 ): Promise<SessionTurnsRead | null> {
   const host = requireSessionHost(sessions, "readSessionTurns");
+  if (typeof host.detectAdapterFromHead !== "function") {
+    throw new MissingOperationError(
+      "readSessionTurns requires detectAdapterFromHead from the caller",
+    );
+  }
   try {
     const adapter = host.detectAdapterFromHead(readSessionDetectHead(path));
     if (adapter === null) return null;
@@ -163,7 +170,8 @@ export async function readSessionTurns(
       });
     }
     return { adapter: adapter.id, turns };
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return null;
   }
 }

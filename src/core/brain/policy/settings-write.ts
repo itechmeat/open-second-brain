@@ -218,7 +218,11 @@ function commitFrom(ctx: BrainSettingsWriteContext, read: SharedRead): SettingsC
 function rawSettingsOf(ctx: BrainSettingsReadContext, read: SharedRead): Record<string, unknown> {
   return readRawBrainSettingsFromStore({
     configPath: ctx.configPath,
-    ...(read.store !== undefined ? { store: read.store } : {}),
+    ...(ctx.store !== undefined
+      ? { store: ctx.store }
+      : read.store !== undefined
+        ? { store: read.store }
+        : {}),
   });
 }
 
@@ -819,6 +823,25 @@ export function unsetBrainSetting(ctx: BrainSettingsWriteContext, name: string):
   return write(ctx, resolveSettingName(name), REMOVE_KEY);
 }
 
+/** {@link setBrainSetting} to the store the caller read and checked, which is required. */
+export function setStoreBrainSetting(
+  ctx: StoreSettingEntriesContext,
+  name: string,
+  value: unknown,
+): BrainSettingWrite {
+  requireLentStore(ctx, "setBrainSetting");
+  return setBrainSetting(ctx, name, value);
+}
+
+/** {@link unsetBrainSetting} in the store the caller read and checked, which is required. */
+export function unsetStoreBrainSetting(
+  ctx: StoreSettingEntriesContext,
+  name: string,
+): BrainSettingWrite {
+  requireLentStore(ctx, "unsetBrainSetting");
+  return unsetBrainSetting(ctx, name);
+}
+
 function write(
   ctx: BrainSettingsWriteContext,
   target: SettingTarget,
@@ -828,7 +851,9 @@ function write(
   refuseOperatorOnly(target, ctx.authority);
   const removing = value === REMOVE_KEY;
   const native = target.native !== undefined;
-  if (native || modeOf(ctx) === "store") {
+  // A store the caller gave is the only place read and written, whatever
+  // the configuration says this machine is on.
+  if (native || ctx.store !== undefined || modeOf(ctx) === "store") {
     const read = sharedRead(ctx);
     refuseUnseen(target, read, ctx.authority);
     const fold = read.fold;

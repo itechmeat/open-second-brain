@@ -245,8 +245,8 @@ export interface RulePolicyPort {
  * The group holds no raw commit.
  */
 export interface PolicyBoardSettingsGroup {
-  setBrainSetting: typeof import("./settings-write.ts").setBrainSetting;
-  unsetBrainSetting: typeof import("./settings-write.ts").unsetBrainSetting;
+  setBrainSetting: typeof import("./settings-write.ts").setStoreBrainSetting;
+  unsetBrainSetting: typeof import("./settings-write.ts").unsetStoreBrainSetting;
   /** Write entries of list settings to the given store, as one operation. */
   writeStoreSettingEntries: typeof import("./settings-write.ts").writeStoreSettingEntries;
   /** Whether those entries would be refused as private. */
@@ -589,8 +589,8 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
       const loadModule = () =>
         Promise.all([import("./settings-write.ts"), import("./settings-names.ts")]);
       return load(loadModule, ([writeOps, names]) => ({
-        setBrainSetting: guard(writeOps.setBrainSetting),
-        unsetBrainSetting: guard(writeOps.unsetBrainSetting),
+        setBrainSetting: guard(writeOps.setStoreBrainSetting),
+        unsetBrainSetting: guard(writeOps.unsetStoreBrainSetting),
         writeStoreSettingEntries: guard(writeOps.writeStoreSettingEntries),
         storeSettingEntriesPrivate: guard(writeOps.storeSettingEntriesPrivate),
         BrainSettingError: names.BrainSettingError,

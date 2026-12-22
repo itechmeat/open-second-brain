@@ -4,6 +4,8 @@
  * reads the records of the stores back.
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import {
@@ -78,6 +80,28 @@ describe("the settings writes bound to a store", () => {
     }
   });
 
+  test("a setting of a machine still on its vault file goes to the store it is given", async () => {
+    // Not switched to the store: `brain` would switch the device.
+    const env = makeStoreEnv("o2b-board-settings-file-", { dualWrite: false });
+    envs.push(env);
+    const a = { env, store: openStore({ root: env.storeRoot, device: "dev-a" }) };
+    const file = join(a.env.vault, "Brain", "_brain.yaml");
+    const before = readFileSync(file, "utf8");
+    const policy = openPolicy({ vault: a.env.vault, configPath: a.env.configPath });
+    try {
+      const group = await policy.boardSettings();
+      expect(group.setBrainSetting(context(a), "primary_agent", "agent-one").mode).toBe("store");
+      expect(readFileSync(file, "utf8")).toBe(before);
+      expect(
+        readStreamRecords(a.env.storeRoot, "shared", { stream: "settings" }).records.map(
+          (r) => r.body["value"],
+        ),
+      ).toContain("agent-one");
+    } finally {
+      policy.close();
+    }
+  });
+
   test("an agent is refused an operator-only entry and nothing is written", async () => {
     const a = brain("o2b-board-settings-agent-");
     const policy = openPolicy({ vault: a.env.vault, configPath: a.env.configPath });
@@ -115,9 +139,23 @@ describe("the settings writes bound to a store", () => {
     const policy = openPolicy({ vault: a.env.vault, configPath: a.env.configPath });
     const group = await policy.boardSettings();
     const { store: _store, ...bare } = context(a);
-    expect(() => group.writeStoreSettingEntries(bare as never, named("My App"))).toThrow(
-      "requires the store",
+    const calls: Record<string, () => unknown> = {
+      writeStoreSettingEntries: () =>
+        group.writeStoreSettingEntries(bare as never, named("My App")),
+      storeSettingEntriesPrivate: () =>
+        group.storeSettingEntriesPrivate(bare as never, named("My App")),
+      setBrainSetting: () =>
+        group.setBrainSetting(bare as never, SETTING_PULSE_PROJECT_ORDER, ["outside"]),
+      unsetBrainSetting: () => group.unsetBrainSetting(bare as never, SETTING_PULSE_PROJECT_ORDER),
+    };
+    // Every operation of the group but its error class.
+    expect(Object.keys(calls).toSorted()).toEqual(
+      Object.keys(group)
+        .filter((name) => name !== "BrainSettingError")
+        .toSorted(),
     );
+    for (const [name, run] of Object.entries(calls))
+      expect(run, name).toThrow(`${name} requires the store`);
     policy.close();
     expect(() => group.writeStoreSettingEntries(context(a), named("My App"))).toThrow(/closed/);
     expect(pulseSettings(a.env.storeRoot)).toEqual([]);

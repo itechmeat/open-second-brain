@@ -2863,8 +2863,10 @@ records, one for each recorded change in call order, with human authority
 and the agent's name, are appended after the call's board records; a
 name another device set since the call was planned answers
 `already_recorded` there, and the rest of the call's names are still
-appended; when that append fails the answer carries `name_warning` and
-the board records stand. The server reads the session's log only for a write
+appended; when that append fails after a board record of the call was
+written the answer carries `name_warning` and
+the board records stand, and with no such record the call fails or is
+refused and records nothing. The server reads the session's log only for a write
 that holds a `name` or a `rename` change. Like `pulse.project_order`, the
 setting is operator-only and the fold rejects every record of it that
 another authority wrote.

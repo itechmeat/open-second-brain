@@ -84,6 +84,15 @@ const ASK_MEMBERS = [
   "PULSE_ASK_QUESTIONS",
 ] as const;
 
+/** What one request carries for the model, beside its texts. */
+const ASK_INPUT = ["protectToOwner", "env", "resolveSecret"] as const;
+
+/** Refuse a limit left out of the lengths a text is cut to: without one it would go out whole. */
+const requireLimits = (
+  consumer: string,
+  model: Pick<PulseModelOperations, "PULSE_ASK_LIMITS">,
+): void => requireMembers(consumer, model.PULSE_ASK_LIMITS, ["answerClipChars", "promptClipChars"]);
+
 const clip = (text: string, max: number): string => {
   const points = [...text];
   return points.length <= max ? text : points.slice(0, max).join("");
@@ -127,6 +136,8 @@ export function askVerdictRequest(
   resolveSecret: ResolveDecisionSecret,
 ): { readonly input: AskVerdictInput; readonly lastLine: string } {
   requireMembers("askVerdictRequest", model, ["PULSE_ASK_LIMITS"]);
+  requireLimits("askVerdictRequest", model);
+  requireMembers("askVerdictRequest", { protectToOwner, env, resolveSecret }, ASK_INPUT);
   const limits = model.PULSE_ASK_LIMITS;
   const parts = closingParts(answer, limits.answerClipChars);
   return {
@@ -163,6 +174,9 @@ export async function runAskVerdict(
   input: AskVerdictInput,
 ): Promise<AskVerdict | null> {
   requireMembers("runAskVerdict", model, ASK_MEMBERS);
+  requireLimits("runAskVerdict", model);
+  requireMembers("runAskVerdict", model.PULSE_ASK_QUESTIONS, ["waitId", "wait"]);
+  requireMembers("runAskVerdict", input, ASK_INPUT);
   const { PULSE_ASK_LIMITS, PULSE_ASK_QUESTIONS } = model;
   try {
     if (cfg === null || cfg === undefined) return null;
