@@ -105,7 +105,7 @@ The handle `openNotes()` returns SHALL have the method `groups` and one method f
 #### Scenario: Which names are members
 
 - **WHEN** the members are compared with the operations importers outside the module took from its files on the base
-- **THEN** each operation defined in the module is a member, no name a kernel door declares is one, and a name only tests take is none
+- **THEN** each operation defined in the module is a member, except the entry checks, member lists and record read helpers only the synchronous importers of design Decision 13 item 9 take (`requireBasenameReads`, `requireRetargetOperations`, `RETIRED_READ_MEMBERS`, `NOTE_WALK_POLICY_MEMBERS`, `contextOf`, `listRecordDir` and `MARKDOWN_EXT`), no name a kernel door declares is one, and a name only tests take is none
 
 #### Scenario: A group is loaded
 
@@ -228,7 +228,7 @@ Startup, hooks and unrelated commands SHALL load no additional file other than t
 #### Scenario: Load points compared with the base
 
 - **WHEN** the load listing of the measurement command runs on the base and on the head of a part, and the two file sets of each load point are compared
-- **THEN** no load point gains a file other than those the requirement permits, and the only new load points are the door, the opener, the files the opener names and `src/core/topics/note-topic.ts`, which `brain note` loads at run time for a note that names a topic
+- **THEN** no load point gains a file other than those the requirement permits, and the only new load points are the door, the files the opener names and `src/core/topics/note-topic.ts`, which `brain note` loads at run time for a note that names a topic
 
 ### Requirement: Owned route loads are pinned
 
