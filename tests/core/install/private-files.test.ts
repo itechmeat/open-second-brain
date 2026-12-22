@@ -19,7 +19,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 
 import { openPolicy, type PolicyHandle } from "../../../src/core/brain/policy/index.ts";
 import { brainManualPath } from "../../../src/core/brain/paths.ts";
@@ -47,22 +47,26 @@ afterEach(() => env.cleanup());
 
 const modeOf = (path: string) => statSync(path).mode & 0o777;
 
-/** Move `path` to `real` and leave a link to it. */
-function linkAway(path: string, real: string): string {
+/** Move `path` to `real` and leave a link to it, absolute by default. */
+function linkAway(path: string, real: string, target = real): string {
   mkdirSync(dirname(path), { recursive: true });
   mkdirSync(dirname(real), { recursive: true });
   renameSync(path, real);
-  symlinkSync(real, path);
+  symlinkSync(target, path);
   return real;
 }
 
 /** Move `path` to `real` and leave a relative link to it. */
 function linkWithin(path: string, real: string): string {
-  mkdirSync(dirname(path), { recursive: true });
-  mkdirSync(dirname(real), { recursive: true });
-  renameSync(path, real);
-  symlinkSync(relative(dirname(path), real), path);
-  return real;
+  return linkAway(path, real, relative(dirname(path), real));
+}
+
+/** Give the managed manual a stale title and return its path and old bytes. */
+function staleManual(): { manual: string; old: string } {
+  const manual = brainManualPath(env.vault);
+  const old = readFileSync(manual, "utf8").replace(/^# .*$/m, "# Old title");
+  writeFileSync(manual, old);
+  return { manual, old };
 }
 
 async function withProtection(
@@ -127,9 +131,7 @@ describe.skipIf(IS_WINDOWS)("files closed to others stay closed", () => {
   });
 
   test("an upgrade keeps the mode and the link of a managed file, and its snapshot is private", () => {
-    const manual = brainManualPath(env.vault);
-    const old = readFileSync(manual, "utf8").replace(/^# .*$/m, "# Old title");
-    writeFileSync(manual, old);
+    const { manual, old } = staleManual();
     const real = linkWithin(manual, join(env.vault, "Brain", "manual-kept.md"));
     chmodSync(real, 0o600);
     const result = applyUpgrade(env.vault, { configPath: env.configPath });
@@ -146,9 +148,7 @@ describe.skipIf(IS_WINDOWS)("files closed to others stay closed", () => {
   });
 
   test("an upgrade replaces an absolute in-Brain link the snapshot cannot restore", () => {
-    const manual = brainManualPath(env.vault);
-    const old = readFileSync(manual, "utf8").replace(/^# .*$/m, "# Old title");
-    writeFileSync(manual, old);
+    const { manual, old } = staleManual();
     const real = linkAway(manual, join(env.vault, "Brain", "manual-absolute.md"));
     applyUpgrade(env.vault, { configPath: env.configPath });
     expect(lstatSync(manual).isSymbolicLink()).toBe(false);
@@ -157,9 +157,7 @@ describe.skipIf(IS_WINDOWS)("files closed to others stay closed", () => {
   });
 
   test("an upgrade replaces a link into a snapshot-excluded folder", () => {
-    const manual = brainManualPath(env.vault);
-    const old = readFileSync(manual, "utf8").replace(/^# .*$/m, "# Old title");
-    writeFileSync(manual, old);
+    const { manual, old } = staleManual();
     const real = linkWithin(manual, join(env.vault, "Brain", ".artifacts", "manual.md"));
     applyUpgrade(env.vault, { configPath: env.configPath });
     expect(lstatSync(manual).isSymbolicLink()).toBe(false);
@@ -167,10 +165,34 @@ describe.skipIf(IS_WINDOWS)("files closed to others stay closed", () => {
     expect(readFileSync(real, "utf8")).toBe(old);
   });
 
+  test("an upgrade replaces a chained link whose final hop is absolute", () => {
+    const { manual, old } = staleManual();
+    const real = join(env.vault, "Brain", "manual-chained.md");
+    writeFileSync(real, old);
+    symlinkSync(real, join(env.vault, "Brain", "hop.md"));
+    rmSync(manual);
+    symlinkSync("hop.md", manual);
+    applyUpgrade(env.vault, { configPath: env.configPath });
+    expect(lstatSync(manual).isSymbolicLink()).toBe(false);
+    expect(readFileSync(manual, "utf8")).not.toContain("# Old title");
+    expect(readFileSync(real, "utf8")).toBe(old);
+  });
+
+  test("an upgrade replaces a link that climbs out of Brain and back in", () => {
+    const { manual, old } = staleManual();
+    const real = join(env.vault, "Brain", "manual-out-and-back.md");
+    writeFileSync(real, old);
+    const target = `../../${basename(env.vault)}/Brain/${basename(real)}`;
+    rmSync(manual);
+    symlinkSync(target, manual);
+    applyUpgrade(env.vault, { configPath: env.configPath });
+    expect(lstatSync(manual).isSymbolicLink()).toBe(false);
+    expect(readFileSync(manual, "utf8")).not.toContain("# Old title");
+    expect(readFileSync(real, "utf8")).toBe(old);
+  });
+
   test("an upgrade replaces a link of a managed file that its snapshot could not restore", () => {
-    const manual = brainManualPath(env.vault);
-    const old = readFileSync(manual, "utf8").replace(/^# .*$/m, "# Old title");
-    writeFileSync(manual, old);
+    const { manual, old } = staleManual();
     const real = linkAway(manual, join(env.vault, "manual.md"));
     applyUpgrade(env.vault, { configPath: env.configPath });
     expect(lstatSync(manual).isSymbolicLink()).toBe(false);

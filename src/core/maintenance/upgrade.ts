@@ -23,7 +23,7 @@ import {
   readlinkSync,
   realpathSync,
 } from "node:fs";
-import { isAbsolute, join, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { atomicWriteFileSync, fileMatchesExpected, isFileDrift } from "../fs-atomic.ts";
 import { digestVerifies, sealWithDigest } from "../integrity/index.ts";
@@ -372,12 +372,31 @@ function managedTarget(vault: string, file: UpgradeFilePlan): string {
   // Gone since the plan: the compare of the write reports it.
   if (!existsSync(path)) return path;
   if (!lstatSync(path).isSymbolicLink()) return path;
-  if (isAbsolute(readlinkSync(path))) return path;
+  const recorded = readlinkSync(path);
+  if (isAbsolute(recorded)) return path;
+  const brain = resolve(brainDirs(vault).brain);
+  // Walk the link text from its folder without normalising away a climb
+  // above `Brain/`: an out-and-back target is refused on rollback too.
+  const linkDir = relative(brain, dirname(path));
+  if (linkDir === ".." || linkDir.startsWith(`..${sep}`)) return path;
+  const segments = linkDir === "" ? [] : linkDir.split(sep);
+  const separators = process.platform === "win32" ? /[\\/]/ : "/";
+  for (const part of recorded.split(separators)) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      if (segments.length === 0) return path;
+      segments.pop();
+    } else {
+      segments.push(part);
+    }
+  }
+  if (segments.length === 0 || isSnapshotExcludedEntry(segments[0]!)) return path;
+  const rel = segments.join(sep);
+  const realBrain = realpathSync(brain);
   const target = realpathSync(path);
-  const brain = realpathSync(brainDirs(vault).brain);
-  if (!target.startsWith(`${brain}${sep}`)) return path;
-  const top = target.slice(brain.length + 1).split(sep)[0]!;
-  return isSnapshotExcludedEntry(top) ? path : target;
+  // No symlink hop anywhere in the chain: the recorded path is the target.
+  if (target !== join(realBrain, rel)) return path;
+  return lstatSync(target, { throwIfNoEntry: false })?.isFile() === true ? target : path;
 }
 
 function planBrainYaml(vault: string, configPath: string): UpgradeFilePlan {
