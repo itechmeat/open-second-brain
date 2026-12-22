@@ -32,7 +32,7 @@ import {
   readDreamTriggerRecord,
   writeDreamTriggerRecord,
 } from "../../src/core/dream/trigger/record.ts";
-import { ensureBrainStore } from "../../src/core/upkeep/init-store.ts";
+import { ensureBrainStore } from "../../src/core/install/init-store.ts";
 import { isoDate } from "../../src/core/brain/time.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { SETTING_SET_KIND, STORE_VAULT_DIR } from "../../src/core/store/constants.ts";

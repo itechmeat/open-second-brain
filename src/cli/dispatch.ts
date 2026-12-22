@@ -38,7 +38,7 @@ import {
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import type { EnsureBrainStoreResult } from "../core/upkeep/init-store.ts";
+import type { EnsureBrainStoreResult } from "../core/install/init-store.ts";
 import type { HarnessId } from "../core/rules/scoped-rules.ts";
 
 import {
@@ -247,7 +247,7 @@ async function ensureStoreAndReport(
   configPath: string,
   vault: string | null,
 ): Promise<EnsureBrainStoreResult | null> {
-  const { ensureBrainStore } = await import("../core/upkeep/init-store.ts");
+  const { ensureBrainStore } = await import("../core/install/init-store.ts");
   let store: EnsureBrainStoreResult;
   try {
     // A store created here is a new brain unless the vault holds a legacy
