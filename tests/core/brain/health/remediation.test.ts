@@ -13,6 +13,7 @@ import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
+  appendFileSync,
   chmodSync,
   existsSync,
   mkdirSync,
@@ -358,4 +359,26 @@ describe("harden-permissions (D2)", () => {
     expect(logged.length).toBe(1);
     expect(logged[0]).toMatch(/win32/i);
   });
+});
+
+test("a page left as it is is a skipped step that says why", () => {
+  writeDriftedPref("a-drift");
+  const page = join(brainDirs(vault).preferences, "pref-a-drift.md");
+  appendFileSync(page, Buffer.from([0xe9, 0x0a]));
+  const before = readFileSync(page);
+  const findings = {
+    driftedSlugs: ["a-drift"],
+    contradictions: [],
+    staleClaims: [],
+    conceptGaps: [],
+  };
+  const outcome = applyRemediation(vault, planRemediation(findings, { stepCap: 10 }), {
+    platformDirsEnv: processDirsEnv(),
+    dryRun: false,
+  });
+  expect(outcome.applied).toEqual([]);
+  expect(outcome.skipped.map((s) => s.detail)).toEqual([
+    expect.stringContaining("left as it is: the page is not valid UTF-8"),
+  ]);
+  expect(readFileSync(page)).toEqual(before);
 });

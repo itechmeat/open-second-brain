@@ -63,6 +63,20 @@ describe("atomicWriteFileSync", () => {
   });
 
   test.skipIf(process.platform === "win32")(
+    "applies an exact mode regardless of the process umask",
+    () => {
+      const target = join(tmp, "shared-mode.txt");
+      const previous = process.umask(0o022);
+      try {
+        atomicWriteFileSync(target, "shared", { mode: 0o664, exactMode: true });
+      } finally {
+        process.umask(previous);
+      }
+      expect(statSync(target).mode & 0o777).toBe(0o664);
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
     "opens a private temp file and publishes it at 0600",
     () => {
       const target = join(tmp, "private-mode.txt");

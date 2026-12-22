@@ -92,18 +92,82 @@ var init_connection_context = __esm(() => {
 // src/core/fs-atomic.ts
 import { isUtf8 } from "node:buffer";
 import {
+  accessSync,
   closeSync,
+  constants,
   existsSync,
+  fchmodSync,
+  fchownSync,
+  fstatSync,
   fsyncSync,
   linkSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
+  readlinkSync,
+  realpathSync,
   renameSync,
+  statSync,
   unlinkSync,
   writeSync
 } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+function linkedFile(path) {
+  let file = path;
+  for (let depth = 0;isSymbolicLink(file); depth += 1) {
+    if (depth >= LINK_CHAIN_LIMIT)
+      throw new Error(`too many symbolic links at ${path}`);
+    const to = readlinkSync(file);
+    const named = isAbsolute(to) ? to : `${realpathSync.native(dirname(file))}/${to}`;
+    const folder = dirname(named);
+    if (!existsSync(folder)) {
+      throw new Error(`${path} is a symbolic link to ${named}, whose folder does not exist; nothing was ` + "written. Restore the folder or remove the link, then retry.");
+    }
+    file = join(realpathSync.native(folder), basename(named));
+  }
+  const stat = statSync(file, { throwIfNoEntry: false });
+  if (stat !== undefined) {
+    if (!stat.isFile())
+      throw new Error(`${file} is not a regular file; nothing was written.`);
+    accessSync(file, constants.R_OK);
+  }
+  return file;
+}
+function isSymbolicLink(path) {
+  return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+}
+function accessOf(target) {
+  if (process.platform === "win32")
+    return null;
+  try {
+    const stat = statSync(target, { throwIfNoEntry: false });
+    return stat?.isFile() === true ? stat : null;
+  } catch {
+    return null;
+  }
+}
+function keepAccess(fd, original) {
+  let mode = original.mode & 511;
+  const own = fstatSync(fd);
+  const sameOwner = own.uid === original.uid && own.gid === original.gid;
+  if (!sameOwner && !tryChown(fd, original.uid, original.gid) && !tryChown(fd, own.uid, original.gid)) {
+    mode &= 448 | mode >> 3 & 7;
+  }
+  if ((own.mode & 511) === mode)
+    return;
+  try {
+    fchmodSync(fd, mode);
+  } catch {}
+}
+function tryChown(fd, uid, gid) {
+  try {
+    fchownSync(fd, uid, gid);
+    return true;
+  } catch {
+    return false;
+  }
+}
 function sleepSync(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
@@ -137,7 +201,8 @@ function withWindowsSharingRetry(op, seams, beforeAttempt) {
     }
   }
 }
-function atomicWriteFileSync(target, contents, opts = {}) {
+function atomicWriteFileSync(path, contents, opts = {}) {
+  const target = opts.followLink === true ? linkedFile(path) : path;
   const expected = opts.expectBefore;
   if (expected !== undefined)
     assertExpectedBefore(target, expected);
@@ -147,7 +212,7 @@ function atomicWriteFileSync(target, contents, opts = {}) {
     if (expected !== undefined)
       assertExpectedBefore(target, expected);
     renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
-  }, opts.mode);
+  }, opts.mode ?? accessOf(target) ?? opts.newFileMode ?? 420, undefined, opts.exactMode);
   return true;
 }
 function isUnchanged(target, contents) {
@@ -178,8 +243,9 @@ function assertExpectedBefore(target, expected) {
   if (!fileMatchesExpected(target, expected))
     throw new FileDriftError(target);
 }
-function atomicWriteText(targetPath, candidate, opts = {}) {
+function atomicWriteText(path, candidate, opts = {}) {
   opts.validate?.(candidate);
+  const targetPath = opts.followLink === true ? linkedFile(path) : path;
   if (opts.skipIfUnchanged && isUnchanged(targetPath, candidate))
     return false;
   const deadline = opts.deadline;
@@ -197,20 +263,27 @@ function atomicWriteText(targetPath, candidate, opts = {}) {
   }, opts.mode ?? 384, deadline === undefined ? undefined : () => (deadline.now ?? Date.now)() < deadline.at);
   return true;
 }
-function withTempFile(target, contents, commit, mode = 420, flushDir) {
+function withTempFile(target, contents, commit, access, flushDir, exactMode = false) {
   const dir = dirname(target);
   mkdirSync(dir, { recursive: true });
-  const tmpName = `.${basename(target)}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
+  const suffix = `.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
+  const named = `.${basename(target)}${suffix}`;
+  const tmpName = Buffer.byteLength(named) <= NAME_MAX_BYTES ? named : `.long-name${suffix}`;
   const tmpPath = join(dir, tmpName);
   let fd = null;
   let committed = false;
   try {
-    fd = openSync(tmpPath, "wx", mode);
+    fd = openSync(tmpPath, "wx", typeof access === "number" ? access : PRIVATE_MODE);
+    if (exactMode && typeof access === "number" && (fstatSync(fd).mode & 4095) !== access) {
+      fchmodSync(fd, access);
+    }
     const buf = Buffer.from(contents, "utf8");
     let written = 0;
     while (written < buf.byteLength) {
       written += writeSync(fd, buf, written, buf.byteLength - written);
     }
+    if (typeof access !== "number")
+      keepAccess(fd, access);
     fsyncSync(fd);
     closeSync(fd);
     fd = null;
@@ -240,8 +313,12 @@ function withTempFile(target, contents, commit, mode = 420, flushDir) {
     throw err;
   }
 }
-var WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError;
+var HOST_FILE_WRITE, PRIVATE_MODE = 384, LINK_CHAIN_LIMIT = 40, WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, NAME_MAX_BYTES = 255;
 var init_fs_atomic = __esm(() => {
+  HOST_FILE_WRITE = Object.freeze({
+    followLink: true,
+    newFileMode: 384
+  });
   WINDOWS_TRANSIENT_RENAME_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
   FileDriftError = class FileDriftError extends Error {
     code = FILE_DRIFT_CODE;
@@ -665,11 +742,11 @@ var init_git_discovery = __esm(() => {
 });
 
 // src/core/fs/unexaminable.ts
-import { accessSync, constants, statSync } from "node:fs";
+import { accessSync as accessSync2, constants as constants2, statSync as statSync2 } from "node:fs";
 function lookAtDirectory(path) {
   let stat;
   try {
-    stat = statSync(path);
+    stat = statSync2(path);
   } catch (err) {
     const code = err.code ?? "";
     if (ABSENT_CODES.has(code))
@@ -682,7 +759,7 @@ function lookAtDirectory(path) {
     };
   }
   try {
-    accessSync(path, constants.R_OK | constants.X_OK);
+    accessSync2(path, constants2.R_OK | constants2.X_OK);
   } catch (err) {
     return { failed: err instanceof Error ? err : new Error(String(err)) };
   }
@@ -699,7 +776,7 @@ function isUnexaminableLook(err) {
 }
 function pathPresent(vault, path) {
   try {
-    statSync(path);
+    statSync2(path);
     return true;
   } catch (err) {
     const code = err.code ?? "";
@@ -734,7 +811,7 @@ var init_unexaminable = __esm(() => {
 var BRAIN_ROOT_REL = "Brain", STORE_VAULT_DIR = ".open-second-brain-store";
 
 // src/core/fs/path-inside.ts
-import { realpathSync } from "node:fs";
+import { realpathSync as realpathSync2 } from "node:fs";
 import { posix, win32 } from "node:path";
 function pathsFor(platform) {
   return platform === "win32" ? win32 : posix;
@@ -747,7 +824,7 @@ function resolveLinks(path, platform) {
   const tail = [];
   for (;; ) {
     try {
-      return paths.join(realpathSync(head), ...tail.toReversed());
+      return paths.join(realpathSync2(head), ...tail.toReversed());
     } catch {
       const parent = paths.dirname(head);
       if (parent === head)
@@ -775,17 +852,17 @@ var init_path_inside = __esm(() => {
 // src/core/fs/regular-file.ts
 import {
   closeSync as closeSync2,
-  constants as constants2,
-  fstatSync,
-  lstatSync,
+  constants as constants3,
+  fstatSync as fstatSync2,
+  lstatSync as lstatSync2,
   openSync as openSync2,
   readFileSync as readFileSync2,
   readSync,
-  statSync as statSync2
+  statSync as statSync3
 } from "node:fs";
 function isOwnRegularFile(path) {
   try {
-    return lstatSync(path).isFile();
+    return lstatSync2(path).isFile();
   } catch {
     return false;
   }
@@ -798,8 +875,8 @@ function readOwnRegularBytes(path, maxBytes, options = {}) {
     return null;
   let fd = null;
   try {
-    fd = openSync2(path, constants2.O_RDONLY | NONBLOCK | NOFOLLOW);
-    const stat = fstatSync(fd);
+    fd = openSync2(path, constants3.O_RDONLY | NONBLOCK | NOFOLLOW);
+    const stat = fstatSync2(fd);
     if (!stat.isFile())
       return null;
     if (options.whole === true && stat.size > maxBytes)
@@ -823,8 +900,8 @@ function readOwnRegularBytes(path, maxBytes, options = {}) {
 }
 function isRegularFile(path) {
   try {
-    const link = lstatSync(path);
-    return link.isSymbolicLink() ? statSync2(path).isFile() : link.isFile();
+    const link = lstatSync2(path);
+    return link.isSymbolicLink() ? statSync3(path).isFile() : link.isFile();
   } catch {
     return false;
   }
@@ -834,8 +911,8 @@ function openRegularFile(path) {
     return null;
   let fd = null;
   try {
-    fd = openSync2(path, constants2.O_RDONLY | NONBLOCK);
-    const stat = fstatSync(fd);
+    fd = openSync2(path, constants3.O_RDONLY | NONBLOCK);
+    const stat = fstatSync2(fd);
     if (stat.isFile())
       return { fd, size: stat.size };
   } catch {}
@@ -906,8 +983,8 @@ function readRegularHeadBytes(path, maxBytes, maxLines) {
 }
 var NONBLOCK, NOFOLLOW, CHUNK_BYTES;
 var init_regular_file = __esm(() => {
-  NONBLOCK = constants2.O_NONBLOCK ?? 0;
-  NOFOLLOW = constants2.O_NOFOLLOW ?? 0;
+  NONBLOCK = constants3.O_NONBLOCK ?? 0;
+  NOFOLLOW = constants3.O_NOFOLLOW ?? 0;
   CHUNK_BYTES = 1024 * 1024;
 });
 
@@ -994,8 +1071,12 @@ var init_platform_dirs = __esm(() => {
 });
 
 // src/core/paths/config-file.ts
-import { readFileSync as readFileSync3, statSync as statSync3 } from "node:fs";
+import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+import { readFileSync as readFileSync3, statSync as statSync4 } from "node:fs";
 import { join as join3 } from "node:path";
+function operationConfigPath() {
+  return operationConfig.getStore();
+}
 function expandTilde(p, platform, home) {
   if (p === "~")
     return home;
@@ -1006,6 +1087,9 @@ function expandTilde(p, platform, home) {
   return p;
 }
 function resolveDefaultConfigPath(source) {
+  return operationConfigPath() ?? configPathFromEnv(source);
+}
+function configPathFromEnv(source) {
   const override = source.env["OPEN_SECOND_BRAIN_CONFIG"];
   if (override)
     return expandTilde(override, source.platform, source.home);
@@ -1049,7 +1133,7 @@ function discoverConfigAt(path) {
 }
 function statConfigPath(resolved) {
   try {
-    return statSync3(resolved, { throwIfNoEntry: false });
+    return statSync4(resolved, { throwIfNoEntry: false });
   } catch (err) {
     throw new ConfigReadError(resolved, err.message ?? String(err));
   }
@@ -1067,7 +1151,7 @@ function readConfigText(resolved) {
     throw new ConfigReadError(resolved, `not valid UTF-8: ${err.message ?? String(err)}`);
   }
 }
-var UNSUPPORTED_CONFIG_PLATFORMS, UnsupportedPlatformError, ConfigReadError;
+var UNSUPPORTED_CONFIG_PLATFORMS, UnsupportedPlatformError, ConfigReadError, operationConfig;
 var init_config_file = __esm(() => {
   init_platform_dirs();
   UNSUPPORTED_CONFIG_PLATFORMS = Object.freeze([]);
@@ -1087,6 +1171,7 @@ var init_config_file = __esm(() => {
       this.path = path;
     }
   };
+  operationConfig = new AsyncLocalStorage2;
 });
 
 // src/core/paths/config-values.ts
@@ -1129,7 +1214,7 @@ var init_config_values = __esm(() => {
 });
 
 // src/core/paths/vault-pointer.ts
-import { existsSync as existsSync2, statSync as statSync4 } from "node:fs";
+import { existsSync as existsSync2, statSync as statSync5 } from "node:fs";
 import { dirname as dirname2, join as join4, resolve as resolve2 } from "node:path";
 function probeAt(dir) {
   const path = join4(dir, VAULT_POINTER_FILE);
@@ -1182,7 +1267,7 @@ function findVaultPointer(startDir) {
 }
 function isDirectory(path) {
   try {
-    return statSync4(path).isDirectory();
+    return statSync5(path).isDirectory();
   } catch {
     return false;
   }
@@ -3762,8 +3847,8 @@ var require_proper_lockfile = __commonJS(function(exports, module) {
 import * as fs from "node:fs";
 import {
   closeSync as closeSync3,
-  fstatSync as fstatSync2,
-  lstatSync as lstatSync2,
+  fstatSync as fstatSync3,
+  lstatSync as lstatSync3,
   mkdirSync as mkdirSync3,
   openSync as openSync3,
   rmdirSync as rmdirSync2,
@@ -3790,7 +3875,7 @@ function isRemovalRefusalTransient(lockPath) {
 }
 function nameExists(path) {
   try {
-    lstatSync2(path);
+    lstatSync3(path);
     return true;
   } catch (err) {
     const code = codeOf(err);
@@ -3941,7 +4026,7 @@ function attemptDirLockSync(target, options, lockFs) {
   throw codeOf(outcome.held) === "ELOCKED" ? outcome.held : heldError(lockPath, outcome.held);
 }
 function lockDirIdentity(path) {
-  const st = lstatSync2(path, { bigint: true });
+  const st = lstatSync3(path, { bigint: true });
   return st.ino === 0n ? null : { dev: st.dev, ino: st.ino, birth: st.birthtimeNs };
 }
 function sameLockDir(seen, now) {
@@ -3961,7 +4046,7 @@ function shortHash(text) {
 function lookAtLockDir(lockPath) {
   let st;
   try {
-    st = lstatSync2(lockPath, { bigint: true });
+    st = lstatSync3(lockPath, { bigint: true });
   } catch (err) {
     if (codeOf(err) === "ENOENT")
       return null;
@@ -4181,10 +4266,10 @@ var init_fs_lock = __esm(() => {
 });
 
 // src/core/config.ts
-import { chmodSync, existsSync as existsSync3, mkdirSync as mkdirSync4, readFileSync as readFileSync4, statSync as statSync5 } from "node:fs";
+import { chmodSync, existsSync as existsSync3, mkdirSync as mkdirSync4, readFileSync as readFileSync4, statSync as statSync6 } from "node:fs";
 import { createHmac, randomBytes as randomBytes2 } from "node:crypto";
 import { homedir as homedir2 } from "node:os";
-import { dirname as dirname4, isAbsolute, join as join6, resolve as resolve4 } from "node:path";
+import { dirname as dirname4, isAbsolute as isAbsolute2, join as join6, resolve as resolve4 } from "node:path";
 function installNamedSecretResolver(resolver) {
   namedSecretResolver = resolver;
 }
@@ -4245,12 +4330,15 @@ function setConfigValue(key, value, path) {
 `) + `
 `;
   ensureConfigDirectory(resolved);
-  atomicWriteText(resolved, body, { mode: configWriteMode(resolved, discovery.exists) });
+  atomicWriteText(resolved, body, {
+    mode: configWriteMode(resolved, discovery.exists),
+    followLink: true
+  });
   return resolved;
 }
 function statConfigPath2(resolved) {
   try {
-    return statSync5(resolved, { throwIfNoEntry: false });
+    return statSync6(resolved, { throwIfNoEntry: false });
   } catch (err) {
     throw new ConfigReadError(resolved, err.message ?? String(err));
   }
@@ -5296,7 +5384,7 @@ var init_ledger_shards = __esm(() => {
 });
 
 // src/core/path-safety.ts
-import { lstatSync as lstatSync3, realpathSync as realpathSync2, statSync as statSync6 } from "node:fs";
+import { lstatSync as lstatSync4, realpathSync as realpathSync3, statSync as statSync7 } from "node:fs";
 import {
   basename as basename2,
   dirname as dirname5,
@@ -5340,7 +5428,7 @@ function realpathOrUnexaminable(path, vault) {
   } catch (err) {
     if (!isUnexaminableLook(err))
       throw err;
-    if (!decidesLayout(path, vault) && !lstatSync3(path).isSymbolicLink()) {
+    if (!decidesLayout(path, vault) && !lstatSync4(path).isSymbolicLink()) {
       return join7(realpathOrUnexaminable(dirname5(path), vault), basename2(path));
     }
     throw unexaminablePath(vault, path, err);
@@ -5370,7 +5458,7 @@ function deepestExistingAncestor(target, vault) {
   let cur = target;
   for (;; ) {
     try {
-      lstatSync3(cur);
+      lstatSync4(cur);
       return cur;
     } catch (err) {
       const code = err.code;
@@ -5389,7 +5477,7 @@ function deepestExistingAncestor(target, vault) {
 }
 function safeRealpath(p) {
   try {
-    return realpathSync2(p);
+    return realpathSync3(p);
   } catch (err) {
     if (err?.code === "ENOENT")
       return p;
@@ -5755,20 +5843,20 @@ var init_layout = __esm(() => {
 // src/core/store-engine/safe-fs.ts
 import {
   closeSync as closeSync5,
-  constants as constants3,
-  fstatSync as fstatSync3,
-  lstatSync as lstatSync4,
+  constants as constants4,
+  fstatSync as fstatSync4,
+  lstatSync as lstatSync5,
   openSync as openSync5,
-  readlinkSync,
-  realpathSync as realpathSync3
+  readlinkSync as readlinkSync2,
+  realpathSync as realpathSync4
 } from "node:fs";
-import { basename as basename4, dirname as dirname7, isAbsolute as isAbsolute2, join as join10, parse, relative as relative2, resolve as resolve7, sep as sep2 } from "node:path";
+import { basename as basename4, dirname as dirname7, isAbsolute as isAbsolute3, join as join10, parse, relative as relative2, resolve as resolve7, sep as sep2 } from "node:path";
 function errnoCode(err) {
   return err?.code;
 }
 function lstatOrNull(path) {
   try {
-    return lstatSync4(path);
+    return lstatSync5(path);
   } catch (err) {
     if (errnoCode(err) === "ENOENT")
       return null;
@@ -5788,9 +5876,9 @@ function aliasHops(root) {
   for (let i = 0;i < ALIAS_HOPS_MAX; i++) {
     let target;
     try {
-      if (!lstatSync4(at).isSymbolicLink())
+      if (!lstatSync5(at).isSymbolicLink())
         break;
-      target = readlinkSync(at);
+      target = readlinkSync2(at);
     } catch {
       break;
     }
@@ -5808,7 +5896,7 @@ function vaultStoreFolders(given, partitionFolders) {
     return [reserved, ...partitionFolders];
   let real;
   try {
-    real = realpathSync3(root);
+    real = realpathSync4(root);
   } catch {
     return [];
   }
@@ -5819,7 +5907,7 @@ function firstLinkedFolder(folders) {
 }
 function isRealDirBelowPartition(partitionRoot, dir) {
   const rel = relative2(partitionRoot, dir);
-  if (rel === ".." || rel.startsWith(`..${sep2}`) || isAbsolute2(rel))
+  if (rel === ".." || rel.startsWith(`..${sep2}`) || isAbsolute3(rel))
     return false;
   let current = partitionRoot;
   for (const part of rel === "" ? [] : rel.split(sep2)) {
@@ -5832,7 +5920,7 @@ function isRealDirBelowPartition(partitionRoot, dir) {
 }
 function lstatBigOrNull(path) {
   try {
-    return lstatSync4(path, { bigint: true });
+    return lstatSync5(path, { bigint: true });
   } catch (err) {
     if (errnoCode(err) === "ENOENT")
       return null;
@@ -5844,11 +5932,11 @@ function nameIsOpenedFile(path, opened) {
   return now !== null && !now.isSymbolicLink() && sameDevIno(now, opened);
 }
 function openRegularFileForRead(path, partitionRoot) {
-  if (!lstatSync4(path).isFile())
+  if (!lstatSync5(path).isFile())
     return null;
   let fd;
   try {
-    fd = openSync5(path, constants3.O_RDONLY | NO_FOLLOW | NON_BLOCK);
+    fd = openSync5(path, constants4.O_RDONLY | NO_FOLLOW | NON_BLOCK);
   } catch (err) {
     if (errnoCode(err) === "ELOOP")
       return null;
@@ -5856,7 +5944,7 @@ function openRegularFileForRead(path, partitionRoot) {
   }
   let keep = false;
   try {
-    const opened = fstatSync3(fd, { bigint: true });
+    const opened = fstatSync4(fd, { bigint: true });
     keep = opened.isFile() && (NO_FOLLOW !== 0 || nameIsOpenedFile(path, opened)) && (partitionRoot === undefined || isRealDirBelowPartition(partitionRoot, dirname7(path)));
   } finally {
     if (!keep)
@@ -5870,8 +5958,8 @@ var init_safe_fs = __esm(() => {
   init_constants();
   TRAILING_SEPARATORS = process.platform === "win32" ? /[\\/]+$/ : /\/+$/;
   VAULT_STORE_LINK_WHY = "is a link (or a junction), and the vault's brain store folder and its partition folders, " + "which the vault's sync fills, are never opened or written through a link: records would " + "go wherever it leads";
-  NO_FOLLOW = constants3.O_NOFOLLOW ?? 0;
-  NON_BLOCK = constants3.O_NONBLOCK ?? 0;
+  NO_FOLLOW = constants4.O_NOFOLLOW ?? 0;
+  NON_BLOCK = constants4.O_NONBLOCK ?? 0;
 });
 
 // src/core/store-engine/location.ts
@@ -6125,19 +6213,19 @@ var init_errors2 = __esm(() => {
 // src/core/store-engine/write-fs.ts
 import {
   closeSync as closeSync6,
-  constants as constants4,
-  fstatSync as fstatSync4,
-  lstatSync as lstatSync5,
+  constants as constants5,
+  fstatSync as fstatSync5,
+  lstatSync as lstatSync6,
   mkdirSync as mkdirSync6,
   openSync as openSync6
 } from "node:fs";
-import { dirname as dirname8, isAbsolute as isAbsolute3, join as join12, relative as relative3, sep as sep3 } from "node:path";
+import { dirname as dirname8, isAbsolute as isAbsolute4, join as join12, relative as relative3, sep as sep3 } from "node:path";
 function errnoCode2(err) {
   return err?.code;
 }
 function lstatOrNull2(path) {
   try {
-    return lstatSync5(path);
+    return lstatSync6(path);
   } catch (err) {
     if (errnoCode2(err) === "ENOENT")
       return null;
@@ -6161,7 +6249,7 @@ function assertNoVaultStoreLink(folders) {
 }
 function ensureStoreDir(partitionRoot, dir) {
   const rel = relative3(partitionRoot, dir);
-  if (rel === ".." || rel.startsWith(`..${sep3}`) || isAbsolute3(rel)) {
+  if (rel === ".." || rel.startsWith(`..${sep3}`) || isAbsolute4(rel)) {
     throw new StoreUnsafePathError(dir, "is outside the partition folder");
   }
   const vaultFolders = vaultStoreFolders(dirname8(partitionRoot), [partitionRoot]);
@@ -6197,14 +6285,14 @@ function openShardForAppend(path) {
     throw new StoreUnsafePathError(path, "is a symbolic link");
   let fd;
   try {
-    fd = openSync6(path, constants4.O_RDWR | constants4.O_APPEND | constants4.O_CREAT | NO_FOLLOW2, STORE_FILE_MODE);
+    fd = openSync6(path, constants5.O_RDWR | constants5.O_APPEND | constants5.O_CREAT | NO_FOLLOW2, STORE_FILE_MODE);
   } catch (err) {
     if (errnoCode2(err) === "ELOOP")
       throw new StoreUnsafePathError(path, "is a symbolic link");
     throw err;
   }
   try {
-    const stat = fstatSync4(fd, { bigint: true });
+    const stat = fstatSync5(fd, { bigint: true });
     if (!stat.isFile())
       throw new StoreUnsafePathError(path, "is not a regular file");
     if (stat.nlink > 1n)
@@ -6222,19 +6310,19 @@ var init_write_fs = __esm(() => {
   init_fs();
   init_errors2();
   init_safe_fs();
-  NO_FOLLOW2 = constants4.O_NOFOLLOW ?? 0;
+  NO_FOLLOW2 = constants5.O_NOFOLLOW ?? 0;
 });
 
 // src/core/store-engine/blob-write.ts
 import {
   closeSync as closeSync7,
-  fstatSync as fstatSync5,
+  fstatSync as fstatSync6,
   fsyncSync as fsyncSync3,
   linkSync as linkSync2,
   mkdirSync as mkdirSync7,
   openSync as openSync7,
   readFileSync as readFileSync6,
-  statSync as statSync7,
+  statSync as statSync8,
   unlinkSync as unlinkSync4,
   writeSync as writeSync3
 } from "node:fs";
@@ -6244,7 +6332,7 @@ function errnoCode3(err) {
 }
 function sameFilesystem(a, b) {
   try {
-    return statSync7(a).dev === statSync7(b).dev;
+    return statSync8(a).dev === statSync8(b).dev;
   } catch {
     return false;
   }
@@ -6281,7 +6369,7 @@ function verifies(path, sha, size, attempts, sleepMs) {
       const fd = openRegularFileForRead(path);
       if (fd !== null) {
         try {
-          if (fstatSync5(fd).size === size && sha256Hex(readFileSync6(fd)) === sha)
+          if (fstatSync6(fd).size === size && sha256Hex(readFileSync6(fd)) === sha)
             return true;
         } finally {
           closeSync7(fd);
@@ -6688,7 +6776,7 @@ var init_record_build = __esm(() => {
 });
 
 // src/core/store-engine/identity.ts
-import { existsSync as existsSync4, mkdirSync as mkdirSync8, readFileSync as readFileSync8, statSync as statSync8 } from "node:fs";
+import { existsSync as existsSync4, mkdirSync as mkdirSync8, readFileSync as readFileSync8, statSync as statSync9 } from "node:fs";
 import { dirname as dirname11, join as join15, resolve as resolve8 } from "node:path";
 function readStoreId(dir) {
   let text;
@@ -6715,7 +6803,7 @@ function heldPartitions(root) {
   const linked = firstLinkedFolder(vaultStoreFolders(root, STORE_PARTITIONS.map((partition) => partitionDir(root, partition))));
   if (linked !== null)
     throw new LinkedVaultStoreFolderError(linked);
-  if (statSync8(root, { throwIfNoEntry: false })?.isDirectory() === false) {
+  if (statSync9(root, { throwIfNoEntry: false })?.isDirectory() === false) {
     throw new StoreOpenError(`the brain store root ${root} is not a directory; move the file away or point ` + "the store root at a directory");
   }
   const ids = new Map;
@@ -7234,7 +7322,7 @@ var init_open = __esm(() => {
 });
 
 // src/core/store-engine/append.ts
-import { closeSync as closeSync9, fstatSync as fstatSync6, fsyncSync as fsyncSync5, openSync as openSync9, readSync as readSync2, writeSync as writeSync4 } from "node:fs";
+import { closeSync as closeSync9, fstatSync as fstatSync7, fsyncSync as fsyncSync5, openSync as openSync9, readSync as readSync2, writeSync as writeSync4 } from "node:fs";
 import { dirname as dirname13, join as join18 } from "node:path";
 function writableState(handle) {
   const live = liveHandle(handle);
@@ -7316,7 +7404,7 @@ function appendLine(w, partitionRoot, path, bytes, onDurable) {
   const fd = openShardForAppend(path);
   let created = false;
   try {
-    const pre = fstatSync6(fd, { bigint: true });
+    const pre = fstatSync7(fd, { bigint: true });
     const size = Number(pre.size);
     created = size === 0;
     let payload = bytes;
@@ -7332,7 +7420,7 @@ function appendLine(w, partitionRoot, path, bytes, onDurable) {
     }
     fsyncSync5(fd);
     onDurable();
-    const post = fstatSync6(fd, { bigint: true });
+    const post = fstatSync7(fd, { bigint: true });
     noteOwnAppend(w.resources, path, stampOf(pre), stampOf(post));
   } finally {
     closeSync9(fd);
@@ -7613,7 +7701,7 @@ var init_prepare = __esm(() => {
 });
 
 // src/core/store-engine/blob-read.ts
-import { closeSync as closeSync10, fstatSync as fstatSync7, readSync as readSync3 } from "node:fs";
+import { closeSync as closeSync10, fstatSync as fstatSync8, readSync as readSync3 } from "node:fs";
 function readBlob(partitionRoot, sha, bytes) {
   const path = blobPath(partitionRoot, sha);
   let fd;
@@ -7628,7 +7716,7 @@ function readBlob(partitionRoot, sha, bytes) {
     throw err;
   }
   try {
-    const stat = fstatSync7(fd);
+    const stat = fstatSync8(fd);
     if (stat.size > STORE_BLOB_MAX_BYTES)
       return { status: "mismatch" };
     if (bytes !== undefined && stat.size !== bytes)
@@ -7682,7 +7770,7 @@ var init_blob_read = __esm(() => {
 
 // src/core/store-engine/prefix-trust.ts
 import { createHash as createHash4 } from "node:crypto";
-import { fstatSync as fstatSync8 } from "node:fs";
+import { fstatSync as fstatSync9 } from "node:fs";
 import { basename as basename7, dirname as dirname14, relative as relative4, resolve as resolve10 } from "node:path";
 function prefixTrustFor(request) {
   const { state, mode, keeps, fd, path, partitionRoot } = request;
@@ -7714,7 +7802,7 @@ ${storeRoot}`;
       }
       entries = scoped;
     }
-    before = fstatSync8(fd, { bigint: true });
+    before = fstatSync9(fd, { bigint: true });
   } catch {
     return null;
   }
@@ -7769,7 +7857,7 @@ ${storeRoot}`;
         return;
       if (stamp) {
         try {
-          if (stampEqual(entry, fstatSync8(fd, { bigint: true })))
+          if (stampEqual(entry, fstatSync9(fd, { bigint: true })))
             confirmed = Math.min(entry.size, end);
           else
             stopped = true;
@@ -7820,7 +7908,7 @@ ${storeRoot}`;
         return;
       let after;
       try {
-        after = fstatSync8(fd, { bigint: true });
+        after = fstatSync9(fd, { bigint: true });
       } catch {
         return;
       }
@@ -8076,7 +8164,7 @@ var init_torn_line = __esm(() => {
 });
 
 // src/core/store-engine/scan.ts
-import { closeSync as closeSync11, fstatSync as fstatSync9, readSync as readSync5 } from "node:fs";
+import { closeSync as closeSync11, fstatSync as fstatSync10, readSync as readSync5 } from "node:fs";
 import { basename as basename8, dirname as dirname15, relative as relative5 } from "node:path";
 function isPaths(value) {
   return Array.isArray(value) && value.every((item) => typeof item === "string" && item.length > 0);
@@ -8201,7 +8289,7 @@ function scanFile(path, options, onRecord) {
     };
   }
   try {
-    const fileSize = fstatSync9(fd).size;
+    const fileSize = fstatSync10(fd).size;
     const size = options.until === undefined ? fileSize : Math.min(fileSize, options.until);
     if (start > size) {
       diagnostics.push({
@@ -8469,7 +8557,7 @@ var init_retirement = __esm(() => {
 });
 
 // src/core/store-engine/seen.ts
-import { mkdirSync as mkdirSync10, readFileSync as readFileSync13, statSync as statSync9 } from "node:fs";
+import { mkdirSync as mkdirSync10, readFileSync as readFileSync13, statSync as statSync10 } from "node:fs";
 import { dirname as dirname16, join as join20, resolve as resolve12 } from "node:path";
 function isPartitionName(value) {
   return STORE_PARTITIONS.includes(value);
@@ -8554,7 +8642,7 @@ function serialise2(ledger) {
 }
 function lockHolderStamp(path) {
   try {
-    return statSync9(`${path}.lock`).mtimeMs;
+    return statSync10(`${path}.lock`).mtimeMs;
   } catch {
     return null;
   }
@@ -8908,22 +8996,22 @@ var init_device_retirement = __esm(() => {
 // src/core/store/safe-fs.ts
 import {
   closeSync as closeSync12,
-  constants as constants5,
-  fstatSync as fstatSync10,
-  lstatSync as lstatSync6,
+  constants as constants6,
+  fstatSync as fstatSync11,
+  lstatSync as lstatSync7,
   mkdirSync as mkdirSync11,
   openSync as openSync10,
-  readlinkSync as readlinkSync2,
-  realpathSync as realpathSync4,
+  readlinkSync as readlinkSync3,
+  realpathSync as realpathSync5,
   unlinkSync as unlinkSync6
 } from "node:fs";
-import { basename as basename9, dirname as dirname17, isAbsolute as isAbsolute4, join as join21, relative as relative6, resolve as resolve13, sep as sep4 } from "node:path";
+import { basename as basename9, dirname as dirname17, isAbsolute as isAbsolute5, join as join21, relative as relative6, resolve as resolve13, sep as sep4 } from "node:path";
 function errnoCode4(err) {
   return err?.code;
 }
 function lstatOrNull3(path) {
   try {
-    return lstatSync6(path);
+    return lstatSync7(path);
   } catch (err) {
     if (errnoCode4(err) === "ENOENT")
       return null;
@@ -8940,9 +9028,9 @@ function aliasHops2(root) {
   for (let i = 0;i < ALIAS_HOPS_MAX2; i++) {
     let target;
     try {
-      if (!lstatSync6(at).isSymbolicLink())
+      if (!lstatSync7(at).isSymbolicLink())
         break;
-      target = readlinkSync2(at);
+      target = readlinkSync3(at);
     } catch {
       break;
     }
@@ -8959,7 +9047,7 @@ function vaultStoreFolders2(root, partitionFolders) {
     return [reserved, ...partitionFolders];
   let real;
   try {
-    real = realpathSync4(root);
+    real = realpathSync5(root);
   } catch {
     return [];
   }
@@ -8970,7 +9058,7 @@ function firstLinkedFolder2(folders) {
 }
 function isRealDirBelowPartition2(partitionRoot, dir) {
   const rel = relative6(partitionRoot, dir);
-  if (rel === ".." || rel.startsWith(`..${sep4}`) || isAbsolute4(rel))
+  if (rel === ".." || rel.startsWith(`..${sep4}`) || isAbsolute5(rel))
     return false;
   let current = partitionRoot;
   for (const part of rel === "" ? [] : rel.split(sep4)) {
@@ -8982,11 +9070,11 @@ function isRealDirBelowPartition2(partitionRoot, dir) {
   return true;
 }
 function openRegularFileForRead2(path, partitionRoot) {
-  if (!lstatSync6(path).isFile())
+  if (!lstatSync7(path).isFile())
     return null;
   let fd;
   try {
-    fd = openSync10(path, constants5.O_RDONLY | NO_FOLLOW3 | NON_BLOCK2);
+    fd = openSync10(path, constants6.O_RDONLY | NO_FOLLOW3 | NON_BLOCK2);
   } catch (err) {
     if (errnoCode4(err) === "ELOOP")
       return null;
@@ -8994,7 +9082,7 @@ function openRegularFileForRead2(path, partitionRoot) {
   }
   let keep = false;
   try {
-    const opened = fstatSync10(fd, { bigint: true });
+    const opened = fstatSync11(fd, { bigint: true });
     keep = opened.isFile() && (NO_FOLLOW3 !== 0 || nameIsOpenedFile2(path, opened)) && (partitionRoot === undefined || isRealDirBelowPartition2(partitionRoot, dirname17(path.toString())));
   } finally {
     if (!keep)
@@ -9004,7 +9092,7 @@ function openRegularFileForRead2(path, partitionRoot) {
 }
 function lstatBigOrNull2(path) {
   try {
-    return lstatSync6(path, { bigint: true });
+    return lstatSync7(path, { bigint: true });
   } catch (err) {
     if (errnoCode4(err) === "ENOENT")
       return null;
@@ -9021,8 +9109,8 @@ var init_safe_fs2 = __esm(() => {
   init_constants();
   init_store_engine();
   VAULT_STORE_LINK_WHY2 = "is a link (or a junction), and the vault's brain store folder and its partition folders, " + "which the vault's sync fills, are never opened or written through a link: records would " + "go wherever it leads";
-  NO_FOLLOW3 = constants5.O_NOFOLLOW ?? 0;
-  NON_BLOCK2 = constants5.O_NONBLOCK ?? 0;
+  NO_FOLLOW3 = constants6.O_NOFOLLOW ?? 0;
+  NON_BLOCK2 = constants6.O_NONBLOCK ?? 0;
 });
 
 // src/core/store/relocation-target.ts
@@ -9139,9 +9227,9 @@ var init_relocation_target = __esm(() => {
 });
 
 // src/core/store/store-paths.ts
-import { existsSync as existsSync5, lstatSync as lstatSync7 } from "node:fs";
+import { existsSync as existsSync5, lstatSync as lstatSync8 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { isAbsolute as isAbsolute5, join as join23, normalize, posix as posix9, resolve as resolve14, win32 as win326 } from "node:path";
+import { isAbsolute as isAbsolute6, join as join23, normalize, posix as posix9, resolve as resolve14, win32 as win326 } from "node:path";
 function pathsFor3(platform) {
   return platform === "win32" ? win326 : posix9;
 }
@@ -9282,7 +9370,7 @@ function dualWriteStatusPath(source = processDirsEnv()) {
 function nativeStorePath(path) {
   const fullyQualified = process.platform !== "win32" || /^(?:[A-Za-z]:\\|\\\\[^\\]+\\[^\\]+)/.test(path);
   const plain = !path.split(/[\\/]/).some((part) => part === "." || part === "..");
-  return isAbsolute5(path) && normalize(path) === path && fullyQualified && plain ? path : resolve14(path);
+  return isAbsolute6(path) && normalize(path) === path && fullyQualified && plain ? path : resolve14(path);
 }
 function partitionDir2(root, partition) {
   return join23(root, partition);
@@ -9293,7 +9381,7 @@ function blobPath2(partitionRoot, sha) {
   return join23(partitionRoot, STORE_BLOBS_DIR, sha.slice(0, 2), sha);
 }
 function lstatIdentity(path) {
-  const st = lstatSync7(path, { bigint: true });
+  const st = lstatSync8(path, { bigint: true });
   return `${st.dev}:${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
 }
 function blobStamp(partitionRoot, sha) {
@@ -9519,7 +9607,7 @@ var init_shard_list = __esm(() => {
 });
 
 // src/core/store/store-inspect.ts
-import { readFileSync as readFileSync15, statSync as statSync10 } from "node:fs";
+import { readFileSync as readFileSync15, statSync as statSync11 } from "node:fs";
 import { join as join24 } from "node:path";
 function readStoreId2(dir) {
   let text;
@@ -9545,7 +9633,7 @@ function heldPartitions2(root) {
   const linked = firstLinkedFolder2(vaultStoreFolders2(root, STORE_PARTITIONS.map((partition) => partitionDir2(root, partition))));
   if (linked !== null)
     throw new LinkedVaultStoreFolderError(linked);
-  if (statSync10(root, { throwIfNoEntry: false })?.isDirectory() === false) {
+  if (statSync11(root, { throwIfNoEntry: false })?.isDirectory() === false) {
     throw new StoreOpenError(`the brain store root ${root} is not a directory; move the file away or point ` + "the store root at a directory");
   }
   const ids = new Map;
@@ -9628,8 +9716,8 @@ var init_lock_wait_allowance = __esm(() => {
 import {
   closeSync as closeSync13,
   constants as fsConstants,
-  fstatSync as fstatSync11,
-  lstatSync as lstatSync8,
+  fstatSync as fstatSync12,
+  lstatSync as lstatSync9,
   readFileSync as readFileSync16,
   mkdirSync as mkdirSync12,
   openSync as openSync11,
@@ -9665,7 +9753,7 @@ var init_sync_lockfile = __esm(() => {
 });
 
 // src/core/store/local-lock.ts
-import { mkdirSync as mkdirSync13, readdirSync as readdirSync3, readFileSync as readFileSync17, statSync as statSync11, unlinkSync as unlinkSync8, writeFileSync as writeFileSync2 } from "node:fs";
+import { mkdirSync as mkdirSync13, readdirSync as readdirSync3, readFileSync as readFileSync17, statSync as statSync12, unlinkSync as unlinkSync8, writeFileSync as writeFileSync2 } from "node:fs";
 import { basename as basename10, dirname as dirname19, join as join25, resolve as resolve15 } from "node:path";
 function storeLockWaitMs() {
   const configured = resolveLockWaitBudgetMs();
@@ -9695,7 +9783,7 @@ function recordHolder(lockTarget, bound, sweepWriteTemps = false) {
       pid: process.pid,
       command: processCommand(),
       at: Date.now(),
-      lock: statSync11(lockDirPath(lockTarget)).ino
+      lock: statSync12(lockDirPath(lockTarget)).ino
     };
     const text = `${JSON.stringify(holder)}
 `;
@@ -9760,7 +9848,7 @@ function sweepAbandonedTemps(lockTarget, writeTemps, bound) {
 }
 function olderThan(path, ms) {
   try {
-    return Date.now() - statSync11(path).mtimeMs >= ms;
+    return Date.now() - statSync12(path).mtimeMs >= ms;
   } catch {
     return false;
   }
@@ -9803,7 +9891,7 @@ function describeLockHolder(lockTarget, now = Date.now()) {
       at: parsed.at,
       lock: parsed.lock
     };
-    if (statSync11(lockDirPath(lockTarget)).ino !== holder.lock)
+    if (statSync12(lockDirPath(lockTarget)).ino !== holder.lock)
       return null;
   } catch {
     return null;
@@ -9925,7 +10013,7 @@ var init_local_lock = __esm(() => {
 });
 
 // src/core/store/seen-shards.ts
-import { mkdirSync as mkdirSync14, readFileSync as readFileSync18, statSync as statSync12 } from "node:fs";
+import { mkdirSync as mkdirSync14, readFileSync as readFileSync18, statSync as statSync13 } from "node:fs";
 import { createHash as createHash7 } from "node:crypto";
 import { basename as basename11, dirname as dirname20, join as join26, resolve as resolve16 } from "node:path";
 function withLocalLock2(lockTarget, fn, budgetMs) {
@@ -9959,7 +10047,7 @@ function isPartition2(value) {
 }
 function stampOf2(path) {
   const observedAtMs = Date.now();
-  const stat = statSync12(path, { bigint: true, throwIfNoEntry: false });
+  const stat = statSync13(path, { bigint: true, throwIfNoEntry: false });
   return stat === undefined ? "absent" : stampKey(stat, observedAtMs);
 }
 function parseLedger2(text) {
@@ -10030,7 +10118,7 @@ function update(path, change) {
 }
 function lockHolderStamp2(path) {
   try {
-    return statSync12(`${path}.lock`).mtimeMs;
+    return statSync13(`${path}.lock`).mtimeMs;
   } catch {
     return null;
   }
@@ -10178,7 +10266,7 @@ var init_own_appends = __esm(() => {
 
 // src/core/store/read/stream-read.ts
 import { createHash as createHash8 } from "node:crypto";
-import { closeSync as closeSync14, lstatSync as lstatSync9, readSync as readSync6 } from "node:fs";
+import { closeSync as closeSync14, lstatSync as lstatSync10, readSync as readSync6 } from "node:fs";
 import { join as join27 } from "node:path";
 
 class StreamReadInterrupted2 {
@@ -10273,7 +10361,7 @@ function readShardWithTails(path, rel, partitionRoot, tails, keep, checkpoint) {
   const kept = tails.get(rel);
   let base = null;
   const observedAtMs = Date.now();
-  const now = lstatSync9(path, { bigint: true });
+  const now = lstatSync10(path, { bigint: true });
   let hash = null;
   if (kept !== undefined) {
     const size = Number(now.size);
@@ -10301,7 +10389,7 @@ function readShardWithTails(path, rel, partitionRoot, tails, keep, checkpoint) {
   }
   const fresh = scanKeeping2(path, partitionRoot, base?.size ?? 0, keep, checkpoint);
   tails.delete(rel);
-  const after = lstatSync9(path, { bigint: true });
+  const after = lstatSync10(path, { bigint: true });
   if (base !== null && !sameDevIno(after, now)) {
     return scanKeeping2(path, partitionRoot, 0, keep, checkpoint);
   }
@@ -10316,7 +10404,7 @@ function readShardWithTails(path, rel, partitionRoot, tails, keep, checkpoint) {
     return pass;
   }
   hash = base === null ? hashRange(path, partitionRoot, createHash8("sha256"), 0, pass.nextOffset) : hashRange(path, partitionRoot, base.hash.copy(), base.size, pass.nextOffset);
-  if (hash === null || !sameStamp2(after, lstatSync9(path, { bigint: true })))
+  if (hash === null || !sameStamp2(after, lstatSync10(path, { bigint: true })))
     return pass;
   tails.set(rel, {
     ino: after.ino,
@@ -10343,7 +10431,7 @@ function isShardPaths(value) {
 }
 function pathPresent2(path) {
   try {
-    return lstatSync9(path, { throwIfNoEntry: false }) !== undefined;
+    return lstatSync10(path, { throwIfNoEntry: false }) !== undefined;
   } catch {
     return true;
   }
@@ -10831,18 +10919,18 @@ import { randomBytes as randomBytes5 } from "node:crypto";
 import {
   chmodSync as chmodSync2,
   closeSync as closeSync15,
-  constants as constants6,
+  constants as constants7,
   copyFileSync,
   existsSync as existsSync6,
   fsyncSync as fsyncSync6,
   openSync as openSync12,
   linkSync as linkSync3,
-  lstatSync as lstatSync10,
+  lstatSync as lstatSync11,
   mkdirSync as mkdirSync16,
   readdirSync as readdirSync4,
   readFileSync as readFileSync20,
   rmdirSync as rmdirSync3,
-  statSync as statSync13,
+  statSync as statSync14,
   unlinkSync as unlinkSync9,
   utimesSync,
   writeFileSync as writeFileSync3,
@@ -10852,7 +10940,7 @@ import { basename as basename12, dirname as dirname22, join as join30, relative 
 function filesBelow(path) {
   let stat;
   try {
-    stat = lstatSync10(path);
+    stat = lstatSync11(path);
   } catch {
     return [];
   }
@@ -10864,7 +10952,7 @@ function filesBelow(path) {
 }
 function sameBytes(a, b) {
   try {
-    if (statSync13(a).size !== statSync13(b).size)
+    if (statSync14(a).size !== statSync14(b).size)
       return false;
     return readFileSync20(a).equals(readFileSync20(b));
   } catch {
@@ -10898,9 +10986,9 @@ function copyNoClobber(file, target) {
     return false;
   mkdirOwnerOnly(dirname22(target));
   const temp = join30(dirname22(target), `.${basename12(target)}${TEMP_INFIX}${randomBytes5(6).toString("hex")}`);
-  const { atime, mtime } = statSync13(file);
+  const { atime, mtime } = statSync14(file);
   try {
-    copyFileSync(file, temp, constants6.COPYFILE_EXCL);
+    copyFileSync(file, temp, constants7.COPYFILE_EXCL);
     if (process.platform !== "win32")
       chmodSync2(temp, 384);
     utimesSync(temp, atime, mtime);
@@ -10928,7 +11016,7 @@ function copyNoClobber(file, target) {
 function removeEmptyDirs(dir) {
   let stat;
   try {
-    stat = lstatSync10(dir);
+    stat = lstatSync11(dir);
   } catch {
     return;
   }
@@ -11154,8 +11242,8 @@ var init_machine_state = __esm(() => {
 });
 
 // src/core/store/freeze-gate.ts
-import { readFileSync as readFileSync21, statSync as statSync14 } from "node:fs";
-import { isAbsolute as isAbsolute6, join as join32, relative as relative9, resolve as resolve18 } from "node:path";
+import { readFileSync as readFileSync21, statSync as statSync15 } from "node:fs";
+import { isAbsolute as isAbsolute7, join as join32, relative as relative9, resolve as resolve18 } from "node:path";
 function isAuditLaneStoreWrite(stream, kind) {
   return AUDIT_LANE_STORE_WRITES.some((w) => w.stream === stream && w.kind === kind);
 }
@@ -11200,7 +11288,7 @@ function markerAt(path) {
   const readAtMs = Date.now();
   let stat;
   try {
-    stat = statSync14(path, { bigint: true, throwIfNoEntry: false });
+    stat = statSync15(path, { bigint: true, throwIfNoEntry: false });
   } catch {
     stat = undefined;
   }
@@ -11231,12 +11319,12 @@ function peekedMarker(pending) {
     return marker;
   for (const source of sources) {
     const rel = relative9(source.to, target);
-    if (rel === "" || rel.startsWith("..") || isAbsolute6(rel))
+    if (rel === "" || rel.startsWith("..") || isAbsolute7(rel))
       continue;
     const copy = join32(source.from, rel);
     let present;
     try {
-      present = statSync14(copy, { throwIfNoEntry: false }) !== undefined;
+      present = statSync15(copy, { throwIfNoEntry: false }) !== undefined;
     } catch {
       present = false;
     }
@@ -11421,9 +11509,9 @@ function gateHolderLiveness(gate, judge, probes) {
 var QUERY_TIMEOUT_MS2 = 15000;
 
 // src/core/migration-gate.ts
-import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
-import { mkdirSync as mkdirSync17, readFileSync as readFileSync23, realpathSync as realpathSync5, statSync as statSync15, unlinkSync as unlinkSync10 } from "node:fs";
-import { basename as basename13, dirname as dirname24, isAbsolute as isAbsolute7, join as join33, relative as relative10, resolve as resolve19, sep as sep7 } from "node:path";
+import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
+import { mkdirSync as mkdirSync17, readFileSync as readFileSync23, realpathSync as realpathSync6, statSync as statSync16, unlinkSync as unlinkSync10 } from "node:fs";
+import { basename as basename13, dirname as dirname24, isAbsolute as isAbsolute8, join as join33, relative as relative10, resolve as resolve19, sep as sep7 } from "node:path";
 function gateRunKind(gate) {
   if (gate.run_id.startsWith("migrate-"))
     return GATE_RUN_KIND.migration;
@@ -11440,7 +11528,7 @@ function canonicalVault(vault) {
   resolveCount++;
   let path;
   try {
-    path = realpathSync5(vault);
+    path = realpathSync6(vault);
   } catch {
     path = resolve19(vault);
   }
@@ -11574,7 +11662,7 @@ function gateNamesCached(text, gate, vault) {
 function fsIdentity(path) {
   statCount++;
   try {
-    const stat = statSync15(path, { bigint: true, throwIfNoEntry: false });
+    const stat = statSync16(path, { bigint: true, throwIfNoEntry: false });
     return stat === undefined ? "missing" : `${stat.dev}:${stat.ino}`;
   } catch {
     return "unreadable";
@@ -11693,12 +11781,12 @@ var init_migration_gate = __esm(() => {
   });
   NAMES = new Map;
   HOLDERS = new Map;
-  JUDGE = new AsyncLocalStorage2;
-  REFUSALS = new AsyncLocalStorage2;
+  JUDGE = new AsyncLocalStorage3;
+  REFUSALS = new AsyncLocalStorage3;
 });
 
 // src/core/brain/vault-identity.ts
-import { existsSync as existsSync8, readFileSync as readFileSync24, statSync as statSync16 } from "node:fs";
+import { existsSync as existsSync8, readFileSync as readFileSync24, statSync as statSync17 } from "node:fs";
 import { join as join34, resolve as resolve20 } from "node:path";
 function vaultIdentityPath(vault) {
   return ensureInsideVault(join34(vault, BRAIN_ROOT_REL, VAULT_IDENTITY_FILE), vault);
@@ -11729,7 +11817,7 @@ function currentVaultId(root) {
   const readAtMs = Date.now();
   let stat;
   try {
-    stat = statSync16(path, { bigint: true, throwIfNoEntry: false });
+    stat = statSync17(path, { bigint: true, throwIfNoEntry: false });
   } catch {
     stat = undefined;
   }
@@ -12285,9 +12373,9 @@ var init_wikilink = __esm(() => {
 });
 
 // src/core/fs-utils.ts
-import { statSync as statSync17 } from "node:fs";
+import { statSync as statSync18 } from "node:fs";
 function statOrAbsent(p) {
-  return statSync17(p, { throwIfNoEntry: false });
+  return statSync18(p, { throwIfNoEntry: false });
 }
 function isDir(p) {
   try {
@@ -12792,10 +12880,10 @@ var init_fold_signals = __esm(() => {
 });
 
 // src/core/store/caller-reach.ts
-import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
 var storage2;
 var init_caller_reach = __esm(() => {
-  storage2 = new AsyncLocalStorage3;
+  storage2 = new AsyncLocalStorage4;
 });
 
 // src/core/store/read/read-view.ts
@@ -12943,7 +13031,7 @@ var init_viewed_read = __esm(() => {
 
 // src/core/store/shard-quarantine.ts
 import { createHash as createHash10 } from "node:crypto";
-import { closeSync as closeSync16, readFileSync as readFileSync26, readSync as readSync7, statSync as statSync18 } from "node:fs";
+import { closeSync as closeSync16, readFileSync as readFileSync26, readSync as readSync7, statSync as statSync19 } from "node:fs";
 import { join as join37, resolve as resolve22 } from "node:path";
 function ledgerPath2(root) {
   const key = createHash10("sha256").update(resolve22(root)).digest("hex").slice(0, 32);
@@ -12951,7 +13039,7 @@ function ledgerPath2(root) {
 }
 function stampOf3(path) {
   const observedAtMs = Date.now();
-  const stat = statSync18(path, { bigint: true, throwIfNoEntry: false });
+  const stat = statSync19(path, { bigint: true, throwIfNoEntry: false });
   return stat === undefined ? "absent" : stampKey(stat, observedAtMs);
 }
 function quarantineStamp(root) {
@@ -12977,7 +13065,7 @@ var init_shard_quarantine = __esm(() => {
 });
 
 // src/core/store/read/store-entities.ts
-import { lstatSync as lstatSync11, statSync as statSync19 } from "node:fs";
+import { lstatSync as lstatSync12, statSync as statSync20 } from "node:fs";
 function sharedCountersOf(history, privateIds) {
   const out = Object.fromEntries(PREFERENCE_COUNTER_FIELDS.map((name) => [name, 0]));
   for (const record of history) {
@@ -13033,7 +13121,7 @@ function fingerprintOf(store) {
 `);
 }
 function shardFileStamp(path) {
-  const s = statSync19(path, { bigint: true });
+  const s = statSync20(path, { bigint: true });
   const id = identityOfStats(s);
   const identity = id === null ? "no-identity" : `${id.dev}:${id.ino}`;
   return `${identity}:${s.size}:${s.mtimeNs}:${s.ctimeNs}`;
@@ -13455,7 +13543,7 @@ var REPAIRS_DIR = "repairs", REQUIREMENTS_FILE = "requirements.json";
 var init_device_state_files = () => {};
 
 // src/core/store/requirement-gate.ts
-import { statSync as statSync20 } from "node:fs";
+import { statSync as statSync21 } from "node:fs";
 function readKeptRequirements(deviceStateDir) {
   const raw = readJsonObject(repairsPath(deviceStateDir, REQUIREMENTS_FILE));
   const list = raw?.["requirements"];
@@ -13499,7 +13587,7 @@ function assertKindsAllowed(deviceStateDir, inputs) {
   const path = repairsPath(deviceStateDir, REQUIREMENTS_FILE);
   let stamp;
   try {
-    const st = statSync20(path);
+    const st = statSync21(path);
     stamp = `${st.size}:${st.mtimeMs}`;
   } catch {
     return;
@@ -13555,7 +13643,7 @@ var init_requirement_gate = __esm(() => {
 });
 
 // src/core/store/process-lock.ts
-import { readFileSync as readFileSync28, statSync as statSync21, unlinkSync as unlinkSync11, writeSync as writeSync7 } from "node:fs";
+import { readFileSync as readFileSync28, statSync as statSync22, unlinkSync as unlinkSync11, writeSync as writeSync7 } from "node:fs";
 function parseHolder(text) {
   try {
     const v = JSON.parse(text);
@@ -13575,7 +13663,7 @@ function readHolder(path) {
   let text;
   let mtimeMs;
   try {
-    mtimeMs = statSync21(path).mtimeMs;
+    mtimeMs = statSync22(path).mtimeMs;
     text = readFileSync28(path, "utf8");
   } catch (err) {
     if (err.code === "ENOENT")
@@ -13951,7 +14039,7 @@ var init_protection_store = __esm(() => {
 
 // src/core/store/lane-fold-cache.ts
 import { createHash as createHash11 } from "node:crypto";
-import { statSync as statSync22 } from "node:fs";
+import { statSync as statSync23 } from "node:fs";
 function laneFoldIncomplete(fold) {
   return fold.unreadable.length > 0 || fold.pendingBlobs.some((blob) => blob.startsWith("private/"));
 }
@@ -13969,7 +14057,7 @@ function laneFingerprintOf(store, partitions) {
     for (const shard of listShards2(partitionDir2(store.root, partition), { stream: "events" })) {
       let stamp = "missing";
       try {
-        const stat = statSync22(shard.path);
+        const stat = statSync23(shard.path);
         stamp = `${stat.size}:${stat.mtimeMs}`;
       } catch {}
       parts.push(`${partition}/${shard.rel}=${stamp}`);
@@ -14255,8 +14343,8 @@ var init_memory_ids = __esm(() => {
 });
 
 // src/core/brain/artifact-ref-resolve.ts
-import { isAbsolute as isAbsolute8, join as join40 } from "node:path";
-import { existsSync as existsSync9, statSync as statSync23 } from "node:fs";
+import { isAbsolute as isAbsolute9, join as join40 } from "node:path";
+import { existsSync as existsSync9, statSync as statSync24 } from "node:fs";
 function laneShaped(bare) {
   if (bare.trim() === "" || /[\r\n]/.test(bare))
     return false;
@@ -14309,8 +14397,8 @@ function laneRefMatch(vault, ref, scope = artifactRefScope(vault)) {
     const spelled = posixRel(unbracket(ref));
     if (spelled.length === 0)
       return NO_LANE_REF;
-    const bare = isAbsolute8(spelled) ? vaultRelative(spelled, vault) : spelled;
-    if (bare.length === 0 || isAbsolute8(bare))
+    const bare = isAbsolute9(spelled) ? vaultRelative(spelled, vault) : spelled;
+    if (bare.length === 0 || isAbsolute9(bare))
       return NO_LANE_REF;
     const canonical = canonicalLaneSpelling(bare);
     if (!laneShaped(canonical))
@@ -14468,7 +14556,7 @@ function isVaultFile(vault, rel) {
   if (!pathIsInside(join40(vault, rel), vault))
     return false;
   try {
-    return statSync23(join40(vault, rel)).isFile();
+    return statSync24(join40(vault, rel)).isFile();
   } catch {
     return false;
   }
@@ -14477,7 +14565,7 @@ function resolveArtifactRef(vault, ref, scope = artifactRefScope(vault), laneMat
   const spelled = posixRel(unbracket(ref));
   if (spelled.length === 0)
     return null;
-  const bare = canonicalLaneSpelling(isAbsolute8(spelled) ? vaultRelative(spelled, vault) : spelled);
+  const bare = canonicalLaneSpelling(isAbsolute9(spelled) ? vaultRelative(spelled, vault) : spelled);
   if (bare.length === 0)
     return null;
   if (bare.endsWith(MARKDOWN_EXT))
@@ -14547,7 +14635,7 @@ var init_private_region = __esm(() => {
 });
 
 // src/core/store/reference-privacy.ts
-import { existsSync as existsSync10, statSync as statSync24 } from "node:fs";
+import { existsSync as existsSync10, statSync as statSync25 } from "node:fs";
 import { resolve as resolve23 } from "node:path";
 function namesAPage(ref) {
   const trimmed = ref.trim();
@@ -14678,14 +14766,23 @@ var init_reference_privacy = __esm(() => {
 });
 
 // src/core/vault-adapter/vault-binding.ts
-import { existsSync as existsSync11, mkdirSync as mkdirSync19, readFileSync as readFileSync29, realpathSync as realpathSync6, renameSync as renameSync3, statSync as statSync25 } from "node:fs";
-import { dirname as dirname28, join as join41, resolve as resolve24 } from "node:path";
+import {
+  copyFileSync as copyFileSync2,
+  existsSync as existsSync11,
+  mkdirSync as mkdirSync19,
+  readdirSync as readdirSync7,
+  readFileSync as readFileSync29,
+  realpathSync as realpathSync7,
+  renameSync as renameSync3,
+  statSync as statSync26
+} from "node:fs";
+import { basename as basename16, dirname as dirname28, join as join41, resolve as resolve24 } from "node:path";
 function vaultBindingPath() {
   return join41(storesStateDir(processDirsEnv()), VAULT_BINDING_FILE);
 }
 function realPathOf(vault) {
   try {
-    return realpathSync6(vault);
+    return realpathSync7(vault);
   } catch {
     return resolve24(vault);
   }
@@ -14693,7 +14790,7 @@ function realPathOf(vault) {
 function identityOf(vault) {
   const path = realPathOf(vault);
   try {
-    const stat = statSync25(path, { bigint: true });
+    const stat = statSync26(path, { bigint: true });
     if (stat.ino === 0n)
       return { path, dev: null, ino: null };
     return { path, dev: stat.dev.toString(), ino: stat.ino.toString() };
@@ -14714,6 +14811,9 @@ function isBinding(value) {
   return typeof v["root"] === "string" && typeof v["store_id"] === "string" && typeof v["device"] === "string" && typeof v["vault"] === "string" && nullableString(v["dev"]) && nullableString(v["ino"]) && typeof v["bound_at"] === "string";
 }
 function readVaultBindings(path = vaultBindingPath()) {
+  return readBindingEntries(path).filter(isBinding);
+}
+function readBindingEntries(path) {
   let text = null;
   for (let attempt = 0;attempt < READ_ATTEMPTS2 && text === null; attempt++) {
     if (attempt > 0)
@@ -14736,7 +14836,7 @@ function readVaultBindings(path = vaultBindingPath()) {
   const bindings = parsed?.bindings;
   if (!Array.isArray(bindings))
     throw new VaultBindingsUnreadableError(path);
-  return bindings.filter(isBinding);
+  return bindings;
 }
 function sameStore(binding, root, storeId) {
   if (storeId !== null)
@@ -14846,24 +14946,24 @@ var init_origin_channel = __esm(() => {
 });
 
 // src/core/store/operation-scope.ts
-import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage5 } from "node:async_hooks";
 function activeOperationPrivate() {
   return storage3.getStore()?.() ?? false;
 }
 var storage3;
 var init_operation_scope = __esm(() => {
-  storage3 = new AsyncLocalStorage4;
+  storage3 = new AsyncLocalStorage5;
 });
 
 // src/core/store/dual-write.ts
-import { readFileSync as readFileSync30, realpathSync as realpathSync7 } from "node:fs";
+import { readFileSync as readFileSync30, realpathSync as realpathSync8 } from "node:fs";
 function isSameStore(handle, identity) {
   if (handle.storeId !== identity.storeId)
     return false;
   if (handle.root === identity.root)
     return true;
   try {
-    return realpathSync7(handle.root) === realpathSync7(identity.root);
+    return realpathSync8(handle.root) === realpathSync8(identity.root);
   } catch {
     return false;
   }
@@ -15379,7 +15479,7 @@ var init_store_write = __esm(() => {
 
 // src/core/reliability/audit.ts
 import { closeSync as closeSync17, fsyncSync as fsyncSync7, mkdirSync as mkdirSync22, openSync as openSync13, writeFileSync as writeFileSync6 } from "node:fs";
-import { basename as basename16, join as join44 } from "node:path";
+import { basename as basename17, join as join44 } from "node:path";
 function appendAuditRecord(auditRoot, record, vault, options = {}) {
   const timestamp = new Date(record.timestamp);
   if (!Number.isFinite(timestamp.getTime())) {
@@ -15395,7 +15495,7 @@ function appendAuditRecord(auditRoot, record, vault, options = {}) {
     legacy: () => appendLegacyAuditLine(auditRoot, timestamp, line),
     store: () => {
       const written = JSON.parse(line);
-      const row = { audit_dir: basename16(auditRoot), record: written };
+      const row = { audit_dir: basename17(auditRoot), record: written };
       const agent = isRecordLabel2(written.actor) ? written.actor : undefined;
       if (options.attestsShared === true) {
         return ledgerRowRecord(DUAL_WRITE_LEDGERS.reliabilityAudit, row, "shared", agent);
@@ -15403,7 +15503,7 @@ function appendAuditRecord(auditRoot, record, vault, options = {}) {
       return auditRowRecord(DUAL_WRITE_LEDGERS.reliabilityAudit, row, agent, auditRowNamesPrivatePage(vault, written));
     },
     context,
-    ...options.failOpen === true || basename16(auditRoot) === HOOK_AUDIT_TRAIL ? { failOpen: true } : {}
+    ...options.failOpen === true || basename17(auditRoot) === HOOK_AUDIT_TRAIL ? { failOpen: true } : {}
   });
   if (routed.mode === "legacy")
     return routed.value;
@@ -16166,7 +16266,7 @@ var init_crypto = __esm(() => {
 });
 
 // src/core/brain/secrets/owner-copy.ts
-import { chmodSync as chmodSync5, copyFileSync as copyFileSync2, mkdirSync as mkdirSync24 } from "node:fs";
+import { chmodSync as chmodSync5, copyFileSync as copyFileSync3, mkdirSync as mkdirSync24 } from "node:fs";
 import { dirname as dirname33, relative as relative12, resolve as resolve26, sep as sep9 } from "node:path";
 function ensureOwnerOnlyRoot(root, protectToOwner) {
   requireOwnerProtection(protectToOwner);
@@ -16192,7 +16292,7 @@ function copyOwnerOnly(source, target, root, protectToOwner) {
     for (const folder of foldersFrom(root, dirname33(target)))
       chmodSync5(folder, DIR_MODE);
   }
-  copyFileSync2(source, target);
+  copyFileSync3(source, target);
   if (process.platform !== "win32")
     chmodSync5(target, FILE_MODE);
 }
@@ -16228,11 +16328,11 @@ __export(exports_store, {
 import {
   chmodSync as chmodSync6,
   existsSync as existsSync13,
-  readdirSync as readdirSync7,
+  readdirSync as readdirSync8,
   readFileSync as readFileSync35,
   renameSync as renameSync4,
   rmSync,
-  statSync as statSync26,
+  statSync as statSync27,
   writeFileSync as writeFileSync8
 } from "node:fs";
 import { randomBytes as randomBytes9 } from "node:crypto";
@@ -16246,7 +16346,7 @@ function secretsDir(vault, protectToOwner) {
 function adoptVaultSecrets(legacy, dir, protectToOwner) {
   if (legacy === dir || existsSync13(dir) || !existsSync13(legacy))
     return;
-  const names = readdirSync7(legacy).filter((name) => statSync26(join46(legacy, name)).isFile());
+  const names = readdirSync8(legacy).filter((name) => statSync27(join46(legacy, name)).isFile());
   if (names.length === 0)
     return;
   const staging = `${dir}.adopt-${randomBytes9(8).toString("hex")}`;
@@ -16493,7 +16593,7 @@ function readStore(vault, protectToOwner) {
   protectToOwner(path, "file");
   if (process.platform !== "win32") {
     try {
-      if ((statSync26(path).mode & 511) !== 384)
+      if ((statSync27(path).mode & 511) !== 384)
         chmodSync6(path, 384);
     } catch (err) {
       protectToOwner.warn(`warning: could not re-apply owner-only mode to the secrets store: ` + `${path}: ${err instanceof Error ? err.message : String(err)}
@@ -16848,24 +16948,24 @@ function probeVaultDirectory(vault) {
 init_connection_context();
 
 // src/core/install/launcher-check.ts
-import { lstatSync as lstatSync15, readFileSync as readFileSync37 } from "node:fs";
+import { lstatSync as lstatSync16, readFileSync as readFileSync37 } from "node:fs";
 import { join as join51 } from "node:path";
 
 // src/core/install/installed-version.ts
 import {
   closeSync as closeSync20,
-  constants as constants7,
-  fstatSync as fstatSync12,
-  lstatSync as lstatSync12,
+  constants as constants8,
+  fstatSync as fstatSync13,
+  lstatSync as lstatSync13,
   opendirSync,
   openSync as openSync16,
   readSync as readSync8,
-  realpathSync as realpathSync9
+  realpathSync as realpathSync10
 } from "node:fs";
-import { basename as basename17, dirname as dirname35, isAbsolute as isAbsolute9, join as join48, relative as relative13, resolve as resolve28 } from "node:path";
+import { basename as basename18, dirname as dirname35, isAbsolute as isAbsolute10, join as join48, relative as relative13, resolve as resolve28 } from "node:path";
 
 // src/core/install/origin.ts
-import { readFileSync as readFileSync36, realpathSync as realpathSync8 } from "node:fs";
+import { readFileSync as readFileSync36, realpathSync as realpathSync9 } from "node:fs";
 import { dirname as dirname34, join as join47, resolve as resolve27 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 var RUNNER_CACHE_PATHS = [["_npx"], ["install", "cache"]];
@@ -16894,7 +16994,7 @@ function packageRootFrom(start) {
     try {
       const manifest = JSON.parse(readFileSync36(join47(current, "package.json"), "utf8"));
       if (manifest.name === "open-second-brain")
-        return realpathSync8(current);
+        return realpathSync9(current);
     } catch {}
     const parent = dirname34(current);
     if (parent === current)
@@ -16962,7 +17062,7 @@ function ownedByUser(stat, identity) {
 }
 function realPath(path) {
   try {
-    return realpathSync9(path);
+    return realpathSync10(path);
   } catch {
     return null;
   }
@@ -16975,17 +17075,17 @@ function manifestVersionOf(text) {
     return null;
   }
 }
-var NO_FOLLOW4 = constants7.O_NOFOLLOW ?? 0;
-var NO_WAIT = constants7.O_NONBLOCK ?? 0;
+var NO_FOLLOW4 = constants8.O_NOFOLLOW ?? 0;
+var NO_WAIT = constants8.O_NONBLOCK ?? 0;
 function readSeenFile(path, seen, maxBytes = RECORD_MAX_BYTES) {
   let fd;
   try {
-    fd = openSync16(path, constants7.O_RDONLY | NO_FOLLOW4 | NO_WAIT);
+    fd = openSync16(path, constants8.O_RDONLY | NO_FOLLOW4 | NO_WAIT);
   } catch {
     return null;
   }
   try {
-    const opened = fstatSync12(fd);
+    const opened = fstatSync13(fd);
     if (!opened.isFile())
       return null;
     if (posix13 && (opened.ino !== seen.ino || opened.dev !== seen.dev))
@@ -17011,7 +17111,7 @@ function trustedManifestVersion(real, identity) {
   const path = join48(real, "package.json");
   let seen;
   try {
-    seen = lstatSync12(path);
+    seen = lstatSync13(path);
   } catch {
     return { reason: "manifest" };
   }
@@ -17032,11 +17132,11 @@ function trustedFolderVersion(folder, pluginFolder, identity) {
     return { reason: "missing" };
   if (dirname35(real) !== realPlugin)
     return { reason: "link" };
-  if (parseVersion(basename17(real)) === null)
+  if (parseVersion(basename18(real)) === null)
     return { reason: "not-a-version" };
   if (posix13) {
     try {
-      if (!ownedByUser(lstatSync12(real), identity))
+      if (!ownedByUser(lstatSync13(real), identity))
         return { reason: "owner" };
     } catch {
       return { reason: "missing" };
@@ -17049,7 +17149,7 @@ function checkVersionFolder(folder, pluginFolder, options) {
   const found = trustedFolderVersion(folder, pluginFolder, identityOf2(options));
   if ("reason" in found)
     return { folder, version: null, trusted: false, reason: found.reason };
-  const name = basename17(found.real);
+  const name = basename18(found.real);
   if (found.version !== name) {
     return { folder, version: null, trusted: false, reason: "manifest" };
   }
@@ -17100,7 +17200,7 @@ function unusableRecord(location, layout, reason) {
   };
 }
 function absoluteProjectPath(path) {
-  return posix13 ? isAbsolute9(path) : /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(path);
+  return posix13 ? isAbsolute10(path) : /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/])/.test(path);
 }
 function entryScope(value) {
   return value === "user" || value === "project" || value === "local" ? value : null;
@@ -17114,7 +17214,7 @@ function readInstallRecord(root, options) {
   const { recordPath, pluginFolder } = location;
   let stat;
   try {
-    stat = lstatSync12(recordPath);
+    stat = lstatSync13(recordPath);
   } catch (error) {
     return unusableRecord(location, "plugin-cache", error.code === "ENOENT" ? "missing" : "unreadable");
   }
@@ -17217,7 +17317,7 @@ init_platform_dirs2();
 
 // src/core/install/launcher-layout.ts
 init_platform_dirs2();
-import { existsSync as existsSync15, lstatSync as lstatSync13, realpathSync as realpathSync10 } from "node:fs";
+import { existsSync as existsSync15, lstatSync as lstatSync14, realpathSync as realpathSync11 } from "node:fs";
 import { join as join49, relative as relative14, resolve as resolve29 } from "node:path";
 
 // src/core/board/regular-file.ts
@@ -17244,7 +17344,7 @@ function samePath3(a, b) {
 }
 function realOrResolved(path) {
   try {
-    return realpathSync10(path);
+    return realpathSync11(path);
   } catch {
     return resolve29(path);
   }
@@ -17421,7 +17521,7 @@ function readPointer(dir, platform) {
   const file = join49(dir, POINTER_NAME);
   let seen;
   try {
-    seen = lstatSync13(file);
+    seen = lstatSync14(file);
   } catch {
     return null;
   }
@@ -17435,7 +17535,7 @@ function pointerWorks(root, platform) {
 }
 
 // src/core/install/launcher-entry-state.ts
-import { existsSync as existsSync16, lstatSync as lstatSync14, readlinkSync as readlinkSync3, realpathSync as realpathSync11 } from "node:fs";
+import { existsSync as existsSync16, lstatSync as lstatSync15, readlinkSync as readlinkSync4, realpathSync as realpathSync12 } from "node:fs";
 import { dirname as dirname36, join as join50, resolve as resolve30, sep as sep10 } from "node:path";
 init_platform_dirs2();
 var LAUNCHER_MARKER = "rem open-second-brain launcher -> ";
@@ -17465,16 +17565,16 @@ var FILE = { kind: "file", target: null, o2b: false, dangling: false };
 function posixEntryState(link, name, launcherDir) {
   let raw;
   try {
-    if (!lstatSync14(link).isSymbolicLink())
+    if (!lstatSync15(link).isSymbolicLink())
       return FILE;
-    raw = readlinkSync3(link);
+    raw = readlinkSync4(link);
   } catch (error) {
     return error.code === "ENOENT" ? ABSENT : { kind: "other", target: null, o2b: false, dangling: false };
   }
   const target = resolve30(dirname36(link), raw);
   let real = null;
   try {
-    real = realpathSync11(link);
+    real = realpathSync12(link);
   } catch {}
   const dangling = real === null || !existsSync16(real);
   const o2b = looksLikeScript(target, name, "linux");
@@ -17540,7 +17640,7 @@ function versionOf(folder) {
 }
 function statOf(path) {
   try {
-    return lstatSync15(path);
+    return lstatSync16(path);
   } catch {
     return null;
   }
@@ -17651,13 +17751,13 @@ init_vault_unexaminable();
 import {
   chmodSync as chmodSync7,
   existsSync as existsSync18,
-  fchmodSync,
-  lstatSync as lstatSync16,
+  fchmodSync as fchmodSync2,
+  lstatSync as lstatSync17,
   mkdirSync as mkdirSync25,
   openSync as openSync17,
   readFileSync as readFileSync38,
   rmSync as rmSync2,
-  statSync as statSync27,
+  statSync as statSync28,
   writeSync as writeSync10,
   closeSync as closeSync21
 } from "node:fs";
@@ -17666,7 +17766,7 @@ import { dirname as dirname38, join as join53 } from "node:path";
 // src/core/project-history/partner/codegraph.ts
 init_config();
 init_fs_utils();
-import { existsSync as existsSync17, readdirSync as readdirSync8, realpathSync as realpathSync12 } from "node:fs";
+import { existsSync as existsSync17, readdirSync as readdirSync9, realpathSync as realpathSync13 } from "node:fs";
 import { dirname as dirname37, join as join52, resolve as resolve31 } from "node:path";
 
 // src/core/project-history/project-manifests.ts
@@ -17802,7 +17902,7 @@ function findCodeProjects(opts) {
   if (isDir(vaultParent)) {
     let entries = [];
     try {
-      entries = readdirSync8(vaultParent);
+      entries = readdirSync9(vaultParent);
     } catch {
       entries = [];
     }
@@ -18022,7 +18122,7 @@ function resolveRealpath(value) {
   if (!value)
     return null;
   try {
-    return realpathSync12(value);
+    return realpathSync13(value);
   } catch {
     return value;
   }
@@ -18085,7 +18185,7 @@ function checkConfigWriteable(config) {
       createdForCheck = true;
     const fd = openSync17(config, "a", 384);
     if (createdForCheck && process.platform !== "win32")
-      fchmodSync(fd, 384);
+      fchmodSync2(fd, 384);
     writeSync10(fd, "");
     closeSync21(fd);
     if (createdForCheck)
@@ -18109,7 +18209,7 @@ function checkConfigPermissions(config) {
     };
   }
   try {
-    const stat = statSync27(config, { throwIfNoEntry: false });
+    const stat = statSync28(config, { throwIfNoEntry: false });
     if (stat === undefined) {
       return {
         name: "config_permissions",
@@ -18125,7 +18225,7 @@ function checkConfigPermissions(config) {
       };
     }
     if ((stat.mode & 63) !== 0) {
-      const updateRepairs = lstatSync16(config).isFile();
+      const updateRepairs = lstatSync17(config).isFile();
       return {
         name: "config_permissions",
         ok: false,

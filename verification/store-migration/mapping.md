@@ -55,7 +55,8 @@ automatic transition by `auto-transition.ts` `runAutoTransition`, and the
 same temporary machines.
 
 The kept removal trace drives the archive move to the destination collision
-through `removeLegacyEntry`, catches the real interruption the move loop
+(a file at the archive place of `Brain`, and one where the first would be
+kept, since a taken place alone is set aside) through `removeLegacyEntry`, catches the real interruption the move loop
 raises after the first root moved, clears the collision, and drives the
 resumed `removeLegacyEntry` that finishes the remaining root and writes the
 marker last. The kept rollback trace drives the restore and the replay

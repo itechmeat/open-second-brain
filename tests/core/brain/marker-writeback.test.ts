@@ -665,3 +665,33 @@ describe("apply mode - consumption failure surfaces applied-unconsumed", () => {
     },
   );
 });
+
+test("a page that cannot be changed safely is one refused row, and the others are applied", async () => {
+  writeConfig({ markerWriteback: true });
+  writePaper("Notes/paper.md");
+  writePaper("Notes/held.md");
+  const held = join(vault, "Notes", "held.md");
+  const page = readFileSync(held, "utf8").replace(
+    "type: paper\n",
+    "type: paper\nattributes: # none\n",
+  );
+  writeFileSync(held, page);
+  writeSource(
+    "Notes/journal.md",
+    "@o2b set note=held field=status value=queued",
+    "@o2b set note=paper field=status value=queued",
+  );
+  const report = await applyMarkerWritebacks(vault, {
+    policy: testRulePolicy,
+    platformDirsEnv: processDirsEnv(),
+    files: ["Notes/journal.md"],
+    apply: true,
+    agent: "claude-dev-agent",
+    now: NOW,
+    configPath: defaultConfigPath(),
+  });
+  expect(report.entries.map((e) => e.status)).toEqual(["refused", "applied"]);
+  expect(report.entries[0]!.error).toContain('"attributes"');
+  expect(readFileSync(held, "utf8")).toBe(page);
+  expect(attrsOf("Notes/paper.md")).toEqual({ status: "queued" });
+});

@@ -44,7 +44,7 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";
 import {
   autoTransitionEntry,
-  COLLISION_FILE,
+  blockDestination,
   countMigrated,
   CRASH_AFTER_RECORD,
   CRASH_AFTER_REPLAY,
@@ -53,6 +53,7 @@ import {
   makeSandbox,
   migrateStoreEntry,
   productionHost,
+  replacedOf,
   readAllText,
   removeLegacyEntry,
   rollbackEntry,
@@ -604,8 +605,7 @@ async function nothingLeavesUnkept(history: {
       at.toISOString().replace(/[:.]/g, "-"),
     );
     if (history.collision) {
-      mkdirSync(join(archive, "Brain"), { recursive: true });
-      writeFileSync(join(archive, "Brain", COLLISION_FILE), `already-here-${history.text}`);
+      blockDestination(archive, `already-here-${history.text}`);
     }
     let result: ReturnType<typeof removeLegacyEntry> | null = null;
     let caught: unknown = null;
@@ -651,6 +651,22 @@ async function nothingLeavesUnkept(history: {
         throw violation(
           "nothingLeavesUnkept",
           "the interrupted removal left no journal before the move stopped",
+        );
+      }
+      // With room to keep it, what holds the destination is set aside and the move ends.
+      rmSync(replacedOf(archive));
+      const resumed = removeLegacyEntry(sandbox.vault, sandbox.configPath, { now: at });
+      const aside = join(replacedOf(archive), "Brain");
+      if (
+        !resumed.removed ||
+        existsSync(join(sandbox.vault, "Brain")) ||
+        !existsSync(join(archive, "Brain", "inbox", "2026-11-05-page.md")) ||
+        resumed.replaced !== replacedOf(archive) ||
+        readFileSync(aside, "utf8") !== `already-here-${history.text}`
+      ) {
+        throw violation(
+          "nothingLeavesUnkept",
+          "the resumed removal did not keep both the tree and what held its destination",
         );
       }
     } else {

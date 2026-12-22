@@ -149,6 +149,7 @@ const TYPE_ONLY_MEMBERS = [
   "source_missing",
   "destination_required",
   "destination_forbidden",
+  "reference_scan_incomplete",
   "destination_occupied",
   "destination_unchanged",
   "destination_inside_source",

@@ -41,6 +41,8 @@ const WRITE_CALL_RE = new RegExp(
       "atomicWriteText",
       "atomicCreateFileSyncExclusive",
       "writeFrontmatterAtomic",
+      "editPageFrontmatter",
+      "writeEditedPage",
       "withTempFile",
       "appendAuditRecord",
       "openSync",

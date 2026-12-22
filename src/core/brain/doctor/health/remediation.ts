@@ -23,7 +23,7 @@ import type { PlatformDirsEnv } from "../../../paths/index.ts";
 import { join } from "node:path";
 
 import { ensureInsideVault, vaultRelative } from "../../../path-safety.ts";
-import { parseFrontmatter, writeFrontmatterAtomic } from "../../../vault.ts";
+import { FrontmatterEditError, editPageFrontmatter } from "../../../vault.ts";
 import { REPAIR_VERDICT, requireRepairCapability } from "../../applier-capability.ts";
 import { computeContentHash, verifyContentHash } from "../../../integrity/index.ts";
 import { brainDirs, preferencePath } from "../../paths.ts";
@@ -314,6 +314,8 @@ export function planRemediation(
  *
  * Returns true when a write happened, false when the file is gone, the
  * hash was already correct, or the lock could not be acquired.
+ *
+ * @throws {FrontmatterEditError} when the page is left as it was.
  */
 function restampContentHash(
   vault: string,
@@ -346,9 +348,7 @@ function restampContentHash(
       slug,
       frontmatter: { _content_hash: correct },
       legacy: () => {
-        const [meta, body] = parseFrontmatter(path);
-        meta["_content_hash"] = correct;
-        writeFrontmatterAtomic(path, meta, body, { overwrite: true });
+        editPageFrontmatter(path, { _content_hash: correct });
       },
     });
     return true;
@@ -415,7 +415,14 @@ export function applyRemediation(
     }
     let didWrite = false;
     if (step.action === "restamp-content-hash") {
-      didWrite = restampContentHash(vault, step.target, opts.platformDirsEnv);
+      try {
+        didWrite = restampContentHash(vault, step.target, opts.platformDirsEnv);
+      } catch (err) {
+        // The page cannot be changed without losing something: left as it is.
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        skipped.push({ ...step, detail: `${step.detail}; left as it is: ${err.message}` });
+        continue;
+      }
     } else if (step.action === "harden-permissions") {
       didWrite = hardenPermissions(vault, step.target);
     }

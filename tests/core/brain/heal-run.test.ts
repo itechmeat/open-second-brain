@@ -72,6 +72,44 @@ describe("runHealEnrichment safety", () => {
   });
 });
 
+describe("what heal keeps on a page", () => {
+  test("adds the title and the link and leaves every other byte", () => {
+    note("Blue Lamp.md", "---\ntitle: Blue Lamp\n---\n\nA lamp.\n");
+    const block =
+      "# my own comment\nlocation:\n  city: Lyon\n  hotel: 'Grand'\nitems:\n" +
+      "  - name: tent\n    price: 90\nsummary: |\n  line one\n  line two\n";
+    const titled = note("Trip.md", `---\ntitle: Trip\n${block}---\n\nWe took the Blue Lamp.\n\n`);
+    const untitled = note(
+      "Plan.md",
+      `\uFEFF---\n${block}---\n# Plan\n\nBring the Blue Lamp.`.replaceAll("\n", "\r\n"),
+    );
+    expect(runHealEnrichment(vault)).toMatchObject({ enriched: 2, skipped: [] });
+    expect(readFileSync(titled, "utf8")).toBe(
+      `---\ntitle: Trip\n${block}---\n\nWe took the [[Blue Lamp]].\n\n`,
+    );
+    expect(readFileSync(untitled, "utf8")).toBe(
+      `\uFEFF---\n${block}title: Plan\n---\n# Plan\n\nBring the [[Blue Lamp]].`.replaceAll(
+        "\n",
+        "\r\n",
+      ),
+    );
+  });
+
+  test("leaves a page it cannot change safely and says why", () => {
+    note("Blue Lamp.md", "---\ntitle: Blue Lamp\n---\n\nA lamp.\n");
+    const open = note("Open.md", "---\nstatus: draft\n\nThe Blue Lamp.\n");
+    const latin = join(vault, "Latin.md");
+    writeFileSync(latin, Buffer.from("---\ntitle: Caf\xe9\n---\nThe Blue Lamp.\n", "latin1"));
+    const list = note("List.md", "---\ntitle:\n  - One\n  - Two\n---\n# Other\n");
+    const before = [open, latin, list].map((path) => readFileSync(path));
+
+    const result = runHealEnrichment(vault);
+    expect(result.enriched).toBe(0);
+    expect(result.skipped.map((page) => page.path).toSorted()).toEqual([latin, open].toSorted());
+    expect([open, latin, list].map((path) => readFileSync(path))).toEqual(before);
+  });
+});
+
 describe("where the deadline is actually honoured", () => {
   /** A guard that never trips and counts how often it was consulted. */
   function countingGuard(): { guard: Safeguard; count: () => number } {

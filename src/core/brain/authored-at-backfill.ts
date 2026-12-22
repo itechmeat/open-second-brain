@@ -30,12 +30,18 @@
  * import path.
  */
 
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { BRAIN_INBOX_REL } from "./paths.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "./types.ts";
-import { parseFrontmatter, writeFrontmatterAtomic } from "../vault.ts";
+import {
+  editFrontmatterText,
+  FrontmatterEditError,
+  parseFrontmatter,
+  readPageForEdit,
+  writeEditedPage,
+} from "../vault.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { readStoreEntities } from "../store/read/store-entities.ts";
 import { SIGNAL_FOLDER, signalPageRel } from "../store/read/memory-ids.ts";
@@ -58,6 +64,8 @@ export interface AuthoredAtBackfillResult {
   readonly candidates: ReadonlyArray<AuthoredAtBackfillCandidate>;
   /** Files actually rewritten (0 on a dry run). */
   readonly updated: number;
+  /** Pages and folders left as they were, because they could not be read or changed safely. */
+  readonly skipped: ReadonlyArray<{ readonly path: string; readonly reason: string }>;
 }
 
 export interface AuthoredAtBackfillOptions {
@@ -76,12 +84,15 @@ function trimmedField(meta: Record<string, unknown>, key: string): string | null
   return trimmed.length > 0 ? trimmed : null;
 }
 
+type Skip = (path: string, err: unknown) => void;
+
 /** Recursively collect `.md` file paths under a directory. */
-function collectMarkdown(dir: string, out: string[]): void {
+function collectMarkdown(dir: string, out: string[], skip: Skip): void {
   let entries: string[];
   try {
     entries = readdirSync(dir);
-  } catch {
+  } catch (err) {
+    skip(dir, err);
     return;
   }
   for (const name of entries) {
@@ -89,11 +100,12 @@ function collectMarkdown(dir: string, out: string[]): void {
     let st;
     try {
       st = statSync(full);
-    } catch {
+    } catch (err) {
+      skip(full, err);
       continue;
     }
     if (st.isDirectory()) {
-      collectMarkdown(full, out);
+      collectMarkdown(full, out, skip);
       continue;
     }
     if (name.endsWith(".md")) out.push(full);
@@ -105,7 +117,6 @@ interface InboxSignal {
   readonly id: string;
   readonly path: string;
   readonly meta: Record<string, unknown>;
-  readonly body: string;
 }
 
 /**
@@ -113,7 +124,7 @@ interface InboxSignal {
  * sorted by path: the files on an unswitched machine, the store's signal
  * fold once switched (active, consumed and archived signals).
  */
-function inboxSignals(vault: string): InboxSignal[] {
+function inboxSignals(vault: string, skip: Skip): InboxSignal[] {
   if (signalsStoreOnly(vault)) {
     const out: InboxSignal[] = [];
     for (const [id, signal] of readStoreEntities()?.signals ?? []) {
@@ -125,7 +136,6 @@ function inboxSignals(vault: string): InboxSignal[] {
         id,
         path: join(vault, ...rel.split("/")),
         meta: { ...signal.frontmatter },
-        body: "",
       });
     }
     return out.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
@@ -133,16 +143,18 @@ function inboxSignals(vault: string): InboxSignal[] {
   const inbox = join(vault, BRAIN_INBOX_REL);
   if (!existsSync(inbox)) return [];
   const files: string[] = [];
-  collectMarkdown(inbox, files);
+  collectMarkdown(inbox, files, skip);
   files.sort();
   const out: InboxSignal[] = [];
   for (const path of files) {
     try {
-      const [meta, body] = parseFrontmatter(path);
+      // The parser answers a page it cannot read with an empty map.
+      accessSync(path, constants.R_OK);
+      const [meta] = parseFrontmatter(path);
       const id = typeof meta["id"] === "string" ? meta["id"] : basename(path, ".md");
-      out.push({ id, path, meta: meta as Record<string, unknown>, body });
-    } catch {
-      // A file with unreadable/absent frontmatter is not a signal we own.
+      out.push({ id, path, meta: meta as Record<string, unknown> });
+    } catch (err) {
+      skip(path, err);
     }
   }
   return out;
@@ -173,7 +185,16 @@ export function planAuthoredAtBackfill(
   let scanned = 0;
   let updated = 0;
 
-  for (const signal of inboxSignals(vault)) {
+  const skipped: Array<{ path: string; reason: string }> = [];
+  const skip: Skip = (path, err) => {
+    const code = (err as NodeJS.ErrnoException | null)?.code ?? "unknown error";
+    const reason =
+      err instanceof FrontmatterEditError ? err.message : `it could not be read (${code})`;
+    skipped.push(Object.freeze({ path, reason }));
+  };
+
+  const storeOnly = signalsStoreOnly(vault);
+  for (const signal of inboxSignals(vault, skip)) {
     const meta = signal.meta;
     if (meta["kind"] !== "brain-signal") continue;
     if (meta["source_type"] !== BRAIN_SIGNAL_SOURCE_TYPE.session) continue;
@@ -184,20 +205,38 @@ export function planAuthoredAtBackfill(
     // carried a usable timestamp. Absent → no turn instant → leave unchanged.
     const instant = trimmedField(meta, "valid_from") ?? trimmedField(meta, "recorded_at");
     if (instant === null) continue;
+    // The change is made here in a dry run too, so both name the same pages.
+    let edit: { readonly raw: string; readonly next: string } | null = null;
+    if (!storeOnly) {
+      try {
+        const raw = readPageForEdit(signal.path);
+        edit = { raw, next: editFrontmatterText(raw, { authored_at: instant }) };
+      } catch (err) {
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        skip(signal.path, err);
+        continue;
+      }
+    }
     candidates.push(Object.freeze({ path: signal.path, authoredAt: instant }));
     if (apply) {
       // The page on an unswitched machine (plus the dual write), one
       // `signal-state` record of the field once switched (task 2.10).
-      routeSignalState({
-        vault,
-        id: signal.id,
-        fields: { authored_at: instant },
-        legacyFrontmatter: meta,
-        legacy: () =>
-          writeFrontmatterAtomic(signal.path, { ...meta, authored_at: instant }, signal.body, {
-            overwrite: true,
-          }),
-      });
+      try {
+        routeSignalState({
+          vault,
+          id: signal.id,
+          fields: { authored_at: instant },
+          legacyFrontmatter: meta,
+          legacy: () => {
+            if (edit !== null) writeEditedPage(signal.path, edit.raw, edit.next);
+          },
+        });
+      } catch (err) {
+        // The page cannot be changed without losing something: left as it is.
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        skip(signal.path, err);
+        continue;
+      }
       updated++;
     }
   }
@@ -207,5 +246,6 @@ export function planAuthoredAtBackfill(
     scanned,
     candidates: Object.freeze(candidates),
     updated,
+    skipped: Object.freeze(skipped),
   });
 }

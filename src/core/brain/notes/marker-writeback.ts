@@ -46,7 +46,7 @@ import {
 import { readFileSync } from "node:fs";
 
 import { sanitiseTextField } from "../../redactor.ts";
-import { parseFrontmatter } from "../../vault.ts";
+import { FrontmatterEditError, parseFrontmatter } from "../../vault.ts";
 import { appendLogEvent } from "../log.ts";
 import { discoverMarkers, type ParsedMarker } from "./inline.ts";
 import { rewriteMarkers, type RewriteOp } from "./inline-rewrite.ts";
@@ -451,7 +451,9 @@ export async function applyMarkerWritebacks(
       } catch (err) {
         if (
           !(err instanceof opts.policy.GovernedPathWriteRefusedError) &&
-          !(err instanceof StandingRulesWriteRefusedError)
+          !(err instanceof StandingRulesWriteRefusedError) &&
+          // A page that cannot be changed safely: the other markers go on.
+          !(err instanceof FrontmatterEditError)
         ) {
           throw err;
         }

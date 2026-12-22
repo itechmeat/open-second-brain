@@ -1,0 +1,150 @@
+/**
+ * The other writers of files a person may have closed to others: the
+ * permission rules put into a host's settings, the machine configuration,
+ * the managed files an upgrade rewrites and the snapshot it takes first.
+ */
+
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+
+import { openPolicy, type PolicyHandle } from "../../../src/core/brain/policy/index.ts";
+import { brainManualPath } from "../../../src/core/brain/paths.ts";
+import { setConfigValue } from "../../../src/core/config.ts";
+import {
+  RULES_BLOCK_ID,
+  removeRulesBlock,
+  writeRulesBlock,
+} from "../../../src/core/install/rules-block.ts";
+import { applyUpgrade } from "../../../src/core/maintenance/upgrade.ts";
+import { writeDeviceSettings } from "../../../src/core/runtime/device-config.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { IS_WINDOWS } from "../../helpers/platform.ts";
+import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+let env: StoreEnv;
+
+beforeEach(() => {
+  env = makeStoreEnv("o2b-private-files-", { dualWrite: false, partitions: [] });
+});
+afterEach(() => env.cleanup());
+
+const modeOf = (path: string) => statSync(path).mode & 0o777;
+
+/** Move `path` to `real` and leave a link to it. */
+function linkAway(path: string, real: string): string {
+  mkdirSync(dirname(path), { recursive: true });
+  renameSync(path, real);
+  symlinkSync(real, path);
+  return real;
+}
+
+async function withProtection(
+  run: (group: Awaited<ReturnType<PolicyHandle["protection"]>>) => void,
+): Promise<void> {
+  const policy = openPolicy({
+    vault: env.vault,
+    configPath: env.configPath,
+    home: join(env.parent, "home"),
+  });
+  try {
+    run(await policy.protection());
+  } finally {
+    policy.close();
+  }
+}
+
+describe.skipIf(IS_WINDOWS)("files closed to others stay closed", () => {
+  test("host settings that receive the permission rules, and lose them again", async () => {
+    const home = join(env.parent, "home");
+    for (const [target, file, body] of [
+      ["claudecode", join(env.vault, ".claude", "settings.json"), '{"env":{"K":"invented"}}\n'],
+      ["codex", join(home, ".codex", "config.toml"), '[other]\nk = "invented"\n'],
+    ] as const) {
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, body);
+      chmodSync(file, 0o600);
+      await withProtection((group) => expect(group.applyProtect({ target }).changed).toBe(true));
+      expect(modeOf(file)).toBe(0o600);
+      await withProtection((group) => group.unprotect({ target }));
+      expect(modeOf(file)).toBe(0o600);
+      for (const name of readdirSync(dirname(file))) {
+        expect([name, modeOf(join(dirname(file), name))]).toEqual([name, 0o600]);
+      }
+    }
+  });
+
+  test("host settings the permission rules create are private", async () => {
+    await withProtection((group) => group.applyProtect({ target: "claudecode" }));
+    expect(modeOf(join(env.vault, ".claude", "settings.json"))).toBe(0o600);
+  });
+
+  test("a rules file that receives a managed block, its backup, and the file after removal", () => {
+    const file = join(env.parent, "AGENTS.md");
+    writeFileSync(file, "# Private rules\n");
+    chmodSync(file, 0o600);
+    const { backupPath } = writeRulesBlock(file, RULES_BLOCK_ID.lessons, "a lesson");
+    expect([modeOf(file), modeOf(backupPath!)]).toEqual([0o600, 0o600]);
+    expect(removeRulesBlock(file, RULES_BLOCK_ID.lessons).removed).toBe(true);
+    expect(modeOf(file)).toBe(0o600);
+  });
+
+  test("a machine configuration kept behind a link stays there", () => {
+    const real = linkAway(env.configPath, join(env.parent, "elsewhere"));
+    chmodSync(real, 0o600);
+    setConfigValue("agent_name", "someone", env.configPath);
+    writeDeviceSettings([{ line: "timezone: UTC" }], env.configPath);
+    expect(lstatSync(env.configPath).isSymbolicLink()).toBe(true);
+    expect(readFileSync(real, "utf8")).toContain("someone");
+    expect(readFileSync(real, "utf8")).toContain("timezone: UTC");
+    expect(modeOf(real)).toBe(0o600);
+  });
+
+  test("an upgrade keeps the mode and the link of a managed file, and its snapshot is private", () => {
+    const manual = brainManualPath(env.vault);
+    writeFileSync(manual, readFileSync(manual, "utf8").replace(/^# .*$/m, "# Old title"));
+    const real = linkAway(manual, join(env.vault, "Brain", "manual-kept.md"));
+    chmodSync(real, 0o600);
+    const result = applyUpgrade(env.vault, { configPath: env.configPath });
+    expect(result.files_updated).toContain("Brain/_BRAIN.md");
+    expect(lstatSync(manual).isSymbolicLink()).toBe(true);
+    expect(readFileSync(real, "utf8")).not.toContain("# Old title");
+    expect(modeOf(real)).toBe(0o600);
+    expect(modeOf(result.snapshot_path)).toBe(0o600);
+  });
+
+  test("an upgrade replaces a link of a managed file that its snapshot could not restore", () => {
+    const manual = brainManualPath(env.vault);
+    const old = readFileSync(manual, "utf8").replace(/^# .*$/m, "# Old title");
+    writeFileSync(manual, old);
+    const real = linkAway(manual, join(env.vault, "manual.md"));
+    applyUpgrade(env.vault, { configPath: env.configPath });
+    expect(lstatSync(manual).isSymbolicLink()).toBe(false);
+    expect(readFileSync(manual, "utf8")).not.toContain("# Old title");
+    expect(readFileSync(real, "utf8")).toBe(old);
+  });
+
+  test("an upgrade creates no file outside the vault behind a link that leads nowhere", () => {
+    const manual = brainManualPath(env.vault);
+    const outside = join(env.parent, "manual.md");
+    rmSync(manual);
+    symlinkSync(outside, manual);
+    applyUpgrade(env.vault, { configPath: env.configPath });
+    expect(existsSync(outside)).toBe(false);
+    expect(lstatSync(manual).isSymbolicLink()).toBe(false);
+  });
+});

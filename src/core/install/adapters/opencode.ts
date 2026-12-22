@@ -43,7 +43,7 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { HOST_FILE_WRITE, atomicWriteFileSync } from "../../fs-atomic.ts";
 import { createJsonMcpAdapter } from "./_json-mcp.ts";
 import { payloadWithRuntimeIdentity } from "../identity.ts";
 import {
@@ -395,7 +395,7 @@ function applyViaEditor(
   }
   const contentChanged = next !== state.raw;
   if (!opts.dryRun && contentChanged) {
-    atomicWriteFileSync(path, next);
+    atomicWriteFileSync(path, next, HOST_FILE_WRITE);
   }
 
   // Re-apply with byte-identical content: keep the previous
@@ -577,7 +577,7 @@ function uninstallViaEditor(
     throw refusable(e, path);
   }
   if (!opts.dryRun && next !== raw) {
-    atomicWriteFileSync(path, next);
+    atomicWriteFileSync(path, next, HOST_FILE_WRITE);
   }
   if (!opts.dryRun) removeEntry(env.vault, "opencode");
   return { target: "opencode", removed_keys, removed_paths, skipped };
@@ -707,7 +707,7 @@ function migrateLegacyMcpJson(env: InstallEnv, opts: ApplyOpts): void {
       rmSync(path);
       return;
     }
-    atomicWriteFileSync(path, JSON.stringify(root, null, 2) + "\n");
+    atomicWriteFileSync(path, JSON.stringify(root, null, 2) + "\n", HOST_FILE_WRITE);
   } catch {
     // Unreadable or unparseable legacy file: not ours to interpret.
   }

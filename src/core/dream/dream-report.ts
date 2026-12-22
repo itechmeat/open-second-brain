@@ -55,6 +55,8 @@ export interface DreamReportInput {
   readonly archived: ReadonlyArray<string>;
   /** Retires the evidence gate declined; excluded from the `retired` row. */
   readonly gatedSlugs: ReadonlySet<string>;
+  /** `ret-*` ids by slug, where the retired page took another name than `ret-<slug>`. */
+  readonly retiredIds: ReadonlyMap<string, string>;
   /** True when the invoking agent differs from the vault's declared primary. */
   readonly isNonPrimary: boolean;
   readonly callerAgent: string;
@@ -309,7 +311,10 @@ function buildSummaryBody(input: DreamReportInput): Record<string, string | Read
   );
   const retiredEntries = plan.retires
     .filter((r) => !gatedSlugs.has(r.slug))
-    .map((r) => `${renderPrefLink({ id: `ret-${r.slug}`, principle: r.principle })} (${r.reason})`);
+    .map(
+      (r) =>
+        `${renderPrefLink({ id: input.retiredIds.get(r.slug) ?? `ret-${r.slug}`, principle: r.principle })} (${r.reason})`,
+    );
 
   const body: Record<string, string | ReadonlyArray<string>> = {
     run_id: input.runId,
