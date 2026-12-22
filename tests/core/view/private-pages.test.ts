@@ -18,7 +18,7 @@ import { join } from "node:path";
 
 import { PULSE_STREAM } from "../../../src/core/pulse/constants.ts";
 import { parseHlc } from "../../../src/core/store-engine/index.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { answerRec, projectRec, raiseRec, ref } from "../pulse/fixtures/records.ts";
 import { BOARD_T0, DAY_MS, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
