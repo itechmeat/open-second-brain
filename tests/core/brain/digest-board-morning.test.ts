@@ -1,3 +1,4 @@
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The quiet questions in the morning brief, only under the option
@@ -31,6 +32,7 @@ function quietBoard(prefix: string): { d: DreamEnv; ids: string[] } {
   writeSource(d.e.vault);
   const ids = [0, 1].map((i) => card(d.e.vault, `Quiet ${DREAM_MARKER} card ${i}`));
   runBoardDreamStep({
+    boardHost: BOARD_HOST,
     vault: d.e.vault,
     store: d.store(),
     nowMs: onDay(31).getTime(),

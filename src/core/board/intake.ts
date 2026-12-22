@@ -117,6 +117,7 @@ import {
   type BoardWrite,
   type BoardWriteChannel,
   type BoardWriteRefused,
+  type BoardWriterName,
 } from "./write.ts";
 
 /** A quote not found in the turn and role it claims, or in a source that could not be read. */
@@ -442,7 +443,7 @@ const isEntry = (
 export type SessionIntakeSource = Extract<IntakeSource, { readonly kind: "session" }>;
 
 /** `source` with the adapter detected from its file in place of the caller's word (ruling 3). */
-const fileAdapter = (source: SessionIntakeSource, sessions?: SessionHost): SessionIntakeSource => ({
+const fileAdapter = (source: SessionIntakeSource, sessions: SessionHost): SessionIntakeSource => ({
   ...source,
   adapter: detectedSessionAdapter(source.path, sessions),
 });
@@ -473,9 +474,24 @@ export function checkCaptureQuote(
   q: IntakeQuote,
   source: SessionIntakeSource,
   channel: BoardWriteChannel,
-  sessions: SessionHost | undefined = undefined,
+  sessions: SessionHost,
 ): BoardEvidenceEntry | { readonly reason: string; readonly message: string } {
   return checkQuote(q, fileAdapter(source, sessions), sessionText(source), channel);
+}
+
+/**
+ * {@link checkCaptureQuote} for turns the caller read itself and names no
+ * file of: no adapter is detected, so the lineage root stays unknown, and
+ * no session host is asked. The relayed quotes of a pass and the owner's
+ * words on the pulse board are checked so.
+ */
+export function checkTurnsQuote(
+  q: IntakeQuote,
+  source: Omit<SessionIntakeSource, "path">,
+  channel: BoardWriteChannel,
+): BoardEvidenceEntry | { readonly reason: string; readonly message: string } {
+  const read: SessionIntakeSource = { ...source, path: undefined, adapter: null };
+  return checkQuote(q, read, sessionText(read), channel);
 }
 
 /**
@@ -490,7 +506,7 @@ export function checkCheckpointStepQuote(
   quote: string,
   source: SessionIntakeSource,
   channel: BoardWriteChannel,
-  sessions?: SessionHost,
+  sessions: SessionHost,
 ): BoardEvidenceEntry | { readonly reason: string; readonly message: string } {
   const q: IntakeQuote = { quote, turn: null, role: "assistant" };
   const unread = { ...fileAdapter(source, sessions), turns: null };
@@ -509,7 +525,11 @@ export function intakeCandidates(
   items: ReadonlyArray<IntakeItem>,
   context: IntakeContext,
 ): IntakeAnswer {
-  const boardHost = requireBoardHost(context.boardHost, "intakeCandidates");
+  const boardHost = requireBoardHost(context.boardHost, "intakeCandidates", [
+    "agentName",
+    "sessions.detectAdapterFromHead",
+    "view.configuredViewTargetDir",
+  ]);
   if (privateWithheld()) return refusedWith(REFUSAL_LOCAL_ONLY, LOCAL_ONLY_MESSAGE);
   // The held check before anything else is read (L2; review of WP8, finding
   // 5): no view setting, device state, session source or note is touched
@@ -617,6 +637,7 @@ export function intakeCandidates(
   );
 
   const options = {
+    boardHost,
     ...(context.agent !== undefined ? { agent: context.agent } : {}),
     ...(context.store !== undefined ? { store: context.store } : {}),
     ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
@@ -667,7 +688,7 @@ function promote(
   vault: string | null,
   store: StoreHandle,
   cards: ReadonlyArray<string>,
-  options: { readonly agent?: string; readonly store?: StoreHandle; readonly configPath?: string },
+  options: BoardWriterName & { readonly store?: StoreHandle; readonly configPath?: string },
 ): BoardWriteRefused | null {
   const local: LocalRead = readLocal(store);
   const moves: BoardWrite[] = [];

@@ -12,6 +12,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import {
   BOARD_SCAN_LEDGER_UNREADABLE,
   runBoardDreamStep,
@@ -113,7 +114,13 @@ describe("a ledger that is present and cannot be read (review of WP12, ruling 8)
     const { e, store, path, folder } = setup("o2b-ledger-step-");
     mkdirSync(folder, { recursive: true });
     writeFileSync(path, "{ torn", "utf8");
-    const result = runBoardDreamStep({ vault: e.vault, store, nowMs: Date.now(), owned: true });
+    const result = runBoardDreamStep({
+      boardHost: BOARD_HOST,
+      vault: e.vault,
+      store,
+      nowMs: Date.now(),
+      owned: true,
+    });
     expect(result.warnings).toEqual([{ code: BOARD_SCAN_LEDGER_UNREADABLE, message: UNREADABLE }]);
   });
 });

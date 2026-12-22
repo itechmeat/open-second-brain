@@ -157,7 +157,7 @@ The three functions stay apart because each has an answer the others cannot give
 | `repositoryLayout(directory, options)` | the git reader in `project-resolver.ts` |
 | `sessionRoots(context)`, of `SessionHost` | `resolveSessionRootsFor` and `SESSION_RUNTIME_IDS` in `session-logs.ts` |
 
-`claudeSessionRootsSettingOfProcess` becomes `claudeSessionRootsSettingOf(read)`, a pure function over what the caller read; `discover.ts` of the sessions module, host code, reads the configuration itself. Each site keeps its own rule for the home folder. `process.platform` is no process state and stays. `environment()` asks for the environment of the caller at each call and keeps no copy, so a connection of the shared server sees its own.
+`claudeSessionRootsSettingOfProcess` becomes `claudeSessionRootsSettingOf(read)`, a pure function over what the caller read; `discover.ts` of the sessions module, host code, reads the configuration itself. A writer names the agent or passes the host that does; the type and the first statement of `writeBoardRecords` ask for one of the two. The session hook passes the git reader alone, the one member the resolver reads, because `BOARD_HOST` would load the session adapters there. Each site keeps its own rule for the home folder. `process.platform` is no process state and stays. `environment()` asks for the environment of the caller at each call and keeps no copy, so a connection of the shared server sees its own.
 
 The types of these members are structural types beside `BoardHost`: the board imports no type of a host file either, because rule M2 reads every kind of edge. The time limit of the git reader is the default of the host, not of the board.
 
@@ -182,7 +182,7 @@ Five places of the board take a path today and do not hand it on: `configuredBoa
 | `writeGrounds` | a completion without its grounds | the entry checks before the completion |
 | `agentName` of `write.ts` | the author `agent` | the entry checks before it |
 | `buildBoard` and `recordNoticeDelivered` of the session hook, and its call of `sessionBoardSource`, which has no `try` around it | no block without a word, or no injection at all | each of the three catches the refusal, writes its message to standard error and goes on |
-| `detectedSessionAdapter`, `checkCaptureQuote` | an early answer before the check | the check comes first, and the session host is a required parameter |
+| `detectedSessionAdapter`, `checkCaptureQuote` | an early answer before the check | the check comes first, and the session host is a required parameter. Turns with no file, the relayed quotes of a pass and the owner's words on the pulse board, are checked by `checkTurnsQuote`, which detects no adapter and takes no host |
 
 Every other catch stands behind an entry that has checked. The catches of the queue around an operation of the board belong to the dream, which rethrows the refusal there.
 
@@ -260,7 +260,7 @@ A group exists only for a caller that moves now. The briefs, the pulse board, th
 
 ## Decision 8. Declaration
 
-Layer `domain`, tier 1, level declared. `allow` and `exceptions` are the lines the measurement prints after the slices. No exception names a shim, a host file or a file of a later module. Unmet conditions of graduation: 1 (the registration edge), 2 (exceptions), 3 (recorded edges) and 5 (the exceptions to Review rules). The exception of the sessions module for `regular-file.ts` ends with the file; the one for `machine-settings.ts` becomes the recorded edge of `discover.ts`, whose reads of the machine configuration are its own.
+Layer `domain`, tier 1, level declared. `allow` and `exceptions` are the lines the measurement prints after the slices. No exception names a shim, a host file or a file of a later module. Unmet conditions of graduation: 1 (the registration edge), 2 (exceptions), 3 (recorded edges) and 5 (the exceptions to Review rules). The exception of the sessions module for `regular-file.ts` ends with the file; the one for `machine-settings.ts` becomes the recorded edge of `discover.ts`, whose reads of the machine configuration are its own: its declaration names `core/config.ts` until the runtime module has a door.
 
 **Topics.** If topics has its door when this change lands, its edges become imports of that door where the names are read at load, and values of its groups through the inputs of Decision 4 elsewhere; a synchronous fold that cannot wait keeps a recorded edge. If it has none, the edges are exceptions, and the declaration of topics settles them. Neither order changes the board's door.
 

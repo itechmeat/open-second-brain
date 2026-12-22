@@ -24,7 +24,11 @@ export function dreamPassHost(
   boardPage: BoardPageStep | null,
 ): DreamHost {
   return {
-    passSteps: [topicDreamPassStep(), boardDreamPassStep(), viewDreamPassStep(pulse, boardPage)],
+    passSteps: [
+      topicDreamPassStep(),
+      boardDreamPassStep({ boardHost }),
+      viewDreamPassStep(pulse, boardPage),
+    ],
     healEnrichment: (vault, options) => runHealEnrichment(vault, options),
     boardHost,
   };

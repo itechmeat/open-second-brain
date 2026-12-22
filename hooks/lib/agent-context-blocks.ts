@@ -55,6 +55,7 @@ import {
   boardSessionStore,
   type SessionBoardSource,
 } from "../../src/core/board/session-block.ts";
+import { readGitRepositoryLayout } from "../../src/core/project-history/git/reader.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import type { InjectionMeter } from "./standing-block.ts";
 import { LANE_BUDGETED } from "./standing-block.ts";
@@ -153,6 +154,8 @@ function buildBoard(
       reach: TRANSPORT_REACH.local,
       // The home folder as the board's tool and verb read it (`boardHomeDir`), never a project.
       homeDir: process.env[process.platform === "win32" ? "USERPROFILE" : "HOME"] || homedir(),
+      // The one member the resolver reads: the whole host record would load the session adapters.
+      boardHost: { repositoryLayout: readGitRepositoryLayout },
       timeoutMs: probeMs,
       // The key an earlier release gave is looked up in the read the block makes anyway.
       ...(board

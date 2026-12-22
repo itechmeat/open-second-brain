@@ -10,6 +10,7 @@ import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:tes
 import { chmodSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import * as actionWrites from "../../../src/core/board/action-writes.ts";
 import { captureAction } from "../../../src/core/board/capture-action.ts";
 import { captureRetryKey } from "../../../src/core/board/capture.ts";
@@ -430,28 +431,29 @@ describe("ruling 8 on the review of WP10: the checkpoint's waiver is no paramete
   };
   const step = { quote: "Finish c-0123abcd", turn: null, role: "assistant" as const };
 
-  test("checkCaptureQuote takes no waiver: a fourth argument changes nothing", () => {
+  test("checkCaptureQuote takes no waiver: an argument past the session host changes nothing", () => {
     const call = checkCaptureQuote as (...args: unknown[]) => ReturnType<typeof checkCaptureQuote>;
     for (const args of [
-      [step, source, "mcp"],
-      [step, source, "checkpoint", true],
+      [step, source, "mcp", BOARD_HOST.sessions],
+      [step, source, "checkpoint", BOARD_HOST.sessions, true],
     ]) {
       const answer = call(...args);
       expect("reason" in answer ? answer.reason : null).toBe("generated-source");
     }
-    expect(checkCaptureQuote.length).toBe(3);
+    // The quote, its source, the channel and the session host: no waiver is a parameter.
+    expect(checkCaptureQuote.length).toBe(4);
   });
 
   test("the checkpoint's own step: its title as its quote, on the checkpoint channel only", () => {
     const own = { kind: "next-step", title: "Finish c-0123abcd", quote: "Finish c-0123abcd" };
-    const grounded = checkCheckpointStep(own as never, source, "checkpoint");
+    const grounded = checkCheckpointStep(own as never, source, "checkpoint", BOARD_HOST.sessions);
     expect("quote" in grounded ? grounded.quote : null).toBe("Finish c-0123abcd");
     for (const [item, channel] of [
       [own, "mcp"],
       [{ ...own, quote: "Finish c-0123abcd now" }, "checkpoint"],
       [{ ...own, kind: "request" }, "checkpoint"],
     ] as const) {
-      const refused = checkCheckpointStep(item as never, source, channel);
+      const refused = checkCheckpointStep(item as never, source, channel, BOARD_HOST.sessions);
       expect("quote" in refused && typeof refused.quote === "string").toBe(false);
     }
   });
@@ -541,7 +543,9 @@ describe("ruling 9: the test gaps of the review", () => {
     );
     const later = Date.now() + 31 * DAY;
     setSystemTime(new Date(later));
-    expect(expireInbox(e.vault, later).expired).toEqual([first.identity!]);
+    expect(expireInbox(e.vault, later, { boardHost: BOARD_HOST }).expired).toEqual([
+      first.identity!,
+    ]);
     expect(cardOf(first.identity).state).toBe("expired");
     const before = treeState(e.storeRoot);
     const retry = one(

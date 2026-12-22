@@ -208,7 +208,9 @@ describe("the expiry (review finding 5)", () => {
     ];
     const files = spyFs();
     try {
-      const answer = withPrivateWithheld(true, () => expireInbox(e.vault, Date.now()));
+      const answer = withPrivateWithheld(true, () =>
+        expireInbox(e.vault, Date.now(), { boardHost: BOARD_HOST }),
+      );
       expect(answer).toEqual({ expired: [], deferred: [], refused: "local-only" });
       expect(files.calls()).toEqual([]);
       for (const spy of stores) expect(spy).toHaveBeenCalledTimes(0);
@@ -227,7 +229,7 @@ describe("the expiry (review finding 5)", () => {
       spyOn(boardWrite, "writeBoardRecords"),
     ];
     try {
-      expect(expireInbox(e.vault, Date.now())).toEqual({
+      expect(expireInbox(e.vault, Date.now(), { boardHost: BOARD_HOST })).toEqual({
         expired: [],
         deferred: [],
         refused: "needs-private",
@@ -250,7 +252,9 @@ describe("a store that exists and cannot be inspected is not 'no store' (lead ru
     expect(() => intakeCandidates(e.vault, note, renewFrom(note), queue)).toThrow(
       StoreIdentityError,
     );
-    expect(() => expireInbox(e.vault, Date.now())).toThrow(StoreIdentityError);
+    expect(() => expireInbox(e.vault, Date.now(), { boardHost: BOARD_HOST })).toThrow(
+      StoreIdentityError,
+    );
     expect(treeState(e.storeRoot)).toEqual(before);
   });
 });
@@ -305,7 +309,7 @@ describe("a withheld note and an unresolvable device (ruling 8)", () => {
       lockedDir = e.parent;
       expect(Object.keys(boardRead.lookAtConfiguredBoardStore(e.configPath))).toEqual(["error"]);
       expect(() => intakeCandidates(e.vault, note, renewFrom(note), queue)).toThrow();
-      expect(() => expireInbox(e.vault, Date.now())).toThrow();
+      expect(() => expireInbox(e.vault, Date.now(), { boardHost: BOARD_HOST })).toThrow();
     },
   );
 });

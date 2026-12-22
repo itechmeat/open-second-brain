@@ -434,7 +434,9 @@ describe("a late promotion moves no card that left Inbox (review test gaps)", ()
         "expired",
         (e, _id, last) => {
           setSystemTime(new Date(last + 31 * DAY));
-          expect(expireInbox(e.vault, last + 31 * DAY).expired.length).toBe(1);
+          expect(
+            expireInbox(e.vault, last + 31 * DAY, { boardHost: BOARD_HOST }).expired.length,
+          ).toBe(1);
         },
       ],
     ];

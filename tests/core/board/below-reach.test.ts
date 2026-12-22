@@ -87,7 +87,13 @@ describe("below local reach the board reads nothing", () => {
 
   test("completeItem refuses", () => {
     refusesUnread(
-      (store) => completeItem(d.e.vault, identity, { store, actor: "human", agent: "cli" }),
+      (store) =>
+        completeItem(d.e.vault, identity, {
+          store,
+          actor: "human",
+          agent: "cli",
+          boardHost: BOARD_HOST,
+        }),
       { refused: REFUSAL_LOCAL_ONLY },
     );
   });
@@ -100,7 +106,10 @@ describe("below local reach the board reads nothing", () => {
 
   test("withBoardPass leaves the summary of the pass as it is", () => {
     const summary = { run_id: "r-1" } as never;
-    refusesUnread((store) => withBoardPass(summary, {} as never, d.e.vault, store, true), summary);
+    refusesUnread(
+      (store) => withBoardPass(summary, {} as never, d.e.vault, store, true, BOARD_HOST),
+      summary,
+    );
   });
 
   test("boardItemSpec builds no item", () => {

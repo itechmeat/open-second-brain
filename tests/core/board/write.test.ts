@@ -16,6 +16,7 @@ import { chmodSync, existsSync, readdirSync, readFileSync, renameSync, statSync 
 import { join, relative } from "node:path";
 import ts from "typescript";
 
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import {
   BOARD_NEEDS_PRIVATE,
   BOARD_STREAM,
@@ -552,7 +553,7 @@ describe("the writer's store, channels and batches", () => {
             },
           },
         ],
-        { store, channel: "rule" },
+        { store, channel: "rule", boardHost: BOARD_HOST },
       ),
     );
     expect(ruled!.body["authority"]).toBe("model");

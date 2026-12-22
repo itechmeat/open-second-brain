@@ -16,6 +16,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, readdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { runBoardAction } from "../../../src/core/board/actions.ts";
 import { readBoardFold, type BoardRead } from "../../../src/core/board/read.ts";
 import { newCardId } from "../../../src/core/board/records.ts";
@@ -62,7 +63,7 @@ function create(card: string, over: Record<string, unknown> = {}): BoardWrite {
 }
 
 const cli = (vault: string, writes: BoardWrite[]): BoardWriteAnswer =>
-  writeBoardRecords(vault, writes, { channel: "cli" });
+  writeBoardRecords(vault, writes, { channel: "cli", boardHost: BOARD_HOST });
 
 function writtenIds(answer: BoardWriteAnswer): string[] {
   if (!("written" in answer)) throw new Error(`refused: ${JSON.stringify(answer)}`);
@@ -236,13 +237,17 @@ describe("callers that decide from the fold: store-incomplete while it may miss 
   test("completeItem: a card the fold lacks is store-incomplete; unknown-target once whole", () => {
     const e = (env = makeStoreEnv("o2b-board-incomplete-complete-", { legacyTree: false }));
     const { hidden, whole } = boardNotWhole(e);
-    expect(completeItem(e.vault, identityOf(hidden), { actor: "human" })).toMatchObject({
+    expect(
+      completeItem(e.vault, identityOf(hidden), { actor: "human", boardHost: BOARD_HOST }),
+    ).toMatchObject({
       refused: "store-incomplete",
     });
     whole();
-    expect(completeItem(e.vault, "c-zzzzzzzz", { actor: "human" })).toEqual({
+    expect(completeItem(e.vault, "c-zzzzzzzz", { actor: "human", boardHost: BOARD_HOST })).toEqual({
       refused: "unknown-target",
     });
-    expect(completeItem(e.vault, identityOf(hidden), { actor: "human" })).toBe("done");
+    expect(
+      completeItem(e.vault, identityOf(hidden), { actor: "human", boardHost: BOARD_HOST }),
+    ).toBe("done");
   });
 });

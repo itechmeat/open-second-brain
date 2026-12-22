@@ -12,6 +12,7 @@ import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } f
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
 import {
@@ -42,6 +43,7 @@ function quietQuestion(prefix: string): { d: DreamEnv; identity: string } {
   writeSource(d.e.vault);
   const identity = card(d.e.vault, `Quiet ${DREAM_MARKER} card`);
   runBoardDreamStep({
+    boardHost: BOARD_HOST,
     vault: d.e.vault,
     store: d.store(),
     nowMs: onDay(31).getTime(),

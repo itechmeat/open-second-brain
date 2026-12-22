@@ -10,6 +10,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { type DreamPassStep } from "../../../src/core/dream/dream-types.ts";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { runBoardAction } from "../../../src/core/board/actions.ts";
 import { boardDreamPassStep } from "../../../src/core/board/dream-step.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
@@ -111,8 +113,8 @@ const pulseContext = () => ({
   configPath: env.configPath,
   view: PULSE_VIEW_OPERATIONS,
 });
-const pass = (step: typeof boardDreamPassStep, now: Date): unknown =>
-  step().run({
+const pass = (step: DreamPassStep, now: Date): unknown =>
+  step.run({
     summary: {},
     opts: { now, configPath: env.configPath },
     vault: env.vault,
@@ -167,8 +169,11 @@ function writers(): Array<readonly [string, () => unknown]> {
     ["pledge placement", () => act({ action: "move", id: `pledge:${slug}`, column: "doing" })],
     ["pledge close", () => act({ action: "close", id: `pledge:${slug}` })],
     ["milestone close", () => act({ action: "close", id: `milestone:${owner}/m1` })],
-    ["the board's part of a pass", () => pass(boardDreamPassStep, later)],
-    ["the topics' part of a pass", () => pass(topicDreamPassStep, later)],
+    [
+      "the board's part of a pass",
+      () => pass(boardDreamPassStep({ boardHost: BOARD_HOST }), later),
+    ],
+    ["the topics' part of a pass", () => pass(topicDreamPassStep(), later)],
     ["pulse raise", () => raise("Another?")],
     ["pulse move", () => movePulseItem(store, token, "outside", pulseContext())],
     ["pulse adopt", () => adoptPulseGroup(store, "old", "outside", pulseContext())],

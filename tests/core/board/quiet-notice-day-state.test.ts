@@ -23,6 +23,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
 import {
@@ -70,6 +71,7 @@ function setup(prefix: string): { e: StoreEnv; id: string; storeId: string } {
 
 function dreamStep(e: StoreEnv): void {
   runBoardDreamStep({
+    boardHost: BOARD_HOST,
     vault: e.vault,
     store: configuredBoardStore()!,
     nowMs: T0 + 31 * DAY_MS,

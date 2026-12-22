@@ -173,7 +173,7 @@ export function boardCallContext(
   request: { readonly workspace?: string; readonly session?: string },
 ): BoardCallContext {
   const workspace = boardCallWorkspace(request);
-  const options = { reach: TRANSPORT_REACH.local, homeDir: boardHomeDir() };
+  const options = { reach: TRANSPORT_REACH.local, homeDir: boardHomeDir(), boardHost: BOARD_HOST };
   const vault = contextVault(ctx);
   if (workspace !== null) {
     const resolved = resolveBoardProject(workspace, vault, options);

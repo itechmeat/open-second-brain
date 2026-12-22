@@ -9,6 +9,7 @@ import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } f
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { runBoardAction } from "../../src/core/board/actions.ts";
 import { completeItem } from "../../src/core/board/route-completion.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
@@ -273,7 +274,9 @@ describe("case 5: a completion on a store handle other than the configured store
       vault: treeState(e.vault),
     };
     for (const identity of [`pledge:${p}`, `obligation:${o}@${today}`]) {
-      expect(completeItem(e.vault, identity, { actor: "human", store: handle })).toMatchObject({
+      expect(
+        completeItem(e.vault, identity, { actor: "human", boardHost: BOARD_HOST, store: handle }),
+      ).toMatchObject({
         refused: "no-configured-store",
       });
     }
@@ -283,7 +286,9 @@ describe("case 5: a completion on a store handle other than the configured store
       vault: treeState(e.vault),
     }).toEqual(before);
     const identity = `milestone:${created.topic}/m1`;
-    expect(completeItem(e.vault, identity, { actor: "human", store: handle })).toBe("done");
+    expect(
+      completeItem(e.vault, identity, { actor: "human", boardHost: BOARD_HOST, store: handle }),
+    ).toBe("done");
     const item = readTopicsOf(handle)
       .fold.topics.get(created.topic)
       ?.items.find((i) => i.id === "m1");

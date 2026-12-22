@@ -244,7 +244,7 @@ function boardStore(context: BoardActionContext): StoreHandle | null {
  * board is not held, before anything is read (L3).
  */
 export function boardHeldHere(configPath: string | undefined, view: ViewTargetHost): boolean {
-  const host = requireViewTargetHost(view, "boardHeldHere");
+  const host = requireViewTargetHost(view, "boardHeldHere", ["configuredViewTargetDir"]);
   if (privateWithheld()) return false;
   purgeLostHtml(null, {
     ...(configPath === undefined ? {} : { configPath }),
@@ -471,6 +471,7 @@ function writeAnswer(
     const answer = completeItem(vault, identities[0]!, {
       actor: context.authority,
       agent,
+      boardHost: context.boardHost,
       ...(evidence !== undefined ? { evidence } : {}),
       ...(relay !== undefined ? { relay } : {}),
       ...(context.store !== undefined ? { store: context.store } : {}),
@@ -619,6 +620,18 @@ function checkAnswer(
   };
 }
 
+/** What the actions ask of the host, checked whole whichever action is asked for. */
+const ACTION_HOST = Object.freeze([
+  "environment",
+  "homeFolder",
+  "machineConfig",
+  "agentName",
+  "repositoryLayout",
+  "sessions.detectAdapterFromHead",
+  "view.configuredViewTargetDir",
+  "view.resolveViewTargetDir",
+] as const);
+
 /**
  * Serve one board action (see the module docblock). `vault` may be `null`:
  * the board lives in the store.
@@ -628,7 +641,7 @@ export function runBoardAction(
   request: BoardActionRequest,
   context: BoardActionContext,
 ): BoardActionAnswer {
-  requireBoardHost(context.boardHost, "runBoardAction");
+  requireBoardHost(context.boardHost, "runBoardAction", ACTION_HOST);
   if (privateWithheld()) return refused(request.action, REFUSAL_LOCAL_ONLY, LOCAL_ONLY_LINE);
   purgeLostHtml(vault, { ...context, view: context.boardHost.view });
   const store = boardStore(context);
@@ -683,7 +696,7 @@ function purgeLostHtml(
     readonly view?: ViewTargetHost;
   },
 ): void {
-  const view = requireViewTargetHost(context.view, "purgeLostHtml");
+  const view = requireViewTargetHost(context.view, "purgeLostHtml", ["configuredViewTargetDir"]);
   if (privateWithheld()) return;
   try {
     const root =

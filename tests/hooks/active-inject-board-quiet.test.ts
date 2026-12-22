@@ -18,6 +18,7 @@ import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } f
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { boardBlockOf, readyCards, runBoardHook, writeActive } from "./fixtures/board-hook.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { gitSandbox, type GitSandbox } from "../core/brain/git/fixtures/layouts.ts";
@@ -59,6 +60,7 @@ function quietCards(e: StoreEnv, titles: ReadonlyArray<string>): string[] {
   setSystemTime(new Date(T0));
   const ids = titles.map((title) => card(e.vault, title));
   runBoardDreamStep({
+    boardHost: BOARD_HOST,
     vault: e.vault,
     store: configuredBoardStore()!,
     nowMs: T0 + 31 * DAY_MS,

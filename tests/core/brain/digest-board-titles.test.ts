@@ -12,6 +12,7 @@
  */
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
@@ -47,6 +48,7 @@ function hostileBoard(prefix: string): { d: DreamEnv; ids: string[] } {
     return card(d.e.vault, title);
   });
   runBoardDreamStep({
+    boardHost: BOARD_HOST,
     vault: d.e.vault,
     store: d.store(),
     nowMs: onDay(31).getTime(),

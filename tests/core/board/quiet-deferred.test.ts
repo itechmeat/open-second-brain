@@ -1,3 +1,4 @@
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The quiet question on a card deferred until a condition (change
@@ -37,6 +38,7 @@ function quietPair(prefix: string): { d: DreamEnv; todo: string; deferred: strin
   const deferred = card(d.e.vault, "Fix the fence");
   ok(d.e.vault, { action: "defer", id: deferred, condition: "the parts arrive" }, humanContext());
   runBoardDreamStep({
+    boardHost: BOARD_HOST,
     vault: d.e.vault,
     store: d.store(),
     nowMs: onDay(31).getTime(),

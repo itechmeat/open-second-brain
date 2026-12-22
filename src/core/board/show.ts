@@ -45,14 +45,13 @@
  * Rows 1 to 10 compute their one projection without the lock and publish
  * nothing. A launcher never blocks the answer past its bound
  * (`opener.ts`), and whatever fails after the text is rendered, the answer
- * still carries the text and says what failed. The session, the
- * environment and the machine config are this process's.
+ * still carries the text and says what failed. The environment
+ * of the session, the home folder and the machine config are the host's
+ * (`BoardHost`).
  */
 
 import { existsSync } from "node:fs";
-import { homedir } from "node:os";
 
-import { discoverConfig } from "../config.ts";
 import { requireBoardHost, requireViewTargetHost, type BoardHost } from "../paths/index.ts";
 import { SETTING_BOARD_VAULT_BOARD, SETTING_BOARD_VAULT_NOTES } from "../store/constants.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
@@ -199,18 +198,22 @@ export function showBoard(
   store: StoreHandle,
   boardHost: BoardHost,
 ): ShowBoardResult {
-  const host = requireBoardHost(boardHost, "showBoard");
-  const view = requireViewTargetHost(host.view, "showBoard");
+  const host = requireBoardHost(boardHost, "showBoard", [
+    "environment",
+    "homeFolder",
+    "machineConfig",
+  ]);
+  const view = requireViewTargetHost(host.view, "showBoard", ["resolveViewTargetDir"]);
   const pages = context.pages;
   // Anyone but a person at the command line starts an opener at most once per window (finding 1).
   const limited = context.channel !== "cli";
   let rendered: ReadonlySet<string> | undefined;
-  const env = process.env;
+  const env = host.environment();
   const platform = process.platform;
   const problems: string[] = [];
   let config: Readonly<Record<string, string>> = {};
   try {
-    config = discoverConfig(context.configPath).data;
+    config = host.machineConfig(context.configPath);
   } catch {
     problems.push(
       "the machine config could not be read; the board's machine settings are defaults",
@@ -358,7 +361,7 @@ export function showBoard(
     viewDir,
     platform,
     env,
-    home: env["HOME"] ?? homedir(),
+    home: env["HOME"] ?? host.homeFolder(),
   });
   // Row 3.
   if (settings.openCommand.kind === "none" || program === null) {

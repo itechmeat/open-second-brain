@@ -31,10 +31,7 @@ import { lexCode } from "../../helpers/source-lexer.ts";
 /** Raw `process.env` reads per file (code only, comments and strings excluded). */
 const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/delivery/agent-context/config.ts": 1,
-  "src/core/board/dream-reads.ts": 2,
-  "src/core/board/machine-settings.ts": 2,
   "src/core/pages/opener.ts": 1,
-  "src/core/board/show.ts": 1,
   "src/core/audit/attestation/signing.ts": 1,
   "src/core/brain/checkpoint-store.ts": 1,
   "src/core/brain/dedup-index-cache.ts": 1,
@@ -57,7 +54,7 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/runtime/owner-acl.ts": 1,
   "src/core/runtime/secret-invocation.ts": 1,
   "src/core/brain/session-lifecycle.ts": 1,
-  "src/core/brain/sessions/discover.ts": 2,
+  "src/core/brain/sessions/discover.ts": 1,
   "src/core/snapshots/snapshot.ts": 5,
   "src/core/brain/sync-lockfile.ts": 1,
   "src/core/runtime/markdown-neutralize-mode.ts": 1,

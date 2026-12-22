@@ -33,6 +33,7 @@ import {
 import { dirname, join, relative } from "node:path";
 import ts from "typescript";
 
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { readLocal, seenFor } from "../../../src/core/board/action-writes.ts";
 import {
   BOARD_STREAM,
@@ -136,7 +137,7 @@ function create(card: string, over: Record<string, unknown> = {}): BoardWrite {
 }
 
 const cli = (vault: string | null, writes: BoardWrite[]): BoardWriteAnswer =>
-  writeBoardRecords(vault, writes, { channel: "cli" });
+  writeBoardRecords(vault, writes, { channel: "cli", boardHost: BOARD_HOST });
 
 // ----- finding 1 ---------------------------------------------------------------
 
@@ -312,12 +313,15 @@ describe("a store that exists and cannot be inspected is not 'no store' (finding
       StoreIdentityError,
     );
     const identity = `c-${card.slice(-8).toLowerCase()}`;
-    expect(() => completeItem(env!.vault, identity, { actor: "human" })).toThrow(
-      StoreIdentityError,
-    );
-    expect(() => completeItem(env!.vault, "pledge:renew-the-policy", { actor: "human" })).toThrow(
-      StoreIdentityError,
-    );
+    expect(() =>
+      completeItem(env!.vault, identity, { actor: "human", boardHost: BOARD_HOST }),
+    ).toThrow(StoreIdentityError);
+    expect(() =>
+      completeItem(env!.vault, "pledge:renew-the-policy", {
+        actor: "human",
+        boardHost: BOARD_HOST,
+      }),
+    ).toThrow(StoreIdentityError);
     expect(storeState(env.storeRoot)).toEqual(before);
   });
 
@@ -354,7 +358,7 @@ describe("every record of one batch lands in one shard (finding 5)", () => {
         { kind: "card-move", body: { card, to: "doing", seen: {} } },
         { kind: "card-note", body: { card, progress: "started", seen: {} } },
       ],
-      { channel: "cli", store },
+      { channel: "cli", store, boardHost: BOARD_HOST },
     );
     if (!("written" in answer)) throw new Error(`refused: ${JSON.stringify(answer)}`);
     const month = new Date(lastMs).toISOString().slice(0, 7);
@@ -380,7 +384,11 @@ describe("the store handle a caller gives (findings 6 and 7)", () => {
     assertStoreIdentityForWrite(root, store.storeId, "dev-b");
     const before = storeState(root);
     expect(() =>
-      writeBoardRecords(null, [create(newCardId(Date.now()))], { channel: "cli", store }),
+      writeBoardRecords(null, [create(newCardId(Date.now()))], {
+        channel: "cli",
+        store,
+        boardHost: BOARD_HOST,
+      }),
     ).toThrow(StoreIdentityMismatchError);
     expect(storeState(root)).toEqual(before);
   });
@@ -427,7 +435,7 @@ describe("the judge stamps a batch at the time the appender will (lead ruling on
     const { id, expiry, last } = candidate(e);
     // The wall clock stays where it is; this device's clock is a month and a day ahead.
     clockForward(e.storeRoot, last + 31 * DAY);
-    const answer = writeBoardRecords(e.vault, [expiry], { channel: "rule" });
+    const answer = writeBoardRecords(e.vault, [expiry], { channel: "rule", boardHost: BOARD_HOST });
     const [record] = written(answer);
     expect(parseHlc(record!.hlc)!.physical).toBeGreaterThanOrEqual(last + 31 * DAY);
     expect(fold(readBoardFold(e.vault)).fold.cards.get(id)!.state).toBe("expired");
@@ -439,7 +447,9 @@ describe("the judge stamps a batch at the time the appender will (lead ruling on
     const { id, expiry, last } = candidate(e);
     clockForward(e.storeRoot, last + 29 * DAY);
     const before = storeState(e.storeRoot);
-    expect(refusal(writeBoardRecords(e.vault, [expiry], { channel: "rule" }))).toEqual({
+    expect(
+      refusal(writeBoardRecords(e.vault, [expiry], { channel: "rule", boardHost: BOARD_HOST })),
+    ).toEqual({
       refused: REFUSAL_EXPIRY_NOT_DUE,
       index: 0,
     });
@@ -458,7 +468,9 @@ describe("the judge stamps a batch at the time the appender will (lead ruling on
     clockForward(e.storeRoot, Date.now());
     const before = storeState(e.storeRoot);
     // Judged one past the newest record it would be due; stamped as the appender stamps, it is not.
-    expect(refusal(writeBoardRecords(e.vault, [expiry], { channel: "rule" }))).toEqual({
+    expect(
+      refusal(writeBoardRecords(e.vault, [expiry], { channel: "rule", boardHost: BOARD_HOST })),
+    ).toEqual({
       refused: REFUSAL_EXPIRY_NOT_DUE,
       index: 0,
     });

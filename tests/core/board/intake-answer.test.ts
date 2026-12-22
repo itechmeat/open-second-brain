@@ -160,7 +160,7 @@ describe("a placed entry names the card's state (ruling 4)", () => {
       (e: StoreEnv, id: string) => {
         const at = cardOf(e, id).updatedMs + 31 * DAY;
         setSystemTime(new Date(at));
-        expect(expireInbox(e.vault, at).expired).toEqual([id]);
+        expect(expireInbox(e.vault, at, { boardHost: BOARD_HOST }).expired).toEqual([id]);
         setSystemTime();
       },
     ],

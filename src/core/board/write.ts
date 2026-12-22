@@ -71,7 +71,8 @@
  * report of WP20, item 2). A removal that fails changes nothing else.
  */
 
-import { resolveAgentName, resolveDeviceId } from "../config.ts";
+import { resolveDeviceId } from "../config.ts";
+import { requireBoardHost, type BoardHost } from "../paths/index.ts";
 import { PartitionUnavailableError, type AppendResult } from "../store/appender.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { Authority } from "../store/constants.ts";
@@ -138,15 +139,20 @@ export interface BoardWrite {
   readonly body: RecordBody;
 }
 
-export interface WriteBoardOptions {
+interface BoardWriteTarget {
   readonly channel: BoardWriteChannel;
-  /** The writing agent; the configured agent name when absent. */
-  readonly agent?: string;
   /** The store handle to write instead of the configured store (design D26). */
   readonly store?: StoreHandle;
   /** The machine config the configured store is resolved from. */
   readonly configPath?: string;
 }
+
+/** Who writes: the agent the caller names, or the name the host answers. */
+export type BoardWriterName =
+  | { readonly agent: string; readonly boardHost?: Pick<BoardHost, "agentName"> }
+  | { readonly agent?: string; readonly boardHost: Pick<BoardHost, "agentName"> };
+
+export type WriteBoardOptions = BoardWriteTarget & BoardWriterName;
 
 /** The records written, in the order given. */
 export interface BoardWriteDone {
@@ -206,14 +212,22 @@ function configuredHandle(
   }
 }
 
-function agentName(options: WriteBoardOptions): string {
+/**
+ * How the agent of this write is named: the caller's word, or the host's
+ * answer, asked for when the records are built. A caller that gives
+ * neither is refused here, before anything is read.
+ */
+function agentNaming(options: WriteBoardOptions): () => string {
   const named = options.agent?.trim();
-  if (named !== undefined && named !== "") return named;
-  try {
-    return resolveAgentName(options.configPath);
-  } catch {
-    return "agent";
-  }
+  if (named !== undefined && named !== "") return () => named;
+  const host = requireBoardHost(options.boardHost, "writeBoardRecords", ["agentName"]);
+  return () => {
+    try {
+      return host.agentName(options.configPath);
+    } catch {
+      return "agent";
+    }
+  };
 }
 
 /** One write checked against its channel and its shape: the body to write, or the refusal. */
@@ -439,6 +453,7 @@ export function writeBoardRecords(
   writes: ReadonlyArray<BoardWrite>,
   options: WriteBoardOptions,
 ): BoardWriteAnswer {
+  const agentName = agentNaming(options);
   if (privateWithheld()) return refuse(REFUSAL_LOCAL_ONLY, LOCAL_ONLY_MESSAGE);
   const store = options.store ?? configuredHandle(vault, options.configPath);
   if (store === null || !boardHeld(store))
@@ -459,7 +474,7 @@ export function writeBoardRecords(
     if (isRefused(checked)) return checked;
     bodies.push(checked);
   }
-  const agent = agentName(options);
+  const agent = agentName();
   const judged = judgeBatch(store, writes, bodies, agent);
   if (judged !== null) return judged;
   const records: DualWriteRecord[] = bodies.map((body, index) => ({

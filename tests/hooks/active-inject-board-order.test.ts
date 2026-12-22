@@ -14,6 +14,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 
+import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { buildAgentContextBlocks } from "../../hooks/lib/agent-context-blocks.ts";
 import {
   agentContextLimits,
@@ -192,6 +193,7 @@ describe("the hook's glue asks the same check before it resolves the session's p
     readyCards(e, "app", 1);
     card(e.vault, "Water the plants");
     runBoardDreamStep({
+      boardHost: BOARD_HOST,
       vault: e.vault,
       store: boardRead.configuredBoardStore()!,
       nowMs: Date.now() + 31 * 86_400_000,

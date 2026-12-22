@@ -7,6 +7,7 @@
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
+import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 import { BOARD_STREAM } from "../../../../src/core/board/constants.ts";
 import {
   buildBoard,
@@ -132,7 +133,7 @@ export function writeBoard(
   writes: ReadonlyArray<BoardWrite>,
   channel: BoardWriteChannel = "cli",
 ): StoreRecord[] {
-  const answer = writeBoardRecords(vault, writes, { channel });
+  const answer = writeBoardRecords(vault, writes, { channel, boardHost: BOARD_HOST });
   if (!("written" in answer)) throw new Error(`refused: ${JSON.stringify(answer)}`);
   return answer.written.map((result) => result.record);
 }

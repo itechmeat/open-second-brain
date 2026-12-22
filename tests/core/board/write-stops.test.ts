@@ -7,6 +7,7 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { BOARD_ACTIONS, type BoardAction } from "../../../src/core/board/constants.ts";
 import type { BoardActionRequest } from "../../../src/core/board/actions.ts";
 import { withBoardPass } from "../../../src/core/board/dream-step.ts";
@@ -94,7 +95,14 @@ const act = (request: BoardActionRequest) =>
 /** A pass far enough ahead that the cards of the test have gone quiet and candidates expire. */
 const later = new Date(Date.now() + 90 * DAY);
 const pass = () =>
-  withBoardPass({} as never, { now: later } as never, env.vault, configuredBoardStore(), true);
+  withBoardPass(
+    {} as never,
+    { now: later } as never,
+    env.vault,
+    configuredBoardStore(),
+    true,
+    BOARD_HOST,
+  );
 
 function brain(switched: boolean): void {
   env = makeStoreEnv("o2b-board-stops-", { legacyTree: !switched });

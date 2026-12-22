@@ -12,6 +12,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { BOARD_TEXT_MAX_CHARS } from "../../../src/core/board/constants.ts";
 import { buildBoard } from "../../../src/core/board/projection.ts";
 import { readBoardFold } from "../../../src/core/board/read.ts";
@@ -82,9 +83,10 @@ function switchedMachine(prefix: string): StoreEnv {
   return made;
 }
 
-const human = { actor: "human" } as const;
+const human = { actor: "human", boardHost: BOARD_HOST } as const;
 const agentWith = (over: Record<string, string>) => ({
   actor: "agent" as const,
+  boardHost: BOARD_HOST,
   agent: "helper",
   ...over,
 });
@@ -177,9 +179,10 @@ describe("an obligation occurrence", () => {
       script,
       [
         `import { completeItem } from ${JSON.stringify(modulePath)};`,
+        `import { BOARD_HOST } from ${JSON.stringify(join(import.meta.dir, "../../../src/core/install/board-host.ts"))};`,
         "const [vault, identity, startAt] = process.argv.slice(2);",
         "while (Date.now() < Number(startAt)) Bun.sleepSync(1);",
-        'console.log(JSON.stringify(completeItem(vault, identity, { actor: "human" })));',
+        'console.log(JSON.stringify(completeItem(vault, identity, { actor: "human", boardHost: BOARD_HOST })));',
       ].join("\n"),
       "utf8",
     );

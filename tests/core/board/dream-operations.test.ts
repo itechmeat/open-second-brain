@@ -456,6 +456,7 @@ describe("the recheck, the device rule and the apply of the board operations (14
     // The second log's item is produced by the step alone: the first stays accepted.
     writeLog(e, "s-2", plainTurns(3));
     runBoardDreamStep({
+      boardHost: BOARD_HOST,
       vault: e.d.e.vault,
       store: e.store(),
       nowMs: Date.now(),

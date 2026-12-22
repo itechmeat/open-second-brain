@@ -105,6 +105,7 @@ export async function boardPass(env: OpsEnv) {
     // As the pass's own apply (`applyAtPassStart`): a queue that cannot be read applies nothing.
   }
   return runBoardDreamStep({
+    boardHost: BOARD_HOST,
     vault: env.d.e.vault,
     store: env.store(),
     nowMs: Date.now(),

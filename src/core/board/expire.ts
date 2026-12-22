@@ -32,12 +32,15 @@ import {
   RULE_EXPIRY,
   STATE_EXPIRED,
 } from "./constants.ts";
+import { requireBoardHost, type BoardHost } from "../paths/index.ts";
 import { boardHeld, boardShardsUnread, configuredBoardStore, readBoardRecords } from "./read.ts";
 import { writeBoardRecords, type BoardWrite } from "./write.ts";
 
 export interface ExpireInboxOptions {
   /** The store handle to read and write instead of the configured store (design D26). */
   readonly store?: StoreHandle;
+  /** The host that names the agent of the records. */
+  readonly boardHost: Pick<BoardHost, "agentName">;
 }
 
 export interface ExpireInboxAnswer {
@@ -59,8 +62,9 @@ const answer = (
 export function expireInbox(
   vault: string | null,
   nowMs: number,
-  options: ExpireInboxOptions = {},
+  options: ExpireInboxOptions,
 ): ExpireInboxAnswer {
+  const boardHost = requireBoardHost(options.boardHost, "expireInbox", ["agentName"]);
   if (privateWithheld()) return answer([], [], REFUSAL_LOCAL_ONLY);
   // The held check before any board record or setting is read (L2); a store
   // that exists and cannot be inspected throws its own error, never the
@@ -87,6 +91,7 @@ export function expireInbox(
   if (writes.length === 0) return answer([], [], null);
   const written = writeBoardRecords(vault, writes, {
     channel: "rule",
+    boardHost,
     ...(options.store !== undefined ? { store: options.store } : {}),
   });
   if ("refused" in written) return answer([], [], written.refused);

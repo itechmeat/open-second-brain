@@ -289,7 +289,7 @@ function parseIndex(path: string): SessionPaths | null {
  * ({@link ViewTargetHostMissingError}) before anything is read.
  */
 export function readSessionPaths(home: SessionPathsHome): SessionPaths {
-  requireViewTargetHost(home.view, "readSessionPaths");
+  requireViewTargetHost(home.view, "readSessionPaths", ["configuredViewTargetDir"]);
   try {
     if (sessionPathsFolderRefused(home, true)) return EMPTY;
     const path = sessionPathsPath(home.storeId);
@@ -332,7 +332,7 @@ export function recordSessionTranscriptPath(
   now: Date = new Date(),
   options: SessionPathsWriteOptions,
 ): boolean {
-  requireViewTargetHost(home.view, "recordSessionTranscriptPath");
+  requireViewTargetHost(home.view, "recordSessionTranscriptPath", ["configuredViewTargetDir"]);
   const deadline = Date.now() + (options.budgetMs ?? SESSION_PATHS_HOOK_BUDGET_MS);
   const passed = (): boolean => Date.now() >= deadline;
   if (!isAbsolute(path)) return false;

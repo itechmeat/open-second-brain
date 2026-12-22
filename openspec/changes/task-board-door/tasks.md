@@ -67,7 +67,7 @@ Two lines run side by side: 2.1, 2.3, 3.1 and 2.2, 2.4. They meet in `src/core/p
 Each of 3.2 and 3.3 begins with the failing rows of G7 for its members and brings the catches around them.
 
 - [x] 3.1 The memory of unreachable work items becomes a map by store id.
-- [ ] 3.2 The members of `BoardHost` and `SessionHost`, `claudeSessionRootsSettingOf(read)`, the structural types of a session root and of a repository layout, and every reader of the process inside the board, with every caller of a changed function. The three host errors become subclasses of `MissingOperationError`.
+- [x] 3.2 The members of `BoardHost` and `SessionHost`, `claudeSessionRootsSettingOf(read)`, the structural types of a session root and of a repository layout, and every reader of the process inside the board, with every caller of a changed function. The three host errors become subclasses of `MissingOperationError`.
 - [ ] 3.3 `BoardStoreSource`, `src/core/runtime/board-store.ts` and `tests/core/board/store-source-order.test.ts`; then every caller: the command and the tool, the briefs and the digest with their commands and tools, the doctor with its three entries, and after `dream-door` the session hook, `session-lifecycle.ts` and the lane. The path reaches every function of another module that takes one.
 
 ## 4. The daily pass (design Decision 5)

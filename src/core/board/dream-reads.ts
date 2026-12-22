@@ -40,12 +40,9 @@
  * nothing of the session logs. Nothing here writes anything.
  */
 
-import { homedir } from "node:os";
-
-import { claudeSessionRootsSettingOfProcess } from "./machine-settings.ts";
+import { claudeSessionRootsSettingOf } from "./machine-settings.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
-import { requireBoardHost, type BoardHost } from "../paths/index.ts";
-import type { HostContext } from "../runtime/host-facts.ts";
+import { requireBoardHost, type BoardHost, type SessionRootsContext } from "../paths/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readLocal } from "./action-writes.ts";
 import { readDreamWork } from "../dream/queue/queue.ts";
@@ -66,6 +63,7 @@ import { readSessionTurns } from "./provenance.ts";
 import { boardHeld, configuredBoardStore } from "./read.ts";
 import { offerOpen } from "./scan-ledger.ts";
 import {
+  ENUMERATION_HOST,
   enumerateSessionLogs,
   readScanLedger,
   reconcileOffers,
@@ -73,8 +71,8 @@ import {
 } from "./session-logs.ts";
 
 export interface ReadBoardDreamLogsOptions {
-  /** The machine to ask (its home folder and environment); this process's when absent. */
-  readonly host?: HostContext;
+  /** The machine to ask (its home folder and environment); the host's own when absent. */
+  readonly host?: SessionRootsContext;
   readonly store?: StoreHandle;
   /** The session facts and view target resolution the caller supplies. */
   readonly boardHost: BoardHost;
@@ -108,6 +106,25 @@ export function relayedSessions(cards: Iterable<BoardCard>): string[] {
   return out;
 }
 
+/** What the reads ask of the host, the enumeration and the turns included. */
+const READS_HOST = Object.freeze([
+  "environment",
+  "homeFolder",
+  "machineConfig",
+  ...ENUMERATION_HOST,
+] as const);
+
+/** The machine the host runs on, with the operator's extra session roots. */
+function machineOf(boardHost: BoardHost): SessionRootsContext {
+  const env = boardHost.environment();
+  return {
+    home: env["HOME"] ?? boardHost.homeFolder(),
+    env,
+    claudeSessionRoots: claudeSessionRootsSettingOf(() => boardHost.machineConfig(undefined), env)
+      .roots,
+  };
+}
+
 /**
  * Read what the board's dream step needs of this machine's session logs
  * (see the module docblock); `null` for no reads: below local reach or
@@ -118,7 +135,7 @@ export async function readBoardDreamLogs(
   vault: string | null,
   options: ReadBoardDreamLogsOptions,
 ): Promise<BoardDreamReads | null> {
-  const boardHost = requireBoardHost(options.boardHost, "readBoardDreamLogs");
+  const boardHost = requireBoardHost(options.boardHost, "readBoardDreamLogs", READS_HOST);
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     if (privateWithheld()) return null;
@@ -129,11 +146,7 @@ export async function readBoardDreamLogs(
     // (`claude_session_roots` in the machine config, or its environment twin).
     // The reads are fail-soft, so a machine config that cannot be read leaves
     // the extra roots out rather than failing the pass.
-    const host = options.host ?? {
-      home: process.env["HOME"] ?? homedir(),
-      env: process.env,
-      claudeSessionRoots: claudeSessionRootsSettingOfProcess().roots,
-    };
+    const host = options.host ?? machineOf(boardHost);
     const bound = new Promise<null>((resolve) => {
       timer = setTimeout(() => resolve(null), BOARD_DREAM_READS_BOUND_MS);
     });
@@ -149,7 +162,7 @@ export async function readBoardDreamLogs(
 async function readLogs(
   vault: string | null,
   store: StoreHandle,
-  host: HostContext,
+  host: SessionRootsContext,
   boardHost: BoardHost,
 ): Promise<BoardDreamReads> {
   const local = readLocal(store);

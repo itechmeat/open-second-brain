@@ -58,7 +58,7 @@ import {
 import { isPathInside, isPathInsideResolved } from "../store/store-paths.ts";
 import { isBoardFamilyPath } from "./board-names.ts";
 import { BOARD_STREAM } from "./constants.ts";
-import { inVault, readRegularHead } from "../fs/index.ts";
+import { inVault } from "../fs/index.ts";
 
 /** One turn of a session transcript, as the session adapters give it. */
 export interface SourceTurn {
@@ -124,10 +124,10 @@ export function marksDelegation(adapter: string | null | undefined): boolean {
  */
 export function detectedSessionAdapter(
   path: string | undefined,
-  sessions?: SessionHost,
+  sessions: SessionHost,
 ): string | null {
+  const host = requireSessionHost(sessions, "detectedSessionAdapter", ["detectAdapterFromHead"]);
   if (path === undefined) return null;
-  const host = requireSessionHost(sessions, "detectedSessionAdapter");
   // A regular file only: a FIFO is never opened for a read (review of WP12, ruling 5).
   return host.detectAdapterFromHead(readSessionDetectHead(path))?.id ?? null;
 }
@@ -147,7 +147,7 @@ export async function readSessionTurns(
   path: string,
   sessions: SessionHost,
 ): Promise<SessionTurnsRead | null> {
-  const host = requireSessionHost(sessions, "readSessionTurns");
+  const host = requireSessionHost(sessions, "readSessionTurns", ["detectAdapterFromHead"]);
   try {
     const adapter = host.detectAdapterFromHead(readSessionDetectHead(path));
     if (adapter === null) return null;
@@ -248,7 +248,9 @@ export function generatedSourceReason(
   scope: GeneratedSourceScope,
   viewTargets: ViewTargetHost,
 ): string | null {
-  const viewHost = requireViewTargetHost(viewTargets, "generatedSourceReason");
+  const viewHost = requireViewTargetHost(viewTargets, "generatedSourceReason", [
+    "configuredViewTargetDir",
+  ]);
   const stateBoard =
     scope.deviceStateDir === null ? null : join(scope.deviceStateDir, BOARD_STREAM);
   if (

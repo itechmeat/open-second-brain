@@ -13,6 +13,7 @@ import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:tes
 import { chmodSync, cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import * as expire from "../../../src/core/board/expire.ts";
 import {
   BOARD_STEP_FAILED,
@@ -65,6 +66,7 @@ const step = (
   over: Partial<Parameters<typeof runBoardDreamStep>[0]> = {},
 ) =>
   runBoardDreamStep({
+    boardHost: BOARD_HOST,
     vault: d.e.vault,
     store: d.store(),
     nowMs: onDay(day).getTime(),

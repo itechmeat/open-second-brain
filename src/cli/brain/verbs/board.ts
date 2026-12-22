@@ -314,7 +314,11 @@ export async function cmdBrainBoard(argv: string[]): Promise<number> {
     // a capture resolves it itself, right before it writes (D29 I3).
     const resolved = capture
       ? null
-      : resolveBoardProject(process.cwd(), vault, { reach: "local", homeDir: homeDir() });
+      : resolveBoardProject(process.cwd(), vault, {
+          reach: "local",
+          homeDir: homeDir(),
+          boardHost: BOARD_HOST,
+        });
     const context: BoardActionContext = {
       readable: () => true,
       authority: "human",

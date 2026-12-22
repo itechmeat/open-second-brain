@@ -149,7 +149,7 @@ export async function readPointedLog(
   payload: Readonly<Record<string, unknown>>,
   sessions: SessionHost,
 ): Promise<BoardPointedLog | null> {
-  const host = requireSessionHost(sessions, "readPointedLog");
+  const host = requireSessionHost(sessions, "readPointedLog", ["detectAdapterFromHead"]);
   const changed = { changed: true as const };
   const size = Number(payload["size"]);
   try {
@@ -232,7 +232,9 @@ async function serveCandidates(
   const payload = item.body.payload;
   if (payload["device"] !== context.store.device) return null;
   if (privateWithheld() || !boardHeld(context.store)) return null;
-  const boardHost = requireBoardHost(context.boardHost, "board-candidates serve");
+  const boardHost = requireBoardHost(context.boardHost, "board-candidates serve", [
+    "sessions.detectAdapterFromHead",
+  ]);
   const read = await readPointedLog(item.body.subject, payload, boardHost.sessions);
   if (read !== null && "unreached" in read) markUnreached(context.store.storeId, item.id);
   if (read === null || "changed" in read) return null;
@@ -593,7 +595,10 @@ export function boardCandidatesOperation(deps: {
         : null;
     },
     apply(item: DreamWorkItem, answer: DreamWorkAnswer, context: DreamWorkContext): string[] {
-      const boardHost = requireBoardHost(context.boardHost, "board-candidates apply");
+      const boardHost = requireBoardHost(context.boardHost, "board-candidates apply", [
+        "sessions.detectAdapterFromHead",
+        "view.configuredViewTargetDir",
+      ]);
       const payload = item.body.payload;
       if (payload["device"] !== context.store.device) {
         return [deps.rejected(CANDIDATES_REJECT.otherDevice)];

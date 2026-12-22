@@ -34,3 +34,8 @@ Measured on the base with the corrections of the dream, of topics and of the fre
 
 - A store that cannot be opened gives an empty lane fold and no error, so a pledge in quarantine is shown while the store cannot be read.
 - On a brain served from the store a freeze refuses a write at the door of the store. A capture answers it for each item, and a part of a pass names it as a warning. Nothing is written in either case.
+
+## Host inputs
+
+- Each function of the host record was left out once at each entry that reads it, in `host-members-required.test.ts`; the entry refuses it by name while every other function of the host and every property of the store fails the test when touched.
+- Load sets of the 43 points after the host inputs: no file arrives anywhere. The session hook stands at 864 of 868 files. With the whole host record handed to it instead of the git reader alone, thirty files arrived there, most of them the session adapters.

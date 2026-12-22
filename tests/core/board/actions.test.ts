@@ -7,6 +7,7 @@
  * store whether or not the machine has switched").
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import type { BoardActionAnswer } from "../../../src/core/board/actions.ts";
 import { BOARD_NEEDS_PRIVATE } from "../../../src/core/board/constants.ts";
 import { boardProjectKey } from "../../../src/core/board/project.ts";
@@ -337,7 +338,12 @@ describe("why", () => {
     const slug = pledgeDue(e.vault, "Send the draft", dayFromToday(2));
     const identity = `pledge:${slug}`;
     expect(
-      completeItem(e.vault, identity, { actor: "agent", agent: "agent-a", relay: "it is sent" }),
+      completeItem(e.vault, identity, {
+        actor: "agent",
+        boardHost: BOARD_HOST,
+        agent: "agent-a",
+        relay: "it is sent",
+      }),
     ).toBe("done");
     const why = ok(e.vault, { action: "why", id: identity }).answer as Record<string, unknown>;
     expect(why).toMatchObject({ identity, kind: "pledge" });
@@ -350,7 +356,9 @@ describe("why", () => {
   test("undo of a routed pledge completion answers that a fulfilment has no undo", () => {
     const e = setup("o2b-actions-undo-pledge-");
     const slug = pledgeDue(e.vault, "Send the draft", dayFromToday(2));
-    expect(completeItem(e.vault, `pledge:${slug}`, { actor: "human" })).toBe("done");
+    expect(completeItem(e.vault, `pledge:${slug}`, { actor: "human", boardHost: BOARD_HOST })).toBe(
+      "done",
+    );
     const before = records(e);
     const answer = run(e.vault, { action: "undo", id: `pledge:${slug}` });
     expect(answer.refusal).toMatchObject({ code: "no-undo" });
@@ -489,7 +497,9 @@ describe("slices", () => {
     const closed = card(e.vault, "Pay the bill");
     ok(e.vault, { action: "close", id: closed, reason: "done" });
     const slug = pledgeDue(e.vault, "Send the draft", dayFromToday(2));
-    expect(completeItem(e.vault, `pledge:${slug}`, { actor: "human" })).toBe("done");
+    expect(completeItem(e.vault, `pledge:${slug}`, { actor: "human", boardHost: BOARD_HOST })).toBe(
+      "done",
+    );
     const changes = items(ok(e.vault, { action: "show", slice: "changed" })).map((i) => [
       i.identity,
       i.change,

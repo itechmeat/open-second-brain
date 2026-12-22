@@ -47,6 +47,7 @@ import type {
 } from "../dream/queue/operations.ts";
 import { readDreamWork } from "../dream/queue/queue.ts";
 import { dreamWorkInputHash } from "../dream/queue/records.ts";
+import { requireBoardHost } from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readTopicsOf } from "../topics/read.ts";
@@ -140,7 +141,11 @@ function write(
   writes: BoardWrite[],
   channel: "queue" | "rule" = "queue",
 ): string[] {
-  const written = writeBoardRecords(context.vault, writes, { channel, store: context.store });
+  const written = writeBoardRecords(context.vault, writes, {
+    channel,
+    store: context.store,
+    boardHost: requireBoardHost(context.boardHost, "board question apply", ["agentName"]),
+  });
   if ("refused" in written) throw new Error(`board question: ${written.refused}`);
   return written.written.map((done) => done.record.id);
 }

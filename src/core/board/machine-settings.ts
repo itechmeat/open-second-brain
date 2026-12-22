@@ -31,8 +31,6 @@
 
 import { isAbsolute } from "node:path";
 
-import { discoverConfig } from "../config.ts";
-
 /** The surfaces "show the board" can use (design D11). */
 export const BOARD_SURFACES = Object.freeze(["auto", "vault", "html", "text"] as const);
 export type BoardSurface = (typeof BOARD_SURFACES)[number];
@@ -193,20 +191,23 @@ export const MACHINE_CONFIG_UNREADABLE_PROBLEM =
   "machine config could not be read; its settings are not in force";
 
 /**
- * The extra Claude Code session roots of this process, read from the
- * machine config the process discovers and its environment twin. A config
+ * The extra Claude Code session roots of what the caller reads: the machine
+ * config `readConfig` answers and the environment twin in `env`. A config
  * that is absent reads as no setting; a config that is present and cannot
  * be read is named in `problems` and its settings are not in force - the
  * environment twin is still parsed, so a root named there still holds.
  */
-export function claudeSessionRootsSettingOfProcess(): ClaudeSessionRootsSetting {
+export function claudeSessionRootsSettingOf(
+  readConfig: () => Readonly<Record<string, string | undefined>>,
+  env: Readonly<Record<string, string | undefined>>,
+): ClaudeSessionRootsSetting {
   try {
-    return claudeSessionRootsSetting(discoverConfig().data, process.env);
+    return claudeSessionRootsSetting(readConfig(), env);
   } catch {
     // A config that is absent does not throw: the catch is only the
     // present-but-unreadable condition, and the environment twin is still
     // parsed there, so a root named there still holds.
-    const twin = claudeSessionRootsSetting({}, process.env);
+    const twin = claudeSessionRootsSetting({}, env);
     return {
       roots: twin.roots,
       problems: [MACHINE_CONFIG_UNREADABLE_PROBLEM, ...twin.problems],

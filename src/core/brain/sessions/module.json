@@ -75,6 +75,10 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
+      "imports": "core/config.ts",
+      "until": "core/runtime claims this file and the import uses its door"
+    },
+    {
       "imports": "core/dream/queue/dream-session.ts",
       "until": "core/dream claims this file and the import uses its door"
     },

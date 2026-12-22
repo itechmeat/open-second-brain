@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { completeItem } from "../../../src/core/board/route-completion.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { runTopicAction, type TopicActionInput } from "../../../src/core/topics/actions.ts";
@@ -103,7 +104,11 @@ test("a milestone that may be in the unread shard is refused as such", () => {
   const item = f.seedItem(known, TOPIC_MILESTONE_KIND, { text: "Ship it" });
   damage();
   const complete = (id: string) =>
-    completeItem(f.vault, `milestone:${known}/${id}`, { actor: "human", store: f.a });
+    completeItem(f.vault, `milestone:${known}/${id}`, {
+      actor: "human",
+      boardHost: BOARD_HOST,
+      store: f.a,
+    });
   expect(complete("other")).toMatchObject({ refused: "store-incomplete" });
   void item;
 });

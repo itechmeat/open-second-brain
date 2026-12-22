@@ -39,7 +39,7 @@ import { join } from "node:path";
 
 import { CLAUDE_CODE_SESSION_ENV } from "../text/index.ts";
 import type { SessionHost } from "../paths/index.ts";
-import { checkCaptureQuote, type SessionIntakeSource } from "../board/intake.ts";
+import { checkTurnsQuote as checkCaptureQuote, type SessionIntakeSource } from "../board/intake.ts";
 import { claudeSessionRootsSetting } from "../board/machine-settings.ts";
 import { locateQuote, readSessionTurns, type SessionTurnsRead } from "../board/provenance.ts";
 import { discoverConfig } from "../config.ts";

@@ -13,8 +13,8 @@
  *  1. **Linked.** The pointer step of `projectPlaceOf` (the pointer's
  *     `project` field, else the linked folder's name); when it names a
  *     key, that key with `via: "linked"`. Nothing else is consulted.
- *  2. **Repository.** One `git` run through the git reader
- *     (`readGitRepositoryLayout`, a second one only when the layout needs
+ *  2. **Repository.** One `git` run through the reader of the host
+ *     (`BoardHost.repositoryLayout`, a second one only when the layout needs
  *     it), and the project directory {@link projectDirOfLayout} names; the
  *     key is `scopedRuleKey` of the repository name its common directory's
  *     remote names (`project-identity.ts`), else of the directory's base
@@ -55,14 +55,10 @@ import {
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
-import {
-  GIT_PROBE_TIMEOUT_MS,
-  readGitRepositoryLayout,
-  type GitRepositoryLayout,
-} from "../project-history/git/reader.ts";
 import { projectPlaceOf, refusedFolder, remoteNameOfGitDir } from "../brain/project-identity.ts";
 import { scopedRuleKey } from "../text/index.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
+import { requireBoardHost, type BoardHost, type RepositoryLayoutView } from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { readBoardFold } from "./read.ts";
 import { isPathInside } from "../store/store-paths.ts";
@@ -81,7 +77,9 @@ export interface ResolveBoardProjectOptions {
    * builds no path outside the vault of its own.
    */
   readonly homeDir: string;
-  /** The wall-clock budget of the git runs; `GIT_PROBE_TIMEOUT_MS` when absent. */
+  /** The host, whose git reader names the repository of a directory. */
+  readonly boardHost: Pick<BoardHost, "repositoryLayout">;
+  /** The wall-clock budget of the git runs; the host's own when absent. */
   readonly timeoutMs?: number;
   /** The temp roots that are no project (`project-identity.ts`; the system ones when absent). */
   readonly tempRoots?: ReadonlyArray<string>;
@@ -196,7 +194,7 @@ function checkoutGitDir(checkout: string): string | null {
  *     moved), the worktree itself: its main working tree cannot be
  *     verified (Limits 13).
  */
-export function projectDirOfLayout(layout: GitRepositoryLayout): string | null {
+export function projectDirOfLayout(layout: RepositoryLayoutView): string | null {
   if (layout.superproject !== null) return layout.topLevel;
   if (samePath(layout.gitDir, layout.commonDir)) return layout.topLevel;
   if (basename(layout.commonDir).toLowerCase() === ".git") {
@@ -234,6 +232,7 @@ export function resolveBoardProject(
   vault: string | null,
   options: ResolveBoardProjectOptions,
 ): BoardProjectResolution | null {
+  const host = requireBoardHost(options.boardHost, "resolveBoardProject", ["repositoryLayout"]);
   if (vault === null || options.reach !== "local" || privateWithheld()) return null;
   const pointed = projectPlaceOf(dir, vault, {
     homeDir: options.homeDir,
@@ -243,9 +242,10 @@ export function resolveBoardProject(
     return { key: pointed.identity.key, via: "linked" };
   }
   if (isPathInside(real(dir), real(vault), process.platform)) return null;
-  const layout = readGitRepositoryLayout(dir, {
-    timeoutMs: options.timeoutMs ?? GIT_PROBE_TIMEOUT_MS,
-  });
+  const layout = host.repositoryLayout(
+    dir,
+    options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs },
+  );
   if (layout === null) return null;
   // The working tree git names must be a directory holding `dir`: a path whose
   // name holds a line break splits git's answer, and its first line names
@@ -279,7 +279,7 @@ export function resolveBoardProject(
 
 /** The key of steps 2 and 3: the remote's repository name, else the folder's; `null` for a refused folder. */
 function currentKey(
-  layout: GitRepositoryLayout,
+  layout: RepositoryLayoutView,
   projectDir: string,
   name: string,
   vault: string,

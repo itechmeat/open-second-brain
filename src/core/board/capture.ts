@@ -237,7 +237,11 @@ export function captureItems(
   items: ReadonlyArray<Readonly<Record<string, unknown>>>,
   context: CaptureContext,
 ): CaptureAnswer {
-  const boardHost = requireBoardHost(context.boardHost, "captureItems");
+  const boardHost = requireBoardHost(context.boardHost, "captureItems", [
+    "repositoryLayout",
+    "sessions.detectAdapterFromHead",
+    "view.configuredViewTargetDir",
+  ]);
   if (privateWithheld()) return whole(REFUSAL_LOCAL_ONLY, LOCAL_ONLY_LINE);
   const store = captureStore(context);
   if (store === null) return whole(REFUSAL_NEEDS_PRIVATE, BOARD_NEEDS_PRIVATE);
@@ -499,6 +503,7 @@ class CaptureRun {
     const resolved = resolveBoardProject(this.context.directory, this.vault, {
       reach: "local",
       homeDir: this.context.homeDir!,
+      boardHost: this.context.boardHost,
     });
     return resolved === null ? { key: null, via: null } : { key: resolved.key, via: resolved.via };
   }

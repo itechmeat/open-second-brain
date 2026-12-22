@@ -35,6 +35,7 @@ import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { boardBlockOf, readyCards, runBoardHook, type HookRun } from "./fixtures/board-hook.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
@@ -116,6 +117,7 @@ function quietCard(e: StoreEnv, title: string): string {
   setSystemTime(new Date(T0));
   const id = card(e.vault, title);
   runBoardDreamStep({
+    boardHost: BOARD_HOST,
     vault: e.vault,
     store: configuredBoardStore()!,
     nowMs: T0 + 31 * DAY_MS,
@@ -220,6 +222,7 @@ function oldCard(e: StoreEnv, title: string): string {
 /** The dream step 31 days after T0: it raises a question on every card quiet since T0. */
 function dreamStep(e: StoreEnv): void {
   runBoardDreamStep({
+    boardHost: BOARD_HOST,
     vault: e.vault,
     store: configuredBoardStore()!,
     nowMs: T0 + 31 * DAY_MS,

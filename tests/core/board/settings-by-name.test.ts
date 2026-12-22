@@ -11,6 +11,7 @@
  */
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 
+import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { BOARD_SETTINGS } from "../../../src/core/paths/index.ts";
 import { expireInbox } from "../../../src/core/board/expire.ts";
 import { configuredBoardStore, readBoardFold } from "../../../src/core/board/read.ts";
@@ -251,9 +252,9 @@ describe("the board's settings by name (9.0)", () => {
     const at = last + 11 * DAY;
     setSystemTime(new Date(at));
     // With the default of thirty days, eleven days are not enough.
-    expect(expireInbox(e.vault, at).expired).toEqual([]);
+    expect(expireInbox(e.vault, at, { boardHost: BOARD_HOST }).expired).toEqual([]);
     const set = await cli(e, ["set", "board.inbox_expiry_days", "10"]);
     expect({ code: set.returncode, stderr: set.stderr }).toEqual({ code: 0, stderr: "" });
-    expect(expireInbox(e.vault, at).expired).toEqual([id]);
+    expect(expireInbox(e.vault, at, { boardHost: BOARD_HOST }).expired).toEqual([id]);
   });
 });

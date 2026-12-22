@@ -40,13 +40,13 @@
 
 import { resolve } from "node:path";
 
-import { resolveAgentName } from "../config.ts";
 import {
   completeObligation,
   ObligationError,
   ObligationOccurrenceDone,
 } from "../commitments/obligations.ts";
 import { fulfillPledge, PledgeAlreadyFulfilledError, PledgeError } from "../commitments/pledges.ts";
+import { requireBoardHost, type BoardHost } from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { AUTHORITY_FIELD, type Authority } from "../store/constants.ts";
 import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
@@ -96,8 +96,10 @@ export interface CompleteItemOptions {
   readonly evidence?: string;
   /** The user's words that asked for the completion. */
   readonly relay?: string;
-  /** The agent's name; the configured agent name when absent. */
+  /** The agent's name; the name `boardHost` answers when absent. */
   readonly agent?: string;
+  /** The host that names the agent of a caller that names none. */
+  readonly boardHost: Pick<BoardHost, "agentName">;
   /** The store handle for the milestone and the board's records; the configured store when absent. */
   readonly store?: StoreHandle;
 }
@@ -387,10 +389,11 @@ export function completeItem(
   identity: string,
   options: CompleteItemOptions,
 ): CompleteItemAnswer {
+  const host = requireBoardHost(options.boardHost, "completeItem", ["agentName"]);
   if (privateWithheld()) return { refused: REFUSAL_LOCAL_ONLY };
   const store = options.store ?? configuredBoardStore();
   if (store === null || !boardHeld(store)) return { refused: REFUSAL_NEEDS_PRIVATE };
-  const agent = text(options.agent) ?? resolveAgentName();
+  const agent = text(options.agent) ?? host.agentName(undefined);
   const projected = projectedOf(identity);
   if (projected === null) return completeCard(vault, identity, store, options, agent);
   if (projected.kind === "milestone") {

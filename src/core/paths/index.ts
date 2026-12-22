@@ -198,6 +198,10 @@ export {
 } from "./board-host.ts";
 export type {
   BoardHost,
+  BoardHostMember,
+  RepositoryLayoutView,
+  SessionRootsContext,
+  SessionRootView,
   SessionAdapterView,
   SessionHost,
   SessionLedgerView,
