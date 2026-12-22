@@ -169,6 +169,15 @@ const ROUTES: ReadonlyArray<Route> = [
     pin: 1618,
     base: 1655,
   },
+  {
+    label: "brain_scaffold_stub write",
+    name: "brain_scaffold_stub",
+    args: { action: "write", target: "Ghost" },
+    answer: { action: "write", target: "Ghost", path: "Ghost.md", applied: false },
+    opens: true,
+    pin: 1637,
+    base: 1666,
+  },
 ];
 
 let template: Fixture;

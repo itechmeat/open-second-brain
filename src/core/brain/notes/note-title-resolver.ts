@@ -33,7 +33,7 @@ import {
   type PlatformDirsEnv,
   NoteTitleResolutionError,
 } from "../../paths/index.ts";
-import { resolve, sep, win32 } from "node:path";
+import { isAbsolute, sep, win32 } from "node:path";
 
 import { ANCHORED_WIKILINK_RE, normaliseWikilinkTarget } from "../wikilink.ts";
 import {
@@ -118,16 +118,17 @@ export function withoutVaultDrive(vaultRoot: string, relPath: string): string {
  * The note path of a marker or a target under `vault`, through the
  * explicit-context form of the paths door. A path read from the text of a
  * note can be drive-relative on Windows, which that form refuses, so the
- * prefix is judged here first.
+ * prefix is judged here first. The vault root is the caller's absolute one:
+ * that form refuses a blank or relative root, which is never read against
+ * the working folder of the process.
  */
 export function resolveVaultNotePath(
   vault: string,
   relPath: string,
   options?: ResolveNotePathOptions,
 ): string {
-  const vaultRoot = resolve(vault);
-  const inVault = process.platform === "win32" ? withoutVaultDrive(vaultRoot, relPath) : relPath;
-  return resolveNotePathIn({ vaultRoot }, inVault, options);
+  const inVault = process.platform === "win32" ? withoutVaultDrive(vault, relPath) : relPath;
+  return resolveNotePathIn({ vaultRoot: vault }, inVault, options);
 }
 
 function resolveByPath(vault: string, body: string): string {
@@ -140,7 +141,9 @@ function resolveByPath(vault: string, body: string): string {
   }
   try {
     resolveVaultNotePath(vault, relPath, { mustExist: true });
-  } catch {
+  } catch (error) {
+    // A root that is not absolute is the caller's fault, never a missing note.
+    if (!isAbsolute(vault)) throw error;
     throw new NoteTitleResolutionError("path_not_found", `note not found at path: ${relPath}`);
   }
   return relPath;

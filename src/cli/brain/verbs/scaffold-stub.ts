@@ -13,6 +13,7 @@
  * an empty list, which a shell reads as a clean vault.
  */
 
+import { absoluteVaultRoot } from "../../../core/runtime/connection-context.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import type { ScaffoldStubResult } from "../../../core/brain/notes/index.ts";
@@ -148,7 +149,8 @@ export async function cmdBrainScaffoldStub(argv: string[]): Promise<number> {
     )
       .openNotes()
       .scaffold();
-    const res = scaffoldStub(vault, {
+    // The title lookup takes an absolute vault root (the paths door).
+    const res = scaffoldStub(absoluteVaultRoot(vault), {
       policy: {
         ...(await openRulePolicy()),
         ...(await noteWriteOperations()),

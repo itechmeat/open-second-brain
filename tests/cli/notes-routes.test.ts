@@ -37,19 +37,19 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 3);
 
 /** The resolved files each route loads in a fresh process on this head. */
 const HEAD_PINS = {
-  noteMove: 695,
+  noteMove: 693,
   sessionSubmit: 427,
   sessionApprove: 423,
   panelSubmit: 423,
-  scanInline: 482,
-  applyMarkers: 429,
-  pendingList: 425,
+  scanInline: 481,
+  applyMarkers: 428,
+  pendingList: 424,
   pendingListNotes: 401,
   pendingApply: 406,
   pendingPreview: 401,
   pendingReject: 406,
-  pendingSignal: 430,
-  dedupApply: 401,
+  pendingSignal: 429,
+  dedupApply: 399,
 } as const;
 
 /**
@@ -77,12 +77,9 @@ const RULES_DOOR = "src/core/rules/open.ts";
 const SIGNAL_READER = "src/core/rules/signal.ts";
 const DECISION_LEDGER = "src/core/brain/policy/permissions/ledger.ts";
 
-/** The most a route may load beyond its base figure: the policy door's eager closure. */
-const OPENER_FLOOR = 4;
-
 function expectWithinPin(name: keyof typeof HEAD_PINS, files: number): void {
   expect(files).toBeLessThanOrEqual(HEAD_PINS[name]);
-  expect(files - BASE_FIGURES[name]).toBeLessThanOrEqual(OPENER_FLOOR);
+  expect(HEAD_PINS[name]).toBeLessThanOrEqual(BASE_FIGURES[name]);
 }
 
 let template: Fixture;

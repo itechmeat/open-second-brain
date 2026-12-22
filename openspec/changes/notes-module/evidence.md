@@ -172,8 +172,8 @@ The routes marked owned belong to the module. Every route of both tables answers
 | CLI `note-lifecycle move`, `scan-inline`, `apply-markers` (owned) | 695, 482, 429 | 693, 481, 428 |
 | CLI `scaffold-stub list`, `write` (owned) | 650, 447 | 630, 444 |
 | MCP `brain_writes`, `brain_write_destinations`, `brain_write_session` (owned) | 1655 each | 1625, 1625, 1627 |
-| MCP `brain_create_note`, `brain_update_note`, `brain_append_note` (owned) | 1665 each | 1634, 1638, 1638 |
-| MCP `brain_note_lifecycle`, `brain_scaffold_stub` list (owned) | 1658, 1655 | 1632, 1618 |
+| MCP `brain_create_note`, `brain_update_note`, `brain_append_note`, `brain_write_batch` (owned) | 1665 each | 1634, 1638, 1638, 1638 |
+| MCP `brain_note_lifecycle`, `brain_scaffold_stub` list and write (owned) | 1658, 1655, 1666 | 1632, 1618, 1637 |
 | CLI `feedback`, `tension detect`, `tension list` | 478, 438, 363 | 477, 438, 360 |
 | CLI `import-session --propose-backlog`, `lessons`, `today` | 491, 334, 463 | 489, 324, 462 |
 | CLI `search` with no result, `doctor --readiness`, `status` | 894, 685, 721 | 890, 683, 719 |
@@ -186,15 +186,17 @@ No route and no hook loads more files than on the base. A route that opens the d
 
 ## Times of this part
 
-Complete operation in a fresh process, interleaved runs of both trees against fresh copies of the fixture, median of 30 after 3 warm-up rounds, three batches, in milliseconds. The machine carried other work, so the wall time of a batch varies by tens of milliseconds and the processor time of the process, which varies by about 4, is stated beside it. The interval is the 95 percent bootstrap interval of the difference of the medians.
+Complete operation in a fresh process, interleaved runs of both trees, each against its own fixture vault, median of 30 after 3 warm-up rounds for the command and of 20 after 3 for the tool, three batches, in milliseconds, on a quiet machine. The interval is the 95 percent bootstrap interval of the difference of the medians.
 
 | Operation | Base | Head | Difference |
 | --- | --- | --- | --- |
-| `brain note`, processor time | 272.1, 266.1, 265.3 | 259.2, 251.8, 250.1 | -13.0 [-16.8, -9.1], -14.4 [-17.4, -10.1], -15.2 [-19.0, -11.1] |
-| `brain note`, wall time | 333.6, 265.5, 227.8 | 322.3, 255.9, 224.5 | -11.2, -9.5, -3.3, every interval holding 0 |
-| `brain_note`, first call of a server (median of 20) | 31.8, 28.9, 29.4 | 31.6, 29.8, 29.2 | -0.3 [-12.2, 4.3], 0.9 [0.1, 1.6], -0.2 [-0.9, 1.4] |
-| `brain_note`, second call | 8.4, 7.5, 7.6 | 8.2, 7.8, 7.6 | -0.3, 0.2, 0.0, every interval holding 0 |
-| Load of the server modules | 204.3, 193.6, 193.4 | 199.3, 191.8, 188.6 | -5.0, -1.8, -4.8 |
+| `brain note`, processor time | 106.3, 104.8, 107.8 | 102.7, 100.9, 105.5 | -3.6 [-4.5, -2.3], -3.9 [-5.1, -2.4], -2.3 [-6.3, -0.5] |
+| `brain note`, wall time | 77.6, 76.4, 78.5 | 75.1, 74.0, 76.5 | -2.5 [-3.6, -1.7], -2.3 [-3.4, -1.2], -2.1 [-4.4, 0.0] |
+| `brain_note`, first call of a server | 10.8, 10.8, 10.9 | 11.3, 11.3, 11.4 | 0.5 [0.3, 0.8], 0.5 [0.1, 0.7], 0.5 [0.3, 0.7] |
+| `brain_note`, second call | 1.1, 1.1, 1.2 | 1.2, 1.2, 1.2 | 0.0 in each batch |
+| Load of the server modules | 173.1, 169.8, 176.7 | 170.2, 168.2, 173.0 | -2.9 [-5.2, -1.4], -1.7 [-5.9, 2.9], -3.7 [-9.0, 5.9] |
+
+The first `brain_note` call of a server pays about half a millisecond for the opener and the group it loads then, which the server no longer loads at its start; the later calls pay nothing.
 
 The door, the opener and the group of the note writer alone made `brain note` 1.2 to 2.5 milliseconds slower in quiet batches of about 103 milliseconds, because the writer loads after the command instead of with it. The command therefore loads the topic operations, 33 files it used only with `--topic`, where a topic is named.
 

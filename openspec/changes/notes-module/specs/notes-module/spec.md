@@ -184,7 +184,7 @@ Startup, hooks and unrelated commands SHALL load no additional file other than t
 #### Scenario: Load points compared with the base
 
 - **WHEN** the load listing of the measurement command runs on the base and on the head of a part, and the two file sets of each load point are compared
-- **THEN** no load point gains a file other than those the requirement permits, and the only new load points are the door, the opener and the files the opener names
+- **THEN** no load point gains a file other than those the requirement permits, and the only new load points are the door, the opener, the files the opener names and `src/core/topics/note-topic.ts`, which `brain note` loads at run time for a note that names a topic
 
 ### Requirement: Owned route loads are pinned
 
@@ -195,6 +195,15 @@ The load of every owned route, counted by the resolve tracer in a fresh process,
 - **WHEN** each owned command runs on the base and on the head under the resolve tracer, each invocation against a fresh copy of the same fixture vault
 - **THEN** it succeeds on both, the door resolves on the head where the route reads a notes operation, and the head loads no more files than the base
 
+### Requirement: A note without a topic loads no topic writer
+
+`brain note` SHALL load the topic operations by a literal dynamic import only when `--topic` names a topic. The answer, the stored record and the errors of both forms SHALL be those of the base.
+
+#### Scenario: The two forms
+
+- **WHEN** `brain note` runs once without `--topic` and once with it, each in a fresh process
+- **THEN** the first does not load `src/core/topics/note-topic.ts`, and the second loads it and answers as before
+
 ### Requirement: Host values arrive from the caller
 
 No file of the module SHALL read process state, start a process or resolve a vault, a store or an identity for itself. A door function that touches a vault, a store or an identity SHALL receive it explicitly. No module-level collection SHALL depend on a vault, a store or an identity: the memory page memo `REBUILT_PAGES` belongs to `core/rules/memory-pages.ts`, and no S1 exception SHALL be recorded for the module.
@@ -203,6 +212,20 @@ No file of the module SHALL read process state, start a process or resolve a vau
 
 - **WHEN** the gate checks the module
 - **THEN** it finds no use of rule C2 or C3, and the baseline holds no C2 or C3 entry for a module file
+
+### Requirement: Marker and target paths take an absolute vault root
+
+The note path of a marker or a target SHALL be read below an absolute vault root only: a command or tool that accepts a relative vault makes it absolute first, and the module SHALL refuse a blank or relative root as a fault of the caller, never read it against the working folder and never report it as a missing note.
+
+#### Scenario: A relative vault
+
+- **WHEN** `brain scaffold-stub write` runs with a relative `--vault` for a target that exists and for one that does not
+- **THEN** both answer as with the absolute path of the same vault
+
+#### Scenario: A root that is not absolute
+
+- **WHEN** a path target is resolved below a blank or a relative vault root
+- **THEN** the call fails with a `RangeError` of the `core/paths` door
 
 ### Requirement: Staging names and warnings read no process state
 
@@ -464,12 +487,12 @@ Every notes envelope that reads policy operations from its caller, the repair la
 
 ### Requirement: Owned routes that open the policy groups are pinned
 
-A notes-owned command whose handler opens the policy groups at its demand point SHALL load at most 4 files more than on the base (load decision D-4), and SHALL be pinned at its head figure. No foreign route, hot route or hook SHALL load more files than on the base.
+A notes-owned command whose handler opens the policy groups at its demand point SHALL load no more files than before the groups moved to the demand point, and SHALL be pinned at its head figure. No foreign route, hot route or hook SHALL load more files than on the base.
 
 #### Scenario: The route pins
 
 - **WHEN** `tests/cli/notes-routes.test.ts` traces the session submit, the session approve and the panel submit commands in fresh processes
-- **THEN** each loads at most 427 files against 430 before the policy groups moved to the demand point, and the applied note lifecycle move at most 699 against 711
+- **THEN** they load at most 427, 423 and 423 files against 430 each before the policy groups moved to the demand point, and the applied note lifecycle move at most 693 against 711
 
 ### Requirement: The reach census follows policy operations
 
@@ -492,21 +515,26 @@ A file of the module SHALL read an operation of `core/rules` or `core/claims` on
 #### Scenario: The recorded edges of the module
 
 - **WHEN** `boundaries/baseline/core/brain/notes.jsonl` is read
-- **THEN** its only D1 entry whose file lies in the module names `src/core/claims/schema-pack.ts` as the target
+- **THEN** it holds no D1 entry whose file lies in the module
 
 #### Scenario: A new inner import
 
 - **WHEN** a file of the module imports `src/core/rules/signal.ts`
 - **THEN** `bun run boundaries:check` reports a D1 breach naming both files
 
-### Requirement: The schema pack edge of a write session is the one left
+### Requirement: The submit of a write session takes the schema pack from its caller
 
-The import of `src/core/claims/schema-pack.ts` in `write-session/engine.ts` SHALL be the only import of an inner claims file, and SHALL end when the claims door serves the schema pack without loading its eager closure.
+`submitToSession` SHALL read the vocabulary it validates an artifact against as the member `loadSchemaPack` of its `policy` value, typed `SessionSubmitPolicy` beside the write binding check, and SHALL refuse a value without either member with a `TypeError` naming it, before any read or write. No file of the module SHALL import an inner file of `core/claims`. The session command and tool SHALL take the operation from the `schemaPack` group of the claims handle.
 
 #### Scenario: The session commands
 
 - **WHEN** `brain session submit` runs
-- **THEN** it loads no claims door and stays within its pin
+- **THEN** it reads the schema pack through the claims handle and stays within its pin of 427 files
+
+#### Scenario: A value without the schema pack
+
+- **WHEN** `submitToSession` is called with a value that lacks `loadSchemaPack`
+- **THEN** it throws a `TypeError` naming that member, and the stored session is as before the call
 
 ### Requirement: Every entry refuses a missing rules or claims operation
 
@@ -552,7 +580,7 @@ Where a writer runs behind a catch that collects, counts or drops its failure, t
 #### Scenario: A lane of pages
 
 - **WHEN** `brain pending list --lane notes` runs
-- **THEN** it answers as before, loads neither the rules door nor a signal reader, and loads at most 403 files
+- **THEN** it answers as before, loads neither the rules door nor a signal reader, and loads at most 401 files
 
 #### Scenario: A page resolved and previewed
 
@@ -589,17 +617,73 @@ The `module.json` files of `core/claims` and `core/rules` SHALL name no exceptio
 
 ### Requirement: Demand points of rules operations grow no other route
 
-No hook and no route of another module SHALL load more files than before its operations moved to the demand point. `brain pending apply` SHALL load at most 4 files more for a `sig-` id and no file more for a page, and `brain scan-inline`, `brain apply-markers`, `brain pending list` and `brain page-dedup --apply` SHALL be pinned at their measured figures.
+No hook and no route of another module SHALL load more files than before its operations moved to the demand point. `brain pending apply` SHALL load no file more for a `sig-` id or a page, and `brain scan-inline`, `brain apply-markers`, `brain pending list` and `brain page-dedup --apply` SHALL be pinned at their measured figures.
 
 #### Scenario: The pins
 
 - **WHEN** `tests/cli/notes-routes.test.ts` traces those commands in fresh processes
-- **THEN** they load at most 432, 535, 485, 427 and 402 files, against 430, 535, 512, 430 and 402 before
+- **THEN** `pending apply` of a `sig-` id, `scan-inline`, `apply-markers`, `pending list` and `page-dedup --apply` load at most 429, 481, 428, 424 and 399 files, against 430, 535, 512, 430 and 402 before
 
 #### Scenario: An operation that reads none of the values
 
 - **WHEN** `tests/mcp/notes-caller-routes.test.ts` traces `brain_trigger` with `list`, `history` and `dismiss`, and `brain_hygiene` with `archive_get`, `scan` and `refresh`
 - **THEN** none loads the rules handle, and none loads more files than before
+
+### Requirement: The prompt prefix metric takes its operations from the caller
+
+`packContext` SHALL take the prompt prefix operations as the value of its opt-in `promptPrefix`, typed `NotesPromptPrefixGroup`, instead of a flag. A value without an operation the metric reads SHALL be refused with a `TypeError` naming it, before the pack reads the vault. An absent value or `false` SHALL leave the metric off, and the pack SHALL load no notes file for it.
+
+#### Scenario: The metric is on
+
+- **WHEN** a pack is assembled with the group `promptPrefix` of the notes handle as the value
+- **THEN** the pack is the one the flag gave, and the metric row is written
+
+#### Scenario: A partial value
+
+- **WHEN** the value lacks one of `canonicalSegment`, `deterministicPrefix`, `emitPromptPrefixMetric` and `summarizePrefixPass`
+- **THEN** the call throws a `TypeError` naming `packContext` and that member, and no metric row is written
+
+### Requirement: Facts of notes that other modules read leave the module
+
+A pure fact that lay in a notes file and that other modules read SHALL be defined in an existing file that every load point of the old file already loads, with the same value and behaviour, and the old file SHALL be deleted without a forwarding file. The change `notes-kernel-facts` names those of the kernel.
+
+#### Scenario: The facts outside the kernel
+
+- **WHEN** their importers are compiled
+- **THEN** the page confidence reader comes from `src/core/brain/types.ts`, the content class stamp from `src/core/origin-channel.ts`, the page stub from `src/core/brain/wikilink.ts`, the link candidate manifest from `src/core/vault.ts`, the manual template code from `src/core/brain/manifest.ts` and the count of drifted tiers from `src/core/brain/doctor/store-integrity.ts`
+
+#### Scenario: The deleted files
+
+- **WHEN** the files under `src/core/brain/notes/` are listed
+- **THEN** `templates.ts`, `managed-block-read.ts`, `content-class-stamp.ts`, `link-candidates.ts`, `stub-render.ts`, `hardcoded-path-scan.ts`, `frontmatter-tiers.ts` and, under `page-meta/`, `tier.ts`, `lifecycle.ts` and `confidence.ts` are not among them, and no load point gains a file
+
+#### Scenario: The manual
+
+- **WHEN** the manual is rendered with the default configuration
+- **THEN** it is read from `src/core/brain/notes/templates/` and has the recorded hash
+
+### Requirement: Session import takes the marker scan through the door
+
+`importSession` SHALL take the inline marker operations from the notes handle at the point of use. The declaration of `core/brain/sessions` and its catalogue row SHALL allow `core/brain/notes` and SHALL carry no exception for a notes file.
+
+#### Scenario: The declaration of the sessions module
+
+- **WHEN** `bun run boundaries:check` and `bun run boundaries:catalogue` run
+- **THEN** both pass, and `src/core/brain/sessions/module.json` names no path under `src/core/brain/notes/`
+
+### Requirement: The corpus probe closes the policy handle it opens
+
+`probeRetrievalCorpus` SHALL close the policy handle it opens on every path. A value it composes without an operation the note roots read SHALL surface as a `TypeError` naming the member. Every other failure of the probe SHALL be reported as an unknown corpus, as before.
+
+#### Scenario: A failed read
+
+- **WHEN** a policy operation throws while the note roots are read
+- **THEN** the verdict names the coverage as unavailable, and the handle was closed once
+
+#### Scenario: A missing operation
+
+- **WHEN** the policy value lacks `loadNotesConfigSafe`
+- **THEN** the probe throws a `TypeError` naming `probeRetrievalCorpus` and that member, and the handle was closed once
 
 ### Requirement: The censuses follow the notes door
 
