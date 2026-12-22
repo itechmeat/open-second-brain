@@ -197,6 +197,9 @@ test("the clusters task writes the notes of its own vault, under its own lease a
   });
 });
 
+// The collection reads the vault the environment names for references, and for
+// nothing else (`payload-gc-references.test.ts` holds that a payload it names is
+// kept); here that vault names none, and it is left as it was.
 test("a payload is collected, and an import admitted, by the vault and the configuration given", async () => {
   const files = new Map<StoreEnv, string>();
   for (const env of [a, b]) {

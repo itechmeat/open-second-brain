@@ -139,7 +139,7 @@ Rows proved by a run with the guard removed (`evidence.md`): a removal takes a r
 
 What the tests of section 1 found beyond this table:
 
-- **G7 is red in one case.** When a folder that holds a planned entry is replaced by a link to another folder of the same vault before the write, the entry is changed through the link: the check looks at the last part of the path only, and the check of the vault's border lets a target inside the vault pass. The file loses the rights of the group and of others, its content stays. The repair belongs to the correction; task 1.4.2 adds the test with it.
+- **G7 is red in one case.** When a folder that holds a planned entry is replaced by a link to another folder of the same vault before the write, the entry is changed through the link: the check looks at the last part of the path only, and the check of the vault's border lets a target inside the vault pass. The file loses the rights of the group and of others, its content stays. The correction `state-file-safety` repairs it: every part of the path is looked at right before the change. Task 1.4.2 holds it by a test.
 - **G13 names the bookkeeping of a pass.** A first pass of the doctor may note in the state folder where the index belongs (`index/store-root`) and that the machine is switched (`store-only.json`); a hygiene scan also notes the shards it has read (`seen-shards-*.json`), as every reader does. The pass of the doctor records no shard as seen. The test names these files and allows no other.
 - **G3 and G4 each have a second guard.** The recovery point refuses a vault with another identity, and a fold with a lost shard is never the same read twice. Each test fails when both are removed.
 
@@ -217,6 +217,7 @@ Each function declares a `Pick` of the port, holding only what its run uses. The
 | `customTaskRunner` | `(resolution) => CustomTaskRunner`, with `environment()` and `run(id, { env, signal })`; a required member of `buildLaneTasks`, also when no command is configured | `createCustomTaskRunner` of the new host file `src/core/runtime/custom-task-host.ts` |
 | `resolveConflict` | the call of the configured command | `runJsonCommandBridge`, from the hygiene command and tool |
 | `snapshotGate` | the gate of the recovery point | the caller, with its configuration path. Today `applyHygienePlan` and the clusters task build it from the default configuration although they were given one |
+| `newSnapshotGate` | builds that gate for the clusters task, asked once in each of its runs, so that a later run never removes behind the point of an earlier one | the same |
 | `DoctorHost` | the 18 members of the next table | one record in the new entry file `src/mcp/diagnostic-host.ts`, passed by the callers of `runDoctor` and `applyRepair` |
 
 | Check of the doctor | Members of `DoctorHost` it takes |

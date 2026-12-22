@@ -286,9 +286,7 @@ describe("harden-permissions (D2)", () => {
             mkdirSync(path, { recursive: true });
             chmodSync(path, 0o755);
           }
-          // Outside, an entry below the replaced folder is asked for as well.
-          const below = inside ? [] : [join(folder, "page.md")];
-          for (const path of [file, page, ...below]) {
+          for (const path of [file, page, join(folder, "page.md")]) {
             writeFileSync(path, "text\n");
             chmodSync(path, 0o644);
           }
@@ -302,11 +300,7 @@ describe("harden-permissions (D2)", () => {
             },
             { stepCap: 100 },
           );
-          const targets = [
-            "Brain/shared-folder",
-            "Brain/shared.md",
-            ...below.map(() => "Brain/shared-folder/page.md"),
-          ];
+          const targets = ["Brain/shared-folder", "Brain/shared.md", "Brain/shared-folder/page.md"];
           expect(plan.steps.map((s) => s.target)).toEqual(expect.arrayContaining(targets));
 
           rmSync(folder, { recursive: true });

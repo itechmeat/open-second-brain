@@ -258,7 +258,7 @@ The heal step SHALL change only the title line it adds and the body text it link
 
 ### Requirement: Vaults do not affect each other
 
-Operations on two vaults in one process SHALL not affect each other. Every configured value, lease, journal, running command and exit listener SHALL belong to the vault or the runner it was created for.
+Operations on two vaults in one process SHALL not affect each other. Every configured value, lease, journal, running command and exit listener SHALL belong to the vault or the runner it was created for. The one read of a vault the caller did not name is the search for payload references on a machine whose vaults share one store: it covers every vault bound to that store and the vault the environment names.
 
 #### Scenario: Mixed operations
 
@@ -269,3 +269,8 @@ Operations on two vaults in one process SHALL not affect each other. Every confi
 
 - **WHEN** a run gets a configuration that names one brain while the environment names another
 - **THEN** nothing of the second is read or written
+
+#### Scenario: References on a machine that keeps its memory in the store
+
+- **WHEN** the vaults of a machine share one store and its payloads, and the environment names another vault than the caller
+- **THEN** the payload collection reads that vault for references only, keeps a payload it names, and writes nothing there

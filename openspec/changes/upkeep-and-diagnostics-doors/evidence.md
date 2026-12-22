@@ -20,6 +20,7 @@ Each guard was removed alone in a disposable copy of the tree, the named file wa
 | G7 | `remediation.test.ts`, a link in place of a planned entry | the check for a link | none, a link is neither a folder nor a file |
 | G7 | the same, target in the vault | that check and the one of the kind | the target was changed through the link: it can no longer be opened |
 | G7 | the same, target outside the vault | the check of the vault's border | the mode of the file outside changed |
+| G7 | the same, an entry below the replaced folder, target in the vault | the look at every part of the path | the mode of the page in `notes` changed |
 | G8 | `remediation.test.ts`, a rule that is not confirmed keeps its stamp | the check of the status | the rule is among the applied ones |
 | G12 | `freeze-write-lane.test.ts`, ten writing entries | the freeze in the write guard | `toBeInstanceOf` or `toThrow`: no refusal, in all ten |
 | G13 | `doctor-store-migration.test.ts`, a pass changes no byte | the pass that records no shard as seen | a file of seen shards appears in the state folder |
@@ -42,17 +43,17 @@ Done the same way, each behaviour alone.
 | 7, a missing operation is refused first | the same, `upkeep-missing-operation.test.ts` | the check at the entry of the scan | one refusal in the promise test and eleven in the table |
 | A catch does not hide the refusal | `search-refusals.test.ts` | the rethrow in one catch of the scan | the census of the catches |
 | A lane without a runner starts nothing | `upkeep-missing-operation.test.ts` | the runner in the list of required members | the table row and the test of the order |
+| Each run of the clusters task has its own recovery point | `lane-tasks.test.ts` | the gate built in the run, replaced by one gate for the lane | one point after two runs instead of two |
+| A payload the vault of the environment names is kept on a machine that keeps its memory in the store | `payload-gc-references.test.ts` | that vault as a source of references | the payload was removed |
 | Its own configuration for each vault | `upkeep-two-vaults.test.ts` | the configuration given to the watchdog, replaced by the one of the process | the state of the index is the one of the other vault |
 | The hygiene hook composes its operations | `tests/hooks/hygiene-digest.test.ts` | the composition | eight tests, the run with a finding first |
 | The hook names a missing operation | the same | the line on standard error | standard error is empty |
 | A group holds the bindings of their files | `upkeep-door.test.ts` | one member replaced by a wrapper | the identity of the member |
 | Nothing is written on a frozen vault | `freeze-write-lane.test.ts`, `upkeep-promises.test.ts` | the refusal of the freeze gate | no refusal |
 
-## A case that does not hold
+## A case that did not hold
 
-G7 with a planned folder `Brain/shared-folder` that holds `page.md` (mode 644), replaced after the plan by a link to the folder `notes` of the same vault, which holds a `page.md` of mode 644 too. The step for `Brain/shared-folder` is skipped. The step for `Brain/shared-folder/page.md` is applied, and `notes/page.md` has mode 600 afterwards. With the same link to a folder outside the vault nothing changes.
-
-The correction of this case is a change of its own, and the test comes with it.
+G7 with a planned folder `Brain/shared-folder` that holds `page.md` (mode 644), replaced after the plan by a link to the folder `notes` of the same vault, which holds a `page.md` of mode 644 too. On the first base the step for `Brain/shared-folder/page.md` was applied, and `notes/page.md` had mode 600 afterwards. The merged correction of the state files looks at every part of the path right before the change, and the test asks for this entry in both cases now.
 
 ## Catches
 

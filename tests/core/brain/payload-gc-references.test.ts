@@ -51,6 +51,7 @@ import {
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { payloadPort } from "../../helpers/upkeep-ports.ts";
+import { treeSnapshot } from "../../helpers/vault-digest.ts";
 
 let env: StoreEnv;
 
@@ -338,6 +339,23 @@ test("with no payload stored the doctor and the gc read no store and report no g
   expect(buildPayloadInventory(env.vault, env.configPath, payloadPort).unread).not.toEqual([]);
   expect(doctor()).toEqual([]);
   expect(gc()).toMatchObject({ orphans: [], removed: [], unread: [], vaultsRead: [] });
+});
+
+test("on a machine that keeps its memory in the store, the vault the environment names keeps a payload", () => {
+  switchMachine();
+  const sha = storePayload("QUJD");
+  const other = join(env.parent, "other");
+  mkdirSync(other);
+  writeFileSync(join(other, "Page.md"), `osb-payload://${sha}\n`);
+  const before = treeSnapshot(other);
+
+  process.env["VAULT_DIR"] = other;
+  expect(gc()).toMatchObject({ orphans: [], removed: [] });
+  expect(kept(sha)).toBe(true);
+  expect(treeSnapshot(other)).toEqual(before);
+
+  delete process.env["VAULT_DIR"];
+  expect(gc().removed).toHaveLength(1);
 });
 
 test("below local reach a payload named only through a machine-local file is not reported", () => {
