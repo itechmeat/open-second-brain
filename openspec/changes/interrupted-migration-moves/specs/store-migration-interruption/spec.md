@@ -19,6 +19,11 @@ A rollback SHALL leave every entry of `Brain/` whole or missing wherever it stop
 - **AND** a page that holds the bytes of the snapshot, or already holds the store's version, is not taken for an edit
 - **AND** no record of the store is lost or written twice
 
+#### Scenario: An edited page is a link to a file outside `Brain/`
+
+- **WHEN** a resumed rollback replaces the edited file a page links to and an edited page below `Brain/`
+- **THEN** each edit has a copy of its own, by its path in the vault
+
 #### Scenario: An earlier release left half a file
 
 - **WHEN** a rollback finds a file that a stopped rollback of an earlier release left cut short
@@ -57,3 +62,8 @@ A removal that finds its target in the archive SHALL complete the move, on one v
 
 - **WHEN** a removal replaced a version in the archive and then puts the tree back
 - **THEN** its report or its error names the folder that holds the replaced version
+
+#### Scenario: A check refuses the removal that was run again
+
+- **WHEN** a removal replaced a version and stopped, and a check refuses the next run before or after it holds the gate
+- **THEN** the error and the state of the automatic removal name the folder, and nothing in it is changed

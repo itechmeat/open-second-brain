@@ -149,8 +149,6 @@ const ROLLBACK_STATE = ROLLBACK_STATE_FILE;
 const ROLLBACK_JOURNAL = ROLLBACK_JOURNAL_FILE;
 /** Where a rollback copies a legacy tree holding items it could not import or took out. */
 const ROLLBACK_KEPT_DIR = "rollback-kept";
-/** Where a kept edit outside `Brain/` is filed, by its whole vault-relative path. */
-const ROLLBACK_KEPT_OUTSIDE_DIR = "outside-Brain";
 
 /**
  * Fault-injection point; the CLI never sets it. It stays because the crash
@@ -705,8 +703,9 @@ function keepLegacyTree(vault: string, dir: string, earlier: string | null): str
  * What a resumed rollback does before its replay replaces a page of the
  * tree an earlier run restored: a page that holds neither the bytes of the
  * snapshot nor what the replay writes is an edit made in between, and is
- * copied to `dir/rollback-kept` first, noted before it is replaced so that a
- * run stopped here names it too. The version of the store is written back.
+ * copied to `dir/rollback-kept` first, by its path in the vault so that no two
+ * pages share a copy, and noted before it is replaced so that a run stopped
+ * here names it too. The version of the store is written back.
  * The snapshot is extracted once a page needs it; `close` removes it.
  */
 function keepEdited(
@@ -735,20 +734,14 @@ function keepEdited(
       throw new Error(`the replaced ${path} is outside the vault`);
     }
     const rel = relPath.split(sep);
-    let keptRel: ReadonlyArray<string>;
+    // A page outside Brain has no snapshot entry to compare with.
     if (rel[0] === BRAIN_ROOT_REL) {
       snapshot ??= extract();
-      // Below the folder as below `Brain/`, where a copy of the whole tree has it.
-      const inBrain = rel.slice(1);
-      if (sameEntry(path, join(snapshot.brainRoot, ...inBrain))) return;
-      keptRel = inBrain;
-    } else {
-      // A page outside Brain has no snapshot entry to compare with.
-      keptRel = [ROLLBACK_KEPT_OUTSIDE_DIR, ...rel];
+      if (sameEntry(path, join(snapshot.brainRoot, ...rel.slice(1)))) return;
     }
     const first = state.legacy_tree_kept ?? keptPath(dir);
     into ??= freeName(first);
-    const copy = join(into, ...keptRel);
+    const copy = join(into, ...rel);
     // Replaced twice in one replay: the first copy is the edit.
     if (existsSync(copy)) return;
     mkdirSync(dirname(copy), { recursive: true });

@@ -2376,7 +2376,7 @@ again still names it, and a later copy is beside it with a number added.
 Once the tree is restored, a resumed rollback only writes the store's records
 back: pages you added in between stay, a page you deleted may come back, and
 a page you edited that a record of the store has to replace is copied to the
-same place first and named the same way.
+same place first, by its path in the vault, and named the same way.
 Doctor on that
 machine reports `migration-available` again; to switch again, run
 `o2b brain migrate-store` once more.
@@ -2403,7 +2403,8 @@ when the archive is on another volume than the vault, or when sync brought
 the tree back in the meantime. A version of a file it has to replace is kept
 beside the archive, in the folder of the same name ending in `.replaced`,
 and the report names that folder (`replaced` in `--json`), also when the
-tree has to go back into the vault. It refuses, and moves nothing, while a
+tree has to go back into the vault or the command run again is refused by an
+error. It refuses, and moves nothing, while a
 file in the vault is its archived version cut short: that is half a copy or
 your own edit, and the message says how to keep either.
 

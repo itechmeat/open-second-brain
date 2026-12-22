@@ -50,6 +50,7 @@ import {
   readRemovalInProgress,
   removeEmptyLegacyRoots,
   RemovalStoppedError,
+  replacedByUnfinishedRemoval,
   type RemovalResult,
 } from "./removal.ts";
 import { sameVaultPath } from "../rules/gates/legacy-archive.ts";
@@ -387,6 +388,7 @@ function recordsInFlight(
     outcome: "pending",
     in_flight: true,
     pending: found.devices.map((device) => ({ device, last_evidence: null })),
+    ...keptIn(replacedByUnfinishedRemoval(vault, store)),
     reason: found.reasons.join("; "),
   };
 }

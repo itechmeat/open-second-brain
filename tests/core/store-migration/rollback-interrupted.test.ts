@@ -444,7 +444,7 @@ describe("a rollback stopped after the tree was restored", () => {
   const editsOf = (result: RollbackResult): string => `${result.legacy_tree_kept!}.2`;
 
   const keptText = (result: RollbackResult, rel: string): string =>
-    readFileSync(join(editsOf(result), ...rel.split("/")), "utf8");
+    readFileSync(join(editsOf(result), "Brain", ...rel.split("/")), "utf8");
 
   const count = (m: Migrated): number => m.a.records().length;
 
@@ -463,7 +463,10 @@ describe("a rollback stopped after the tree was restored", () => {
     expect(keptText(result, PAGE)).toBe(edited(m, PAGE));
     expect(keptText(result, "pinned.md")).toBe("Pinned between the runs.\n");
     // Only the edits: not every page the replay wrote.
-    expect([...treeOf(editsOf(result)).keys()].toSorted()).toEqual(["pinned.md", PAGE]);
+    expect([...treeOf(editsOf(result)).keys()].toSorted()).toEqual([
+      "Brain/pinned.md",
+      `Brain/${PAGE}`,
+    ]);
     expect(text(m, NEW)).toContain(EDIT);
     expect(existsSync(path(m, inbox))).toBe(true);
     // The store gained the switch back and nothing else, and no row came back twice.
@@ -548,7 +551,52 @@ describe("a rollback stopped after the tree was restored", () => {
       const result = rollback(m.a.vault);
       expect(readlinkSync(path(m, "pinned.md"))).toBe("../notes.md");
       expect(readFileSync(join(m.a.vault, "notes.md"), "utf8")).toBe("Pinned after the switch.\n");
-      expect(readFileSync(join(editsOf(result), "outside-Brain", "notes.md"), "utf8")).toBe(edit);
+      expect(readFileSync(join(editsOf(result), "notes.md"), "utf8")).toBe(edit);
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "edits of a page outside Brain/ and of a page below Brain/ never share a kept copy",
+    () => {
+      const page = "outside-Brain/notes.md";
+      const m = migrated((vault) => {
+        mkdirSync(join(vault, "Brain", "outside-Brain"), { recursive: true });
+        writeFileSync(join(vault, "Brain", ...page.split("/")), "Lane page.\n");
+      });
+      const put = (kind: string, body: Record<string, unknown>): void => {
+        appendRecord(m.a.store(), {
+          partition: "private",
+          stream: "events",
+          kind,
+          agent: "t",
+          body,
+        });
+      };
+      const lane = m.a
+        .records()
+        .find((r) => r.kind === "lane-entry" && JSON.stringify(r.body).includes(page))!;
+      put("lane-entry", {
+        authority: "human",
+        lane: lane.body["lane"],
+        entry: lane.body["entry"],
+        fields: {},
+        text: "Lane page of the store.\n",
+      });
+      put("pinned-set", { authority: "human", content: "Pinned after the switch." });
+      stopBeforePages(m);
+      rmSync(path(m, "pinned.md"));
+      symlinkSync("../notes.md", path(m, "pinned.md"));
+      writeFileSync(join(m.a.vault, "notes.md"), "Notes edited between the runs.\n");
+      m.a.write(`Brain/${page}`, "Lane page edited between the runs.\n");
+
+      const result = rollback(m.a.vault);
+
+      expect(text(m, page)).toContain("Lane page of the store.");
+      expect(readFileSync(join(m.a.vault, "notes.md"), "utf8")).toBe("Pinned after the switch.\n");
+      expect([...treeOf(editsOf(result))].toSorted()).toEqual([
+        [`Brain/${page}`, "Lane page edited between the runs.\n"],
+        ["notes.md", "Notes edited between the runs.\n"],
+      ]);
     },
   );
 

@@ -115,10 +115,11 @@ export function legacyRootPresent(vault: string): boolean {
 }
 
 /** Whether `dir` holds no file at any depth: only folders, every one empty of files. */
-function holdsNoFile(dir: string): boolean {
+function holdsNoFile(dir: string, ignored: (path: string) => boolean = () => false): boolean {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
-    if (!lstatSync(path).isDirectory() || !holdsNoFile(path)) return false;
+    if (ignored(path)) continue;
+    if (!lstatSync(path).isDirectory() || !holdsNoFile(path, ignored)) return false;
   }
   return true;
 }
@@ -362,6 +363,29 @@ function replacedKept(
   return !holdsNoFile(replaced) ? replaced : undefined;
 }
 
+/**
+ * That folder of the removal of `vault` this machine did not finish, for a
+ * removal refused before it goes on. It only reads: an index or a cache in
+ * the folder is passed over, not dropped, since the gate may not be held.
+ */
+export function replacedByUnfinishedRemoval(vault: string, store: StoreHandle): string | undefined {
+  try {
+    const resumed = readRemovalInProgress(store);
+    if (resumed === null || !sameVaultPath(resumed.vault, vault)) return undefined;
+    const replaced = replacedBeside(resumed.archive);
+    if (lstatSync(replaced, { throwIfNoEntry: false })?.isDirectory() !== true) return undefined;
+    const rebuilt = migrationCatalogue(vault)
+      .filter((e) => e.mapping.rebuildable === true)
+      .flatMap((e) => e.locators);
+    const rebuildable = (path: string): boolean =>
+      rebuilt.some((l) => claims(l, join(vault, relative(replaced, path)), basename(path)));
+    return holdsNoFile(replaced, rebuildable) ? undefined : replaced;
+  } catch {
+    // Only naming the folder: it never hides why the removal stopped.
+    return undefined;
+  }
+}
+
 /** The clause that names the folder of versions a move replaced, or empty when none. */
 function replacedFolderClause(replaced: string | undefined): string {
   return replaced === undefined ? "" : `; the versions the move replaced are kept in ${replaced}`;
@@ -542,12 +566,24 @@ export function readRemovalInProgress(store: StoreHandle): RemovalInProgress | n
   return null;
 }
 
-/** Name the folder of versions a stopped removal displaced, when it left one. */
-function withReplacedFolder(vault: string, archive: string | undefined, error: unknown): unknown {
-  if (error instanceof RemovalStoppedError || archive === undefined) return error;
+/**
+ * Name the folder of versions a stopped removal displaced, when it left one.
+ * Without an `archive` the removal was refused before it went on: the folder
+ * is the one an earlier run left.
+ */
+function withReplacedFolder(
+  vault: string,
+  store: StoreHandle,
+  archive: string | undefined,
+  error: unknown,
+): unknown {
+  if (error instanceof RemovalStoppedError) return error;
   let replaced: string | undefined;
   try {
-    replaced = replacedKept(vault, archive, migrationCatalogue(vault));
+    replaced =
+      archive === undefined
+        ? replacedByUnfinishedRemoval(vault, store)
+        : replacedKept(vault, archive, migrationCatalogue(vault));
   } catch {
     // Only naming the folder: it never hides why the removal stopped.
     return error;
@@ -642,9 +678,13 @@ export function removeLegacyTree(
   store: StoreHandle,
   options: RemovalOptions,
 ): RemovalResult {
-  const refused = removalChecks(store, options);
-  if (refused !== null) return refused;
-  refuseRecordsInFlight(vault, store, options);
+  try {
+    const refused = removalChecks(store, options);
+    if (refused !== null) return refused;
+    refuseRecordsInFlight(vault, store, options);
+  } catch (error) {
+    throw withReplacedFolder(vault, store, undefined, error);
+  }
   const runId = `${REMOVAL_RUN_PREFIX}${(options.now ?? new Date()).toISOString()}`;
   // An interrupted migration or rollback's gate keeps its writers stopped
   // until that run resumes; only an earlier removal's gate is taken over.
@@ -685,7 +725,7 @@ export function removeLegacyTree(
     }
     return removeUnderGate(vault, store, options, { catalogue, roots, resumed, progress });
   } catch (error) {
-    const stopped = withReplacedFolder(vault, progress.archive, error);
+    const stopped = withReplacedFolder(vault, store, progress.archive, error);
     // The gate release below adds its note to the error that is thrown.
     failure = { error: stopped };
     throw stopped;
