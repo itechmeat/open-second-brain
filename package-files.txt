@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 8961999 bytes
-# Maximum unpacked size: 30595072 bytes
+# Maximum packed size: 8956325 bytes
+# Maximum unpacked size: 30558740 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -668,11 +668,9 @@ src/core/brain/link-graph/graph-index.ts
 src/core/brain/link-graph/graph-store.ts
 src/core/brain/link-graph/hallways.ts
 src/core/brain/link-graph/hub-candidates.ts
-src/core/brain/link-graph/index.ts
 src/core/brain/link-graph/moc-audit.ts
-src/core/brain/link-graph/module.json
-src/core/brain/link-graph/open.ts
 src/core/brain/link-graph/orphan-repair.ts
+src/core/brain/link-graph/parse-wikilink.ts
 src/core/brain/link-graph/repair-lane.ts
 src/core/brain/link-graph/session-mining.ts
 src/core/brain/link-graph/session-refs.ts
@@ -1621,6 +1619,7 @@ src/core/search/capability-tier.ts
 src/core/search/cards.ts
 src/core/search/chunker.ts
 src/core/search/corpus-generation.ts
+src/core/search/correction-coupling.ts
 src/core/search/coverage.ts
 src/core/search/cross-vault.ts
 src/core/search/dangling-targets.ts
@@ -2013,6 +2012,7 @@ src/core/store/freeze-gate.ts
 src/core/store/fresh-switch.ts
 src/core/store/gc-hint.ts
 src/core/store/held-ledger.ts
+src/core/store/hlc.ts
 src/core/store/holder-liveness.ts
 src/core/store/lane-authority.ts
 src/core/store/lane-dual-moves.ts
@@ -2109,6 +2109,7 @@ src/core/surface/skill-rewrite.ts
 src/core/surface/skill-usage.ts
 src/core/surface/skills-dir.ts
 src/core/surface/skills.ts
+src/core/tags.ts
 src/core/text/chunk-tokens.ts
 src/core/text/citation-markers.ts
 src/core/text/entity-commands.ts
@@ -2219,8 +2220,10 @@ src/core/upkeep/vitals.ts
 src/core/upkeep/watchdog.ts
 src/core/validate.ts
 src/core/vault-adapter/bases.ts
+src/core/vault-adapter/codes.ts
 src/core/vault-adapter/index.ts
 src/core/vault-adapter/vault-binding.ts
+src/core/vault-adapter/wikilink-audits.ts
 src/core/vault-backing.ts
 src/core/vault-presence.ts
 src/core/vault-unexaminable.ts
