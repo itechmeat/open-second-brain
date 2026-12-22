@@ -104,6 +104,9 @@ import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
 const { resolveNamedSecret: hookResolveSecret } =
   await import("../src/core/brain/secrets/index.ts");
 
+/** What only the hook knows about a decision; see {@link auditDecision}. */
+type HookDetails = Readonly<Record<string, unknown>>;
+
 /**
  * Record one decision on both surfaces: the hook audit trail, and the
  * recall-telemetry channel.
@@ -120,7 +123,7 @@ function recordDecision(
   vault: string,
   decision: RecallInjectDecision,
   { emitRecallTelemetry }: Pick<SearchGroupsOf<"recallTelemetry">, "emitRecallTelemetry">,
-  hookDetails: Readonly<Record<string, unknown>> = {},
+  hookDetails: HookDetails = {},
 ): void {
   auditDecision(vault, decision, hookDetails);
   emitGatedTelemetry(true, () =>
@@ -141,9 +144,6 @@ function recordDecision(
     }),
   );
 }
-
-/** What only the hook knows about a decision; see {@link auditDecision}. */
-type HookDetails = Readonly<Record<string, unknown>>;
 
 /** Runtime identity on the record; the transport is `channel`, not this. */
 const HOOK_TELEMETRY_HOST = "recall-inject";
@@ -185,7 +185,7 @@ function telemetryStatus(decision: RecallInjectDecision): RecallTelemetryStatus 
 function auditDecision(
   vault: string,
   decision: RecallInjectDecision,
-  hookDetails: Readonly<Record<string, unknown>>,
+  hookDetails: HookDetails,
 ): void {
   try {
     appendAuditRecord(hookAuditDir(vault), {
