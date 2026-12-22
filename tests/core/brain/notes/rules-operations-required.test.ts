@@ -15,7 +15,12 @@ import { applyDedupCandidates } from "../../../../src/cli/brain/verbs/page-dedup
 import { retireDocumentCopies } from "../../../../src/core/brain/document-retire.ts";
 import { applyRepair } from "../../../../src/core/brain/doctor/repair.ts";
 import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
-import { resolveNoteRoots, tensionNoteWalk } from "../../../../src/core/brain/notes/note-walk.ts";
+import {
+  buildNoteWalkRules,
+  resolveNoteRoots,
+  tensionNoteWalk,
+  walkMarkdownFiles,
+} from "../../../../src/core/brain/notes/note-walk.ts";
 import {
   applyPendingLane,
   listPendingLane,
@@ -327,6 +332,19 @@ const ENTRIES: ReadonlyArray<Entry> = [
     members: NOTE_ROOTS,
     invoke: (policy) =>
       resolveNoteRoots(vault, defaultConfigPath(), processDirsEnv(), policy, ["Notes"]),
+  },
+  {
+    name: "buildNoteWalkRules",
+    members: ["resolveVaultScopeAt"],
+    invoke: (policy) => buildNoteWalkRules(vault, defaultConfigPath(), policy),
+  },
+  {
+    name: "walkMarkdownFiles",
+    members: ["matchScope", "mayDescend", "pathCovers"],
+    // An absent folder has no entry to judge, so only the entry check can refuse.
+    invoke: (policy) => [
+      ...walkMarkdownFiles(join(vault, "absent"), [], { ignore: [], include: [] }, policy),
+    ],
   },
   {
     name: "tensionNoteWalk",

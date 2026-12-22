@@ -27,6 +27,7 @@ import {
   type Fixture,
 } from "../helpers/rules-output-fixture.ts";
 import { traceCliRoute, traceCliUnowned } from "../helpers/route-load-trace.ts";
+import { runCli } from "../helpers/run-cli.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -139,6 +140,10 @@ const INBOX_DRAIN_PIN = 542;
 /** Its figure before the link graph door. */
 const INBOX_DRAIN_BASE = 564;
 
+/** The figure of a cluster run over an index, and its figure before the link graph door. */
+const CLUSTERS_RUN_PIN = 635;
+const CLUSTERS_RUN_BASE = 641;
+
 let template: Fixture;
 const fresh: Fixture[] = [];
 
@@ -187,6 +192,30 @@ describe("the link graph commands with a door at their demand point", () => {
       expect([command.name, command.pin <= command.base]).toEqual([command.name, true]);
     });
   }
+
+  test("clusters run over an index opens the door and loads within its figure", async () => {
+    const f = newFixture();
+    // Built untraced: a traced child holds one instant, against which the writer lock looks stale.
+    const index = await runCli(["search", "index", "--vault", f.vault], {
+      env: envFor(f),
+      cwd: f.root,
+      subprocess: true,
+    });
+    expect(index.returncode).toBe(0);
+    const run = traceCliRoute(
+      ["brain", "clusters", "run", "--min-size", "2", "--json", "--vault", f.vault],
+      envFor(f),
+      f.root,
+      ROUTE_NOW_ISO,
+    );
+    expect(run.exitCode).toBe(0);
+    // The answer of a run without an index is empty and carries a reason.
+    expect(JSON.parse(run.stdout)).toMatchObject({ communities: [{ size: 2 }] });
+    expect(run.files).toContain(OPENER);
+    console.log(`clusters run loads ${run.files.length} src files (before ${CLUSTERS_RUN_BASE})`);
+    expect(run.files.length).toBeLessThanOrEqual(CLUSTERS_RUN_PIN);
+    expect(CLUSTERS_RUN_PIN).toBeLessThanOrEqual(CLUSTERS_RUN_BASE);
+  });
 
   test("inbox-drain, owned by another module, loads no more than before the link graph door", () => {
     const f = newFixture();

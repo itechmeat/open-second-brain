@@ -33,7 +33,7 @@ import {
   type PlatformDirsEnv,
   NoteTitleResolutionError,
 } from "../../paths/index.ts";
-import { isAbsolute, sep, win32 } from "node:path";
+import { sep, win32 } from "node:path";
 
 import { ANCHORED_WIKILINK_RE, normaliseWikilinkTarget } from "../wikilink.ts";
 import {
@@ -66,6 +66,10 @@ export function resolveNoteTarget(
     throw new NoteTitleResolutionError("empty_target", "note target must not be empty");
   }
 
+  // A root the paths door refuses is the caller's fault, never a missing
+  // note: judged once, before either branch reads a folder. An absolute
+  // root that does not exist holds no note, which each branch reports.
+  resolveVaultNotePath(vault, ".", { mustExist: false });
   if (body.includes("/")) {
     return resolveByPath(vault, body);
   }
@@ -141,9 +145,7 @@ function resolveByPath(vault: string, body: string): string {
   }
   try {
     resolveVaultNotePath(vault, relPath, { mustExist: true });
-  } catch (error) {
-    // A root that is not absolute is the caller's fault, never a missing note.
-    if (!isAbsolute(vault)) throw error;
+  } catch {
     throw new NoteTitleResolutionError("path_not_found", `note not found at path: ${relPath}`);
   }
   return relPath;

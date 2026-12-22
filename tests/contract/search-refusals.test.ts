@@ -7,9 +7,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Glob } from "bun";
 import ts from "typescript";
 
 import { reindexStartInput } from "../../src/cli/helpers.ts";
@@ -52,11 +51,11 @@ import type { ResolvedSearchConfig, SearchConfigOperations } from "../../src/cor
 import type { WalkScope } from "../../src/core/search/walker.ts";
 import { detectSemanticDedup } from "../../src/core/upkeep/hygiene/detectors/dedup.ts";
 import { detectSemanticDocumentDedup } from "../../src/core/upkeep/hygiene/detectors/document-dedup.ts";
+import { sourcesBelow } from "../helpers/shipped-sources.ts";
 import { createTempVault, makeConfig, writeMd } from "../helpers/search-fixtures.ts";
 import { searchOperations, stampReads, walkScope } from "../helpers/search-ports.ts";
 import { searchMembers } from "../helpers/search-members.ts";
 
-const ROOT = join(import.meta.dir, "../..");
 const host = { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() };
 
 let env: ReturnType<typeof createTempVault>;
@@ -627,25 +626,21 @@ const RETHROWS: Readonly<Record<string, number>> = {
 
 test("each catch of the list still rethrows a missing operation as its first statement", () => {
   const found: Record<string, number> = {};
-  for (const pattern of ["src/**/*.ts", "hooks/**/*.ts"]) {
-    for (const file of new Glob(pattern).scanSync({ cwd: ROOT })) {
-      const path = file.replaceAll("\\", "/");
-      const text = readFileSync(join(ROOT, file), "utf8");
-      if (!text.includes("instanceof MissingOperationError")) continue;
-      const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
-      const visit = (node: ts.Node): void => {
-        if (ts.isCatchClause(node)) {
-          // A claim is released before the refusal leaves (`store-open.ts`).
-          const [first, second] = node.block.statements;
-          const statement = first !== undefined && ts.isIfStatement(first) ? first : second;
-          if (statement?.getText(source).includes("instanceof MissingOperationError") === true) {
-            found[path] = (found[path] ?? 0) + 1;
-          }
+  for (const { path, text } of [...sourcesBelow("src"), ...sourcesBelow("hooks")]) {
+    if (!text.includes("instanceof MissingOperationError")) continue;
+    const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+    const visit = (node: ts.Node): void => {
+      if (ts.isCatchClause(node)) {
+        // A claim is released before the refusal leaves (`store-open.ts`).
+        const [first, second] = node.block.statements;
+        const statement = first !== undefined && ts.isIfStatement(first) ? first : second;
+        if (statement?.getText(source).includes("instanceof MissingOperationError") === true) {
+          found[path] = (found[path] ?? 0) + 1;
         }
-        ts.forEachChild(node, visit);
-      };
-      visit(source);
-    }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
   }
   expect(found).toEqual(RETHROWS);
 });
