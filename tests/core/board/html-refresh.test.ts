@@ -184,7 +184,7 @@ describe("a board command rewrites the page while it exists", () => {
 });
 
 describe("remote callers", () => {
-  test("a caller below local reach shows and moves: both refused with the one line, no path named, the page's bytes and modification time unchanged", () => {
+  test("a caller below local reach shows and moves: both refused with the one line, no path named, the page's bytes and modification time unchanged", async () => {
     const { e, paths } = withPage("o2b-html-refresh-remote-");
     const before = pageState(paths);
     const id = /(c-[0-9a-z]{8})/u.exec(page(paths))![1]!;
@@ -199,7 +199,8 @@ describe("remote callers", () => {
     for (const args of [{ action: "show" }, { action: "move", id, column: "doing" }]) {
       let message = "";
       try {
-        BOARD_TOOLS[0]!.handler(ctx, args);
+        // oxlint-disable-next-line no-await-in-loop -- one call at a time, each compared
+        await BOARD_TOOLS[0]!.handler(ctx, args);
       } catch (err) {
         expect(err).toBeInstanceOf(MCPError);
         message = (err as Error).message;
