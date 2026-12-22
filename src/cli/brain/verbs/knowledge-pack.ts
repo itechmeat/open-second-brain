@@ -31,7 +31,7 @@ import {
   uninstallKnowledgePack,
   type KnowledgePackPreview,
 } from "../../../core/brain/portability/knowledge-pack.ts";
-import { writeOkfBundle } from "../../../core/brain/portability/okf.ts";
+import { OKF_PAGE_DIRS, writeOkfBundle } from "../../../core/brain/portability/okf.ts";
 import {
   EGRESS_OUTCOME,
   EGRESS_REDACTION_NOTICE,
@@ -47,6 +47,7 @@ import {
   parse,
   resolveBrainAgent,
   openRulePolicy,
+  viewGuardOperations,
 } from "../helpers.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";
@@ -70,7 +71,7 @@ export async function cmdBrainKnowledgePack(argv: string[]): Promise<number> {
       case "install":
         return await installPack(rest);
       case "uninstall":
-        return uninstallPack(rest);
+        return await uninstallPack(rest);
       case "list":
         return listPacks(rest);
       default:
@@ -100,7 +101,7 @@ async function exportPack(argv: string[]): Promise<number> {
   }
   // A destination the caller names is no way past a migration gate.
   assertDestinationOutsideGatedVault(out);
-  await assertDestinationOutsideView(out, "folder");
+  await assertDestinationOutsideView(out, "folder", OKF_PAGE_DIRS);
   const select = (flags["select"] as string[] | undefined) ?? [];
 
   const selected = selectKnowledgePack(vault, select);
@@ -207,7 +208,7 @@ async function installPack(argv: string[]): Promise<number> {
     vault,
     readKnowledgePack(dir),
     {
-      policy: await openRulePolicy(),
+      policy: { ...(await openRulePolicy()), ...(await viewGuardOperations()) },
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(vault, config),
       agent: resolveBrainAgent(flags, config),
@@ -243,7 +244,7 @@ async function installPack(argv: string[]): Promise<number> {
   return failures > 0 ? 1 : 0;
 }
 
-function uninstallPack(argv: string[]): number {
+async function uninstallPack(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     agent: { type: "string" },
@@ -260,6 +261,9 @@ function uninstallPack(argv: string[]): number {
     // One recovery point for the uninstall and every removal inside it.
     defaultConfigSnapshotGate(),
     {
+      policy: await viewGuardOperations(),
+      platformDirsEnv: processDirsEnv(),
+      configPath: config,
       confirm: flags["confirm"] === true,
       agent: resolveBrainAgent(flags, config),
     },

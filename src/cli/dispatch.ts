@@ -89,12 +89,6 @@ import { VaultUnexaminableError } from "../core/vault-unexaminable.ts";
 import type { AdvisoryStream } from "./advisory-rail.ts";
 import { renderHelp, renderUsage } from "./help-render.ts";
 import { ownsInternalJson, wantsJsonFlag } from "./json-helpers.ts";
-import {
-  installCli,
-  renderInstallResult,
-  renderUninstallResult,
-  uninstallCli,
-} from "./install-cli.ts";
 import { windowsPathHint } from "./windows-path-hint.ts";
 import { cmdVersion } from "./version.ts";
 import { planUninstall, renderPlan } from "./uninstall.ts";
@@ -1675,6 +1669,7 @@ export async function runMcpProbe(args: {
 
 async function cmdInstallCli(argv: string[]): Promise<number> {
   const { flags } = parseFlags(argv, { bindir: { type: "string" } });
+  const { installCli, renderInstallResult } = await import("./install-cli.ts");
   const result = await installCli({ bindir: flags["bindir"] as string | undefined });
   process.stdout.write(renderInstallResult(result));
   const pathHint = windowsPathHint(result.bindir);
@@ -1740,6 +1735,7 @@ async function cmdUninstall(argv: string[]): Promise<number> {
   for (const line of watch?.lines ?? []) process.stdout.write(`${line}\n`);
   let returnCode = watch?.serviceStillRuns === true ? 1 : 0;
   if (flags["remove-cli"]) {
+    const { renderUninstallResult, uninstallCli } = await import("./install-cli.ts");
     const result = uninstallCli();
     process.stdout.write("\n" + renderUninstallResult(result));
     if (result.errors.length > 0) returnCode = 1;

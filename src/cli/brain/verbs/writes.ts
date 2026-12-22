@@ -33,6 +33,7 @@ import {
   okJson,
   parse,
   usageError,
+  viewGuardOperations,
 } from "../helpers.ts";
 import { shellWord } from "../../cron-recipe.ts";
 import { withDestructiveSnapshot } from "../../../core/snapshots/snapshot-gate.ts";
@@ -370,10 +371,10 @@ function pruneImages(
  * to undo answered the question it was asked. Only a selector this verb
  * will not accept, and an apply that cannot run, exit non-zero.
  */
-function revert(
+async function revert(
   flags: Record<string, string | boolean | string[] | undefined>,
   json: boolean,
-): number {
+): Promise<number> {
   // The device rides the same empty-aware selector as list and
   // destinations: `--device ""` names the legacy un-sharded pair, and a
   // selector that dropped the empty string beside `--path` would revert
@@ -392,7 +393,7 @@ function revert(
   try {
     return digest === null
       ? printPlan(vault, selector, json)
-      : printApply(vault, selector, digest, json);
+      : await printApply(vault, selector, digest, json);
   } catch (err) {
     // The code first, then the sentence: an operator scripting around
     // this reads one token, and the rest of the line is for the human.
@@ -466,12 +467,12 @@ function printPlan(vault: string, selector: NoteRevertSelector, json: boolean): 
   return 0;
 }
 
-function printApply(
+async function printApply(
   vault: string,
   selector: NoteRevertSelector,
   digest: string,
   json: boolean,
-): number {
+): Promise<number> {
   const result = applyNoteRevert(
     vault,
     selector,
@@ -479,6 +480,7 @@ function printApply(
     (vault, reason, op, opts) =>
       withDestructiveSnapshot(vault, reason, op, { ...opts, configPath: defaultConfigPath() }),
     {
+      policy: await viewGuardOperations(),
       platformDirsEnv: processDirsEnv(),
     },
   );

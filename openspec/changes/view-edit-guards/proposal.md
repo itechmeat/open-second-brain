@@ -11,7 +11,7 @@ The human view reads an edit of its own pages back as the owner's word. Faults i
 
 ## What Changes
 
-1. No write of an agent reaches a page whose edits count as the owner's. The note tools, imports, link repairs, marker writes, exports to a named path and the inbox drain refuse such a page by name before the write, or pass it over and say so, however its path is spelled.
+1. No write of an agent reaches a page whose edits count as the owner's. The note tools, imports, the review queue, reverts, the uninstall of a knowledge pack, link repairs, marker writes, exports to a named path and the inbox drain refuse such a page by name before the write, or pass it over and say so, however its path is spelled.
 2. While the brain is stopped a render refuses the edit as `o2b brain feedback` refuses a write. The page keeps the edit, and the first render after the stop takes it.
 3. The same text on a board file is kept again when it comes back later; the same bytes seen twice around one render stay stored once.
 4. A refused edit made again on the page is kept again with its refusal, so `o2b view accept` offers it. It is still never applied by itself.
@@ -24,4 +24,4 @@ The human view reads an edit of its own pages back as the owner's word. Faults i
 
 ## Impact
 
-`src/core/rules/gates/`, `src/core/fs-atomic.ts`, the note, link and portability writers of `src/core/brain/`, `src/core/sources/capture/`, `src/core/view/`, `src/core/store/` and the commands that take a destination. No setting, command or stored format changes. An export or a note write whose path is a page of the view, or a folder of its pages, is now refused.
+`src/core/rules/gates/`, `src/core/fs-atomic.ts`, the note, link and portability writers of `src/core/brain/`, `src/core/sources/capture/`, `src/core/view/`, `src/core/store/` and the commands that take a destination. The command line loads its installer only for the commands that use it. No setting, command or stored format changes. An export or a note write whose path is a page of the view, or a folder of its pages, is now refused.

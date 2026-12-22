@@ -20,6 +20,7 @@ import {
   listPendingLane,
   listPendingPages,
   PendingSignalNotFoundError,
+  type PendingViewGuard,
   rejectPendingLane,
 } from "../../../core/brain/notes/pending/pending-lanes.ts";
 import { REVIEW_LANE, REVIEW_LANES, isReviewLane } from "../../../core/brain/policy/write-gate.ts";
@@ -135,6 +136,15 @@ async function resolutionWrites(id: string, dryRun: boolean) {
   };
 }
 
+/** The view folder guard an applied note asks, judged by the machine config of the command. */
+async function viewGuard(configPath: string): Promise<PendingViewGuard> {
+  const { viewFolderRefusal } = await import("../../../core/view/vault-guard.ts");
+  return {
+    viewFolderRefusal: (vault, relPath, surface) =>
+      viewFolderRefusal(vault, relPath, surface, { configPath }),
+  };
+}
+
 async function pendingApply(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
@@ -142,15 +152,14 @@ async function pendingApply(argv: string[]): Promise<number> {
     json: { type: "boolean" },
   });
   if (positional.length < 1) return usageError("brain pending apply requires an <id> argument");
-  const { vault } = brainVerbContext(flags);
+  const { vault, config: configPath } = brainVerbContext(flags);
   const dryRun = flags["dry-run"] === true;
+  const id = positional[0]!;
   try {
-    const res = applyPendingLane(
-      vault,
-      positional[0]!,
-      defaultConfigSnapshotGate(),
-      await resolutionWrites(positional[0]!, dryRun),
-    );
+    const res = applyPendingLane(vault, id, defaultConfigSnapshotGate(), {
+      ...(await resolutionWrites(id, dryRun)),
+      ...(laneOfId(id) === REVIEW_LANE.notes ? { viewGuard: await viewGuard(configPath) } : {}),
+    });
     // `status` is the one field that distinguishes the preview from the
     // move, so a caller reading JSON cannot mistake one for the other.
     if (flags["json"]) {

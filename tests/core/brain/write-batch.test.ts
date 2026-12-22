@@ -27,7 +27,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *      is not an update and is unaffected.
  */
 
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { testRulePolicy, testViewGuard } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import {
@@ -1485,6 +1485,7 @@ describe("applyWriteBatch staged creates (review gate)", () => {
     );
     const applied = applyPendingLane(vault, only.pending_id, SNAPSHOT_GATE, {
       policy: testRulePolicy,
+      viewGuard: testViewGuard(),
     });
     expect(readFileSync(applied.path, "utf8")).toBe(stagedBytes);
     expect(applied.path).toBe(join(vault, "Notes/Round.md"));

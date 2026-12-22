@@ -26,7 +26,7 @@ import {
   buildOkfBundle,
   buildOkfSubsetBundle,
   collectOkfPages,
-  importOkfBundle,
+  importOkfBundle as importBundle,
   readOkfBundle,
   writeOkfBundle,
   type OkfPage,
@@ -38,6 +38,20 @@ import {
   readKnowledgePack,
   sealKnowledgePack,
 } from "../../../../src/core/brain/portability/knowledge-pack.ts";
+
+/** What a writer of pages reads from its caller to ask the view folder guard. */
+const guard = {
+  policy: testRulePolicy,
+  platformDirsEnv: processDirsEnv(),
+  configPath: defaultConfigPath(),
+};
+
+/** The import as a caller runs it, with the view folder guard. */
+const importOkfBundle = (
+  into: string,
+  bundle: Parameters<typeof importBundle>[1],
+  opts: Partial<Parameters<typeof importBundle>[2]> = {},
+) => importBundle(into, bundle, { ...guard, ...opts });
 
 let vault: string;
 beforeEach(() => {

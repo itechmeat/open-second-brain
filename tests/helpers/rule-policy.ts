@@ -7,6 +7,7 @@
  * rules operations a notes caller takes from the groups of the rules door.
  */
 
+import { viewFolderRefusal } from "../../src/core/view/vault-guard.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import * as claims from "../../src/core/claims/index.ts";
 import type { PolicyGroupsOf } from "../../src/core/brain/policy/index.ts";
@@ -111,6 +112,9 @@ export const testRulePolicy: RuleCallerPort &
   loadVaultMap: rules.loadVaultMap,
   resolveTokens: rules.resolveTokens,
 };
+
+/** What an applied note of the review queue asks its caller for. */
+export const testViewGuard = () => ({ viewFolderRefusal });
 
 /** The deny consult with the test policy bound at the fourth parameter. */
 export function refuseDocumentDenyWithTestPolicy(

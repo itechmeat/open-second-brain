@@ -97,7 +97,10 @@ export interface BrainSdk {
   buildOkfBundle(): OkfBundle;
   writeOkfBundle(dir: string, bundle: OkfBundle, opts?: { force?: boolean }): void;
   readOkfBundle(dir: string): ParsedOkfBundle;
-  importOkf(bundle: ParsedOkfBundle, opts?: OkfImportOptions): OkfImportResult;
+  importOkf(
+    bundle: ParsedOkfBundle,
+    opts: Omit<OkfImportOptions, "policy" | "configPath">,
+  ): OkfImportResult;
 
   // Source-backed writes + reads.
   ingestSource(input: IngestSourceInput, opts: IngestSourceOptions): IngestSourceResult;
@@ -145,7 +148,7 @@ export function createBrain(
     buildOkfBundle: () => buildOkfBundle(vault),
     writeOkfBundle: (dir, bundle, opts) => writeOkfBundle(dir, bundle, opts ?? {}),
     readOkfBundle: (dir) => readOkfBundle(dir),
-    importOkf: (bundle, opts) => importOkfBundle(vault, bundle, opts ?? {}),
+    importOkf: (bundle, opts) => importOkfBundle(vault, bundle, { ...opts, policy, configPath }),
 
     ingestSource: (input, opts) =>
       ingestSource(vault, input, snapshotGateForCall(), {

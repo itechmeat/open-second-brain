@@ -34,10 +34,10 @@ import {
   readKnowledgePack,
   sealKnowledgePack,
   selectKnowledgePack,
-  uninstallKnowledgePack,
+  uninstallKnowledgePack as uninstallPack,
 } from "../../../../src/core/brain/portability/knowledge-pack.ts";
 import {
-  importOkfBundle,
+  importOkfBundle as importBundle,
   OKF_REVIEW_REL,
   readOkfBundle,
   writeOkfBundle,
@@ -57,6 +57,28 @@ import { SHORT_NAME_SPELLINGS } from "../../../../src/core/short-name.ts";
 import { attachTrustMetadata } from "../../../../src/core/search/result-filters.ts";
 import type { BrainSearchResult } from "../../../../src/core/search/types.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
+
+/** What a writer of pages reads from its caller to ask the view folder guard. */
+const guard = {
+  policy: testRulePolicy,
+  platformDirsEnv: processDirsEnv(),
+  configPath: defaultConfigPath(),
+};
+
+/** The import as a caller runs it, with the view folder guard. */
+const importOkfBundle = (
+  into: string,
+  bundle: Parameters<typeof importBundle>[1],
+  opts: Partial<Parameters<typeof importBundle>[2]> = {},
+) => importBundle(into, bundle, { ...guard, ...opts });
+
+/** The uninstall as a caller runs it, with the view folder guard. */
+const uninstallKnowledgePack = (
+  from: string,
+  name: string,
+  gate: Parameters<typeof uninstallPack>[2],
+  opts: Partial<Parameters<typeof uninstallPack>[3]> = {},
+) => uninstallPack(from, name, gate, { ...guard, ...opts });
 
 let root: string;
 let src: string;

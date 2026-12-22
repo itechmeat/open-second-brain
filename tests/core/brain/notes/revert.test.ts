@@ -56,6 +56,7 @@ import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { sha256Hex } from "../../../../src/core/integrity/digest.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../../../../src/core/brain/types.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 
 const SEED = "agent-seed";
@@ -353,6 +354,7 @@ describe("applyNoteRevert", () => {
     const plan = planNoteRevert(vault, { agent: A });
 
     const result = applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date(at(9)),
       agent: REVERTER,
@@ -382,6 +384,7 @@ describe("applyNoteRevert", () => {
     const plan = planNoteRevert(vault, { agent: A });
 
     applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date(at(9)),
       agent: REVERTER,
@@ -404,6 +407,7 @@ describe("applyNoteRevert", () => {
     let thrown: unknown;
     try {
       applyNoteRevert(vault, { agent: A }, stale, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date(at(9)),
         configPath,
@@ -426,6 +430,7 @@ describe("applyNoteRevert", () => {
     let thrown: unknown;
     try {
       applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date(at(9)),
         configPath,
@@ -448,6 +453,7 @@ describe("applyNoteRevert", () => {
     writeFileSync(writeImagePath(vault, sha256Hex("v0")), "not v0 any more");
 
     const result = applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date(at(9)),
       configPath,
@@ -470,6 +476,7 @@ describe("applyNoteRevert", () => {
 
     expect(() =>
       applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date(at(9)),
         configPath,
@@ -483,6 +490,7 @@ describe("applyNoteRevert", () => {
     seedTwoUpdatesByA();
     const first = planNoteRevert(vault, { agent: A });
     applyNoteRevert(vault, { agent: A }, first.digest, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date(at(9)),
       agent: REVERTER,
@@ -495,6 +503,7 @@ describe("applyNoteRevert", () => {
     expect(second.entries[0]!.hash_to).toBe(sha256Hex("v2"));
 
     applyNoteRevert(vault, { agent: REVERTER }, second.digest, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       now: new Date(at(10)),
       agent: "agent-second-reverter",
@@ -580,6 +589,7 @@ describe("a target the plan cannot resolve", () => {
       let result;
       try {
         result = applyNoteRevert(vault, { agent: A }, plan.digest, SNAPSHOT_GATE, {
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
         });
       } finally {

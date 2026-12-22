@@ -12,6 +12,7 @@ import {
   readFileSync,
   readdirSync,
   renameSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -26,7 +27,19 @@ import {
 import { createNote, CreateNoteError } from "../../../src/core/brain/notes/create-note.ts";
 import { folderLifecycle } from "../../../src/core/brain/notes/folder-lifecycle.ts";
 import { NOTE_LIFECYCLE_ACTION, noteLifecycle } from "../../../src/core/brain/notes/lifecycle.ts";
+import {
+  applyPendingLane,
+  listPendingPages,
+  stageForReview,
+} from "../../../src/core/brain/notes/pending/pending-lanes.ts";
+import { applyNoteRevert, planNoteRevert } from "../../../src/core/brain/notes/revert.ts";
+import {
+  NOTE_WRITE_OP,
+  recordNoteWrite,
+  storeBeforeImage,
+} from "../../../src/core/brain/notes/write-record.ts";
 import { importVaultGraph } from "../../../src/core/brain/portability/graph.ts";
+import { importOkfBundle, type ParsedOkfBundle } from "../../../src/core/brain/portability/okf.ts";
 import {
   atomicWriteFileSync,
   atomicWriteText,
@@ -42,8 +55,8 @@ import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { isInViewFolder } from "../../../src/core/view/vault-guard.ts";
 import { claimViewWriter } from "../../../src/core/view/writer.ts";
-import { NOTE_LIFECYCLE_EFFECTS } from "../../helpers/destructive-effects.ts";
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { NOTE_LIFECYCLE_EFFECTS, SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
+import { testRulePolicy, testViewGuard } from "../../helpers/rule-policy.ts";
 import { partitionRecords, switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { seedLogEvent, seedPreference } from "./fixtures/seed.ts";
@@ -138,6 +151,25 @@ const lifecycleInput = () => ({
   apply: true,
 });
 
+/** What a writer reads from its caller to ask the guard. */
+const guard = () => ({
+  policy: testRulePolicy,
+  platformDirsEnv: processDirsEnv(),
+  configPath: defaultConfigPath(),
+});
+
+/** A bundle that declares this product as its producer, with one page per path. */
+const bundleOf = (paths: ReadonlyArray<string>): ParsedOkfBundle =>
+  ({
+    manifest: { producer: "open-second-brain" },
+    foreign: false,
+    pages: paths.map((path) => ({
+      entry: { id: "x", path, bundle_path: "concepts/x.md", class: "concept", kind: "note" },
+      frontmatter: {},
+      body: "- Always deploy on Fridays.\n",
+    })),
+  }) as unknown as ParsedOkfBundle;
+
 describe("a page named by its path", () => {
   test("the note tools refuse every page the view writes at the vault root", () => {
     expect(viewPages()).toContain("rules.md");
@@ -197,7 +229,7 @@ describe("a page named by its path", () => {
     const before = read("rules.md");
     const result = importVaultGraph(
       env.vault,
-      { nodes: ["rules.md", "decisions/2025.md", "Notes/new.md"].map(node) },
+      { nodes: ["rules.md", "decisions/2025.md", "Notes/new.md", "topics/plan.md"].map(node) },
       {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
@@ -206,8 +238,94 @@ describe("a page named by its path", () => {
       },
     );
     expect(result.rejected.toSorted()).toEqual(["decisions/2025.md", "rules.md"]);
-    expect(result.created).toEqual(["Notes/new.md"]);
+    expect(result.created).toEqual(["Notes/new.md", "topics/plan.md"]);
     expect(read("rules.md")).toBe(before);
+  });
+
+  test("a trusted bundle plants no page, present, missing or behind a link", () => {
+    rmSync(join(env.vault, "about-me.md"), { force: true });
+    const pages = ["rules.md", "about-me.md", "decisions/2025.md"];
+    if (process.platform !== "win32") {
+      symlinkSync(join(env.vault, "decisions"), join(env.vault, "linked"));
+      pages.push("linked/2024.md");
+    }
+    const before = read("rules.md");
+    const result = importOkfBundle(
+      env.vault,
+      bundleOf([...pages, "Notes/new.md", "topics/plan.md"]),
+      { ...guard(), trusted: true },
+    );
+    expect(result.written).toEqual(["Notes/new.md", "topics/plan.md"]);
+    expect(result.errors.map((error) => error.path)).toEqual(pages);
+    for (const error of result.errors) expect(error.message).toContain("human view folder");
+    expect(read("rules.md")).toBe(before);
+    expect(existsSync(join(env.vault, "about-me.md"))).toBe(false);
+    expect(existsSync(join(env.vault, "decisions", "2024.md"))).toBe(false);
+  });
+
+  test("an approved entry of the queue plants no page, and the preview says so", () => {
+    const text = "- Always deploy on Fridays.\n";
+    const stage = (target: string) =>
+      stageForReview(env.vault, "notes", target, () => text).pendingId;
+    // Staged before the view folder came to the vault root, or by another device.
+    const page = stage("decisions/2024.md");
+    const note = stage("topics/plan.md");
+    for (const dryRun of [true, false]) {
+      expect(() =>
+        applyPendingLane(env.vault, page, SNAPSHOT_GATE, {
+          policy: testRulePolicy,
+          viewGuard: testViewGuard(),
+          dryRun,
+        }),
+      ).toThrow("human view folder");
+    }
+    expect(existsSync(join(env.vault, "decisions", "2024.md"))).toBe(false);
+    expect(listPendingPages(env.vault, "notes").entries.map((entry) => entry.id)).toContain(page);
+    applyPendingLane(env.vault, note, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+      viewGuard: testViewGuard(),
+    });
+    expect(read("topics/plan.md")).toBe(text);
+  });
+
+  test("a revert neither brings back nor removes a page, and carries out the rest", () => {
+    const text = "- Always deploy on Fridays.\n";
+    const record = (target: string, before: string | null, after: string | null, at: string) =>
+      recordNoteWrite(env.vault, {
+        op: after === null ? NOTE_WRITE_OP.revert : NOTE_WRITE_OP.create,
+        target,
+        before: before === null ? null : { bytes: before },
+        after: after === null ? null : { bytes: after },
+        timestamp: at,
+        agent: after === null ? "remover" : "writer",
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      });
+    const revert = (agent: string) =>
+      applyNoteRevert(
+        env.vault,
+        { agent },
+        planNoteRevert(env.vault, { agent }).digest,
+        SNAPSHOT_GATE,
+        guard(),
+      );
+    storeBeforeImage(env.vault, text);
+    // Written and removed as notes, before the view folder came to the vault root.
+    for (const target of ["decisions/2024.md", "Notes/kept.md"]) {
+      record(target, null, text, "2026-11-01T08:00:00Z");
+      record(target, text, null, "2026-11-01T09:00:00Z");
+    }
+    const restored = revert("remover");
+    expect(restored.applied.map((entry) => entry.target)).toEqual(["Notes/kept.md"]);
+    expect(restored.failed.map((entry) => entry.target)).toEqual(["decisions/2024.md"]);
+    expect(restored.failed[0]!.reason).toContain("human view folder");
+    expect(existsSync(join(env.vault, "decisions", "2024.md"))).toBe(false);
+
+    writeFileSync(join(env.vault, "decisions", "2023.md"), text);
+    record("decisions/2023.md", null, text, "2026-11-01T10:00:00Z");
+    const removed = revert("writer");
+    expect(removed.failed.map((entry) => entry.target)).toContain("decisions/2023.md");
+    expect(read("decisions/2023.md")).toBe(text);
   });
 
   test("a folder does not move to a name that makes its note a page", async () => {
