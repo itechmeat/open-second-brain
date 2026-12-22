@@ -207,7 +207,9 @@ export type DreamOwnerTakeResult =
  *  - `agent-changed`: this device is the owner, and its agent is `agent` now;
  *  - `requested`: the owner's device releases the role at its next look;
  *  - `forced`: the role is this device's now, and the old owner keeps
- *    passing its own gate until the forced claim reaches it.
+ *    passing its own gate until the forced claim reaches it. On the owner's
+ *    own device it ends the wait for the coverage a release or a private
+ *    part names, for a previous owner that is gone for good.
  */
 export function takeDreamOwner(
   store: StoreHandle,
@@ -226,6 +228,16 @@ export function takeDreamOwner(
   }
   const previous = { device: owner.device, agent: owner.agent };
   if (owner.device === store.device) {
+    if (options.force && !state.forced) {
+      return {
+        status: "forced",
+        previous,
+        record: writeClaim(store, agent, true, options),
+        warning:
+          "dream goes on from the windows this device holds; days a previous owner covered that " +
+          "have not arrived here may be evaluated again",
+      };
+    }
     if (owner.agent === agent) return { status: "already-owner", state };
     return {
       status: "agent-changed",

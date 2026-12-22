@@ -8,4 +8,5 @@
 - [x] 6. Tests, then the repair: cut, damaged and set aside coverage lines, a role handed on before its coverage arrived, a body that is no coverage
 - [x] 7. Tests, then one check at the owner gate, under the pass lock, in the work queue and at each replay record; no failed day, no spent claim, no hand-over
 - [x] 8. The difference between the models and the refusals in `verification/dream-owner/mapping.md`
-- [ ] 9. Archive the change
+- [x] 9. Tests, then the wait of a device that took a role released to nobody, and the forced claim of an owner that waits for a device that is gone
+- [ ] 10. Archive the change

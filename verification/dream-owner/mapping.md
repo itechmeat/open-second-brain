@@ -71,6 +71,18 @@ of the models:
   gate nor the look appends a release or notes a claim, and a pass is refused.
   This is a look that did not take place.
 
+A release to nobody is `relinquish` in the quiescence rows, which state who
+owns the role after it and nothing about coverage. `handoverContinuity` has the
+release to a successor only. After a release to nobody the code runs the same
+wait on the same window: the device that takes the role is in the place of
+device 1 of that row, with a claim or a request in the place of L2. This is
+held by `tests/core/brain/dream-replay/transfer.test.ts`, not by a row.
+
+A forced claim by the device that already is the owner changes nothing in the
+models' folds, and the code keeps the owner, its period and its claim as well.
+It ends the wait of that device, as the forced take of `handoverContinuity`
+starts from the newest coverage held.
+
 A release never names less than the release before it named, unless the role was
 taken by force in between; the handover rows have one release and do not state
 it. The reads and refusals are held by

@@ -1,7 +1,7 @@
 /**
  * The replay across an owner transfer (design D8): the release of the
  * dream owner role names the last window the releasing device covered,
- * and a device that became the owner through that release runs no window
+ * and the device that becomes the owner after that release runs no window
  * until its fold holds that window's coverage and every shard its
  * admission named is here up to the recorded offset. A forced takeover
  * has no release: the new owner continues from the newest coverage it
@@ -20,6 +20,7 @@ import { listShards } from "../../store/shard-list.ts";
 import { readStreamRecords } from "../../store/read/stream-read.ts";
 import { configuredStore } from "../../store/read/store-entities.ts";
 import { partitionDir } from "../../store/store-paths.ts";
+import { DREAM_OWNER_HERE_COMMAND } from "../owner/constants.ts";
 import { DREAM_OWNER_KINDS, foldDreamOwner, type DreamOwnerState } from "../owner/fold.ts";
 import { DreamReplayUnreadableError, foldDreamReplay, type DreamReplayState } from "./fold.ts";
 import { DREAM_COVERAGE_KIND, DREAM_REPLAY_STREAM } from "./records.ts";
@@ -153,13 +154,19 @@ function coveredOf(value: unknown): CoveredWindow | null {
     : null;
 }
 
+const WAITS =
+  "dream waits for sync (if the previous owner is gone for good, " +
+  `\`${DREAM_OWNER_HERE_COMMAND} --force\` here goes on without it)`;
+
 /**
  * Why the owner on `store.device` must wait before it runs a window, or
  * null. A device that holds `private` waits for the private part every
  * admission it holds names: without it the late and clamped records of
- * that part would lose their admitted times. Beyond that, only a device
- * that became the owner through a release waits, and only for the window
- * that release names.
+ * that part would lose their admitted times. Beyond that, it waits for the
+ * window the last release names, whether that release named this device or
+ * nobody, until it covered a later one itself. A forced claim ends both
+ * waits for what another device wrote, so an owner that is gone for good
+ * never stops the brain.
  */
 export function waitForSync(
   store: {
@@ -171,27 +178,29 @@ export function waitForSync(
   options: { readonly whole?: boolean } = {},
 ): string | null {
   const { root, device } = store;
-  if (store.partitions.has("private") && state.unmergedParts.length > 0) {
-    return (
-      `the private part of the admission of ${state.unmergedParts.join(", ")} has not synced ` +
-      "here yet; dream waits for sync"
-    );
-  }
   const owner = ownerState(root, options.whole);
-  if (owner.owner?.device !== device || owner.via !== "release" || owner.since === null) {
-    return null;
+  const parts = state.unmergedParts.filter(
+    (window) => !owner.forced || state.admissions.get(window)?.device === device,
+  );
+  if (store.partitions.has("private") && parts.length > 0) {
+    return `the private part of the admission of ${parts.join(", ")} has not synced here yet; ${WAITS}`;
   }
-  const covered = coveredOf(owner.since.body["covered"]);
+  if (owner.owner?.device !== device) return null;
+  const covered = coveredOf(owner.released?.body["covered"]);
   if (covered === null) return null;
+  for (const own of state.coverage.values()) {
+    const window = own.body.window ?? own.body.day;
+    if (own.device === device && compareWindows(window, covered.window) > 0) return null;
+  }
   if (!state.coverage.has(covered.window)) {
     return (
-      `this device became the dream owner through a release that names ${covered.window} as the ` +
-      "last covered window, and that window's coverage has not synced here yet; dream waits for sync"
+      `this device became the dream owner after a release that names ${covered.window} as the ` +
+      `last covered window, and that window's coverage has not synced here yet; ${WAITS}`
     );
   }
   const admission = [...state.admissions.values()].find((a) => a.id === covered.admission);
   if (admission === undefined) {
-    return `the admission of ${covered.window} has not synced here yet; dream waits for sync`;
+    return `the admission of ${covered.window} has not synced here yet; ${WAITS}`;
   }
   for (const position of admission.body.positions) {
     const path = join(partitionDir(root, position.partition as StorePartition), position.shard);
@@ -204,7 +213,7 @@ export function waitForSync(
     if (size < position.offset) {
       return (
         `${position.partition}/${position.shard} has not synced up to where ${covered.window} ` +
-        "read it; dream waits for sync"
+        `read it; ${WAITS}`
       );
     }
   }
@@ -227,7 +236,7 @@ export function replayWaitsForSync(
   });
 }
 
-/** Whether the owner took the role by force (no release named its coverage). */
+/** Whether the owner goes on by force, without what the previous owner covered. */
 export function ownerForced(root: string): boolean {
-  return ownerState(root, true).via === "force";
+  return ownerState(root, true).forced;
 }

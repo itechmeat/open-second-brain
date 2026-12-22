@@ -43,6 +43,22 @@ The dream owner's device SHALL write a release only when no line of its coverage
 - **WHEN** the owner has covered no window and gives the role up
 - **THEN** the release is written and names no window
 
+### Requirement: The next owner waits for the named window
+
+The device that becomes the owner after a release SHALL run no window until the window that release names, its admission and the shards it read are here, whether the release named that device or nobody. It SHALL NOT wait when it already covered a later window itself. A forced claim, also on the device that already is the owner, SHALL end the wait for what another device wrote.
+
+#### Scenario: The role was released to nobody
+
+- **WHEN** the owner gives the role up, and another device takes it before the last covered day arrived
+- **THEN** its pass waits for sync and covers nothing
+- **AND** once that day arrives, it starts at the day after it
+
+#### Scenario: The previous owner is gone for good
+
+- **WHEN** the waiting owner runs `o2b dream owner --here --force`
+- **THEN** the next pass goes on from the windows this device holds
+- **AND** the status says that windows of the previous owner may be missing
+
 ### Requirement: A stopped brain is not written by a pass
 
 A live dream pass, a staged route that writes, a dream step that writes and a change of the work queue SHALL be refused before their first write while the vault is frozen, or while a store migration of it, the rollback or the removal of its legacy tree holds this machine. With no vault, a migration of any vault of the machine SHALL refuse them. The vault and the store SHALL stay as they were, except that a freeze records the refusal in the log.

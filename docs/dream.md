@@ -39,7 +39,11 @@ anything.
    cannot be read: the refusal names the file, a pending request stays
    pending, and `o2b dream owner` and doctor say why. Restore or sync the
    file, let the next pass cover a day, or take the role on the other device
-   with `--here --force`.
+   with `--here --force`. The next owner, whether the release named it or
+   nobody, waits until the day the release names has synced. If the old
+   machine is gone for good and that day will never arrive, run
+   `o2b dream owner --here --force` on the machine that waits: it goes on
+   from the days it holds, and may evaluate a day again.
 4. **Any agent on the owner's device** may start the pass; the gate is the
    device. The pass summary names the owner and the agent that started it.
 
