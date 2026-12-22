@@ -65,7 +65,7 @@ The dream change moves the same callers to its own door. Section 4 here goes bef
 - [x] 1.5 G9: the present behaviour under a held migration gate.
 - [x] 1.6 G11: `tests/core/topics/assign-lane-entry.test.ts`; no test held it.
 - [x] 1.7 G12 in `tests/core/topics/fold-undo-cycle.test.ts`.
-- [ ] 1.8 Remove the guard of each new test once and record the failing assertion.
+- [x] 1.8 Remove the guard of each new test once and record the failing assertion.
 
 ## 2. Corrections (design Decision 2)
 
@@ -79,7 +79,7 @@ Each is one commit that depends on no seam. 2.1 to 2.4 are merged from the chang
 
 ## 3. Names and files (design Decisions 3 and 6)
 
-- [ ] 3.1 `scopedRuleKey` comes from the `core/text` door; `undo-fold.ts` joins `records.ts`.
+- [x] 3.1 `scopedRuleKey` comes from the `core/text` door; `undo-fold.ts` joins `records.ts`.
 - [ ] 3.2 The two lists of actions move to `constants.ts`.
 - [ ] 3.3 The standing verdicts and `judgedHistoryNotes` move to `verdicts.ts`; `wording-operation.ts` joins `decide-questions.ts`. Tests change paths only.
 - [ ] 3.4 T7. The merge hints take the reader of the queue; `loadTopicReviewOperations` passes it at the review of the command, of the tool and at the three callers of the digest. The handler of `brain_topic` becomes asynchronous. Compare the load sets of `topic list`, `brain note --topic` and `brain digest`: each shrinks.

@@ -2,9 +2,6 @@
 {"rule":"D1","file":"src/core/topics/decide-auto.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/topics/decide-operations.ts","target":"src/core/decision-model/questions-topics.ts"}
 {"rule":"D1","file":"src/core/topics/decide-operations.ts","target":"src/core/decision-model/topic-operation-vocabulary.ts"}
-{"rule":"D1","file":"src/core/topics/fold.ts","target":"src/core/rules/scoped-rule-key.ts"}
 {"rule":"D1","file":"src/core/topics/planning.ts","target":"src/core/decision-model/questions.ts"}
-{"rule":"D1","file":"src/core/topics/records.ts","target":"src/core/rules/scoped-rule-key.ts"}
-{"rule":"D1","file":"src/core/topics/topic-names.ts","target":"src/core/rules/scoped-rule-key.ts"}
 {"rule":"D1","file":"src/core/topics/verdicts.ts","target":"src/core/decision-model/contract.ts"}
 {"rule":"D1","file":"src/core/topics/verdicts.ts","target":"src/core/decision-model/questions-topics.ts"}

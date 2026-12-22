@@ -98,7 +98,7 @@ The template asks for one kind of work per pull request. So each correction is a
 | --- | --- | --- |
 | A caller below local reach sees and changes no private topic | `read.ts` | `tests/mcp/brain-topic.test.ts`, "below local reach a private topic does not exist" |
 | It sees no shared record that carries a private region | `read.ts` | same file, "a shared topic record that carries a private region is withheld" |
-| An agent cannot undo a record of the user | `undo-fold.ts` | `tests/core/topics/fold.test.ts`, "an agent cannot undo the user's record" |
+| An agent cannot undo a record of the user | `records.ts` | `tests/core/topics/fold.test.ts`, "an agent cannot undo the user's record" |
 | The title of a private decision page names no shared event | `decision-titles.ts` | `old-decision-titles.test.ts`, "a private decision page's title never names a shared event" |
 | A caller below local reach cannot claim human authority | `actions.ts` | same file, "below local reach human authority is refused and nothing is written" |
 | Such a caller gets topic text fenced | `actions.ts` | same file, "every topic text of list and show is fenced" |
