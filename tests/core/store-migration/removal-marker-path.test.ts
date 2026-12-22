@@ -1,9 +1,9 @@
 /**
- * The removal marker path and the legacy archive path stay the strings of
- * the base after the migration tails compute them in storage.
+ * The removal marker path and the legacy archive path are the same
+ * strings for the writer in storage and the reader in the rules after the migration tails compute them in storage.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
@@ -13,7 +13,8 @@ import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";
 import {
   legacyArchivePath,
   readRemovalMarker,
-  removalMarkerPath,
+  removalMarkerPaths,
+  unreadableRemovalMarker,
   type LegacyRemovalMarker,
 } from "../../../src/core/rules/gates/legacy-archive.ts";
 import { writeRemovalMarker } from "../../../src/core/store/removal-marker.ts";
@@ -50,9 +51,12 @@ function markerFixture(): {
 describe("the paths of the migration tails", () => {
   test("the removal marker path is the migration folder of the device state", () => {
     const { env: fixture, store, marker } = markerFixture();
-    const path = join(store.deviceStateDir, MIGRATION_STATE_DIR, "legacy-removed.json");
+    const folder = join(store.deviceStateDir, MIGRATION_STATE_DIR);
     writeRemovalMarker(store, marker);
-    expect(removalMarkerPath(store)).toBe(path);
+    const [path, old] = removalMarkerPaths(store, fixture.vault);
+    expect(dirname(path)).toBe(folder);
+    expect(old).toBe(join(folder, "legacy-removed.json"));
+    expect(existsSync(old)).toBe(false);
     expect(existsSync(path)).toBe(true);
     expect(JSON.parse(readFileSync(path, "utf8"))).toEqual(marker);
     expect(readRemovalMarker(store, fixture.vault)).toEqual(marker);
@@ -74,5 +78,35 @@ describe("the paths of the migration tails", () => {
     const other = join(dirname(fixture.vault), "another-vault");
     expect(legacyArchivePath(other, rel, processDirsEnv(), fixture.configPath)).toBeNull();
     expect(keptLegacyArchivePath(other, rel, processDirsEnv(), fixture.configPath)).toBeNull();
+  });
+
+  test("two vaults of one store each keep their own marker", () => {
+    const { env: fixture, store, marker } = markerFixture();
+    const other = { ...marker, vault: join(dirname(fixture.vault), "other"), archive: "/two" };
+    writeRemovalMarker(store, marker);
+    writeRemovalMarker(store, other);
+    for (const wanted of [marker, other]) {
+      expect(readRemovalMarker(store, wanted.vault)).toEqual(wanted);
+      for (const read of [legacyArchivePath, keptLegacyArchivePath]) {
+        expect(read(wanted.vault, "x.md", processDirsEnv(), fixture.configPath)).toBe(
+          join(wanted.archive, "x.md"),
+        );
+      }
+    }
+  });
+
+  test("the one file of an earlier release counts for the vault it names, and stays", () => {
+    const { env: fixture, store, marker } = markerFixture();
+    const other = { ...marker, vault: join(dirname(fixture.vault), "other"), archive: "/two" };
+    const [, old] = removalMarkerPaths(store, fixture.vault);
+    mkdirSync(dirname(old), { recursive: true });
+    writeFileSync(old, JSON.stringify(marker));
+    expect(readRemovalMarker(store, other.vault)).toBeNull();
+    writeRemovalMarker(store, other);
+    expect(readRemovalMarker(store, fixture.vault)).toEqual(marker);
+    expect(keptLegacyArchivePath(fixture.vault, "x.md", processDirsEnv(), fixture.configPath)).toBe(
+      join(marker.archive, "x.md"),
+    );
+    expect(unreadableRemovalMarker(store, fixture.vault)).toBeNull();
   });
 });

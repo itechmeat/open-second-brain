@@ -58,12 +58,17 @@ import { join } from "node:path";
 import { resolveAgentName, readDeviceId } from "../config.ts";
 import { buildRecord, type StoreRecord } from "../store/envelope.ts";
 import { observeClock } from "../store/clock-store.ts";
-import type { DualWriteRecord } from "../store/dual-write.ts";
+import {
+  assertStoreNativeWrite,
+  assertVaultOfStoreNotStopped,
+} from "../store/content-write-gates.ts";
+import type { DualWriteContext, DualWriteRecord } from "../store/dual-write.ts";
 import { prepareRecords } from "../store/fold.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { LockBusyError, withLocalLock, withLockWaitCap } from "../store/local-lock.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
+import { activeOperationPrivate } from "../store/operation-scope.ts";
 import { storeWrite } from "../store/store-write.ts";
 import { newUlid } from "../store/ulid.ts";
 import {
@@ -364,6 +369,10 @@ const BUSY_MESSAGE =
   "another process holds the pulse board's lock; retry in a moment, or allow a longer wait " +
   "with OPEN_SECOND_BRAIN_LOCK_WAIT_MS=<milliseconds>";
 
+const PRIVATE_OPERATION_MESSAGE =
+  "this write runs inside a private operation, whose records go to the private partition; the " +
+  "pulse board is shared and is read from the shared partition only, so nothing was written";
+
 const NO_GROUP_MESSAGE =
   "this session's working directory names no project, so it may read the pulse board but " +
   "not write it";
@@ -489,6 +498,11 @@ export function writeBoard(
   const refusedWith = (answer: Refused): PulseBoardWrite => ({ answer, seen: null });
   if (caller.authority === "agent" && callerGroup === null)
     return refusedWith(refused("no-group", NO_GROUP_MESSAGE));
+  if (activeOperationPrivate()) return refusedWith(refused("invalid", PRIVATE_OPERATION_MESSAGE));
+  const config = call.configPath !== undefined ? { configPath: call.configPath } : {};
+  assertStoreNativeWrite(config);
+  // The vault the caller serves may be another than the configured one: its stop holds too.
+  if (typeof call.vault === "string") assertStoreNativeWrite({ ...config, vault: call.vault });
   const agent = caller.agent ?? resolveAgentName(call.configPath);
   let done: WriteDone | Refused;
   try {
@@ -921,14 +935,14 @@ function appendNames(
 /**
  * The append context of a board write: the store `store` the board was
  * read from and the write checked against, whatever the configuration
- * names by the time of the append (change pulse-project-names, design D5).
+ * names by the time of the append (change pulse-project-names, design D5),
+ * and only its `shared` partition, the one the board reads: a record that
+ * would go to `private` is refused, never lost (change pulse-renumber-store).
  */
-const storeOf = (
-  store: StoreHandle,
-  configPath: string | undefined,
-): { readonly store: StoreHandle; readonly configPath?: string } => ({
+const storeOf = (store: StoreHandle, configPath: string | undefined): DualWriteContext => ({
   store,
   configPath,
+  sharedOnly: true,
 });
 
 /**
@@ -1073,13 +1087,20 @@ function renumbersDue(
  * The watch service's renumbers (design D2, D10.4): under the board lock,
  * read `shared/pulse` whole, fold, and append one `pulse-renumber` for
  * each displaced item of the board, whichever machine raised it, by the
- * counter rule of a raise. It appends no other kind. Returns how many it
+ * counter rule of a raise, to `store` itself, whatever store the
+ * configuration names by then. It appends no other kind. Returns how many it
  * appended: none when nothing is displaced or a shard cannot be read
- * whole (the next check tries again).
+ * whole (the next check tries again). `vault` is the vault that belonged to
+ * `store` when the caller opened it: its freeze or migration refuses also
+ * once the configuration names another store.
  * Throws {@link LockBusyError} when the board lock stays busy past the
  * store lock wait, and what a failed append throws.
  */
-export function pulseRenumberDisplaced(store: StoreHandle, configPath?: string): number {
+export function pulseRenumberDisplaced(
+  store: StoreHandle,
+  configPath?: string,
+  vault: string | null = null,
+): number {
   const agent = resolveAgentName(configPath);
   return withLocalLock(join(store.deviceStateDir, PULSE_STATE_DIR, PULSE_WRITE_LOCK), () => {
     const read = readPulseRecords(store);
@@ -1114,6 +1135,14 @@ export function pulseRenumberDisplaced(store: StoreHandle, configPath?: string):
     };
     const tail = renumbersDue(() => view, "all", apply);
     if (tail.length === 0) return 0;
+    // The configured vault speaks for the configured store alone: once the
+    // configuration names another store, the vault `store` was opened with does.
+    const named = openPulseStore(configPath).store;
+    if (named === null || named.storeId === store.storeId) {
+      assertStoreNativeWrite(configPath !== undefined ? { configPath } : {});
+    } else if (vault !== null) {
+      assertVaultOfStoreNotStopped(store, vault);
+    }
     storeWrite(
       () =>
         tail.map((r) => ({
@@ -1124,7 +1153,8 @@ export function pulseRenumberDisplaced(store: StoreHandle, configPath?: string):
           topic: null,
           body: { ...r.body, authority: "agent" },
         })),
-      configPath !== undefined ? { configPath } : {},
+      // To the store the board was read from, never to one the configuration names by now.
+      storeOf(store, configPath),
     );
     return tail.length;
   });
@@ -1207,6 +1237,7 @@ function sessionEnd(unsettled: PulseCall): PulseSessionEndOutcome {
     block = (fold.groups.get(group)?.sessions ?? []).some((b) => b.session === session);
   }
   if (!block) return "nothing";
+  assertStoreNativeWrite(call.configPath !== undefined ? { configPath: call.configPath } : {});
   const newest = refreshed.fold?.newest ?? null;
   if (newest !== null) observeClock(store.deviceStateDir, store.device, parseHlc(newest.hlc)!);
   const agent = caller.agent ?? resolveAgentName(call.configPath);

@@ -22,7 +22,12 @@ import {
 } from "../store/constants.ts";
 import { sleepSyncMs } from "./atomic.ts";
 import { createFileOnce } from "./blob-write.ts";
-import { StoreIdentityError, StoreInitRefusal, StoreOpenError } from "./errors.ts";
+import {
+  StoreFormatError,
+  StoreIdentityError,
+  StoreInitRefusal,
+  StoreOpenError,
+} from "./errors.ts";
 import { refreshFormatDoc } from "./format.ts";
 import { heldPartitions, readStoreId, recordHeldPartitions } from "./identity.ts";
 import { isUlid } from "./ids.ts";
@@ -132,7 +137,9 @@ export function initPreflight(
   try {
     ({ held, storeId: heldId } = heldPartitions(root));
   } catch (err) {
-    if (err instanceof StoreIdentityError) throw new StoreInitRefusal("corrupt", err.message);
+    if (err instanceof StoreIdentityError || err instanceof StoreFormatError) {
+      throw new StoreInitRefusal("corrupt", err.message);
+    }
     if (err instanceof StoreOpenError) throw new StoreInitRefusal("mixed", err.message);
     throw err;
   }
@@ -190,7 +197,9 @@ export function initStore(location: StoreLocation, options: InitStoreOptions): I
     try {
       identity = createIdentity(root, partitionDir(root, partition), storeId, processId);
     } catch (err) {
-      if (err instanceof StoreIdentityError) throw new StoreInitRefusal("corrupt", err.message);
+      if (err instanceof StoreIdentityError || err instanceof StoreFormatError) {
+        throw new StoreInitRefusal("corrupt", err.message);
+      }
       throw err;
     }
     const { id: winner, won } = identity;

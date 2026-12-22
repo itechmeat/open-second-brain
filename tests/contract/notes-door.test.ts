@@ -68,6 +68,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "NoteBatchPolicy",
       "NoteRootsPolicy",
       "NoteTargetPolicy",
+      "NoteViewGuardPolicy",
       "NoteWalkFile",
       "NoteWalkPolicy",
       "PendingPageResolutionPolicy",
@@ -101,7 +102,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "rejectPendingLane",
       "stageForReview",
     ],
-    types: [],
+    types: ["PendingViewGuard"],
   },
   "./prompt-prefix.ts": {
     values: [
@@ -231,7 +232,7 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
 };
 
 const MEMBER_COUNT = 75;
-const TYPE_COUNT = 55;
+const TYPE_COUNT = 57;
 /** Names only tests take from a module file. */
 const PRIVATE_NAMES = ["encodePendingTargetPath", "decodePendingTargetPath"] as const;
 /** The compiler codes of an import of a name a module does not export. */

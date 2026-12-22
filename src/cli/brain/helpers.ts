@@ -47,6 +47,7 @@ import type {
   NoteAttributePolicy,
   NoteRootsPolicy,
   NoteTargetPolicy,
+  NoteViewGuardPolicy,
   PendingPageResolutionPolicy,
   PendingResolutionPolicy,
   PendingSignalReads,
@@ -275,7 +276,12 @@ export function usageError(message: string): number {
   return 2;
 }
 export { ISO_8601_RE, parseOptionalIsoDate } from "../coerce.ts";
-export { NO_VAULT_ERROR, normalizeFlagString, resolveOptionalVault } from "../helpers.ts";
+export {
+  assertDestinationOutsideView,
+  NO_VAULT_ERROR,
+  normalizeFlagString,
+  resolveOptionalVault,
+} from "../helpers.ts";
 
 export { BRAIN_HELP, MAINTENANCE_USAGE, VERB_HELP } from "./help-text.ts";
 
@@ -319,6 +325,12 @@ export async function sessionSubmitOperations(): Promise<SessionSubmitPolicy> {
     .openClaims()
     .groups("schemaPack");
   return { checkWriteBinding, loadSchemaPack: claims.loadSchemaPack };
+}
+
+/** The view folder guard of a command that writes a path its input names. */
+export async function viewGuardOperations(): Promise<NoteViewGuardPolicy> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("gates");
+  return { viewFolderRefusalWith: rules.viewFolderRefusalWith };
 }
 
 /** The view folder guard, the owner gate and the review disposition of a note write. */
@@ -726,6 +738,7 @@ export async function graphImportOperations(): Promise<GraphImportPolicy> {
     ...(await vaultMapOperations()),
     getBrainSettingAt: settings.getBrainSettingAt,
     carryOverBrainSetting: settings.carryOverBrainSetting,
+    ...(await viewGuardOperations()),
   };
 }
 
@@ -735,6 +748,7 @@ export async function packInstallOperations(): Promise<PackInstallPolicy> {
   return {
     ...(await openRulePolicy()),
     ...(await packReadOperations()),
+    ...(await viewGuardOperations()),
     BrainCollisionError: rules.BrainCollisionError,
     noRevisionRewind: rules.noRevisionRewind,
     writePreferenceTxn: rules.writePreferenceTxn,

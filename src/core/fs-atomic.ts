@@ -12,6 +12,7 @@
  */
 
 import { isUtf8 } from "node:buffer";
+import { createHash } from "node:crypto";
 import {
   accessSync,
   closeSync,
@@ -27,6 +28,7 @@ import {
   openSync,
   readFileSync,
   readlinkSync,
+  readSync,
   realpathSync,
   renameSync,
   statSync,
@@ -381,6 +383,77 @@ export interface RenameRetrySeams {
 }
 
 /**
+ * The id line of a page the human view writer rendered
+ * (`view/pages.ts`, `view/topic-pages.ts`), at the start of any line: an
+ * owner may have put a property block or a title above it.
+ */
+const VIEW_PAGE_LINE_RE = /^\uFEFF?[ \t]*<!-- open-second-brain-view store=\S+ page=/mu;
+
+/** Whether `text` is a page of the human view, by the id line the view writer gives it. */
+export function isViewPageText(text: string): boolean {
+  return VIEW_PAGE_LINE_RE.test(text);
+}
+
+/**
+ * A write refused because its target is a page of the human view. The view
+ * reads every change of its pages as the owner's edit, with the owner's
+ * authority, so no other writer replaces one, whatever path, link or
+ * configuration led to it. The view writer itself does not write here
+ * (`view/page-io.ts`).
+ */
+export class ViewPageWriteError extends Error {
+  readonly code = "VIEW_PAGE" as const;
+  /** Absolute path of the page. */
+  readonly path: string;
+
+  constructor(path: string) {
+    super(
+      `${basename(path)} is a page of the human view, written by the view writer only: ` +
+        "a change there would count as the owner's edit. The write was refused and the page " +
+        "left as it is; record the change with the tool of what the page shows",
+    );
+    this.name = "ViewPageWriteError";
+    this.path = path;
+  }
+}
+
+/** Whether the file at `path` is a page of the human view; an absent or unreadable one is none. */
+export function isViewPageFile(path: string): boolean {
+  if (!path.toLowerCase().endsWith(".md")) return false;
+  try {
+    return isViewPageText(readFileSync(path, "utf8"));
+  } catch {
+    return false; // the write itself says what stands in its way
+  }
+}
+
+/** The read errors that say no page stands at a path: nothing, a folder, or a link to itself. */
+const NO_PAGE_CODES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR", "EISDIR", "ELOOP"]);
+
+/**
+ * Throw {@link ViewPageWriteError} when the file at `target` is a page of the
+ * human view. A Windows sharing violation (a sync client that holds the page
+ * for a moment) is waited out as `seams` allow, and stops the write when it
+ * lasts, since the rename would wait it out too and replace the page. On
+ * POSIX a note without read permission is replaced as before: a writer clears
+ * its own note that way.
+ */
+function assertNotViewPage(target: string, seams: RenameRetrySeams = {}): void {
+  if (!target.toLowerCase().endsWith(".md")) return;
+  let text = "";
+  try {
+    withWindowsSharingRetry(() => {
+      text = readFileSync(target, "utf8");
+    }, seams);
+  } catch (err) {
+    if ((seams.platform ?? process.platform) !== "win32") return;
+    if (NO_PAGE_CODES.has((err as NodeJS.ErrnoException | null)?.code ?? "")) return;
+    throw err;
+  }
+  if (isViewPageText(text)) throw new ViewPageWriteError(target);
+}
+
+/**
  * Atomic overwrite. Returns `true` when it wrote, `false` when
  * `skipIfUnchanged` short-circuited an identical write. An existing file
  * keeps its access unless `mode` names another, and until the rename the
@@ -388,13 +461,14 @@ export interface RenameRetrySeams {
  */
 export function atomicWriteFileSync(
   path: string,
-  contents: string,
+  contents: string | Uint8Array,
   opts: AtomicWriteOptions = {},
 ): boolean {
   const target = opts.followLink === true ? linkedFile(path) : path;
   const expected = opts.expectBefore;
   if (expected !== undefined) assertExpectedBefore(target, expected);
   if (opts.skipIfUnchanged && isUnchanged(target, contents)) return false;
+  assertNotViewPage(target, opts.retry);
   withTempFile(
     target,
     contents,
@@ -416,14 +490,98 @@ export function atomicWriteFileSync(
   return true;
 }
 
+/** Bytes read and written per step of {@link atomicCopyFileSync}, whatever the file's size. */
+const COPY_CHUNK_BYTES = 1024 * 1024;
+
+/**
+ * Atomic overwrite of `target` with the bytes of the file `source`, copied
+ * in steps: the memory it takes does not grow with the file. The temp file
+ * beside the target has `mode` before its first byte. With `expectBefore:
+ * null` the finished copy is linked into place, so a file made at any moment
+ * before that is never replaced. Where the link is refused for any reason but
+ * a file that is there (what a file system without hard links answers differs
+ * by platform), a rename right after a last look takes its place, and only a
+ * file made between those two could be replaced. Returns the SHA-256 (hex) of
+ * the bytes written, which tells this copy from a later edit of `target`.
+ */
+export function atomicCopyFileSync(
+  source: string,
+  target: string,
+  opts: Pick<AtomicWriteOptions, "mode" | "exactMode" | "expectBefore"> = {},
+): string {
+  const expected = opts.expectBefore;
+  if (expected !== undefined) assertExpectedBefore(target, expected);
+  const written = createHash("sha256");
+  const copy = (out: number): void => {
+    const from = openSync(source, "r");
+    try {
+      const chunk = Buffer.allocUnsafe(COPY_CHUNK_BYTES);
+      for (;;) {
+        const read = readSync(from, chunk, 0, chunk.length, null);
+        if (read === 0) return;
+        const bytes = chunk.subarray(0, read);
+        written.update(bytes);
+        writeAll(out, bytes);
+      }
+    } finally {
+      closeSync(from);
+    }
+  };
+  withTempFile(
+    target,
+    copy,
+    (tmpPath) => {
+      if (expected === null && linkedInto(tmpPath, target)) return;
+      renameWithRetry(tmpPath, target, {}, () => {
+        if (expected !== undefined) assertExpectedBefore(target, expected);
+      });
+    },
+    opts.mode ?? accessOf(target) ?? 0o644,
+    undefined,
+    opts.exactMode,
+  );
+  return written.digest("hex");
+}
+
+/**
+ * Give the finished `tmpPath` the name `target` unless something has it
+ * (`FileDriftError`). False when no hard link could be made here.
+ */
+function linkedInto(tmpPath: string, target: string): boolean {
+  try {
+    linkSync(tmpPath, target);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException | null)?.code === FILE_EXISTS_CODE) {
+      throw new FileDriftError(target);
+    }
+    return false;
+  }
+  try {
+    unlinkWithRetry(tmpPath);
+  } catch {
+    // the copy is in place; a walk knows the leftover name (`isAtomicWriteTemp`)
+  }
+  return true;
+}
+
+/** Write all of `bytes` at the file position of `fd`. */
+function writeAll(fd: number, bytes: Uint8Array): void {
+  let written = 0;
+  while (written < bytes.byteLength) {
+    written += writeSync(fd, bytes, written, bytes.byteLength - written);
+  }
+}
+
 /**
  * True when `target` exists and already holds byte-identical `contents`. A
  * read error is treated as "changed" so a genuine write still proceeds.
  */
-function isUnchanged(target: string, contents: string): boolean {
+function isUnchanged(target: string, contents: string | Uint8Array): boolean {
   if (!existsSync(target)) return false;
   try {
-    return readFileSync(target, "utf8") === contents;
+    return typeof contents === "string"
+      ? readFileSync(target, "utf8") === contents
+      : readFileSync(target).equals(contents);
   } catch {
     return false;
   }
@@ -546,6 +704,12 @@ export function atomicWriteText(
   const targetPath = opts.followLink === true ? linkedFile(path) : path;
   if (opts.skipIfUnchanged && isUnchanged(targetPath, candidate)) return false;
   const deadline = opts.deadline;
+  // The one clock of the deadline: the page read, the rename and the directory flush.
+  const clock = deadline?.now ?? Date.now;
+  assertNotViewPage(
+    targetPath,
+    deadline === undefined ? {} : { now: clock, budgetMs: Math.max(0, deadline.at - clock()) },
+  );
   withTempFile(
     targetPath,
     candidate,
@@ -554,13 +718,12 @@ export function atomicWriteText(
         renameWithRetry(tmpPath, targetPath);
         return;
       }
-      const now = deadline.now ?? Date.now;
       renameWithRetry(
         tmpPath,
         targetPath,
-        { now, budgetMs: Math.max(0, deadline.at - now()) },
+        { now: clock, budgetMs: Math.max(0, deadline.at - clock()) },
         () => {
-          if (now() >= deadline.at) {
+          if (clock() >= deadline.at) {
             throw new Error(`the deadline passed before ${targetPath} was renamed into place`);
           }
         },
@@ -569,7 +732,7 @@ export function atomicWriteText(
     opts.mode ?? 0o600,
     // A rename slow enough to pass the deadline still wrote the file: the
     // directory flush after it is not started.
-    deadline === undefined ? undefined : () => (deadline.now ?? Date.now)() < deadline.at,
+    deadline === undefined ? undefined : () => clock() < deadline.at,
   );
   return true;
 }
@@ -751,7 +914,7 @@ function findFileAlreadyExists(err: unknown, accept: (node: object) => boolean):
  */
 export function atomicCreateFileSyncExclusive(
   target: string,
-  contents: string,
+  contents: string | Uint8Array,
   opts: AtomicCreateExclusiveOptions = {},
 ): void {
   withTempFile(
@@ -793,7 +956,8 @@ export interface AtomicCreateExclusiveOptions {
 const NAME_MAX_BYTES = 255;
 
 /**
- * Internal helper: write `contents` to a sibling temp file (atomic + fsynced),
+ * Internal helper: write `contents` (bytes, or a step that writes them to
+ * the open file) to a sibling temp file (atomic + fsynced),
  * then call `commit` to attach the temp inode to the final path. The temp
  * file is unlinked on any failure; durability fsync of the parent directory
  * is best-effort after a successful commit, and skipped when `flushDir`
@@ -803,7 +967,7 @@ const NAME_MAX_BYTES = 255;
  */
 function withTempFile(
   target: string,
-  contents: string,
+  contents: string | Uint8Array | ((fd: number) => void),
   commit: (tmpPath: string) => void,
   access: number | Stats,
   flushDir?: () => boolean,
@@ -829,11 +993,8 @@ function withTempFile(
     if (exactMode && typeof access === "number" && (fstatSync(fd).mode & 0o7777) !== access) {
       fchmodSync(fd, access);
     }
-    const buf = Buffer.from(contents, "utf8");
-    let written = 0;
-    while (written < buf.byteLength) {
-      written += writeSync(fd, buf, written, buf.byteLength - written);
-    }
+    if (typeof contents === "function") contents(fd);
+    else writeAll(fd, typeof contents === "string" ? Buffer.from(contents, "utf8") : contents);
     if (typeof access !== "number") keepAccess(fd, access);
     fsyncSync(fd);
     closeSync(fd);

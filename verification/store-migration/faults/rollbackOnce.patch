@@ -1,11 +1,11 @@
 --- a/src/core/store-migration/rollback.ts
 +++ b/src/core/store-migration/rollback.ts
-@@ -602,7 +602,7 @@
+@@ -770,7 +770,7 @@
      const mark = migratedMark(record);
      if (mark !== null) {
        const own = sameJournalVault(markVault(scope, mark.vault, record), scope.vault);
--      if (!own || !items.has(`${mark.key}\u0000${mark.sum}`)) absent.set(key, held);
-+      if (true) absent.set(key, held);
+-      settle(key, record.id, held, own && items.has(`${mark.key}\u0000${mark.sum}`));
++      settle(key, record.id, held, false);
        return;
      }
      if (copyNamesOtherVault(scope, record)) {

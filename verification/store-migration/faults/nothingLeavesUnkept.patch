@@ -1,6 +1,6 @@
 --- a/src/core/store-migration/removal.ts
 +++ b/src/core/store-migration/removal.ts
-@@ -852,6 +852,26 @@
+@@ -977,6 +977,26 @@
      };
      atomicWriteFileSync(journal, `${JSON.stringify(entry)}\n`);
    }
@@ -25,5 +25,5 @@
 +    },
 +  });
    for (const top of roots) {
-     moveTree(join(vault, top), join(archive, top), archive, archiveStaging(archive));
-   }
+     // One that took a file since the journal was written is no longer an empty one.
+     if (entry.roots?.includes(top) === false && !isEmptyRoot(join(vault, top))) {

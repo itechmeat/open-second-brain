@@ -45,11 +45,12 @@ import { requireDreamHost, type DreamHost } from "./dream-types.ts";
 import { assertNoWindowsBehind } from "./replay/behind.ts";
 import {
   assertDreamOwner,
-  recheckDreamOwner,
-  recheckUnboundDreamOwner,
+  DreamBundleNotArchivedError,
+  DreamNotOwnerError,
   type DreamOwnerGate,
+  isDreamStop,
+  underDreamPassLock,
 } from "./owner/gate.ts";
-import { withDreamPassLock } from "./owner/owner.ts";
 import { scanBrain } from "./dream-scan.ts";
 import { loadBrainConfig } from "../brain/policy/config-exports.ts";
 import {
@@ -216,18 +217,8 @@ function assertStagedOwner(vault: string, configPath: string | undefined): Dream
   });
 }
 
-function withStagedOwnerLock<T>(gate: DreamOwnerGate, fn: () => T): T {
-  if (gate.status === "unbound" && gate.store !== null) {
-    return withDreamPassLock(gate.store, () => {
-      recheckUnboundDreamOwner(gate.store!);
-      return fn();
-    });
-  }
-  if (gate.status !== "owner") return fn();
-  return withDreamPassLock(gate.store, () => {
-    recheckDreamOwner(gate);
-    return fn();
-  });
+function withStagedOwnerLock<T>(vault: string, gate: DreamOwnerGate, fn: () => T): T {
+  return gate.status === "preview" ? fn() : underDreamPassLock(vault, gate, fn);
 }
 
 /** Sorted-copy helper keeping projections order-insensitive. */
@@ -456,7 +447,7 @@ function stageUnderConfig(vault: string, opts: DreamStageOptions): DreamStageBun
   const sourcesBody =
     sources.length === 0 ? "" : sources.map((s) => JSON.stringify(s)).join("\n") + "\n";
 
-  return withStagedOwnerLock(gate, () => {
+  return withStagedOwnerLock(vault, gate, () => {
     writeLaneText(vault, join(dir, "proposals.jsonl"), proposalsBody);
     writeLaneText(vault, join(dir, "sources.jsonl"), sourcesBody);
     writeLaneText(
@@ -676,7 +667,7 @@ function applyUnderConfig(
     host,
   );
 
-  return withStagedOwnerLock(gate, () => {
+  const archive = (): DreamStageApplyOutcome => {
     const dir = join(stagedRoot(vault), runId);
     const manifest = readManifest(vault, dir);
     const appliedDir = join(appliedRoot(vault), runId);
@@ -707,7 +698,37 @@ function applyUnderConfig(
     }
 
     return Object.freeze({ applied: true, validation, summary });
-  });
+  };
+  try {
+    return withStagedOwnerLock(vault, gate, archive);
+  } catch (err) {
+    // The pass above is done, so the refusal's own words, that nothing was
+    // written or that the pass was refused, would be false here.
+    const applied =
+      `dream bundle ${runId} was applied and its changes stay; only moving it out of ` +
+      "Brain/dream/staged/ was refused, because ";
+    if (err instanceof DreamNotOwnerError) {
+      const why =
+        err.reason === "ownership-changed"
+          ? "the dream owner role moved meanwhile"
+          : "this device could not confirm the dream owner role any more";
+      const where =
+        err.owner === null
+          ? "on a device that may run live dream passes"
+          : `on ${err.owner.device}, the dream owner`;
+      err.message =
+        `${applied}${why}. Do not apply it again: remove it with ` +
+        `\`o2b brain dream discard ${runId}\` ${where}`;
+      throw err;
+    }
+    if (!isDreamStop(err)) throw err;
+    throw new DreamBundleNotArchivedError(
+      `${applied}the brain was frozen or a store migration took ` +
+        `this machine meanwhile. Do not apply it again: once writing goes on, remove it with ` +
+        `\`o2b brain dream discard ${runId}\``,
+      { cause: err },
+    );
+  }
 }
 
 // ----- retriage ------------------------------------------------------------
@@ -848,7 +869,7 @@ function retriageUnderConfig(
 ): DreamRetriageOutcome {
   const gate = assertStagedOwner(vault, opts.configPath);
   assertNoWindowsBehind(vault, opts.now, opts.configPath);
-  return withStagedOwnerLock(gate, () => {
+  return withStagedOwnerLock(vault, gate, () => {
     if (!isValidRunId(runId)) {
       throw new DreamRetriageError(runId, "that is not an id this staging surface issues");
     }
@@ -944,7 +965,7 @@ export function discardDreamBundle(vault: string, configPath: string, runId: str
 
 function discardUnderConfig(vault: string, configPath: string, runId: string): boolean {
   const gate = assertStagedOwner(vault, configPath);
-  return withStagedOwnerLock(gate, () => {
+  return withStagedOwnerLock(vault, gate, () => {
     // Vault-identity write guard (context-integrity-gates, Unit J).
     assertLaneWrite(vault);
     if (!isValidRunId(runId)) return false;

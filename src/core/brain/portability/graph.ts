@@ -41,7 +41,8 @@ import {
 import { relationFromFrontmatterField } from "../../graph/relation-vocab.ts";
 import { REDACTION_PLACEHOLDER } from "../../redactor.ts";
 import { BRAIN_ROOT_REL, ensureInsideVault, isUnderBrainRoot } from "../paths.ts";
-import { realVaultRelative } from "../../path-safety.ts";
+import { isViewPageFile } from "../../fs-atomic.ts";
+import { realVaultRelative, toPosix } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 import { isLiveWikilinkSpan, maskCodeRegions, RICH_WIKILINK_RE, renderStub } from "../wikilink.ts";
@@ -50,7 +51,7 @@ import {
   requirePolicyOperations,
   type PlatformDirsEnv,
 } from "../../paths/index.ts";
-import type { RuleCallerPort, RulesVaultMapGroup } from "../../rules/index.ts";
+import type { RuleCallerPort, RulesGatesGroup, RulesVaultMapGroup } from "../../rules/index.ts";
 
 export const GRAPH_VERSION = "1";
 
@@ -97,15 +98,21 @@ function collectRelations(meta: FrontmatterMap): Record<string, ReadonlyArray<st
 
 /**
  * Export every user vault page (Brain machinery excluded) as a stable,
- * sorted graph. Pure and read-only.
+ * sorted graph. Pure and read-only. A page of the human view is left out,
+ * since an import refuses it, and named to `onViewPage`.
  */
-export function exportVaultGraph(vault: string): VaultGraph {
+export function exportVaultGraph(vault: string, onViewPage?: (path: string) => void): VaultGraph {
   const pages = listVaultPages(vault, {
     skipDirs: [...EXCLUDED_DIRS, BRAIN_ROOT_REL],
     reach: MAINTENANCE_LANE_REACH,
   });
   const nodes: VaultGraphNode[] = [];
   for (const page of pages) {
+    const path = relative(vault, page.path).split(/[\\/]/).join(posix.sep);
+    if (isViewPageFile(page.path)) {
+      onViewPage?.(path);
+      continue;
+    }
     let body: string;
     let meta: FrontmatterMap;
     try {
@@ -122,7 +129,7 @@ export function exportVaultGraph(vault: string): VaultGraph {
     );
     nodes.push({
       id: stem(page.path),
-      path: relative(vault, page.path).split(/[\\/]/).join(posix.sep),
+      path,
       title: page.title,
       links,
       relations: collectRelations(meta),
@@ -149,6 +156,8 @@ export interface GraphImportResult {
    * the redactor's placeholder (see {@link hasRedactedIdentity}).
    */
   readonly rejected: string[];
+  /** Those of `rejected` that are pages of the human view, each with why. */
+  readonly viewPages: Array<{ readonly path: string; readonly reason: string }>;
 }
 
 /** Shape the importer reads from a graph node (loosely typed for JSON input). */
@@ -308,7 +317,8 @@ function normalizedTargets(targets: ReadonlyArray<string>): string[] {
 
 /** The vault map readers and the settings operations the import reads from its caller. */
 export type GraphImportPolicy = Pick<RulesVaultMapGroup, "loadVaultMap" | "resolveTokens"> &
-  Pick<RuleCallerPort, "getBrainSettingAt" | "carryOverBrainSetting">;
+  Pick<RuleCallerPort, "getBrainSettingAt" | "carryOverBrainSetting"> &
+  Pick<RulesGatesGroup, "viewFolderRefusalWith">;
 
 /** Every member of {@link GraphImportPolicy}, checked before the first read or write. */
 export const GRAPH_IMPORT_MEMBERS: ReadonlyArray<keyof GraphImportPolicy> = Object.freeze([
@@ -316,6 +326,7 @@ export const GRAPH_IMPORT_MEMBERS: ReadonlyArray<keyof GraphImportPolicy> = Obje
   "resolveTokens",
   "getBrainSettingAt",
   "carryOverBrainSetting",
+  "viewFolderRefusalWith",
 ]);
 
 /**
@@ -349,8 +360,13 @@ export function importVaultGraph(
     overwritten: [],
     merged: [],
     rejected: [],
+    viewPages: [],
   };
 
+  const viewRefusalOf = (rel: string): string | null =>
+    opts.policy.viewFolderRefusalWith(vault, rel, "a graph import", opts.platformDirsEnv, {
+      configPath: opts.configPath,
+    });
   const vaultMap = opts.policy.loadVaultMap(
     vault,
     opts.platformDirsEnv,
@@ -416,6 +432,19 @@ export function importVaultGraph(
     }
     if (landsAt === null || isUnderBrainRoot(landsAt)) {
       result.rejected.push(node.path);
+      continue;
+    }
+    // A page of the human view is the view writer's, a missing one too: the
+    // view would read an imported page as the owner's edit.
+    const named = toPosix(relative(vault, path));
+    let viewRefusal: string | null = null;
+    for (const rel of new Set([named, landsAt])) viewRefusal ??= viewRefusalOf(rel);
+    if (viewRefusal === null && mode !== "skip" && isViewPageFile(path)) {
+      viewRefusal = `a page of the human view, written by the view writer only: ${named}`;
+    }
+    if (viewRefusal !== null) {
+      result.rejected.push(node.path);
+      result.viewPages.push({ path: node.path, reason: viewRefusal });
       continue;
     }
     const title = node.title ?? node.path;

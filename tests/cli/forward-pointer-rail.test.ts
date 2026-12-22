@@ -136,16 +136,6 @@ const SANCTIONED: Readonly<Record<string, SanctionedPointer>> = Object.freeze({
       "command to run next, and routing it through the rail would advise the operator to reinstall " +
       "the very symlinks the paragraph is about removing.",
   },
-  "src/cli/state.ts :: o2b state rollback": {
-    count: 1,
-    reason:
-      "the undo line on a completed `state migrate --apply` receipt, which must name the " +
-      "destination the operator chose seconds earlier: `o2b state rollback --from <that dir>`. " +
-      "The rail resolves ONE structural command per diagnostic code and has no parameter through " +
-      "which a runtime path can enter, by design - so a registered signal here could only name a " +
-      "command that does not run. It sits beside the manifest path in the same receipt for the " +
-      "same reason: both are facts about the move that just happened.",
-  },
   "src/cli/bootstrap/run.ts :: o2b bootstrap": {
     count: 1,
     reason:

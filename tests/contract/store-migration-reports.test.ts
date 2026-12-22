@@ -29,6 +29,7 @@ import {
   UNMAPPED_LEGACY_ENTRIES,
 } from "../core/store-migration/fixtures/legacy-vault.ts";
 import { planMigrationDryRun } from "../../src/core/store-migration/dry-run.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { migrateStore, removeLegacy, rollback } from "../../src/core/store-migration/outcome.ts";
 import { storeMigrationHost } from "../../src/cli/store-migration-host.ts";
 import { runAutoTransition } from "../../src/core/store-migration/auto-transition.ts";
@@ -253,7 +254,11 @@ function normValue(v: unknown, root: string): unknown {
   if (Array.isArray(v)) return v.map((x) => normValue(x, root));
   if (v && typeof v === "object") {
     return Object.fromEntries(
-      Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, normValue(x, root)]),
+      Object.entries(v as Record<string, unknown>).map(([k, x]) => [
+        k,
+        // The archive holds the times of its files.
+        k === "snapshot_sha256" && /^[0-9a-f]{64}$/.test(String(x)) ? "<hash>" : normValue(x, root),
+      ]),
     );
   }
   return v;
@@ -346,7 +351,11 @@ function runFixture(version: string): unknown {
       res["transitionReport"] = normValue(tr, scratch);
       snap("afterTransition");
       try {
-        const rb = rollback(vault, { configPath: config, agent: "t" });
+        const rb = rollback(vault, {
+          configPath: config,
+          agent: "t",
+          protectToOwner: restrictToOwner,
+        });
         res["rollbackReport"] = normValue({ ok: true, ...rb }, scratch);
       } catch (e) {
         res["rollbackReport"] = normValue(
@@ -356,6 +365,7 @@ function runFixture(version: string): unknown {
       }
       snap("afterRollback");
       const rem = removeLegacy(vault, {
+        protectToOwner: restrictToOwner,
         configPath: config,
         agent: "t",
         now: REMOVAL_NOW,
@@ -411,7 +421,11 @@ function runLegacy(): unknown {
         deviceTokenStorePath(config),
         '{"version":1,"tokens":{"mcp_token_two":{"agent":"agent-a"}}}\n',
       );
-      const rb = rollback(fx.vault, { configPath: config, agent: "t" });
+      const rb = rollback(fx.vault, {
+        configPath: config,
+        agent: "t",
+        protectToOwner: restrictToOwner,
+      });
       res["rollbackReport"] = normValue({ ok: true, ...rb }, fx.parent);
       snap("afterRollback");
       const mig2 = migrateStore(fx.vault, {
@@ -423,6 +437,7 @@ function runLegacy(): unknown {
       res["reMigrateReport"] = normValue(mig2, fx.parent);
       snap("afterReMigrate");
       const rem = removeLegacy(fx.vault, {
+        protectToOwner: restrictToOwner,
         configPath: config,
         agent: "t",
         now: REMOVAL_NOW,
@@ -1456,6 +1471,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
       backup: {
         dir: "<root>/state/open-second-brain/stores/<id>/migration/backup",
         snapshot: "store-migration-2026-12-18-120000",
+        snapshot_sha256: "<hash>",
         files: [
           {
             path: ".open-second-brain/secrets/keyfile",
@@ -1552,6 +1568,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
         "view-writer-claim": 1,
         "dream-owner-claim": 1,
       },
+      only_in_store: [],
       ledger_rows_kept: {},
       refused: [],
       unswitched: "<id>",
@@ -1578,6 +1595,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
       backup: {
         dir: "<root>/state/open-second-brain/stores/<id>/migration/backup",
         snapshot: "store-migration-2026-12-18-120000-2",
+        snapshot_sha256: "<hash>",
         files: [
           {
             path: ".open-second-brain/secrets/keyfile",

@@ -22,6 +22,7 @@ import {
   resolveWriteDisposition,
   testRulePolicy,
   refuseDocumentDenyWithTestPolicy,
+  testViewGuard,
 } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -230,6 +231,7 @@ describe("stageForReview", () => {
     expect(listed.publishTarget).toBe("Notes/Foo.MD");
     const applied = applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, {
       policy: testRulePolicy,
+      viewGuard: testViewGuard(),
     });
     expect(applied.path).toBe(join(vault, "Notes/Foo.MD"));
     expect(readFileSync(applied.path, "utf8")).toBe(bytes);
@@ -245,6 +247,7 @@ describe("stageForReview", () => {
     expect(listed.publishTarget).toBe("Notes/X.md.md");
     const applied = applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, {
       policy: testRulePolicy,
+      viewGuard: testViewGuard(),
     });
     expect(applied.path).toBe(join(vault, "Notes/X.md.md"));
   });
@@ -350,6 +353,7 @@ describe("applyPendingLane", () => {
     const staged = stageForReview(vault, "notes", "Notes/Round/Trip.md", () => bytes);
     const applied = applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, {
       policy: testRulePolicy,
+      viewGuard: testViewGuard(),
     });
     expect(applied.path).toBe(join(vault, "Notes/Round/Trip.md"));
     expect(readFileSync(applied.path, "utf8")).toBe(bytes);
@@ -366,6 +370,7 @@ describe("applyPendingLane", () => {
     );
     const applied = applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, {
       policy: testRulePolicy,
+      viewGuard: testViewGuard(),
     });
     expect(applied.path).toBe(join(vault, "Brain/sources/src-x-abcdef123456.md"));
     expect(readFileSync(applied.path, "utf8")).toBe("page bytes");
@@ -378,7 +383,10 @@ describe("applyPendingLane", () => {
     rmSync(snapshots, { recursive: true, force: true });
     writeFileSync(snapshots, "not a directory\n");
     expect(() =>
-      applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, { policy: testRulePolicy }),
+      applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
+        viewGuard: testViewGuard(),
+      }),
     ).toThrow(BrainSnapshotError);
     // Neither published nor lost: a retry after the archive is writable
     // again applies, where a published copy would refuse it as occupied.
@@ -387,6 +395,7 @@ describe("applyPendingLane", () => {
     rmSync(snapshots, { force: true });
     const applied = applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, {
       policy: testRulePolicy,
+      viewGuard: testViewGuard(),
     });
     expect(readFileSync(applied.path, "utf8")).toBe("staged");
     expect(existsSync(staged.path)).toBe(false);
@@ -398,7 +407,10 @@ describe("applyPendingLane", () => {
     mkdirSync(join(vault, "Notes"), { recursive: true });
     writeFileSync(join(vault, "Notes/Occupied.md"), "published already");
     expect(() =>
-      applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, { policy: testRulePolicy }),
+      applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
+        viewGuard: testViewGuard(),
+      }),
     ).toThrow(PendingApplyConflictError);
     expect(existsSync(staged.path)).toBe(true);
     expect(readFileSync(join(vault, "Notes/Occupied.md"), "utf8")).toBe("published already");
@@ -411,6 +423,7 @@ describe("applyPendingLane", () => {
     const before = readFileSync(staged.path, "utf8");
     const preview = applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, {
       policy: testRulePolicy,
+      viewGuard: testViewGuard(),
       dryRun: true,
     });
     expect(preview.dryRun).toBe(true);
@@ -427,6 +440,7 @@ describe("applyPendingLane", () => {
     expect(() =>
       applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, {
         policy: testRulePolicy,
+        viewGuard: testViewGuard(),
         dryRun: true,
       }),
     ).toThrow(PendingApplyConflictError);
@@ -447,7 +461,10 @@ describe("applyPendingLane", () => {
       processDirsEnv(),
       testRulePolicy,
     );
-    const applied = applyPendingLane(vault, staged.id, SNAPSHOT_GATE, { policy: testRulePolicy });
+    const applied = applyPendingLane(vault, staged.id, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+      viewGuard: testViewGuard(),
+    });
     expect(applied.path.startsWith(brainDirs(vault).inbox)).toBe(true);
   });
 
@@ -455,14 +472,19 @@ describe("applyPendingLane", () => {
     expect(() =>
       applyPendingLane(vault, "note-2026-10-10-notes%2Fmissing", SNAPSHOT_GATE, {
         policy: testRulePolicy,
+        viewGuard: testViewGuard(),
       }),
     ).toThrow(PendingSignalNotFoundError);
     expect(() =>
-      applyPendingLane(vault, "../escape", SNAPSHOT_GATE, { policy: testRulePolicy }),
+      applyPendingLane(vault, "../escape", SNAPSHOT_GATE, {
+        policy: testRulePolicy,
+        viewGuard: testViewGuard(),
+      }),
     ).toThrow(InvalidPendingIdError);
     expect(() =>
       applyPendingLane(vault, "note-2026-10-10-%2Fleading-slash", SNAPSHOT_GATE, {
         policy: testRulePolicy,
+        viewGuard: testViewGuard(),
       }),
     ).toThrow(InvalidPendingIdError);
   });
@@ -476,9 +498,12 @@ describe("applyPendingLane", () => {
     const notesDir = join(brainDirs(vault).pending, "notes");
     mkdirSync(notesDir, { recursive: true });
     writeFileSync(join(notesDir, `${id}.md`), "smuggled");
-    expect(() => applyPendingLane(vault, id, SNAPSHOT_GATE, { policy: testRulePolicy })).toThrow(
-      PendingTargetPathError,
-    );
+    expect(() =>
+      applyPendingLane(vault, id, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
+        viewGuard: testViewGuard(),
+      }),
+    ).toThrow(PendingTargetPathError);
     expect(existsSync(join(notesDir, `${id}.md`))).toBe(true);
   });
 });
@@ -1057,7 +1082,10 @@ describe("the review door's resolution rows", () => {
 
   test("a real apply appends one resolution row naming the decoded publish path", () => {
     const staged = stageNote("Notes/Rowed.md", "door bytes");
-    applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, { policy: testRulePolicy });
+    applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+      viewGuard: testViewGuard(),
+    });
     const rows = queryDecisionLedger(vault, { action: "resolution" });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
@@ -1094,6 +1122,7 @@ describe("the review door's resolution rows", () => {
     const staged = stageNote("Notes/Previewed.md", "preview bytes");
     applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, {
       policy: testRulePolicy,
+      viewGuard: testViewGuard(),
       dryRun: true,
     });
     rejectPendingLane(vault, staged.pendingId, "not yet", SNAPSHOT_GATE, {
@@ -1107,6 +1136,7 @@ describe("the review door's resolution rows", () => {
     const staged = stageNote("Notes/Credited.md", "credited bytes");
     applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, {
       policy: testRulePolicy,
+      viewGuard: testViewGuard(),
       actor: "@resolver",
       via: "token",
     });

@@ -10,12 +10,21 @@
  * identical bytes produce byte-identical JSON on disk.
  */
 
-import { existsSync, lstatSync, readFileSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  closeSync,
+  existsSync,
+  lstatSync,
+  openSync,
+  readFileSync,
+  readSync,
+  readdirSync,
+} from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { sha256Hex } from "../integrity/index.ts";
+import { DIGEST_ALGORITHM } from "../integrity/index.ts";
 import { escapeRegex } from "../strings.ts";
 import { isNoVaultPath } from "./no-vault.ts";
 import { pathCovers } from "./policy/vault-scope/defaults.ts";
@@ -294,15 +303,29 @@ export function buildManifest(brainRoot: string, opts: BuildManifestOptions = {}
   return freezeManifest(generated_at, collected, opts);
 }
 
+/** Bytes of a file held at a time while it is hashed. */
+const HASH_CHUNK_BYTES = 256 * 1024;
+
 function hashFile(abs: string): BrainManifestEntry {
   // Derive size from the actually-hashed bytes rather than the
   // pre-read `lstat` so the (sha256, size) pair always describes
   // the same payload. If the file changed between stat and read,
   // the stat-based size could disagree with the hash and confuse a
-  // future drift comparison.
-  const buf = readFileSync(abs);
-  const sha256 = sha256Hex(buf);
-  return Object.freeze({ sha256, size: buf.byteLength });
+  // future drift comparison. Read in steps: a file may be larger than memory.
+  const hash = createHash(DIGEST_ALGORITHM);
+  const chunk = Buffer.allocUnsafe(HASH_CHUNK_BYTES);
+  const fd = openSync(abs, "r");
+  try {
+    let size = 0;
+    for (;;) {
+      const read = readSync(fd, chunk, 0, chunk.length, null);
+      if (read === 0) return Object.freeze({ sha256: hash.digest("hex"), size });
+      size += read;
+      hash.update(chunk.subarray(0, read));
+    }
+  } finally {
+    closeSync(fd);
+  }
 }
 
 function freezeManifest(

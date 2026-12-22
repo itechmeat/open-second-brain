@@ -94,6 +94,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "buildRepositoryBaseScope",
       "extendWithDirectoryIgnore",
       "formatIgnoreWarning",
+      "compareFiles",
       "isNestedRepositoryBoundary",
       "IgnoreScope",
       "parseIgnorePatterns",

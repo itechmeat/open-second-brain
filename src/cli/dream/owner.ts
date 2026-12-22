@@ -29,6 +29,7 @@ import { cmdRun, DREAM_RUN_USAGE } from "./run.ts";
 import { cmdStatus, DREAM_STATUS_USAGE } from "./status.ts";
 import { ConfigReadError, resolveVault } from "../../core/config.ts";
 import {
+  DreamOwnerCoverageUnreadableError,
   releaseDreamOwner,
   takeDreamOwner,
   type DreamOwnerTakeResult,
@@ -122,6 +123,7 @@ export function dreamOwnerStatusJson(status: DreamOwnerStatus): Record<string, u
     owner: status.owner,
     is_owner: status.isOwner,
     pending: status.pending,
+    release_blocked: status.releaseBlocked,
     own_request: status.ownRequest,
     released_to: status.releasedTo,
     unsettled: status.unsettled,
@@ -215,6 +217,9 @@ function ownerUnderConfig({ flags, positional }: ParsedArgs): number {
     try {
       result = releaseDreamOwner(store, writer);
     } catch (err) {
+      if (err instanceof DreamOwnerCoverageUnreadableError) {
+        return refuse(err.message, json, { reason: "unreadable-coverage" });
+      }
       if (!isLockContention(err)) throw err;
       return refuse(err instanceof Error ? err.message : String(err), json, {
         reason: "lock-busy",
@@ -257,7 +262,7 @@ function ownerUnderConfig({ flags, positional }: ParsedArgs): number {
   } else {
     process.stdout.write(`${takeMessage(result, store.device, agent)}\n`);
   }
-  if (result.status === "forced" && result.warning !== null) {
+  if (result.status !== "already-owner" && result.warning !== null) {
     process.stderr.write(`warning: ${result.warning}\n`);
   }
   return DREAM_EXIT.ok;
@@ -284,7 +289,11 @@ function takeMessage(result: DreamOwnerTakeResult, device: string, agent: string
     case "agent-changed":
       return `The dream owner's agent on this device (${device}) is ${agent} now.`;
     case "forced":
-      return `This device (${device}) is the dream owner now, with agent ${agent}, without a release.`;
+      // With no previous owner the role had been released: force ended only the wait.
+      return (
+        `This device (${device}) is the dream owner now, with agent ${agent}` +
+        `${result.previous === null ? "" : ", without a release"}.`
+      );
     case "requested":
       return (
         `Asked ${result.previous!.device} to hand the dream owner role to this device (${device}). ` +
