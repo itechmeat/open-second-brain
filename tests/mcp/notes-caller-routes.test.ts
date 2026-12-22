@@ -46,6 +46,8 @@ interface Route {
   readonly readsRules: boolean;
   /** The page a write-session submit commits: its session is opened first and named in the call. */
   readonly commits?: string;
+  /** Texts the call leaves in the store: a tool may answer a failed write as a partial success. */
+  readonly writes?: ReadonlyArray<string>;
   readonly pin: number;
   readonly base: number;
 }
@@ -280,6 +282,7 @@ const ROUTES: ReadonlyArray<Route> = [
       signals: [{ topic: "route-pin", signal: "positive", principle: "Pin every route" }],
     },
     answer: DONE,
+    writes: ["The route is pinned.", "Pin every route"],
     readsRules: false,
     pin: 1593,
     base: 1593,
@@ -372,6 +375,11 @@ describe("the tools that hand operations to the notes files", () => {
       expect(JSON.parse(trace.stdout)).toEqual(route.answer);
       if (route.commits !== undefined) {
         expect(readFileSync(join(harness.vault, route.commits), "utf8")).toContain("# Route pin");
+      }
+      if (route.writes !== undefined) {
+        const shards = [...new Bun.Glob("**/*.jsonl").scanSync({ cwd: f.storeRoot })];
+        const text = shards.map((rel) => readFileSync(join(f.storeRoot, rel), "utf8")).join("\n");
+        for (const written of route.writes) expect(text).toContain(written);
       }
       expect(trace.files.includes(RULES_HANDLE)).toBe(route.readsRules);
       expect(trace.files.length).toBeLessThanOrEqual(route.pin);

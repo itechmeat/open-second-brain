@@ -44,6 +44,7 @@ export interface RouteTrace {
   readonly files: ReadonlyArray<string>;
   readonly exitCode: number;
   readonly stdout: string;
+  readonly stderr: string;
 }
 
 /** The longest one traced child may run: inside the test's own budget. */
@@ -95,6 +96,7 @@ function traceSpawn(
       files: [...new Set(files)].toSorted(),
       exitCode: result.exitCode,
       stdout: result.stdout.toString(),
+      stderr: result.stderr.toString(),
     };
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
