@@ -118,7 +118,7 @@ const laneOptions = (over: Port): never =>
     safeguardFor: () => {
       throw new Error("a task was started");
     },
-    ...portOf(["customTaskRunner", "maintenanceEmbeddings", "snapshotGate"]),
+    ...portOf(["customTaskRunner", "maintenanceEmbeddings", "newSnapshotGate"]),
     relinkOperations: portOf(RELINK, RELINK_FACTS),
     customTaskSettings: portOf(SWITCH, SWITCH_FACTS),
     ...over,
@@ -183,13 +183,13 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     entry: "buildLaneTasks",
-    operations: ["customTaskRunner", "maintenanceEmbeddings", "snapshotGate"],
+    operations: ["customTaskRunner", "maintenanceEmbeddings", "newSnapshotGate"],
     call: (port) =>
       upkeep.buildLaneTasks(
         laneOptions({
           customTaskRunner: undefined,
           maintenanceEmbeddings: undefined,
-          snapshotGate: undefined,
+          newSnapshotGate: undefined,
           ...(port as Port),
         }),
         capability,

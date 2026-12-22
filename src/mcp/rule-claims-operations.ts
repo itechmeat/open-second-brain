@@ -510,7 +510,7 @@ export async function laneTaskOperations(
     | "customTaskSettings"
     | "maintenanceEmbeddings"
     | "relinkOperations"
-    | "snapshotGate"
+    | "newSnapshotGate"
   >
 > {
   const claims = await (
@@ -538,6 +538,6 @@ export async function laneTaskOperations(
       parseSignal: rules.parseSignal,
       resolveEntityLexicon: claims.resolveEntityLexicon,
     },
-    snapshotGate: oneRecoveryPointGate(() => ({ configPath })),
+    newSnapshotGate: () => oneRecoveryPointGate(() => ({ configPath })),
   };
 }

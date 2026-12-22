@@ -60,8 +60,12 @@ export interface LaneTaskBuildOptions {
   readonly policy: import("../../rules/index.ts").RuleCallerPort;
   /** What the link repair of the signals reads of the claims and the rules. */
   readonly relinkOperations: RelinkAnchorsPort;
-  /** The gate of the recovery point the clusters task takes before it replaces notes. */
-  readonly snapshotGate: DestructiveSnapshotGate;
+  /**
+   * Builds the gate of the recovery point the clusters task takes before it
+   * removes notes. Asked once in every run of the task: a gate kept across
+   * runs would let a later run remove behind the point of an earlier one.
+   */
+  readonly newSnapshotGate: () => DestructiveSnapshotGate;
   /** Whether the operator lets the lane embed, read from the configuration it is handed. */
   readonly maintenanceEmbeddings: (configPath: string) => boolean;
   /** The switch of the custom tasks and its names. */
@@ -139,7 +143,7 @@ export function buildLaneTasks(
 ): LaneTaskSet {
   requirePolicyOperations(
     opts,
-    ["customTaskRunner", "maintenanceEmbeddings", "snapshotGate"],
+    ["customTaskRunner", "maintenanceEmbeddings", "newSnapshotGate"],
     "buildLaneTasks",
   );
   requireRelinkOperations(opts.relinkOperations, "buildLaneTasks");
@@ -320,7 +324,7 @@ export function buildLaneTasks(
             safeguard: safeguardFor(LANE_TASK.clusters),
             ...laneProgress,
           });
-          const materialized = materializeClusterNotes(vault, communities, opts.snapshotGate, {
+          const materialized = materializeClusterNotes(vault, communities, opts.newSnapshotGate(), {
             store,
             now,
           });

@@ -130,14 +130,14 @@ export function laneTaskPorts(
   | "customTaskSettings"
   | "maintenanceEmbeddings"
   | "relinkOperations"
-  | "snapshotGate"
+  | "newSnapshotGate"
 > {
   return {
     customTaskRunner: createCustomTaskRunner,
     customTaskSettings,
     maintenanceEmbeddings: resolveMaintenanceEmbeddings,
     relinkOperations: relinkPort,
-    snapshotGate: hygieneGate(configPath),
+    newSnapshotGate: () => hygieneGate(configPath),
   };
 }
 
