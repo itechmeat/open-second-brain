@@ -209,6 +209,11 @@ Before a page is replaced, bytes the view did not write SHALL be stored: as reco
 - **WHEN** the default folder of an earlier release holds a note of the person's own, or a page whose text the new folder does not hold
 - **THEN** that folder stays with its files, and one line says so once
 
+#### Scenario: A save while the page is replaced that may not be stored
+
+- **WHEN** the owner saves a page while a pass replaces it, and the vault is frozen or the text is private on a machine without that partition
+- **THEN** the page holds the owner's latest save again, an earlier one lies beside it as a conflict copy, and no render is recorded over them
+
 #### Scenario: A large deletion
 
 - **WHEN** the owner deletes most of the keyed lines of a page
@@ -260,6 +265,11 @@ While a vault is frozen or a migration holds it, no pass and no acceptance SHALL
 
 - **WHEN** the vault is frozen, the owner has edited a page and `o2b view render` runs on such a machine
 - **THEN** the command fails, the store gains no content record, and the page keeps the edit
+
+#### Scenario: An edit that would be kept for recovery only
+
+- **WHEN** the vault is frozen and the owner has deleted most of a page, or edited a file of the board family
+- **THEN** that file keeps the owner's bytes
 
 #### Scenario: The migration gate is held
 

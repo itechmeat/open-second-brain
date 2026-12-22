@@ -107,6 +107,16 @@ A second pull request would only merge a module with half of its ports. `view-ed
 - F3. A board family file edited to the same text again was replaced without a recoverable version. `keptAlready` keeps it again.
 - F4. A large edit made again after a newer edit was not offered again. It is.
 
+**Repaired on this branch, each in a commit of its own.** All were there before the module; F7, F8 and F10 were left open by the repairs above.
+
+- F5. The old copy of a page the pass removed was deleted with the earlier default folder, an edit of the owner in it included. It keeps that folder now.
+- F6. A shared correction or addition with a private region reached its page. It is left out, as every other family is.
+- F7. A save that landed while a page was replaced was lost when it could not be stored: a second save under a freeze, a private text without the partition. Pages and board files give it back. An edit kept for recovery only was replaced under a freeze; it stays.
+- F8. Bytes kept once were not kept again after 30 days when no render had stood since. They are.
+- F9. The freeze of a vault with no pages was looked up in the state of the brain the environment names. The configuration of the pass decides.
+- F10. An export overwrote a page through a link of another name, and judged the view of the default configuration. Both are refused.
+- F11. A note that quotes the id line of a page in a fenced block could not be written. It can.
+
 **Without a test today; written first here.** "Survived" means that the guard was removed and all 84 test files that reach the view still passed (M). Whether a second guard stands behind it was not determined; the task finds out and tests the property, not the line.
 
 | Row | Property | Today |
