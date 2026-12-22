@@ -288,6 +288,57 @@ test("below local reach a gap in the private partition changes no finding", () =
   expect(told[0]!.message).not.toContain("store/");
 });
 
+const POSIX_USER = process.platform !== "win32" && process.getuid?.() !== 0;
+
+test.skipIf(!POSIX_USER)(
+  "below local reach an unreadable payload only private records name changes no finding",
+  () => {
+    switchMachine();
+    const sha = storePayload("QUJD");
+    append("private", sha);
+    const remote = (): unknown => [doctor({ reach: "remote" }), doctor({ withholdsPrivate: true })];
+    const before = remote();
+    chmodSync(payloadPath(env.vault, sha), 0);
+
+    expect(doctor().map((i) => i.code)).toContain("payload-scan-incomplete");
+    expect(remote()).toEqual(before);
+
+    append("shared", sha);
+    expect(doctor({ reach: "remote" }).map((i) => i.code)).toContain("payload-scan-incomplete");
+  },
+);
+
+test.skipIf(process.platform === "win32")(
+  "below local reach a gap in a vault page is told of behind any number of private ones",
+  () => {
+    switchMachine();
+    storePayload("QUJD");
+    const incomplete = () =>
+      doctor({ reach: "remote" }).filter((i) => i.code === "payload-scan-incomplete");
+    for (let i = 0; i < 120; i++) {
+      symlinkSync(join(env.parent, "gone"), join(env.storeRoot, "private", `away-${i}`));
+    }
+    expect(doctor().map((i) => i.code)).toContain("payload-scan-incomplete");
+    expect(incomplete()).toEqual([]);
+
+    symlinkSync(join(env.parent, "gone"), join(env.vault, "Away.md"));
+    // The private gaps fill the list, so the page is only counted in its last row.
+    const { unread } = buildPayloadInventory(env.vault, env.configPath);
+    expect(unread.at(-1)!.path).toBe("...");
+    expect(incomplete()).toHaveLength(1);
+  },
+);
+
+test("with no payload stored the doctor and the gc read no store and report no gap", () => {
+  switchMachine();
+  append("shared", "d".repeat(64));
+  breakShards("shared");
+
+  expect(buildPayloadInventory(env.vault, env.configPath).unread).not.toEqual([]);
+  expect(doctor()).toEqual([]);
+  expect(gc()).toMatchObject({ orphans: [], removed: [], unread: [], vaultsRead: [] });
+});
+
 test("below local reach a payload named only through a machine-local file is not reported", () => {
   switchMachine();
   const missing = "c".repeat(64);
