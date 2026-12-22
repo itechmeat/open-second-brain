@@ -714,9 +714,12 @@ function settleSignalName<T extends { readonly id: string; readonly path: string
       });
     } catch (err) {
       try {
-        releaseSignalName(path);
-        if (rewritten) {
-          atomicWriteFileSync(sig.path, text, { expectBefore: renamed, mode, exactMode: true });
+        try {
+          if (rewritten) {
+            atomicWriteFileSync(sig.path, text, { expectBefore: renamed, mode, exactMode: true });
+          }
+        } finally {
+          releaseSignalName(path);
         }
       } catch (rollbackErr) {
         throw new Error(

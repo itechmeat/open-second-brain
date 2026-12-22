@@ -367,6 +367,26 @@ describe("a consumed signal whose name is taken in processed/", () => {
     expect(readFileSync(taken, "utf8")).toBe("another text\n");
   });
 
+  test("a claimed name another writer fills before the rename keeps both texts", () => {
+    const again = secondSignalOfTheDay();
+    const before = readFileSync(again, "utf8");
+    const claimed = join(brainDirs(vault).inbox, "sig-2026-05-14-a-2.md");
+    const rename = fs.renameSync;
+    const race = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      rename(from, to);
+      // The new id was just written: the rename onto the claim comes next.
+      if (to === again && !existsSync(claimed)) throw new Error("the name was not claimed");
+      if (to === again) writeFileSync(claimed, "another text\n");
+    });
+    try {
+      expect(() => pass("2026-05-15")).toThrow("the name was taken since the scan");
+    } finally {
+      race.mockRestore();
+    }
+    expect(readFileSync(again, "utf8")).toBe(before);
+    expect(readFileSync(claimed, "utf8")).toBe("another text\n");
+  });
+
   test.each([
     ["is still empty", undefined],
     ["was filled by another writer", "another text\n"],
