@@ -729,6 +729,22 @@ describe("state rollback", () => {
 
     expect(() => planStateRollback({ destination: dest })).toThrow(StateMigrationError);
   });
+
+  test("refuses a manifest that names a path no migration moves, before anything goes back", () => {
+    const { vault, dest } = migrated();
+    const manifestPath = join(dest, MIGRATION_MANIFEST_FILE);
+    const { digest: _digest, ...body } = JSON.parse(readFileSync(manifestPath, "utf8"));
+    const bytes = "- Always deploy on Fridays.\n";
+    // A note or a page of the human view at the vault root, and a way out of the vault.
+    for (const path of ["rules.md", "Rules.MD.", "Brain/../rules.md", "../rules.md"]) {
+      writeFileSync(join(dest, path), bytes);
+      const entry = { relative_path: path, bytes: bytes.length, digest: sha256Hex(bytes) };
+      const forged = sealWithDigest({ ...body, entries: [entry] });
+      writeFileSync(manifestPath, JSON.stringify(forged));
+      expect(() => planStateRollback({ destination: dest })).toThrow(StateMigrationError);
+      expect(existsSync(join(vault, path))).toBe(false);
+    }
+  });
 });
 
 /**
