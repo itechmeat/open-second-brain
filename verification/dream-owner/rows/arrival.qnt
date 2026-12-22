@@ -2,10 +2,11 @@
 // at which each owner record reached them, and one repeated delivery. Device
 // 0 only writes: its two records are on its shard from the start, which loses
 // no order, because no other device can tell when they were written. A
-// device's fold sorts what it holds by the store's order and applies each
-// record once, so two devices with equal sets name the same owner, pending
-// request and outcomes. ARRIVAL_ORDER folds in the order of arrival and
-// applies a repeated record again.
+// device's fold takes the records of its set in one written order and does
+// not read the places of arrival, so two devices with equal sets name the
+// same owner, pending request and outcomes by construction: the row does not
+// show that a fold sorts (`invariants.md`). ARRIVAL_ORDER folds in the order
+// of arrival and applies a repeated record again.
 module arrivalRow {
   import dream_records.* from "../records"
 
@@ -121,8 +122,8 @@ module arrivalRow {
     if (held) stepFold(f, code, rule) else f
 
   /**
-   * The store's order: the two claims race, the requests and the relinquish
-   * follow. Each fold has a name: the checker copies an argument to every
+   * The store's order, written out and not computed from the places of
+   * arrival: the two claims race, the requests and the relinquish follow. Each fold has a name: the checker copies an argument to every
    * place that uses it, so nested calls would grow with each record.
    */
   pure def foldSorted(choice: str, d: Dev, rule: str): OwnerFold = {

@@ -199,6 +199,8 @@ The first run leaves 928 and 935 files on both sides. In the second every folder
 - Every trace is replayed through the door and agrees with the code. No behaviour the model forbids was found.
 - Nine seeded faults, each a patch in `verification/dream-owner/faults/`, are each caught by a trace that is named; the copy without a patch agrees with the checkout.
 - The arrival row first ran out of its time. The checker copies the argument of a definition to every place that uses it, so the nested folds of five records grew with each record and the time went into that step, not into the search. The folds have names now. The row also follows two receivers instead of three, and each carries the lengths of the prefixes it holds.
+- Both convergence rows hold by construction and are candidates: under the ordinary rule the fold does not read the order of arrival. A row that inserts each arriving record by its store key was measured and not kept: within the 360 seconds of one check it reached step 8 of ten with two receivers in `arrival`, and step 7 with the three devices of `convergence`, and its time more than doubles with each step.
+- The generated histories run in ten files with fixed counters for each part, whose sums are held to the least number. On a disk whose synced writes are slow, one owner history takes about four seconds, and on a memory file system a fifth of one; a test holds four histories of the owner or five hand-overs.
 - `bun run verify:models --only dream-owner`: all 24 checks have their expected word. They took 803 seconds in sum and 128 at most, on a machine under a load of about 20 on 16 processors. The limits are 900 and 360.
 
 ## Acceptance (tasks 9.2 and 9.3)

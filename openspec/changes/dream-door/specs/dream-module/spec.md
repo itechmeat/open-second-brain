@@ -342,7 +342,7 @@ Once every record has arrived, every device the fold names owner has looked and 
 
 ### Requirement: The owner protocol is model-checked and replayed
 
-A device that took the role through a release SHALL run no replay window before it holds the coverage the release names, that window's admission and every shard the admission names up to its recorded offset. The protocol SHALL keep every check, bound, control, witness and trace it had before this change, SHALL have a control, a witness and a seeded fault for each accepted invariant, `convergence` included, and SHALL be replayed against the code only through the door.
+A device that took the role through a release SHALL run no replay window before it holds the coverage the release names, that window's admission and every shard the admission names up to its recorded offset. The protocol SHALL keep every check, bound, control, witness and trace it had before this change, SHALL have a control, a witness and a seeded fault for each accepted invariant, and SHALL be replayed against the code only through the door.
 
 #### Scenario: The release arrives before its coverage
 
@@ -353,6 +353,11 @@ A device that took the role through a release SHALL run no replay window before 
 
 - **WHEN** two devices of the model receive the same owner records in different orders, one of them twice
 - **THEN** they name the same owner, and the control that folds in the order of arrival fails
+
+#### Scenario: Convergence holds by construction in the model
+
+- **WHEN** the invariants file is read
+- **THEN** `convergence` and `convergenceArrival` have the status `candidate` with their reason, and the replay, the generated histories and the seeded faults of the fold are named as what checks the order of arrival against the code
 
 #### Scenario: The exclusive pass is deferred
 

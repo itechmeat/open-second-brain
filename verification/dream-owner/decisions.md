@@ -125,6 +125,24 @@ admission is not (`admissionWaitUnreached`); and when the second read of a
 release appends nothing, because the fold changed (`releaseNoneUnreached`) or
 because the coverage could not be read (`releaseUnreadUnreached`).
 
+## The order of arrival
+
+The row of `convergenceArrival` follows two receivers. The property compares
+pairs of devices and what a device says depends only on the set it holds, so a
+third receiver adds no new kind of pair. The other reason is cost: the first
+version, with three receivers, ran out of its time.
+
+The row does not compute the store's order from the places of arrival, so the
+property holds by construction and stays a candidate, as `convergence` does. A
+row that computes it was written and measured: each arriving record is
+inserted by its store key, clock and then device, and a repeat is dropped. It
+agrees with the invariant in simulation, and folds that keep the order of
+arrival, order by the clock alone or turn the order around break it there. The
+checker does not finish it: within the 360 seconds of one check it reached
+step 8 of ten with two receivers in `arrival`, and step 7 with the three
+devices of `convergence`, and its time more than doubles with each step. The
+bound is not lowered and no limit is raised for it.
+
 ## Bounds and assumptions
 
 The table is held to `checks.json` by the protocol's checks. One row per
@@ -140,7 +158,7 @@ devices of the shared three-device vocabulary.
 | localGateSound     | 3                 | C0 C1 F1 R1 R2 L1 L2 | fresh noted       | 0            | 10       | The claim C0 is initial on device 0; device 1 writes a claim, a forced take or a request in its shard order and device 2 writes the second request and receives no delivery; a gate reads the folded owner, notes a claim, lets device 0 release the pending R1 or R2 unless its lock is live, folds R2 after every record of device 1 it holds whatever their write order, and a release before a later R2, and records each passed observation; unreadable records and crashes are environment choices |
 | quiescentAgreement | 3                 | C0 R1 R2 F1 L0 L1 L2 | dirty clean split | 0            | 10       | Device 0 writes the relinquishment or release record, device 1 writes the forced take, and the two request records start in device 1's shard, or in the shards of device 1 and device 2 in the variant `split`; every written record must be delivered to every device, the owner must have looked since, and no request may be pending; period grants are counted from folded outcomes                                                                                                                  |
 | handoverContinuity | 3 vocab, 2 active | C0 F1 R1 R2 L2       | warm cold         | 0            | 10       | Device 0 owns with R2 pending and holds the release window's coverage, admission and shard offset in the warm variant or window zero in the cold variant; a release reads the pending request and appends its record in two steps; a crash between them leaves no release record; device 1 waits for coverage, admission and offset after a release and continues past the newest coverage after a forced take; the coverage can reach device 1 without its admission                                    |
-| convergenceArrival | 3 vocab, 2 active | C0 C1 R1 R2 L0       | a-first b-first   | 0            | 10       | Device 0 claimed, gave the role up and receives nothing, and both of its records are on its shard from the start: no other device can tell when they were written, so no order is lost; device 1 claims and asks, device 2 asks; a delivery gives the next record of a sender the next place at the receiver, and each device gets at most one record twice; the store orders the two claims by the variant and the other records after them; ten steps bring all five records to both devices |
+| convergenceArrival | 3 vocab, 2 active | C0 C1 R1 R2 L0       | a-first b-first   | 0            | 10       | Device 0 claimed, gave the role up and receives nothing, and both of its records are on its shard from the start: no other device can tell when they were written, so no order is lost; two devices receive, because the property compares pairs and because of the cost of a third; device 1 claims and asks, device 2 asks; a delivery gives the next record of a sender the next place at the receiver, and each device gets at most one record twice; the store orders the two claims by the variant and the other records after them; ten steps bring all five records to both devices |
 | releaseSound       | 3 vocab, 2 active | C0 F1 R1 R2 L2       | warm cold         | 0            | 10       | The machine of the hand-over row; the forced claim can reach device 0 between the two reads of a release, and the coverage of device 0 can be unreadable                                                                                                                                                                                                                                                                                                                                                 |
 
 ## Versions and time
