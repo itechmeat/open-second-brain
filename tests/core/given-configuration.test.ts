@@ -160,3 +160,96 @@ describe("the compiled digests", () => {
     expect(brainEntries(b.other)).toEqual(other);
   });
 });
+
+describe("receipts, summary and lineage", () => {
+  test("a receipt is remembered and found in the given brain", () => {
+    const at = { configPath: b.given.configPath };
+    const input = { key: "k-1", contentHash: HASH, createdAt: AT };
+    expect(writesGivenOnly(() => rememberKey(b.given.vault, input, at)).status).toBe("inserted");
+    expect(rememberKey(b.given.vault, input, at).status).toBe("duplicate_match");
+    expect(lookupKey(b.given.vault, "k-1", undefined, at)?.contentHash).toBe(HASH);
+    expect(lookupKey(b.other.vault, "k-1")).toBeNull();
+  });
+
+  test("a session summary is written to the given brain", () => {
+    const input = { sessionId: "s-1", request: "Summary words", createdAt: AT };
+    const at = { configPath: b.given.configPath };
+    const first = writesGivenOnly(() => appendSessionSummary(b.given.vault, input, at));
+    expect(anyFileHolding(b.given, "Summary words")).not.toEqual([]);
+    expect(appendSessionSummary(b.given.vault, input, at).id).toBe(first.id);
+    expect(listSessionSummaries(b.other.vault)).toEqual([]);
+  });
+
+  test("an observation is recorded and read in the given brain", () => {
+    const at = { configPath: b.given.configPath };
+    const observation = { sessionId: "s-1", at: AT, event: "Stop" };
+    const result = writesGivenOnly(() => recordLineageObservation(b.given.vault, observation, at));
+    expect(result.status).toBe("appended");
+    expect([...readLineageLedger(b.given.vault, at).keys()]).toEqual(["s-1"]);
+    expect([...readLineageLedger(b.other.vault).keys()]).toEqual([]);
+  });
+
+  test("the gaps are read from the given brain", () => {
+    const at = { configPath: b.given.configPath };
+    const path = withConfigFile(b.given.configPath, () => sessionLineageGapsPath(b.given.vault));
+    mkdirSync(dirname(path), { recursive: true });
+    const gap = { sid: "s-gap", at: AT, rat: new Date().toISOString(), event: "Stop", reason: "x" };
+    writeFileSync(path, `${JSON.stringify(gap)}\n`);
+    expect([...lineageGapSessionIds(b.given.vault, at)]).toEqual(["s-gap"]);
+    expect([...lineageGapSessionIds(b.other.vault)]).toEqual([]);
+  });
+});
+
+describe("a session checkpoint", () => {
+  const input = (configPath?: string) => ({
+    policy: checkpointPolicy,
+    platformDirsEnv: processDirsEnv(),
+    sessionId: "s-1",
+    agent: "tester",
+    signals: [{ topic: "checkpoint", signal: "positive" as const, principle: "Checkpoint rule" }],
+    request: "Checkpoint summary",
+    diary: "Checkpoint diary",
+    createdAt: AT,
+    ...(configPath !== undefined ? { configPath } : {}),
+  });
+
+  test("lies in the given brain alone, and its repeat finds the receipt there", () => {
+    const saved = writesGivenOnly(() =>
+      saveSessionCheckpoint(b.given.vault, input(b.given.configPath)),
+    );
+    expect(saved.partial).toEqual([]);
+    for (const text of ["Checkpoint rule", "Checkpoint summary", "Checkpoint diary"]) {
+      expect(anyFileHolding(b.given, text)).not.toEqual([]);
+    }
+    const written = brainEntries(b.given);
+    const again = saveSessionCheckpoint(b.given.vault, input(b.given.configPath));
+    expect(again.deduped).toBe(true);
+    expect(brainEntries(b.given)).toEqual(written);
+  });
+
+  test("the given configuration wins over an open scope, which holds again after a failure", () => {
+    withConfigFile(b.other.configPath, () => {
+      writesGivenOnly(() => saveSessionCheckpoint(b.given.vault, input(b.given.configPath)));
+      expect(() =>
+        saveSessionCheckpoint(b.given.vault, {
+          ...input(b.given.configPath),
+          request: "Another payload",
+        }),
+      ).toThrow("already used with a different payload");
+      expect(operationConfigPath()).toBe(b.other.configPath);
+    });
+  });
+
+  test("without a configuration the scope of the running operation decides", () => {
+    writesGivenOnly(() =>
+      withConfigFile(b.given.configPath, () => saveSessionCheckpoint(b.given.vault, input())),
+    );
+  });
+
+  test("without a configuration and a scope the process decides", () => {
+    const given = brainEntries(b.given);
+    saveSessionCheckpoint(b.other.vault, input());
+    expect(anyFileHolding(b.other, "Checkpoint summary")).not.toEqual([]);
+    expect(brainEntries(b.given)).toEqual(given);
+  });
+});

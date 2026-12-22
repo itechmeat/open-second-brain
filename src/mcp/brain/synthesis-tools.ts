@@ -335,6 +335,7 @@ async function toolBrainSessionCheckpoint(
           ...(await (await import("../rule-claims-operations.ts")).logNoteOperation()),
         },
         platformDirsEnv: processDirsEnv(),
+        ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
         ...(local ? { boardStep: checkpointBoardStep(ctx, sessionIdRaw.trim(), agent) } : {}),
         sessionId: sessionIdRaw.trim(),
         agent,
