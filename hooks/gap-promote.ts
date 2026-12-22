@@ -127,11 +127,12 @@ async function main(): Promise<void> {
       gapScopedRecallRetriever,
       GAP_RECALL_MAX_ROWS,
     } = await (await import("../src/core/search/index.ts")).openSearch().gaps();
+    // Composed before the promotion writes, so a failed load changes nothing.
+    const searchOperations = await searchConfigOperations(configPath);
     const promotion = promoteGapsToTasks(vault, defaultConfigSnapshotGate(), {
       now,
       ...(threshold !== undefined ? { threshold } : {}),
     });
-    const searchOperations = await searchConfigOperations(configPath);
     const closure = await autoCloseRecalledGaps(
       vault,
       // NOT `defaultRecallRetriever`: that one takes only the query, and a
