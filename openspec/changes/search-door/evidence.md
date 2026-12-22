@@ -138,6 +138,11 @@ Each run disabled one behaviour in a disposable copy of the tree and ran `bun te
 | The group `config` imports `search.ts` too | the group case of the load test |
 | `open.ts` imports `search.ts` statically | the closure case and the opener case of the load test |
 | A test imports `brain-store/constants.ts` without an entry | the boundaries gate, rule D1 |
+| `measureVault` checks the members of its configuration after the copy, all of them or only those a setting asks for | the link measurement case of `tests/contract/search-operations-required.test.ts` |
+| A missing operation in a sampled query of the rerank fit is no signal; the refusal does not wait for the other queries | the two refusal cases of `tests/core/search/rerank-fit-check.test.ts` |
+| A missing operation in the doctor pass of the trigger scan is a skipped source | the refusal case of `tests/core/brain/trigger-scan.test.ts` |
+| A context pack loads its last groups after the demand log is written | the pack case of `tests/cli/search-load-failure.test.ts` |
+| `status` loads its store groups outside the guard; `search query` loads its renderer after the refresh | the status and the query case of the same file |
 
 Promise 6 fills the state list of the contract page: the build starts of two vaults are in flight together, both stores are caught up, a writer of one index is open while the other is indexed, feedback is folded for one vault, and an old index is counted for each. Two values are not filled there. `servedBuilds` is keyed by the open index itself, and `busySwitchWarned` only limits a repeated warning, so neither can carry a result from one vault to another.
 
