@@ -132,7 +132,7 @@ The removal marker, the import watermark and the import throttle SHALL be kept p
 
 ### Requirement: A running process follows this machine's state
 
-Where this machine's state lives, and that the machine is switched, SHALL be remembered by a process only while the switch marker, the machine configuration, the identity file of the store and the vault are as they were when it was found. An identity file that is gone or cannot be read names no other store, so what was known SHALL stay. A process started before a store was created or replaced by another one, the machine was switched or a migration was rolled back SHALL follow the change at its next write, and SHALL honour a freeze set after it.
+A process SHALL remember where this machine's state lives, and that the machine is switched, only while the switch marker, the machine configuration, the store's identity file and the vault are as they were when it was found. Its next write SHALL follow a store created or replaced, a switch and a rollback, and SHALL honour a freeze set after them. An identity file that is gone or cannot be read names no other store, so what was known SHALL stay.
 
 #### Scenario: A server was running before the store existed
 
