@@ -5,7 +5,8 @@
  * pending blob is left out and named; a shard that cannot be read, that
  * was read only in part, or that this machine read before and that is
  * gone is named unreadable, never thrown, so one bad shard never hides
- * the rest. There are no kept tails at the door: every shard is scanned
+ * the rest. What a function of the caller throws leaves the read as it
+ * is: it says nothing about the shard. There are no kept tails at the door: every shard is scanned
  * whole (or to its byte boundary) through the handle's scan, which
  * raises the resource object's floor before each record is handed on.
  */
@@ -33,9 +34,18 @@ import {
 import { trackSeenShards } from "./seen.ts";
 import type { ReadOnlyStoreHandle, StoreHandle, StreamRead, StreamReadOptions } from "./types.ts";
 
-/** A checkpoint's throw on its way out of a shard scan. */
-class StreamReadInterrupted {
+/** What a function of the caller threw, on its way out of a shard scan. */
+class CallerThrow {
   constructor(readonly cause: unknown) {}
+}
+
+/** Run a function of the caller: what it throws leaves the read, it is no fault of the shard. */
+function fromCaller<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (err) {
+    throw new CallerThrow(err);
+  }
 }
 
 /** One shard as a stream read sees it. */
@@ -111,17 +121,14 @@ function scanKeeping(
         newest = clock;
         raiseFloor(resources, key, clock);
       }
-      if (options.checkpoint !== undefined) {
-        try {
-          options.checkpoint();
-        } catch (err) {
-          throw new StreamReadInterrupted(err);
-        }
-      }
-      hint.rows += 1;
-      if (hint.rows % GC_HINT_EVERY === 0) state.onGcHint?.();
+      const kept = fromCaller(() => {
+        options.checkpoint?.();
+        hint.rows += 1;
+        if (hint.rows % GC_HINT_EVERY === 0) state.onGcHint?.();
+        return options.keep === undefined || options.keep(record.record);
+      });
       if (record.bodyState === "pending") anyPending += 1;
-      if (options.keep === undefined || options.keep(record.record)) records.push(record);
+      if (kept) records.push(record);
     },
   );
   return {
@@ -179,7 +186,7 @@ export function readStreamRecords(
     try {
       pass = scanKeeping(state, live.resources, shard.path, partitionRoot, options, until, hint);
     } catch (err) {
-      if (err instanceof StreamReadInterrupted) throw err.cause;
+      if (err instanceof CallerThrow) throw err.cause;
       unreadable.push(shard.rel);
       continue;
     }

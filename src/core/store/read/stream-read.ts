@@ -48,7 +48,9 @@ import { BLOB_REF_KEY, type StorePartition } from "../constants.ts";
 import { legacyFloorStore, legacyStoreResources, noteRootClock } from "../clock-floor.ts";
 import type { StoreRecord } from "../envelope.ts";
 import {
+  fromCaller,
   replacedShards,
+  rethrowCaller,
   scanShard,
   shardScanGap,
   type Compaction,
@@ -136,11 +138,6 @@ export interface StreamReadOptions {
    * records up to the shard's end.
    */
   readonly until?: ReadonlyMap<string, number>;
-}
-
-/** A checkpoint's throw on its way out of a shard scan. */
-class StreamReadInterrupted {
-  constructor(readonly cause: unknown) {}
 }
 
 /**
@@ -312,17 +309,11 @@ function scanKeeping(
     ...(until !== undefined ? { until } : {}),
   };
   const scan = scanShard(path, options, (r) => {
-    if (checkpoint !== undefined) {
-      try {
-        checkpoint();
-      } catch (err) {
-        throw new StreamReadInterrupted(err);
-      }
-    }
+    if (checkpoint !== undefined) fromCaller(checkpoint);
     // A record the caller does not keep is garbage at once (`gc-hint.ts`).
     gcHintTick();
     if (r.bodyState === "pending") anyPending += 1;
-    if (keep === undefined || keep(r.record)) records.push(r);
+    if (keep === undefined || fromCaller(() => keep(r.record))) records.push(r);
   });
   return {
     records,
@@ -707,7 +698,7 @@ export function readStreamRecords(
               options.checkpoint,
             );
     } catch (err) {
-      if (err instanceof StreamReadInterrupted) throw err.cause;
+      rethrowCaller(err);
       options.tails?.delete(shard.rel);
       unreadable.push(shard.rel);
       continue;
