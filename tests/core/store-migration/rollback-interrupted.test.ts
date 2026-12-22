@@ -6,9 +6,11 @@
  */
 import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   readlinkSync,
   rmSync,
@@ -33,6 +35,7 @@ import {
 } from "../../../src/core/store-migration/rollback.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { tempDirs } from "../../helpers/temp-dir.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
@@ -42,6 +45,8 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const PAGE = "preferences/pref-open.md";
 const LOG = "log/2026-11-01.dev-a.jsonl";
+
+const temp = tempDirs();
 
 let fleet: Fleet | null = null;
 let faults: StoppedFs | null = null;
@@ -275,6 +280,30 @@ test("a stop while a backed-up file is put back leaves the file that was there",
   faults = null;
   // Nor is a copy of the backup, which may hold a secret, left beside it.
   expect([...legacyTree(m.brain)]).toEqual([...before]);
+});
+
+test("a backed-up file whose name fills the file system is restored", () => {
+  const vault = temp("o2b-restore-long-vault-");
+  const dir = temp("o2b-restore-long-backup-");
+  const name = `${"n".repeat(240)}.md`;
+  const source = join(dir, "files", "Brain", name);
+  mkdirSync(dirname(source), { recursive: true });
+  writeFileSync(source, "restored text\n");
+  const backup = {
+    dir,
+    snapshot: null,
+    files: [
+      {
+        path: `Brain/${name}`,
+        sha256: createHash("sha256").update("restored text\n").digest("hex"),
+        bytes: Buffer.byteLength("restored text\n"),
+      },
+    ],
+    vault: { vault_id: null, path: vault },
+  };
+  expect(restoreMigrationBackups(vault, backup)).toBe(1);
+  expect(readFileSync(join(vault, "Brain", name), "utf8")).toBe("restored text\n");
+  expect(readdirSync(join(vault, "Brain"))).toEqual([name]);
 });
 
 test("a restore whose staging copy fails leaves the tree, and no half copy, in the vault", () => {
