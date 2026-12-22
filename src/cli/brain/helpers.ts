@@ -49,6 +49,16 @@ import type {
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
 } from "../../core/brain/notes/index.ts";
+import type {
+  BankExportPolicy,
+  BankImportPolicy,
+  GraphImportPolicy,
+  InstalledPackPort,
+  PackInstallPolicy,
+  PackReadPort,
+  PreferenceRowPort,
+  SourceReadPort,
+} from "../../core/brain/portability/index.ts";
 import type { RuleCallerPort, RulesSignalsGroup } from "../../core/rules/index.ts";
 
 import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";
@@ -481,4 +491,72 @@ export async function openRulePolicy(): Promise<RuleCallerPort> {
     correctionEndState: claims.correctionEndState,
     isValidityPoint: claims.isValidityPoint,
   };
+}
+
+/** The preference page readers an export of the preferences reads. */
+export async function preferenceRowOperations(): Promise<PreferenceRowPort> {
+  const rules = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("pages", "preferences");
+  return {
+    legacyMemoryPage: rules.legacyMemoryPage,
+    storeMemoryPages: rules.storeMemoryPages,
+    parsePreferenceMeta: rules.parsePreferenceMeta,
+  };
+}
+
+/** The signal page readers the sources dashboard reads. */
+export async function sourceReadOperations(): Promise<SourceReadPort> {
+  const rules = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("pages", "signals");
+  return { memoryFolderPages: rules.memoryFolderPages, parseSignalPage: rules.parseSignalPage };
+}
+
+/** The page readers a bank bundle export reads: its preferences and its sources. */
+export async function bankExportOperations(): Promise<BankExportPolicy> {
+  return { ...(await preferenceRowOperations()), ...(await sourceReadOperations()) };
+}
+
+/** The page readers a selection or a preview of a knowledge pack reads. */
+export async function packReadOperations(): Promise<PackReadPort> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("pages");
+  return { ...(await preferenceRowOperations()), memoryPageNamed: rules.memoryPageNamed };
+}
+
+/** The folder reader the list and the uninstall of knowledge packs read. */
+export async function installedPackOperations(): Promise<InstalledPackPort> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("pages");
+  return { memoryFolderPages: rules.memoryFolderPages };
+}
+
+/** The vault map readers and the settings operations a graph import reads. */
+export async function graphImportOperations(): Promise<GraphImportPolicy> {
+  const settings = await policyGroups("settings");
+  return {
+    ...(await vaultMapOperations()),
+    getBrainSettingAt: settings.getBrainSettingAt,
+    carryOverBrainSetting: settings.carryOverBrainSetting,
+  };
+}
+
+/** The rule writer and the readers a knowledge pack install reads. */
+export async function packInstallOperations(): Promise<PackInstallPolicy> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("preferences");
+  return {
+    ...(await openRulePolicy()),
+    ...(await packReadOperations()),
+    BrainCollisionError: rules.BrainCollisionError,
+    noRevisionRewind: rules.noRevisionRewind,
+    writePreferenceTxn: rules.writePreferenceTxn,
+  };
+}
+
+/** What a bank bundle import reads: the vault map and the restore of its preferences. */
+export async function bankImportOperations(): Promise<BankImportPolicy> {
+  return { ...(await packInstallOperations()), ...(await graphImportOperations()) };
 }

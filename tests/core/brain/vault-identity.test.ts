@@ -124,6 +124,7 @@ import { resolveDeviceId } from "../../../src/core/config.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { governWritePath, writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts";
+import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
@@ -1165,7 +1166,7 @@ describe("the guard stays off read paths", () => {
         ),
     },
     { name: "computeBrainStatus", read: (v) => void computeBrainStatus(v, defaultConfigPath()) },
-    { name: "collectExportRows", read: (v) => void collectExportRows(v) },
+    { name: "collectExportRows", read: (v) => void collectExportRows(v, testPortabilityPolicy) },
   ];
 
   for (const testCase of READS) {

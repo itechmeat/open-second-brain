@@ -155,12 +155,17 @@ export {
 } from "./transport-reach.ts";
 export type { TransportReach } from "./transport-reach.ts";
 export {
+  PROFILES_MAX_BYTES,
   VAULT_POINTER_FILE,
   VAULT_POINTER_MAX_BYTES,
   findVaultPointer,
+  profilesPath,
+  readProfilesRegistry,
   readVaultPointer,
+  resolveActiveProfileVault,
+  resolvePointerVault,
 } from "./vault-pointer.ts";
-export type { PointerProbe, VaultPointer } from "./vault-pointer.ts";
+export type { PointerProbe, ProfilesRegistry, VaultPointer } from "./vault-pointer.ts";
 export { DEVICE_HOOK_AUDIT_DIR } from "./device-state.ts";
 export {
   configuredViewTarget,
@@ -342,6 +347,8 @@ export {
   REVIEW_LANES,
   isReviewLane,
   OWNER_SCOPE_WRITES_KEY,
+  LOCAL_ORIGIN,
+  UNCONFIRMED_WINDOW_DAYS_DEFAULT,
 } from "./policy-vocabulary.ts";
 export {
   VAULT_MAP_SETTING,

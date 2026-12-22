@@ -28,6 +28,8 @@ import {
 } from "./portability/export.ts";
 import {
   type BankBundle,
+  type BankExportPolicy,
+  type BankImportPolicy,
   type BankImportResult,
   exportBankBundle,
   importBankBundle,
@@ -124,12 +126,12 @@ export function createBrain(
   vault: string,
   configPath: string,
   snapshotGateForCall: () => DestructiveSnapshotGate,
-  policy: import("../rules/index.ts").RuleCallerPort,
+  policy: BankExportPolicy & BankImportPolicy,
 ): BrainSdk {
   return {
     vault,
 
-    exportBank: () => exportBankBundle(vault),
+    exportBank: () => exportBankBundle(vault, { policy }),
     importBank: (bundle, opts) =>
       importBankBundle(
         vault,
@@ -141,9 +143,9 @@ export function createBrain(
     exportGraph: () => exportVaultGraph(vault),
     importGraph: (graph, opts) => importVaultGraph(vault, graph, { ...opts, policy, configPath }),
 
-    exportPreferencesJson: () => exportPreferencesJson(vault),
-    exportPreferencesLlmsTxt: () => exportPreferencesLlmsTxt(vault),
-    exportPreferencesLlmsTxtDetailed: () => exportPreferencesLlmsTxtDetailed(vault),
+    exportPreferencesJson: () => exportPreferencesJson(vault, policy),
+    exportPreferencesLlmsTxt: () => exportPreferencesLlmsTxt(vault, policy),
+    exportPreferencesLlmsTxtDetailed: () => exportPreferencesLlmsTxtDetailed(vault, policy),
 
     buildOkfBundle: () => buildOkfBundle(vault),
     writeOkfBundle: (dir, bundle, opts) => writeOkfBundle(dir, bundle, opts ?? {}),

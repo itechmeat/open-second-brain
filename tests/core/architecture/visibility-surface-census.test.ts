@@ -401,8 +401,14 @@ const doorOf = (label: string, opener: string): CensusDoor => {
 const CLAIMS_DOOR = doorOf("claims", "openClaims");
 const RULES_DOOR = doorOf("rules", "openRules");
 const NOTES_DOOR = doorOf("brain/notes", "openNotes");
+const PORTABILITY_DOOR = doorOf("brain/portability", "openPortability");
 /** The doors whose handles the census follows. */
-const CENSUS_DOORS: ReadonlyArray<CensusDoor> = [CLAIMS_DOOR, RULES_DOOR, NOTES_DOOR];
+const CENSUS_DOORS: ReadonlyArray<CensusDoor> = [
+  CLAIMS_DOOR,
+  RULES_DOOR,
+  NOTES_DOOR,
+  PORTABILITY_DOOR,
+];
 const DYNAMIC_DESTRUCTURE_RE =
   /(?:const|let|var)\s*\{([^}]*)\}\s*(?::[^=;]+)?=\s*await\s+import\(\s*["']([^"']+)["']\s*\)/g;
 const DYNAMIC_NAMESPACE_RE =
@@ -1017,7 +1023,13 @@ const handleTextOf = (door: CensusDoor, one: string, two: string): HandleText =>
 const RULES_HANDLE = handleTextOf(RULES_DOOR, "signals", "mirror");
 const CLAIMS_HANDLE = handleTextOf(CLAIMS_DOOR, "ledger", "tensions");
 const NOTES_HANDLE = handleTextOf(NOTES_DOOR, "scaffold", "advisories");
-const HANDLES: ReadonlyArray<HandleText> = [RULES_HANDLE, CLAIMS_HANDLE, NOTES_HANDLE];
+const PORTABILITY_HANDLE = handleTextOf(PORTABILITY_DOOR, "sources", "okf");
+const HANDLES: ReadonlyArray<HandleText> = [
+  RULES_HANDLE,
+  CLAIMS_HANDLE,
+  NOTES_HANDLE,
+  PORTABILITY_HANDLE,
+];
 
 /**
  * Every followed form of an opener, each reading the member `id`:

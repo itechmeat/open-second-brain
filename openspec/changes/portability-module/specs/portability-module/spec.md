@@ -8,7 +8,7 @@ The module of Open Second Brain that exports a brain and imports it again: its f
 
 ### Requirement: Portability is one declared domain module
 
-The directory `src/core/brain/portability/` SHALL be the declared module `core/brain/portability`, with layer `domain` and tier 1, at the level declared. It SHALL hold its 15 source files, `export.ts` among them (moved by `combined-relocation`), its door `index.ts` and its `module.json`. The old path `src/core/brain/export.ts` SHALL be absent, with no shim. Its contract page SHALL exist and SHALL record no exception to a Review rule.
+The directory `src/core/brain/portability/` SHALL be the declared module `core/brain/portability`, with layer `domain` and tier 1, at the level declared. It SHALL hold its 14 source files, `export.ts` among them (moved by `combined-relocation`), its door `index.ts`, its opener `open.ts` and its `module.json`. The old path `src/core/brain/export.ts` SHALL be absent, with no shim. Its contract page SHALL exist and SHALL record no exception to a Review rule.
 
 #### Scenario: The gate accepts the declaration
 
@@ -67,28 +67,42 @@ The tar files `src/core/snapshots/tar-*.ts` SHALL lie in `core/snapshots`, as `c
 - **WHEN** the committed catalogue command checks the data file and compares it with the document
 - **THEN** it exits 0, the portability row names no tar group and keeps only the held `pack-stamp.ts` group, its `allow` equals the declaration, and the other modules its `allow` named before are listed as `intended`
 
-### Requirement: The door exports what other code uses
+### Requirement: The door exports its opener and types
 
-The door SHALL export by explicit name exactly the values and types that eligible source files outside the module import from it on the base of the declaration. Each export SHALL be the original binding defined in the module, and the door SHALL NOT forward a binding defined in another module. Types SHALL be exported by whole `export type` statements. Names that only tests use SHALL stay private.
+The door SHALL export the value `openPortability` and types, and nothing else, types by whole `export type` statements. Every operation that source files outside the module use SHALL be a member of exactly one group of the handle. No group SHALL hold a binding of another module or a name only tests use.
 
 #### Scenario: Public inventory
 
-- **WHEN** a consumer imports the door
-- **THEN** its value names and type names equal the inventory pinned in the door test, and nothing else is exported
+- **WHEN** the door is imported and every group is loaded
+- **THEN** its value and type names and the members of each group equal the inventory pinned in the door test
 
-#### Scenario: A forwarded name stays out
+#### Scenario: A lowered name stays out
 
-- **WHEN** the door is made to export `compress`, which the `core/text` kernel defines
+- **WHEN** a group is made to hold `LOCAL_ORIGIN`, which the `core/paths` kernel declares
 - **THEN** the inventory test fails
 
 #### Scenario: A private name stays private
 
-- **WHEN** a caller requests `probeOriginReach` from the door
-- **THEN** the named import fails to type-check
+- **WHEN** the door is made to export `probeOriginReach`
+- **THEN** the inventory test fails
+
+### Requirement: A group loads its own files
+
+The groups SHALL be `preferences`, `bank`, `graph`, `knowledgePack`, `okf`, `sources`, `pointer`, `profiles`, `origins` and `recallSources`. A group method SHALL load exactly the files pinned for its group, by literal dynamic imports, and return their members, each the identical binding its file declares. `groups` SHALL return the members of the named groups in one object.
+
+#### Scenario: Opening the handle
+
+- **WHEN** a caller opens the handle and loads no group
+- **THEN** no file of the module but the door and the opener is loaded
+
+#### Scenario: Two groups are loaded together
+
+- **WHEN** `groups("pointer", "profiles")` resolves
+- **THEN** it holds the members of both groups, identical to those of each group
 
 ### Requirement: Code reaches the module through its door or a recorded edge
 
-The handlers of the 13 commands and 2 MCP tools that the module registers, and every eligible outside importer that moves as a whole file without adding a file to a load point, SHALL take module values only from the door. Every other outside importer, tests included, SHALL keep only the inner imports recorded when the module was declared, with one disposition stated in the design. No source file SHALL import the old path of the brain export, which no longer exists.
+The handlers of the 13 commands and 2 MCP tools that the module registers, and every outside source file but the in-process SDK and the synchronous explorer builder, SHALL take module values only from a group of the door, at the point of use. Every other outside importer, tests included, SHALL keep only the inner imports recorded when the module was declared, with one disposition stated in the design. No source file SHALL import the old path of the brain export, which no longer exists.
 
 #### Scenario: An owned command
 
@@ -107,22 +121,22 @@ The handlers of the 13 commands and 2 MCP tools that the module registers, and e
 
 ### Requirement: Declaring the module adds no module code at startup
 
-Declaring the module and moving importers to its door SHALL NOT add to any existing load point of rule D6 a file other than the door of a declared module or a file of a declared kernel module, unless the change's accept file lists that file for that point. The door SHALL be the only load point that is new or gains a dynamic importer, loaded on demand by an operation the module owns, with its load stated in the design.
+Declaring the module and moving importers to its door SHALL NOT make any existing load point of rule D6 load more files. `src/core/config.ts` SHALL load no file of the module. No hook and no route of another module SHALL load more files than before; an owned command SHALL load at most two more, and each owned command and tool SHALL stay within its pin.
 
 #### Scenario: Load points compared with the base
 
 - **WHEN** the committed comparison runs against the merged base
-- **THEN** it reports no finding and exits 0, and the door is the only load point that is new or gains a dynamic importer
+- **THEN** it reports no finding without an accept file and exits 0, and no load point that exists on the base has more files
 
 #### Scenario: A static door import in a shared dispatcher
 
 - **WHEN** the profile command imports the door statically
 - **THEN** the load point of the `vault` dispatcher gains inner files of the module, and the comparison names them and exits 1
 
-#### Scenario: An accept file that lists one file too many
+#### Scenario: Owned routes at their pins
 
-- **WHEN** the accept file lists a file that the comparison does not find added at that load point
-- **THEN** the comparison reports it and exits 1
+- **WHEN** each owned command and tool runs in a fresh process under the resolve tracer
+- **THEN** it loads no more source files than its pin, and only `project list`, `project status` and `sources` load more than on the base
 
 ### Requirement: Timestamps come from an explicit instant
 
@@ -276,14 +290,14 @@ Operations of the module on one vault SHALL NOT change what it reports for, or w
 - **WHEN** a profile is created through one of two configuration files that lie in one directory
 - **THEN** listing the profiles through the other file shows it
 
-### Requirement: No static policy or claims edge remains
+### Requirement: No policy, claims or notes edge remains
 
-The module SHALL have no static import of the policy or claims doors or of their inner files, type imports included. Pure facts come from the kernel doors (the topic key, the vault map facts, the context guard detector, the default trial window), rules and notes files through their doors, and policy operations on the caller's `policy` value, typed by picks of `RuleCallerPort`.
+The module SHALL have no import of the policy, claims or notes doors or of their inner files, type imports included, and SHALL import only types from the rules door. Pure facts come from the kernel doors (the topic key, the vault map facts, the prompt injection detector, the default trial window), and operations of rules and policy arrive on the caller's `policy` value. Each function SHALL declare a port that names only the members it reads.
 
 #### Scenario: The policy operations arrive on the caller's value
 
 - **WHEN** the module listing runs on the declaring change
-- **THEN** no module file imports the policy door, not even a type, and each function that calls a policy operation types its `policy` value as a pick of `RuleCallerPort`
+- **THEN** no module file imports the policy door, not even a type, and each function that calls an operation of rules or policy takes it from its `policy` value
 
 ### Requirement: Refusals stay inside the module
 
@@ -291,8 +305,8 @@ A function of the module SHALL assert every required member of the caller's `pol
 
 #### Scenario: A policy value without a required member
 
-- **WHEN** a restore or a knowledge pack install is called with a policy value that lacks `loadBrainConfig`
-- **THEN** it throws a `TypeError` that names `loadBrainConfig` before any read or write, and the vault is unchanged
+- **WHEN** an export, a restore, a graph import, a pack operation or the source aggregation is called with a policy value that lacks a member it reads, `loadBrainConfig` of a restore among them
+- **THEN** it throws a `TypeError` that names the member before any read or write, and the vault is unchanged
 
 #### Scenario: A permissive trial window
 
@@ -307,7 +321,7 @@ A function of the module SHALL assert every required member of the caller's `pol
 #### Scenario: The declared dependencies
 
 - **WHEN** the module listing runs on the declaring change
-- **THEN** it prints no `inner` line, and `allow` names neither `core/claims` nor `core/brain/policy`
+- **THEN** it prints no `inner` line, and `allow` is `core/paths`, `core/rules` and `core/text`
 
 ### Requirement: Commands, tools and stored data stay as they were
 

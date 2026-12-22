@@ -34,6 +34,7 @@ import { detectTensionsInVault } from "../../../src/core/claims/tensions.ts";
 import { applyWriteBatch } from "../../../src/core/brain/notes/write-batch.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
+import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 
 const mkTemp = tempDirs();
 
@@ -146,7 +147,13 @@ const WRITERS: ReadonlyArray<Writer> = [
   {
     name: "importBankBundle",
     seed: seedPreference,
-    write: (vault) => importBankBundle(vault, exportBankBundle(vault), NONE, defaultConfigPath()),
+    write: (vault) =>
+      importBankBundle(
+        vault,
+        exportBankBundle(vault, { policy: testPortabilityPolicy }),
+        NONE,
+        defaultConfigPath(),
+      ),
   },
   {
     name: "importVaultGraph",

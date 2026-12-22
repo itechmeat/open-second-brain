@@ -74,8 +74,16 @@ export {
   provenanceLevelOf,
   provenanceTrustRank,
   sortByProvenanceTrust,
+  CONTEXT_GUARD_PLACEHOLDER,
+  maskPromptInjection,
 } from "./untrusted-source.ts";
-export type { IntakeTrust, ProvenanceLevel } from "./untrusted-source.ts";
+export type {
+  ContextGuardSource,
+  ContextSafetyReason,
+  ContextSafetyReasonCode,
+  IntakeTrust,
+  ProvenanceLevel,
+} from "./untrusted-source.ts";
 export { normalizeSchemaToken, splitCompoundSchemaKey } from "./schema-token.ts";
 export { brainSettingKey } from "./setting-key.ts";
 export { ENTITY_QUOTE_VARIANT_COLLISION_COMMAND } from "./entity-commands.ts";

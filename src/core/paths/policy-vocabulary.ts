@@ -527,3 +527,9 @@ export const ARTIFACT_MAX_BYTES = 262_144;
 
 /** Key under which the advisory rides a note-write result or MCP receipt. */
 export const WRITE_PATH_ADVISORY_KEY = "path_advisory";
+
+/** Label of the active vault in results merged over several vaults. */
+export const LOCAL_ORIGIN = "local";
+
+/** Shipped days a new preference stays on trial (`dream.unconfirmed_window_days`). */
+export const UNCONFIRMED_WINDOW_DAYS_DEFAULT = 14;

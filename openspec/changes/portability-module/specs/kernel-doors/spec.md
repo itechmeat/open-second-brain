@@ -29,3 +29,30 @@ The `core/text` door SHALL export `CODEC_VERSION`, `CODEC_ESC`, `CODEC_ESC_LITER
 
 - **WHEN** text with long whitespace runs, code spans and the codec's marker character is compressed through the text door and expanded again
 - **THEN** the compressed form equals the recorded codec form of the portability format test, and the expanded text equals the input
+
+### Requirement: The text door holds the prompt injection detector
+
+The `core/text` door SHALL export `maskPromptInjection`, `CONTEXT_GUARD_PLACEHOLDER` and the types `ContextGuardSource`, `ContextSafetyReason` and `ContextSafetyReasonCode` from the existing kernel file of the untrusted-source fence. The context guard of the policy module SHALL compose this detector, with its output and reasons unchanged.
+
+#### Scenario: One detector for both readers
+
+- **WHEN** a text with a prompt injection pattern passes through the context guard of the policy module and through the preview of a knowledge pack
+- **THEN** both mask the match with `CONTEXT_GUARD_PLACEHOLDER` and give the reasons they gave before
+
+### Requirement: The paths door holds the read side of the vault pointer
+
+The `core/paths` door SHALL export `resolvePointerVault`, `resolveActiveProfileVault` and `readProfilesRegistry` from the existing kernel file of the vault pointer, with the refusals and answers they had in the portability module. `src/core/config.ts` and the writers of the registry SHALL take them from that door.
+
+#### Scenario: The vault of a configuration
+
+- **WHEN** the configuration resolves a vault through a project pointer or an active profile
+- **THEN** the vault, the warnings and the refusals equal those of the base, and no file of `core/brain/portability` is loaded
+
+### Requirement: The paths door holds the local origin and the shipped trial window
+
+The `core/paths` door SHALL export `LOCAL_ORIGIN` and `UNCONFIRMED_WINDOW_DAYS_DEFAULT` from the existing kernel file of the policy vocabulary. The shipped defaults of the policy module SHALL read the window from there.
+
+#### Scenario: One default window
+
+- **WHEN** the shipped brain configuration is compared with `UNCONFIRMED_WINDOW_DAYS_DEFAULT`
+- **THEN** its `unconfirmed_window_days` equals that value, 14

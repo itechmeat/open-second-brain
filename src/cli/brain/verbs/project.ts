@@ -8,14 +8,6 @@ import { resolve } from "node:path";
 
 import { defaultConfigPath, resolveVault } from "../../../core/config.ts";
 import { findVaultPointer, readVaultPointer } from "../../../core/paths/index.ts";
-import {
-  linkedProjectsStatus,
-  listLinkedProjects,
-  registerLinkedProject,
-  removeVaultPointer,
-  unregisterLinkedProject,
-  writeVaultPointer,
-} from "../../../core/brain/portability/pointer.ts";
 import { fail, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 
 export async function cmdBrainProject(argv: string[]): Promise<number> {
@@ -29,6 +21,19 @@ export async function cmdBrainProject(argv: string[]): Promise<number> {
   });
   const config = defaultConfigPath();
   const json = flags["json"] === true;
+
+  const {
+    linkedProjectsStatus,
+    listLinkedProjects,
+    registerLinkedProject,
+    removeVaultPointer,
+    unregisterLinkedProject,
+    writeVaultPointer,
+  } = await (
+    await import("../../../core/brain/portability/index.ts")
+  )
+    .openPortability()
+    .groups("pointer");
 
   try {
     if (action === "link") {

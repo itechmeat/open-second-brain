@@ -15,6 +15,7 @@ import type {
   WikilinkRetargetPolicy,
   SessionSubmitPolicy,
 } from "../core/brain/notes/index.ts";
+import type { SourceReadPort } from "../core/brain/portability/index.ts";
 import type { RuleClaimsPort } from "../core/rules/index.ts";
 
 /** The claims door's operations, as the rule writers read them from their caller. */
@@ -159,4 +160,14 @@ export async function noteBatchOperations(): Promise<
     applyEvidencePrivacy: rules.applyEvidencePrivacy,
     isApplyEvidenceTargetPresent: rules.isApplyEvidenceTargetPresent,
   };
+}
+
+/** The signal page readers the sources dashboard reads. */
+export async function sourceReadOperations(): Promise<SourceReadPort> {
+  const rules = await (
+    await import("../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("pages", "signals");
+  return { memoryFolderPages: rules.memoryFolderPages, parseSignalPage: rules.parseSignalPage };
 }
