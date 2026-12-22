@@ -227,7 +227,7 @@ A name that only tests or a recorded importer take is in no group. The door forw
 | D, only with the decision rerank | `src/core/decision-model/index.ts`, `src/core/decision-model/open.ts` |
 | K, only when `custody` holds | `index.ts`, `store.ts`, `exec.ts`, `bundle.ts`, `sync-exposure.ts`, `device-token-path.ts`, `token-store.ts`, `crypto.ts`, `owner-copy.ts` and `attestation-paths.ts` of `src/core/brain/secrets/`, `src/core/reliability/audit.ts`, `src/core/agent-identity.ts` |
 | S, part 2 | `index.ts`, `open.ts` and `vocabulary.ts` of `src/core/search/` |
-| T, part 2, commands of the doctor, the summary, the status and the trigger scan | `belief-semantic-load.ts` of `src/core/search/`, which the group `stamp` loads with the index stamp |
+| T, part 2, commands of the doctor, the health report, the summary, the status and the trigger scan | `belief-semantic-load.ts` of `src/core/search/`, which the group `stamp` loads with the index stamp |
 | U, part 2, `brain status` | `self-heal.ts`, `index-repair.ts` and `entity-refresh.ts` of `src/core/search/`, which the group `maintenance` loads with the freshness status |
 
 The reason is the same for each: the point runs an operation of that module, and the door with its opener is the smallest way to it. Files a part creates by itself, such as a port type file without a value, are not loaded.
@@ -244,7 +244,7 @@ The reason is the same for each: the point runs an operation of that module, and
 | `neighbour-updates` | 558 | 369 | 371 | 369 | 354 | 356 |
 | `subagent-inject` | 666 | 500 | 500 | 500 | 472 | 472 |
 | `subagent-inject`, sub-agent delivery | 669 | 509 | 522 | 517 | 494 | 508 |
-| `active-inject` | 930 | 853 | 855 | 853 | 842 | 844 |
+| `active-inject` | 930 | 853 | 855 | 853 | 841 | 843 |
 | `gap-promote`, enabled | 536 | 472 | 485 | 487 | 459 | 472 |
 | `hygiene-digest`, past its gates | 590 | 504 | 517 | 518 | 494 | 507 |
 
@@ -271,25 +271,25 @@ Of the other entries, ten load no search file with the default settings, `hygien
 
 The composer file `src/mcp/rule-claims-operations.ts` arrives at the tools that did not load it.
 
-In part 2 the tool files take search at their demand points, which removes far more than the files of S. A tool that runs no search operation falls from 1572 to about 1495. The tools of search, base, part 1 and part 2: `brain_search` 1582, 1576, 1562; `brain_search_expand` 1582, 1572, 1506; `brain_recall_feedback` 1582, 1576, 1554; `brain_tune` 1582, 1572, 1555; `brain_benchmark` 1582, 1576, 1559; `brain_changes` 1582, 1573, 1498; `brain_file_context` 1588, 1580, 1558; `second_brain_status` 1582, 1572, 1501.
+In part 2 the tool files take search at their demand points, which removes far more than the files of S. A tool that runs no search operation falls from 1572 to about 1494. The tools of search, base, part 1 and part 2: `brain_search` 1582, 1576, 1561; `brain_search_expand` 1582, 1572, 1505; `brain_recall_feedback` 1582, 1576, 1553; `brain_tune` 1582, 1572, 1554; `brain_benchmark` 1582, 1576, 1558; `brain_changes` 1582, 1573, 1497; `brain_file_context` 1588, 1580, 1557; `second_brain_status` 1582, 1572, 1500.
 
 The conditions of the table are those of part 1; the last column is part 2 without a condition.
 
 | Routes of search | Base | Part 1 | with D | with K | with both | Part 2 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `search query` and the bare search, with an index | 669 | 578 | 580 | 593 | 595 | 578 |
+| `search query` and the bare search, with an index | 669 | 578 | 580 | 593 | 595 | 568 |
 | `search query` that builds the missing index | 866 | 813 | 815 | 819 | 821 | not traced |
 | `search rerank-eval` | 669 | 555 | 555 | 555 | 555 | 610, with a dataset |
 | `search index`, `search reindex` | 669 | 510 | 523 | 524 | 537 | 498, 502 |
 | `search status` | 669 | 473 | 486 | 489 | 502 | 469 |
-| `search providers`, `search rerank-providers` | 669 | 347 | 360 | 390 | 403 | 330 |
+| `search provider list`, `search rerank-provider list` | 669 | 347 | 360 | 390 | 403 | 330 |
 | `brain sgrep` | 608 | 569 | 582 | 584 | 597 | 557 |
 | `brain changes` | 610 | 444 | 457 | 459 | 472 | 431 |
 | `brain file-context` | 627 | 586 | 599 | 601 | 614 | 586 |
 | `brain benchmark` | 608 | 497 | 497 | 497 | 497 | 564, with a dataset |
-| `brain bench` | 692 | 657 | 657 | 657 | 657 | 843, with a fixture |
+| `brain bench` | 692 | 657 | 657 | 657 | 657 | 842, with a fixture |
 
-With a secret reference the base of the routes that resolve one is 673 instead of 669, and four files above the others of the table. The rows with a dataset or a fixture were traced in part 1 without one, so their figures are not comparable across the row; with the same input `search rerank-eval` loads 669, 618 and 610 files, `brain benchmark run` 608, 570 and 564, and `brain bench memory` 857, 843 and 843 on the base, in part 1 and in part 2. No route of the trace rises above its base, so no growth is accepted. One command rises in part 2 against part 1 and stays far below its base: `search vector-backfill` 669, 478 and 481. `search watch` runs until it is stopped and is not traced. `search reindex` is traced with the clock at its launch: its writer lease ages against file times, so under the fixed instant of the other routes the lease could look stale and the run could end with exit code 1. Both forms load 502 files. Every figure is pinned or stated in the evidence.
+With a secret reference the base of the routes that resolve one is 673 instead of 669, and four files above the others of the table. The rows with a dataset or a fixture were traced in part 1 without one, so their figures are not comparable across the row; with the same input `search rerank-eval` loads 669, 618 and 610 files, `brain benchmark run` 608, 570 and 564, and `brain bench memory` 857, 843 and 842 on the base, in part 1 and in part 2. No route of the trace rises above its base, so no growth is accepted. One command rises in part 2 against part 1 and stays far below its base: `search vector-backfill` 669, 478 and 480. `search watch` runs until it is stopped and is not traced. `search reindex` is traced with the clock at its launch: its writer lease ages against file times, so under the fixed instant of the other routes the lease could look stale and the run could end with exit code 1. Both forms load 502 files. Every figure is pinned or stated in the evidence.
 
 **Why two traces did not finish.** `search query` and the bare search finish in under a second when the vault has an index, and also when they build it. They hang when a background build is started that brings no index: `awaitStartedBuild` of `pipeline/store-open.ts` waits until a time measured by `Date.now()`, and the tracer freezes that clock. With a held writer lock the same command ends after ten seconds with the ordinary clock and never with the frozen one. The product is not at fault and does not change. A traced route builds the index of its fixture first, as `buildSearchIndex` of `tests/hooks/hook-load-pins.test.ts` does.
 

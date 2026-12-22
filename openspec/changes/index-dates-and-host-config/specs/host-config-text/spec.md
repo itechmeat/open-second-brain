@@ -8,8 +8,8 @@ An install into Grok Build or Aider SHALL NOT refuse a configuration because a p
 
 #### Scenario: Only the host reads the file
 - **WHEN** Open Second Brain is installed into Grok Build whose configuration holds the integer `9223372036854775807`
-- **THEN** the install succeeds and the existing text is unchanged
+- **THEN** the install succeeds and the existing text is unchanged but for white space at its end
 
 #### Scenario: The file does not parse
 - **WHEN** Open Second Brain is uninstalled from a configuration that did not parse before the install
-- **THEN** the file holds the text it held before the install
+- **THEN** the file holds the text it held before the install, except that blank lines at its end are dropped and it ends with one line break
