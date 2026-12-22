@@ -117,10 +117,15 @@ export interface UpkeepPayloadReachGroup extends Pick<
   "isPayloadRemotelyReadable"
 > {}
 
-/** The sizes of a brain, their forecast and the report on them. */
-export interface UpkeepStorageGroup
+/** The report on the sizes of a brain. */
+export interface UpkeepStorageGroup extends Pick<
+  typeof import("./storage/report.ts"),
+  "buildStorageReport"
+> {}
+
+/** The sizes of a brain and their forecast, without the report on them. */
+export interface UpkeepStorageSizesGroup
   extends
-    Pick<typeof import("./storage/report.ts"), "buildStorageReport">,
     Pick<typeof import("./storage/forecast.ts"), "STORAGE_FORECAST_TIER" | "forecastStorageUsage">,
     Pick<typeof import("./storage/usage.ts"), "measureStorageUsage"> {}
 
@@ -183,6 +188,7 @@ export interface UpkeepGroups {
   readonly payloads: UpkeepPayloadsGroup;
   readonly payloadReach: UpkeepPayloadReachGroup;
   readonly storage: UpkeepStorageGroup;
+  readonly storageSizes: UpkeepStorageSizesGroup;
   readonly admission: UpkeepAdmissionGroup;
   readonly staleDependencies: UpkeepStaleDependenciesGroup;
   readonly sourceRemoval: UpkeepSourceRemovalGroup;
@@ -218,6 +224,7 @@ export interface UpkeepHandle {
   payloads(): Promise<UpkeepPayloadsGroup>;
   payloadReach(): Promise<UpkeepPayloadReachGroup>;
   storage(): Promise<UpkeepStorageGroup>;
+  storageSizes(): Promise<UpkeepStorageSizesGroup>;
   admission(): Promise<UpkeepAdmissionGroup>;
   staleDependencies(): Promise<UpkeepStaleDependenciesGroup>;
   sourceRemoval(): Promise<UpkeepSourceRemovalGroup>;
@@ -367,13 +374,17 @@ export function openUpkeep(): UpkeepHandle {
       };
     },
     async storage(): Promise<UpkeepStorageGroup> {
-      const [report, forecast, usage] = await Promise.all([
-        import("./storage/report.ts"),
+      const report = await import("./storage/report.ts");
+      return {
+        buildStorageReport: report.buildStorageReport,
+      };
+    },
+    async storageSizes(): Promise<UpkeepStorageSizesGroup> {
+      const [forecast, usage] = await Promise.all([
         import("./storage/forecast.ts"),
         import("./storage/usage.ts"),
       ]);
       return {
-        buildStorageReport: report.buildStorageReport,
         STORAGE_FORECAST_TIER: forecast.STORAGE_FORECAST_TIER,
         forecastStorageUsage: forecast.forecastStorageUsage,
         measureStorageUsage: usage.measureStorageUsage,

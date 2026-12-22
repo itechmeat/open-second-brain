@@ -74,6 +74,7 @@ export const CLAIMS_READ_GROUP_FILES: Readonly<Record<string, ReadonlyArray<stri
     "./entities/status-scope.ts",
   ],
   diagnosticReads: [
+    "./dead-ends.ts",
     "./entities/canonical.ts",
     "./entities/index-builder.ts",
     "./entities/label-hygiene.ts",

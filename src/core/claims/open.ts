@@ -320,6 +320,7 @@ export interface ClaimsUpkeepReadsGroup
 /** The diagnosticReads read group: what the checks of a brain read of the claims. */
 export interface ClaimsDiagnosticReadsGroup
   extends
+    Pick<typeof import("./dead-ends.ts"), "listDeadEnds">,
     Pick<
       typeof import("./entities/canonical.ts"),
       "ENTITY_QUOTE_VARIANT_CAUSE" | "anyDiffersOnlyByQuoteVariant" | "normalizeEntityName"
@@ -779,6 +780,7 @@ export function openClaims(): ClaimsHandle {
     },
     async diagnosticReads(): Promise<ClaimsDiagnosticReadsGroup> {
       const [
+        deadEnds,
         entitiesCanonical,
         entitiesIndexBuilder,
         entitiesLabelHygiene,
@@ -790,6 +792,7 @@ export function openClaims(): ClaimsHandle {
         schemaIntegrity,
         schemaMutate,
       ] = await Promise.all([
+        import("./dead-ends.ts"),
         import("./entities/canonical.ts"),
         import("./entities/index-builder.ts"),
         import("./entities/label-hygiene.ts"),
@@ -802,6 +805,7 @@ export function openClaims(): ClaimsHandle {
         import("./schema-mutate.ts"),
       ]);
       return {
+        listDeadEnds: deadEnds.listDeadEnds,
         ENTITY_QUOTE_VARIANT_CAUSE: entitiesCanonical.ENTITY_QUOTE_VARIANT_CAUSE,
         anyDiffersOnlyByQuoteVariant: entitiesCanonical.anyDiffersOnlyByQuoteVariant,
         normalizeEntityName: entitiesCanonical.normalizeEntityName,

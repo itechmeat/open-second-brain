@@ -302,6 +302,7 @@ const READ_GROUPS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray
     "./entities/status-scope.ts": ["ENTITY_STATUS_SCOPE", "entityStatusInScope"],
   },
   diagnosticReads: {
+    "./dead-ends.ts": ["listDeadEnds"],
     "./entities/canonical.ts": [
       "ENTITY_QUOTE_VARIANT_CAUSE",
       "anyDiffersOnlyByQuoteVariant",

@@ -46,6 +46,7 @@ const CLOSURE_SIZES: Readonly<Record<string, number>> = {
   staleDependencies: 2,
   staleness: 1,
   storage: 3,
+  storageSizes: 2,
   vitals: 1,
   watchdog: 1,
 };
@@ -106,7 +107,15 @@ describe("the load shape of the upkeep door", () => {
     );
     // The reach of one payload is answered without the scan for its references.
     expect(closures.get("payloadReach")).toEqual(["payload-reach.ts"]);
-    for (const group of ["storage", "admission", "watchdog", "vitals", "actions", "payloads"]) {
+    for (const group of [
+      "storage",
+      "storageSizes",
+      "admission",
+      "watchdog",
+      "vitals",
+      "actions",
+      "payloads",
+    ]) {
       const heavy = closures
         .get(group)!
         .filter((file) => file.startsWith("hygiene/") || file.startsWith("maintenance/lane"));

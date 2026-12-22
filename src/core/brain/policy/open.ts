@@ -245,6 +245,7 @@ export interface PolicyDiagnosticSettingsGroup {
   resolveStorage: typeof import("./blocks/storage.ts").resolveStorage;
   INJECT_BUDGET_CHARS_DEFAULT: typeof import("./blocks/active.ts").INJECT_BUDGET_CHARS_DEFAULT;
   BRAIN_SESSION_PAYLOAD_DEFAULTS: typeof import("./blocks/sessions.ts").BRAIN_SESSION_PAYLOAD_DEFAULTS;
+  resolveLessonsPromotionScopes: typeof import("./blocks/lessons.ts").resolveLessonsPromotionScopes;
   resolveSessionPayloadPolicy: typeof import("./blocks/sessions.ts").resolveSessionPayloadPolicy;
   resolveEmbeddingSunsetDeclaration: typeof import("./blocks/embeddings.ts").resolveEmbeddingSunsetDeclaration;
   PERMISSIONS_SETTING_LABEL: typeof import("./permissions/document-source.ts").PERMISSIONS_SETTING_LABEL;
@@ -254,10 +255,14 @@ export interface PolicyDiagnosticSettingsGroup {
   PermissionsDocumentError: typeof import("./permissions/document.ts").PermissionsDocumentError;
   loadPermissionsDocument: typeof import("./permissions/document.ts").loadPermissionsDocument;
   denyRulesOutside: typeof import("./permissions/legacy-conflict.ts").denyRulesOutside;
-  REPAIR_CODE: typeof import("./signals/codes.ts").REPAIR_CODE;
-  resolveSignal: typeof import("./signals/registry.ts").resolveSignal;
   resolveVaultScopeAt: typeof import("./vault-scope/index.ts").resolveVaultScope;
   walkVaultScopeAt: typeof import("./vault-scope/index.ts").walkVaultScope;
+}
+
+/** The signals operation group: the names of the repairs and the next step of a finding. */
+export interface PolicyDiagnosticSignalsGroup {
+  REPAIR_CODE: typeof import("./signals/codes.ts").REPAIR_CODE;
+  resolveSignal: typeof import("./signals/registry.ts").resolveSignal;
 }
 
 /** The write binding operation group. */
@@ -302,6 +307,7 @@ export interface PolicyGroupMap {
   checkpoint: PolicyCheckpointGroup;
   upkeepSettings: PolicyUpkeepSettingsGroup;
   diagnosticSettings: PolicyDiagnosticSettingsGroup;
+  diagnosticSignals: PolicyDiagnosticSignalsGroup;
 }
 
 /** The name of one operation group. */
@@ -327,6 +333,7 @@ export interface PolicyHandle {
   checkpoint(): Promise<PolicyCheckpointGroup>;
   upkeepSettings(): Promise<PolicyUpkeepSettingsGroup>;
   diagnosticSettings(): Promise<PolicyDiagnosticSettingsGroup>;
+  diagnosticSignals(): Promise<PolicyDiagnosticSignalsGroup>;
   /** The operations a later module takes from the caller, loaded on demand. */
   rulePolicy(): Promise<RulePolicyPort>;
   /** The members of the named groups, loaded together. */
@@ -666,13 +673,12 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
           import("./blocks/health.ts"),
           import("./blocks/storage.ts"),
           import("./blocks/active.ts"),
+          import("./blocks/lessons.ts"),
           import("./blocks/sessions.ts"),
           import("./blocks/embeddings.ts"),
           import("./permissions/document-source.ts"),
           import("./permissions/document.ts"),
           import("./permissions/legacy-conflict.ts"),
-          import("./signals/codes.ts"),
-          import("./signals/registry.ts"),
           import("./vault-scope/index.ts"),
         ]);
       return load(
@@ -683,13 +689,12 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
           blocksHealth,
           blocksStorage,
           blocksActive,
+          blocksLessons,
           blocksSessions,
           blocksEmbeddings,
           permissionsDocumentSource,
           permissionsDocument,
           permissionsLegacyConflict,
-          signalsCodes,
-          signalsRegistry,
           vaultScopeIndex,
         ]) => {
           return {
@@ -702,6 +707,7 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
             resolveStorage: guard(blocksStorage.resolveStorage),
             INJECT_BUDGET_CHARS_DEFAULT: blocksActive.INJECT_BUDGET_CHARS_DEFAULT,
             BRAIN_SESSION_PAYLOAD_DEFAULTS: blocksSessions.BRAIN_SESSION_PAYLOAD_DEFAULTS,
+            resolveLessonsPromotionScopes: guard(blocksLessons.resolveLessonsPromotionScopes),
             resolveSessionPayloadPolicy: guard(blocksSessions.resolveSessionPayloadPolicy),
             resolveEmbeddingSunsetDeclaration: guard(
               blocksEmbeddings.resolveEmbeddingSunsetDeclaration,
@@ -715,13 +721,22 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
             PermissionsDocumentError: permissionsDocument.PermissionsDocumentError,
             loadPermissionsDocument: guard(permissionsDocument.loadPermissionsDocument),
             denyRulesOutside: guard(permissionsLegacyConflict.denyRulesOutside),
-            REPAIR_CODE: signalsCodes.REPAIR_CODE,
-            resolveSignal: guard(signalsRegistry.resolveSignal),
             resolveVaultScopeAt: guard(vaultScopeIndex.resolveVaultScope),
             walkVaultScopeAt: guard(vaultScopeIndex.walkVaultScope),
           };
         },
       );
+    },
+
+    async diagnosticSignals(): Promise<PolicyDiagnosticSignalsGroup> {
+      const loadModule = () =>
+        Promise.all([import("./signals/codes.ts"), import("./signals/registry.ts")]);
+      return load(loadModule, ([codes, registry]) => {
+        return {
+          REPAIR_CODE: codes.REPAIR_CODE,
+          resolveSignal: guard(registry.resolveSignal),
+        };
+      });
     },
 
     async rulePolicy(): Promise<RulePolicyPort> {

@@ -24,6 +24,7 @@ export type {
   UpkeepPayloadsGroup,
   UpkeepPayloadReachGroup,
   UpkeepStorageGroup,
+  UpkeepStorageSizesGroup,
   UpkeepAdmissionGroup,
   UpkeepStaleDependenciesGroup,
   UpkeepSourceRemovalGroup,
