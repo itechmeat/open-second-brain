@@ -9,8 +9,19 @@ import { runMigration } from "../../../src/core/store-migration/migrate.ts";
 import { runAutoStoreMigration } from "../../../src/core/store-migration/auto-worker.ts";
 import { migrateStore } from "../../../src/core/store-migration/outcome.ts";
 import { startAutoLegacyRemoval } from "../../../src/core/store-migration/auto-removal.ts";
-import { StoreMigrationHostMissingError } from "../../../src/core/store-migration/migration-host.ts";
-import { DetachedLauncherMissingError } from "../../../src/core/store-migration/detached-launcher.ts";
+import {
+  MissingOperationError,
+  requireOwnerProtection,
+  requirePlatformDirsEnv,
+} from "../../../src/core/paths/index.ts";
+import {
+  requireMigrationHost,
+  StoreMigrationHostMissingError,
+} from "../../../src/core/store-migration/migration-host.ts";
+import {
+  DetachedLauncherMissingError,
+  requireDetachedLauncher,
+} from "../../../src/core/store-migration/detached-launcher.ts";
 import { storeMigrationHost } from "../../../src/cli/store-migration-host.ts";
 
 describe("the store migration host record", () => {
@@ -65,4 +76,18 @@ describe("the store migration host record", () => {
       DetachedLauncherMissingError,
     );
   });
+});
+
+/** A catch that rethrows the refusal of a missing operation knows it by one class. */
+test("the four refusals of a missing host operation are one kind of error", () => {
+  const refusals: ReadonlyArray<[() => unknown, RegExp]> = [
+    [() => requireMigrationHost(undefined), /requires its host operations/],
+    [() => requireDetachedLauncher(undefined, "worker"), /worker requires its detached launch/],
+    [() => requireOwnerProtection(undefined), /owner protection is required/],
+    [() => requirePlatformDirsEnv(undefined, "worker"), /worker requires the platform directories/],
+  ];
+  for (const [refuse, message] of refusals) {
+    expect(refuse).toThrow(MissingOperationError);
+    expect(refuse).toThrow(message);
+  }
 });

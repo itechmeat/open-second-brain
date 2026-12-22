@@ -63,7 +63,7 @@
 
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { readTranscript, type TurnSignal } from "./lib/transcript.ts";
-import { deviceHookAuditDir } from "../src/core/view/auto-render.ts";
+import { deviceHookAuditDir } from "./lib/device-audit-dir.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { resolveHookModelVault } from "./lib/hook-vault.ts";

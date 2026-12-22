@@ -43,20 +43,20 @@ Compare the file lists with the open branches again before a slice starts.
 ## 1. Safety properties (design Decision 2)
 
 - [x] 1.1 Go through the tables of held and repaired properties and run each named test alone. Correct a row that names the wrong one. G1: write `step-order.test.ts`.
-- [ ] 1.2 G2: the fixture of runs an earlier release began, one for each stopped phase of a migration, then for a stopped rollback and removal. Check its form against the code of release 2.6.4.
+- [x] 1.2 G2: the fixture of runs an earlier release began, one for each stopped phase of a migration, then for a stopped rollback and removal. Check its form against the code of release 2.6.4.
 - [x] 1.3 G4: the foreign manifest.
 - [x] 1.4 G5: the unknown phase.
 - [x] 1.5 G6: the failed write of `state.json`.
-- [ ] 1.6 G6: the step `snapshot-taken` in `migrate.ts` and the kill there.
+- [x] 1.6 G6: the step `snapshot-taken` in `migrate.ts` and the kill there.
 - [x] 1.7 G9: two vaults in one process.
-- [ ] 1.8 G3: a store of an unknown format at the entries `newer-format.test.ts` does not cover.
+- [x] 1.8 G3: a store of an unknown format at the entries `newer-format.test.ts` does not cover.
 - [ ] 1.9 Run the replay and the fault patches. For G1 to G6 and G9 record one run with the behaviour disabled.
 
 ## 2. Names (design Decision 3)
 
 - [x] 2.1 Write `tests/contract/store-migration-direction.test.ts` with the edges of the base as its list.
 - [x] 2.2 The rows of part 1 that touch no file of the corrections: the kernel doors, the audit facts, the two schema names, the three grammars, the truth folder, `SWITCHED_SKILLS_DIR` and the preference field. Each owner keeps its name and its inventory; the door tests of claims, policy and rules stay unchanged.
-- [ ] 2.3 The rest: the three functions of the removal marker, `secretFolderOf`, and the imports of these names in the files the corrections change.
+- [x] 2.3 The rest: the three functions of the removal marker, `secretFolderOf`, and the imports of these names in the files the corrections change.
 
 ## 3. Ports (design Decision 4)
 
@@ -77,7 +77,7 @@ Each of 3.2 to 3.5 begins with the failing rows of G7 for its port, one for each
 
 ## 5. Light readers (design Decision 6)
 
-- [ ] 5.1 `hooks/lib/device-audit-dir.ts` and its four hooks.
+- [x] 5.1 `hooks/lib/device-audit-dir.ts` and its four hooks.
 - [ ] 5.2 `auto-removal-notice.ts` and `relocation-surface.ts` with their readers; the foreground import in `ensure-current.ts`.
 - [x] 5.3 The import of `store-move.ts` in `src/cli/store.ts` when its verb runs.
 - [ ] 5.4 M3 through `runAutoViewPass` and its callers of Decision 4; `runAutoTransition` stays a static import until 7.5. Measure `view-render` and the dream pass.

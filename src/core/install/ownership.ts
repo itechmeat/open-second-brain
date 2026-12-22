@@ -959,7 +959,7 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
   ],
   [
     "src/core/view/auto-render.ts",
-    "the view writer's hook stamp and fail-open hook audit sit below " +
+    "the view writer's hook stamp sits below " +
       "`deviceStateDirFor(<store id>)` from `store/store-paths.ts`, so there is no home or XDG " +
       "token in this file for the sweep to match on",
   ],

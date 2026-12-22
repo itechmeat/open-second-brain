@@ -37,12 +37,7 @@ import { purgeLostBoardHtml } from "../store/partition-leave.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";
 import { runAutoTransition } from "../store-migration/auto-transition.ts";
 import { deviceStateDirFor, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
-import {
-  DEVICE_HOOK_AUDIT_DIR,
-  VIEW_AUTO_PASS_FILE,
-  VIEW_AUTO_PASS_INTERVAL_MS,
-  VIEW_STATE_DIR,
-} from "./constants.ts";
+import { VIEW_AUTO_PASS_FILE, VIEW_AUTO_PASS_INTERVAL_MS, VIEW_STATE_DIR } from "./constants.ts";
 import type { BoardPageStep, PulseViewOperations } from "../pulse/view-operations.ts";
 import { requirePulseViewOperations } from "../pulse/view-operations.ts";
 import { runViewPass, type ViewPassReport } from "./render.ts";
@@ -203,20 +198,6 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
     return report;
   } catch (err) {
     return { status: "error", error: err instanceof Error ? err.message : String(err) };
-  }
-}
-
-/**
- * The device-local hook audit of this machine's store
- * (`<device state>/hook-audit`, design D14 item 1), or `null` when no
- * store is in use here. Never synced.
- */
-export function deviceHookAuditDir(configPath?: string): string | null {
-  try {
-    const store = inspectStore(resolveConfiguredStoreRoot(configPath).root);
-    return store === null ? null : join(deviceStateDirFor(store.storeId), DEVICE_HOOK_AUDIT_DIR);
-  } catch {
-    return null;
   }
 }
 

@@ -21,10 +21,10 @@ import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { resolveVault } from "../src/core/config.ts";
 import {
   autoViewAudit,
-  deviceHookAuditDir,
   runAutoViewPass,
   type AutoViewResult,
 } from "../src/core/view/auto-render.ts";
+import { deviceHookAuditDir } from "./lib/device-audit-dir.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { readHookInput } from "./lib/stdin.ts";
 import {

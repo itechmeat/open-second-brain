@@ -44,10 +44,10 @@ import { readPartition } from "../../src/core/store/state-digest.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
 import {
   autoViewAudit,
-  deviceHookAuditDir,
   runAutoViewPass,
   type AutoViewTrigger,
 } from "../../src/core/view/auto-render.ts";
+import { deviceHookAuditDir } from "../../hooks/lib/device-audit-dir.ts";
 import { DEVICE_HOOK_AUDIT_DIR, VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
 import {
   pulsePageFile,

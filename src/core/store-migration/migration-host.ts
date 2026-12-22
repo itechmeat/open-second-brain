@@ -7,7 +7,11 @@
  * it is absent.
  */
 
-import { requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
+import {
+  MissingOperationError,
+  requireOwnerProtection,
+  type OwnerProtection,
+} from "../paths/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { SelfHealUpgradeOutcome } from "./upgrade-state.ts";
 
@@ -42,7 +46,7 @@ export interface StoreMigrationHost {
 }
 
 /** Raised before any write when a portable migration operation got no host record. */
-export class StoreMigrationHostMissingError extends Error {
+export class StoreMigrationHostMissingError extends MissingOperationError {
   override readonly name = "StoreMigrationHostMissingError";
   constructor() {
     super("the store migration requires its host operations");

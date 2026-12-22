@@ -54,7 +54,9 @@ export function requirePlatformDirsEnv(
     typeof source.env !== "object" ||
     source.env === null
   ) {
-    throw new TypeError(`${consumer} requires the platform directories from host or entry code`);
+    throw new MissingOperationError(
+      `${consumer} requires the platform directories from host or entry code`,
+    );
   }
   return source;
 }
@@ -203,7 +205,7 @@ export function requireOwnerProtection(
   protectToOwner: OwnerProtection | undefined,
 ): OwnerProtection {
   if (typeof protectToOwner !== "function" || typeof protectToOwner.warn !== "function") {
-    throw new Error(
+    throw new MissingOperationError(
       "owner protection is required: supply the current-user restriction from host or entry code",
     );
   }
@@ -217,7 +219,7 @@ export function requireOwnerProtection(
  * `TypeError`.
  */
 export class MissingOperationError extends TypeError {
-  override readonly name = "MissingOperationError";
+  override readonly name: string = "MissingOperationError";
 }
 
 /**
