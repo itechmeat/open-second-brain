@@ -69,6 +69,8 @@ const RULES = ["PERSON_FACETS", "foldRuleSubjects", "heldBackFromAboutMe"];
 const PASS = [
   "pulse",
   "pulse.launch",
+  "pulse.launch.o2bCommand",
+  "pulse.launch.spawnSelfDetached",
   ...PULSE.map((m) => `pulse.${m}`),
   "rules",
   ...RULES.map((m) => `rules.${m}`),
@@ -77,6 +79,8 @@ const AUTO = [
   ...PASS,
   "host",
   ...["deviceId", "vault", "agent", "viewTarget", "viewTargetHost"].map((m) => `host.${m}`),
+  "host.viewTargetHost.configuredViewTargetDir",
+  "host.viewTargetHost.platform",
   "steps",
   "steps.importLateWrites",
   "steps.collectGarbage",
@@ -86,11 +90,11 @@ const DREAM = [...AUTO, "rules.holdBackMisfiled", "rules.writeRuleSummary"];
 const FOLDER = ["vault", "viewTarget"];
 const PAGE = ["servedAddress", "outdatedServers"];
 
-/** `ports` without the member `path` names (`record` or `record.member`). */
+/** `ports` without the member `path` names (`record`, `record.member` and so on down). */
 function without(ports: Loose, path: string): Loose {
-  const [record, member] = path.split(".") as [string, string?];
-  if (member === undefined) return { ...ports, [record]: undefined };
-  return { ...ports, [record]: { ...(ports[record] as Loose), [member]: undefined } };
+  const [record, ...rest] = path.split(".") as [string, ...string[]];
+  const left = rest.length === 0 ? undefined : without(ports[record] as Loose, rest.join("."));
+  return { ...ports, [record]: left };
 }
 
 interface Entry {
@@ -163,13 +167,12 @@ for (const [entry, { ports, members, run }] of Object.entries(ENTRIES)) {
     expect(refused).toBeInstanceOf(TypeError);
     expect((refused as Error).message).toStartWith(entry);
     expect(isMissingOperation(refused)).toBe(true);
-    const [record, member] = path.split(".") as [string, string?];
     const records = ["pulse", "rules", "host", "steps"];
     const absent = records.includes(path)
-      ? record === "pulse"
+      ? path === "pulse"
         ? "pulse view operations"
         : "operations from the caller"
-      : (member ?? record);
+      : path.split(".").at(-1)!;
     expect((refused as Error).message).toContain(absent);
     expect(tree(env.parent)).toEqual(before);
   });

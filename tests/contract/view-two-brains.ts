@@ -1,6 +1,6 @@
 /**
  * Fixture of the two-vault tests of the human view: brains that differ in
- * vault, store, configuration and view folder, a fixed row of passes and
+ * vault, store, device id, configuration and view folder, a fixed row of passes and
  * edits over each, and what one brain holds afterwards. Run as a script it
  * takes one brain through the row alone, in a process of its own.
  */
@@ -35,6 +35,8 @@ export const BRAIN_ENV = [
 
 export interface Brain {
   readonly name: string;
+  /** The device id of the brain, which claims the writer role in its store. */
+  readonly device: string;
   readonly dir: string;
   readonly vault: string;
   readonly root: string;
@@ -47,6 +49,7 @@ export function brainAt(parent: string, name: string): Brain {
   const dir = join(parent, name);
   return {
     name,
+    device: `dev-${name}`,
     dir,
     vault: join(dir, "vault"),
     root: join(dir, "store"),
@@ -55,12 +58,15 @@ export function brainAt(parent: string, name: string): Brain {
   };
 }
 
-const store = (brain: Brain): StoreHandle => openStore({ root: brain.root, device: "dev-a" });
+const store = (brain: Brain): StoreHandle => openStore({ root: brain.root, device: brain.device });
 
 /** Creates the store of `brain` with a rule and a note that name it. */
-export function seedBrain(brain: Brain): void {
+export function seedBrain(
+  brain: Brain,
+  partitions: ReadonlyArray<"shared" | "private"> = ["shared", "private"],
+): void {
   mkdirSync(brain.dir, { recursive: true });
-  initStore({ root: brain.root, partitions: ["shared", "private"] });
+  initStore({ root: brain.root, partitions });
   seedPreference(store(brain), START - 5000, "pref-a", {
     principle: `Only in ${brain.name}.`,
     status: "confirmed",
@@ -74,7 +80,7 @@ export function configure(brain: Brain): void {
   mkdirSync(brain.vault, { recursive: true });
   writeFileSync(
     brain.config,
-    `vault: ${brain.vault}\nstore_root: ${brain.root}\ndevice_id: dev-a\n` +
+    `vault: ${brain.vault}\nstore_root: ${brain.root}\ndevice_id: ${brain.device}\n` +
       `agent_name: agent-${brain.name}\nview_target: ${brain.view}\n`,
   );
 }

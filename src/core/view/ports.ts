@@ -86,6 +86,9 @@ export interface ViewDreamPorts extends ViewAutoPorts {
 /** The members of the pulse operations one render calls, itself or through the board's refresh. */
 const PASS_PULSE = ["renderPage", "refreshPage", "servedAddress", "outdatedServers"] as const;
 
+/** The launch operations the board's refresh starts its change command with. */
+const PASS_LAUNCH = ["o2bCommand", "spawnSelfDetached"] as const;
+
 /** The members of {@link ViewRuleOperations} that are functions. */
 const PASS_RULES = ["foldRuleSubjects", "heldBackFromAboutMe"] as const;
 
@@ -96,6 +99,7 @@ export function requireViewPassPorts(
 ): void {
   requirePulseViewOperations(ports.pulse, entry);
   requirePolicyOperations(ports.pulse, PASS_PULSE, entry);
+  requirePolicyOperations(ports.pulse?.launch, PASS_LAUNCH, entry);
   requirePolicyOperations(ports.rules, PASS_RULES, entry);
   requireOperationFacts(ports.rules, ["PERSON_FACETS"], entry);
 }
@@ -105,6 +109,9 @@ export function requireViewAutoPorts(ports: Partial<ViewAutoPorts>, entry: strin
   requireViewPassPorts(ports, entry);
   requirePolicyOperations(ports.host, ["deviceId", "vault", "agent", "viewTarget"], entry);
   requireOperationFacts(ports.host, ["viewTargetHost"], entry);
+  // Asked inside a catch that takes a failure for an unresolved folder.
+  requirePolicyOperations(ports.host?.viewTargetHost, ["configuredViewTargetDir"], entry);
+  requireOperationFacts(ports.host?.viewTargetHost, ["platform"], entry);
   requirePolicyOperations(ports.steps, ["importLateWrites", "collectGarbage"], entry);
 }
 

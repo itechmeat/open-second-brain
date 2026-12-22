@@ -75,41 +75,48 @@ function placed(seeded: string, names: ReadonlyArray<string>): { parent: string;
 const digest = (dir: string): string[] =>
   files(dir).map((rel) => `${rel} ${sha256Hex(readFileSync(join(dir, rel)))}`);
 
-test("two brains in turn end as each alone, and a third the environment names stays untouched", () => {
-  const seeded = mkTemp("o2b-view-brains-seed-");
-  useHome(seeded);
-  for (const name of ["birch", "maple", "aspen"]) seedBrain(brainAt(seeded, name));
+test.each([
+  ["both partitions", ["shared", "private"]],
+  ["the shared partition alone", ["shared"]],
+] as const)(
+  "two brains with %s in turn end as each alone, and a third the environment names stays untouched",
+  (_name, partitions) => {
+    const seeded = mkTemp("o2b-view-brains-seed-");
+    useHome(seeded);
+    for (const name of ["birch", "maple", "aspen"]) seedBrain(brainAt(seeded, name), partitions);
 
-  const together = placed(seeded, ["birch", "maple", "aspen"]);
-  useHome(together.parent);
-  const [first, second, third] = together.brains as [Brain, Brain, Brain];
-  process.env["OPEN_SECOND_BRAIN_CONFIG"] = third.config;
-  const untouched = digest(third.dir);
-  const answers = runInTurn([first, second]);
-  expect(answers.get("birch")!.at(-1)).toBe("rendered");
-  expect(digest(third.dir)).toEqual(untouched);
-
-  for (const brain of [first, second]) {
-    const other = brain === first ? second : first;
-    const now = held(brain);
-    const text = JSON.stringify([now, answers.get(brain.name)]);
-    expect(text).toContain(`Only in ${brain.name}, shorter`);
-    expect(text).toContain(`agent-${brain.name}`);
-    for (const stranger of [other.name, third.name]) expect(text).not.toContain(stranger);
-
-    const alone = placed(seeded, [brain.name]);
-    const env: Record<string, string | undefined> = { ...process.env, ...useHome(alone.parent) };
-    delete env["OPEN_SECOND_BRAIN_CONFIG"];
-    const child = Bun.spawnSync(
-      [process.execPath, join(import.meta.dir, "view-two-brains.ts"), alone.parent, brain.name],
-      { env, stdout: "pipe", stderr: "pipe" },
-    );
-    expect(child.stderr.toString()).toBe("");
-    expect(child.exitCode).toBe(0);
-    expect(JSON.parse(child.stdout.toString())).toEqual({
-      answers: answers.get(brain.name),
-      held: JSON.parse(JSON.stringify(now)),
-    });
+    const together = placed(seeded, ["birch", "maple", "aspen"]);
     useHome(together.parent);
-  }
-});
+    const [first, second, third] = together.brains as [Brain, Brain, Brain];
+    process.env["OPEN_SECOND_BRAIN_CONFIG"] = third.config;
+    const untouched = digest(third.dir);
+    const answers = runInTurn([first, second]);
+    expect(answers.get("birch")!.at(-1)).toBe("rendered");
+    expect(digest(third.dir)).toEqual(untouched);
+
+    for (const brain of [first, second]) {
+      const other = brain === first ? second : first;
+      const now = held(brain);
+      const text = JSON.stringify([now, answers.get(brain.name)]);
+      expect(text).toContain(`Only in ${brain.name}, shorter`);
+      expect(text).toContain(`agent-${brain.name}`);
+      expect(text).toContain(brain.device);
+      for (const stranger of [other.name, third.name]) expect(text).not.toContain(stranger);
+
+      const alone = placed(seeded, [brain.name]);
+      const env: Record<string, string | undefined> = { ...process.env, ...useHome(alone.parent) };
+      delete env["OPEN_SECOND_BRAIN_CONFIG"];
+      const child = Bun.spawnSync(
+        [process.execPath, join(import.meta.dir, "view-two-brains.ts"), alone.parent, brain.name],
+        { env, stdout: "pipe", stderr: "pipe" },
+      );
+      expect(child.stderr.toString()).toBe("");
+      expect(child.exitCode).toBe(0);
+      expect(JSON.parse(child.stdout.toString())).toEqual({
+        answers: answers.get(brain.name),
+        held: JSON.parse(JSON.stringify(now)),
+      });
+      useHome(together.parent);
+    }
+  },
+);
