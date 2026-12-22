@@ -98,7 +98,7 @@ describe("brain_note_lifecycle registration", () => {
   });
 });
 
-describe("folder actions through the tool", () => {
+describe("note actions through the tool", () => {
   test.skipIf(CHMOD_CANNOT_DENY)(
     "an unrestricted local call names the page it could not read",
     async () => {
@@ -110,6 +110,32 @@ describe("folder actions through the tool", () => {
         const res = (await tool.handler(local, {
           action: "delete",
           path: "Notes/Alpha.md",
+          apply: false,
+        })) as ToolResult;
+        const references = res["references"] as Record<string, unknown>;
+        expect(references["unread_files"]).toEqual([
+          { path: "Notes/Closed.md", reason: expect.any(String) },
+        ]);
+      } finally {
+        chmodSync(join(vault, "Notes/Closed.md"), 0o600);
+      }
+    },
+  );
+});
+
+describe("folder actions through the tool", () => {
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "an unrestricted local folder action names the page it could not read",
+    async () => {
+      note("Projects/Old/a.md", "alpha\n");
+      note("Notes/Closed.md", "[[Old]]\n");
+      chmodSync(join(vault, "Notes/Closed.md"), 0o000);
+      try {
+        const local = { ...ctx, reach: TRANSPORT_REACH.local };
+        const res = (await tool.handler(local, {
+          action: "move-folder",
+          path: "Projects/Old",
+          to: "Archive",
           apply: false,
         })) as ToolResult;
         const references = res["references"] as Record<string, unknown>;

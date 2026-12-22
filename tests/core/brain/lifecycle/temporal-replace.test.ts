@@ -1,9 +1,10 @@
-import { test, expect, beforeEach, afterEach } from "bun:test";
+import { test, expect, beforeEach, afterEach, spyOn } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { parseFrontmatter, writeFrontmatter } from "../../../../src/core/vault.ts";
+import * as vaultModule from "../../../../src/core/vault.ts";
 import { readLogDay } from "../../../../src/core/brain/log-jsonl.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
 import { isValidAt } from "../../../../src/core/paths/index.ts";
@@ -226,4 +227,67 @@ test("a successor that cannot be changed safely leaves the predecessor untouched
   // Not written and rolled back: the file itself is the same one.
   const { ino, mtimeNs } = statSync(pred, { bigint: true });
   expect([ino, mtimeNs]).toEqual([before.ino, before.mtimeNs]);
+});
+
+test("a failed successor write rolls the predecessor back to its captured bytes", () => {
+  const pred = join(vault, writeFact("old"));
+  const succ = join(vault, writeFact("new"));
+  const predBefore = readFileSync(pred, "utf8");
+  const succBefore = readFileSync(succ, "utf8");
+  const real = vaultModule.writeEditedPage;
+  let calls = 0;
+  const spy = spyOn(vaultModule, "writeEditedPage").mockImplementation(((path, raw, next) => {
+    calls += 1;
+    if (calls === 2) throw new vaultModule.FrontmatterEditError("successor refused");
+    return real(path, raw, next);
+  }) as typeof real);
+  try {
+    expect(() =>
+      temporalReplace({
+        host: LIFECYCLE_HOST,
+        vault,
+        predecessor: "Brain/preferences/pref-old.md",
+        successor: "Brain/preferences/pref-new.md",
+        at: AT,
+        agent: "t",
+      }),
+    ).toThrow(/failed to write the fact pair/);
+  } finally {
+    spy.mockRestore();
+  }
+  expect(readFileSync(pred, "utf8")).toBe(predBefore);
+  expect(readFileSync(succ, "utf8")).toBe(succBefore);
+});
+
+test("rollback keeps a predecessor edited again after its write and reports the conflict", () => {
+  const pred = join(vault, writeFact("old"));
+  const succ = join(vault, writeFact("new"));
+  const succBefore = readFileSync(succ, "utf8");
+  const edited = "# newer edit\n";
+  const real = vaultModule.writeEditedPage;
+  let calls = 0;
+  const spy = spyOn(vaultModule, "writeEditedPage").mockImplementation(((path, raw, next) => {
+    calls += 1;
+    if (calls === 2) {
+      writeFileSync(pred, edited);
+      throw new vaultModule.FrontmatterEditError("successor refused");
+    }
+    return real(path, raw, next);
+  }) as typeof real);
+  try {
+    expect(() =>
+      temporalReplace({
+        host: LIFECYCLE_HOST,
+        vault,
+        predecessor: "Brain/preferences/pref-old.md",
+        successor: "Brain/preferences/pref-new.md",
+        at: AT,
+        agent: "t",
+      }),
+    ).toThrow(/rollback of Brain\/preferences\/pref-old\.md was skipped because it changed again/);
+  } finally {
+    spy.mockRestore();
+  }
+  expect(readFileSync(pred, "utf8")).toBe(edited);
+  expect(readFileSync(succ, "utf8")).toBe(succBefore);
 });
