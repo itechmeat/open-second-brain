@@ -175,7 +175,7 @@ An importer under `src/core/` that calls a notes operation synchronously below i
 #### Scenario: The recorded importers
 
 - **WHEN** the D1 entries whose target lies in the module and whose file lies under `src/` are listed
-- **THEN** they name the 16 files design Decision 13 item 9 lists as staying and no other
+- **THEN** they name the 14 files design Decision 13 item 9 lists as staying and no other
 
 ### Requirement: A synchronous importer takes notes operations from its caller
 

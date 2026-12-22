@@ -10,6 +10,7 @@ import {
 } from "../../../src/core/brain/explorer.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 
 let vault: string;
 
@@ -29,6 +30,7 @@ afterEach(() => {
 describe("explorer deep-link", () => {
   test("renderExportedHtml substitutes vault path", () => {
     const graph = collectExplorerData(vault, {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     });
@@ -39,6 +41,7 @@ describe("explorer deep-link", () => {
 
   test("renderExportedHtml with no vault path renders empty", () => {
     const graph = collectExplorerData(vault, {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     });

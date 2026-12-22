@@ -57,7 +57,10 @@
  * named by the ports of `src/core/brain/notes/note-walk.ts`: a member of
  * `Pick<Rules<Name>Group, "<member>">` is the member the rules opener
  * forwards, and one of `Pick<Claims<Name>Group, "<member>">` the member the
- * claims opener forwards. Such a member passed on as a
+ * claims opener forwards. The ports of the link graph files name theirs the
+ * same way, beside the members typed by the group member of their own name,
+ * and a member typed `typeof <member>` there is the link graph function its
+ * opener forwards. Such a member passed on as a
  * value (`host: { writePreference: policy.writePreference }`) counts as a
  * call, like every other function passed as a value. A handle of the
  * rules door or the claims door taken in one
@@ -226,18 +229,20 @@ function openerGroupFiles(open: string): Array<{ readonly group: string; readonl
 export function reachableModules(roots: CensusRoots = ROOTS): string[] {
   const seen = new Set<string>();
   const queue = tsFiles(join(roots.src, "mcp"));
-  const { notes } = lightDoorsOf(roots.src);
-  /** The groups of the notes handle a reachable module loads. */
-  const loaded = new Set<string>();
-  const loadsGroup = (group: string): boolean =>
+  const { notes, linkGraph } = lightDoorsOf(roots.src);
+  /** The doors followed group by group, each with the groups a reachable module loads. */
+  const byGroup = [notes, linkGraph].map((door) => ({ door, loaded: new Set<string>() }));
+  const loadsGroup = (loaded: ReadonlySet<string>, group: string): boolean =>
     group === OUTSIDE_A_METHOD || loaded.has(group) || loaded.has(ANY_GROUP);
   /** The files of the loaded groups not yet seen, once the opener is reached; they may load further groups. */
   const pendingGroupFiles = (): string[] =>
-    seen.has(notes.open)
-      ? openerGroupFiles(notes.open)
-          .filter(({ group, file }) => loadsGroup(group) && !seen.has(file))
-          .map(({ file }) => file)
-      : [];
+    byGroup
+      .filter(({ door }) => seen.has(door.open))
+      .flatMap(({ door, loaded }) =>
+        openerGroupFiles(door.open)
+          .filter(({ group, file }) => loadsGroup(loaded, group) && !seen.has(file))
+          .map(({ file }) => file),
+      );
   for (;;) {
     if (queue.length === 0) queue.push(...pendingGroupFiles());
     const file = queue.pop();
@@ -245,14 +250,16 @@ export function reachableModules(roots: CensusRoots = ROOTS): string[] {
     if (seen.has(file)) continue;
     seen.add(file);
     const src = source(file);
-    if (file === notes.open) continue;
+    if (byGroup.some(({ door }) => file === door.open)) continue;
     // The door itself loads its opener alone: its other statements re-export types.
-    if (file === notes.door) {
-      queue.push(notes.open);
+    const own = byGroup.find(({ door }) => file === door.door);
+    if (own !== undefined) {
+      queue.push(own.door.open);
       continue;
     }
-    if (src.includes(notes.opener)) {
-      const [forms] = openerForms(src, [openerOf(notes, file)]);
+    for (const { door, loaded } of byGroup) {
+      if (!src.includes(door.opener)) continue;
+      const [forms] = openerForms(src, [openerOf(door, file)]);
       for (const group of forms!.groups) loaded.add(group);
     }
     const paths = [
@@ -603,47 +610,105 @@ function policyPortOf(src: string): ReadonlyMap<string, PolicyMember> {
   return out;
 }
 
-/** The rules and claims operations a notes writer reads from its caller, by the door that serves them. */
-interface NotesPort {
-  readonly rules: ReadonlySet<string>;
-  readonly claims: ReadonlySet<string>;
+/** The operations the files of one module read from their caller, by the door that serves them. */
+interface CallerPort {
+  readonly label: string;
+  readonly members: ReadonlyMap<keyof LightDoors, ReadonlySet<string>>;
 }
 
-/** A `Pick` of a rules group or a claims group in the notes ports, with its member names. */
-const NOTES_PORT_PICK =
-  /Pick<\s*(Rules|Claims)[A-Za-z]+Group\s*,\s*((?:\|?\s*"[A-Za-z0-9_$]+"\s*)+),?\s*>/g;
+/** The door that serves the groups whose type names start with each prefix. */
+const PORT_DOORS: Readonly<Record<string, keyof LightDoors>> = {
+  Rules: "rules",
+  Claims: "claims",
+  Notes: "notes",
+};
 
-/** A rules group or a claims group, or the module of either door, named in the notes ports. */
-const NOTES_PORT_SOURCE =
-  /(?:Rules|Claims)[A-Za-z]+Group|import\(\s*"[^"]*\/(?:rules|claims)\/index\.ts"/;
+/** A `Pick` of a rules, claims or notes group in a port, with its member names. */
+const PORT_PICK =
+  /Pick<\s*(Rules|Claims|Notes)[A-Za-z]+Group\s*,\s*((?:\|?\s*"[A-Za-z0-9_$]+"\s*)+),?\s*>/g;
+
+/** A port member typed by the group member of its own name. */
+const PORT_NAMED =
+  /readonly\s+([A-Za-z0-9_$]+)\s*:\s*(Rules|Claims|Notes)[A-Za-z]+Group\[\s*"\1"\s*,?\s*\]/g;
+
+/** A port member typed by the function of its own name in the same module. */
+const PORT_OWN = /readonly\s+([A-Za-z0-9_$]+)\s*:\s*typeof\s+\1\s*;/g;
+
+/** A rules, claims or notes group, or the module of the rules or claims door, named in a port. */
+const PORT_SOURCE =
+  /(?:Rules|Claims|Notes)[A-Za-z]+Group|import\(\s*"[^"]*\/(?:rules|claims)\/index\.ts"/;
+
+/** The members the text `declarations` picks from a group, refusing a group named in any other form; `named` admits the indexed form. */
+function portMembers(
+  label: string,
+  declarations: string,
+  into: Map<keyof LightDoors, Set<string>>,
+  named: boolean,
+): void {
+  const add = (prefix: string, member: string): void => {
+    const door = PORT_DOORS[prefix]!;
+    into.set(door, (into.get(door) ?? new Set()).add(member));
+  };
+  let rest = declarations
+    .replace(COMMENT, "")
+    .replace(/^import type \{[^}]*\} from "[^"]+";$/gm, "")
+    .replace(PORT_PICK, (_, prefix: string, members: string) => {
+      for (const member of members.matchAll(/"([A-Za-z0-9_$]+)"/g)) add(prefix, member[1]!);
+      return "";
+    });
+  if (named) {
+    rest = rest.replace(PORT_NAMED, (_, member: string, prefix: string) => {
+      add(prefix, member);
+      return "";
+    });
+  }
+  const unread = PORT_SOURCE.exec(rest);
+  if (unread !== null) {
+    throw new Error(`the ${label} ports name ${unread[0]} in a form the census does not follow`);
+  }
+}
 
 /**
- * The members the port types of `note-walk.ts` pick from a rules group or
- * a claims group. A group is named there by a `Pick` with literal member
- * names only; any other form is refused, so none drops an edge unseen.
+ * The members the port types of `note-walk.ts` pick from a group. A group
+ * is named there by a `Pick` with literal member names only; any other
+ * form is refused, so none drops an edge unseen.
  */
-function notesPortOf(src: string): NotesPort {
-  const rules = new Set<string>();
-  const claims = new Set<string>();
-  let declarations: string;
+function notesPortOf(src: string): CallerPort {
+  const members = new Map<keyof LightDoors, Set<string>>();
+  let declarations = "";
   try {
     declarations = readFileSync(join(src, "core", "brain", "notes", "note-walk.ts"), "utf8");
   } catch {
-    return { rules, claims };
+    // A tree with no notes module has no notes port.
   }
-  for (const m of declarations.matchAll(NOTES_PORT_PICK)) {
-    const into = m[1] === "Claims" ? claims : rules;
-    for (const member of m[2]!.matchAll(/"([A-Za-z0-9_$]+)"/g)) into.add(member[1]!);
+  portMembers("notes", declarations, members, false);
+  return { label: "notes", members };
+}
+
+/**
+ * The members the port types of the link graph files name: a member a
+ * `Pick` takes from a group, one typed by the group member of its own
+ * name, and one typed `typeof <member>`, which is the link graph function
+ * a composer passes on. Any other form of a group is refused.
+ */
+function linkGraphPortOf(src: string): CallerPort {
+  const members = new Map<keyof LightDoors, Set<string>>();
+  const dir = join(src, "core", "brain", "link-graph");
+  let files: string[] = [];
+  try {
+    files = tsFiles(dir);
+  } catch {
+    // A tree with no link graph module has no link graph port.
   }
-  const rest = declarations
-    .replace(COMMENT, "")
-    .replace(/^import type \{[^}]*\} from "[^"]+";$/gm, "")
-    .replace(NOTES_PORT_PICK, "");
-  const unread = NOTES_PORT_SOURCE.exec(rest);
-  if (unread !== null) {
-    throw new Error(`the notes ports name ${unread[0]} in a form the census does not follow`);
+  const own = new Set<string>();
+  for (const file of files) {
+    if (file === join(dir, "open.ts") || file === join(dir, "index.ts")) continue;
+    const declarations = readFileSync(file, "utf8");
+    portMembers("link graph", declarations, members, true);
+    for (const m of declarations.replace(COMMENT, "").matchAll(PORT_OWN)) own.add(m[1]!);
   }
-  return { rules, claims };
+  members.set("linkGraph", own);
+  return { label: "link graph", members };
 }
 
 /** A name, or a `ns.name` pair, passed as a value. */
@@ -949,6 +1014,7 @@ interface LightDoors {
   readonly rules: LightDoor;
   readonly claims: LightDoor;
   readonly notes: LightDoor;
+  readonly linkGraph: LightDoor;
 }
 
 /** The opener of `door` as `file` names it. */
@@ -970,6 +1036,7 @@ function lightDoorsOf(src: string): LightDoors {
     rules: doorOf("rules", "openRules"),
     claims: doorOf("claims", "openClaims"),
     notes: doorOf("brain/notes", "openNotes"),
+    linkGraph: doorOf("brain/link-graph", "openLinkGraph"),
   };
 }
 
@@ -1083,8 +1150,8 @@ function callGraph(
   modules: ReadonlyArray<string>,
   claimsPort: ReadonlySet<string>,
   policyPort: ReadonlyMap<string, PolicyMember>,
-  notesPort: NotesPort,
-  { rules, claims, notes }: LightDoors,
+  callerPorts: ReadonlyArray<CallerPort>,
+  lightDoors: LightDoors,
 ): {
   nodes: Map<string, Node>;
   byFile: Map<string, Map<string, Node[]>>;
@@ -1092,7 +1159,8 @@ function callGraph(
   const nodes = new Map<string, Node>();
   const byFile = new Map<string, Map<string, Node[]>>();
   const links = new Map<string, ModuleLinks>();
-  const doors = [rules, claims, notes];
+  const { rules, claims, notes, linkGraph } = lightDoors;
+  const doors = [rules, claims, notes, linkGraph];
   const linkOf = (file: string): ModuleLinks => {
     let l = links.get(file);
     if (l === undefined) {
@@ -1149,14 +1217,16 @@ function callGraph(
   // The member blocks of each opener are read once, so a line the census cannot resolve fails it.
   for (const { open } of doors) if (modules.includes(open)) linkOf(open);
   // Every member a port names is one its door forwards, whether a function reads it or not.
-  for (const [port, names, from] of [
-    ["notes", notesPort.rules, rules],
-    ["notes", notesPort.claims, claims],
-    ["claims", claimsPort, claims],
-  ] as const) {
+  const portsByDoor = [
+    ...callerPorts.flatMap(({ label, members }) =>
+      [...members].map(([door, names]) => ({ label, names, from: lightDoors[door] })),
+    ),
+    { label: "claims", names: claimsPort, from: claims },
+  ];
+  for (const { label, names, from } of portsByDoor) {
     for (const name of names) {
       if (linkOf(from.open).reexports.has(name)) continue;
-      throw new Error(`the ${port} port member "${name}" names nothing its door forwards`);
+      throw new Error(`the ${label} port member "${name}" names nothing its door forwards`);
     }
   }
   for (const file of modules) {
@@ -1202,12 +1272,12 @@ function callGraph(
           const member = policyPort.get(name);
           if (member !== undefined) {
             for (const t of exported(member.file, member.name, new Set())) n.callees.add(t.id);
-          } else if (notesPort.rules.has(name)) {
-            forwarded(rules, file, n.fn.start, name);
-            for (const t of exported(rules.open, name, new Set())) n.callees.add(t.id);
-          } else if (notesPort.claims.has(name)) {
-            forwarded(claims, file, n.fn.start, name);
-            for (const t of exported(claims.open, name, new Set())) n.callees.add(t.id);
+            continue;
+          }
+          for (const { names, from } of portsByDoor) {
+            if (!names.has(name)) continue;
+            forwarded(from, file, n.fn.start, name);
+            for (const t of exported(from.open, name, new Set())) n.callees.add(t.id);
           }
         }
       }
@@ -1247,7 +1317,7 @@ export function scanCensus(roots: CensusRoots = ROOTS): CensusSite[] {
     modules,
     claimsPortOf(SRC),
     policyPortOf(SRC),
-    notesPortOf(SRC),
+    [notesPortOf(SRC), linkGraphPortOf(SRC)],
     lightDoorsOf(SRC),
   );
   // The readers of the caller's fold, to a fixed point over the graph.

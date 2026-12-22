@@ -51,7 +51,7 @@ import {
   SIGNAL_STATE_KIND,
   type SignalLifecycle,
 } from "../store/fold-signals.ts";
-import { parseHlc } from "../store/hlc.ts";
+import { parseHlc } from "../store-engine/index.ts";
 import { memoryEntities, memorySource, SIGNAL_FOLDER } from "../store/read/memory-ids.ts";
 import type { ReadContext } from "../store/read/read-context.ts";
 import type { StorePreference, StoreSignal } from "../store/read/store-entities.ts";

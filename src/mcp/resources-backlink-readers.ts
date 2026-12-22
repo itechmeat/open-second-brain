@@ -4,15 +4,14 @@
  * dispatch happens through that module's `readResource`.
  */
 
-import { buildBacklinkIndex } from "../core/brain/link-graph/backlinks.ts";
-import type { BacklinkRef } from "../core/brain/link-graph/backlinks.ts";
+import type { BacklinkRef } from "../core/brain/link-graph/index.ts";
 import { normaliseWikilinkTarget } from "../core/brain/wikilink.ts";
 import { recordRefs } from "../core/brain/log-events-at-reach.ts";
 import { deliveryRelForBrainArtifact, UNPROBED_DELIVERY_REL } from "./brain/reach-events.ts";
 import { MCPError } from "./protocol.ts";
 import { INVALID_PARAMS } from "../core/serving/index.ts";
 import type { RequestView, ResourceContent, ResourceContext } from "./resources-shared.ts";
-import { MIME_MARKDOWN, deliveryFor } from "./resources-shared.ts";
+import { MIME_MARKDOWN, deliveryFor, requireBacklinkIndex } from "./resources-shared.ts";
 
 export function readBacklinks(
   ctx: ResourceContext,
@@ -36,7 +35,9 @@ export function readBacklinks(
   // not-found path at all (an unknown target is a legitimate zero), so a
   // refusal here would be the one response shape that proves the page
   // exists. The echoed target is the caller's own argument.
-  const index = buildBacklinkIndex(ctx.vault, view.ownerScope, {
+  const policy = requireBacklinkIndex(ctx, "readBacklinks");
+  const index = policy.buildBacklinkIndex(ctx.vault, view.ownerScope, {
+    policy,
     withholdsPrivate: view.refs.withholdsPrivate === true,
   });
   // Every spelling the target answers to across its retirement: a

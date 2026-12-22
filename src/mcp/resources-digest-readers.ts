@@ -34,9 +34,13 @@ import { TRANSPORT_REACH, resolvedTransportReach } from "../core/graph/transport
 import { MCPError } from "./protocol.ts";
 import { INTERNAL_ERROR } from "../core/serving/index.ts";
 import type { RequestView, ResourceContent, ResourceContext } from "./resources-shared.ts";
-import { MIME_MARKDOWN, deliveryFor, readMarkdown } from "./resources-shared.ts";
+import {
+  MIME_MARKDOWN,
+  deliveryFor,
+  readMarkdown,
+  requireBacklinkIndex,
+} from "./resources-shared.ts";
 import { withPrivateShown } from "../core/store/caller-reach.ts";
-import { storePagesIn } from "../core/rules/memory-pages.ts";
 
 /**
  * Vault-relative paths of the two generated digest files, the probes the
@@ -158,13 +162,14 @@ export function readDigestLatest(
   uri: string,
   view: RequestView,
 ): ResourceContent {
+  const { buildBacklinkIndex, storePagesIn } = requireBacklinkIndex(ctx, "readDigestLatest");
   const { MergeChainError, resolveCanonicalId } = ctx.policy;
   const mergedLinks = { MergeChainError, resolveCanonicalId };
   requirePolicyOperations(mergedLinks, MERGED_LINK_POLICY_MEMBERS, "readDigestLatest");
   const rendered = renderDigest(
     ctx.vault,
     {
-      policy: { ...ctx.policy, ...(mergedLinks as MergedLinkPolicy) },
+      policy: { ...ctx.policy, buildBacklinkIndex, ...(mergedLinks as MergedLinkPolicy) },
       storePagesIn,
       format: "markdown",
       ...(view.refs.filtersNothing ? {} : { readable: view.refs.visible }),

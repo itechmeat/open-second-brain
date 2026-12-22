@@ -25,7 +25,6 @@
         "core/markdown-fence.ts",
         "core/diff.ts",
         "core/shell-quote.ts",
-        "core/tags.ts",
         "core/brain/yaml-parse.ts",
         "core/brain/wikilink.ts",
         "core/brain/tag-syntax.ts",
@@ -195,6 +194,7 @@
         "core/decision-model",
         "core/integrity",
         "core/paths",
+        "core/store-engine",
         "core/text"
       ]
     },
@@ -269,19 +269,15 @@
       "groups": [],
       "hypothesis": false,
       "allow": [
-        "core/audit",
         "core/brain/notes",
         "core/brain/policy",
         "core/claims",
-        "core/egress",
-        "core/fs",
-        "core/graph",
         "core/integrity",
         "core/paths",
         "core/rules",
-        "core/store-engine",
         "core/text"
-      ]
+      ],
+      "intended": ["core/audit", "core/egress", "core/fs", "core/graph", "core/store-engine"]
     },
     {
       "name": "core/search",
@@ -566,7 +562,6 @@
       "allow": [
         "core/audit",
         "core/board",
-        "core/brain/link-graph",
         "core/brain/notes",
         "core/brain/policy",
         "core/brain/portability",
@@ -687,11 +682,17 @@
         "core/brain/host-memory-*.ts"
       ],
       "hypothesis": true,
-      "allow": ["core/brain/notes", "core/brain/policy", "core/claims", "core/paths", "core/rules"],
+      "allow": [
+        "core/brain/link-graph",
+        "core/brain/notes",
+        "core/brain/policy",
+        "core/claims",
+        "core/paths",
+        "core/rules"
+      ],
       "intended": [
         "core/audit",
         "core/board",
-        "core/brain/link-graph",
         "core/delivery",
         "core/dream",
         "core/egress",

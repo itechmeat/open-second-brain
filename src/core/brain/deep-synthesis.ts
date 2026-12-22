@@ -28,7 +28,7 @@ import type {
 } from "../search/types.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import { buildEntityIndex } from "../claims/entities/index-builder.ts";
-import { extractWikilinkRichBodies, parseWikilinkRich } from "./link-graph/parse-wikilink.ts";
+import { extractWikilinkRichBodies, parseWikilinkRich } from "./wikilink.ts";
 import { fileAgeMs, msToWholeDays } from "./time.ts";
 import type { InsightCandidate } from "../commitments/triggers/types.ts";
 import {

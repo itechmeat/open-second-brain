@@ -6,7 +6,7 @@ import {
   SessionCoverageEntityUnknownError,
   SessionCoverageInfeasibleError,
 } from "../../../core/brain/session-recall.ts";
-import { MINED_KEY_MAX_LENGTH } from "../../../core/brain/link-graph/session-mining.ts";
+import { MINED_KEY_MAX_LENGTH } from "../../../core/paths/index.ts";
 import { resolveTimeRange } from "../../../core/search/time-range.ts";
 import { SearchError } from "../../../core/search/types.ts";
 import { CliError, brainVerbContext, parse } from "../helpers.ts";

@@ -84,6 +84,7 @@ import {
   listResourceTemplates,
   readResource,
   resourceReadsMergedLinks,
+  resourceReadsBacklinks,
 } from "./resources.ts";
 import { evaluateToolSurface, findTool } from "./tools.ts";
 import {
@@ -831,6 +832,9 @@ export class MCPServer {
     if (this.vault === null) throw vaultRequired(undefined);
     const policy = {
       ...(await openRulePolicy()),
+      ...(resourceReadsBacklinks(uri)
+        ? await (await import("./rule-claims-operations.ts")).resourceBacklinkOperations()
+        : {}),
       ...(resourceReadsMergedLinks(uri)
         ? await (await import("./rule-claims-operations.ts")).mergedLinkOperations()
         : {}),

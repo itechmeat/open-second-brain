@@ -123,7 +123,7 @@ export type {
 
 // ----- Backlink index -------------------------------------------------------
 export { buildBacklinkIndex, backlinkCount } from "./link-graph/backlinks.ts";
-export type { BacklinkIndex, BacklinkRef, BacklinkSourceKind } from "./link-graph/backlinks.ts";
+export type { BacklinkIndex, BacklinkRef, BacklinkSourceKind } from "./link-graph/index.ts";
 
 // ----- Operational status ---------------------------------------------------
 export { computeBrainStatus } from "../delivery/status.ts";

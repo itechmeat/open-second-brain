@@ -19,6 +19,8 @@ import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { MCPError } from "./protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../core/serving/index.ts";
 import { spellingsOf } from "../core/short-name.ts";
+import { requirePolicyOperations } from "../core/paths/index.ts";
+import type { BacklinkIndexPort } from "../core/brain/link-graph/index.ts";
 
 /**
  * Every scheme a resource URI is read under, the current first: a URI a
@@ -30,7 +32,7 @@ const RESOURCE_SCHEMES: ReadonlyArray<string> = spellingsOf("resourceScheme");
 export interface ResourceContext {
   /** The policy operations the resource readers take from their caller. */
   readonly policy: import("../core/rules/index.ts").RuleCallerPort &
-    Partial<import("../core/upkeep/lint-consolidate.ts").MergedLinkPolicy>;
+    Partial<BacklinkIndexPort & import("../core/upkeep/lint-consolidate.ts").MergedLinkPolicy>;
   readonly vault: string;
   /**
    * The identity this server resolved for the caller, threaded from
@@ -208,6 +210,17 @@ export function parseUri(uri: string): Parsed {
     return { kind: "backlinks", id: parts[1]! };
   }
   throw new MCPError(INVALID_PARAMS, `unsupported resource uri: ${uri}`);
+}
+
+/**
+ * The backlink operations of the context, refused by name when the caller
+ * of the read did not add them.
+ */
+export function requireBacklinkIndex(ctx: ResourceContext, consumer: string): BacklinkIndexPort {
+  const { buildBacklinkIndex, storePagesIn } = ctx.policy;
+  const port = { buildBacklinkIndex, storePagesIn };
+  requirePolicyOperations(port, ["buildBacklinkIndex", "storePagesIn"], consumer);
+  return port as BacklinkIndexPort;
 }
 
 // ----- Readers -------------------------------------------------------------

@@ -33,6 +33,7 @@
 {"rule":"D1","file":"src/core/brain/import-claude-memory.ts","target":"src/core/rules/preference-page-write.ts"}
 {"rule":"D1","file":"src/core/brain/import-claude-memory.ts","target":"src/core/rules/preference-store.ts"}
 {"rule":"D1","file":"src/core/brain/import-claude-memory.ts","target":"src/core/rules/preference.ts"}
+{"rule":"D1","file":"src/core/brain/index.ts","target":"src/core/brain/link-graph/backlinks.ts"}
 {"rule":"D1","file":"src/core/brain/index.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/brain/index.ts","target":"src/core/rules/active.ts"}
 {"rule":"D1","file":"src/core/brain/index.ts","target":"src/core/rules/lessons.ts"}

@@ -24,6 +24,7 @@
 {"rule":"D1","file":"src/core/search/entity-alias.ts","target":"src/core/claims/entities/types.ts"}
 {"rule":"D1","file":"src/core/search/gaps/gap-loop.ts","target":"src/core/brain/policy/untrusted-source.ts"}
 {"rule":"D1","file":"src/core/search/gaps/gap-recall.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/search/graph-prepass.ts","target":"src/core/brain/link-graph/graph-index.ts"}
 {"rule":"D1","file":"src/core/search/indexer.ts","target":"src/core/brain/policy/safeguard.ts"}
 {"rule":"D1","file":"src/core/search/indexer.ts","target":"src/core/brain/policy/vault-scope/defaults.ts"}
 {"rule":"D1","file":"src/core/search/indexer.ts","target":"src/core/claims/schema-pack.ts"}
@@ -62,6 +63,7 @@
 {"rule":"D1","file":"src/core/search/rerank/decision-model.ts","target":"src/core/decision-model/questions.ts"}
 {"rule":"D1","file":"src/core/search/rerank/decision-model.ts","target":"src/core/decision-model/run.ts"}
 {"rule":"D1","file":"src/core/search/rerank/decision-model.ts","target":"src/core/decision-model/state.ts"}
+{"rule":"D1","file":"src/core/search/result-filters.ts","target":"src/core/brain/link-graph/graph-index.ts"}
 {"rule":"D1","file":"src/core/search/retrieval-plan.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/search/retrieval-plan.ts","target":"src/core/claims/schema-pack.ts"}
 {"rule":"D1","file":"src/core/search/search-config.ts","target":"src/core/brain/policy/vault-scope/index.ts"}

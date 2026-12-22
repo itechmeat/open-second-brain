@@ -5,14 +5,21 @@
  */
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
-import type { BridgeAcceptPort } from "../../src/core/brain/link-graph/bridge-discovery.ts";
-import type { LinkGraphSettingsPort } from "../../src/core/brain/link-graph/moc-audit.ts";
+import { openClaims } from "../../src/core/claims/index.ts";
+import type {
+  HubSelectionPort,
+  LinkGraphBridgesGroup,
+} from "../../src/core/brain/link-graph/index.ts";
 
 const policy = openPolicy({ vault: null, configPath: "unused" });
 const binding = await policy.binding();
 const settings = await policy.settings();
 const scope = await policy.scope();
 const protection = await policy.protection();
+const entityScope = await openClaims().entityScope();
+
+/** What a bridge accept takes beside its vault and its two pages. */
+type BridgeAcceptPort = Parameters<LinkGraphBridgesGroup["acceptBridge"]>[3];
 
 /** The caller-named write check of the policy door (`governCallerNamedWritePath`). */
 export const governWritePath = binding.governCallerNamedWritePath;
@@ -83,12 +90,14 @@ export function unconfirmedWindowDays(vault: string, configPath: string): number
   }
 }
 
-/** The settings members the link graph hub thresholds read (`LinkGraphSettingsPort`). */
-export const linkGraphSettings: LinkGraphSettingsPort = Object.freeze({
+/** The settings members the hub thresholds read and the entity scope the hub pool is walked with. */
+export const linkGraphSettings: HubSelectionPort = Object.freeze({
   loadBrainConfig: settings.loadBrainConfig,
   resolveLinkGraph: settings.resolveLinkGraph,
   BRAIN_LINK_GRAPH_DEFAULTS: settings.BRAIN_LINK_GRAPH_DEFAULTS,
   DEFAULT_BRAIN_CONFIG: settings.DEFAULT_BRAIN_CONFIG,
+  ENTITY_STATUS_SCOPE: entityScope.ENTITY_STATUS_SCOPE,
+  vaultPageInStatusScope: entityScope.vaultPageInStatusScope,
 });
 
 /**

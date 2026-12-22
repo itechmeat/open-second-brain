@@ -1,5 +1,5 @@
 /**
- * The one shared tag rule (src/core/tags.ts) - review-round regression
+ * The one shared tag rule (src/core/text/tags.ts) - review-round regression
  * pins. v1.78.0 shipped the rule with an ASCII letter/underscore onset,
  * which refused Obsidian-valid Unicode tags (a tag of right-to-left
  * letters, or of letters outside the Latin script) and digit-led
@@ -14,7 +14,12 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { TAG_RE, extractTagValues, isObsidianTagValue, stripCode } from "../../src/core/tags.ts";
+import {
+  TAG_RE,
+  extractTagValues,
+  isObsidianTagValue,
+  stripCode,
+} from "../../src/core/text/index.ts";
 import { slugify } from "../../src/core/vault.ts";
 import {
   capitalised,

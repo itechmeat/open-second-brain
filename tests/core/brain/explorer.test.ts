@@ -85,7 +85,7 @@ function basePref(
 
 describe("collectExplorerData", () => {
   test("empty Brain → 0 nodes, 0 edges, schema_version 1", () => {
-    const g = collectExplorerData(vault, { ...hostInputs() });
+    const g = collectExplorerData(vault, { policy: testRulePolicy, ...hostInputs() });
     expect(g.nodes).toEqual([]);
     expect(g.edges).toEqual([]);
     expect(g.schema_version).toBe(1);
@@ -144,7 +144,7 @@ describe("collectExplorerData", () => {
       retired_by: "[[Brain/log/2026-05-10]]",
     });
 
-    const g = collectExplorerData(vault, { ...hostInputs() });
+    const g = collectExplorerData(vault, { policy: testRulePolicy, ...hostInputs() });
     const ids = g.nodes.map((n) => n.id).toSorted();
     expect(ids).toEqual(["pref-conf", "pref-quar", "pref-trial", "ret-dead"]);
     const byId = new Map(g.nodes.map((n) => [n.id, n]));
@@ -187,7 +187,7 @@ describe("collectExplorerData", () => {
         configPath: defaultConfigPath(),
       },
     );
-    const g = collectExplorerData(vault, { ...hostInputs() });
+    const g = collectExplorerData(vault, { policy: testRulePolicy, ...hostInputs() });
     const supersedesEdges = g.edges.filter((e) => e.kind === "supersedes");
     expect(supersedesEdges.length).toBeGreaterThanOrEqual(1);
     const e = supersedesEdges.find((x) => x.source === "pref-new" && x.target === "ret-old");
@@ -216,7 +216,7 @@ describe("collectExplorerData", () => {
         configPath: defaultConfigPath(),
       },
     );
-    const g = collectExplorerData(vault, { ...hostInputs() });
+    const g = collectExplorerData(vault, { policy: testRulePolicy, ...hostInputs() });
     const wlEdges = g.edges.filter((e) => e.kind === "wikilink");
     const bToA = wlEdges.find((e) => e.source === "pref-b" && e.target === "pref-a");
     expect(bToA).toBeDefined();
@@ -246,7 +246,7 @@ describe("collectExplorerData", () => {
       },
     );
 
-    const g = collectExplorerData(vault, { ...hostInputs() });
+    const g = collectExplorerData(vault, { policy: testRulePolicy, ...hostInputs() });
     const node = g.nodes.find((n) => n.id === "pref-semantic");
     expect(node).toBeDefined();
     expect(node!.memory_layer).toBe("L2");
@@ -269,8 +269,8 @@ describe("collectExplorerData", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const g1 = collectExplorerData(vault, { ...hostInputs() });
-    const g2 = collectExplorerData(vault, { ...hostInputs() });
+    const g1 = collectExplorerData(vault, { policy: testRulePolicy, ...hostInputs() });
+    const g2 = collectExplorerData(vault, { policy: testRulePolicy, ...hostInputs() });
     // Strip the timestamp before comparing.
     const stripped = (g: { generated_at: string }): string =>
       JSON.stringify({ ...g, generated_at: "" });
@@ -294,7 +294,7 @@ describe("collectExplorerData", () => {
         configPath: defaultConfigPath(),
       },
     );
-    const g = collectExplorerData(vault, { ...hostInputs() });
+    const g = collectExplorerData(vault, { policy: testRulePolicy, ...hostInputs() });
     const node = g.nodes.find((n) => n.id === "pref-legacy");
     expect(node).toBeDefined();
     expect(node!.confidence_value).toBeNull();
@@ -318,15 +318,18 @@ describe("collectExplorerData", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const g = collectExplorerData(vault, { ...hostInputs() });
+    const g = collectExplorerData(vault, { policy: testRulePolicy, ...hostInputs() });
     const node = g.nodes.find((n) => n.id === "pref-target");
-    const expected = backlinkCount(buildBacklinkIndex(vault), "pref-target");
+    const expected = backlinkCount(
+      buildBacklinkIndex(vault, undefined, { policy: testRulePolicy }),
+      "pref-target",
+    );
     expect(node!.backlink_count).toBe(expected);
     expect(node!.backlink_count).toBeGreaterThanOrEqual(2);
   });
 
   test("vault_basename equals the last path segment", () => {
-    const g = collectExplorerData(vault, { ...hostInputs() });
+    const g = collectExplorerData(vault, { policy: testRulePolicy, ...hostInputs() });
     expect(g.vault_basename).toBe(basename(vault));
   });
 
@@ -355,7 +358,7 @@ describe("collectExplorerData", () => {
         retired_by: "[[Brain/log/2026-05-10]]",
       },
     );
-    const g = collectExplorerData(vault, { ...hostInputs() });
+    const g = collectExplorerData(vault, { policy: testRulePolicy, ...hostInputs() });
     // Preferences come first (kind 'preference' < 'retired' lexically),
     // then retired. Within each kind, ids ascend.
     const kinds = g.nodes.map((n) => n.kind);
@@ -372,7 +375,7 @@ describe("renderExportedHtml", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const g = collectExplorerData(vault, { ...hostInputs() });
+    const g = collectExplorerData(vault, { policy: testRulePolicy, ...hostInputs() });
     const html = renderExportedHtml(g);
     expect(html.includes("__GRAPH_JSON__")).toBe(false);
     const match = html.match(
@@ -398,7 +401,7 @@ describe("renderExportedHtml", () => {
         configPath: defaultConfigPath(),
       },
     );
-    const g = collectExplorerData(vault, { ...hostInputs() });
+    const g = collectExplorerData(vault, { policy: testRulePolicy, ...hostInputs() });
     const html = renderExportedHtml(g);
     const match = html.match(
       /<script type="application\/json" id="brain-data">([\s\S]+?)<\/script>/,
@@ -420,7 +423,7 @@ describe("renderExportedHtml", () => {
         configPath: defaultConfigPath(),
       },
     );
-    const g = collectExplorerData(vault, { ...hostInputs() });
+    const g = collectExplorerData(vault, { policy: testRulePolicy, ...hostInputs() });
     const html = renderExportedHtml(g);
     expect(html).not.toContain("</script><script>bad()");
     const match = html.match(
@@ -442,7 +445,9 @@ describe("renderExportedHtml", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const html = renderExportedHtml(collectExplorerData(vault, { ...hostInputs() }));
+    const html = renderExportedHtml(
+      collectExplorerData(vault, { policy: testRulePolicy, ...hostInputs() }),
+    );
     expect(html).toContain('id="node-list"');
     expect(html).toContain('role="listbox"');
     expect(html).toContain('aria-activedescendant=""');
@@ -456,7 +461,9 @@ describe("renderExportedHtml", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const html = renderExportedHtml(collectExplorerData(vault, { ...hostInputs() }));
+    const html = renderExportedHtml(
+      collectExplorerData(vault, { policy: testRulePolicy, ...hostInputs() }),
+    );
     expect(html).toContain("o2b-explorer-layout:");
     expect(html).toContain("STORAGE_KEY");
     expect(html).toContain("saveLayout");
@@ -474,7 +481,9 @@ describe("renderExportedHtml", () => {
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const html = renderExportedHtml(collectExplorerData(vault, { ...hostInputs() }));
+    const html = renderExportedHtml(
+      collectExplorerData(vault, { policy: testRulePolicy, ...hostInputs() }),
+    );
     expect(html).not.toContain("visibleNodesSorted(");
     expect(html).not.toContain("focusedNodeId");
     // The cache + canonical selection variable must both be present

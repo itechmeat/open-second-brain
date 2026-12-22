@@ -342,6 +342,8 @@ export {
   REVIEW_LANES,
   isReviewLane,
   OWNER_SCOPE_WRITES_KEY,
+  MINED_KEY_MAX_LENGTH,
+  VAULT_ADAPTER_REQUIRED_CODE,
 } from "./policy-vocabulary.ts";
 export {
   VAULT_MAP_SETTING,

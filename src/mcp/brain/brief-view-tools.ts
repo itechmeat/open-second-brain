@@ -228,6 +228,7 @@ export async function toolBrainDigest(
   const policy = {
     ...(await openRulePolicy()),
     ...(await (await import("../rule-claims-operations.ts")).mergedLinkOperations()),
+    ...(await (await import("../rule-claims-operations.ts")).backlinkIndexOperation()),
   };
   // The enforced ownership scope (null unless
   // `integrity.owner_scope_delivery` is `fail` with a resolved identity)
