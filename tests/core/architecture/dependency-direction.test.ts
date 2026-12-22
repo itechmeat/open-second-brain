@@ -2329,7 +2329,7 @@ const HOST_RESIDUE: ReadonlyArray<HostPair> = [
     names: ["processDirsEnv"],
   },
   {
-    from: "core/upkeep/init-store.ts",
+    from: "core/install/init-store.ts",
     to: "core/config.ts",
     names: [
       "isUsableLocalDeviceId",
@@ -3422,7 +3422,7 @@ const STORAGE_OWNERSHIP_CORRECTIONS: ReadonlyArray<{
   readonly original: string;
   readonly corrected: string;
 }> = [
-  { path: "src/core/upkeep/init-store.ts", original: STORAGE_OWNER, corrected: "core/upkeep" },
+  { path: "src/core/install/init-store.ts", original: STORAGE_OWNER, corrected: "core/install" },
   {
     path: "src/core/upkeep/payload-inventory.ts",
     original: STORAGE_OWNER,
@@ -3563,7 +3563,7 @@ const STORAGE_TOPICS_FOLD = "src/core/topics/fold.ts";
 const STORAGE_TOPICS_INDEX = "src/core/topics/index.ts";
 const STORAGE_SIGNAL = "src/core/rules/signal.ts";
 const STORAGE_EXPIRE = "src/core/brain/lifecycle/expire.ts";
-const STORAGE_INIT = "src/core/upkeep/init-store.ts";
+const STORAGE_INIT = "src/core/install/init-store.ts";
 const STORAGE_PROBE = "src/core/runtime/probe.ts";
 const STORAGE_DIGEST = "src/core/store/digest.ts";
 const STORAGE_STATUS = "src/core/store/status.ts";
@@ -3581,8 +3581,8 @@ const STORAGE_CATALOGUE = catalogue(
   fixtureRow(STORAGE_OWNER, "storage", [STORAGE_RECORDS, STORAGE_STATE_LAYOUT, STORAGE_FLAT_LOG]),
   fixtureRow("core/rules", "domain", [STORAGE_EXPIRE, STORAGE_SIGNAL]),
   fixtureRow("core/topics", "domain", [STORAGE_TOPICS_FOLD, STORAGE_TOPICS_INDEX]),
-  fixtureRow("core/upkeep", "domain", [STORAGE_INIT]),
   fixtureRow("core/machine", "host", [STORAGE_PROBE]),
+  fixtureRow("core/install", "host", [STORAGE_INIT]),
 );
 
 /** Storage that imports kernel and storage code only, and domain code that imports storage. */
