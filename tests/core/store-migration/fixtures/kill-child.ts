@@ -9,7 +9,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * the parent cannot land on a chosen item, because the fixture migrates in
  * milliseconds.
  *
- * argv: <migrate|migrate-spilled|migrate-shard|rollback|rollback-late> <vault> <killAt>
+ * argv: <migrate|migrate-spilled|migrate-shard|rollback> <vault> <killAt>
  * (`migrate-shard` kills after the killAt-th shard of an import batch is
  * written, so the batch's other shards and its journal rows are not.)
  * The environment (store root, state, device id, config) is the parent's.
@@ -51,23 +51,6 @@ if (mode === "migrate") {
   });
 } else if (mode === "rollback") {
   rollback(vault, { hooks: { afterReplayed: kill } });
-} else if (mode === "rollback-late") {
-  // Another process writes two notes once the first record is written back,
-  // so they are met by the second read of the store; argv[5] is the CLI.
-  const note = (text: string): void => {
-    const args = [process.argv[5]!, "brain", "note", text, "--agent", "other", "--vault", vault];
-    if (!Bun.spawnSync([process.execPath, ...args], { env: { ...process.env } }).success) {
-      process.exit(4);
-    }
-  };
-  const afterReplayed = (n: number): void => {
-    if (n === 1) {
-      note("late note one");
-      note("late note two");
-    }
-    kill(n);
-  };
-  rollback(vault, { hooks: { afterReplayed } });
 } else {
   throw new Error(`unknown mode ${mode}`);
 }

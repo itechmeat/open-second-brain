@@ -3,7 +3,8 @@
  * damaged: the removal marker is one per vault, an unreadable record is
  * never taken for "there is none", and the next command says what to do.
  */
-import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
   appendFileSync,
   copyFileSync,
@@ -376,7 +377,21 @@ describe("the snapshot archive", () => {
     truncateSync(join(a.vault, "Brain", ".snapshots", basename(archive)), 60);
     const page = join(a.vault, "Brain", "preferences", "pref-open.md");
     const before = lstatSync(page).ino;
-    expect(() => rollback(a.vault)).toThrow();
+    const shown: string[] = [];
+    const real = fs.renameSync;
+    const spy = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      if (String(from) !== `${archive}.damaged`) shown.push(String(to));
+      real(from, to);
+    });
+    try {
+      expect(() => rollback(a.vault)).toThrow(
+        `Put a whole copy of it at ${archive} from a backup or another device, then roll back again`,
+      );
+    } finally {
+      spy.mockRestore();
+    }
+    // No other archive stands under the snapshot's name, not even for a moment.
+    expect(shown).not.toContain(archive);
     expect(lstatSync(page).ino).toBe(before);
     expect(lstatSync(archive).size).toBe(40);
   });
