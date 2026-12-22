@@ -404,12 +404,11 @@ export function buildPayloadInventory(
 ): PayloadInventory {
   const files = listStoredPayloadFiles(vault, configPath);
   // Reference discovery scans the store, state and bound vaults even when
-  // the payload store is empty: a ref to a missing payload can live there.
+  // the payload store is empty: a ref to a missing payload can live there,
+  // and an unread place still leaves that list incomplete.
   const scan = scanPayloadReferences(vault, configPath, ignoreUnread);
   const { refs } = scan;
-  // With no payload stored there is none to keep or to remove, so a place
-  // that cannot be read withholds nothing.
-  const unread = files.length === 0 ? Object.freeze([]) : scan.unread;
+  const unread = scan.unread;
   const storedSet = new Set(files.map((file) => file.sha256));
   const stored = files.map((file) => {
     const referrers = refs.get(file.sha256) ?? [];
@@ -511,6 +510,21 @@ export function collectPayloadGarbage(
   },
 ): PayloadGcResult {
   const nowMs = (opts.now ?? new Date()).getTime();
+  // With nothing stored there is nothing to remove: the gc does not read
+  // the store, state or bound vaults, and no unread place withholds it.
+  if (listStoredPayloadFiles(vault, opts.configPath).length === 0) {
+    if (opts.apply) assertVaultIdentityForWrite(vault);
+    return Object.freeze({
+      applied: opts.apply,
+      orphans: Object.freeze([]),
+      deferred: Object.freeze([]),
+      removed: Object.freeze([]),
+      bytes: 0,
+      snapshot: null,
+      unread: Object.freeze([]),
+      vaultsRead: Object.freeze([]),
+    });
+  }
   const plan = () => {
     const { orphans, unread, vaultsRead } = buildPayloadInventory(
       vault,

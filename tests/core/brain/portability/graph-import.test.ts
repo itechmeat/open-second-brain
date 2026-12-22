@@ -235,12 +235,35 @@ describe("importVaultGraph", () => {
     expect(readFileSync(page, "utf8")).toBe(once);
   });
 
+  test("merge mode keeps a target ending in a backslash from repeating", () => {
+    const page = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    writeFileSync(page, "---\ntitle: Alpha\n---\nText.\n");
+    const merge = () =>
+      importVaultGraph(
+        vault,
+        { nodes: [{ ...GRAPH.nodes[0]!, links: ["Page\\"], relations: {} }] },
+        {
+          policy: testPortabilityPolicy,
+          platformDirsEnv: processDirsEnv(),
+          mode: "merge",
+          configPath: defaultConfigPath(),
+        },
+      );
+    expect(merge().merged).toEqual(["Notes/Alpha.md"]);
+    const once = readFileSync(page, "utf8");
+    expect(merge().merged).toEqual(["Notes/Alpha.md"]);
+    expect(readFileSync(page, "utf8")).toBe(once);
+  });
+
   test("merge mode appends after a closed fence, including one in a list item", () => {
     const page = join(vault, "Notes", "Alpha.md");
     mkdirSync(join(vault, "Notes"), { recursive: true });
     for (const body of [
       "````md\n```\nexample\n````",
       "- ```js\n  code\n  ```",
+      "> ```\n> code\n> ```",
+      "- ```js\n  code\nparagraph",
       "    ~~~\n    indented code\n    ~~~",
     ]) {
       const text = `---\ntitle: Alpha\n---\n${body}\n`;
@@ -263,20 +286,24 @@ describe("importVaultGraph", () => {
   test("merge mode rejects a page whose text ends inside an open fence", () => {
     const page = join(vault, "Notes", "Alpha.md");
     mkdirSync(join(vault, "Notes"), { recursive: true });
-    const text = "---\ntitle: Alpha\n---\n~~~\nexample";
-    writeFileSync(page, text);
-    const res = importVaultGraph(
-      vault,
-      { nodes: [{ ...GRAPH.nodes[0]!, links: ["Beta"] }] },
-      {
-        policy: testPortabilityPolicy,
-        platformDirsEnv: processDirsEnv(),
-        mode: "merge",
-        configPath: defaultConfigPath(),
-      },
-    );
-    expect(res.rejected).toEqual(["Notes/Alpha.md"]);
-    expect(readFileSync(page, "utf8")).toBe(text);
+    for (const text of [
+      "---\ntitle: Alpha\n---\n~~~\nexample",
+      "---\ntitle: Alpha\n---\n```\n\t~~~\ncode",
+    ]) {
+      writeFileSync(page, text);
+      const res = importVaultGraph(
+        vault,
+        { nodes: [{ ...GRAPH.nodes[0]!, links: ["Beta"] }] },
+        {
+          policy: testPortabilityPolicy,
+          platformDirsEnv: processDirsEnv(),
+          mode: "merge",
+          configPath: defaultConfigPath(),
+        },
+      );
+      expect(res.rejected).toEqual(["Notes/Alpha.md"]);
+      expect(readFileSync(page, "utf8")).toBe(text);
+    }
   });
 
   test("merge mode rejects a page it cannot change and goes on", () => {

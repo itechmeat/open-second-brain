@@ -229,18 +229,24 @@ test("a successor that cannot be changed safely leaves the predecessor untouched
   expect([ino, mtimeNs]).toEqual([before.ino, before.mtimeNs]);
 });
 
+/** Fail the write of `succ` after running `before`; other pages write for real. */
+function failSuccessorWrite(succ: string, before: () => void = () => {}) {
+  const real = vaultModule.writeEditedPage;
+  return spyOn(vaultModule, "writeEditedPage").mockImplementation(((path, raw, next) => {
+    if (path === succ) {
+      before();
+      throw new vaultModule.FrontmatterEditError("successor refused");
+    }
+    return real(path, raw, next);
+  }) as typeof real);
+}
+
 test("a failed successor write rolls the predecessor back to its captured bytes", () => {
   const pred = join(vault, writeFact("old"));
   const succ = join(vault, writeFact("new"));
   const predBefore = readFileSync(pred, "utf8");
   const succBefore = readFileSync(succ, "utf8");
-  const real = vaultModule.writeEditedPage;
-  let calls = 0;
-  const spy = spyOn(vaultModule, "writeEditedPage").mockImplementation(((path, raw, next) => {
-    calls += 1;
-    if (calls === 2) throw new vaultModule.FrontmatterEditError("successor refused");
-    return real(path, raw, next);
-  }) as typeof real);
+  const spy = failSuccessorWrite(succ);
   try {
     expect(() =>
       temporalReplace({
@@ -264,16 +270,7 @@ test("rollback keeps a predecessor edited again after its write and reports the 
   const succ = join(vault, writeFact("new"));
   const succBefore = readFileSync(succ, "utf8");
   const edited = "# newer edit\n";
-  const real = vaultModule.writeEditedPage;
-  let calls = 0;
-  const spy = spyOn(vaultModule, "writeEditedPage").mockImplementation(((path, raw, next) => {
-    calls += 1;
-    if (calls === 2) {
-      writeFileSync(pred, edited);
-      throw new vaultModule.FrontmatterEditError("successor refused");
-    }
-    return real(path, raw, next);
-  }) as typeof real);
+  const spy = failSuccessorWrite(succ, () => writeFileSync(pred, edited));
   try {
     expect(() =>
       temporalReplace({
