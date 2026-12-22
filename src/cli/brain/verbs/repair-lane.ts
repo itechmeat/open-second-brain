@@ -47,21 +47,13 @@
 
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import {
-  REPAIR_CONFIRM_PHRASE,
-  RepairConfirmationError,
-  collectRepairCandidatesWithRefusals,
-  isRepairRefusalAction,
-  runRepairLane,
-  type RepairDecision,
-  type RepairReport,
-} from "../../../core/brain/link-graph/repair-lane.ts";
-import { loadStagedHubRecords } from "../../../core/brain/link-graph/hub-candidates.ts";
-import {
-  evaluateGraphHoldouts,
-  type GraphHoldout,
-  type HoldoutGateResult,
-} from "../../../core/brain/link-graph/graph-holdout.ts";
+import type {
+  GraphHoldout,
+  HoldoutGateResult,
+  LinkGraphRepairLaneGroup,
+  RepairDecision,
+  RepairReport,
+} from "../../../core/brain/link-graph/index.ts";
 import { REPAIR_HOLDOUT_UNRESOLVED_CODE } from "../../../core/brain/policy/signals/codes.ts";
 import { NEXT_COMMAND_KEY, requireNextStep } from "../../../core/brain/next-step.ts";
 import {
@@ -81,6 +73,12 @@ import { fail } from "../../output.ts";
  * meant to explain.
  */
 const HOLDOUT_GATE_EXIT = requireNextStep(REPAIR_HOLDOUT_UNRESOLVED_CODE);
+
+/** The lane facts the renderers read, passed by the handler that opened the group. */
+type RepairLaneFacts = Pick<
+  LinkGraphRepairLaneGroup,
+  "REPAIR_CONFIRM_PHRASE" | "isRepairRefusalAction"
+>;
 
 /** Upper bound on the individual failing edges a refusal names inline. */
 const MAX_NAMED_HOLDOUT_FAILURES = 5;
@@ -105,7 +103,10 @@ function decisionJson(decision: RepairDecision): Record<string, unknown> {
 /** Every edge the lane proposes, as an (anchor, target) holdout pair.
  * A refusal proposes no edge - it records why nothing was proposed - so it
  * is not a holdout. */
-function holdoutsFor(decisions: readonly RepairDecision[]): GraphHoldout[] {
+function holdoutsFor(
+  decisions: readonly RepairDecision[],
+  isRepairRefusalAction: RepairLaneFacts["isRepairRefusalAction"],
+): GraphHoldout[] {
   return decisions
     .filter((decision) => !isRepairRefusalAction(decision.action))
     .map((decision) => ({ anchor: decision.source, target: decision.target }));
@@ -168,6 +169,7 @@ function renderReport(
   report: RepairReport,
   gate: HoldoutGateResult | null,
   applied: boolean,
+  { REPAIR_CONFIRM_PHRASE, isRepairRefusalAction }: RepairLaneFacts,
 ): void {
   ok(
     `repair-lane (${report.mode}): ${report.decisions.length} candidate(s), ${report.written} edge(s) written`,
@@ -222,6 +224,20 @@ export async function cmdBrainRepairLane(argv: string[]): Promise<number> {
     return fail(message);
   };
 
+  const {
+    REPAIR_CONFIRM_PHRASE,
+    RepairConfirmationError,
+    collectRepairCandidatesWithRefusals,
+    evaluateGraphHoldouts,
+    isRepairRefusalAction,
+    loadStagedHubRecords,
+    runRepairLane,
+  } = await (
+    await import("../../../core/brain/link-graph/index.ts")
+  )
+    .openLinkGraph()
+    .groups("hubs", "repairLane");
+  const facts: RepairLaneFacts = { REPAIR_CONFIRM_PHRASE, isRepairRefusalAction };
   // The confirmation phrase is a precondition of the invocation, checked
   // before anything is collected or planned so that a refused apply leaves
   // stdout a pure error envelope under --json. `runRepairLane` re-checks it
@@ -234,7 +250,14 @@ export async function cmdBrainRepairLane(argv: string[]): Promise<number> {
   // Graph-collected candidates and refusals, merged with the hub records the
   // inbox-drain staged (t_23bd347d). The lane orders and gates them as one
   // population; the refusals ride `collectedRefusals` verbatim.
-  const collected = collectRepairCandidatesWithRefusals(vault);
+  const { storePagesIn } = await (await import("../../../core/rules/index.ts")).openRules().pages();
+  const { ENTITY_STATUS_SCOPE, vaultPageInStatusScope } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .entityScope();
+  const linkPolicy = { ENTITY_STATUS_SCOPE, storePagesIn, vaultPageInStatusScope };
+  const collected = collectRepairCandidatesWithRefusals(vault, { policy: linkPolicy });
   const staged = loadStagedHubRecords(vault);
   const candidates = [...collected.candidates, ...staged.candidates];
   const refusals = [...collected.refusals, ...staged.refusals];
@@ -248,11 +271,15 @@ export async function cmdBrainRepairLane(argv: string[]): Promise<number> {
   });
   if (!apply) {
     if (asJson) okJson(reportJson(plan, null));
-    else renderReport(plan, null, false);
+    else renderReport(plan, null, false, facts);
     return 0;
   }
 
-  const gate = evaluateGraphHoldouts(vault, holdoutsFor(plan.decisions));
+  const gate = evaluateGraphHoldouts(
+    vault,
+    holdoutsFor(plan.decisions, isRepairRefusalAction),
+    linkPolicy,
+  );
   if (!gate.passed) {
     return refuse(holdoutRefusalMessage(gate), {
       holdout: holdoutJson(gate),
@@ -267,6 +294,6 @@ export async function cmdBrainRepairLane(argv: string[]): Promise<number> {
     ...laneOptions,
   });
   if (asJson) okJson(reportJson(report, gate));
-  else renderReport(report, gate, true);
+  else renderReport(report, gate, true, facts);
   return 0;
 }

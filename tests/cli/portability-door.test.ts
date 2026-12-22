@@ -168,7 +168,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "export", "--format", "json"],
     opens: true,
-    pin: 360,
+    pin: 358,
     base: 367,
   },
   {
@@ -179,7 +179,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "export", "--format", "llms-txt"],
     opens: true,
-    pin: 360,
+    pin: 358,
     base: 367,
   },
   {
@@ -190,7 +190,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "bank-export"],
     opens: true,
-    pin: 374,
+    pin: 372,
     base: 410,
   },
   {
@@ -224,7 +224,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "bank-import", under(f, "bank.json")];
     },
     opens: true,
-    pin: 443,
+    pin: 439,
     base: 448,
   },
   {
@@ -281,7 +281,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: (f) => ["brain", "okf-export", "--out", under(f, "okf")],
     opens: true,
-    pin: 342,
+    pin: 340,
     base: 342,
   },
   {
@@ -306,7 +306,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "okf-import", under(f, "okf")];
     },
     opens: true,
-    pin: 342,
+    pin: 340,
     base: 342,
   },
   {
@@ -320,7 +320,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "knowledge-pack", "list", "--json"],
     opens: true,
-    pin: 415,
+    pin: 412,
     base: 488,
   },
   {
@@ -355,7 +355,7 @@ const ROUTES: ReadonlyArray<Route> = [
       ...["--out", under(f, "pack"), "--json"],
     ],
     opens: true,
-    pin: 431,
+    pin: 427,
     base: 488,
   },
   {
@@ -370,7 +370,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: async (f, run) => ["brain", "knowledge-pack", "preview", await packOf(f, run)],
     opens: true,
-    pin: 431,
+    pin: 427,
     base: 488,
   },
   {
@@ -385,7 +385,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: async (f, run) => ["brain", "knowledge-pack", "install", await packOf(f, run)],
     opens: true,
-    pin: 490,
+    pin: 486,
     base: 513,
   },
   {
@@ -418,7 +418,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "knowledge-pack", "uninstall", "demo", "--confirm"];
     },
     opens: true,
-    pin: 474,
+    pin: 471,
     base: 488,
   },
   {
@@ -488,7 +488,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "sources", "--json"],
     opens: true,
-    pin: 349,
+    pin: 347,
     base: 347,
   },
   {
@@ -503,7 +503,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: (f) => ["brain", "explorer", "--export", under(f, "explorer.html")],
     opens: true,
-    pin: 1111,
+    pin: 1108,
     base: 1111,
   },
   {

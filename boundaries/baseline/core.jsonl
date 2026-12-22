@@ -30,7 +30,6 @@
 {"rule":"L4","file":"src/core/sqlite-close.ts","count":1}
 {"rule":"L4","file":"src/core/sqlite-file-set.ts","count":1}
 {"rule":"L4","file":"src/core/strings.ts","count":1}
-{"rule":"L4","file":"src/core/tags.ts","count":1}
 {"rule":"L4","file":"src/core/types.ts","count":1}
 {"rule":"L4","file":"src/core/validate.ts","count":1}
 {"rule":"L4","file":"src/core/vault-backing.ts","count":1}

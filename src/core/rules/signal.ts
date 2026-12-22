@@ -1195,7 +1195,7 @@ function readOptionalTrimmedString(
  * caller are appended after dedup. We preserve insertion order so the
  * file is byte-stable across writes with identical input.
  *
- * Every composed value obeys the ONE shared tag rule (`src/core/tags.ts`,
+ * Every composed value obeys the ONE shared tag rule (`src/core/text/tags.ts`,
  * via `tag-syntax.ts`): the topic segment is slugified - the same
  * treatment the filename slug gets - and refused only if even the slug
  * fails the rule; scope segments and `extraTags` entries are

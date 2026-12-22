@@ -533,3 +533,16 @@ export const LOCAL_ORIGIN = "local";
 
 /** Shipped days a new preference stays on trial (`dream.unconfirmed_window_days`). */
 export const UNCONFIRMED_WINDOW_DAYS_DEFAULT = 14;
+// ----- Session mining --------------------------------------------------------
+
+/**
+ * Upper bound on a mined key. Mirrors ENTITY_LABEL_MAX_LENGTH's
+ * defensible ceiling: a real symbol, URL, path or qualified identifier
+ * is short; anything past this is a pasted blob.
+ */
+export const MINED_KEY_MAX_LENGTH = 200;
+
+// ----- Vault adapter ---------------------------------------------------------
+
+/** The refusal code every vault-adapter surface uses without a vault. */
+export const VAULT_ADAPTER_REQUIRED_CODE = "vault_required";

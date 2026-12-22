@@ -14,12 +14,6 @@ import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate
 import { defaultConfigPath } from "../../../core/config.ts";
 import { join } from "node:path";
 
-import {
-  detectCommunities,
-  materializeClusterNotes,
-  COMMUNITY_DEFAULT_MIN_SIZE,
-} from "../../../core/brain/link-graph/communities.ts";
-import { graphStats } from "../../../core/brain/link-graph/graph-index.ts";
 import { appendMetric } from "../../../core/audit/metrics.ts";
 import { brainConfigExists } from "../../../core/brain/policy/load.ts";
 import {
@@ -297,6 +291,12 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
           process.env,
         ),
       });
+      const { COMMUNITY_DEFAULT_MIN_SIZE, detectCommunities, graphStats, materializeClusterNotes } =
+        await (
+          await import("../../../core/brain/link-graph/index.ts")
+        )
+          .openLinkGraph()
+          .groups("communities", "graphStats");
       const communities = detectCommunities(store, {
         ...(minSize !== undefined ? { minSize } : {}),
         safeguard,

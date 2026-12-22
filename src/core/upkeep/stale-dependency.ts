@@ -54,7 +54,7 @@
 import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { buildBacklinkIndex } from "../brain/link-graph/backlinks.ts";
+import type { BacklinkIndexPort } from "../brain/link-graph/index.ts";
 import type { ContinuityRecord } from "../audit/continuity/types.ts";
 import { listContinuityRecords } from "../audit/continuity/store.ts";
 import {
@@ -114,8 +114,8 @@ const DIR_ABSENT_ERRNO = "ENOENT";
 // ----- Public shapes --------------------------------------------------------
 
 export interface StaleDependencyOptions {
-  /** The readers of the retired records, from the caller. */
-  readonly policy: RetiredReadPolicy;
+  /** The readers of the retired records and the backlink index, from the caller. */
+  readonly policy: RetiredReadPolicy & BacklinkIndexPort;
   /** Wall clock; tests pin it. Defaults to now. */
   readonly now?: Date;
   /** Consumer window in days; defaults to {@link STALE_DEPENDENCY_LOOKBACK_DAYS}. */
@@ -192,6 +192,11 @@ export function auditStaleDependencies(
   opts: StaleDependencyOptions,
 ): StaleDependencyReport {
   requirePolicyOperations(opts?.policy, RETIRED_READ_MEMBERS, "auditStaleDependencies");
+  requirePolicyOperations(
+    opts.policy,
+    ["buildBacklinkIndex", "storePagesIn"],
+    "auditStaleDependencies",
+  );
   const now = opts.now ?? new Date();
   const lookbackDays = Math.max(1, Math.floor(opts.lookbackDays ?? STALE_DEPENDENCY_LOOKBACK_DAYS));
   const windowSince = new Date(now.getTime() - lookbackDays * MS_PER_DAY).toISOString();
@@ -223,7 +228,7 @@ export function auditStaleDependencies(
   const citations: StaleDependencyCitation[] = [
     ...contextReceipts,
     ...decisionReceipts,
-    ...collectArtifactCitations(vault, artifacts, stateKeys),
+    ...collectArtifactCitations(vault, artifacts, stateKeys, opts.policy),
   ];
 
   return Object.freeze({
@@ -516,11 +521,12 @@ function collectArtifactCitations(
   vault: string,
   artifacts: ReadonlyArray<BrainArtifactFile>,
   stateKeys: ReadonlySet<string>,
+  policy: BacklinkIndexPort,
 ): ReadonlyArray<StaleDependencyCitation> {
   if (stateKeys.size === 0) return [];
   let index;
   try {
-    index = buildBacklinkIndex(vault);
+    index = policy.buildBacklinkIndex(vault, undefined, { policy });
   } catch (err) {
     throw new StaleDependencyReadError("backlink index build failed", brainDirs(vault).brain, err);
   }

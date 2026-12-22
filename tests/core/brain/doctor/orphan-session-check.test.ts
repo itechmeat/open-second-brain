@@ -102,6 +102,7 @@ function issuesFor(logs: LogRecords = readAllLogRecords(vault)): ReadonlyArray<D
       // The pre-parsed log snapshot, exactly as the pass's resolveContext
       // builds it: the lifecycle half of the resolution reads from here.
       logs,
+      policy: testRulePolicy,
     } as unknown as Parameters<typeof orphanSessionCheck.run>[0],
     { issues, uncertain },
   );
@@ -286,6 +287,7 @@ function uncertainFor(logs: LogRecords = readAllLogRecords(vault)): ReadonlyArra
       vault,
       now: new Date("2026-06-02T00:00:00.000Z"),
       logs,
+      policy: testRulePolicy,
     } as unknown as Parameters<typeof orphanSessionCheck.run>[0],
     { issues: [], uncertain },
   );

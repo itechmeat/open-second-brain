@@ -402,12 +402,14 @@ const CLAIMS_DOOR = doorOf("claims", "openClaims");
 const RULES_DOOR = doorOf("rules", "openRules");
 const NOTES_DOOR = doorOf("brain/notes", "openNotes");
 const PORTABILITY_DOOR = doorOf("brain/portability", "openPortability");
+const LINK_GRAPH_DOOR = doorOf("brain/link-graph", "openLinkGraph");
 /** The doors whose handles the census follows. */
 const CENSUS_DOORS: ReadonlyArray<CensusDoor> = [
   CLAIMS_DOOR,
   RULES_DOOR,
   NOTES_DOOR,
   PORTABILITY_DOOR,
+  LINK_GRAPH_DOOR,
 ];
 const DYNAMIC_DESTRUCTURE_RE =
   /(?:const|let|var)\s*\{([^}]*)\}\s*(?::[^=;]+)?=\s*await\s+import\(\s*["']([^"']+)["']\s*\)/g;
@@ -1024,11 +1026,13 @@ const RULES_HANDLE = handleTextOf(RULES_DOOR, "signals", "mirror");
 const CLAIMS_HANDLE = handleTextOf(CLAIMS_DOOR, "ledger", "tensions");
 const NOTES_HANDLE = handleTextOf(NOTES_DOOR, "scaffold", "advisories");
 const PORTABILITY_HANDLE = handleTextOf(PORTABILITY_DOOR, "sources", "okf");
+const LINK_GRAPH_HANDLE = handleTextOf(LINK_GRAPH_DOOR, "backlinks", "bridges");
 const HANDLES: ReadonlyArray<HandleText> = [
   RULES_HANDLE,
   CLAIMS_HANDLE,
   NOTES_HANDLE,
   PORTABILITY_HANDLE,
+  LINK_GRAPH_HANDLE,
 ];
 
 /**

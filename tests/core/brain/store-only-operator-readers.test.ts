@@ -269,13 +269,16 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
   [
     "backlinks buildBacklinkIndex",
     (vault) => {
-      const index = buildBacklinkIndex(vault);
+      const index = buildBacklinkIndex(vault, undefined, { policy: testRulePolicy });
       return [...index.entries()]
         .map(([target, refs]) => [target, refs.map((r) => `${r.source}:${r.field}`).toSorted()])
         .toSorted();
     },
   ],
-  ["alias-index buildAliasIndex", (vault) => [...buildAliasIndex(vault).entries()].toSorted()],
+  [
+    "alias-index buildAliasIndex",
+    (vault) => [...buildAliasIndex(vault, testRulePolicy).entries()].toSorted(),
+  ],
   [
     "forget-plan buildForgetPlan",
     (vault) => {
@@ -313,6 +316,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
     (vault) => {
       try {
         const { generatedAt: _generated, ...report } = auditMoc(vault, FIXTURE_IDS.prefImported, {
+          policy: testRulePolicy,
           minOutboundLinks: 3,
           minLinkRatio: 0.05,
           configPath: defaultConfigPath(),
@@ -331,14 +335,14 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
       const { generatedAt: _generated, ...cluster } = buildConceptCluster(
         vault,
         FIXTURE_IDS.prefNaming,
-        { nowMs: FIXTURE_NOW.getTime(), includeUnlinked: true },
+        { policy: testRulePolicy, nowMs: FIXTURE_NOW.getTime(), includeUnlinked: true },
       ) as unknown as Record<string, unknown>;
       return cluster;
     },
   ],
   [
     "link-graph findUnlinkedMentions",
-    (vault) => findUnlinkedMentions(vault, FIXTURE_IDS.prefNaming),
+    (vault) => findUnlinkedMentions(vault, FIXTURE_IDS.prefNaming, { policy: testRulePolicy }),
   ],
   [
     "decision-model buildPairVerdictSamples (preference outcomes)",

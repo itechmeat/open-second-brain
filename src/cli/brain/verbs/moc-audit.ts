@@ -1,4 +1,3 @@
-import { auditMoc, MocAuditError } from "../../../core/brain/link-graph/moc-audit.ts";
 import { normaliseWikilinkTarget } from "../../../core/brain/wikilink.ts";
 import { brainVerbContext, fail, parse } from "../helpers.ts";
 
@@ -20,6 +19,16 @@ export async function cmdBrainMocAudit(argv: string[]): Promise<number> {
   if (!id) return fail("brain moc-audit requires a hub note id");
   const hub = normaliseWikilinkTarget(id);
 
+  const { auditMoc, MocAuditError } = await (
+    await import("../../../core/brain/link-graph/index.ts")
+  )
+    .openLinkGraph()
+    .mocAudit();
+  const { storePageInPreferenceFolders, storePagesIn } = await (
+    await import("../../../core/rules/index.ts")
+  )
+    .openRules()
+    .pages();
   const { openPolicy } = await import("../../../core/brain/policy/index.ts");
   const policy = openPolicy({ vault: null, configPath: "unused" });
   let report;
@@ -27,6 +36,7 @@ export async function cmdBrainMocAudit(argv: string[]): Promise<number> {
     const { loadBrainConfig, resolveLinkGraph, BRAIN_LINK_GRAPH_DEFAULTS, DEFAULT_BRAIN_CONFIG } =
       await policy.settings();
     report = auditMoc(vault, hub, {
+      policy: { storePageInPreferenceFolders, storePagesIn },
       configPath: config,
       settings: {
         loadBrainConfig,

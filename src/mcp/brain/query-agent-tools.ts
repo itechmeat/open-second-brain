@@ -9,7 +9,6 @@ import { defaultConfigPath } from "../../core/config.ts";
  * surface.
  */
 
-import { buildBacklinkIndex } from "../../core/brain/link-graph/backlinks.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { brainArtifactSlug, normaliseWikilinkTarget } from "../../core/brain/wikilink.ts";
 import { diffAgentSources, type AgentSourceDiffMode } from "../../core/audit/agent-source/diff.ts";
@@ -154,11 +153,18 @@ export async function toolBrainBacklinks(
   // published another owner's preference and retired ids to any caller
   // (a-label-is-not-a-boundary, U3). The scope is the gated one: no
   // argument exists on this tool, and under `off` the view hides nothing.
+  const { buildBacklinkIndex } = await (
+    await import("../../core/brain/link-graph/index.ts")
+  )
+    .openLinkGraph()
+    .backlinks();
+  const { storePagesIn } = await (await import("../../core/rules/index.ts")).openRules().pages();
   const index = buildBacklinkIndex(
     ctx.vault,
     gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY)
       .scope,
     {
+      policy: { storePagesIn },
       withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
     },
   );

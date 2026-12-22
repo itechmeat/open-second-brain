@@ -51,9 +51,11 @@ function proseAnswers(mode: "legacy" | "switched") {
       .filter((p) => p.fields["text"] !== undefined)
       .map((p) => [p.id, p.fields["text"]]),
     // The signal as this machine minted it: a switched one tags the id.
-    backlinks: (buildBacklinkIndex(e.vault).get(mintedId(e.vault, FIXTURE_IDS.spaces)) ?? []).map(
-      (r) => `${r.source}:${r.field}`,
-    ),
+    backlinks: (
+      buildBacklinkIndex(e.vault, undefined, { policy: testRulePolicy }).get(
+        mintedId(e.vault, FIXTURE_IDS.spaces),
+      ) ?? []
+    ).map((r) => `${r.source}:${r.field}`),
   }));
 }
 

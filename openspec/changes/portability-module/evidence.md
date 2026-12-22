@@ -226,3 +226,24 @@ The test file of the last release for `src/core/brain/sdk.ts`, which calls `crea
 - `package-files.txt` gains the door, the opener and `module.json` and loses `role-tokens.ts`.
 - The OpenClaw bundle is rebuilt with the pinned Bun from a clean copy with its own install: `src/core/config.ts` now takes the vault pointer reads from the paths door.
 - Both catalogue forms state the declared `allow` and the intended modules, and `core/runtime` no longer lists this module.
+
+## On the tree with the link graph door
+
+The tables above are measured on the base of this part. With the link graph module declared as well, every traced command and tool loads the same number of files or fewer than on either tree before the two were joined, and the pins hold these figures:
+
+| Command or tool | Before | Joined |
+| --- | --- | --- |
+| `brain export` (`json`, `llms-txt`) | 360 | 358 |
+| `brain bank-export` | 374 | 372 |
+| `brain bank-import` | 443 | 439 |
+| `brain okf-export`, `brain okf-import` | 342 | 340 |
+| `brain knowledge-pack list` | 415 | 412 |
+| `brain knowledge-pack export`, `preview` | 431 | 427 |
+| `brain knowledge-pack install` | 490 | 486 |
+| `brain knowledge-pack uninstall` | 474 | 471 |
+| `brain sources` | 349 | 347 |
+| `brain explorer --export` | 1111 | 1108 |
+| `brain_sources` | 1618 | 1603 |
+| `brain_switch_vault`, `second_brain_wiring` (`projects`) | 1615 | 1600 |
+
+The other pinned commands keep their figures. The comparison with either tree gives no finding; the modules declared go from 13 to 14, and the proposals and unlisted figures stay at 40 and 2.

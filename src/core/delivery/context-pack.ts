@@ -40,10 +40,15 @@ import {
   isTombstoned,
   resolveChainTip,
 } from "../rules/lifecycle/tombstone-read.ts";
-import { chainVerdict } from "../search/correction-coupling.ts";
+import {
+  chainVerdict,
+  PAGE_TIER,
+  readTier,
+  requirePolicyOperations,
+  type PageTier,
+} from "../paths/index.ts";
 import { preferChainTips } from "./inject-governor.ts";
 import { tensionWarningsForContextItems } from "../claims/tensions.ts";
-import { PAGE_TIER, readTier, requirePolicyOperations, type PageTier } from "../paths/index.ts";
 import { readCommitmentTier } from "../rules/commitment.ts";
 import type { BrainCommitmentTier } from "../brain/types.ts";
 import {
@@ -53,8 +58,7 @@ import {
 } from "../sources/provenance/epistemic.ts";
 import { estimateTokens } from "../brain/text/tokenizer.ts";
 import { densityScore } from "./context-density.ts";
-import { normalizeForDedup } from "../text/index.ts";
-import { jaccard, tokenise } from "../text/index.ts";
+import { normalizeForDedup, jaccard, tokenise } from "../text/index.ts";
 import {
   allocateRecallBudget,
   applyCharBudget,

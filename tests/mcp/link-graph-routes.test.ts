@@ -1,12 +1,8 @@
 /**
- * The traced load of the link graph tools whose handlers take another
- * module's door at their demand point. `brain_bridges accept` opens the
- * claims door and the policy scope group at execution, because the
- * accept really uses them: its figure is accepted and pinned here.
- * `brain_moc_audit` opens the policy settings group, already in the
- * server's static closure, and `brain_bridges list` shares the handler
- * file without a demand point: both are pinned at or below their figure
- * before the demand point existed.
+ * The traced load of the link graph tools, whose handlers open the link
+ * graph door at their demand point beside the policy, rules or claims
+ * door whose operations they pass on. Every figure is measured and
+ * pinned below the figure before the link graph door.
  */
 import {
   afterAll,
@@ -48,16 +44,16 @@ const TOOLS: ReadonlyArray<{
     name: "brain_bridges",
     args: { operation: "accept", source: "alpha.md", target: "beta.md" },
     answer: { isError: false, code: null },
-    pin: 1658,
-    base: 1671,
+    pin: 1609,
+    base: 1621,
   },
   {
     label: "brain_bridges list",
     name: "brain_bridges",
     args: { operation: "list" },
     answer: { isError: false, code: null },
-    pin: 1655,
-    base: 1671,
+    pin: 1603,
+    base: 1618,
   },
   {
     // A hub the audit does not find: the settings group is opened before the audit runs.
@@ -65,8 +61,32 @@ const TOOLS: ReadonlyArray<{
     name: "brain_moc_audit",
     args: { id: "hub" },
     answer: { isError: true, code: "invalid_params" },
-    pin: 1655,
-    base: 1671,
+    pin: 1610,
+    base: 1618,
+  },
+  {
+    label: "brain_backlinks",
+    name: "brain_backlinks",
+    args: { id: "pref-hub" },
+    answer: { isError: false, code: null },
+    pin: 1609,
+    base: 1618,
+  },
+  {
+    label: "brain_clusters",
+    name: "brain_clusters",
+    args: { operation: "list" },
+    answer: { isError: false, code: null },
+    pin: 1603,
+    base: 1618,
+  },
+  {
+    label: "brain_unlinked_mentions",
+    name: "brain_unlinked_mentions",
+    args: { id: "pref-hub" },
+    answer: { isError: false, code: null },
+    pin: 1609,
+    base: 1618,
   },
 ];
 

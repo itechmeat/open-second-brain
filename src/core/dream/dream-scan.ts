@@ -29,7 +29,7 @@ import {
   buildChainLookup,
   resolveChainTip,
 } from "../rules/lifecycle/tombstone-read.ts";
-import { chainVerdict } from "../search/correction-coupling.ts";
+import { chainVerdict } from "../paths/index.ts";
 import { brainDirs, brainDirsOf } from "../brain/paths.ts";
 import {
   legacyMemoryPage,

@@ -75,12 +75,21 @@ describe("vault adapter activation", () => {
 
   test("wikilink audits and note tools refuse with no vault", () => {
     expect(() =>
-      auditMoc(null, "x", { configPath: defaultConfigPath(), settings: linkGraphSettings }),
+      auditMoc(null, "x", {
+        policy: testRulePolicy,
+        configPath: defaultConfigPath(),
+        settings: linkGraphSettings,
+      }),
     ).toThrow(VaultAdapterRequiredError);
-    expect(() => findUnlinkedMentions(null, "x")).toThrow(VaultAdapterRequiredError);
-    expect(() => buildAliasIndex(null)).toThrow(VaultAdapterRequiredError);
+    expect(() => findUnlinkedMentions(null, "x", { policy: testRulePolicy })).toThrow(
+      VaultAdapterRequiredError,
+    );
+    expect(() => buildAliasIndex(null, testRulePolicy)).toThrow(VaultAdapterRequiredError);
     expect(() =>
-      buildConceptCluster(null, "x", { nowMs: Date.parse("2026-06-05T12:00:00Z") }),
+      buildConceptCluster(null, "x", {
+        policy: testRulePolicy,
+        nowMs: Date.parse("2026-06-05T12:00:00Z"),
+      }),
     ).toThrow(VaultAdapterRequiredError);
     expect(() =>
       createNote(

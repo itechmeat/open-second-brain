@@ -255,6 +255,7 @@ const READERS: ReadonlyArray<Reader> = [
     name: "explorer graph",
     read: (env) =>
       collectExplorerData(env.vault, {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
       }).nodes.map((n) => n.id),
