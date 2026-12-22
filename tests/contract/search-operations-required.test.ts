@@ -84,11 +84,27 @@ import {
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { searchMembers } from "../helpers/search-members.ts";
 
+/** The variables that override the settings the cases write; every case starts without them. */
+const VARIABLES = [
+  "OPEN_SECOND_BRAIN_EMBEDDING_PROVIDER",
+  "OPEN_SECOND_BRAIN_SEARCH_RERANK_KIND",
+] as const;
+
 let env: ReturnType<typeof createTempVault>;
+let saved: Record<string, string | undefined>;
 beforeEach(() => {
   env = createTempVault("search-operations");
+  saved = Object.fromEntries(VARIABLES.map((name) => [name, process.env[name]]));
+  for (const name of VARIABLES) delete process.env[name];
 });
-afterEach(() => env.cleanup());
+afterEach(() => {
+  for (const name of VARIABLES) {
+    const value = saved[name];
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
+  env.cleanup();
+});
 
 /**
  * `port` without `member`, every function that is left recorded: a refusal
