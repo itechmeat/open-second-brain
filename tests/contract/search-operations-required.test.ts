@@ -265,19 +265,26 @@ describe("the scope of a walk", () => {
       measureVault(env.vault, restrictToOwner, processDirsEnv(), searchOperations, "unused", scope),
     );
     // A vault that is not there: the refusal comes before the measurement looks at it.
-    await expectEachRequired<SearchConfigOperations>(
-      searchOperations,
-      SEARCH_CONFIG_MEMBERS.always,
-      (operations) =>
-        measureVault(
-          join(env.vault, "absent"),
-          restrictToOwner,
-          processDirsEnv(),
-          operations,
-          "unused",
-          walkScope,
-        ),
-    );
+    const configPath = join(env.vault, "machine-config.yaml");
+    const measureAbsent = (operations: SearchConfigOperations) =>
+      measureVault(
+        join(env.vault, "absent"),
+        restrictToOwner,
+        processDirsEnv(),
+        operations,
+        configPath,
+        walkScope,
+      );
+    const needs = [
+      ["", SEARCH_CONFIG_MEMBERS.always],
+      ['embedding_api_key: "$secret:example-name"\n', SEARCH_CONFIG_MEMBERS.custody],
+      ["search_rerank_kind: decision-model\n", SEARCH_CONFIG_MEMBERS.decision],
+    ] as const;
+    for (const [settings, members] of needs) {
+      writeFileSync(configPath, settings);
+      // oxlint-disable-next-line no-await-in-loop -- one configuration at a time
+      await expectEachRequired<SearchConfigOperations>(searchOperations, members, measureAbsent);
+    }
   });
 
   test("an index that does not open is still an unmeasured count", async () => {
