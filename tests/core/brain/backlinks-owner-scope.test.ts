@@ -15,10 +15,12 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buildBacklinkIndex } from "../../../src/core/brain/link-graph/backlinks.ts";
+import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { pinHome } from "../../helpers/temp-dir.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+
+const { buildBacklinkIndex } = await openLinkGraph().backlinks();
 
 /** Pinned per file; nothing in this repository pins it globally. */
 pinHome("o2b-backlinks-scope-home-");
