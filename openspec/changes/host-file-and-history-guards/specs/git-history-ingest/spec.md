@@ -16,11 +16,15 @@ An incremental git ingest SHALL move its watermark only when every commit betwee
 
 ### Requirement: A run says what it left
 
-A git ingest that leaves commits unread SHALL report their number in its warning and in the field `remaining_commits`.
+An incremental git ingest that leaves commits unread SHALL report their number in its warning and in the field `remaining_commits`. A bounded first run or full re-scan SHALL say in its warning that older history was left out. Every run SHALL name in its warning each commit it met that could not be parsed.
 
 #### Scenario: Something is left
 - **WHEN** a run with bound 3 meets 8 new commits
 - **THEN** it reports 5 commits left and that running the ingest again reads them
+
+#### Scenario: A commit that cannot be parsed
+- **WHEN** git gives a commit of the range in a form that cannot be parsed
+- **THEN** the run names it, stores the others and does not keep the watermark back for it
 
 ### Requirement: Commits passed over earlier are found
 

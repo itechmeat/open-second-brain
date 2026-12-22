@@ -4,13 +4,13 @@
 
 `atomicWriteFileSync` took mode 0644 when its caller named none, so each of its callers had the fault. Keeping the mode of an existing file there corrects all of them at once and leaves no caller to forget.
 
-Following a link is a choice of the caller (`followLink`). A page of the vault that links out of it must not carry a write there, and the managed blocks of rules files and of the vault's `.gitignore` refuse a link by name. The files of other programs, the machine configuration and the two managed files of an upgrade follow it. The upgrade plan already refuses a managed file that links out of the vault.
+Following a link is a choice of the caller (`followLink`). A page of the vault that links out of it must not carry a write there, and the managed blocks of rules files and of the vault's `.gitignore` refuse a link by name. The files of other programs, the machine configuration and the two managed files of an upgrade follow it. The upgrade plan refuses a managed file that links out of `Brain/`.
 
 ## Decision 2. Order of the steps on a temporary file
 
-The temporary file is opened with mode 0600, filled, given the owner and the group of the original, then its mode, flushed and renamed. When the group cannot be kept its rights are dropped, since under another group they would admit other people. A refused step leaves the file narrower than the original, never wider.
+The temporary file is opened with mode 0600, filled, given the owner and the group of the original, then its mode, flushed and renamed. When the group cannot be kept its rights are dropped, since under another group they would admit other people. Members of the lost group count as others from then on, so others keep no right that group did not have. A refused step leaves the file narrower than the original, never wider.
 
-An access list, extended attributes and a second hard link of the original are not carried over; they were lost before as well.
+An access list, extended attributes and a second hard link of the original are not carried over; they were lost before as well. An access list is not visible to the program: the group bits it reads there are the mask of the list, and the group receives them. This is a known limit.
 
 ## Decision 3. Links
 
@@ -24,7 +24,7 @@ A mode there says only "read-only", and a new file takes the access list of its 
 
 ## Decision 5. The store says what was read
 
-One watermark cannot describe a partly read range of a history with merges: moved to the last commit read on one branch, it puts the other branch back into the range, and two long branches can alternate for ever. So the watermark moves only when nothing of its range is left, to the head. Until then the next run takes the same range without the commits the store holds. Each run stores at least one more, so the runs end. An interrupted run needs no record of its own.
+One watermark cannot describe a partly read range of a history with merges: moved to the last commit read on one branch, it puts the other branch back into the range, and two long branches can alternate for ever. So the watermark moves only when nothing of its range is left, to the head. A commit git gives in a form that cannot be parsed is named in the warning and is not counted as left: it would be unread again on every run and hold the watermark for ever. It takes no place in the bound either. Until then the next run takes the same range without the commits the store holds. Each run stores at least one more, so the runs end. An interrupted run needs no record of its own.
 
 A run stays bounded by `--max-count`, as its documentation says, and reports the rest in `warning` and `remaining_commits`.
 

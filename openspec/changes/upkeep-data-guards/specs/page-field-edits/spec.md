@@ -2,7 +2,7 @@
 
 ### Requirement: A field change keeps the rest of the page
 
-A writer that changes named frontmatter fields or the text of an existing page SHALL keep every other byte of the page, including comments, nested values, block text, line ends and a byte-order mark.
+A writer that changes named frontmatter fields or the text of an existing page SHALL keep every other byte of the page, including comments, nested values, block text, line ends and a byte-order mark. The restamp of a privacy marker is not such a writer: it prints the page and refuses one it cannot print back.
 
 #### Scenario: Heal links a mention
 
@@ -27,3 +27,8 @@ The system SHALL leave a page as it was and give a reason without an absolute pa
 
 - **WHEN** the heal step cannot change one page safely
 - **THEN** it names the page and the reason, and goes on with the others
+
+#### Scenario: Graph import meets a page it cannot change
+
+- **WHEN** a graph import in merge mode cannot change one page safely
+- **THEN** it lists the page as rejected with the reason, and goes on with the others

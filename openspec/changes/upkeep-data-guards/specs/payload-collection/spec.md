@@ -11,7 +11,7 @@ The system SHALL count a payload as referenced when a file of a brain store part
 
 ### Requirement: Every vault bound to the store counts
 
-On a machine that keeps its memory in the store, the system SHALL read the configured vault and every vault the machine bound to the store, now or before. A bound vault that is not there now, and a list of bound vaults that cannot be read, SHALL count as unread places.
+On a machine that keeps its memory in the store, the system SHALL read the configured vault and every vault the machine bound to the store, now or before. A bound vault that is not there now, and a list of bound vaults that cannot be read or was set aside as damaged, SHALL count as unread places. A folder that took the place of a bound vault SHALL be read as well.
 
 #### Scenario: Payload named in another bound vault
 
@@ -58,7 +58,7 @@ The system SHALL call no payload unreferenced while a place that may name one co
 #### Scenario: The operator vouches for a place
 
 - **WHEN** `--ignore-unread` names a place the gc could not read
-- **THEN** the gc goes on without it, still counts what can be read, and does not accept a part of the store
+- **THEN** the gc goes on without it and what lies below it, still counts what can be read, and does not accept a part of the store
 
 #### Scenario: Damaged or missing part of the store
 
@@ -77,4 +77,4 @@ The doctor SHALL report an incomplete count as `payload-scan-incomplete`. Below 
 #### Scenario: Missing payload named only in private
 
 - **WHEN** only private records name a missing payload and the caller is below local reach
-- **THEN** no finding reports it
+- **THEN** no finding reports it, also when the private record names it through another payload

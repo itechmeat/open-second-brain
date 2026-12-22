@@ -4,7 +4,7 @@
 
 ### Requirement: A replaced file keeps its access
 
-On a system with file modes, an atomic write that names no mode SHALL leave an existing file with the mode and the group it had. Where the group cannot be kept, the group's rights SHALL be dropped. No temporary file of the write SHALL be open to anyone the original was closed to.
+On a system with file modes, a write through `atomicWriteFileSync` that names no mode SHALL leave an existing file with the mode and the group it had. Where the group cannot be kept, the group's rights SHALL be dropped, and others SHALL keep no right that group did not have. No temporary file of the write SHALL be open to anyone the original was closed to.
 
 #### Scenario: A private configuration is edited
 - **WHEN** Open Second Brain is installed into a host whose configuration has mode 0600, and uninstalled again
