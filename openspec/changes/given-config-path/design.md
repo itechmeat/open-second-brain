@@ -61,6 +61,7 @@ A record written into the wrong store carries no sign that it is wrong, so nothi
 ## Known limits
 
 - **`topic` names the agent of the environment.** `o2b topic create --config` writes the topic into the given brain, but records the agent name of the configuration the environment names, and a contract test holds that. The commands of Decision 3 take a default agent name from the given file wherever they ask for it without a path. The two differ until a decision makes them one.
+- **A batch given another file of the same brain.** On a machine that still keeps vault files and copies receipts to a store, the running operation's file decides whether the receipt of a batch is copied, and a test holds that. So the receipt of a batch follows the given file only when that file names another store.
 - **The path is read before the verb parses its flags.** After a flag that lacks its value, a following `--config` is taken as the given configuration.
 
 ## Risks

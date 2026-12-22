@@ -58,7 +58,7 @@ import { dualWrite, type DualWriteRecord } from "../store/dual-write.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import { isStoreOnly } from "../store/store-only.ts";
-import { storesStateDir } from "../store/store-paths.ts";
+import { resolveConfiguredStoreRoot, storesStateDir } from "../store/store-paths.ts";
 import { storeWrite } from "../store/store-write.ts";
 import { DUAL_WRITE_LEDGERS, ledgerRowRecord } from "../store/dual-write-records.ts";
 import { rowNamesPrivatePage } from "../store/reference-privacy.ts";
@@ -95,6 +95,22 @@ export const RECEIPT_OPAQUE_FIELDS: ReadonlySet<string> = new Set([
 /** The machine config a receipt is read or written under; absent, the running operation's. */
 export interface ReceiptPlace {
   readonly configPath?: string;
+}
+
+/**
+ * The place of a batch's receipt: the config the batch was given when it
+ * names another store than the running operation's. Where both name one
+ * store the receipt stays with the running operation, whose config alone
+ * says whether a machine that still keeps vault files copies it there. A
+ * root that cannot be resolved leaves the given config to decide.
+ */
+export function batchReceiptPlace(configPath: string): ReceiptPlace {
+  try {
+    const given = resolveConfiguredStoreRoot(configPath).root;
+    return given === resolveConfiguredStoreRoot().root ? {} : { configPath };
+  } catch {
+    return { configPath };
+  }
 }
 
 /** Hard cap on a client key. Long enough for `<session-id>:<slug>` joins. */

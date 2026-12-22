@@ -76,10 +76,12 @@ import { ROUTE_STAGE, timeStageSync } from "../../route-scope.ts";
 import {
   computePayloadHash,
   IdempotencyPayloadMismatchError,
+  batchReceiptPlace,
   lookupKey,
   REMEMBER_KEY_STATUS,
   rememberKey,
   type RememberKeyStatus,
+  type ReceiptPlace,
 } from "../idempotency-ledger.ts";
 
 export {
@@ -391,10 +393,11 @@ export function applyWriteBatch(
   // duplicate must never re-validate (the original already passed) and an
   // invalid ID must surface before anything is written.
   const requestId = opts.requestId;
+  const place = requestId === undefined ? {} : batchReceiptPlace(opts.configPath);
   const idempotency =
     requestId === undefined
       ? undefined
-      : consultBatchKey(vault, requestId, operations, opts.origin, opts.configPath);
+      : consultBatchKey(vault, requestId, operations, opts.origin, place);
   if (idempotency?.retained !== undefined) return idempotency.retained;
 
   // A note target may appear at most once per batch: projecting each note
@@ -448,7 +451,7 @@ export function applyWriteBatch(
           ref: stored,
           private: privacy,
         },
-        { configPath: opts.configPath },
+        place,
       );
       // The unlocked consult above can miss a concurrent call's record; the
       // locked re-check's verdict is acted on, never dropped. Either way this
@@ -499,7 +502,7 @@ function consultBatchKey(
   requestId: string,
   operations: ReadonlyArray<WriteOperation>,
   origin: RecordOrigin | undefined,
-  configPath: string,
+  place: ReceiptPlace,
 ): { readonly contentHash: string; readonly retained?: ReceiptedWriteBatchResult } {
   // The batch's project is stored on its log lines, so a retry from another
   // project is a different write (a payload mismatch), as for a signal. A
@@ -511,7 +514,7 @@ function consultBatchKey(
     operations: [...operations],
     project: stampsProject ? origin?.project : undefined,
   });
-  const existing = lookupKey(vault, requestId, WRITE_BATCH_KEY_NAMESPACE, { configPath });
+  const existing = lookupKey(vault, requestId, WRITE_BATCH_KEY_NAMESPACE, place);
   if (existing === null) return { contentHash };
   if (existing.contentHash !== contentHash) {
     throw new IdempotencyPayloadMismatchError(requestId, existing.contentHash, contentHash);
