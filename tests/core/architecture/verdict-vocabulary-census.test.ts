@@ -456,11 +456,7 @@ import {
   ORIGIN_REACH_REASONS,
   ORIGIN_REACHES,
 } from "../../../src/core/brain/portability/origin-reach.ts";
-import {
-  isMirrorOutcome,
-  MIRROR_OUTCOME,
-  MIRROR_OUTCOMES,
-} from "../../../src/core/rules/shared-namespace.ts";
+import { isMirrorOutcome, MIRROR_OUTCOME, MIRROR_OUTCOMES } from "../../../src/core/brain/log.ts";
 import {
   INSTALL_TARGET_ID,
   INSTALL_TARGET_IDS,

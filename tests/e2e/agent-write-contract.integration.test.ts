@@ -66,6 +66,7 @@ test("artifact session: open -> invalid -> correction -> valid -> commit + audit
       sessionId: opened.session_id,
       artifact: "just text, no frontmatter",
       now: NOW,
+      policy: testRulePolicy,
     },
     defaultConfigPath(),
   );
@@ -78,6 +79,7 @@ test("artifact session: open -> invalid -> correction -> valid -> commit + audit
       sessionId: opened.session_id,
       artifact: "---\nkind: note\ntype: note\n---\n\n# Handoff\n\nState captured.\n",
       now: NOW,
+      policy: testRulePolicy,
     },
     defaultConfigPath(),
   );
@@ -101,18 +103,14 @@ test("panel session: four lenses, synthesis, committed decision note", () => {
   for (const answer of ["Feasible.", "Aligned.", "Low risk.", "Better UX."]) {
     env = submitToPanelSession(
       vault,
-      { sessionId: opened.session_id, text: answer, now: NOW },
+      { sessionId: opened.session_id, text: answer, now: NOW, policy: testRulePolicy },
       defaultConfigPath(),
     );
   }
   expect(env.step).toBe("synthesis");
   const done = submitToPanelSession(
     vault,
-    {
-      sessionId: opened.session_id,
-      text: "Adopt now.",
-      now: NOW,
-    },
+    { sessionId: opened.session_id, text: "Adopt now.", now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   expect(done.status).toBe("done");

@@ -211,10 +211,6 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./lifecycle/curator.ts": { values: ["curatorSlices"], types: ["CuratorEntry"] },
   "./lifecycle/edit-history.ts": { values: ["readEditHistory", "renderEditHistory"], types: [] },
   "./lifecycle/memory-target.ts": { values: ["memoryIdOfStoreRef"], types: [] },
-  "./lifecycle/page-axes.ts": {
-    values: ["PAGE_LIFECYCLE", "isMergeResolved", "mergePointerLookup", "readMergedInto"],
-    types: ["MergePointerLookup", "PageLifecycle"],
-  },
   "./lifecycle/session-codec.ts": {
     values: ["CODEC_ESC", "CODEC_ESC_LITERAL", "CODEC_VERSION", "compress", "expand"],
     types: [],
@@ -420,10 +416,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: ["MinedTurnMaterial", "SessionMiningEntry"],
   },
   "./session-mining-surveys.ts": { values: ["recordMiningSurvey"], types: [] },
-  "./shared-namespace.ts": {
-    values: ["mirrorNote", "mirrorReportFields", "mirrorSignal", "resolveSharedNamespace"],
-    types: ["MirrorOutcome"],
-  },
+  "./shared-namespace.ts": { values: ["mirrorSignal", "resolveSharedNamespace"], types: [] },
   "./signal-archive.ts": {
     values: ["archiveEnabled", "planSignalArchive", "selectArchivableSignals"],
     types: [],
@@ -526,10 +519,6 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: ["RetrievalTrustRefusal"],
   },
   "./trust/role.ts": { values: ["BRAIN_ROLES"], types: [] },
-  "./trust/rules-block-id.ts": {
-    values: ["DEFAULT_BEGIN_MARKER", "DEFAULT_END_MARKER", "RULES_BLOCK_ID", "RULES_BLOCK_MARKERS"],
-    types: ["RulesBlockId"],
-  },
   "./trust/self-approval-guardrail.ts": { values: ["applySelfApprovalGuardrail"], types: [] },
   "./trust/untrusted-provenance.ts": {
     values: [
@@ -558,7 +547,6 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "./gates/repair-key.ts",
     "./gates/view-names.ts",
     "./gates/view-paths.ts",
-    "./lifecycle/page-axes.ts",
     "./lifecycle/session-codec.ts",
     "./preference-provenance.ts",
     "./signal-archive.ts",
@@ -567,7 +555,6 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "./trust/instruction-file-ceiling.ts",
     "./trust/retrieval-receipts.ts",
     "./trust/role.ts",
-    "./trust/rules-block-id.ts",
     "./trust/self-approval-guardrail.ts",
     "./active-budget.ts",
     "./active-budget-pressure.ts",

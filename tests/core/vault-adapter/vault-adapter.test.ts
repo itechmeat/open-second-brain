@@ -35,6 +35,7 @@ import {
 } from "../../../src/core/vault-adapter/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { linkGraphSettings } from "../../helpers/policy-capabilities.ts";
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 
 let env: StoreEnv | null = null;
 afterEach(() => {
@@ -88,6 +89,7 @@ describe("vault adapter activation", () => {
           path: "Notes/a.md",
           body: "x",
           platformDirsEnv: processDirsEnv(),
+          policy: testRulePolicy,
         } as never,
       ),
     ).toThrow(VaultAdapterRequiredError);

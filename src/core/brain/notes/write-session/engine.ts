@@ -27,7 +27,7 @@ import { dirname, join } from "node:path";
 
 import { atomicWriteFileSync } from "../../../fs-atomic.ts";
 import { ensureInsideVault, realVaultRelative } from "../../../path-safety.ts";
-import { checkWriteBinding } from "../../policy/write-binding/index.ts";
+import type { NotesBindingPort } from "../note-walk.ts";
 import { assertStandingRulesNotTargeted } from "../../../rules/standing-rules.ts";
 import { appendLogEvent } from "../../log.ts";
 import { loadSchemaPack } from "../../../claims/schema-pack.ts";
@@ -150,6 +150,31 @@ export interface SubmitToSessionInput {
   readonly sessionId: string;
   readonly artifact: string;
   readonly now?: string;
+  /** The write binding the commit reads from its caller. */
+  readonly policy: SessionBindingPolicy;
+}
+
+/** The write binding operation a session commit reads from its caller. */
+export type SessionBindingPolicy = Pick<NotesBindingPort, "checkWriteBinding">;
+
+/**
+ * Refuse, before any read or write, a call whose policy value lacks the
+ * write binding check: a missing or partial value fails here, naming the
+ * member, never later inside the commit's governance checks.
+ */
+export function requireSessionBindingPolicy(policy: unknown, consumer: string): void {
+  if (policy === null || typeof policy !== "object") {
+    throw new TypeError(
+      `${consumer} requires its policy operations from the caller; missing the policy value`,
+    );
+  }
+  if (
+    typeof (policy as { readonly checkWriteBinding?: unknown }).checkWriteBinding !== "function"
+  ) {
+    throw new TypeError(
+      `${consumer} requires the policy operation checkWriteBinding from the caller`,
+    );
+  }
 }
 
 /**
@@ -162,6 +187,7 @@ export function submitToSession(
   input: SubmitToSessionInput,
   configPath: string,
 ): WriteSessionEnvelope {
+  requireSessionBindingPolicy(input.policy, "submitToSession");
   const now = resolveNow(input.now);
   const session = loadLiveSession(vault, input.sessionId, now);
   if (session.kind !== "artifact") {
@@ -208,7 +234,7 @@ export function submitToSession(
     saveWriteSession(vault, parked);
     return sessionEnvelope(parked);
   }
-  return commitArtifact(vault, session, input.artifact, now, configPath);
+  return commitArtifact(vault, session, input.artifact, now, configPath, input.policy);
 }
 
 export interface SessionOpInput {
@@ -216,12 +242,18 @@ export interface SessionOpInput {
   readonly now?: string;
 }
 
+export interface ApproveSessionInput extends SessionOpInput {
+  /** The write binding the commit reads from its caller. */
+  readonly policy: SessionBindingPolicy;
+}
+
 /** Operator-side approval of a `needs-review` session. */
 export function approveSession(
   vault: string,
-  input: SessionOpInput,
+  input: ApproveSessionInput,
   configPath: string,
 ): WriteSessionEnvelope {
+  requireSessionBindingPolicy(input.policy, "approveSession");
   const now = resolveNow(input.now);
   const session = loadLiveSession(vault, input.sessionId, now);
   if (session.status !== "needs-review" || session.pendingArtifact === null) {
@@ -229,7 +261,7 @@ export function approveSession(
       `session ${session.id} is not awaiting review (status: ${session.status})`,
     );
   }
-  return commitArtifact(vault, session, session.pendingArtifact, now, configPath);
+  return commitArtifact(vault, session, session.pendingArtifact, now, configPath, input.policy);
 }
 
 /** Terminal abandon; safe on any non-terminal session. */
@@ -383,7 +415,9 @@ export function commitArtifact(
   artifact: string,
   now: string,
   configPath: string,
+  policy: SessionBindingPolicy,
 ): WriteSessionEnvelope {
+  requireSessionBindingPolicy(policy, "commitArtifact");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
 
@@ -394,7 +428,7 @@ export function commitArtifact(
   // target that lands outside the vault - e.g. `Brain/<symlink>/x.md`
   // whose ancestor links out - is rejected before any mkdir/read/write.
   const absolute = ensureInsideVault(join(vault, session.targetPath), vault);
-  assertCommitTargetGoverned(vault, session.targetPath, configPath);
+  assertCommitTargetGoverned(vault, session.targetPath, configPath, policy);
   // Below local reach a target the store holds in `private` (or any lane
   // target while the store cannot be read whole) is refused with the
   // fixed answer, again at commit: it may have become one since the open.
@@ -489,7 +523,12 @@ export function commitArtifact(
  * resolved (a file used as a folder, a symlink loop, an unreadable
  * folder) is refused rather than guessed at.
  */
-function assertCommitTargetGoverned(vault: string, targetPath: string, configPath: string): void {
+function assertCommitTargetGoverned(
+  vault: string,
+  targetPath: string,
+  configPath: string,
+  policy: SessionBindingPolicy,
+): void {
   assertStandingRulesNotTargeted(vault, targetPath, "brain_write_session");
   let landsAt: string | null;
   try {
@@ -522,7 +561,7 @@ function assertCommitTargetGoverned(vault: string, targetPath: string, configPat
     });
     throw new WriteSessionRequestError(error.message, [error]);
   }
-  const bindingRefusal = checkWriteBinding(vault, targetPath, configPath);
+  const bindingRefusal = policy.checkWriteBinding(vault, targetPath, configPath);
   if (bindingRefusal !== null) {
     const error = Object.freeze({
       code: bindingRefusal.code,

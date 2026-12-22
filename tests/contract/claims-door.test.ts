@@ -81,13 +81,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: ["EntityLexiconHandle", "ValidateEntityLabelOptions"],
   },
   "./entities/frontmatter-tier-merge.ts": {
-    values: [
-      "DEFAULT_TIER_MAP",
-      "FrontmatterTierConflictError",
-      "mergeFrontmatterTiered",
-      "resolveFieldTier",
-      "tieredFieldsForKind",
-    ],
+    values: ["FrontmatterTierConflictError", "mergeFrontmatterTiered"],
     types: ["MergeFrontmatterTieredOptions"],
   },
   "./entities/index-builder.ts": {
@@ -203,8 +197,8 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: [],
   },
   "./schema-pack.ts": {
-    values: ["FRONTMATTER_TIERS", "declaredPageTypes", "linkConstraintAllows", "loadSchemaPack"],
-    types: ["BlockedRelationRow", "FrontmatterTier", "LinkConstraintMap", "SchemaPack"],
+    values: ["declaredPageTypes", "linkConstraintAllows", "loadSchemaPack"],
+    types: ["BlockedRelationRow", "LinkConstraintMap", "SchemaPack"],
   },
   "./schema-report.ts": {
     values: ["buildSchemaReport"],
@@ -264,8 +258,8 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./truth/validity.ts": { values: ["isValidityPoint"], types: [] },
 };
 
-const VALUE_COUNT = 150;
-const TYPE_COUNT = 39;
+const VALUE_COUNT = 146;
+const TYPE_COUNT = 38;
 const PRIVATE_NAMES = ["__clearEntityIndexCache", "__clearEntityLexiconCache"] as const;
 /** The compiler codes of an import of a name a module does not export. */
 const MISSING_EXPORT = [2305, 2724];

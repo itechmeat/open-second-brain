@@ -35,6 +35,7 @@ import { isoSecond } from "../../core/brain/time.ts";
 import type { UpgradePlan } from "../../core/maintenance/upgrade.ts";
 import { noVaultRoot } from "../../core/runtime/platform-dirs.ts";
 import { servedVault, configuredVaultMissing } from "../../core/store/store-only.ts";
+import type { PolicyGroupName, PolicyGroupsOf } from "../../core/brain/policy/index.ts";
 import type { RuleCallerPort } from "../../core/rules/index.ts";
 
 import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";
@@ -261,6 +262,18 @@ export function localTimeFields(configPath: string | null): Record<string, strin
   const tz = resolveTimezone(configPath ?? undefined);
   if (tz === null) return {};
   return { timezone: tz, local_time: formatLocalTimestamp(isoSecond(new Date()), tz) };
+}
+
+/**
+ * The members of the named policy operation groups, for a command that
+ * hands them to the notes operations: the policy door loads here, at the
+ * demand point, and only the named groups load.
+ */
+export async function policyGroups<K extends PolicyGroupName>(
+  ...names: K[]
+): Promise<PolicyGroupsOf<K>> {
+  const { openPolicy } = await import("../../core/brain/policy/index.ts");
+  return openPolicy({ vault: null, configPath: "unused" }).groups(...names);
 }
 
 /**

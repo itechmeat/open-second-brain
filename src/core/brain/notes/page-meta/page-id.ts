@@ -34,14 +34,14 @@ import {
   storePreferenceEntry,
 } from "../../../rules/preference-store.ts";
 import { assertVaultIdentityForWrite } from "../../vault-identity.ts";
-import { readMergedInto, type MergePointerLookup } from "../../../rules/lifecycle/page-axes.ts";
+import { readMergedInto, type MergePointerLookup } from "../../../paths/index.ts";
 
 export {
   isMergeResolved,
   mergePointerLookup,
   readMergedInto,
   type MergePointerLookup,
-} from "../../../rules/lifecycle/page-axes.ts";
+} from "../../../paths/index.ts";
 
 export const MERGE_CHAIN_MAX_DEPTH = 5;
 

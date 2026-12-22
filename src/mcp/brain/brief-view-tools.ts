@@ -685,7 +685,10 @@ export async function toolBrainToday(
   // Obligation pages, pledge pages and open-loop notes are listed only
   // when the caller may read them, before the totals.
   const readable = readableAtContextReachOrUndefined(ctx);
-  const policy = await openRulePolicy();
+  const policy = {
+    ...(await openRulePolicy()),
+    ...(await (await import("../rule-claims-operations.ts")).policyGroups("scope")),
+  };
   const dashboard = buildTodayDashboard(ctx.vault, {
     policy,
     configPath: ctx.configPath ?? defaultConfigPath(),

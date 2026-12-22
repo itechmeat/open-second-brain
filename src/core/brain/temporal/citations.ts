@@ -41,7 +41,7 @@ const MAX_FILE_SIZE_BYTES = 1_048_576;
 
 export interface ScanCitationsOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../../brain/policy/index.ts").RulePolicyPort;
+  readonly policy: import("../notes/note-walk.ts").NoteWalkPolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, for the note roots read. */
@@ -170,10 +170,10 @@ function scanCitationsInPass(vault: string, opts: ScanCitationsOptions): Citatio
     });
   }
 
-  const rules = buildNoteWalkRules(vault, opts.configPath, opts.exclude);
+  const rules = buildNoteWalkRules(vault, opts.configPath, opts.policy, opts.exclude);
   const dedup = new DedupIndex(vault);
 
-  for (const file of walkMarkdownFiles(vault, roots, rules, {
+  for (const file of walkMarkdownFiles(vault, roots, rules, opts.policy, {
     maxFileSizeBytes: MAX_FILE_SIZE_BYTES,
     onOversize: (oversize, size) => {
       errors.push({

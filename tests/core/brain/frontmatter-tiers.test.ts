@@ -21,9 +21,8 @@ import { join } from "node:path";
 import {
   FrontmatterTierConflictError,
   mergeFrontmatterTiered,
-  resolveFieldTier,
-  tieredFieldsForKind,
-} from "../../../src/core/brain/notes/frontmatter-tiers.ts";
+} from "../../../src/core/claims/index.ts";
+import { resolveFieldTier, tieredFieldsForKind } from "../../../src/core/paths/index.ts";
 import { writePreference, type WritePreferenceInput } from "../../../src/core/rules/preference.ts";
 import { parseSchemaPack } from "../../../src/core/claims/schema-pack.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";

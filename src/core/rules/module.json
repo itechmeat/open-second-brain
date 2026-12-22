@@ -380,10 +380,6 @@
       "until": "core/paths claims this file and the import uses its door"
     },
     {
-      "imports": "core/vault-unexaminable.ts",
-      "until": "core/paths claims this file and the import uses its door"
-    },
-    {
       "imports": "core/vault.ts",
       "until": "core/paths claims this file and the import uses its door"
     }

@@ -504,9 +504,22 @@ function isRemotelyReadable(pageTags, reach) {
     return true;
   return !pageTags.includes(REMOTE_DENY_VISIBILITY_TOKEN);
 }
-var REMOTE_DENY_VISIBILITY_TOKEN = "private";
+var REMOTE_DENY_VISIBILITY_TOKEN = "private", PAGE_LIFECYCLE, PAGE_TIER;
 var init_visibility = __esm(() => {
   init_transport_reach();
+  PAGE_LIFECYCLE = Object.freeze({
+    draft: "draft",
+    stable: "stable",
+    verified: "verified",
+    deprecated: "deprecated",
+    archived: "archived",
+    disputed: "disputed"
+  });
+  PAGE_TIER = Object.freeze({
+    core: "core",
+    supporting: "supporting",
+    peripheral: "peripheral"
+  });
 });
 
 // src/core/paths/privacy-markers.ts
@@ -1411,9 +1424,21 @@ var init_text = __esm(() => {
 });
 
 // src/core/paths/host-memory-facts.ts
+var DEFAULT_BEGIN_MARKER = "# >>> open-second-brain managed >>>", DEFAULT_END_MARKER = "# <<< open-second-brain managed <<<", RULES_BLOCK_ID, RULES_BLOCK_MARKERS;
 var init_host_memory_facts = __esm(() => {
   init_text();
   init_frontmatter_block();
+  RULES_BLOCK_ID = Object.freeze({
+    usage: "usage",
+    lessons: "lessons"
+  });
+  RULES_BLOCK_MARKERS = Object.freeze({
+    usage: Object.freeze({ begin: DEFAULT_BEGIN_MARKER, end: DEFAULT_END_MARKER }),
+    lessons: Object.freeze({
+      begin: "<!-- >>> open-second-brain lessons >>> -->",
+      end: "<!-- >>> open-second-brain lessons <<< -->"
+    })
+  });
 });
 
 // src/core/paths/host-config.ts
@@ -1527,7 +1552,7 @@ var init_log_event_kinds = __esm(() => {
 });
 
 // src/core/paths/schema-vocab.ts
-var SCHEMA_VOCAB_CATEGORIES, DEFAULT_SCHEMA_VOCAB;
+var SCHEMA_VOCAB_CATEGORIES, DEFAULT_SCHEMA_VOCAB, FRONTMATTER_TIERS, DEFAULT_TIER_MAP;
 var init_schema_vocab = __esm(() => {
   init_log_event_kinds();
   init_text();
@@ -1542,6 +1567,70 @@ var init_schema_vocab = __esm(() => {
     signal_types: Object.freeze(["feedback"]),
     page_types: Object.freeze(["note"]),
     log_event_kinds: Object.freeze(Object.values(BRAIN_LOG_EVENT_KIND))
+  });
+  FRONTMATTER_TIERS = Object.freeze(["identity", "system", "business", "user"]);
+  DEFAULT_TIER_MAP = Object.freeze({
+    "brain-preference": Object.freeze({
+      kind: "identity",
+      id: "identity",
+      created_at: "system",
+      unconfirmed_until: "system",
+      topic: "business",
+      principle: "business",
+      scope: "business",
+      tags: "business",
+      aliases: "business",
+      supersedes: "business",
+      status: "system",
+      confirmed_at: "system",
+      evidenced_by: "system",
+      applied_count: "system",
+      violated_count: "system",
+      last_evidence_at: "system",
+      confidence: "system",
+      confidence_value: "system"
+    }),
+    "brain-retired": Object.freeze({
+      kind: "identity",
+      id: "identity",
+      created_at: "system",
+      retired_at: "system"
+    }),
+    "brain-cluster": Object.freeze({
+      kind: "identity",
+      cluster: "identity",
+      generated_at: "system",
+      size: "system",
+      density: "system",
+      members: "system"
+    }),
+    "brain-signal": Object.freeze({
+      kind: "identity",
+      id: "identity",
+      created_at: "system",
+      agent: "system",
+      topic: "business",
+      signal: "business",
+      scope: "business"
+    }),
+    "brain-entity": Object.freeze({
+      kind: "identity",
+      entity_id: "identity",
+      category: "identity",
+      created_at: "system",
+      updated_at: "system",
+      status: "system",
+      source_agent: "system",
+      name: "business",
+      aliases: "business",
+      confidence: "business"
+    }),
+    "brain-dead-end": Object.freeze({
+      kind: "identity",
+      id: "identity",
+      created_at: "system",
+      agent: "system"
+    })
   });
 });
 
@@ -1689,6 +1778,7 @@ var init_paths = __esm(() => {
   init_destination_refusal();
   init_health_defaults();
   init_schema_vocab();
+  init_schema_vocab();
   init_stance();
   init_log_event_kinds();
   init_signal_sign();
@@ -1696,6 +1786,7 @@ var init_paths = __esm(() => {
   init_vault_map_document();
   init_policy_errors();
   init_permission_resolve();
+  init_visibility();
 });
 
 // src/core/runtime/platform-dirs.ts

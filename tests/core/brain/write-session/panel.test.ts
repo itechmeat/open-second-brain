@@ -27,6 +27,7 @@ import { readWriteSession } from "../../../../src/core/brain/notes/write-session
 import { parseLogDay } from "../../../../src/core/brain/log.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import { useUnshardedLegacyLog } from "../../../helpers/device-id.ts";
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
@@ -53,22 +54,23 @@ function drivePersonas(sessionId: string): ReturnType<typeof submitToPanelSessio
       sessionId,
       text: "Technically feasible with bounded effort.",
       now: NOW,
+      policy: testRulePolicy,
     },
     defaultConfigPath(),
   );
   env = submitToPanelSession(
     vault,
-    { sessionId, text: "Strategically sound.", now: NOW },
+    { sessionId, text: "Strategically sound.", now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   env = submitToPanelSession(
     vault,
-    { sessionId, text: "Risk is acceptable.", now: NOW },
+    { sessionId, text: "Risk is acceptable.", now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   env = submitToPanelSession(
     vault,
-    { sessionId, text: "Users benefit immediately.", now: NOW },
+    { sessionId, text: "Users benefit immediately.", now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   return env;
@@ -139,6 +141,7 @@ test("open walks persona steps in order, then synthesis, then commits the note",
       sessionId: opened.session_id,
       text: "Adopt it; risks are manageable.",
       now: NOW,
+      policy: testRulePolicy,
     },
     defaultConfigPath(),
   );
@@ -163,7 +166,7 @@ test("an empty persona answer is a correction, not an advance", () => {
   const opened = openPanel();
   const env = submitToPanelSession(
     vault,
-    { sessionId: opened.session_id, text: "  ", now: NOW },
+    { sessionId: opened.session_id, text: "  ", now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   expect(env.status).toBe("needs-correction");
@@ -171,11 +174,7 @@ test("an empty persona answer is a correction, not an advance", () => {
   expect(env.errors.map((e) => e.code)).toContain("step-empty");
   const retry = submitToPanelSession(
     vault,
-    {
-      sessionId: opened.session_id,
-      text: "Feasible.",
-      now: NOW,
-    },
+    { sessionId: opened.session_id, text: "Feasible.", now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   expect(retry.step).toBe("persona:strategic");
@@ -187,11 +186,7 @@ test("a persona subset can be requested at open", () => {
   expect(opened.step).toBe("persona:risk");
   const next = submitToPanelSession(
     vault,
-    {
-      sessionId: opened.session_id,
-      text: "Low risk.",
-      now: NOW,
-    },
+    { sessionId: opened.session_id, text: "Low risk.", now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   expect(next.step).toBe("persona:technical");
@@ -206,18 +201,14 @@ test("require_review parks the rendered note for operator approval", () => {
   drivePersonas(opened.session_id);
   const parked = submitToPanelSession(
     vault,
-    {
-      sessionId: opened.session_id,
-      text: "Adopt.",
-      now: NOW,
-    },
+    { sessionId: opened.session_id, text: "Adopt.", now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   expect(parked.status).toBe("needs-review");
   expect(existsSync(join(vault, parked.target_path))).toBe(false);
   const approved = approveSession(
     vault,
-    { sessionId: opened.session_id, now: NOW },
+    { sessionId: opened.session_id, now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   expect(approved.status).toBe("done");
@@ -231,16 +222,12 @@ test("panel synthesis never overwrites an existing target", () => {
   const opened = openPanel({ targetPath: target, personas: ["technical"] });
   submitToPanelSession(
     vault,
-    { sessionId: opened.session_id, text: "Feasible.", now: NOW },
+    { sessionId: opened.session_id, text: "Feasible.", now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   const env = submitToPanelSession(
     vault,
-    {
-      sessionId: opened.session_id,
-      text: "Adopt.",
-      now: NOW,
-    },
+    { sessionId: opened.session_id, text: "Adopt.", now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   expect(env.status).toBe("needs-correction");
@@ -256,6 +243,7 @@ test("dispatchSubmit routes by session kind", () => {
       text: "Fine.",
       now: NOW,
       configPath: defaultConfigPath(),
+      policy: testRulePolicy,
     }).step,
   ).toBe("persona:strategic");
   const artifact = openArtifactSession(vault, {
@@ -268,6 +256,7 @@ test("dispatchSubmit routes by session kind", () => {
     text: "---\nkind: note\n---\n\n# X\n",
     now: NOW,
     configPath: defaultConfigPath(),
+    policy: testRulePolicy,
   });
   expect(env.status).toBe("done");
 });
@@ -276,7 +265,7 @@ test("panel responses survive process restarts via the session file", () => {
   const opened = openPanel();
   submitToPanelSession(
     vault,
-    { sessionId: opened.session_id, text: "Feasible.", now: NOW },
+    { sessionId: opened.session_id, text: "Feasible.", now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   const probe = readWriteSession(vault, opened.session_id, NOW);

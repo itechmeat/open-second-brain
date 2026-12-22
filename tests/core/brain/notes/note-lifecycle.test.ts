@@ -56,6 +56,7 @@ import {
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../../helpers/destructive-effects.ts";
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 
 let vault: string;
 let configHome: string;
@@ -122,6 +123,7 @@ describe("required host inputs", () => {
       note("Projects/Ref.md", "see [[Projects/Old]]\n");
       const full = {
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -152,6 +154,7 @@ describe("required host inputs", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.rename,
@@ -182,6 +185,7 @@ describe("rename", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -223,6 +227,7 @@ describe("rename", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -262,6 +267,7 @@ describe("rename", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -286,6 +292,7 @@ describe("rename", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -311,6 +318,7 @@ describe("rename", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -338,6 +346,7 @@ describe("rename", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.rename,
@@ -361,6 +370,7 @@ describe("rename", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.rename,
@@ -385,6 +395,7 @@ describe("rename", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.rename,
@@ -402,6 +413,7 @@ describe("rename", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.rename,
@@ -423,6 +435,7 @@ describe("rename", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.rename,
@@ -445,6 +458,7 @@ describe("rename", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -478,6 +492,7 @@ describe("the freshness of the evidence a rename acted on", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -502,6 +517,7 @@ describe("the freshness of the evidence a rename acted on", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -595,6 +611,7 @@ describe("the detached refresh an applied write claims", () => {
       vault,
       {
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         ...renameInput(true),
@@ -636,6 +653,7 @@ describe("the detached refresh an applied write claims", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           ...renameInput(true),
@@ -663,6 +681,7 @@ describe("the detached refresh an applied write claims", () => {
       vault,
       {
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         ...renameInput(true),
@@ -675,6 +694,7 @@ describe("the detached refresh an applied write claims", () => {
       vault,
       {
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -708,6 +728,7 @@ describe("the detached refresh an applied write claims", () => {
       vault,
       {
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         ...renameInput(true),
@@ -734,6 +755,7 @@ describe("the detached refresh an applied write claims", () => {
       vault,
       {
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         ...renameInput(false),
@@ -760,6 +782,7 @@ describe("the detached refresh an applied write claims", () => {
       vault,
       {
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         ...renameInput(true),
@@ -791,6 +814,7 @@ describe("the detached refresh an applied write claims", () => {
       vault,
       {
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         ...renameInput(true),
@@ -806,6 +830,7 @@ describe("the detached refresh an applied write claims", () => {
       vault,
       {
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -872,6 +897,7 @@ describe("the detached refresh an applied write claims", () => {
       vault,
       {
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         ...renameInput(true),
@@ -900,6 +926,7 @@ describe("the detached refresh an applied write claims", () => {
       vault,
       {
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         ...renameInput(true),
@@ -927,6 +954,7 @@ describe("the detached refresh an applied write claims", () => {
       vault,
       {
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
@@ -955,6 +983,7 @@ describe("move", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.move,
@@ -984,6 +1013,7 @@ describe("move", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.move,
@@ -1007,6 +1037,7 @@ describe("archive", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.archive,
@@ -1029,6 +1060,7 @@ describe("archive", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.archive,
@@ -1051,6 +1083,7 @@ describe("archive", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.archive,
@@ -1072,6 +1105,7 @@ describe("archive", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.archive,
@@ -1094,6 +1128,7 @@ describe("delete", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.delete,
@@ -1114,6 +1149,7 @@ describe("delete", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
@@ -1136,6 +1172,7 @@ describe("delete", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
@@ -1168,6 +1205,7 @@ describe("delete", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.delete,
@@ -1187,6 +1225,7 @@ describe("delete", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
@@ -1209,6 +1248,7 @@ describe("delete", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
@@ -1231,6 +1271,7 @@ describe("delete", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,

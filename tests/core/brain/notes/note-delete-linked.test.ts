@@ -164,6 +164,7 @@ describe("the flag is opt-in", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
@@ -187,6 +188,7 @@ describe("the flag is opt-in", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.rename,
@@ -211,6 +213,7 @@ describe("the dry run", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
@@ -251,6 +254,7 @@ describe("the dry run", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
@@ -299,6 +303,7 @@ describe("a prose mention is not a derivation", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
@@ -321,6 +326,7 @@ describe("a prose mention is not a derivation", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
@@ -349,6 +355,7 @@ describe("confirm", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
@@ -366,6 +373,7 @@ describe("confirm", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
@@ -395,6 +403,7 @@ describe("confirm", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
@@ -424,6 +433,7 @@ describe("the count guard", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.delete,
@@ -446,6 +456,7 @@ describe("the count guard", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
@@ -461,6 +472,7 @@ describe("the count guard", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,

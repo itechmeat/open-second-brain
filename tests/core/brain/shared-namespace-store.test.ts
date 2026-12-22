@@ -15,11 +15,8 @@ import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { writeSignal } from "../../../src/core/rules/signal.ts";
-import {
-  MIRROR_OUTCOME,
-  mirrorNote,
-  mirrorSignal,
-} from "../../../src/core/rules/shared-namespace.ts";
+import { mirrorSignal } from "../../../src/core/rules/shared-namespace.ts";
+import { MIRROR_OUTCOME, mirrorNote } from "../../../src/core/brain/log.ts";
 import { LOG_EVENT_KIND, SIGNAL_KIND } from "../../../src/core/store/constants.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";

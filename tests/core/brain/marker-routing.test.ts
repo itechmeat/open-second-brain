@@ -110,18 +110,14 @@ describe("fact markers route to an unconfirmed preference", () => {
       `@o2b fact topic="deploy gate" principle="ship only when the gate is green" premise=gate-green level=deduced\n`,
     );
 
-    const result = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     expect(result.errors).toEqual([]);
     expect(result.facts).toBe(1);
@@ -139,18 +135,14 @@ describe("fact markers route to an unconfirmed preference", () => {
   test("an unresolvable premise is an explicit named error and writes nothing", async () => {
     writeNote("Daily/2026-07-27.md", `@o2b fact topic=t principle=p premise=nope level=deduced\n`);
 
-    const result = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     expect(result.facts).toBe(0);
     expect(result.errors.length).toBe(1);
@@ -161,18 +153,14 @@ describe("fact markers route to an unconfirmed preference", () => {
   test("a missing required field is reported as an error naming the field", async () => {
     const note = writeNote("Daily/2026-07-27.md", `@o2b fact topic=t principle=p premise=x\n`);
 
-    const result = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     expect(result.facts).toBe(0);
     expect(result.errors.length).toBe(1);
@@ -197,18 +185,14 @@ describe("fact markers route to an unconfirmed preference", () => {
       ].join("\n"),
     );
 
-    const result = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     expect(result.errors).toEqual([]);
     expect(result.facts).toBe(1);
@@ -223,18 +207,14 @@ describe("the settings read of a scan", () => {
     }
     const opened = spyOn(policyDoor, "openPolicy");
     try {
-      const result = await scanInline(
-        vault,
-        {
-          policy: testRulePolicy,
-          platformDirsEnv: processDirsEnv(),
-          skillProposals: DECLARED_SKILL_PROPOSALS,
-          agent: "tester",
-          now: NOW,
-          configPath: defaultConfigPath(),
-        },
-        defaultConfigPath(),
-      );
+      const result = await scanInline(vault, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        skillProposals: DECLARED_SKILL_PROPOSALS,
+        agent: "tester",
+        now: NOW,
+        configPath: defaultConfigPath(),
+      });
       expect(result.scanned).toBe(3);
       expect(opened).toHaveBeenCalledTimes(1);
     } finally {
@@ -250,18 +230,14 @@ describe("skill markers route to the pending proposal queue", () => {
       `@o2b skill name="release check" body="run the suite, then the linter"\n`,
     );
 
-    const result = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     expect(result.errors).toEqual([]);
     expect(result.skills).toBe(1);
@@ -290,18 +266,14 @@ describe("skill markers route to the pending proposal queue", () => {
       ].join("\n"),
     );
 
-    const result = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(result.skills).toBe(1);
 
     const pending = listPendingSkillProposals(vault);
@@ -318,18 +290,14 @@ describe("skill markers route to the pending proposal queue", () => {
   test("a missing required field is reported as an error naming the field", async () => {
     writeNote("Daily/2026-07-27.md", `@o2b skill name="release check"\n`);
 
-    const result = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     expect(result.skills).toBe(0);
     expect(result.errors.length).toBe(1);
@@ -347,18 +315,14 @@ describe("skill markers route to the pending proposal queue", () => {
       ].join("\n"),
     );
 
-    const result = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     expect(result.errors).toEqual([]);
     // One draft was created; the second declaration resolved to it.
@@ -380,18 +344,14 @@ describe("a destination that refuses a marker leaves it live and says why", () =
     );
     const before = readFileSync(preferencePath(vault, "deploy-gate"), "utf8");
 
-    const result = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     expect(result.facts).toBe(0);
     expect(result.errors.length).toBe(1);
@@ -414,34 +374,26 @@ describe("re-running the scan is idempotent for the new kinds", () => {
       ].join("\n"),
     );
 
-    const first = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const first = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(first.facts).toBe(1);
     expect(first.skills).toBe(1);
     const afterFirst = readFileSync(note, "utf8");
 
-    const second = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const second = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(second.facts).toBe(0);
     expect(second.skills).toBe(0);
     expect(second.errors).toEqual([]);
@@ -460,18 +412,14 @@ describe("a file with no markers of the new kinds is untouched by the new routin
       "@o2b feedback negative topic=mocking principle=no-db-mocks\n",
     );
 
-    const result = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     expect(result.created).toBe(1);
     expect(result.found).toBe(1);
@@ -500,19 +448,15 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
     );
     const before = readFileSync(note, "utf8");
 
-    const dry = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        dryRun: true,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const dry = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      dryRun: true,
+      configPath: defaultConfigPath(),
+    });
 
     expect(dry.facts).toBe(1);
     expect(dry.skills).toBe(1);
@@ -543,31 +487,23 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
     );
     const before = readFileSync(note, "utf8");
 
-    const dry = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        dryRun: true,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
-    const real = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const dry = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      dryRun: true,
+      configPath: defaultConfigPath(),
+    });
+    const real = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     expect(dry.facts).toBe(0);
     expect(real.facts).toBe(0);
@@ -588,18 +524,14 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
     writeNote("Daily/2026-07-26.md", `@o2b skill name="release check" body="run the suite"\n`);
     expect(
       (
-        await scanInline(
-          vault,
-          {
-            policy: testRulePolicy,
-            platformDirsEnv: processDirsEnv(),
-            skillProposals: DECLARED_SKILL_PROPOSALS,
-            agent: "tester",
-            now: NOW,
-            configPath: defaultConfigPath(),
-          },
-          defaultConfigPath(),
-        )
+        await scanInline(vault, {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          skillProposals: DECLARED_SKILL_PROPOSALS,
+          agent: "tester",
+          now: NOW,
+          configPath: defaultConfigPath(),
+        })
       ).skills,
     ).toBe(1);
     rejectSkillProposal(vault, listPendingSkillProposals(vault)[0]!.slug, SNAPSHOT_GATE, {
@@ -613,19 +545,15 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
     );
     const before = readFileSync(note, "utf8");
 
-    const dry = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        dryRun: true,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const dry = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      dryRun: true,
+      configPath: defaultConfigPath(),
+    });
 
     expect(dry.skills).toBe(0);
     expect(dry.suppressed).toBe(1);
@@ -637,18 +565,14 @@ describe("a dry run previews the routed kinds instead of hiding them", () => {
 describe("a re-declared skill on a reviewed name is a named outcome, never a silent drop", () => {
   test("a rejected name is reported, counted, and leaves the marker live", async () => {
     writeNote("Daily/2026-07-26.md", `@o2b skill name="release check" body="run the suite"\n`);
-    await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     rejectSkillProposal(vault, listPendingSkillProposals(vault)[0]!.slug, SNAPSHOT_GATE, {
       note: "not a skill",
       now: NOW,
@@ -659,18 +583,14 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
       `@o2b skill name="release check" body="a completely different, newer body"\n`,
     );
 
-    const result = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     expect(result.skills).toBe(0);
     expect(result.suppressed).toBe(1);
@@ -686,18 +606,14 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
 
   test("an accepted name is reported the same way", async () => {
     writeNote("Daily/2026-07-26.md", `@o2b skill name="release check" body="run the suite"\n`);
-    await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     acceptSkillProposal(vault, listPendingSkillProposals(vault)[0]!.slug, SNAPSHOT_GATE, {
       now: NOW,
     });
@@ -707,18 +623,14 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
       `@o2b skill name="release check" body="a completely different, newer body"\n`,
     );
 
-    const result = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     expect(result.suppressed).toBe(1);
     expect(result.errors.length).toBe(1);
@@ -728,36 +640,28 @@ describe("a re-declared skill on a reviewed name is a named outcome, never a sil
 
   test("a second declaration of a still-pending name stays benign dedup", async () => {
     writeNote("Daily/2026-07-26.md", `@o2b skill name="release check" body="run the suite"\n`);
-    await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     const note = writeNote(
       "Daily/2026-07-27.md",
       `@o2b skill name="release check" body="run the suite"\n`,
     );
 
-    const result = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     expect(result.suppressed).toBe(0);
     expect(result.errors).toEqual([]);
@@ -779,18 +683,14 @@ describe("a file whose only markers are routed still appears in the report", () 
       ].join("\n"),
     );
 
-    const result = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "tester",
-        now: NOW,
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const result = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "tester",
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     expect(result.found).toBe(2);
     expect(result.filesWithMarkers).toEqual([{ path: note, markers: 2 }]);
@@ -841,18 +741,14 @@ describe("fact markers with a topic outside the Latin script", () => {
         "Daily/2026-07-27.md",
         `@o2b fact topic="${topic}" principle="ship only when the gate is green" premise=gate-green level=deduced\n`,
       );
-      const result = await scanInline(
-        vault,
-        {
-          policy: testRulePolicy,
-          platformDirsEnv: processDirsEnv(),
-          skillProposals: DECLARED_SKILL_PROPOSALS,
-          agent: "tester",
-          now: NOW,
-          configPath: defaultConfigPath(),
-        },
-        defaultConfigPath(),
-      );
+      const result = await scanInline(vault, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        skillProposals: DECLARED_SKILL_PROPOSALS,
+        agent: "tester",
+        now: NOW,
+        configPath: defaultConfigPath(),
+      });
       expect(result.errors).toEqual([]);
       expect(parsePreference(preferencePath(vault, slug)).topic).toBe(topic);
     });
@@ -881,18 +777,14 @@ describe("fact markers with a topic outside the Latin script", () => {
         "Daily/2026-07-27.md",
         `@o2b fact topic="${topic}" principle="ship only when the gate is green" premise=gate-green level=deduced\n`,
       );
-      const result = await scanInline(
-        vault,
-        {
-          policy: testRulePolicy,
-          platformDirsEnv: processDirsEnv(),
-          skillProposals: DECLARED_SKILL_PROPOSALS,
-          agent: "tester",
-          now: NOW,
-          configPath: defaultConfigPath(),
-        },
-        defaultConfigPath(),
-      );
+      const result = await scanInline(vault, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        skillProposals: DECLARED_SKILL_PROPOSALS,
+        agent: "tester",
+        now: NOW,
+        configPath: defaultConfigPath(),
+      });
       expect(result.facts).toBe(0);
       expect(JSON.stringify(result.errors)).toContain(
         `preference already exists: Brain/preferences/pref-${legacy}.md`,

@@ -35,7 +35,14 @@ import { join, posix } from "node:path";
 
 import { ensureInsideVault, vaultRelative } from "../../path-safety.ts";
 import { renderStub } from "./stub-render.ts";
-import { createNote, type CreateNoteIfExists, type CreateNoteOutcome } from "./create-note.ts";
+import {
+  NOTE_WRITE_POLICY_MEMBERS,
+  createNote,
+  requirePolicyOperations,
+  type CreateNoteIfExists,
+  type CreateNoteInput,
+  type CreateNoteOutcome,
+} from "./create-note.ts";
 import {
   NoteTitleResolutionError,
   resolveNoteTarget as resolveNoteTitle,
@@ -72,8 +79,11 @@ export class ScaffoldStubError extends Error {
 }
 
 export interface ScaffoldStubInput {
-  /** The policy operations the module reads from its caller. */
-  readonly policy: import("../policy/index.ts").RulePolicyPort;
+  /**
+   * The policy operations the module reads from its caller: those of the
+   * note creation and those of the title resolution.
+   */
+  readonly policy: CreateNoteInput["policy"] & Parameters<typeof resolveNoteTitle>[4];
   /** Platform directories of the host, forwarded to the note creation. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
@@ -153,7 +163,7 @@ function assertMissing(
   readable: ((rel: string) => boolean) | undefined,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
-  policy: import("../policy/index.ts").RulePolicyPort,
+  policy: Parameters<typeof resolveNoteTitle>[4],
 ): void {
   const shown = (rel: string): boolean => readable === undefined || readable(rel);
   let resolved: string | null = null;
@@ -234,6 +244,27 @@ function assertSourcesExist(
   }
 }
 
+/** The operations a stub scaffold reads: the note write's and those of the title lookup's walk. */
+const SCAFFOLD_POLICY_MEMBERS = Object.freeze([
+  ...NOTE_WRITE_POLICY_MEMBERS,
+  "getBrainSettingAt",
+  "carryOverBrainSetting",
+  "loadNotesConfigSafe",
+  "matchScope",
+  "mayDescend",
+  "pathCovers",
+] as const satisfies ReadonlyArray<keyof ScaffoldStubInput["policy"]>);
+
+/**
+ * Refuse a policy value that lacks an operation {@link scaffoldStub}
+ * reads, naming the member and `consumer`. A caller that answers a
+ * scaffold refusal with a skip checks this first, so a missing operation
+ * never reads as one.
+ */
+export function requireScaffoldPolicy(policy: unknown, consumer: string): void {
+  requirePolicyOperations(policy, SCAFFOLD_POLICY_MEMBERS, consumer);
+}
+
 /**
  * Materialise a stub note for one unresolved wikilink target.
  *
@@ -242,6 +273,9 @@ function assertSourcesExist(
  * this function is reached only when a caller asked for it.
  */
 export function scaffoldStub(vault: string, input: ScaffoldStubInput): ScaffoldStubResult {
+  // The policy operations of the title lookup and the note write, checked
+  // before any read.
+  requireScaffoldPolicy(input?.policy, "scaffoldStub");
   const target = withoutSuffix(input.target.trim());
   if (target.length === 0) {
     throw new ScaffoldStubError("empty_target", "scaffold target must not be empty");
@@ -285,7 +319,6 @@ export function scaffoldStub(vault: string, input: ScaffoldStubInput): ScaffoldS
     platformDirsEnv: input.platformDirsEnv,
     warn: input.warn,
     ...(input.ifExists !== undefined ? { ifExists: input.ifExists } : {}),
-    ...(input.configPath !== undefined ? { configPath: input.configPath } : {}),
   });
   return Object.freeze({
     target,

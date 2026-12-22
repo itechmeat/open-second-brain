@@ -64,7 +64,7 @@ import {
 } from "../../../core/brain/link-graph/graph-holdout.ts";
 import { REPAIR_HOLDOUT_UNRESOLVED_CODE } from "../../../core/brain/policy/signals/codes.ts";
 import { NEXT_COMMAND_KEY, requireNextStep } from "../../../core/brain/next-step.ts";
-import { brainVerbContext, ok, okJson, parse, openRulePolicy } from "../helpers.ts";
+import { brainVerbContext, ok, okJson, parse, openRulePolicy, policyGroups } from "../helpers.ts";
 import { fail } from "../../output.ts";
 
 /**
@@ -195,7 +195,7 @@ export async function cmdBrainRepairLane(argv: string[]): Promise<number> {
   const asJson = flags["json"] === true;
   const apply = flags["apply"] === true;
   const laneOptions = {
-    policy: await openRulePolicy(),
+    policy: { ...(await openRulePolicy()), ...(await policyGroups("scope", "binding")) },
     configPath: config,
     includeInferred: flags["include-inferred"] === true,
     platformDirsEnv: processDirsEnv(),

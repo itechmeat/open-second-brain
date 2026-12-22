@@ -42,7 +42,7 @@ import { canonicalCoOccurrenceKey, computeCoOccurrenceSuggestions } from "./co-o
 import { listAliasClaims } from "./alias-index.ts";
 import { resolveUniqueMatch } from "../../graph/unique-match.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
-import { scaffoldStub } from "../notes/scaffold-stub.ts";
+import { requireScaffoldPolicy, scaffoldStub } from "../notes/scaffold-stub.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 import { maskCodeRegions } from "../wikilink.ts";
 
@@ -153,7 +153,7 @@ export interface RepairReport {
 
 export interface RepairLaneOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../policy/index.ts").RulePolicyPort;
+  readonly policy: import("../notes/scaffold-stub.ts").ScaffoldStubInput["policy"];
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, forwarded to a missing-target scaffold. */
@@ -265,6 +265,11 @@ export function runRepairLane(
   if (apply && opts.confirm !== REPAIR_CONFIRM_PHRASE) {
     throw new RepairConfirmationError();
   }
+  const scaffold = apply && opts.scaffoldMissingTargets === true;
+  // A missing policy operation is a fault of the caller, never the skip a
+  // scaffold refusal falls back to. Checked before the vault guard, which
+  // reads and may settle device-local state.
+  if (scaffold) requireScaffoldPolicy(opts.policy, "runRepairLane");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   // A non-apply run reports decisions and writes nothing.
   if (apply) assertVaultIdentityForWrite(vault);
@@ -279,7 +284,6 @@ export function runRepairLane(
   const linkedBySource = new Map<string, Set<string>>();
   const decisions: RepairDecision[] = [];
   const scaffolded: string[] = [];
-  const scaffold = apply && opts.scaffoldMissingTargets === true;
   let written = 0;
 
   for (const candidate of orderCandidates(candidates)) {
@@ -391,7 +395,7 @@ function scaffoldMissingTarget(
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
   warn: ((path: string, field: string, message: string) => void) | undefined,
-  policy: import("../policy/index.ts").RulePolicyPort,
+  policy: import("../notes/scaffold-stub.ts").ScaffoldStubInput["policy"],
 ): boolean {
   try {
     return (

@@ -27,15 +27,17 @@ import {
   type PrivacyVerdict,
 } from "../../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
-import { appendLogEvent, logEventPrivacyContent, type AppendLogEventResult } from "../log.ts";
 import {
+  appendLogEvent,
+  logEventPrivacyContent,
   mirrorNote,
   mirrorReportFields,
+  type AppendLogEventResult,
   type MirrorOutcome,
-} from "../../rules/shared-namespace.ts";
+} from "../log.ts";
 import { isoSecond } from "../time.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
-import type { WriteSubject } from "../../rules/write-disposition.ts";
+import type { WriteSubject } from "../../rules/index.ts";
 
 const NOTE_TEXT_MAX_LEN = 4096;
 

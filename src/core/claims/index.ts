@@ -63,11 +63,8 @@ export {
 export type { EntityLexiconHandle, ValidateEntityLabelOptions } from "./entities/canonical.ts";
 
 export {
-  DEFAULT_TIER_MAP,
   FrontmatterTierConflictError,
   mergeFrontmatterTiered,
-  resolveFieldTier,
-  tieredFieldsForKind,
 } from "./entities/frontmatter-tier-merge.ts";
 
 export type { MergeFrontmatterTieredOptions } from "./entities/frontmatter-tier-merge.ts";
@@ -187,19 +184,9 @@ export type { SchemaMutation, SchemaMutationHost } from "./schema-mutate.ts";
 
 export { STORE_SCHEMA_PACK_SOURCE, schemaRecordAttestation } from "./schema-pack-store.ts";
 
-export {
-  FRONTMATTER_TIERS,
-  declaredPageTypes,
-  linkConstraintAllows,
-  loadSchemaPack,
-} from "./schema-pack.ts";
+export { declaredPageTypes, linkConstraintAllows, loadSchemaPack } from "./schema-pack.ts";
 
-export type {
-  BlockedRelationRow,
-  FrontmatterTier,
-  LinkConstraintMap,
-  SchemaPack,
-} from "./schema-pack.ts";
+export type { BlockedRelationRow, LinkConstraintMap, SchemaPack } from "./schema-pack.ts";
 
 export { buildSchemaReport } from "./schema-report.ts";
 

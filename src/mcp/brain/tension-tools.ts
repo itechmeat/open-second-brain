@@ -129,7 +129,10 @@ async function toolBrainTension(
           jaccard = rawJaccard;
         }
         const res = detectTensionsInVault(vaultForNoteAction(ctx, "brain_tension action=detect"), {
-          policy: await openRulePolicy(),
+          policy: {
+            ...(await openRulePolicy()),
+            ...(await (await import("../rule-claims-operations.ts")).policyGroups("scope")),
+          },
           configPath: ctx.configPath ?? defaultConfigPath(),
           platformDirsEnv: processDirsEnv(),
           noteWalk: TENSION_NOTE_WALK,
@@ -196,7 +199,10 @@ async function toolBrainTension(
           records = visible(listUnresolvedTensions(vault));
         }
         const verified = await verifyTensions(vault, records, {
-          policy: await openRulePolicy(),
+          policy: {
+            ...(await openRulePolicy()),
+            ...(await (await import("../rule-claims-operations.ts")).policyGroups("scope")),
+          },
           noteWalk: TENSION_NOTE_WALK,
           configPath: ctx.configPath ?? defaultConfigPath(),
           protectToOwner: ctx.protectToOwner,

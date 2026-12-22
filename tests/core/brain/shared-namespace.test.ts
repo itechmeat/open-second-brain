@@ -11,17 +11,16 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { mirrorSignal, resolveSharedNamespace } from "../../../src/core/rules/shared-namespace.ts";
+import { appendBrainNote } from "../../../src/core/brain/notes/note.ts";
+import { parseSignal } from "../../../src/core/rules/signal.ts";
 import {
   MIRROR_OUTCOME,
   MIRROR_OUTCOMES,
   isMirrorOutcome,
   mirrorNote,
-  mirrorSignal,
-  resolveSharedNamespace,
-} from "../../../src/core/rules/shared-namespace.ts";
-import { appendBrainNote } from "../../../src/core/brain/notes/note.ts";
-import { parseSignal } from "../../../src/core/rules/signal.ts";
-import { parseLogDay } from "../../../src/core/brain/log.ts";
+  parseLogDay,
+} from "../../../src/core/brain/log.ts";
 import { buildToolTable, findTool } from "../../../src/mcp/tools.ts";
 import type { ServerContext } from "../../../src/mcp/tool-contract.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";

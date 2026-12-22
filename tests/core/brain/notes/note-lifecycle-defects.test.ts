@@ -102,6 +102,7 @@ import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../../helpers/destructive-effects.ts";
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 
 let vault: string;
 let configHome: string;
@@ -149,6 +150,7 @@ describe("bytes that are not valid UTF-8 (2)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.move,
@@ -173,6 +175,7 @@ describe("bytes that are not valid UTF-8 (2)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -190,6 +193,7 @@ describe("bytes that are not valid UTF-8 (2)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.archive,
@@ -220,6 +224,7 @@ describe("a rewrite that cannot be written (3)", () => {
           {
             refreshSpawn: async () => {},
             refresh: NOTE_REFRESH_OPERATIONS,
+            policy: testRulePolicy,
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
             action: NOTE_LIFECYCLE_ACTION.rename,
@@ -259,6 +264,7 @@ describe("a rewrite that cannot be written (3)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -284,6 +290,7 @@ describe("the bare-basename guard (5)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -326,6 +333,7 @@ describe("the bare-basename guard (5)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -354,6 +362,7 @@ describe("the bare-basename guard (5)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -383,6 +392,7 @@ describe("the bare-basename guard (5)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -409,6 +419,7 @@ describe("the bare-basename guard (5)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -451,6 +462,7 @@ describe("the refresh claim beside the index evidence (7)", () => {
         vault,
         {
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.rename,
@@ -512,6 +524,7 @@ describe("the refresh claim decision on the injected clock", () => {
         vault,
         {
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.rename,
@@ -584,6 +597,7 @@ describe("a refresh claim whose machinery raises", () => {
       vault,
       {
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -633,6 +647,7 @@ describe("a refresh claim whose machinery raises", () => {
       vault,
       {
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -660,6 +675,7 @@ describe("a refresh claim whose machinery raises", () => {
         vault,
         {
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.rename,
@@ -700,6 +716,7 @@ describe("index evidence on a plan-only run (7)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -719,6 +736,7 @@ describe("index evidence on a plan-only run (7)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -744,6 +762,7 @@ describe("a repair derived from a page the caller may not read (15)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -779,6 +798,7 @@ describe("a repair derived from a page the caller may not read (15)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -806,6 +826,7 @@ describe("a destination-collapsing pass that chained into the repair rules (16)"
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.move,
@@ -838,6 +859,7 @@ describe("the plan's blast radius covers the repair pass (17)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -860,6 +882,7 @@ describe("the plan's blast radius covers the repair pass (17)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -908,6 +931,7 @@ describe("the forced refresh against the write's own instant (18)", () => {
         vault,
         {
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.rename,
@@ -957,6 +981,7 @@ describe("the forced refresh against the write's own instant (18)", () => {
         vault,
         {
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.rename,
@@ -989,6 +1014,7 @@ describe("the append-only observation log (8)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -1019,6 +1045,7 @@ describe("the count guard and the note's own self-reference (10)", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.rename,
@@ -1038,6 +1065,7 @@ describe("the count guard and the note's own self-reference (10)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -1060,6 +1088,7 @@ describe("the count guard and the note's own self-reference (10)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
@@ -1084,6 +1113,7 @@ describe("a directory named like a note (11)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -1107,6 +1137,7 @@ describe("a directory named like a note (11)", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.delete,
@@ -1135,6 +1166,7 @@ describe("a destination naming the same entry as the source (12)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -1161,6 +1193,7 @@ describe("a destination naming the same entry as the source (12)", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.rename,
@@ -1186,6 +1219,7 @@ describe("the recoverability verdict of a relocation (14)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -1214,6 +1248,7 @@ describe("the recoverability verdict of a relocation (14)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -1237,6 +1272,7 @@ describe("the recoverability verdict of a relocation (14)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,
@@ -1258,6 +1294,7 @@ describe("the recoverability verdict of a relocation (14)", () => {
       {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.rename,

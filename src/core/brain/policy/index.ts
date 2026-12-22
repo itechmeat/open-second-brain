@@ -21,5 +21,12 @@ export type { ReviewLane } from "./write-gate.ts";
 export type { PermissionDecision, PermissionSubject } from "./permissions/resolve.ts";
 export type { DoctorIssueNaming } from "./signals/naming.ts";
 export type { EmbeddingSunsetDeclaration } from "./embedding-sunset.ts";
-export type { RulePolicyPort } from "./open.ts";
+export type {
+  PolicyBindingGroup,
+  PolicyGroupName,
+  PolicyGroupsOf,
+  PolicyScopeGroup,
+  RulePolicyPort,
+} from "./open.ts";
+export type { InspectResult, VaultScope } from "./vault-scope/index.ts";
 export type { LessonsPromotionScopesResolution } from "./blocks/lessons.ts";

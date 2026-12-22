@@ -77,7 +77,6 @@
 {"rule":"D1","file":"tests/core/architecture/verdict-vocabulary-census.test.ts","target":"src/core/rules/gates/recoverability.ts"}
 {"rule":"D1","file":"tests/core/architecture/verdict-vocabulary-census.test.ts","target":"src/core/rules/lessons-promotion.ts"}
 {"rule":"D1","file":"tests/core/architecture/verdict-vocabulary-census.test.ts","target":"src/core/rules/scoped-rules.ts"}
-{"rule":"D1","file":"tests/core/architecture/verdict-vocabulary-census.test.ts","target":"src/core/rules/shared-namespace.ts"}
 {"rule":"D1","file":"tests/core/board/project-resolver.test.ts","target":"src/core/rules/scoped-rules.ts"}
 {"rule":"D1","file":"tests/core/board/project.test.ts","target":"src/core/rules/scoped-rule-key.ts"}
 {"rule":"D1","file":"tests/core/board/quiet-deferred.test.ts","target":"src/core/rules/memory-pages.ts"}

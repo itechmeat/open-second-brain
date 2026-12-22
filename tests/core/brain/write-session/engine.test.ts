@@ -28,6 +28,7 @@ import {
 import { readWriteSession } from "../../../../src/core/brain/notes/write-session/store.ts";
 import { parseLogDay } from "../../../../src/core/brain/log.ts";
 import { useUnshardedLegacyLog } from "../../../helpers/device-id.ts";
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -99,6 +100,7 @@ test("invalid submit returns needs-correction, preserves state, decrements attem
       sessionId: opened.session_id,
       artifact: "# no frontmatter",
       now: NOW,
+      policy: testRulePolicy,
     },
     defaultConfigPath(),
   );
@@ -113,12 +115,12 @@ test("retry cap exhaustion is terminal failed with an audit event", () => {
   const opened = open({ retryCap: 2 });
   submitToSession(
     vault,
-    { sessionId: opened.session_id, artifact: "bad", now: NOW },
+    { sessionId: opened.session_id, artifact: "bad", now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   const env = submitToSession(
     vault,
-    { sessionId: opened.session_id, artifact: "bad", now: NOW },
+    { sessionId: opened.session_id, artifact: "bad", now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   expect(env.status).toBe("failed");
@@ -135,7 +137,7 @@ test("valid submit commits atomically and is terminal done", () => {
   const opened = open();
   const env = submitToSession(
     vault,
-    { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+    { sessionId: opened.session_id, artifact: GOOD, now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   expect(env.status).toBe("done");
@@ -151,7 +153,7 @@ test("valid submit commits atomically and is terminal done", () => {
   expect(() =>
     submitToSession(
       vault,
-      { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+      { sessionId: opened.session_id, artifact: GOOD, now: NOW, policy: testRulePolicy },
       defaultConfigPath(),
     ),
   ).toThrow(/terminal/);
@@ -163,7 +165,7 @@ test("create intent never overwrites an existing target", () => {
   const opened = open();
   const env = submitToSession(
     vault,
-    { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+    { sessionId: opened.session_id, artifact: GOOD, now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   expect(env.status).toBe("needs-correction");
@@ -179,7 +181,7 @@ test("overwrite intent replaces; merge intent appends a delimited section", () =
   expect(
     submitToSession(
       vault,
-      { sessionId: over.session_id, artifact: GOOD, now: NOW },
+      { sessionId: over.session_id, artifact: GOOD, now: NOW, policy: testRulePolicy },
       defaultConfigPath(),
     ).status,
   ).toBe("done");
@@ -190,7 +192,7 @@ test("overwrite intent replaces; merge intent appends a delimited section", () =
   expect(
     submitToSession(
       vault,
-      { sessionId: merge.session_id, artifact: GOOD, now: NOW },
+      { sessionId: merge.session_id, artifact: GOOD, now: NOW, policy: testRulePolicy },
       defaultConfigPath(),
     ).status,
   ).toBe("done");
@@ -205,7 +207,7 @@ test("require_review stops at needs-review; approve commits", () => {
   const opened = open({ requireReview: true });
   const env = submitToSession(
     vault,
-    { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+    { sessionId: opened.session_id, artifact: GOOD, now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   expect(env.status).toBe("needs-review");
@@ -213,7 +215,7 @@ test("require_review stops at needs-review; approve commits", () => {
 
   const approved = approveSession(
     vault,
-    { sessionId: opened.session_id, now: NOW },
+    { sessionId: opened.session_id, now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   expect(approved.status).toBe("done");
@@ -229,7 +231,11 @@ test("require_review stops at needs-review; approve commits", () => {
 test("approve outside needs-review is a structured error", () => {
   const opened = open();
   expect(() =>
-    approveSession(vault, { sessionId: opened.session_id, now: NOW }, defaultConfigPath()),
+    approveSession(
+      vault,
+      { sessionId: opened.session_id, now: NOW, policy: testRulePolicy },
+      defaultConfigPath(),
+    ),
   ).toThrow(WriteSessionRequestError);
 });
 
@@ -250,7 +256,7 @@ test("an expired session is audited exactly once across repeated ops", () => {
     expect(() =>
       submitToSession(
         vault,
-        { sessionId: opened.session_id, artifact: GOOD, now: LATER },
+        { sessionId: opened.session_id, artifact: GOOD, now: LATER, policy: testRulePolicy },
         defaultConfigPath(),
       ),
     ).toThrow(/terminal/);
@@ -270,6 +276,7 @@ test("an expired session refuses submits with a terminal error", () => {
         sessionId: opened.session_id,
         artifact: GOOD,
         now: "2026-06-04T11:00:00Z",
+        policy: testRulePolicy,
       },
       defaultConfigPath(),
     ),
@@ -280,7 +287,7 @@ test("sessionEnvelope reflects current state for status queries", () => {
   const opened = open();
   submitToSession(
     vault,
-    { sessionId: opened.session_id, artifact: "bad", now: NOW },
+    { sessionId: opened.session_id, artifact: "bad", now: NOW, policy: testRulePolicy },
     defaultConfigPath(),
   );
   const probe = readWriteSession(vault, opened.session_id, NOW);
@@ -294,7 +301,7 @@ test("unknown session id is a structured error", () => {
   expect(() =>
     submitToSession(
       vault,
-      { sessionId: "ws-20990101-000000", artifact: GOOD, now: NOW },
+      { sessionId: "ws-20990101-000000", artifact: GOOD, now: NOW, policy: testRulePolicy },
       defaultConfigPath(),
     ),
   ).toThrow(WriteSessionRequestError);
@@ -315,7 +322,7 @@ test("commit refuses a target whose Brain ancestor is a symlink out of the vault
   expect(() =>
     submitToSession(
       vault,
-      { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+      { sessionId: opened.session_id, artifact: GOOD, now: NOW, policy: testRulePolicy },
       defaultConfigPath(),
     ),
   ).toThrow(/escapes vault/);
@@ -347,7 +354,7 @@ test("commit refuses a lane folder that is a symlink into Brain machinery", () =
   try {
     submitToSession(
       vault,
-      { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+      { sessionId: opened.session_id, artifact: GOOD, now: NOW, policy: testRulePolicy },
       defaultConfigPath(),
     );
     throw new Error("expected WriteSessionRequestError");
@@ -371,7 +378,7 @@ test("commit refuses a lane note that is a symlink to the standing rules", () =>
   expect(() =>
     submitToSession(
       vault,
-      { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+      { sessionId: opened.session_id, artifact: GOOD, now: NOW, policy: testRulePolicy },
       defaultConfigPath(),
     ),
   ).toThrow(/standing-rules/);
@@ -387,7 +394,7 @@ test("commit refuses a target the write binding does not admit", () => {
   try {
     submitToSession(
       vault,
-      { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+      { sessionId: opened.session_id, artifact: GOOD, now: NOW, policy: testRulePolicy },
       defaultConfigPath(),
     );
     throw new Error("expected WriteSessionRequestError");
@@ -405,7 +412,7 @@ test("commit refuses, without crashing, a target under a file used as a folder",
   try {
     submitToSession(
       vault,
-      { sessionId: opened.session_id, artifact: GOOD, now: NOW },
+      { sessionId: opened.session_id, artifact: GOOD, now: NOW, policy: testRulePolicy },
       defaultConfigPath(),
     );
     throw new Error("expected WriteSessionRequestError");

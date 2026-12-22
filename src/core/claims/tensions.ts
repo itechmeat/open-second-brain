@@ -192,6 +192,12 @@ export interface TensionRecord {
  */
 export type ResolveTensionAgent = (configPath?: string) => string;
 
+/** The vault scope operations the note walk's files read, supplied by the caller. */
+export type TensionWalkFilesPolicy = Pick<
+  import("../brain/policy/index.ts").PolicyScopeGroup,
+  "resolveVaultScopeAt" | "matchScope" | "mayDescend" | "pathCovers"
+>;
+
 /**
  * The walk over the vault's note roots the tension scan reads. The note
  * walker belongs to the notes module, a later module, so the caller
@@ -208,12 +214,14 @@ export interface TensionNoteWalk {
   ) => ReadonlyArray<string>;
   /**
    * `walkMarkdownFiles(vault, roots, buildNoteWalkRules(vault), opts)`: the
-   * markdown files under the roots, the walk rules built at the call.
+   * markdown files under the roots, the walk rules built at the call with
+   * the vault scope operations of `policy`.
    */
   readonly files: (
     vault: string,
     configPath: string,
     roots: ReadonlyArray<string>,
+    policy: TensionWalkFilesPolicy,
     opts?: { readonly maxFileSizeBytes?: number },
   ) => Iterable<{ readonly relPath: string; readonly absPath: string }>;
 }
@@ -606,7 +614,7 @@ export function detectTensions(
 
 export interface DetectTensionsInVaultOptions {
   /** The policy operations the note walk reads from its caller. */
-  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort & TensionWalkFilesPolicy;
   /** Platform directories of the host, for the note roots read. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The walk over the note roots (required; see {@link TensionNoteWalk}). */
@@ -684,7 +692,7 @@ export function detectTensionsInVault(
   const cap = opts.maxFileSizeBytes ?? NOTE_SCAN_MAX_BYTES;
   const notes: NoteForContradiction[] = [];
   const visibilityById = new Map<string, ReadonlyArray<string>>();
-  for (const file of opts.noteWalk.files(vault, opts.configPath, roots, {
+  for (const file of opts.noteWalk.files(vault, opts.configPath, roots, opts.policy, {
     maxFileSizeBytes: cap,
   })) {
     if (opts.readable !== undefined && !opts.readable(file.relPath)) continue;

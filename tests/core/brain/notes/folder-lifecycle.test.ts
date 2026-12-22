@@ -56,6 +56,7 @@ import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../../helpers/destructive-effects.ts";
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 
 let vault: string;
 let configHome: string;
@@ -147,6 +148,7 @@ describe("required host inputs", () => {
       note("Ref.md", "see [[Projects/Alpha/One]]\n");
       const full = {
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -171,6 +173,7 @@ describe("the folder envelope", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -184,6 +187,7 @@ describe("the folder envelope", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -200,6 +204,7 @@ describe("the folder envelope", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.renameFolder,
@@ -213,6 +218,7 @@ describe("the folder envelope", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.renameFolder,
@@ -231,6 +237,7 @@ describe("the folder envelope", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -245,6 +252,7 @@ describe("the folder envelope", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -262,6 +270,7 @@ describe("the folder envelope", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -279,6 +288,7 @@ describe("the folder envelope", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -292,6 +302,7 @@ describe("the folder envelope", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -314,6 +325,7 @@ describe("the caller's reach over the folder", () => {
         await folderLifecycle(vault, {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -342,6 +354,7 @@ describe("the caller's reach over the folder", () => {
         await folderLifecycle(vault, {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -379,6 +392,7 @@ describe("the caller's reach over the folder", () => {
         await folderLifecycle(vault, {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -408,6 +422,7 @@ describe("move-folder", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -439,6 +454,7 @@ describe("move-folder", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -465,6 +481,7 @@ describe("move-folder", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -490,6 +507,7 @@ describe("move-folder", () => {
     await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -510,6 +528,7 @@ describe("move-folder", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -531,6 +550,7 @@ describe("move-folder", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -548,6 +568,7 @@ describe("move-folder", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -567,6 +588,7 @@ describe("move-folder", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -591,6 +613,7 @@ describe("move-folder", () => {
       await folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -614,6 +637,7 @@ describe("move-folder", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -634,6 +658,7 @@ describe("move-folder", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -653,6 +678,7 @@ describe("move-folder", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -673,6 +699,7 @@ describe("move-folder", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -693,6 +720,7 @@ describe("move-folder", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -713,6 +741,7 @@ describe("move-folder", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -743,6 +772,7 @@ describe("move-folder", () => {
       await folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -771,6 +801,7 @@ describe("move-folder", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -788,6 +819,7 @@ describe("move-folder", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -810,6 +842,7 @@ describe("move-folder", () => {
     const clean = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -829,6 +862,7 @@ describe("move-folder", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -862,6 +896,7 @@ describe("move-folder", () => {
         res = await folderLifecycle(vault, {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -912,6 +947,7 @@ describe("move-folder", () => {
         res = await folderLifecycle(vault, {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -950,6 +986,7 @@ describe("move-folder", () => {
         res = await folderLifecycle(vault, {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -990,6 +1027,7 @@ describe("move-folder", () => {
         res = await folderLifecycle(vault, {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1024,6 +1062,7 @@ describe("move-folder", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1058,6 +1097,7 @@ describe("move-folder", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1081,6 +1121,7 @@ describe("move-folder", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1111,6 +1152,7 @@ describe("move-folder", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1141,6 +1183,7 @@ describe("move-folder", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1169,6 +1212,7 @@ describe("move-folder", () => {
         folderLifecycle(vault, {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.renameFolder,
@@ -1189,6 +1233,7 @@ describe("move-folder", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1215,6 +1260,7 @@ describe("move-folder", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1240,6 +1286,7 @@ describe("rename-folder", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.renameFolder,
@@ -1263,6 +1310,7 @@ describe("rename-folder", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.renameFolder,
@@ -1281,6 +1329,7 @@ describe("rename-folder", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.renameFolder,
@@ -1299,6 +1348,7 @@ describe("rename-folder", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.delete,
@@ -1311,6 +1361,7 @@ describe("rename-folder", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.archive,
@@ -1331,6 +1382,7 @@ describe("rename-folder", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1356,6 +1408,7 @@ describe("the count guard over the folder move set", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1371,6 +1424,7 @@ describe("the count guard over the folder move set", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1392,6 +1446,7 @@ describe("the count guard over the folder move set", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1412,6 +1467,7 @@ describe("the folder result's evidence tail", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1435,6 +1491,7 @@ describe("the folder result's evidence tail", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1456,6 +1513,7 @@ describe("the file surface keeps refusing folder subjects", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.rename,
@@ -1473,6 +1531,7 @@ describe("the file surface keeps refusing folder subjects", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.delete,
@@ -1498,6 +1557,7 @@ describe("the file surface keeps refusing folder subjects", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1515,6 +1575,7 @@ describe("the file surface keeps refusing folder subjects", () => {
         {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.renameFolder,
@@ -1550,6 +1611,7 @@ describe("symlinked entries in the move set (judged by real location)", () => {
     const plan = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1563,6 +1625,7 @@ describe("symlinked entries in the move set (judged by real location)", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1602,6 +1665,7 @@ describe("symlinked entries in the move set (judged by real location)", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1635,6 +1699,7 @@ describe("symlinked entries in the move set (judged by real location)", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1666,6 +1731,7 @@ describe("symlinked entries in the move set (judged by real location)", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1707,6 +1773,7 @@ describe("the destination's real path and existence", () => {
         await folderLifecycle(vault, {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1745,6 +1812,7 @@ describe("the destination's real path and existence", () => {
         await folderLifecycle(vault, {
           refreshSpawn: async () => {},
           refresh: NOTE_REFRESH_OPERATIONS,
+          policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1777,6 +1845,7 @@ describe("the destination's real path and existence", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1806,6 +1875,7 @@ describe("the destination's real path and existence", () => {
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1843,6 +1913,7 @@ describe("relative links the move leaves dangling (M17)", () => {
     const plan = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1858,6 +1929,7 @@ describe("relative links the move leaves dangling (M17)", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,
@@ -1892,6 +1964,7 @@ describe("relative links the move leaves dangling (M17)", () => {
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
       refresh: NOTE_REFRESH_OPERATIONS,
+      policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       action: NOTE_LIFECYCLE_ACTION.moveFolder,

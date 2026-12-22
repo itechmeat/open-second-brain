@@ -21,9 +21,9 @@
  * New writes pick the most appropriate stage for the call site.
  */
 
-import { PAGE_LIFECYCLE, type PageLifecycle } from "../../../rules/lifecycle/page-axes.ts";
+import { PAGE_LIFECYCLE, type PageLifecycle } from "../../../paths/index.ts";
 
-export { PAGE_LIFECYCLE, type PageLifecycle } from "../../../rules/lifecycle/page-axes.ts";
+export { PAGE_LIFECYCLE, type PageLifecycle } from "../../../paths/index.ts";
 
 const ALL: ReadonlySet<string> = new Set(Object.values(PAGE_LIFECYCLE));
 

@@ -49,6 +49,7 @@ import {
   BRAIN_SCOPED_RULES_DIR,
   BRAIN_STANDING_RULES_FILE,
 } from "../../src/core/brain/path-constants.ts";
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 
 let tmp: string;
 let vault: string;
@@ -161,7 +162,7 @@ describe("Brain/standing-rules.md is uneditable through every caller-named write
   test("the note-target resolver refuses the path with the excluded code", () => {
     let thrown: unknown;
     try {
-      resolveNoteTarget(vault, RULES_REL, processDirsEnv(), defaultConfigPath());
+      resolveNoteTarget(vault, RULES_REL, processDirsEnv(), defaultConfigPath(), testRulePolicy);
     } catch (err) {
       thrown = err;
     }
@@ -235,7 +236,7 @@ describe("a vault folder symlinked into Brain/ does not carry a note write there
   test("the note-target resolver names where the path lands", () => {
     let thrown: unknown;
     try {
-      resolveNoteTarget(vault, VIA_LINK, processDirsEnv(), defaultConfigPath());
+      resolveNoteTarget(vault, VIA_LINK, processDirsEnv(), defaultConfigPath(), testRulePolicy);
     } catch (err) {
       thrown = err;
     }

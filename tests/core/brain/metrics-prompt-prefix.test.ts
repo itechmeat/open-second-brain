@@ -25,6 +25,7 @@ import { packContext } from "../../../src/core/delivery/context-pack.ts";
 import { listMetrics, METRICS_SCHEMA_VERSION } from "../../../src/core/audit/metrics.ts";
 import { PROMPT_PREFIX_SURFACE } from "../../../src/core/brain/notes/prompt-prefix.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
@@ -65,7 +66,11 @@ function openPanel() {
 function drivePersonas(sessionId: string) {
   let env;
   for (const text of PERSONA_TEXTS) {
-    env = submitToPanelSession(vault, { sessionId, text, now: NOW }, defaultConfigPath());
+    env = submitToPanelSession(
+      vault,
+      { sessionId, text, now: NOW, policy: testRulePolicy },
+      defaultConfigPath(),
+    );
   }
   return env!;
 }
@@ -102,6 +107,7 @@ test("committing a panel without the gate writes no prompt_prefix metric", () =>
       sessionId: open.session_id,
       text: "Adopt it under the stated guardrails.",
       now: NOW,
+      policy: testRulePolicy,
     },
     defaultConfigPath(),
   );
@@ -121,6 +127,7 @@ test("a panel pass with the gate on writes one run-level prompt_prefix record", 
       text: "Adopt it under the stated guardrails.",
       now: NOW,
       promptPrefixMetric: true,
+      policy: testRulePolicy,
     },
     defaultConfigPath(),
   );

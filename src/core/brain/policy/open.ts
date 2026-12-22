@@ -183,6 +183,10 @@ export interface PolicyScopeGroup {
   mayDescend: typeof import("./vault-scope/index.ts").mayDescend;
   /** Whether a path prefix covers a vault-relative path. */
   pathCovers: typeof import("./vault-scope/defaults.ts").pathCovers;
+  /** The vault scope of an explicit vault and configuration path. */
+  resolveVaultScopeAt: typeof import("./vault-scope/index.ts").resolveVaultScope;
+  /** Inspect one path against a resolved scope of an explicit vault. */
+  inspectPathAt: typeof import("./vault-scope/index.ts").inspectPath;
 }
 
 /** The write binding operation group. */
@@ -211,7 +215,29 @@ export interface RulePolicyPort {
   readonly loadPermissionsDocumentFor: PolicyPermissionsGroup["loadPermissionsDocumentForAt"];
   readonly resolvePermission: PolicyPermissionsGroup["resolvePermission"];
   readonly appendDecisionLedger: PolicyLedgerGroup["appendDecisionLedgerAt"];
+  readonly loadNotesConfigSafe: PolicySettingsGroup["loadNotesConfigSafe"];
 }
+
+/** The operation groups of the handle, by name. */
+export interface PolicyGroupMap {
+  settings: PolicySettingsGroup;
+  permissions: PolicyPermissionsGroup;
+  ledger: PolicyLedgerGroup;
+  freeze: PolicyFreezeGroup;
+  protection: PolicyProtectionGroup;
+  scope: PolicyScopeGroup;
+  binding: PolicyBindingGroup;
+}
+
+/** The name of one operation group. */
+export type PolicyGroupName = keyof PolicyGroupMap;
+
+/** The members of the named groups together. */
+export type PolicyGroupsOf<K extends PolicyGroupName> = (
+  K extends PolicyGroupName ? (group: PolicyGroupMap[K]) => void : never
+) extends (group: infer I) => void
+  ? I
+  : never;
 
 /** The policy handle: seven operation groups and close. */
 export interface PolicyHandle {
@@ -224,6 +250,8 @@ export interface PolicyHandle {
   binding(): Promise<PolicyBindingGroup>;
   /** The operations a later module takes from the caller, loaded on demand. */
   rulePolicy(): Promise<RulePolicyPort>;
+  /** The members of the named groups, loaded together. */
+  groups<K extends PolicyGroupName>(...names: K[]): Promise<PolicyGroupsOf<K>>;
   close(): void;
 }
 
@@ -467,6 +495,8 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
           matchScope: guard(scope.matchScope),
           mayDescend: guard(scope.mayDescend),
           pathCovers: guard(defaults.pathCovers),
+          resolveVaultScopeAt: guard(scope.resolveVaultScope),
+          inspectPathAt: guard(scope.inspectPath),
         };
       });
     },
@@ -510,7 +540,13 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
         loadPermissionsDocumentFor: permissions.loadPermissionsDocumentForAt,
         resolvePermission: permissions.resolvePermission,
         appendDecisionLedger: ledger.appendDecisionLedgerAt,
+        loadNotesConfigSafe: settings.loadNotesConfigSafe,
       };
+    },
+    async groups<K extends PolicyGroupName>(...names: K[]): Promise<PolicyGroupsOf<K>> {
+      if (closed) throw new Error(CLOSED);
+      const loaded = await Promise.all(names.map((name) => handle[name]()));
+      return Object.assign({}, ...loaded) as PolicyGroupsOf<K>;
     },
     close(): void {
       if (closed) return;

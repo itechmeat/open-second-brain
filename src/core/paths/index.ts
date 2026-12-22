@@ -220,7 +220,11 @@ export type {
 } from "./visibility.ts";
 
 export {
+  DEFAULT_BEGIN_MARKER,
+  DEFAULT_END_MARKER,
   HOST_MEMORY_WRITE_KIND,
+  RULES_BLOCK_ID,
+  RULES_BLOCK_MARKERS,
   mergePreservingEvidence,
   planAction,
   renderPreferenceFromMemory,
@@ -234,6 +238,7 @@ export type {
   PlanActionInput,
   PlannedFile,
   RenderMemoryInput,
+  RulesBlockId,
 } from "./host-memory-facts.ts";
 export {
   pluginConfigData,
@@ -262,6 +267,13 @@ export type {
   BrainSchemaVocabulary,
   SchemaVocabularyCategory,
 } from "./schema-vocab.ts";
+export {
+  DEFAULT_TIER_MAP,
+  FRONTMATTER_TIERS,
+  resolveFieldTier,
+  tieredFieldsForKind,
+} from "./schema-vocab.ts";
+export type { FrontmatterTier, TierPack } from "./schema-vocab.ts";
 export {
   DEFAULT_NEGATION_MARKERS,
   deriveNoteStance,
@@ -349,3 +361,11 @@ export type {
   PermissionVerdict,
   PermissionsDocument,
 } from "./permission-resolve.ts";
+export {
+  PAGE_LIFECYCLE,
+  PAGE_TIER,
+  isMergeResolved,
+  mergePointerLookup,
+  readMergedInto,
+} from "./visibility.ts";
+export type { MergePointerLookup, PageLifecycle, PageTier } from "./visibility.ts";

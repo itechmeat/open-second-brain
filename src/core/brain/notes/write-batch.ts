@@ -27,7 +27,7 @@
  */
 
 import type { RecordOrigin } from "../record-origin.ts";
-import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
+import { REVIEW_LANE, requirePlatformDirsEnv, type PlatformDirsEnv } from "../../paths/index.ts";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
@@ -35,9 +35,11 @@ import type { FrontmatterMap } from "../../types.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import {
   CreateNoteError,
+  NOTE_WRITE_POLICY_MEMBERS,
   createNote,
   logWatchedNoteOwnerWrite,
   noteOwnerGateVerdict,
+  requirePolicyOperations,
   resolveNoteTarget,
 } from "./create-note.ts";
 import { refuseBlankOverwrite } from "./blank-overwrite-guard.ts";
@@ -67,10 +69,10 @@ import {
   type WriteDispositionPolicy,
   type WriteSubject,
 } from "../../rules/write-disposition.ts";
-import { REVIEW_LANE } from "../policy/write-gate.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { VaultUnexaminableError } from "../../vault-unexaminable.ts";
 import { writeBatchPrivacy } from "./write-batch-privacy.ts";
+import type { NoteTargetPolicy, NoteWritePolicy } from "./note-walk.ts";
 import type { OperationPrivacy } from "../../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { BRAIN_APPLY_RESULT } from "../types.ts";
@@ -85,7 +87,7 @@ import {
 } from "../idempotency-ledger.ts";
 
 /** The run memo the note target resolver takes: one per batch, owned by the batch. */
-type PolicyReadMemo = NonNullable<Parameters<typeof resolveNoteTarget>[4]>;
+type PolicyReadMemo = NonNullable<Parameters<typeof resolveNoteTarget>[5]>;
 
 /** Separator inserted between the existing body and appended text. */
 const APPEND_SEPARATOR = "\n\n";
@@ -420,7 +422,7 @@ interface PlannedOperation {
 /** Facts the kernel needs that are not part of any single operation. */
 export interface ApplyWriteBatchOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: WriteDispositionPolicy;
+  readonly policy: WriteDispositionPolicy & NoteWritePolicy;
   /** Platform directories of the host, for the create, signal and review reads. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
@@ -497,6 +499,7 @@ export function applyWriteBatch(
   opts: ApplyWriteBatchOptions,
 ): WriteBatchResult {
   requirePlatformDirsEnv(opts?.platformDirsEnv, "applyWriteBatch");
+  requirePolicyOperations(opts?.policy, NOTE_WRITE_POLICY_MEMBERS, "applyWriteBatch");
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
   // The batch's shape is checked first: the request-ID consult hashes the
@@ -540,6 +543,7 @@ export function applyWriteBatch(
     opts.readable,
     opts.platformDirsEnv,
     opts.configPath,
+    opts.policy,
     memo,
   );
   // Every store record written from here on, by the batch or by any
@@ -762,11 +766,12 @@ function reserveNoteTarget(
   noteTargets: Set<string>,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
+  policy: NoteTargetPolicy,
   memo?: PolicyReadMemo,
 ): { readonly relPath: string; readonly abs: string } {
   let target;
   try {
-    target = resolveNoteTarget(vault, path, platformDirsEnv, configPath, memo);
+    target = resolveNoteTarget(vault, path, platformDirsEnv, configPath, policy, memo);
   } catch (err) {
     throw envelopeError(err, index);
   }
@@ -798,6 +803,7 @@ function projectCreateNote(
     noteTargets,
     opts.platformDirsEnv,
     opts.configPath,
+    opts.policy,
     memo,
   );
   // The owner gate at PROJECTION (write-side-trust, Task 13): a
@@ -811,6 +817,7 @@ function projectCreateNote(
     op.frontmatter,
     opts.configPath,
     opts.platformDirsEnv,
+    opts.policy,
     opts.subject,
     opts.warn,
   );
@@ -842,7 +849,6 @@ function projectCreateNote(
             path: op.path,
             ...(op.frontmatter !== undefined ? { frontmatter: op.frontmatter } : {}),
             ...(op.content !== undefined ? { content: op.content } : {}),
-            ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
             ...(opts.subject !== undefined ? { subject: opts.subject } : {}),
             platformDirsEnv: opts.platformDirsEnv,
             policy: opts.policy,
@@ -998,6 +1004,7 @@ function projectUpdateNote(
     noteTargets,
     opts.platformDirsEnv,
     opts.configPath,
+    opts.policy,
     memo,
   );
   // The document-deny consult rides the same seam ahead of the
@@ -1030,6 +1037,7 @@ function projectUpdateNote(
     op.frontmatter,
     opts.configPath,
     opts.platformDirsEnv,
+    opts.policy,
     opts.subject,
     opts.warn,
   );
@@ -1121,6 +1129,7 @@ function projectUpdateNote(
           target.relPath,
           ownerGate.named,
           ownerGate.resolvedIdentity,
+          opts.policy,
           opts.subject?.via ?? "config",
         );
       }
@@ -1173,6 +1182,7 @@ function projectAppendNote(
     noteTargets,
     opts.platformDirsEnv,
     opts.configPath,
+    opts.policy,
     memo,
   );
   // The same deny-only consult the update runs (write-side trust): an

@@ -31,6 +31,7 @@ import {
   parse,
   resolveBrainVault,
   openRulePolicy,
+  policyGroups,
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
@@ -114,7 +115,7 @@ export async function cmdBrainTension(argv: string[]): Promise<number> {
           jaccard = parsed;
         }
         const res = detectTensionsInVault(vault, {
-          policy: await openRulePolicy(),
+          policy: { ...(await openRulePolicy()), ...(await policyGroups("scope")) },
           platformDirsEnv: processDirsEnv(),
           noteWalk: TENSION_NOTE_WALK,
           resolveAgentName,
@@ -208,7 +209,7 @@ export async function cmdBrainTension(argv: string[]): Promise<number> {
           records = listUnresolvedTensions(vault);
         }
         const verified = await verifyTensions(vault, records, {
-          policy: await openRulePolicy(),
+          policy: { ...(await openRulePolicy()), ...(await policyGroups("scope")) },
           noteWalk: TENSION_NOTE_WALK,
           markSource: processDirsEnv(),
           protectToOwner: restrictToOwner,

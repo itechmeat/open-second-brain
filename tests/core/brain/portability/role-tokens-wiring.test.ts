@@ -81,18 +81,14 @@ describe("scan-inline token resolution", () => {
       "@o2b feedback negative topic=tokenised-read-path principle=p\n",
       "utf8",
     );
-    const res = await scanInline(
-      vault,
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        skillProposals: DECLARED_SKILL_PROPOSALS,
-        agent: "test",
-        paths: ["{{projects}}"],
-        configPath: defaultConfigPath(),
-      },
-      defaultConfigPath(),
-    );
+    const res = await scanInline(vault, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      skillProposals: DECLARED_SKILL_PROPOSALS,
+      agent: "test",
+      paths: ["{{projects}}"],
+      configPath: defaultConfigPath(),
+    });
     expect(res.created).toBeGreaterThanOrEqual(1);
   });
 });

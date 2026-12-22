@@ -368,6 +368,7 @@ describe("the note tools refuse the family's names inside the view folder", () =
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
         refresh: NOTE_REFRESH_OPERATIONS,
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         action: NOTE_LIFECYCLE_ACTION.renameFolder,

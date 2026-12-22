@@ -22,6 +22,7 @@ import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { REGION } from "./lane-private-partition-reach-writes-fixture.ts";
 
 const WITHHELD = "this entry cannot be written at this reach";
@@ -75,7 +76,7 @@ function sessionOnHeldTarget(remote: boolean, step: Step): { e: LaneEnv; id: str
     if (step === "colliding-synthesis" || step === "direct-commit-synthesis") {
       submitToPanelSession(
         e.vault,
-        { sessionId: opened.session_id, text: "answer", now: NOW },
+        { sessionId: opened.session_id, text: "answer", now: NOW, policy: testRulePolicy },
         defaultConfigPath(),
       );
     }
@@ -97,6 +98,7 @@ function submit(e: LaneEnv, remote: boolean, id: string, step: Step): string {
           text: step === "invalid" ? "   " : `zqsubmit ${step}`,
           now: LATER,
           ...(step === "direct-commit-synthesis" ? { promptPrefixMetric: true } : {}),
+          policy: testRulePolicy,
         },
         defaultConfigPath(),
       ),

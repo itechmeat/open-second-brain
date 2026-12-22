@@ -44,10 +44,11 @@
  */
 
 import { existsSync, mkdirSync } from "node:fs";
-import { loadPermissionsDocumentFor } from "../policy/permissions/document-source.ts";
 import { dirname, join, posix, sep, win32 } from "node:path";
 
 import {
+  BrainConfigError,
+  REVIEW_LANE,
   requirePlatformDirsEnv,
   resolveAgentNameWith,
   type PlatformDirsEnv,
@@ -67,24 +68,22 @@ import { CONTENT_CLASS_FIELD } from "../../origin-channel.ts";
 import { contentClassCreationStamp, withoutCallerContentClass } from "./content-class-stamp.ts";
 import { isFileAlreadyExists } from "../../fs-atomic.ts";
 import { formatFrontmatter, writeFrontmatterAtomic } from "../../vault.ts";
+import type { InspectResult, VaultScope } from "../policy/index.ts";
 import {
-  inspectPath,
-  resolveVaultScope,
-  type InspectResult,
-  type VaultScope,
-} from "../policy/vault-scope/index.ts";
-import { BRAIN_CONFIG_FILE, BRAIN_ROOT_REL, isUnderBrainRoot } from "../paths.ts";
+  BRAIN_CONFIG_FILE,
+  BRAIN_ROOT_REL,
+  isUnderBrainRoot,
+  requirePolicyOperations,
+} from "../paths.ts";
 import { viewFolderRefusalWith } from "../../rules/gates/view-guard.ts";
 import { requireNextStep } from "../next-step.ts";
-import { BrainConfigError, loadIntegrityConfigSafe } from "../policy/config-exports.ts";
-import { appendDecisionLedger } from "../policy/permissions/ledger.ts";
 import {
   OWNER_SCOPE_WRITES_KEY,
   refuseCrossOwnerWrite,
 } from "../../rules/trust/owner-write-gate.ts";
 import { loadSchemaPack } from "../../claims/schema-pack.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
-import { checkWriteBinding } from "../policy/write-binding/index.ts";
+import type { NoteOwnerGatePolicy, NoteTargetPolicy, NoteWritePolicy } from "./note-walk.ts";
 import { validateArtifact } from "./write-session/validate.ts";
 import type { WriteSessionError } from "./write-session/types.ts";
 import {
@@ -97,7 +96,6 @@ import type { PrivacyVerdict } from "../../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { createNotePrivacy } from "./create-note-privacy.ts";
 import { ROUTE_STAGE, timeStageSync } from "../../route-scope.ts";
-import { REVIEW_LANE } from "../policy/write-gate.ts";
 import { assertStagedTargetsAtReach, stageForReview } from "./pending/pending-lanes.ts";
 import {
   decideWriteDisposition,
@@ -107,7 +105,7 @@ import {
 } from "../../rules/write-disposition.ts";
 
 /** The run memo of a caller that reuses the binding and settings reads across one run. */
-type PolicyReadMemo = NonNullable<Parameters<typeof checkWriteBinding>[3]>;
+type PolicyReadMemo = NonNullable<Parameters<NoteTargetPolicy["checkWriteBinding"]>[3]>;
 
 /** Machine-readable reason a {@link createNote} call was refused. */
 export type CreateNoteErrorCode =
@@ -166,7 +164,7 @@ export type CreateNoteIfExists = (typeof CREATE_NOTE_IF_EXISTS)[number];
 
 export interface CreateNoteInput {
   /** The policy operations the module reads from its caller. */
-  readonly policy: WriteDispositionPolicy;
+  readonly policy: WriteDispositionPolicy & NoteWritePolicy;
   /** Platform directories of the host, for the agent, config and view reads. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** Vault-relative target path; must end in `.md`. */
@@ -415,6 +413,27 @@ function withConfigFault<T>(read: () => T): T {
   }
 }
 
+/** The operations a note target resolution reads from its policy value. */
+export const NOTE_TARGET_POLICY_MEMBERS = Object.freeze([
+  "resolveVaultScopeAt",
+  "inspectPathAt",
+  "checkWriteBinding",
+] as const satisfies ReadonlyArray<keyof NoteTargetPolicy>);
+
+/**
+ * The operations a note write reads from its policy value: its target,
+ * its owner gate and its write disposition.
+ */
+export const NOTE_WRITE_POLICY_MEMBERS = Object.freeze([
+  ...NOTE_TARGET_POLICY_MEMBERS,
+  "loadIntegrityConfigSafe",
+  "loadPermissionsDocumentFor",
+  "appendDecisionLedger",
+  "resolveWriteApprovalLane",
+] as const satisfies ReadonlyArray<keyof CreateNoteInput["policy"]>);
+
+export { requirePolicyOperations };
+
 /**
  * Resolve and safety-check a vault-relative note path - the exact
  * envelope enforced by {@link createNote}: `.md` suffix, vault-relative
@@ -436,8 +455,10 @@ export function resolveNoteTarget(
   path: string,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
+  policy: NoteTargetPolicy,
   memo?: PolicyReadMemo,
 ): ResolvedNoteTarget {
+  requirePolicyOperations(policy, NOTE_TARGET_POLICY_MEMBERS, "resolveNoteTarget");
   if (!path.toLowerCase().endsWith(".md")) {
     throw new CreateNoteError("invalid_path", `note path must end in .md: ${path}`);
   }
@@ -458,11 +479,13 @@ export function resolveNoteTarget(
   // inspectPath normalises the relative path and throws on `..` traversal;
   // an absolute path also has no place here. Translate both into a typed
   // CreateNoteError so callers get one error surface.
-  const scope = withConfigFault(() => resolveVaultScope(vault, configPath, memo));
+  const scope = withConfigFault(() => policy.resolveVaultScopeAt(vault, configPath, memo));
   let inspected;
   try {
-    inspected = inspectPath(path, scope, vault);
+    inspected = policy.inspectPathAt(path, scope, vault);
   } catch (err) {
+    // A fault of the caller's policy value is never a refusal of the path.
+    if (err instanceof TypeError) throw err;
     throw new CreateNoteError("invalid_path", err instanceof Error ? err.message : String(err));
   }
   const relPath = inspected.relPath;
@@ -530,7 +553,7 @@ export function resolveNoteTarget(
   // exactly once, before any directory is created or byte written. The
   // refusal is composed in the binding module, never here; absent
   // declaration returns null and this whole branch is inert.
-  const refusal = withConfigFault(() => checkWriteBinding(vault, relPath, configPath, memo));
+  const refusal = withConfigFault(() => policy.checkWriteBinding(vault, relPath, configPath, memo));
   if (refusal !== null) {
     throw new CreateNoteError("write_binding", refusal.message);
   }
@@ -677,6 +700,7 @@ export function noteOwnerGateVerdict(
   frontmatter: FrontmatterMap | undefined,
   configPath: string,
   platformDirsEnv: PlatformDirsEnv,
+  policy: NoteOwnerGatePolicy,
   subject?: WriteSubject,
   warn?: ((path: string, field: string, message: string) => void) | undefined,
 ): NoteOwnerGateOutcome {
@@ -689,8 +713,8 @@ export function noteOwnerGateVerdict(
   // (write-side-trust, Task 7): a token's owner gate answers for the
   // token's agent, never for whoever the process config names.
   const resolved = subject?.agent ?? resolveAgentNameWith(platformDirsEnv, configPath);
-  const gateMode = loadIntegrityConfigSafe(vault, configPath).owner_scope_writes;
-  const { document } = loadPermissionsDocumentFor(vault, configPath, warn ?? (() => {}));
+  const gateMode = policy.loadIntegrityConfigSafe(vault, configPath).owner_scope_writes;
+  const { document } = policy.loadPermissionsDocumentFor(vault, configPath, warn ?? (() => {}));
   const verdict = refuseCrossOwnerWrite({
     frontmatterOwner: named,
     resolvedIdentity: resolved,
@@ -726,6 +750,7 @@ export function gateNoteOwnerFrontmatter(
   frontmatter: FrontmatterMap | undefined,
   configPath: string,
   platformDirsEnv: PlatformDirsEnv,
+  policy: NoteOwnerGatePolicy,
   subject?: WriteSubject,
   warn?: ((path: string, field: string, message: string) => void) | undefined,
 ): NoteOwnerGateResult {
@@ -734,6 +759,7 @@ export function gateNoteOwnerFrontmatter(
     frontmatter,
     configPath,
     platformDirsEnv,
+    policy,
     subject,
     warn,
   );
@@ -744,6 +770,7 @@ export function gateNoteOwnerFrontmatter(
       relPath,
       outcome.named,
       outcome.resolvedIdentity,
+      policy,
       subject?.via ?? "config",
     );
   }
@@ -765,12 +792,13 @@ export function logWatchedNoteOwnerWrite(
   target: string,
   named: string,
   resolved: string,
+  policy: Pick<NoteOwnerGatePolicy, "appendDecisionLedger">,
   via: WriteSubject["via"] = "config",
 ): void {
   const token = normalizeAgentScope(named);
   const identity = normalizeAgentScope(normalizeAgentArgument(resolved) ?? undefined);
   if (token === null || identity === null || token === identity) return;
-  appendDecisionLedger(vault, {
+  policy.appendDecisionLedger(vault, {
     ts: new Date().toISOString(),
     actor: resolved,
     via,
@@ -797,6 +825,7 @@ export function createNote(
 ): CreateNoteResult {
   // Before the vault guard, which may settle device-local state.
   requirePlatformDirsEnv(input?.platformDirsEnv, "createNote");
+  requirePolicyOperations(input?.policy, NOTE_WRITE_POLICY_MEMBERS, "createNote");
   // One operation: every store record written below (the owner-write
   // decision row, the review gate's row, the note-write event) carries the
   // create's verdict (`store/operation-scope.ts`).
@@ -821,6 +850,7 @@ function createNoteInScope(
     input.path,
     input.platformDirsEnv,
     input.configPath,
+    input.policy,
     memo,
   );
   const callerFrontmatter = input.frontmatter ?? {};
@@ -837,6 +867,7 @@ function createNoteInScope(
     callerFrontmatter,
     input.configPath,
     input.platformDirsEnv,
+    input.policy,
     input.subject,
     input.warn,
   );

@@ -30,7 +30,15 @@ interface Forwarded {
 const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./open.ts": {
     values: ["openPolicy"],
-    types: ["PolicyContext", "PolicyHandle", "RulePolicyPort"],
+    types: [
+      "PolicyBindingGroup",
+      "PolicyContext",
+      "PolicyGroupName",
+      "PolicyGroupsOf",
+      "PolicyHandle",
+      "PolicyScopeGroup",
+      "RulePolicyPort",
+    ],
   },
   "./safeguard.ts": {
     values: [
@@ -62,6 +70,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./protect.ts": { values: [], types: ["ProtectCompute", "UnprotectResult"] },
   "./signals/consent.ts": { values: [], types: ["LaneConsentVerdict"] },
   "./vault-scope/defaults.ts": { values: [], types: ["VaultPathRule", "VaultScopeRules"] },
+  "./vault-scope/index.ts": { values: [], types: ["InspectResult", "VaultScope"] },
   "./write-gate.ts": { values: [], types: ["ReviewLane"] },
   "./permissions/resolve.ts": { values: [], types: ["PermissionDecision", "PermissionSubject"] },
   "./signals/naming.ts": { values: [], types: ["DoctorIssueNaming"] },
@@ -70,7 +79,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
 };
 
 const VALUE_COUNT = 9;
-const TYPE_COUNT = 23;
+const TYPE_COUNT = 29;
 
 /** A name an inner file of the module exports and the door keeps out. */
 const PRIVATE_NAME = "loadPermissionsDocument";
@@ -128,10 +137,12 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
   scope: [
     "inspectPath",
+    "inspectPathAt",
     "matchScope",
     "mayDescend",
     "pathCovers",
     "resolveVaultScope",
+    "resolveVaultScopeAt",
     "walkVaultScope",
   ],
   binding: [
@@ -219,7 +230,7 @@ function compileCases(): Map<string, number[]> {
 }
 
 describe("the door of core/brain/policy", () => {
-  test("the inventory holds 9 values and 20 types", () => {
+  test("the inventory holds 9 values and 29 types", () => {
     expect([expectedValues.length, expectedTypes.length]).toEqual([VALUE_COUNT, TYPE_COUNT]);
   });
 
@@ -310,6 +321,7 @@ describe("the door of core/brain/policy", () => {
         "scope",
         "binding",
         "rulePolicy",
+        "groups",
         "close",
       ]),
     );
@@ -324,5 +336,18 @@ describe("the door of core/brain/policy", () => {
     }
     handle.close();
     await expect(handle.settings()).rejects.toThrow(/closed/);
+  });
+
+  test("groups loads the named groups together and refuses after close", async () => {
+    const handle = openPolicy({ vault: null, configPath: "/nonexistent/config.yaml" });
+    const joined = await handle.groups("scope", "binding");
+    expect(sorted(Object.keys(joined))).toEqual(
+      sorted([...GROUPS["scope"]!, ...GROUPS["binding"]!]),
+    );
+    expect(
+      joined.resolveVaultScopeAt("/nonexistent/vault", "/nonexistent/config.yaml").source,
+    ).toBe("defaults");
+    handle.close();
+    await expect(handle.groups("scope")).rejects.toThrow(/closed/);
   });
 });

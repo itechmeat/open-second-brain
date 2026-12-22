@@ -37,7 +37,7 @@ import {
   BRAIN_PREFERENCE_STATUS,
   type BrainSignalSign,
 } from "../../core/brain/types.ts";
-import { appendLogEvent } from "../../core/brain/log.ts";
+import { appendLogEvent, mirrorReportFields } from "../../core/brain/log.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import {
@@ -793,7 +793,7 @@ export async function toolBrainFeedback(
     kind: prefResult ? "preference" : "signal",
     about: ruleSubject?.about ?? "unclassified",
     ...(aboutRecorded !== undefined ? { about_recorded: aboutRecorded } : {}),
-    ...rules.mirrorReportFields(mirror),
+    ...mirrorReportFields(mirror),
     ...(advisory !== null ? { advisory } : {}),
     // Same key and same resolution as the CLI's `--json` renderer, from
     // the one composer: an agent that learns the exit on one surface

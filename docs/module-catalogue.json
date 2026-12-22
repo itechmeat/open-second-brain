@@ -779,7 +779,6 @@
         "core/integrity",
         "core/paths",
         "core/project-history",
-        "core/rules",
         "core/runtime",
         "core/search",
         "core/sources",

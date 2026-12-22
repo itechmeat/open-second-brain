@@ -37,19 +37,19 @@
  * writes are off. It refuses, before any I/O, on a switched machine, for a
  * store-only origin vault, with dual writes on (each would put the record
  * into the store a second time), and when there is no store at all.
+ *
+ * The outcome table, the refusal checks, the note mirror and the report
+ * composer live in `brain/log.ts`, the appender the note mirror writes
+ * through, so a note takes them without this file and the signal writer
+ * it imports. This file holds the signal mirror and the resolver of the
+ * namespace root.
  */
 
-import { VaultUnexaminableError } from "../vault-unexaminable.ts";
-import { realpathSync, statSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { basename } from "node:path";
 
-import { isDualWriteEnabled } from "../store/dual-write.ts";
-import { configuredStore } from "../store/read/store-entities.ts";
-import { storeOnlyMode } from "../store/store-only.ts";
-import { resolveSharedNamespaceWith, type PlatformDirsEnv, isoSecondAt } from "../paths/index.ts";
-import { appendLogEvent } from "../brain/log.ts";
+import { resolveSharedNamespaceWith, type PlatformDirsEnv } from "../paths/index.ts";
+import { failureReason, mirrorRefusal, OK, type MirrorReport } from "../brain/log.ts";
 import { writeSignal, type WriteSignalInput, type WriteSignalOptions } from "./signal.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
 
 /** Shared-namespace root from explicit host inputs (see core/paths). */
 export function resolveSharedNamespace(
@@ -57,147 +57,6 @@ export function resolveSharedNamespace(
   configPath?: string | null,
 ): string | null {
   return resolveSharedNamespaceWith(platformDirsEnv, configPath);
-}
-
-/**
- * How one mirror write ended.
- *
- * `off` is not a member: the key being absent is expressed by the caller
- * never asking, and every caller reports the absence by omitting the field
- * entirely. A member no producer can return is a promise the surface does
- * not keep, so the token was retracted rather than kept "for later".
- *
- * `misconfigured` is split from `failed` because the two are the same word
- * for opposite situations: a shared namespace pointing at the origin vault
- * is decided before any I/O and is repaired by editing one config key,
- * while `failed` is a write that was attempted and raised. Reporting a
- * self-mirror identically to an unmounted disk sent the operator after the
- * wrong fault.
- */
-export const MIRROR_OUTCOME = Object.freeze({
-  /** The record landed in the shared vault. */
-  ok: "ok",
-  /** The write was attempted and raised; `reason` carries the message. */
-  failed: "failed",
-  /** Refused before any I/O; `reason` names the operator's misconfiguration. */
-  misconfigured: "misconfigured",
-} as const);
-
-/** Closed union over {@link MIRROR_OUTCOME}. */
-export type MirrorOutcome = (typeof MIRROR_OUTCOME)[keyof typeof MIRROR_OUTCOME];
-
-/** Membership list, best outcome first. */
-export const MIRROR_OUTCOMES: ReadonlyArray<MirrorOutcome> = Object.freeze([
-  MIRROR_OUTCOME.ok,
-  MIRROR_OUTCOME.failed,
-  MIRROR_OUTCOME.misconfigured,
-]);
-
-/** Narrow a value read back off a payload or across a tool boundary. */
-export function isMirrorOutcome(value: unknown): value is MirrorOutcome {
-  return typeof value === "string" && (MIRROR_OUTCOMES as ReadonlyArray<string>).includes(value);
-}
-
-/** One mirror write's outcome and, unless it succeeded, why. */
-export interface MirrorReport {
-  readonly outcome: MirrorOutcome;
-  /** Absent exactly when the outcome is `ok`. */
-  readonly reason?: string;
-}
-
-/** The one sentence the self-mirror guard reports, so no caller reinvents it. */
-const SELF_MIRROR_REASON =
-  "shared_namespace resolves to the origin vault, which would double-write every record";
-
-const OK: MirrorReport = Object.freeze({ outcome: MIRROR_OUTCOME.ok });
-
-const SELF_MIRROR: MirrorReport = Object.freeze({
-  outcome: MIRROR_OUTCOME.misconfigured,
-  reason: SELF_MIRROR_REASON,
-});
-
-/**
- * The refusal when the shared vault is store-only on this machine and the
- * origin record is already in this machine's store (this machine switched,
- * the origin vault is store-only too, or dual writes copied it there): a
- * mirror would only write the same record into the same store again.
- */
-const STORE_ONLY_MIRROR: MirrorReport = Object.freeze({
-  outcome: MIRROR_OUTCOME.misconfigured,
-  reason:
-    "the shared namespace is store-only on this machine, and the origin record is already in " +
-    "this machine's brain store, which is that namespace; nothing was mirrored",
-});
-
-/** The refusal when the shared vault is store-only but this machine has no store. */
-const NO_STORE_MIRROR: MirrorReport = Object.freeze({
-  outcome: MIRROR_OUTCOME.misconfigured,
-  reason:
-    "the shared namespace is store-only on this machine (it has no legacy tree), but this " +
-    "machine has no brain store to write it into; run `o2b store init`, or `o2b brain init` " +
-    "in the shared vault; nothing was mirrored",
-});
-
-/** The report when the shared namespace path is no directory. */
-const NOT_A_DIRECTORY: MirrorReport = Object.freeze({
-  outcome: MIRROR_OUTCOME.failed,
-  reason:
-    "shared_namespace is not a directory (unmounted, missing, or a file); nothing was mirrored",
-});
-
-/**
- * Why a mirror cannot run before any I/O, or `null` when it can. Every
- * check reads the caller's machine config (`configPath`, default: the
- * resolved one), the same config the origin write and the namespace came
- * from.
- */
-function mirrorRefusal(
-  sharedVault: string,
-  originVault: string,
-  configPath: string | undefined,
-): MirrorReport | null {
-  if (isSelfMirror(sharedVault, originVault)) return SELF_MIRROR;
-  const withConfig = configPath !== undefined ? { configPath } : {};
-  let mode: ReturnType<typeof storeOnlyMode>;
-  try {
-    mode = storeOnlyMode({ vault: sharedVault, ...withConfig });
-  } catch (err) {
-    // A shared path that cannot be examined (a file where the vault should
-    // be, a permission) is a broken namespace: reported `failed` before any
-    // write, never mirrored on a guessed layout.
-    if (err instanceof VaultUnexaminableError) return NOT_A_DIRECTORY;
-    throw err;
-  }
-  if (mode.reason === "device-switched") return STORE_ONLY_MIRROR;
-  if (mode.reason !== "no-legacy-tree") return null;
-  // A shared path that is no directory at all (an unmounted share, a
-  // file) is a broken namespace, not a store-only one: reported `failed`
-  // before any write, never mirrored into this machine's store.
-  if (!isDirectory(sharedVault)) return NOT_A_DIRECTORY;
-  if (configuredStore(configPath) === null) return NO_STORE_MIRROR;
-  if (
-    storeOnlyMode({ vault: originVault, ...withConfig }).storeOnly ||
-    isDualWriteEnabled(configPath)
-  ) {
-    return STORE_ONLY_MIRROR;
-  }
-  return null;
-}
-
-function isDirectory(path: string): boolean {
-  try {
-    return statSync(path).isDirectory();
-  } catch {
-    return false;
-  }
-}
-
-/** Keep a thrown non-Error readable instead of casting it to one unchecked. */
-function failureReason(exc: unknown): MirrorReport {
-  return Object.freeze({
-    outcome: MIRROR_OUTCOME.failed,
-    reason: exc instanceof Error ? exc.message : String(exc),
-  });
 }
 
 /**
@@ -222,82 +81,5 @@ export function mirrorSignal(
     return OK;
   } catch (exc) {
     return failureReason(exc);
-  }
-}
-
-export interface MirrorNoteInput {
-  readonly text: string;
-  readonly agent: string;
-  readonly now?: Date;
-}
-
-/**
- * Mirror a narrative note event into the shared vault's log. The refusal
- * checks and the write read the caller's machine config (`configPath`).
- */
-export function mirrorNote(
-  sharedVault: string,
-  originVault: string,
-  input: MirrorNoteInput,
-  configPath?: string | null,
-): MirrorReport {
-  const refused = mirrorRefusal(sharedVault, originVault, configPath ?? undefined);
-  if (refused !== null) return refused;
-  try {
-    appendLogEvent(
-      sharedVault,
-      {
-        timestamp: isoSecondAt({ nowMs: (input.now ?? new Date()).getTime() }),
-        eventType: BRAIN_LOG_EVENT_KIND.note,
-        body: {
-          text: input.text,
-          agent: input.agent,
-          origin_vault: basename(originVault),
-        },
-      },
-      // Not fail-open: the mirror reports its own failure to the caller.
-      configPath !== undefined && configPath !== null ? { configPath } : {},
-    );
-    return OK;
-  } catch (exc) {
-    return failureReason(exc);
-  }
-}
-
-/** The fields a result surface adds for a mirror it performed. */
-export interface MirrorReportFields {
-  readonly mirror?: MirrorOutcome;
-  readonly mirror_reason?: string;
-}
-
-/**
- * Flatten a report onto a result payload, or contribute nothing when no
- * mirror was configured. One composer for the three surfaces that report a
- * mirror - the MCP feedback tool, the note writer and the CLI - so a
- * diagnosis cannot reach a caller on one surface and be dropped on another.
- */
-export function mirrorReportFields(report: MirrorReport | undefined): MirrorReportFields {
-  if (report === undefined) return {};
-  return {
-    mirror: report.outcome,
-    ...(report.reason !== undefined ? { mirror_reason: report.reason } : {}),
-  };
-}
-
-/**
- * A shared namespace pointing back at the origin vault would
- * double-write every record into its own store. That is always an
- * operator misconfiguration, and it is reported as one.
- */
-function isSelfMirror(sharedVault: string, originVault: string): boolean {
-  return canonicalPath(sharedVault) === canonicalPath(originVault);
-}
-
-/** Realpath when resolvable (catches symlink aliases), lexical otherwise. */
-function canonicalPath(path: string): string {
-  try {
-    return realpathSync(path);
-  } catch {
-    return resolve(path);
   }
 }

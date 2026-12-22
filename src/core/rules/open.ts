@@ -42,10 +42,6 @@ export interface RulesFactsGroup
       | "topicPageNames"
     >,
     Pick<
-      typeof import("./lifecycle/page-axes.ts"),
-      "PAGE_LIFECYCLE" | "isMergeResolved" | "mergePointerLookup" | "readMergedInto"
-    >,
-    Pick<
       typeof import("./lifecycle/session-codec.ts"),
       "CODEC_ESC" | "CODEC_ESC_LITERAL" | "CODEC_VERSION" | "compress" | "expand"
     >,
@@ -62,10 +58,6 @@ export interface RulesFactsGroup
       "RETRIEVAL_TRUST_REFUSAL_LANE" | "buildMemoryTrustAssessment" | "buildRetrievalDecisionTrace"
     >,
     Pick<typeof import("./trust/role.ts"), "BRAIN_ROLES">,
-    Pick<
-      typeof import("./trust/rules-block-id.ts"),
-      "DEFAULT_BEGIN_MARKER" | "DEFAULT_END_MARKER" | "RULES_BLOCK_ID" | "RULES_BLOCK_MARKERS"
-    >,
     Pick<typeof import("./trust/self-approval-guardrail.ts"), "applySelfApprovalGuardrail">,
     Pick<typeof import("./active-budget.ts"), "budgetActiveBodyContent" | "wholeBodyCut">,
     Pick<typeof import("./active-budget-pressure.ts"), "computeActiveBudgetPressure"> {}
@@ -464,7 +456,7 @@ export interface RulesTrustGroup
 /** The mirror operation group. */
 export interface RulesMirrorGroup extends Pick<
   typeof import("./shared-namespace.ts"),
-  "mirrorNote" | "mirrorReportFields" | "mirrorSignal" | "resolveSharedNamespace"
+  "mirrorSignal" | "resolveSharedNamespace"
 > {}
 
 /** The prefilter operation group. */
@@ -540,7 +532,6 @@ export function openRules(): RulesHandle {
         gatesRepairKey,
         gatesViewNames,
         gatesViewPaths,
-        lifecyclePageAxes,
         lifecycleSessionCodec,
         preferenceProvenance,
         signalArchive,
@@ -549,7 +540,6 @@ export function openRules(): RulesHandle {
         trustInstructionFileCeiling,
         trustRetrievalReceipts,
         trustRole,
-        trustRulesBlockId,
         trustSelfApprovalGuardrail,
         activeBudget,
         activeBudgetPressure,
@@ -557,7 +547,6 @@ export function openRules(): RulesHandle {
         import("./gates/repair-key.ts"),
         import("./gates/view-names.ts"),
         import("./gates/view-paths.ts"),
-        import("./lifecycle/page-axes.ts"),
         import("./lifecycle/session-codec.ts"),
         import("./preference-provenance.ts"),
         import("./signal-archive.ts"),
@@ -566,7 +555,6 @@ export function openRules(): RulesHandle {
         import("./trust/instruction-file-ceiling.ts"),
         import("./trust/retrieval-receipts.ts"),
         import("./trust/role.ts"),
-        import("./trust/rules-block-id.ts"),
         import("./trust/self-approval-guardrail.ts"),
         import("./active-budget.ts"),
         import("./active-budget-pressure.ts"),
@@ -593,10 +581,6 @@ export function openRules(): RulesHandle {
         pageFileInside: gatesViewPaths.pageFileInside,
         retiringPageFile: gatesViewPaths.retiringPageFile,
         topicPageNames: gatesViewPaths.topicPageNames,
-        PAGE_LIFECYCLE: lifecyclePageAxes.PAGE_LIFECYCLE,
-        isMergeResolved: lifecyclePageAxes.isMergeResolved,
-        mergePointerLookup: lifecyclePageAxes.mergePointerLookup,
-        readMergedInto: lifecyclePageAxes.readMergedInto,
         CODEC_ESC: lifecycleSessionCodec.CODEC_ESC,
         CODEC_ESC_LITERAL: lifecycleSessionCodec.CODEC_ESC_LITERAL,
         CODEC_VERSION: lifecycleSessionCodec.CODEC_VERSION,
@@ -613,10 +597,6 @@ export function openRules(): RulesHandle {
         buildMemoryTrustAssessment: trustRetrievalReceipts.buildMemoryTrustAssessment,
         buildRetrievalDecisionTrace: trustRetrievalReceipts.buildRetrievalDecisionTrace,
         BRAIN_ROLES: trustRole.BRAIN_ROLES,
-        DEFAULT_BEGIN_MARKER: trustRulesBlockId.DEFAULT_BEGIN_MARKER,
-        DEFAULT_END_MARKER: trustRulesBlockId.DEFAULT_END_MARKER,
-        RULES_BLOCK_ID: trustRulesBlockId.RULES_BLOCK_ID,
-        RULES_BLOCK_MARKERS: trustRulesBlockId.RULES_BLOCK_MARKERS,
         applySelfApprovalGuardrail: trustSelfApprovalGuardrail.applySelfApprovalGuardrail,
         budgetActiveBodyContent: activeBudget.budgetActiveBodyContent,
         wholeBodyCut: activeBudget.wholeBodyCut,
@@ -1074,8 +1054,6 @@ export function openRules(): RulesHandle {
     async mirror(): Promise<RulesMirrorGroup> {
       const sharedNamespace = await import("./shared-namespace.ts");
       return {
-        mirrorNote: sharedNamespace.mirrorNote,
-        mirrorReportFields: sharedNamespace.mirrorReportFields,
         mirrorSignal: sharedNamespace.mirrorSignal,
         resolveSharedNamespace: sharedNamespace.resolveSharedNamespace,
       };

@@ -100,7 +100,7 @@ export interface OpenLoopScan {
 
 export interface ScanOpenLoopsOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
+  readonly policy: import("../brain/notes/note-walk.ts").NoteWalkPolicy;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
   /** Platform directories of the host, for the note roots read. */
@@ -170,7 +170,7 @@ export function scanOpenLoops(vault: string, opts: ScanOpenLoopsOptions): OpenLo
   );
   if (roots.length === 0) return emptyScan();
 
-  const rules = buildNoteWalkRules(vault, opts.configPath, opts.exclude);
+  const rules = buildNoteWalkRules(vault, opts.configPath, opts.policy, opts.exclude);
   const cap = opts.maxFileSizeBytes ?? MAX_FILE_SIZE_BYTES;
 
   // Collect every file first so we can scan in a deterministic
@@ -178,7 +178,7 @@ export function scanOpenLoops(vault: string, opts: ScanOpenLoopsOptions): OpenLo
   // traversal order. This is what makes "first occurrence in walk
   // order" (duplicate collapse) stable across runs.
   const files: NoteWalkFile[] = [
-    ...walkMarkdownFiles(vault, roots, rules, { maxFileSizeBytes: cap }),
+    ...walkMarkdownFiles(vault, roots, rules, opts.policy, { maxFileSizeBytes: cap }),
   ];
   files.sort((a, b) => (a.relPath < b.relPath ? -1 : a.relPath > b.relPath ? 1 : 0));
 

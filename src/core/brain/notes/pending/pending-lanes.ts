@@ -46,14 +46,14 @@ import { ensureInsideVault } from "../../../path-safety.ts";
 import { parseFrontmatter, writeFrontmatterAtomic } from "../../../vault.ts";
 import type { FrontmatterMap } from "../../../types.ts";
 import { appendDecisionLedger } from "../../policy/permissions/ledger.ts";
-import type { PermissionSubject } from "../../policy/permissions/resolve.ts";
+import type { PermissionSubject } from "../../policy/index.ts";
 import type { BrainDirs } from "../../paths.ts";
 import { BRAIN_INBOX_REL, BRAIN_SOURCES_REL, brainDirs } from "../../paths.ts";
 import { parseSignal, parseStoreSignal } from "../../../rules/signal.ts";
 import { routeSignalState, signalsStoreOnly, storeSignal } from "../../../rules/signal-state.ts";
 import { readStoreEntities } from "../../../store/read/store-entities.ts";
 import type { BrainSignal, DestructiveSnapshotGate } from "../../types.ts";
-import { REVIEW_LANE, type ReviewLane } from "../../policy/write-gate.ts";
+import { REVIEW_LANE, type ReviewLane } from "../../../paths/index.ts";
 
 // ----- Disposition re-exports ----------------------------------------------
 

@@ -2,6 +2,12 @@
 
 The domain module of Open Second Brain that owns the rule lifecycle: signals, preferences and their evidence, retirement, merge, supersession, expiry, rule subjects, holds and strikes, standing and scoped rules, the preference audit trail and the vault edit history. It is used through its door, `src/core/rules/index.ts`. The door exports `openRules()` and the types; every operation is a member of one group of the rules handle, loaded with its own files at the point of use, and the groups with their files are pinned in `tests/contract/rules-door.test.ts`. The promises below are tested through that door in `tests/contract/rules-promises.test.ts` and the two-vault case in `tests/contract/rules-two-vaults.test.ts`. The lifecycle protocol is model-checked in `verification/rule-lifecycle/` and replayed through the door in `tests/verification/rule-lifecycle/`.
 
+The pure page axes of a memory page's frontmatter (the lifecycle and tier values and the merge pointer readers) are lowered into `core/paths`, whose door exports them; no group of the rules handle holds them.
+
+The managed-block marker spellings and block ids of the agent rules files are lowered into `core/paths`, whose door exports them; no group of the rules handle holds them.
+
+The note mirror, its outcome table and the report composer of a mirror live in `src/core/brain/log.ts`, the appender the mirror writes through; the `mirror` group of the rules handle holds the signal mirror and the namespace resolver only, and the door exports no type `MirrorOutcome`.
+
 ## State
 
 The module writes the preference, preference-evidence and preference-remove records, signal states and removals, rule subjects, rule strikes and the setting `rules.strike_limit` that a vault holds. It owns the signals and their states, the preference records and their evidence, rule subjects, holds and strikes, the standing and scoped rules, the per-preference audit trail and the edit history of a vault; the folds of storage read them. Every door function that touches a vault, a store or an identity receives it as a parameter or a context field; no module-level value depends on a vault. The claims operations the module uses arrive from the caller with the policy operations, typed `RuleCallerPort`, so loading the door loads no claims code.

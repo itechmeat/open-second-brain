@@ -36,7 +36,7 @@ import type {
 import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
 import { readLanePage } from "../store/lane-pages.ts";
 import { parseFrontmatter } from "../vault.ts";
-import type { TensionNoteWalk, TensionRecord } from "./tensions.ts";
+import type { TensionNoteWalk, TensionRecord, TensionWalkFilesPolicy } from "./tensions.ts";
 
 export type TensionVerifyResult =
   | {
@@ -74,7 +74,7 @@ function resolveSubjects(
   noteWalk: TensionNoteWalk,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
-  policy: import("../brain/policy/index.ts").RulePolicyPort,
+  policy: import("../brain/policy/index.ts").RulePolicyPort & TensionWalkFilesPolicy,
 ): Map<string, string> {
   const out = new Map<string, string>();
   const pending = new Set<string>();
@@ -88,7 +88,7 @@ function resolveSubjects(
   try {
     const roots = noteWalk.roots(vault, configPath, platformDirsEnv, policy);
     if (roots.length === 0) return out;
-    for (const file of noteWalk.files(vault, configPath, roots)) {
+    for (const file of noteWalk.files(vault, configPath, roots, policy)) {
       let meta: Readonly<Record<string, unknown>>;
       try {
         [meta] = parseFrontmatter(file.absPath);
@@ -145,7 +145,7 @@ export interface VerifyTensionsOptions extends AdvisoryDecisionOptions {
   /** The walk subject ids are resolved over (required; see `TensionNoteWalk`). */
   readonly noteWalk: TensionNoteWalk;
   /** The policy operations the note walk reads from its caller. */
-  readonly policy: import("../brain/policy/index.ts").RulePolicyPort;
+  readonly policy: import("../brain/policy/index.ts").RulePolicyPort & TensionWalkFilesPolicy;
 }
 
 export async function verifyTensions(

@@ -81,12 +81,8 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
-import {
-  DEFAULT_BEGIN_MARKER,
-  DEFAULT_END_MARKER,
-  extractManagedBlock,
-  hasManagedBlock,
-} from "./managed-block-read.ts";
+import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../../paths/index.ts";
+import { extractManagedBlock, hasManagedBlock } from "./managed-block-read.ts";
 import { MARKER_WRITEBACK_GUARDRAIL } from "./marker-writeback.ts";
 import { maskCodeRegions } from "../wikilink.ts";
 

@@ -31,7 +31,12 @@ import { sep } from "node:path";
 
 import { resolveNotePath } from "../note-path.ts";
 import { ANCHORED_WIKILINK_RE, normaliseWikilinkTarget } from "../wikilink.ts";
-import { buildNoteWalkRules, resolveNoteRoots, walkMarkdownFiles } from "./note-walk.ts";
+import {
+  buildNoteWalkRules,
+  resolveNoteRoots,
+  walkMarkdownFiles,
+  type NoteWalkPolicy,
+} from "./note-walk.ts";
 
 /** Machine-readable reason a {@link resolveNoteTarget} call was refused. */
 export type NoteTitleResolutionErrorCode =
@@ -68,7 +73,7 @@ export function resolveNoteTarget(
   rawTarget: string,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
-  policy: import("../policy/index.ts").RulePolicyPort,
+  policy: NoteWalkPolicy,
 ): string {
   const raw = rawTarget ?? "";
   const body = extractTargetBody(raw);
@@ -128,7 +133,7 @@ function resolveByTitle(
   title: string,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
-  policy: import("../policy/index.ts").RulePolicyPort,
+  policy: NoteWalkPolicy,
 ): string {
   const candidates = collectNoteBasenames(vault, platformDirsEnv, configPath, policy)
     .filter((entry) => entry.title === title)
@@ -169,15 +174,15 @@ function collectNoteBasenames(
   vault: string,
   platformDirsEnv: PlatformDirsEnv,
   configPath: string,
-  policy: import("../policy/index.ts").RulePolicyPort,
+  policy: NoteWalkPolicy,
 ): ReadonlyArray<NoteBasenameEntry> {
   const roots = resolveNoteRoots(vault, configPath, platformDirsEnv, policy);
   if (roots.length === 0) return [];
 
-  const rules = buildNoteWalkRules(vault, configPath);
+  const rules = buildNoteWalkRules(vault, configPath, policy);
 
   const out: NoteBasenameEntry[] = [];
-  for (const { relPath } of walkMarkdownFiles(vault, roots, rules)) {
+  for (const { relPath } of walkMarkdownFiles(vault, roots, rules, policy)) {
     const segments = relPath.split("/");
     const filename = segments[segments.length - 1]!;
     const title = filename.endsWith(".md") ? filename.slice(0, -".md".length) : filename;

@@ -22,6 +22,7 @@ import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
+import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 import { REGION } from "./lane-private-partition-reach-writes-fixture.ts";
 
@@ -84,11 +85,7 @@ function openAndAnswer(e: LaneEnv, remote: boolean, target?: string): string {
     const id = opened.session_id;
     const answered = submitToPanelSession(
       e.vault,
-      {
-        sessionId: id,
-        text: "zqhold persona answer",
-        now: NOW,
-      },
+      { sessionId: id, text: "zqhold persona answer", now: NOW, policy: testRulePolicy },
       defaultConfigPath(),
     );
     expect(answered.status).toBe("needs-llm-step");
@@ -102,7 +99,7 @@ function synthesis(e: LaneEnv, remote: boolean, id: string): string {
     withPrivateWithheld(remote, () =>
       submitToPanelSession(
         e.vault,
-        { sessionId: id, text: "zqhold synthesis", now: LATER },
+        { sessionId: id, text: "zqhold synthesis", now: LATER, policy: testRulePolicy },
         defaultConfigPath(),
       ),
     ),

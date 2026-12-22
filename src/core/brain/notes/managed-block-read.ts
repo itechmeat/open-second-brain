@@ -2,12 +2,11 @@
  * The read side of the marker-fenced managed block
  * (`install/managed-block.ts` holds the editor and its full
  * description): the line split and marker scan, and the two reads.
- * The default markers are the usage pair of
- * `brain/trust/rules-block-id.ts`, re-exported here by name.
- * Pure; no I/O.
+ * The default markers are the usage pair of the rules block markers in
+ * `core/paths`, re-exported here by name. Pure; no I/O.
  */
 
-import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../../rules/trust/rules-block-id.ts";
+import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../../paths/index.ts";
 
 export { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER };
 
