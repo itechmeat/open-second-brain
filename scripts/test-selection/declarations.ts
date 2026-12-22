@@ -18,7 +18,7 @@ import {
   type OpenLoad,
 } from "./facts.ts";
 import { bindingNames, hasModifier } from "./syntax.ts";
-import type { Value } from "./values.ts";
+import { UNKNOWN, type Value } from "./values.ts";
 
 /** What the passes of one file collect. */
 export class Collector {
@@ -152,6 +152,7 @@ export function collectDeclarations(
         c.openLoads.push({
           owner: INIT,
           form: "import-equals",
+          target: UNKNOWN,
           detail: statement.getText(sourceFile).slice(0, 80),
         });
       }

@@ -6,7 +6,7 @@
  * way the child ended, so a caller holds the measured route to the
  * outcome it captured: a child that failed early loads fewer files.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -15,29 +15,11 @@ import { CLI_SPAWN_BUDGET_MS } from "./cli-timeout.ts";
 const ROOT = resolve(import.meta.dir, "..", "..");
 const CLI = join(ROOT, "src", "cli", "main.ts");
 const HOOKS = join(ROOT, "hooks");
+/** The folder the MCP child runs in: inside the repository, as its root is. */
+const HELPERS = join(ROOT, "tests", "helpers");
 const CHILD = join(ROOT, "tests", "helpers", "mcp-route-child.ts");
 
-const TRACER = `import { appendFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { setSystemTime } from "bun:test";
-const out = process.env["O2B_TRACE_OUT"];
-setSystemTime(new Date(process.env["O2B_TRACE_NOW"]));
-const seen = new Set<string>();
-Bun.plugin({
-  name: "o2b-route-trace",
-  setup(build) {
-    build.onResolve({ filter: /.*/ }, (args) => {
-      const spec = args.path;
-      const importer = args.importer;
-      seen.add(spec.startsWith(".") && importer ? resolve(dirname(importer), spec) : spec);
-      return undefined;
-    });
-  },
-});
-process.on("exit", () => {
-  appendFileSync(out, [...seen].sort().join("\\n") + "\\n");
-});
-`;
+const PRELOAD = join(ROOT, "tests", "helpers", "route-trace-preload.ts");
 
 /** The files one traced child resolved, and how it ended. */
 export interface RouteTrace {
@@ -59,10 +41,8 @@ function traceSpawn(
 ): RouteTrace {
   const dir = mkdtempSync(join(tmpdir(), "o2b-route-trace-"));
   try {
-    const preload = join(dir, "trace-preload.ts");
     const trace = join(dir, "resolved.txt");
-    writeFileSync(preload, TRACER, "utf8");
-    const result = Bun.spawnSync([process.execPath, "--preload", preload, script, ...args], {
+    const result = Bun.spawnSync([process.execPath, "--preload", PRELOAD, script, ...args], {
       cwd,
       env: {
         ...env,
@@ -142,7 +122,7 @@ export function traceMcpRoute(
     [],
     JSON.stringify({ vault, configPath, name, args }),
     { ...env, TMPDIR: tmpdir() },
-    ROOT,
+    HELPERS,
     now,
   );
 }
@@ -159,7 +139,7 @@ export function traceMcpResource(
     [],
     JSON.stringify({ vault, configPath, resource: uri }),
     { ...env, TMPDIR: tmpdir() },
-    ROOT,
+    HELPERS,
     now,
   );
 }

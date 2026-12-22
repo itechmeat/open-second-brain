@@ -8,16 +8,14 @@
  * its file declares.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 
-import { tempDirs } from "../helpers/temp-dir.ts";
+import { sourcePath, sourceProgram } from "../helpers/source-program.ts";
 
 setDefaultTimeout(60_000);
-const mkTemp = tempDirs();
 const REPO = resolve(import.meta.dir, "..", "..");
-const TSCONFIG = join(REPO, "tsconfig.json");
 const DOOR = join(REPO, "src", "core", "rules", "index.ts");
 
 interface Forwarded {
@@ -738,11 +736,6 @@ function doorStatements(path: string): DoorStatements {
   return { values, types, origin };
 }
 
-function compilerOptions(): ts.CompilerOptions {
-  const config = ts.readConfigFile(TSCONFIG, ts.sys.readFile);
-  return ts.parseJsonConfigFileContent(config.config, ts.sys, REPO, undefined, TSCONFIG).options;
-}
-
 /** The handlers of the routes of the change, moved to the door at demand. */
 const ROUTE_HANDLERS: ReadonlyArray<string> = [
   "src/cli/brain/verbs/feedback.ts",
@@ -944,7 +937,7 @@ describe("the door of core/rules", () => {
   });
 
   test("every type name is a type only, and every value statement carries a value", () => {
-    const program = ts.createProgram([DOOR], compilerOptions());
+    const program = sourceProgram([DOOR]);
     const checker = program.getTypeChecker();
     const symbol = checker.getSymbolAtLocation(program.getSourceFile(DOOR)!)!;
     const meanings = new Map<string, ts.SymbolFlags>();
@@ -968,7 +961,7 @@ describe("the door of core/rules", () => {
 
   test("each moved route handler imports no inner rules file, with the table-time edges pinned by name", () => {
     for (const handler of ROUTE_HANDLERS) {
-      const inner = innerRuleImports(join(REPO, handler));
+      const inner = innerRuleImports(sourcePath(handler));
       const pinned = PINNED_TABLE_EDGES[handler] ?? {};
       const expected = Object.entries(pinned)
         .map(([specifier, names]) => ({ specifier, names: names.toSorted() }))

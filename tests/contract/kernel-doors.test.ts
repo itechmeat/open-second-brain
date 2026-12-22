@@ -21,6 +21,7 @@ import type {
   ResolveNotePathOptions,
   TimeContext,
 } from "../../src/core/paths/index.ts";
+import { sourceProgram } from "../helpers/source-program.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 // Compiling the synthetic consumers loads the runtime type libraries once.
@@ -29,7 +30,6 @@ setDefaultTimeout(60_000);
 const mkTemp = tempDirs();
 
 const REPO = resolve(import.meta.dir, "..", "..");
-const TSCONFIG = join(REPO, "tsconfig.json");
 const doorPath = (module: string): string => join(REPO, "src", ...module.split("/"), "index.ts");
 
 interface Inventory {
@@ -776,11 +776,6 @@ function doorStatements(path: string): Inventory {
   return { values, types };
 }
 
-function compilerOptions(): ts.CompilerOptions {
-  const config = ts.readConfigFile(TSCONFIG, ts.sys.readFile);
-  return ts.parseJsonConfigFileContent(config.config, ts.sys, REPO, undefined, TSCONFIG).options;
-}
-
 interface CompileCase {
   readonly name: string;
   readonly source: string;
@@ -861,7 +856,7 @@ function compileCases(): Map<string, number[]> {
     writeFileSync(file, `${c.source}\n`);
     return file;
   });
-  const program = ts.createProgram(files, compilerOptions());
+  const program = sourceProgram(files);
   const codes = new Map<string, number[]>();
   for (const [index, file] of files.entries()) {
     const sourceFile = program.getSourceFile(file);
@@ -909,7 +904,7 @@ describe("named kernel doors", () => {
   });
 
   test("every type name is a type only, and every value statement carries a value", () => {
-    const program = ts.createProgram(Object.keys(INVENTORY).map(doorPath), compilerOptions());
+    const program = sourceProgram(Object.keys(INVENTORY).map(doorPath));
     const checker = program.getTypeChecker();
     for (const [module, expected] of Object.entries(INVENTORY)) {
       const symbol = checker.getSymbolAtLocation(program.getSourceFile(doorPath(module))!)!;
@@ -939,10 +934,7 @@ describe("named kernel doors", () => {
   });
 
   test("a class listed as a value also supplies its type", () => {
-    const program = ts.createProgram(
-      [doorPath("core/fs"), doorPath("core/integrity")],
-      compilerOptions(),
-    );
+    const program = sourceProgram([doorPath("core/fs"), doorPath("core/integrity")]);
     const checker = program.getTypeChecker();
     for (const [module, name] of [
       ["core/fs", "IgnoreScope"],

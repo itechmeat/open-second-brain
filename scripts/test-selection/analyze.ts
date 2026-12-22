@@ -18,6 +18,7 @@ import {
   FS_READS,
   INIT,
   type LaunchForm,
+  MAIN,
   METADATA_NAMES,
   NAMESPACE,
   ROOT_SEGMENTS,
@@ -35,6 +36,7 @@ import {
   isFixedCode,
   isFunctionLike,
   isImportMeta,
+  isMainGuard,
   isModuleSpecifier,
   isReference,
   mockedModule,
@@ -59,6 +61,9 @@ import {
 const GLOB_MATCH = "match";
 /** The prefix of the methods of a glob that walk the file system. */
 const GLOB_SCAN = "scan";
+
+/** Methods of a string or a list that compare a path as text and read nothing. */
+const TEXT_TESTS: ReadonlySet<string> = new Set(["startsWith", "endsWith", "includes", "indexOf"]);
 
 /** Analyze one parsed file. */
 export function analyzeFile(path: string, sourceFile: ts.SourceFile): FileFacts {
@@ -240,6 +245,7 @@ export function analyzeFile(path: string, sourceFile: ts.SourceFile): FileFacts 
           c.openLoads.push({
             owner,
             form: loader,
+            target: evalArg(first as ts.Expression | undefined),
             detail: first === undefined ? "" : first.getText(sourceFile).slice(0, 80),
           });
         return;
@@ -255,6 +261,7 @@ export function analyzeFile(path: string, sourceFile: ts.SourceFile): FileFacts 
         c.openLoads.push({
           owner,
           form: loader,
+          target: UNKNOWN,
           detail: first === undefined ? "" : first.getText(sourceFile).slice(0, 80),
         });
       }
@@ -374,7 +381,12 @@ export function analyzeFile(path: string, sourceFile: ts.SourceFile): FileFacts 
     // A repository path handed to a callee this pass cannot follow may be
     // read there. Changing the working directory reads nothing: the reads
     // that follow it are sites of their own.
-    if (isChdir(callee)) return;
+    // Neither does a comparison of the path's text.
+    if (
+      isChdir(callee) ||
+      (ts.isPropertyAccessExpression(callee) && TEXT_TESTS.has(callee.name.text))
+    )
+      return;
     for (const value of args) {
       if (value.t === "repo" || (value.t === "alt" && value.vs.some((one) => one.t === "repo"))) {
         c.observations.push({ owner, form: "argument", target: value });
@@ -620,6 +632,8 @@ export function analyzeFile(path: string, sourceFile: ts.SourceFile): FileFacts 
         owner: ts.isIdentifier(statement.expression) ? INIT : "default",
         state: ts.isIdentifier(statement.expression) ? "exec" : "store",
       });
+    } else if (isMainGuard(statement)) {
+      walk(statement.thenStatement, { owner: MAIN, state: "deferred" });
     } else {
       walk(statement, { owner: INIT, state: "exec" });
     }

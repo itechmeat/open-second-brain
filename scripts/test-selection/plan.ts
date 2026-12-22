@@ -17,7 +17,7 @@ export const PLAN_SCHEMA = 1;
  * The version of the selection rules. Increment on every rule change, so
  * a recorded plan names the rules that produced it.
  */
-export const SELECTOR_VERSION = 1;
+export const SELECTOR_VERSION = 2;
 
 /** The largest number of Linux and Windows slices of an affected run. */
 export const PLATFORM_SLICES = { linux: 4, windows: 10 } as const;
