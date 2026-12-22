@@ -38,16 +38,17 @@ The hooks keep their pins in `tests/hooks/hook-load-pins.test.ts`. Not traced ye
 | --- | --- |
 | G7, G8 for installs | `tests/contract/host-two-vaults.test.ts` |
 | G9 | `tests/contract/openclaw-reach.test.ts` |
+| G1, G2, G3 | `tests/core/install/write-guards.test.ts`, from the correction |
+| G4 | `tests/contract/host-missing-operation.test.ts` |
 | Install: a second apply, a check, the user's entries, a malformed JSON configuration | `tests/contract/install-promises.test.ts`, which names the tests of the other promises |
 | Serving: a transport without its operations refuses | `tests/mcp/transport-contract.test.ts` |
 | Serving: the door loads no transport | `tests/cli/entry-lazy.test.ts` |
 | Serving: an unknown profile is refused | `tests/mcp/profiles.test.ts` |
 | Serving: a foreign host and an open bind without a credential are refused | `tests/mcp/http-transport.test.ts` |
-| Serving: an unreadable token map refuses callers and the shared key still answers | `tests/mcp/http-token-auth.test.ts` |
+| Serving: an unreadable token map refuses callers and the shared key still answers; a token of one vault is none for another | `tests/mcp/http-token-auth.test.ts` |
 
-Two sentences of the specification do not hold for every adapter today, and no test claims them:
+The record of installs in the vault takes the time of a second run for aider, generic, grok and pi; the specification says so. One sentence of it does not hold for every adapter today, and no test claims it:
 
-- A second apply leaves the files of the host as they were. The record in the vault takes the time of the second run for aider, generic, grok and pi.
 - A malformed configuration is refused by the adapters of JSON hosts. The adapters of grok and aider add their part to a TOML or YAML file that does not parse. The text of the user stays, and an uninstall restores the file.
 
 ## Disabled behaviour
@@ -61,5 +62,13 @@ Two sentences of the specification do not hold for every adapter today, and no t
 | `tests/contract/host-two-vaults.test.ts` | the settings come from the environment of the process; the settings of the first run are kept for the second | the profile of the run; the profile of the second vault |
 | `tests/contract/install-promises.test.ts` | an apply counts its runs in the file; other servers are dropped; a file that does not parse is read as empty; a check writes a file | a second apply, the user's entries, the refusal, the check, each for the four JSON hosts |
 | `tests/cli/install-verb.test.ts`, the host routes | the registry of adapters loads the search indexer | the limits of seven routes |
+| `tests/core/install/write-guards.test.ts` | the migration gate of `brain init`; the guard of the upgrade; the guard of the ingest; the guard of the record store | the refusal, or no write before it, in the test of that writer |
+| `tests/contract/host-missing-operation.test.ts` | the check of the install settings; the check of the claim; the rethrow in the readiness probes, the update and `brain init` | the refusal by the name of the operation |
+| `tests/contract/serving-door.test.ts` | the loaders of the transports import the HTTP transport statically; a value is exported beside the pinned names | the load of the door; the names |
+| `tests/contract/install-door.test.ts` | a value is exported beside the opener; the dispatcher imports an inner file | the names; the one path of the dispatcher |
+| `tests/mcp/http-token-auth.test.ts`, two servers | the token map of the first vault is read for every vault | the token of the other vault is refused |
+| `tests/cli/install-verb.test.ts`, the host routes | the installer of the watch service imports `web-port.ts` again | the limits of seven routes |
+
+The rethrow in `src/cli/setup.ts` can be removed without a failure of the table test, because the command refuses earlier, where it opens the reader. The census in `tests/contract/search-refusals.test.ts` holds that line.
 
 Each was run with `bun test --isolate <file>`, and the code was restored after it.

@@ -254,7 +254,7 @@ Total files at each route. The last two columns are projections. They leave out 
 | --- | --- |
 | `brain/policy/`: `open.ts`, `protect-targets.ts`, `safeguard.ts` | the opener of `settingReads` and what the policy door loads with it |
 | `decision-model/open.ts` | the readiness probes open this light door |
-| the files of `brain/secrets/` that its static door loads and the point lacks | the token reads of a transport |
+| the files of `brain/secrets/` that its static door loads and the point lacks, and `core/strings.ts`, from which the program runner of custody takes one function | the token reads of a transport. The traced routes of a transport load no more files in total, because the forwarding files leave |
 | `open.ts` of install, maintenance and project history, `pages/load-pages.ts` | the opener beside each new door |
 | `runtime/host-facts.ts`, `short-name.ts` | the static runtime door at the session capture and the view render |
 | the openers of the doors in Decision 7 | pages and maintenance leave the inner files of their neighbours |
