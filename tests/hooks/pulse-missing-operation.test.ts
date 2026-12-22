@@ -116,7 +116,11 @@ async function finish(
   return { exit: await proc.exited, stdout, stderr };
 }
 
-/** The environment of a run whose composer lacks `member`; `null` drops nothing. */
+/**
+ * The environment of a run whose composer lacks `member`; `null` drops
+ * nothing. Every run has the preload, which changes nothing without a member,
+ * so each command is a literal list the test selection can follow.
+ */
 const spawnOptions = (member: string | null) =>
   ({
     cwd: project,
@@ -136,10 +140,6 @@ const spawnOptions = (member: string | null) =>
       ...(member === null ? {} : { O2B_TEST_DROPPED_MEMBER: member }),
     },
   }) as const;
-
-/** `bun`, with the preload when a member is dropped. */
-const bun = (member: string | null): string[] =>
-  member === null ? ["bun"] : ["bun", "--preload", PRELOAD];
 
 const payload = (event: string, extra: Record<string, unknown> = {}) => ({
   hook_event_name: event,
@@ -177,7 +177,7 @@ describe("a caller that lacks an operation of the board", () => {
 
     test(`session start ${what} gives the rules`, async () => {
       const run = await finish(
-        Bun.spawn([...bun(member), START_HOOK], spawnOptions(member)),
+        Bun.spawn(["bun", "--preload", PRELOAD, START_HOOK], spawnOptions(member)),
         payload("SessionStart", { source: "startup" }),
       );
       expect(run.exit).toBe(0);
@@ -188,7 +188,7 @@ describe("a caller that lacks an operation of the board", () => {
 
     test(`the prompt hook ${what} ends with exit 0`, async () => {
       const run = await finish(
-        Bun.spawn([...bun(member), REPLY_HOOK], spawnOptions(member)),
+        Bun.spawn(["bun", "--preload", PRELOAD, REPLY_HOOK], spawnOptions(member)),
         payload("UserPromptSubmit", { prompt: "=al1 green" }),
       );
       expect(run.exit).toBe(0);
@@ -199,7 +199,7 @@ describe("a caller that lacks an operation of the board", () => {
     test(`the end of a session ${what} ends with exit 0`, async () => {
       const before = count();
       const run = await finish(
-        Bun.spawn([...bun(member), END_HOOK], spawnOptions(member)),
+        Bun.spawn(["bun", "--preload", PRELOAD, END_HOOK], spawnOptions(member)),
         payload("SessionEnd", { reason: "exit" }),
       );
       expect(run.exit).toBe(0);
@@ -210,7 +210,10 @@ describe("a caller that lacks an operation of the board", () => {
 
     test(`the pulled context ${what} gives the rules`, async () => {
       const run = await finish(
-        Bun.spawn([...bun(member), CLI, "mcp", "--vault", vault], spawnOptions(member)),
+        Bun.spawn(
+          ["bun", "--preload", PRELOAD, CLI, "mcp", "--vault", vault],
+          spawnOptions(member),
+        ),
         ...CONTEXT_CALL,
       );
       expect(run.exit).toBe(0);
