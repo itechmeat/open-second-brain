@@ -22,9 +22,6 @@ const QUOTE_PREFIX_RE = /^ {0,3}> ?/;
  */
 const LIST_MARKER_RE = /^ {0,3}(?:[-+*]|\d{1,9}[.)])(?: {1,4}(?! )| )/;
 
-/** A fence opener after its container prefix. */
-const CONTAINED_FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
-
 /** A closing fence after its container prefix. */
 const CONTAINED_CLOSE_RE = /^ {0,3}(`{3,}|~{3,}) *$/;
 
@@ -105,7 +102,7 @@ function openFence(line: string): OpenFence | null {
     containers.push(quote === null ? prefix[0].length : "quote");
     rest = rest.slice(prefix[0].length);
   }
-  const opened = CONTAINED_FENCE_RE.exec(rest);
+  const opened = FENCE_RE.exec(rest);
   if (opened === null) return null;
   const marker = opened[1]!;
   if (marker[0] === "`" && opened[2]!.includes("`")) return null;
@@ -138,7 +135,9 @@ function insideContainers(line: string, containers: ReadonlyArray<FenceContainer
  * {@link fencedLineMask}, an unclosed fence runs to the end, a fence opens
  * behind blockquote or list markers and closes inside the same containers,
  * and it ends with a line that leaves one of them. Indented code (four or
- * more columns before a fence) is not an opener.
+ * more columns before a fence) is not an opener. Only the markers on the
+ * opening line count as containers: a fence opened on a later line of a list
+ * item is read as one outside it.
  */
 export function endsInsideOpenFence(text: string): boolean {
   let fence: OpenFence | null = null;
