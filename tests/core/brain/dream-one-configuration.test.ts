@@ -12,9 +12,11 @@ import { MCPServer } from "../../../src/mcp/index.ts";
 import { RUNNING_PROCESS } from "../../../src/core/runtime/process-alive.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
+import type { DoctorFindings } from "../../../src/core/brain/doctor/check.ts";
+import { dreamQueueCheck } from "../../../src/core/brain/doctor/dream-queue-check.ts";
 import { discoverConfig } from "../../../src/core/config.ts";
 import { queueStatus } from "../../../src/core/dream/queue/status-view.ts";
 import { assertDreamOwner, lookAtDreamOwner } from "../../../src/core/dream/owner/gate.ts";
@@ -26,8 +28,13 @@ import { dreamDayStatus } from "../../../src/core/dream/trigger/status.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { openSearch } from "../../../src/core/search/index.ts";
-import { openStore } from "../../../src/core/store/store-open.ts";
+import { appendRecord } from "../../../src/core/store/appender.ts";
+import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { newUlid } from "../../../src/core/store/ulid.ts";
+import { TOPIC_CREATE_KIND, TOPIC_STREAM } from "../../../src/core/topics/constants.ts";
+import { runTopicPlanning } from "../../../src/core/topics/planning.ts";
 import { LANE_TASK } from "../../../src/core/upkeep/maintenance/lane.ts";
+import { answerClosedQuestions, approveTopics } from "../../helpers/closed-answers.ts";
 import { buildLaneTasks, dreamDayCheck, runDreamStep } from "../../helpers/dream-assembly.ts";
 import { dream } from "../../helpers/dream.ts";
 import {
@@ -48,6 +55,7 @@ import {
   type TwoBrains,
 } from "../../helpers/two-brains.ts";
 import { testDreamStatus } from "../../helpers/dream-operations.ts";
+import { partitionRecords } from "./store-only/fixtures.ts";
 
 const { resolveSearchConfig } = await openSearch().config();
 
@@ -109,6 +117,40 @@ async function tool(brain: Brain, name: string, args: Record<string, unknown>): 
     method: "tools/call",
     params: { name, arguments: args },
   });
+}
+
+/**
+ * The brain's store on its owner's device, two topics and a note in it, and
+ * the closed questions about them: `answered` answers where the note goes.
+ */
+function askedStore(brain: Brain, answered: boolean): StoreHandle {
+  const store = openStore({ root: brain.store, device: "dev-a" });
+  for (const title of ["Garden watering schedule", "Garden fence repairs"]) {
+    appendRecord(store, {
+      partition: "shared",
+      stream: TOPIC_STREAM,
+      kind: TOPIC_CREATE_KIND,
+      agent: "tester",
+      topic: newUlid(),
+      body: { authority: "agent", title, scope: "project:garden" },
+    });
+  }
+  appendRecord(store, {
+    partition: "shared",
+    stream: "log",
+    kind: "log-event",
+    agent: "tester",
+    body: {
+      timestamp: NOW.toISOString(),
+      event_type: "note",
+      body: { text: "Garden watering schedule tuned", project: "garden", session: "s1" },
+    },
+  });
+  const routes = answerClosedQuestions(store, (item) =>
+    answered && item.operation === "topic-route" ? approveTopics(item) : null,
+  );
+  expect(routes > 0).toBe(answered);
+  return store;
 }
 
 /** Each entry with a brain's own configuration as its only hint of the brain. */
@@ -187,6 +229,42 @@ const ENTRIES: Readonly<Record<string, (brain: Brain) => unknown>> = {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     }),
+  "a topic plan, called by itself, that hands the owner role over": (b) => {
+    // An agent of its own: the release names the agent the configuration names.
+    writeFileSync(b.configPath, `vault: ${b.vault}\nstore_root: ${b.store}\nagent_name: planner\n`);
+    const store = askedStore(b, true);
+    takeDreamOwner(openStore({ root: b.store, device: "dev-b" }), "tester", {
+      writer: "tester",
+      authority: "human",
+      force: false,
+    });
+    const report = runTopicPlanning(store, { agent: "dream", configPath: b.configPath });
+    const releases = partitionRecords(b.store, "shared").filter(
+      (record) => record.kind === "dream-owner-released",
+    );
+    expect(releases.map((record) => record.agent)).toEqual(["planner"]);
+    return report;
+  },
+  "the doctor's look at the queue, called by itself": (b) => {
+    askedStore(b, false);
+    const out: DoctorFindings = { issues: [], uncertain: [] };
+    dreamQueueCheck.run(
+      {
+        policy: testRulePolicy,
+        vault: b.vault,
+        configPath: b.configPath,
+        now: new Date(),
+        dbPath: undefined,
+        withholdsPrivate: false,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: () => null,
+      },
+      out,
+    );
+    expect(out.uncertain.map(({ code }) => code)).toContain("dream-queue-no-executor");
+    return out;
+  },
   "the owner role taken, looked at and reported": (b) => {
     const store = openStore({ root: b.store, device: "dev-a" });
     const taken = takeDreamOwner(store, "tester", {
