@@ -6,7 +6,7 @@
  */
 import { expect, test } from "bun:test";
 
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { rec, seededRandom, seededUlid } from "../store/fixtures/fold-records.ts";
 
