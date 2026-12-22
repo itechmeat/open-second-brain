@@ -110,3 +110,12 @@ export function filesHolding(brain: Brain, partition: string, text: string): str
     .filter((rel) => rel.startsWith(`${partition}/`) && rel.endsWith(".jsonl"))
     .filter((rel) => readFileSync(join(brain.store, rel), "utf8").includes(text));
 }
+
+/** Every file a brain keeps beside its config, in its vault or its store, that holds `text`. */
+export function anyFileHolding(brain: Brain, text: string): string[] {
+  const root = dirname(brain.configPath);
+  return [...treeEntries(root)]
+    .filter(([, entry]) => entry.startsWith("f "))
+    .map(([rel]) => rel)
+    .filter((rel) => readFileSync(join(root, rel)).includes(text));
+}
