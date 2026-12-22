@@ -5,7 +5,15 @@
  * route that needs the group.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -128,6 +136,38 @@ test("an append whose refresh group cannot be loaded leaves the note as it was",
   expect(result.asked).toContain("freshness");
   expect(JSON.parse(result.stdout)).toMatchObject({ isError: true });
   expect(readFileSync(join(vault, "a.md"), "utf8")).toBe(before);
+});
+
+test("a pack whose groups cannot be loaded records no demand", async () => {
+  writeFileSync(config, `vault: ${vault}\nrecall_gate_telemetry: "true"\n`);
+  const demandLogs = () =>
+    readdirSync(vault, { recursive: true, encoding: "utf8" }).filter((path) =>
+      path.includes("query-demand"),
+    );
+  const pack = (refused: ReadonlyArray<SearchGroupName>) =>
+    runWithRefusedLoad("tests/helpers/mcp-route-child.ts", [], refused, {
+      ...childOptions(),
+      input: JSON.stringify({
+        vault,
+        configPath: config,
+        name: "brain_context_pack",
+        args: {
+          query: "quantum entanglement",
+          max_tokens: 1000,
+          recall_scores: [],
+          match_quality: 0,
+        },
+      }),
+    });
+  for (const group of ["packStamp", "recallTelemetry"] as const) {
+    // oxlint-disable-next-line no-await-in-loop -- the runs share one vault
+    const refused = await pack([group]);
+    expect(refused.asked).toContain(group);
+    expect(JSON.parse(refused.stdout)).toMatchObject({ isError: true });
+    expect(demandLogs()).toEqual([]);
+  }
+  expect(JSON.parse((await pack([])).stdout)).toMatchObject({ isError: false });
+  expect(demandLogs()).not.toEqual([]);
 });
 
 test("a status report survives a store group that cannot be loaded", async () => {
