@@ -56,6 +56,8 @@ export interface OutsideGap {
   readonly reason: string;
   /** Whether the operator may vouch for it (another vault), not for a part of the store. */
   readonly ignorable?: true;
+  /** The store partition it lies in; absent for any other place. */
+  readonly partition?: StorePartition;
 }
 
 export interface OutsideReferences {
@@ -79,7 +81,7 @@ function storeRoots(vault: string, configPath: string, gaps: OutsideGap[]): stri
 /** What the store's reader reports as not read in the partition at `dir`. */
 function partitionGaps(partition: StorePartition, dir: string, gaps: OutsideGap[]): void {
   const gap = (rel: string, reason: string): void => {
-    gaps.push({ path: `store/${partition}${rel === "" ? "" : `/${rel}`}`, reason });
+    gaps.push({ path: `store/${partition}${rel === "" ? "" : `/${rel}`}`, reason, partition });
   };
   try {
     forEachPartitionRecord(
@@ -127,7 +129,11 @@ export function outsideReferences(
       if (seen.has(at)) continue;
       seen.add(at);
       for (const partition of lostHeldPartitions(at, held)) {
-        gaps.push({ path: `store/${partition}`, reason: "the partition is not there any more" });
+        gaps.push({
+          path: `store/${partition}`,
+          reason: "the partition is not there any more",
+          partition,
+        });
       }
       for (const partition of held) {
         const dir = partitionDir(at, partition);

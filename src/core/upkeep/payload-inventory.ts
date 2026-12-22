@@ -103,7 +103,7 @@ import {
   vaultRelative,
 } from "../brain/paths.ts";
 import { STORE_VAULT_DIR } from "../fs/index.ts";
-import { outsideReferences } from "./payload-store-references.ts";
+import { outsideReferences, type OutsideReferences } from "./payload-store-references.ts";
 import { requirePolicyOperations } from "../paths/index.ts";
 import {
   continuityRowIsShareable,
@@ -138,6 +138,8 @@ export interface UnreadReferencePlace {
   readonly reason: string;
   /** Whether an operator may vouch that nothing there names a payload. */
   readonly ignorable: boolean;
+  /** Below local reach only one in the vault or the shared partition is told of. */
+  readonly place: ReferencePlace;
 }
 
 /** One file (and, for a ledger, one line) that names a payload. */
@@ -275,13 +277,15 @@ export interface PayloadReferenceScan {
  * place that could not be read. `configPath` names the machine config the
  * brain store is found by. An unread place
  * named in `ignoreUnread`, or below one named there, is not reported; what
- * can be read still counts.
+ * can be read still counts. With `vaultOnly` neither the store nor the
+ * machine's own state is read.
  */
 export function scanPayloadReferences(
   vault: string,
   configPath: string,
   operations: PayloadReferencesPort,
   ignoreUnread: ReadonlyArray<string> = [],
+  vaultOnly = false,
 ): PayloadReferenceScan {
   requirePolicyOperations(operations, ["resolveVault"], "scanPayloadReferences");
   const refs = new Map<string, PayloadReferrer[]>();
@@ -296,13 +300,22 @@ export function scanPayloadReferences(
     .filter((path) => path.trim() !== "")
     .map((path) => path.replace(/(?<=.)\/+$/, ""));
   let unlisted = 0;
-  const miss = (path: string, reason: string, ignorable = true): void => {
+  const miss = (
+    path: string,
+    reason: string,
+    ignorable = true,
+    place: ReferencePlace = "vault",
+  ): void => {
     if (ignorable && ignored.some((at) => path === at || path.startsWith(`${at}/`))) return;
     if (unread.length >= MAX_UNREAD_LISTED) unlisted++;
-    else unread.push(Object.freeze({ path, reason, ignorable }));
+    else unread.push(Object.freeze({ path, reason, ignorable, place }));
   };
-  const outside = outsideReferences(vault, configPath, operations);
-  for (const gap of outside.gaps) miss(gap.path, gap.reason, gap.ignorable === true);
+  const outside: OutsideReferences = vaultOnly
+    ? { folders: [], gaps: [] }
+    : outsideReferences(vault, configPath, operations);
+  for (const gap of outside.gaps) {
+    miss(gap.path, gap.reason, gap.ignorable === true, gap.partition ?? "machine");
+  }
 
   const walks: ReferenceWalk[] = [];
   const roots = new Set<string>();
@@ -339,7 +352,7 @@ export function scanPayloadReferences(
     const named = (rel: string): string => (rel === "" ? folder.label : `${folder.label}/${rel}`);
     const missed = (rel: string, reason: string): void => {
       if (rel === "") closed.add(folder.root);
-      miss(named(rel), reason, folder.partition === null);
+      miss(named(rel), reason, folder.partition === null, place);
     };
     const found = open(folder.root, folder.mustExist, {
       at: "",
@@ -394,6 +407,7 @@ export function scanPayloadReferences(
         path: MORE_UNREAD,
         reason: `${unlisted} more place(s) could not be read either`,
         ignorable: false,
+        place: "machine",
       }),
     );
   }
@@ -405,21 +419,27 @@ export function scanPayloadReferences(
   };
 }
 
-/** Stored, orphaned and missing payloads in one pass. */
+/**
+ * Stored, orphaned and missing payloads in one pass. With `briefWhenEmpty`
+ * a payload folder that holds nothing has the vault alone read, and no
+ * unread place is reported: the doctor runs often, and no payload is at stake.
+ */
 export function buildPayloadInventory(
   vault: string,
   configPath: string,
   operations: PayloadReferencesPort,
   ignoreUnread: ReadonlyArray<string> = [],
+  briefWhenEmpty = false,
 ): PayloadInventory {
   requirePolicyOperations(operations, ["resolveVault"], "buildPayloadInventory");
   const files = listStoredPayloadFiles(vault, configPath);
   // Reference discovery scans the store, state and bound vaults even when
   // the payload store is empty: a ref to a missing payload can live there,
   // and an unread place still leaves that list incomplete.
-  const scan = scanPayloadReferences(vault, configPath, operations, ignoreUnread);
+  const brief = briefWhenEmpty && files.length === 0;
+  const scan = scanPayloadReferences(vault, configPath, operations, ignoreUnread, brief);
   const { refs } = scan;
-  const unread = scan.unread;
+  const unread = brief ? Object.freeze([]) : scan.unread;
   const storedSet = new Set(files.map((file) => file.sha256));
   const stored = files.map((file) => {
     const referrers = refs.get(file.sha256) ?? [];

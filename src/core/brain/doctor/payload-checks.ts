@@ -64,11 +64,16 @@ const ROW_ENVELOPE_CHARS = 8_192;
 export const payloadRegistryCheck: DoctorCheck = {
   failSoft: true,
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
-    const inventory = buildPayloadInventory(ctx.vault, ctx.configPath, ctx.policy);
+    const inventory = buildPayloadInventory(ctx.vault, ctx.configPath, ctx.policy, [], true);
     const local = !withholdsPrivate(ctx);
-    if (inventory.unread.length > 0) {
-      const first = inventory.unread[0]!;
-      const rest = inventory.unread.length - 1;
+    // Below local reach a gap in the private partition or in this machine's
+    // own state is not told of, and neither is it counted.
+    const unread = local
+      ? inventory.unread
+      : inventory.unread.filter((gap) => gap.place === "vault" || gap.place === "shared");
+    if (unread.length > 0) {
+      const first = unread[0]!;
+      const rest = unread.length - 1;
       out.issues.push({
         severity: "warning",
         code: PAYLOAD_SCAN_INCOMPLETE_CODE,
@@ -80,9 +85,11 @@ export const payloadRegistryCheck: DoctorCheck = {
           : "a place that may name a payload could not be read, so none is reported as unreferenced",
       });
     }
+    // Whether a payload is referenced by nothing depends on private places too,
+    // so the verdict, and its absence, stay on this machine.
     pushCapped(
       out,
-      inventory.orphans.map((orphan): DoctorIssue => ({
+      (local ? inventory.orphans : []).map((orphan): DoctorIssue => ({
         severity: "warning",
         code: PAYLOAD_ORPHAN_CODE,
         path: join(ctx.vault, orphan.path),
