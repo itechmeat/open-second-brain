@@ -79,10 +79,10 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 ## 1. Safety tests, before any change
 
 - [ ] 1.1 Take the tests of G1, G2 and G3 from the merged correction and see each fail with its guard removed.
-- [ ] 1.2 `tests/contract/openclaw-reach.test.ts` for G9: the exact list of files the entry reaches that import `node:child_process`, and no path of serving, `bun:ffi` or a host door.
-- [ ] 1.3 The parts of `tests/contract/host-two-vaults.test.ts` for install (G7, G8).
-- [ ] 1.4 The promise tests of install and serving through today's paths. Reuse a test the design names where it holds the promise, and say so in the file.
-- [ ] 1.5 `tests/contract/host-loads.test.ts` with the traced figures of 0.2 as upper limits, and the same figures in `evidence.md`.
+- [x] 1.2 `tests/contract/openclaw-reach.test.ts` for G9: the exact list of files the entry reaches that import `node:child_process`, and no path of serving, `bun:ffi` or a host door.
+- [x] 1.3 The parts of `tests/contract/host-two-vaults.test.ts` for install (G7, G8).
+- [x] 1.4 The promise tests of install and serving through today's paths. Reuse a test the design names where it holds the promise, and say so in the file.
+- [x] 1.5 The load test of the host routes with the traced figures of 0.2 as upper limits, in `tests/cli/install-verb.test.ts`, which starts the command line already, and the same figures in `evidence.md`.
 - [ ] 1.6 Report every row that turned red for a reason the design does not name. It goes into the correction `host-file-and-history-guards`.
 
 ## 2. Names

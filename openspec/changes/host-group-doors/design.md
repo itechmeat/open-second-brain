@@ -284,7 +284,7 @@ The door tests pin the members of each group. A name that only tests import gets
 
 **Serving** keeps its door, its names and its laziness. In the first pull request it lists its four page files and the page operations as exceptions. In the second `shared/watch-module.ts` loads the pages door where it loads page files today and opens the maintenance door for the page operations.
 
-**OpenClaw.** Its entry reaches `src/core/doctor.ts` and through it five files of install, three of project history and four of the runtime (M). The runtime door would bring `process-identity.ts`, which starts programs. So `install/launcher-check.ts`, `launcher-entry-state.ts` and `launcher-layout.ts` take the pure functions from the `core/paths` door, and the environment as a required value of type `PlatformDirsEnv` from their callers. `src/core/doctor.ts` is unclaimed and keeps its recorded edges.
+**OpenClaw.** Its entry reaches `src/core/doctor.ts` and through it five files of install, three of project history and six of the runtime (M). Two of the six start programs: `owner-acl.ts`, and `process-identity.ts`, which the resolver of secrets reaches by a `require` when it needs the store. A door would bind the entry to every file behind it, also to one that starts to import a program starter later. So `install/launcher-check.ts`, `launcher-entry-state.ts` and `launcher-layout.ts` take the pure functions from the `core/paths` door, and the environment as a required value of type `PlatformDirsEnv` from their callers. `src/core/doctor.ts` is unclaimed and keeps its recorded edges.
 
 **Importers that move:** serving and maintenance as above; the sessions module, whose imports of `host-facts.ts` become imports of the runtime door; `src/mcp/brain/synthesis-tools.ts` and `src/mcp/brain/knowledge-truth-tools.ts` to project history. Other commands and hooks keep recorded edges with disposition 5: a light door needs two files, and their routes have room for one or none.
 
@@ -338,7 +338,7 @@ The edges of the doctor to install, maintenance and project history end with `up
 ## Decision 9. Tests
 
 - Per module `tests/contract/<name>-door.test.ts` pins names, groups, closure and the recorded edges of shipped importers with their dispositions, and `tests/contract/<name>-promises.test.ts` has one part per promise, through the door.
-- `tests/contract/host-loads.test.ts` pins the routes of Decision 6, `host-two-vaults.test.ts` holds G7 and G8, `openclaw-reach.test.ts` G9, and `host-missing-operation.test.ts` G4 as a table of every operation of Decision 4 at every entry.
+- A table in `tests/cli/install-verb.test.ts`, which starts the command line already, pins the routes of Decision 6, `host-two-vaults.test.ts` holds G7 and G8, `openclaw-reach.test.ts` G9, and `host-missing-operation.test.ts` G4 as a table of every operation of Decision 4 at every entry.
 - G1, G2, G3, G5 and G6 are held by the tests of the correction. `tests/core/runtime/garbage-and-quote-modes.test.ts` holds G10.
 - Existing tests keep every assertion and change imports or pass an operation. The censuses move with the code they count.
 - The tests of services run for the Linux, macOS and Windows forms as today.
