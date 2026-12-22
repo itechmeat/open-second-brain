@@ -185,10 +185,11 @@ Each function declares a `Pick` of the port, holding only what its run uses. The
 | Handle | New group | Holds | Taken by |
 | --- | --- | --- | --- |
 | policy | `upkeepSettings` | `loadBrainConfig`, `loadBrainConfigDetailedAt`, `resolveHealth`, `resolveStorage`, `loadMaintenanceConfigSafe`, `loadStorageConfigSafe`, `readSettingsInStore`, `capOutput`, and what the strict read of the storage block needs | lane, storage, admission, baseline, watchdog |
-| policy | `diagnosticSettings` | the readers of the configuration, of the permissions document and of the signal registry the checks call | the doctor |
+| policy | `diagnosticSettings` | the readers of the configuration and of the permissions document the checks call | a pass of the doctor |
+| policy | `diagnosticSignals` | the codes of the repairs and the next step of a finding | a repair |
 | claims | `upkeepReads` | the entity names, index, lexicon and status scope | lint, vitals, apply, the lane |
 | claims | `upkeepScan` | `computeTruthStateWithConflicts`, `readClaimEvents`, `ENTITY_STATUS_SCOPE`, `entityStatusInScope`, `BRAIN_ENTITY_KIND` | the hygiene scan |
-| claims | `diagnosticReads` | the entity index, aliases, label and person checks, schema audit folder | the doctor |
+| claims | `diagnosticReads` | the entity index, aliases, label and person checks, schema audit folder, the recorded dead ends | the doctor |
 | rules | `upkeepScan` | `memoryFromStore`, `storePagesIn`, `parsePreference`, `parsePreferenceMeta`, `findMergeCandidates`, `readRuleSubjects`, `ruleSummaryOf`, `classifyRetrievalTrust` | the hygiene scan |
 | rules | `upkeepRecords` | `memoryFromStore`, `parsePreference`, `storePreferenceRecords` | vitals |
 | rules | `upkeepWork` | `mergePreferences` with its member list, `storePreferencePages`, `storePreferenceEntry` | apply |
@@ -201,8 +202,10 @@ Each function declares a `Pick` of the port, holding only what its run uses. The
 - **Groups that exist serve where they add no file.** `appendClaimEvent` comes from the claims group `ledger`, `buildAnchorables` from `extraction`, the schema pack of the page lint from `schemaPack`. `brain lint --consolidate` takes the rules group `preferencePages`; page duplicates, the forget plan and the stale dependencies take `pages`; the link repair also takes `signals`.
 - **Two policy members have the name of the function that takes its place as an argument**, `readSettingsInStore` and `loadBrainConfigDetailedAt`, because the handle has members of the shorter names that take none. For the same reason the existing groups gain `walkVaultScopePaths`, `setBrainSettingAt` and `unsetBrainSettingAt`, which the dead weight report and the health baseline call.
 - The existing groups `advisory`, `verdicts` and `questions` of the decision model serve both units. They are opened only on a run that asks for verdicts.
-- The doctor takes three upkeep groups, `payloads`, `storage` and `staleDependencies`, through the same port, since `runDoctor` is synchronous.
-- **Who composes.** The commands compose in `src/cli/brain/helpers.ts`, the tools in `src/mcp/rule-claims-operations.ts`, which hold such functions already, and every command and tool loads them. The hook `hooks/hygiene-digest.ts` composes for itself, after its gates and beside the search operations it composes today: the two `upkeepScan` groups. `src/core/brain/temporal/operator-snapshot.ts` receives the scan and its operations from the three files that build a snapshot (`verbs/status.ts`, `verbs/explorer.ts`, `src/mcp/brain/health-tools.ts`), as it receives the pass of the doctor today. `DoctorPolicy` in `check.ts` stays the one type of the doctor's operations and grows; `dream-door` adds its members to the same type.
+- The doctor takes three upkeep groups, `payloads`, `storageSizes` and `staleDependencies`, through the same port, since `runDoctor` is synchronous.
+- **A pass and a repair have ports of their own.** `DoctorPolicy` holds what a pass reads. `DoctorRepairPolicy` adds `DoctorRepairPort`: the rules group `diagnosticWork` and the policy group `diagnosticSignals`. With one port for both, `brain health`, `brain summary`, a trigger scan and five tools loaded up to five files more than their pins (M). For the same reason `DoctorPolicy` does not include the whole rule policy, whose writers of settings and claims no check calls.
+- The thesis functions of `health/thesis.ts` take `ThesisCommitmentPort`, the two readers of the commitment tier, from their caller.
+- **Who composes.** The commands compose in `src/cli/brain/helpers.ts`, the tools in `src/mcp/rule-claims-operations.ts`, which hold such functions already, and every command and tool loads them. The hook `hooks/hygiene-digest.ts` composes for itself, after its gates and beside the search operations it composes today: the two `upkeepScan` groups. `src/core/brain/temporal/operator-snapshot.ts` receives the scan and its operations from the three files that build a snapshot (`verbs/status.ts`, `verbs/explorer.ts`, `src/mcp/brain/health-tools.ts`), as it receives the pass of the doctor today. `DoctorPolicy` in `check.ts` stays the one type of what a pass reads and grows; `dream-door` adds its members to the same type.
 - **A binding is compared, not trusted.** A test shows that every member is identical to the export of its owner. The policy handle wraps its members, so there the test compares results.
 - Members are loaded before the first write, so an installation replaced during a run does not change its code half way.
 
@@ -356,6 +359,18 @@ A pin is lowered where files leave and is never raised.
 | `brain_doctor`, `brain_health`, `brain_status` | 1530, 1528, 1550 | 1530, 1528, 1550 |
 | `brain_hygiene`, `brain_maintenance`, `brain_storage`, `brain_watchdog` | 1531, 1516, 1509, 1509 | 1515, 1500, 1493, 1493 |
 
+**After the door of the doctor.** The merged base, the head after the doors of upkeep, and the head with the door and the declaration of the doctor (M, a fresh process per route). Three files of the secrets door arrive where a check imported two inner files before, and the doors of the doctor and of upkeep; the writers of settings, claims and rules leave. `brain status` keeps the whole rule policy, because its review queue is a dry run of the dream; it stays below the merged base and is one file above the doors of upkeep. No other command is above either.
+
+| Route | Merged base | Doors of upkeep | Head |
+| --- | --- | --- | --- |
+| `brain doctor`, with `--repair`, with `--remediate` | 994, 994, 994 | 985, 972, 972 | 968, 961, 959 |
+| `brain health`, `status`, `explorer`, `summary` | 959, 1039, 1038, 1004 | 952, 1034, 1033, 998 | 945, 1035, 701, 989 |
+| `brain trigger list`, a scan that runs; `vitals` | 940, 967, 927 | 933, 960, 924 | 419, 953, 552 |
+| `brain_doctor`, `brain_health`, `brain_status` | 1606, 1606, 1609 | 1530, 1528, 1550 | 1437, 1435, 1462 |
+| `brain_trigger` with a scan; `brain_brief` for the operator | not traced | not traced | 1435, 1439 |
+
+The route tests of the commands and tools hold these figures; a list of triggers loads no file of the doctor, and the scorecard loads neither the pass, the repair nor the installation checks. The explorer is measured on the brain of that test, whose live view stops before it serves.
+
 ## Decision 7. The doors
 
 `index.ts` exports the opener and types. `open.ts` has `groups` and one method per group, each with literal relative dynamic imports.
@@ -378,7 +393,8 @@ A pin is lowered where files leave and is never raised.
 | `deadLetters` | `planRecovery`, `applyRecovery`, `classifyDeadLetter`, `DEAD_LETTER_ITEM_VERDICT`, `DeadLetterRecoveryError` |
 | `payloads` | `buildPayloadInventory`, `collectPayloadGarbage`, `findOversizedContinuityRows`, `MORE_UNREAD` |
 | `payloadReach` | `isPayloadRemotelyReadable`, alone, so that a remote read loads no scan |
-| `storage` | `buildStorageReport`, `forecastStorageUsage`, `measureStorageUsage`, `STORAGE_FORECAST_TIER` |
+| `storage` | `buildStorageReport` |
+| `storageSizes` | `forecastStorageUsage`, `measureStorageUsage`, `STORAGE_FORECAST_TIER`, without the report, for the pass of the doctor |
 | `admission` | `evaluateIngestAdmission`, `evaluateCapacityGate`, `CAPACITY_GATE_DECISION`, `loadGateStorageConfig`, `StorageGateConfigError` |
 | `staleDependencies` | `auditStaleDependencies`, `StaleDependencyReadError` |
 | `sourceRemoval` | `storeUnreachable` |
@@ -413,14 +429,14 @@ The door tests pin the members and the files of each group. Names that only test
 | `src/cli/brain/verbs/recall-telemetry.ts`, `src/mcp/brain/recall-bench-tools.ts` | `dead-weight.ts` | 5: the same |
 | `src/core/delivery/digest-collect.ts` | `lint-consolidate.ts`, `maintenance/collect.ts` | 3: a synchronous reader, when `core/delivery` is declared |
 | `src/core/delivery/digest.ts`, `src/mcp/resources-digest-readers.ts` | `maintenance/collect.ts` | 3: the same |
-| `payload-checks.ts`, `run.ts`, `stale-dependency-check.ts` and `storage-capacity.ts` of the doctor | `payload-inventory.ts`, `stale-dependency.ts`, `hygiene/stale-dependency-join.ts`, `storage/forecast.ts`, `storage/usage.ts` | the doctor receives the groups `payloads`, `storage` and `staleDependencies` from its caller in the second pull request |
+| `payload-checks.ts`, `run.ts`, `stale-dependency-check.ts` and `storage-capacity.ts` of the doctor | `payload-inventory.ts`, `stale-dependency.ts`, `hygiene/stale-dependency-join.ts`, `storage/forecast.ts`, `storage/usage.ts` | the doctor receives the groups `payloads`, `storageSizes` and `staleDependencies` from its caller in the second pull request |
 | `src/cli/dispatch.ts`, `src/cli/store-migration-host.ts`, `src/core/install/init.ts` | `init-store.ts` | ended with the move of the creation of a store to `core/install` |
 
 ## Decision 8. Declarations, records and contract pages
 
-- Each `module.json`: `layer` `domain`, `tier` 1, `allow` the `allow` lines printed after Decisions 3 and 4, one `exceptions` entry per remaining `exception` line. No entry names a host file or a shim. `core/upkeep` is an `allow` entry of the doctor from the start.
+- Each `module.json`: `layer` `domain`, `tier` 1, `allow` the `allow` lines printed after Decisions 3 and 4, one `exceptions` entry per remaining `exception` line. No entry names a host file or a shim. `core/upkeep` becomes an `allow` entry of the doctor when it is declared; until then the doctor lists the door of upkeep in its `exceptions`, because the gate accepts only a declared module in `allow`.
 - The level is the one the report prints. Conditions that stay unmet are stated in the pull request with the change expected to meet them.
-- The two catalogue rows lose `core/brain/health` as a unit and the mark `hypothesis`. The text of Hypothesis 15 gets its outcome: the checks stay, their host reads arrive through a port. `core/install` keeps no dependency on the doctor.
+- The two catalogue rows lose the mark `hypothesis`, and `core/brain/health` as a unit with its last file, the forwarder of the edit history. The text of Hypothesis 15 gets its outcome: the checks stay, their host reads arrive through a port. `core/install` keeps no dependency on the doctor.
 - The two rows of `docs/module-store-remainder.md` go with their files (Decision 3).
 - Every `exceptions` entry of another module that names a file of the two units is a forced move under M2; none exists today (M). Task 0.2 asks again, because neighbours are being declared.
 

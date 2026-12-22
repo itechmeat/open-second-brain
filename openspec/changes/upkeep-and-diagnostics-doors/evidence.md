@@ -61,6 +61,32 @@ Done the same way, each behaviour alone.
 
 Each run was made in a disposable copy, and the file was restored after it.
 
+## The door and the promises of the doctor
+
+Done the same way, each behaviour alone.
+
+| Promise or guard | Test | Behaviour disabled | Failed assertion |
+| --- | --- | --- | --- |
+| 1, a pass writes nothing | `doctor-promises.test.ts`, `doctor-store-migration.test.ts` | the pass that records no shard as seen | a file of seen shards appears |
+| 2, a failure is not read as health | `doctor-promises.test.ts` | a partition that lost its identity, reported as a warning | the error is missing |
+| 3, each finding names what to do next | `doctor-promises.test.ts` | the next command or reason of one finding | the finding has neither |
+| 4, only the approved targets | the same | the approved targets of the repair | a target that was not approved is changed |
+| 4, a repair follows no link | the same | the check for a link alone | none, the check of the kind refuses behind it |
+| 4, the same | the same | the checks for a link, the kind and the border of the vault together | the target was changed through the link |
+| 5, private records below local reach | the same | the reach given to the store | the gap in the private partition is found |
+| 5, the same for a repair | the same | the filter of the repair by reach | the private target is among the applied ones |
+| A pass refuses first | the same, `doctor/missing-operation.test.ts` | the check at the start of `runDoctor` | the promise and two rows of the table |
+| A pass knows every member it calls | `doctor/missing-operation.test.ts` | one member taken off the list | the rows of the pass, the plan and the repair |
+| Each other entry refuses first | `doctor/missing-operation.test.ts` | the check of `applyRepair`, of its work members, of `planRepair`, `computeSemanticHealth`, `collectDriftedSlugs`, `applyRemediation`, the alias verdicts and `recordThesis`, one at a time | the row of that entry |
+| A catch does not hide the refusal | `search-refusals.test.ts` | the rethrow in one catch | the census of the catches |
+| The door holds no code | `doctor-door.test.ts`, `doctor-loads.test.ts` | a value exported by the door | the list of exports, the load of the door |
+| A group holds the bindings of their files | `doctor-door.test.ts` | one member replaced by a wrapper | the identity of the member |
+| Its own configuration for each vault | `doctor-two-vaults.test.ts` | the configuration of the caller, replaced by the one of the process | the answer names the other store |
+| `brain trigger list` does not open the doctor | `cli/notes-caller-routes.test.ts` | the opening moved before the branch | the pinned load |
+| `brain vitals` does not load the pass | the same, `doctor-loads.test.ts` | the group of the reasons replaced by the one of the pass | the pinned load, the files of the group |
+| The group `semantic` does not load the pass | `doctor-loads.test.ts` | an import of the pass in that group | the list of its imports |
+| The census of durable writes follows the door | `mcp/lane-private-partition-reach-census.test.ts` | the doctor left off its list of doors | the count of writes without a handler above them |
+
 ## A case that does not hold
 
 G7 with a planned folder `Brain/shared-folder` that holds `page.md` (mode 644), replaced after the plan by a link to the folder `notes` of the same vault, which holds a `page.md` of mode 644 too. The step for `Brain/shared-folder` is skipped. The step for `Brain/shared-folder/page.md` is applied, and `notes/page.md` has mode 600 afterwards. With the same link to a folder outside the vault nothing changes.
@@ -71,6 +97,10 @@ The correction of this case is a change of its own, and the test comes with it.
 
 `src/core/upkeep` has 96 catch blocks. 25 of them stand around a call that uses a member a caller supplies; each throws `MissingOperationError` again before anything else. The other 71 were read one by one: they stand around file, lock, parse, store or provider calls that use no such member, or throw every error again. The census in `search-refusals.test.ts` names every file with such a catch and fails for a new one.
 
+`src/core/brain/doctor` has 103 catch blocks in 44 files. 39 of them throw `MissingOperationError` again before anything else, and the census counts them for each file. The other 64 were read one by one: they stand around no operation a caller supplies, or around one that the start of the pass has already checked.
+
 ## Same answers
 
 Three temporary brains were written once by the code of the base: a vault without a store, a vault with a store, and a machine that switched to a store another machine wrote. Over a copy of each, the base and the head ran `brain doctor`, `brain health`, `brain hygiene scan` and `brain maintenance status` with `--json`, and the tools `brain_doctor`, `brain_health` and `brain_hygiene` at local and at remote reach. Times, durations and artifact identifiers were replaced by fixed words before the comparison, because each run makes new ones. None of the 15 comparisons differed.
+
+For the doctor, 29 commands and tool calls ran on the base and on the head over a copy of each brain, 87 comparisons: the doctor with and without a repair, a preview and an application of each, the remediation, health, status, the triggers, the vitals, the summary, the explorer, and the tools for the doctor, health, status and the briefs at both reaches. The answer, the pages and the store were compared. The only difference is the random vault handle that the operator brief and the daily brief make anew in each run. `brain explorer` serves until it is stopped and was ended by the same time limit on both sides, so its start is compared and its pages are not. One damaged rule page stops a remediation on both sides, so the remediation, health and the explorer ran again on two brains without that page, and nothing differed.

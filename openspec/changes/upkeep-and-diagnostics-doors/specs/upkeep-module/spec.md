@@ -27,7 +27,7 @@ The directory `src/core/upkeep/` SHALL be the declared module `core/upkeep`, wit
 
 ### Requirement: The door holds the opener and the types
 
-The door `src/core/upkeep/index.ts` SHALL export the value `openUpkeep` and type names only. The handle SHALL have the method `groups` and one method for each of the 21 groups of the design. Each group method SHALL load its files by literal relative dynamic imports and return the bindings those files declare.
+The door `src/core/upkeep/index.ts` SHALL export the value `openUpkeep` and type names only. The handle SHALL have the method `groups` and one method for each of the 22 groups of the design. Each group method SHALL load its files by literal relative dynamic imports and return the bindings those files declare.
 
 #### Scenario: The door is imported
 
