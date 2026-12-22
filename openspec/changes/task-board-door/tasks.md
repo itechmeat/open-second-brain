@@ -41,18 +41,18 @@ Two lines run side by side: 2.1, 2.3, 3.1 and 2.2, 2.4. They meet in `src/core/p
 ## 0. Base
 
 - [x] 0.1 Measure files, names, edges, carried entries, catches, state, hooks and routes, and remove each guard once. The results stand in the design.
-- [ ] 0.2 Repeat it on the merged base with the commands of the design's context and `--save`. Trace a `store partition leave` that succeeds, and `brain note` and `brain pulse show` in forms that succeed. Correct the design.
-- [ ] 0.3 Record, on one synthetic brain, the answers of every `brain board` subcommand and every action of the tool, the records, the device files, the summary of a pass and the order of the work operations at each surface.
+- [x] 0.2 Repeat it on the merged base with the commands of the design's context and `--save`. Trace a `store partition leave` that succeeds, and `brain note` and `brain pulse show` in forms that succeed. Correct the design.
+- [x] 0.3 Record, on one synthetic brain, the answers of every `brain board` subcommand and every action of the tool, the records, the device files, the summary of a pass and the order of the work operations at each surface.
 
 ## 1. Safety properties (design Decision 2)
 
-- [ ] 1.1 G1: `tests/core/board/below-reach.test.ts`, one case for each function of the row, each run once with its guard removed. `boardHeldHere` gains its guard.
-- [ ] 1.2 G2: reads of a second store in the apply of an answer.
-- [ ] 1.3 G3: `tests/core/board/projection-quarantine.test.ts`, for a pledge, an obligation and a lane whose state cannot be read.
+- [x] 1.1 G1: `tests/core/board/below-reach.test.ts`, one case for each function of the row, each run once with its guard removed. `boardHeldHere` gains its guard.
+- [x] 1.2 G2: reads of a second store in the apply of an answer.
+- [x] 1.3 G3: `tests/core/board/projection-quarantine.test.ts`, for a pledge, an obligation and a lane whose state cannot be read.
 - [ ] 1.4 G4: `tests/contract/board-one-configuration.test.ts`. The second run, without the scope, lists the calls that lack a parameter; at the end of section 4 it is green but for the calls the contract page lists.
-- [ ] 1.5 G5 and G6: `tests/core/board/write-stops.test.ts`, for both forms of a brain and both stops.
+- [x] 1.5 G5 and G6: `tests/core/board/write-stops.test.ts`, for both forms of a brain and both stops.
 - [ ] 1.6 G8: `tests/contract/board-two-vaults.test.ts`. The case of the memory of unreachable items is written with 3.1, failing first.
-- [ ] 1.7 Run each test of the table of held properties alone. Correct a row that names the wrong test.
+- [x] 1.7 Run each test of the table of held properties alone. Correct a row that names the wrong test.
 
 ## 2. Names (design Decision 3)
 

@@ -261,10 +261,12 @@ function boardStore(context: BoardActionContext): StoreHandle | null {
  * before it resolves its workspace (git runs, pointer files), so on a
  * machine without the private partition nothing else is read (review of
  * WP6 and WP7, finding 1); a store that cannot be inspected throws its own
- * error, as `runBoardAction` does.
+ * error, as `runBoardAction` does. Below local reach the answer is that the
+ * board is not held, before anything is read (L3).
  */
 export function boardHeldHere(configPath: string | undefined, view: ViewTargetHost): boolean {
   const host = requireViewTargetHost(view, "boardHeldHere");
+  if (privateWithheld()) return false;
   purgeLostHtml(null, {
     ...(configPath === undefined ? {} : { configPath }),
     view: host,

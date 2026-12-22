@@ -20,6 +20,7 @@ import {
 import { join } from "node:path";
 
 import { readLocal } from "../../../src/core/board/action-writes.ts";
+import { withBoardApplyReads } from "../../../src/core/board/board-candidates-operation.ts";
 import { produceBoardItem } from "../../../src/core/board/board-item-spec.ts";
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { scanLedgerPath, writeScanLedger } from "../../../src/core/board/scan-ledger.ts";
@@ -620,6 +621,23 @@ describe("the recheck, the device rule and the apply of the board operations (14
     takeDreamOwner(e.store(), "claude", { writer: "o2b", authority: "human", force: true });
     await applyWithReads(e);
     expect(itemsOf(e)[0]!.state).toBe("finished");
+  });
+
+  test("reads made for one store are not applied to an item of another: the item stays accepted and nothing is written, until reads of its own store are given", async () => {
+    const e = setup("o2b-ops-other-store-");
+    writeLog(e, "s-1", elevenTurns());
+    await boardPass(e);
+    await answerWith(e, [RENEW]);
+    const [item] = itemsOf(e);
+    expect(item!.state).toBe("accepted");
+    const reads = await readsOf(e.d);
+    expect(reads.applied?.has(item!.id)).toBe(true);
+    withBoardApplyReads({ ...reads, storeId: "another-store" }, () => applyAccepted(queueOf(e)));
+    expect(itemsOf(e)[0]!.state).toBe("accepted");
+    expect(cardsByTitle(e).has("Renew the passport")).toBe(false);
+    withBoardApplyReads(reads, () => applyAccepted(queueOf(e)));
+    expect(itemsOf(e)[0]!.state).toBe("finished");
+    expect(cardsByTitle(e).has("Renew the passport")).toBe(true);
   });
 
   test("a stale board-route answer ends rejected:stale with nothing written: the card retitled between the answer and the apply, or the topic closed", async () => {
