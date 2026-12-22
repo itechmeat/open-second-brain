@@ -31,4 +31,4 @@ The system SHALL leave a page as it was and give a reason without an absolute pa
 #### Scenario: Graph import meets a page it cannot change
 
 - **WHEN** a graph import in merge mode cannot change one page safely
-- **THEN** it lists the page as rejected with the reason, and goes on with the others
+- **THEN** it lists the page as rejected, and goes on with the others

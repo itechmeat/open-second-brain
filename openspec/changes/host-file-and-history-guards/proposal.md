@@ -4,7 +4,7 @@
 
 Two faults were reproduced on scratch data.
 
-- Installing Open Second Brain into a host opens the host's configuration to every user of the machine. A file of mode 0600 becomes 0644 and stays so after an uninstall, and a symbolic link becomes a regular file. The file can hold keys of other servers. The same happens to an unreadable file, which is taken for an empty one and replaced.
+- Installing Open Second Brain into a host does not keep the mode of the host's configuration, nor a symbolic link in its place: the file gets the default mode of a new file, and the link becomes a regular file. A file that cannot be read is taken for an empty one and replaced.
 - An incremental `o2b brain git ingest` that meets more new commits than its bound (1000 by default) stores the newest, moves its watermark past the others and says nothing. The commits between are never read.
 
 ## What Changes

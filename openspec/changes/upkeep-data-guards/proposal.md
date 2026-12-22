@@ -38,6 +38,7 @@ None.
 2. `o2b brain payload gc` exits 1 where it exited 0 while something is unreadable. Its JSON gains `unread`, as does that of `list`, and `vaults_read`. The heal step's result gains `skipped`. The gc takes `--ignore-unread <place>`.
 3. A graph import in `merge` mode adds to an existing page and no longer replaces its text.
 4. A write that would have dropped part of a page keeps it, or is refused with the field named where it cannot.
-5. A note delete, move, rename or archive and a page merge are refused while a page that may link to the note cannot be read (`reference_scan_incomplete`); their plans gain `unread_files`.
-6. An entry of the vault binding file gains `earlier`, the vaults bound to the store before.
-7. The session reference repair reports a page it passes over as `skip-unsafe`.
+5. A note delete, move, rename or archive is refused while a page that may link to the note cannot be read (`reference_scan_incomplete`); its plan gains `unread_files`. A page merge is refused then too, with an error that names the page.
+6. A batch write is refused as `target_changed` when a note changed since it was read, before any operation is written.
+7. An entry of the vault binding file gains `earlier`, the vaults bound to the store before.
+8. The session reference repair reports a page it passes over as `skip-unsafe`.
