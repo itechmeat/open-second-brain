@@ -453,7 +453,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/fs-atomic.ts": {
     categories: [C.sharedWriterItself],
-    calls: ["chmodSync", "linkSync", "renameSync", "unlinkSync", "writeSync"],
+    calls: ["linkSync", "renameSync", "unlinkSync", "writeSync"],
     reason:
       "this module IS the atomic-write pipeline every other site routes through; " +
       "the raw calls are its implementation of temp-file plus link(2)/rename(2).",
