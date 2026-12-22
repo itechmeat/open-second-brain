@@ -185,7 +185,9 @@ describe("o2b state migrate", () => {
         expect(result.kept.map((k) => k.relative_path)).toEqual([rel]);
       } else {
         expect(r.stdout).toContain("moved 1 file(s)");
-        expect(r.stdout).toContain("1 file(s) changed while the move ran and were NOT deleted");
+        expect(r.stdout).toContain(
+          "1 file(s) could not be confirmed as moved and were NOT deleted",
+        );
         expect(r.stdout).toContain(`  - ${rel}: `);
       }
       expect(readFileSync(index, "utf8")).toBe("edited");
@@ -237,6 +239,25 @@ describe("o2b state rollback", () => {
     expect(existsSync(vault)).toBe(false);
   });
 
+  test("an index placed by the config of --config comes back with the command migrate printed", async () => {
+    const vault = seedVault();
+    const dest = join(tempDir("o2b-state-dest-"), "moved");
+    const index = join(vault, "data", "search.sqlite");
+    mkdirSync(join(vault, "data"));
+    writeFileSync(index, "own place");
+    const config = join(tempDir("o2b-state-config-"), "other.yaml");
+    writeFileSync(config, `search_db_path: ${JSON.stringify(index)}\n`);
+    const move = ["state", "migrate", "--vault", vault, "--to", dest, "--config", config];
+    const migrated = await runCli([...move, "--apply", "--yes"]);
+    expect(migrated.returncode).toBe(0);
+    expect(existsSync(index)).toBe(false);
+    expect(migrated.stdout).toContain(`--from ${dest} --config ${config} --apply --yes`);
+
+    const args = ["state", "rollback", "--from", dest, "--config", config, "--apply", "--yes"];
+    expect((await runCli(args)).returncode).toBe(0);
+    expect(readFileSync(index, "utf8")).toBe("own place");
+  });
+
   test("a refused entry is named and exits 1 even though the rest restored", async () => {
     const vault = seedVault();
     const dest = join(tempDir("o2b-state-dest-"), "moved");
@@ -249,6 +270,10 @@ describe("o2b state rollback", () => {
     expect(r.returncode).toBe(1);
     expect(r.stdout).toContain("Brain/metrics/recall.jsonl");
     expect(r.stdout).toContain("digest_mismatch");
+    // What was found and what to do, not the code alone.
+    expect(r.stdout).toContain(`at ${edited}`);
+    expect(r.stdout).toMatch(/found: changed since the migration/);
+    expect(r.stdout).toMatch(/do: +\S/);
     // Refused means LEFT ALONE, never deleted.
     expect(readFileSync(edited, "utf8")).toContain("edited after the migration");
   });

@@ -223,7 +223,7 @@ async function buildApplyOpts(
   // A destination the caller names is no way past a migration gate.
   if (args.out !== null) {
     assertDestinationOutsideGatedVault(args.out);
-    await assertDestinationOutsideView(args.out);
+    await assertDestinationOutsideView(args.out, "file", [], args.config);
   }
   return {
     dryRun: args.dryRun,

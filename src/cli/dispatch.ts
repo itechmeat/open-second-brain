@@ -105,6 +105,7 @@ import {
   assertDestinationOutsideGatedVault,
   MigrationInProgressError,
 } from "../core/migration-gate.ts";
+import { ViewPageWriteError } from "../core/fs-atomic.ts";
 import { VaultFrozenError } from "../core/store/freeze-gate.ts";
 
 // Wire the named-secret resolver port (see the import above).
@@ -897,7 +898,12 @@ async function cmdExportConfig(argv: string[]): Promise<number> {
   const output = String(flags["output"]);
   // A destination the caller names is no way past a migration gate.
   assertDestinationOutsideGatedVault(output);
-  await assertDestinationOutsideView(output);
+  await assertDestinationOutsideView(
+    output,
+    "file",
+    [],
+    normalizeFlagString(flags["config"]) ?? undefined,
+  );
   try {
     mkdirSync(resolve(output, ".."), { recursive: true });
     writeFileSync(output, JSON.stringify(verdict.payload, sortedReplacer, 2) + "\n", "utf8");
@@ -1966,6 +1972,12 @@ export async function dispatchCommand(command: string, rest: string[]): Promise<
       return reportMigrationRefusal(exc, command, rest);
     }
     if (exc instanceof VaultFrozenError) return reportFrozenRefusal(exc, rest);
+    if (exc instanceof ViewPageWriteError) {
+      // A write whose target turned out to be a page of the human view: the
+      // page stands as it was, and the message names it.
+      process.stderr.write(`error: ${exc.message}\n`);
+      return 1;
+    }
     if (exc instanceof ConfigReadError) {
       return reportConfigReadError(exc, command, rest);
     }

@@ -11,7 +11,7 @@
  * archived then, never deleted.
  */
 
-import { lstatSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
 import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/owner-protection.ts";
@@ -177,7 +177,11 @@ export function placeVaultFiles(
           exactMode: true,
           expectBefore: null,
         });
-        if (sha256HexOfFile(target) !== sha256HexOfFile(file)) {
+        const copied = sha256HexOfFile(target);
+        if (copied !== sha256HexOfFile(file)) {
+          // The page changed under the copy: left there, the next run would
+          // keep it as the user's own. An edit made since is not removed.
+          if (sha256HexOfFile(target) === copied) rmSync(target, { force: true });
           throw new LocalStateMoveError(`the vault copy of ${rel} does not match it`);
         }
         placed.push(rel);

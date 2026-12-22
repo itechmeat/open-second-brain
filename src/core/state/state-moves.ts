@@ -39,15 +39,17 @@ import {
   lstatSync,
   mkdirSync,
   readdirSync,
-  readFileSync,
+  readSync,
   rmdirSync,
   statSync,
   unlinkSync,
   utimesSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 
+import { compareFiles } from "../fs/index.ts";
 import { restrictToOwner } from "../runtime/owner-acl.ts";
 
 /** Folder beside an adoption target holding files that met a different live copy. */
@@ -79,7 +81,7 @@ export function filesBelow(path: string): string[] {
 function sameBytes(a: string, b: string): boolean {
   try {
     if (statSync(a).size !== statSync(b).size) return false;
-    return readFileSync(a).equals(readFileSync(b));
+    return compareFiles(a, b) === "same";
   } catch {
     return false;
   }
@@ -95,11 +97,24 @@ function mkdirOwnerOnly(dir: string): void {
   if (created !== undefined && process.platform === "win32") restrictToOwner(created, "directory");
 }
 
-/** Write `bytes` to `path` only if no file has that name, flushed to disk. */
-function writeExclusive(path: string, bytes: Buffer): void {
+/** Bytes held at a time by {@link writeExclusive}, whatever the file's size. */
+const COPY_CHUNK_BYTES = 1024 * 1024;
+
+/** Copy `from` to `path` in steps, only if no file has that name, flushed to disk. */
+function writeExclusive(path: string, from: string): void {
   const fd = openSync(path, "wx", 0o600);
   try {
-    writeFileSync(fd, bytes);
+    const source = openSync(from, "r");
+    try {
+      const chunk = Buffer.allocUnsafe(COPY_CHUNK_BYTES);
+      for (;;) {
+        const read = readSync(source, chunk, 0, chunk.length, null);
+        if (read === 0) break;
+        for (let at = 0; at < read;) at += writeSync(fd, chunk, at, read - at);
+      }
+    } finally {
+      closeSync(source);
+    }
     fsyncSync(fd);
   } catch (err) {
     closeSync(fd);
@@ -159,7 +174,7 @@ function copyNoClobber(file: string, target: string): boolean {
     // name, which refuses a file another process published meanwhile (a
     // rename would replace it).
     try {
-      writeExclusive(target, readFileSync(temp));
+      writeExclusive(target, temp);
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === "EEXIST") return false;
       throw err;
@@ -183,16 +198,18 @@ export function restoreFile(file: string, to: string, rel: string): boolean {
     if (!keepAside(target, join(dirname(to), ADOPT_CONFLICTS_DIR, "cut-restore"), rel)) {
       throw new Error(`the cut copy ${target} could not be kept aside`);
     }
+    // Another process may have put the whole file there meanwhile: that one is live state.
+    if (!isCutCopy(target, file)) return false;
     unlinkSync(target);
   }
   return copyNoClobber(file, target);
 }
 
-/** Whether the regular file `path` holds only the beginning of `whole`. */
+/** Whether the regular file `path` is shorter than `whole` and a cut copy of it. */
 function isCutCopy(path: string, whole: string): boolean {
   const at = lstatSync(path, { throwIfNoEntry: false });
   if (at === undefined || !at.isFile() || at.size >= statSync(whole).size) return false;
-  return readFileSync(whole).subarray(0, at.size).equals(readFileSync(path));
+  return compareFiles(path, whole) === "cut";
 }
 
 /** Remove the empty folders at and below `dir`, deepest first. */
