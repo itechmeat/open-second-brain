@@ -50,7 +50,7 @@ import type {
   WikilinkRetargetPolicy,
 } from "../../core/brain/notes/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../../core/brain/link-graph/index.ts";
-import type { RuleCallerPort, RulesSignalsGroup } from "../../core/rules/index.ts";
+import type { RuleCallerPort } from "../../core/rules/index.ts";
 
 import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";
 import {
