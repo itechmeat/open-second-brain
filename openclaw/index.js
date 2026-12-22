@@ -50,12 +50,17 @@ var __toCommonJS = (from) => {
 };
 var __moduleCache;
 var __commonJS = (cb, mod) => () => (mod || cb((mod = { exports: {} }).exports, mod), mod.exports);
+var __returnValue = (v) => v;
+function __exportSetter(name, newValue) {
+  this[name] = __returnValue.bind(null, newValue);
+}
 var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, {
       get: all[name],
       enumerable: true,
-      configurable: true
+      configurable: true,
+      set: __exportSetter.bind(all, name)
     });
 };
 var __esm = (fn, res, err) => () => {
@@ -135,9 +140,11 @@ function linkedFile(path) {
 function isSymbolicLink(path) {
   return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
 }
+function linkTargetParts(target) {
+  return target.split(LINK_SEPARATOR);
+}
 function namesDirectoryTarget(target) {
-  const separators = process.platform === "win32" ? /[\\/]/ : "/";
-  const last = target.split(separators).at(-1);
+  const last = linkTargetParts(target).at(-1);
   return last === "" || last === "." || last === "..";
 }
 function accessOf(target) {
@@ -318,12 +325,13 @@ function withTempFile(target, contents, commit, access, flushDir, exactMode = fa
     throw err;
   }
 }
-var HOST_FILE_WRITE, PRIVATE_MODE = 384, LINK_CHAIN_LIMIT = 40, WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, NAME_MAX_BYTES = 255;
+var HOST_FILE_WRITE, PRIVATE_MODE = 384, LINK_CHAIN_LIMIT = 40, LINK_SEPARATOR, WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, NAME_MAX_BYTES = 255;
 var init_fs_atomic = __esm(() => {
   HOST_FILE_WRITE = Object.freeze({
     followLink: true,
     newFileMode: 384
   });
+  LINK_SEPARATOR = process.platform === "win32" ? /[\\/]/ : "/";
   WINDOWS_TRANSIENT_RENAME_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
   FileDriftError = class FileDriftError extends Error {
     code = FILE_DRIFT_CODE;
@@ -3491,7 +3499,7 @@ var require_signal_exit = __commonJS(function(exports, module) {
 
 // node_modules/proper-lockfile/lib/mtime-precision.js
 var require_mtime_precision = __commonJS(function(exports, module) {
-  var cacheSymbol = /* @__PURE__ */ Symbol();
+  var cacheSymbol = Symbol();
   function probe(file, fs, callback) {
     const cachedPrecision = fs[cacheSymbol];
     if (cachedPrecision) {
@@ -4229,8 +4237,8 @@ function lockFsFor(lockPath, stale, ownsRelease) {
 }
 var import_proper_lockfile, LOCK_PROBE_PREFIX = ".o2b-lock-probe-", RELEASE_SETTLE_DELAYS_MS, LockDirectoryRefusedError, LockProbeCleanupError, LockRemovalRefusedError, REMOVAL_SYSCALLS, lockMemory, LOCK_MEMORY_FOLDERS = 256, LOCK_TAKEOVER_CLAIM_PREFIX = ".o2b-lock-take-", LIBRARY_LEAST_STALE_MS = 2000, FS_CALLS;
 var init_fs_lock = __esm(() => {
-  import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
   init_fs_atomic();
+  import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
   RELEASE_SETTLE_DELAYS_MS = [0, 10, 30];
   LockDirectoryRefusedError = class LockDirectoryRefusedError extends Error {
     code;
@@ -7640,7 +7648,7 @@ var init_append = __esm(() => {
   init_relocation();
   init_resources();
   init_write_fs();
-  FAILURE_SNAPSHOT = /* @__PURE__ */ Symbol("store-append-completed");
+  FAILURE_SNAPSHOT = Symbol("store-append-completed");
 });
 
 // src/core/store-engine/init.ts
@@ -12111,7 +12119,7 @@ var TOMBSTONE;
 var init_fold = __esm(() => {
   init_constants();
   init_store_engine();
-  TOMBSTONE = /* @__PURE__ */ Symbol("tombstone");
+  TOMBSTONE = Symbol("tombstone");
 });
 
 // src/core/store/fold-preferences.ts
@@ -18700,7 +18708,7 @@ function resolveVaultPath(api) {
   const cfg = api.pluginConfig ?? {};
   return cfg.vault || process.env["VAULT_DIR"] || ".";
 }
-var index_default = definePluginEntry({
+var openclaw_default = definePluginEntry({
   register(api) {
     api.on("before_prompt_build", () => {
       const cfg = api.pluginConfig ?? {};
@@ -18822,5 +18830,5 @@ var index_default = definePluginEntry({
   }
 });
 export {
-  index_default as default
+  openclaw_default as default
 };
