@@ -328,15 +328,14 @@ describe("the rail is the only forward-pointer mechanism", () => {
 
   test("the sanctioned table stays an exception", () => {
     // Every measured site is sanctioned (test one), so the table's size
-    // IS the number of unmigrated sites. Five was the ceiling this change
-    // inherited; 6-9 are the bootstrap receipt's four measured literals,
+    // IS the number of unmigrated sites. Four are left of those this rail
+    // inherited; 5-8 are the bootstrap receipt's four measured literals,
     // each interpolating runtime state (`--target`, `--name`) the rail
     // structurally cannot carry because it resolves one structural
-    // command per code with no parameter channel - the same argument the
-    // `state migrate` undo line makes. 10 is the unprotect preview's
-    // provenance header, the same not-a-pointer shape as its protect
-    // sibling one entry above. An eleventh needs its own argument.
-    expect(Object.keys(SANCTIONED).length).toBeLessThanOrEqual(10);
+    // command per code with no parameter channel. 9 is the unprotect
+    // preview's provenance header, the same not-a-pointer shape as its
+    // protect sibling one entry above. A tenth needs its own argument.
+    expect(Object.keys(SANCTIONED).length).toBeLessThanOrEqual(9);
   });
 });
 
