@@ -61,3 +61,7 @@ The morning brief and the digest no longer show it. `completeObligation` and `li
 - Load sets of the 43 points after the door and the first two steps of its importers: `index.ts` and `open.ts` arrive at the command of the board and at the tools, and nowhere else. The command of the board stands at 481 files, 4 below the base; the board tool at 1494, 2 below; every other tool 13 below, because the actions load at the call.
 - A leave of the partition that succeeds loads 540 files through the door against 538 on the base, so it keeps its edge.
 - The board tool answers as a promise since the groups load at the call. Its tests await it; what they expect is unchanged.
+
+## Recorded answers
+
+The recording of the base was repeated with the new code on the same two synthetic brains: every subcommand and action, the checkpoint, the briefs, the doctor, a session start, a pass, a leave, the records and the device files. Both forms equal the recording of the base, line by line. The index metrics file of the brain that keeps its pages appears in some runs of the base and not in others.
