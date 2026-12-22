@@ -47,18 +47,18 @@ C follows B in the files that import `page-path.ts`, and comes before D, E and F
 
 ## 0. Base
 
-- [ ] 0.1 Confirm by name that `search-door` and `view-edit-guards` are in the base. Run `bun run boundaries:check -- --base origin/main`.
-- [ ] 0.2 Repeat every figure of the design's Context and Decision 6 with its commands and `bun run boundaries:measure -- --save "$T/base"`. Trace also the routes Decision 6 lists as not traced. Correct the design where a figure differs.
-- [ ] 0.3 Read every `catch` of the unit and of its callers, and list which can hide a missing member. Compare with the table of Decision 5.
-- [ ] 0.4 Run `bun test tests/core/view tests/cli/view-door.test.ts tests/contract/view-characterization.test.ts tests/hooks/view-render.test.ts`; all pass before the first edit.
+- [x] 0.1 Confirm by name that `search-door` and `view-edit-guards` are in the base. Run `bun run boundaries:check -- --base origin/main`.
+- [x] 0.2 Repeat every figure of the design's Context and Decision 6 with its commands and `bun run boundaries:measure -- --save "$T/base"`. Trace also the routes Decision 6 lists as not traced. Correct the design where a figure differs.
+- [x] 0.3 Read every `catch` of the unit and of its callers, and list which can hide a missing member. Compare with the table of Decision 5.
+- [x] 0.4 Run `bun test tests/core/view tests/cli/view-door.test.ts tests/contract/view-characterization.test.ts tests/hooks/view-render.test.ts`; all pass before the first edit.
 
 ## 1. Tests first (design Decision 2)
 
-- [ ] 1.1 G1: the role is moved between the first look and the lock of the render; no page is written.
-- [ ] 1.2 G2 to G6 in `private-pages.test.ts`: one marked word per source, searched in every file of the view folder and in every shared shard. Remove each guard and the one behind it, and record which test fails.
-- [ ] 1.3 G7, G8 and G11, and G9 and G10 on present imports until the door exists. Each case first proves that the write happens on a free vault.
+- [x] 1.1 G1: the role is moved between the first look and the lock of the render; no page is written.
+- [x] 1.2 G2 to G6 in `private-pages.test.ts`: one marked word per source, searched in every file of the view folder and in every shared shard. Remove each guard and the one behind it, and record which test fails.
+- [x] 1.3 G7, G8 and G11, and G9 and G10 on present imports until the door exists. Each case first proves that the write happens on a free vault.
 - [ ] 1.4 G12 as a table of every entry and member. It fails now, turns green with sections 3 and 4, and is merged only green.
-- [ ] 1.5 Report a row that is red for another reason and repair it in a commit of its own.
+- [x] 1.5 Report a row that is red for another reason and repair it in a commit of its own.
 
 ## 2. Names (Decision 3)
 

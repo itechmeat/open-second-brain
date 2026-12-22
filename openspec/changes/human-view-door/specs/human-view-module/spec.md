@@ -178,7 +178,7 @@ A pass SHALL write a page only when its rendered bytes differ from the file. The
 
 ### Requirement: Private text reaches no page
 
-A private record, a private region of a shared record and a private field of a report or a source SHALL reach no page, in a log event, a topic item, an answer of a board, a decision, a held note and a rule alike. A private edit of a page SHALL be stored in the private partition, or, where this machine does not hold that partition, SHALL be refused and left on disk.
+A private record, a private region of a shared record and a private field of a report or a source SHALL reach no page, in a log event, a topic item, a decision, a held note and a rule alike; the page of the pulse board relies on the refusal at the board's own write. A private edit of a page SHALL be stored in the private partition, or, where this machine does not hold that partition, SHALL be refused and left on disk.
 
 #### Scenario: A marked word in every source
 

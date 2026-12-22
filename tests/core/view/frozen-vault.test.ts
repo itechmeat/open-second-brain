@@ -1,0 +1,210 @@
+/**
+ * What a pass writes while the brain is stopped. A frozen vault gets no
+ * content record from a page, with the view folder inside the vault as
+ * well as outside it, and the edited page stays as the owner left it. A
+ * held migration gate changes no file of the vault but the pages. Each
+ * case first shows that the same pass stores the edit on a free vault.
+ */
+import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { openPolicy } from "../../../src/core/brain/policy/index.ts";
+import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { holdMigrationGate, releaseMigrationGate } from "../../../src/core/migration-gate.ts";
+import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
+import { runViewPass, type ViewPassReport } from "../../../src/core/view/render.ts";
+import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { treeEntries } from "../../helpers/vault-digest.ts";
+import { partitionRecords, switchDevice } from "../brain/store-only/fixtures.ts";
+import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { seedPreference } from "./fixtures/seed.ts";
+
+const SEEDED = Date.UTC(2026, 10, 6, 10, 0, 0);
+const RUN = "run-view-gate";
+
+let env: StoreEnv | undefined;
+const savedTarget = process.env[VIEW_TARGET_ENV];
+
+function forget(): void {
+  forgetMachineStateCache();
+  resetFreezeMarkerCache();
+  resetVaultIdentityPins();
+}
+
+afterEach(() => {
+  env?.cleanup();
+  env = undefined;
+  if (savedTarget === undefined) delete process.env[VIEW_TARGET_ENV];
+  else process.env[VIEW_TARGET_ENV] = savedTarget;
+  forget();
+});
+
+interface Bed {
+  readonly env: StoreEnv;
+  readonly view: string;
+  readonly page: string;
+  readonly seedLater: () => void;
+  readonly pass: () => ViewPassReport;
+  /** Every record of the store the owner's edit of a page could have made. */
+  readonly humanRecords: () => number;
+}
+
+/** A machine that writes the view, with one rule rendered. */
+function bed(keepsPages: boolean, inVault: boolean): Bed {
+  env = makeStoreEnv("o2b-view-stopped-", { dualWrite: false, legacyTree: keepsPages });
+  const e = env;
+  const view = inVault ? join(e.vault, "Memory view") : join(e.parent, "view");
+  process.env[VIEW_TARGET_ENV] = view;
+  if (!keepsPages) switchDevice(e.storeRoot);
+  forget();
+  const store = () => openStore({ root: e.storeRoot, device: "dev-a" });
+  seedPreference(store(), SEEDED, "pref-a", { principle: "Rule A.", status: "confirmed" });
+  claimViewWriter(store(), { agent: "t" });
+  const pass = () =>
+    runViewPass(store(), {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: view,
+      vault: e.vault,
+      agent: "t",
+    });
+  pass();
+  expect(pass().status).toBe("rendered");
+  return {
+    env: e,
+    view,
+    page: join(view, "about-me.md"),
+    pass,
+    seedLater: () =>
+      seedPreference(store(), SEEDED + 9, "pref-b", { principle: "Rule B.", status: "confirmed" }),
+    humanRecords: () =>
+      partitionRecords(e.storeRoot, "shared").filter(
+        (r) => r.kind === "view-replaced" || r.body["authority"] === "human",
+      ).length,
+  };
+}
+
+function editPage(b: Bed): string {
+  const text = readFileSync(b.page, "utf8");
+  expect(text).toContain("- Rule A.");
+  const edited = text.replace("- Rule A.", "- Rule A, in my words.");
+  writeFileSync(b.page, edited);
+  return edited;
+}
+
+const freezing = (e: StoreEnv) =>
+  openPolicy({
+    vault: e.vault,
+    configPath: e.configPath,
+    deviceProvider: () => "dev-a",
+  }).freeze();
+
+const freeze = async (e: StoreEnv): Promise<void> =>
+  void (await freezing(e)).freezeVault({ agent: "@operator", reason: "hold" });
+
+const unfreeze = async (e: StoreEnv): Promise<void> => {
+  (await freezing(e)).unfreezeVault({ agent: "@operator" });
+  resetFreezeMarkerCache();
+};
+
+/** Files of the vault that differ, the view folder's own left out. */
+function vaultChanges(b: Bed, before: ReadonlyMap<string, string>): string[] {
+  const after = treeEntries(b.env.vault);
+  return [...new Set([...before.keys(), ...after.keys()])]
+    .filter((rel) => before.get(rel) !== after.get(rel))
+    .filter((rel) => !rel.startsWith("Memory view"))
+    .toSorted();
+}
+
+const MACHINES = [
+  ["switched machine", false],
+  ["machine that keeps its pages", true],
+] as const;
+const FOLDERS = [
+  ["inside the vault", true],
+  ["outside the vault", false],
+] as const;
+const CASES = MACHINES.flatMap(([machine, keeps]) =>
+  FOLDERS.map(([place, inside]) => [machine, place, keeps, inside] as const),
+);
+
+describe("a frozen vault", () => {
+  test.each(CASES)(
+    "on a %s with the view folder %s takes no edit",
+    async (_m, _p, keepsPages, inVault) => {
+      const b = bed(keepsPages, inVault);
+      const before = b.humanRecords();
+      const edited = editPage(b);
+      await freeze(b.env);
+      expect(() => b.pass()).toThrow(/frozen/);
+      expect(b.humanRecords()).toBe(before);
+      expect(readFileSync(b.page, "utf8")).toBe(edited);
+
+      await unfreeze(b.env);
+      expect(b.pass().status).toBe("rendered");
+      expect(b.humanRecords()).toBeGreaterThan(before);
+      expect(readFileSync(b.page, "utf8")).toContain("in my words");
+    },
+  );
+
+  test.each(CASES)(
+    "on a %s with the view folder %s still gets its pages",
+    async (_m, _p, keepsPages, inVault) => {
+      const b = bed(keepsPages, inVault);
+      b.seedLater();
+      await freeze(b.env);
+      const report = b.pass();
+      expect(
+        report.status === "rendered" && report.pages.find((p) => p.page === "about-me.md"),
+      ).toMatchObject({ status: "written" });
+      expect(readFileSync(b.page, "utf8")).toContain("- Rule B.");
+    },
+  );
+});
+
+describe("a held migration gate", () => {
+  test.each(CASES)(
+    "on a %s with the view folder %s leaves every other file of the vault",
+    (_m, _p, keepsPages, inVault) => {
+      const b = bed(keepsPages, inVault);
+      b.seedLater();
+      holdMigrationGate(b.env.vault, RUN);
+      const before = treeEntries(b.env.vault);
+      const report = b.pass();
+      expect(report.status).toBe("rendered");
+      expect(readFileSync(b.page, "utf8")).toContain("- Rule B.");
+      expect(vaultChanges(b, before)).toEqual([]);
+      releaseMigrationGate(b.env.vault, RUN);
+    },
+  );
+
+  test("takes no edit on a machine that keeps its pages", () => {
+    const b = bed(true, true);
+    const before = b.humanRecords();
+    const edited = editPage(b);
+    holdMigrationGate(b.env.vault, RUN);
+    forget();
+    expect(() => b.pass()).toThrow(/migration/);
+    expect(b.humanRecords()).toBe(before);
+    expect(readFileSync(b.page, "utf8")).toBe(edited);
+    releaseMigrationGate(b.env.vault, RUN);
+    forget();
+    b.pass();
+    expect(b.humanRecords()).toBeGreaterThan(before);
+  });
+
+  test("left over on a switched machine holds nothing", () => {
+    const b = bed(false, true);
+    const before = b.humanRecords();
+    editPage(b);
+    holdMigrationGate(b.env.vault, RUN);
+    forget();
+    expect(b.pass().status).toBe("rendered");
+    expect(b.humanRecords()).toBeGreaterThan(before);
+    releaseMigrationGate(b.env.vault, RUN);
+  });
+});
