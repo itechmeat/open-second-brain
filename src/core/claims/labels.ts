@@ -35,8 +35,6 @@ import type { SchemaPack } from "./schema-pack.ts";
 import { resolveNotePathIn } from "../paths/index.ts";
 import { normalizeSchemaToken, readLabels } from "../text/index.ts";
 
-export { readLabels } from "../text/index.ts";
-
 export const LABEL_ENTITY_CATEGORY = "label";
 
 /**

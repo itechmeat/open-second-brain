@@ -60,19 +60,6 @@ async function withWriteCheck<T>(
 }
 
 export async function cmdBrainLabel(argv: string[]): Promise<number> {
-  const {
-    LabelSuggestPrivateNoteError,
-    LabelVocabularyError,
-    assignNoteLabel,
-    loadSchemaPack,
-    removeNoteLabel,
-    suggestNoteLabels,
-  } = await (
-    await import("../../../core/claims/index.ts")
-  )
-    .openClaims()
-    .groups("labels", "schemaPack");
-
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     remove: { type: "string" },
@@ -101,8 +88,17 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
   // resolved here, where the working folder is the process's own.
   const noteRoot = absoluteVaultRoot(vault);
 
-  try {
-    if (show) {
+  const failed = (exc: unknown): number => {
+    const message = `label failed: ${(exc as Error).message ?? exc}`;
+    if (asJson) {
+      okJson({ ok: false, message });
+      return 1;
+    }
+    return fail(message);
+  };
+
+  if (show) {
+    try {
       const [metadata] = parseFrontmatter(resolveNotePath(vault, relPath));
       const labels = readLabels(metadata);
       if (asJson) okJson({ path: relPath, labels });
@@ -110,8 +106,24 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
         ok(`labels: ${labels.length === 0 ? "(none)" : labels.join(", ")}`);
       }
       return 0;
+    } catch (exc) {
+      return failed(exc);
     }
+  }
 
+  const {
+    LabelSuggestPrivateNoteError,
+    LabelVocabularyError,
+    assignNoteLabel,
+    loadSchemaPack,
+    removeNoteLabel,
+    suggestNoteLabels,
+  } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("labels", "schemaPack");
+  try {
     const pack = loadSchemaPack(vault);
     if (suggest) {
       const dimensions = ((flags["dimensions"] as string | undefined) ?? "")
@@ -191,12 +203,7 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
       process.stderr.write(`brain label: ${exc.message}\n`);
       return 2;
     }
-    const message = `label failed: ${(exc as Error).message ?? exc}`;
-    if (asJson) {
-      okJson({ ok: false, message });
-      return 1;
-    }
-    return fail(message);
+    return failed(exc);
   }
 }
 

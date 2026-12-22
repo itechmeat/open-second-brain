@@ -22,7 +22,7 @@ The door of `core/claims` re-exports 146 values from 44 module files, so loading
 ### Modified Capabilities
 
 - `claims-module`: the inventory of the door is the opener and the types, every operation being a group member.
-- `rule-writer-inputs`: the claims door exports no name of a kernel, and the lane census resolves a port call through the claims opener.
+- `rule-writer-inputs`: the port of the rule writers names group members, the claims door exports no name of a kernel, and the lane census resolves a port call through the claims opener.
 - `notes-module`: no import of an inner claims file is left, and the reach census reads the claims groups the notes ports name.
 
 The deltas apply once the changes that add those capabilities are archived.

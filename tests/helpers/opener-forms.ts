@@ -41,8 +41,8 @@
  * (`helper(rules.writeSignal)`) are reads of one member, which both
  * censuses follow as they did.
  *
- * Refused across doors: one name a file binds to members, a handle or the
- * opener of two doors. Both censuses resolve a name per file, so such a
+ * Refused across doors: one name a file binds to members, a handle, the
+ * opener or the module of two doors. Both censuses resolve a name per file, so such a
  * name would read the members of one door through the other.
  *
  * The text is read through the lexer of `source-lexer.ts`: a comment or a
@@ -226,6 +226,7 @@ function formsOf(views: LexedSource, { label, opener, isDoor }: DoorOpener): Bou
     const name = m.groups!.dynamic ?? m.groups!.star;
     if (name === undefined || !isDoor(m.groups!.spec!)) continue;
     doorNames.set(name, m.groups!.spec!);
+    bound.set(name, lineOf(src, m.index));
     spans.push([m.index, m.index + m[0].length]);
   }
   const aliases = new Set<string>([opener]);

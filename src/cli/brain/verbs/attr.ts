@@ -47,18 +47,6 @@ async function withWriteCheck<T>(
 }
 
 export async function cmdBrainAttr(argv: string[]): Promise<number> {
-  const {
-    AttributeVocabularyError,
-    assignNoteAttribute,
-    loadSchemaPack,
-    readAttributes,
-    removeNoteAttribute,
-  } = await (
-    await import("../../../core/claims/index.ts")
-  )
-    .openClaims()
-    .groups("attributes", "schemaPack");
-
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     remove: { type: "string" },
@@ -80,6 +68,8 @@ export async function cmdBrainAttr(argv: string[]): Promise<number> {
   // The claims door takes an absolute vault root; a relative --vault is
   // resolved here, where the working folder is the process's own.
   const noteRoot = absoluteVaultRoot(vault);
+  const { AttributeVocabularyError, assignNoteAttribute, readAttributes, removeNoteAttribute } =
+    await (await import("../../../core/claims/index.ts")).openClaims().groups("attributes");
 
   try {
     if (show) {
@@ -95,6 +85,11 @@ export async function cmdBrainAttr(argv: string[]): Promise<number> {
       return 0;
     }
 
+    const { loadSchemaPack } = await (
+      await import("../../../core/claims/index.ts")
+    )
+      .openClaims()
+      .groups("schemaPack");
     const pack = loadSchemaPack(vault);
     if (remove !== undefined) {
       const result = await withWriteCheck(vault, (governWritePath) =>

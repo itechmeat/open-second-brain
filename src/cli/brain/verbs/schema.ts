@@ -95,21 +95,6 @@ async function runBrainSchema(
   reportReads: SchemaReportReads,
   mutationHost: SchemaMutationHost,
 ): Promise<number> {
-  const {
-    applySchemaAdminMutations,
-    assessSchemaPackIntegrity,
-    buildSchemaGraph,
-    buildSchemaLint,
-    buildSchemaReport,
-    buildSchemaStats,
-    buildSchemaSyncResult,
-    explainSchemaToken,
-    parseSchemaMutationPayloads,
-    previewSchemaMutations,
-    reviewSchemaOrphans,
-    SCHEMA_ADOPT_ONLY_UNSWITCHED,
-    SCHEMA_PACK_INTEGRITY,
-  } = await (await import("../../../core/claims/index.ts")).openClaims().groups("schemaAdmin");
   const subcommands = new Set([
     "report",
     "stats",
@@ -146,6 +131,22 @@ async function runBrainSchema(
   } catch (exc) {
     return fail(`schema failed: ${(exc as Error).message ?? exc}`);
   }
+
+  const {
+    applySchemaAdminMutations,
+    assessSchemaPackIntegrity,
+    buildSchemaGraph,
+    buildSchemaLint,
+    buildSchemaReport,
+    buildSchemaStats,
+    buildSchemaSyncResult,
+    explainSchemaToken,
+    parseSchemaMutationPayloads,
+    previewSchemaMutations,
+    reviewSchemaOrphans,
+    SCHEMA_ADOPT_ONLY_UNSWITCHED,
+    SCHEMA_PACK_INTEGRITY,
+  } = await (await import("../../../core/claims/index.ts")).openClaims().groups("schemaAdmin");
 
   try {
     switch (subcommand) {

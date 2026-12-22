@@ -15,15 +15,20 @@ Measured with Bun 1.5.0 on the head of this change against its base, the tree th
 | CLI `scan-inline`, `apply-markers`, `pending list`, `pending apply` of a `sig-` id | 538, 486, 428, 433 | 485, 430, 426, 431 |
 | CLI `pending list --lane notes`, `pending apply` and `reject` of a page, `pending apply --dry-run` | 403, 408, 408, 403 | 401, 406, 406, 401 |
 | CLI `note-lifecycle move`, `page-dedup --apply`, `note` | 699, 404, 460 | 698, 403, 459 |
-| CLI `claims`, `entity set`, `entity list`, `entity lexicon rebuild` | 421, 476, 476, 476 | 343, 420, 421, 407 |
-| CLI `schema report`, `label --show`, `attr --show`, `dead-end list` | 699, 426, 414, 474 | 661, 371, 329, 401 |
-| CLI `design-note`, `tension list`, `truth slots`, `facts decompose` | 529, 436, 472, 414 | 482, 364, 432, 354 |
+| CLI `claims`, `entity set`, `entity list`, `entity list --status`, `entity lexicon rebuild` | 421, 476, 476, 476, 476 | 343, 420, 420, 421, 407 |
+| CLI `schema report`, `dead-end list` | 699, 474 | 661, 401 |
+| CLI `label --show`, `label` assign, `attr --show`, `attr` assign | 426, 475, 414, 463 | 334, 420, 325, 378 |
+| CLI `design-note`, `tension list`, `facts decompose`, with `--ingest` | 529, 436, 414, 414 | 482, 364, 352, 354 |
+| CLI `truth ingest`, `truth sweep` | 472, 472 | 407, 407 |
+| CLI `truth slots`, `conflicts`, `aggregate`, `collisions`, `state` | 472 each | 432 each |
+| CLI `truth events` | 522 | 491 |
 | CLI `feedback`, `reject`, `merge`, `lifecycle` | 534, 535, 518, 525 | 481, 485, 466, 473 |
 | CLI `expire`, `extract-signals`, `lessons` | 516, 545, 518 | 463, 493, 468 |
 | CLI `apply-evidence`, `retention`, `audit`, `rules`, `standing-rules`, `signal` | 365, 396, 365, 336, 410, 399 | 364, 395, 364, 335, 408, 398 |
 | MCP `brain_bridges` accept, list; `brain_moc_audit` | 1683, 1660; 1660 | 1663, 1660; 1660 |
-| MCP `brain_claims`, `brain_entity`, `brain_dead_ends`, `brain_tension` | 1683 each | 1663 each |
-| MCP `brain_truth`, `brain_design_note`, `brain_labels`, `schema_inspect` | 1684, 1684, 1683, 1683 | 1673, 1669, 1664, 1665 |
+| MCP `brain_claims`, `brain_dead_ends`, `brain_tension`; `brain_entity` | 1683 each | 1663 each; 1662 |
+| MCP `brain_truth` ingest; slots, conflicts, aggregate, collisions, state; events | 1683; 1683 each; 1684 | 1662; 1667 each; 1673 |
+| MCP `brain_design_note`, `brain_labels` show, `schema_inspect` | 1684, 1683, 1683 | 1669, 1660, 1665 |
 | MCP `brain_trigger` scan, `brain_hygiene` refresh, `brain_hygiene` apply | 1686, 1684, 1686 | 1670, 1668, 1670 |
 | MCP `brain_scaffold_stub` write, `brain_ingest_source` | 1687, 1684 | 1671, 1668 |
 | MCP `brain_expire`, `brain_extract_signals` | 1686, 1705 | 1670, 1689 |
@@ -54,7 +59,7 @@ Complete processes, interleaved runs of both trees against fresh copies of the f
 
 The reach table is byte for byte the committed one, and the visibility registry is unchanged. The scan of the real tree gives 524 rows on both trees: no row loses a handler or a read, and 9 rows gain the handler `sessionSubmitOperations`.
 
-Each rule this change adds or turns to two doors was switched off alone in a disposable copy: the second door in either census, the refusal of a shared name for a group, a handle, a member and an opener, the opener that is no caller, the port member resolved through the claims opener, the claims pick of a notes port, the check of the opener's member block, and each reading of a member in the visibility census. Every one of them fails at least one fixture case.
+Each rule this change adds or turns to two doors was switched off alone in a disposable copy: the second door in either census, the refusal of a shared name for a group, a handle, a member, an opener and the module of a door, the opener that is no caller, the port member resolved through the claims opener, the claims pick of a notes port, the check of the opener's member block, and each reading of a member in the visibility census. Every one of them fails at least one fixture case.
 
 ## Records
 
@@ -69,7 +74,7 @@ Exit code 0 for the type check, the linter, the format check, the strict path ch
 | Architecture | 1368 | 0 |
 | Contract | 838 | 0 |
 | The two censuses | 54 | 0 |
-| Routes and doors of commands and tools, hook load pins | 178 | 0 |
+| Routes and doors of commands and tools, hook load pins | 211 | 0 |
 | Notes, write sessions, link graph, entities and truth | 1435 | 0 |
 | Verification and install ownership | 399 | 0 |
 | Whole suite, `bun test --parallel` | 43045 | 4 |

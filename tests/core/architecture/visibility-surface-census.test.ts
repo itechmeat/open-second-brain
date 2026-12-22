@@ -1378,6 +1378,11 @@ describe("the census can fail", () => {
         `const { openRules: ops } = await import(${rules.spec});`,
         `const { openClaims: ops } = await import(${claims.spec});`,
       ],
+      [
+        "a door",
+        `const ops = await import(${rules.spec});`,
+        `const ops = await import(${claims.spec});`,
+      ],
     ];
     for (const [form, first, second] of shared) {
       expect([form, failureOf(`{\n  ${first}\n}\n${second}`)]).toEqual([

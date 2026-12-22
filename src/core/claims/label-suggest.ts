@@ -32,9 +32,9 @@ import type {
 import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
 import { stripPrivateRegions } from "../redactor.ts";
 import { parseFrontmatter } from "../vault.ts";
-import { LabelVocabularyError, readLabels } from "./labels.ts";
+import { LabelVocabularyError } from "./labels.ts";
 import type { SchemaPack } from "./schema-pack.ts";
-import { normalizeSchemaToken } from "../text/index.ts";
+import { normalizeSchemaToken, readLabels } from "../text/index.ts";
 import { resolveNotePathIn } from "../paths/index.ts";
 
 /** Refusal of a note that may not leave the machine. */

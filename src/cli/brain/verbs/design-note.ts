@@ -45,12 +45,6 @@ const USAGE =
   "[--agent <name>] [--vault <path>] [--json]";
 
 export async function cmdBrainDesignNote(argv: string[]): Promise<number> {
-  const { commitDesignNote, DesignNoteError, planDesignNote } = await (
-    await import("../../../core/claims/index.ts")
-  )
-    .openClaims()
-    .groups("designNotes");
-  const namedRefusals = [DesignNoteError, ResponseShapeError, ResponseCheckError] as const;
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     agent: { type: "string" },
@@ -60,6 +54,12 @@ export async function cmdBrainDesignNote(argv: string[]): Promise<number> {
   });
   const topic = positional.join(" ").trim();
   if (topic === "") return usageError(USAGE);
+  const { commitDesignNote, DesignNoteError, planDesignNote } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("designNotes");
+  const namedRefusals = [DesignNoteError, ResponseShapeError, ResponseCheckError] as const;
   const asJson = flags["json"] === true;
 
   try {

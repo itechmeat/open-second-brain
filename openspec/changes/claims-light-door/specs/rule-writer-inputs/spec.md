@@ -2,6 +2,26 @@
 
 ## MODIFIED Requirements
 
+### Requirement: Rule writers take claims operations from their caller
+
+The files of `core/rules` SHALL read every claims operation they use from the context their functions already take as `policy`, and SHALL import the claims door by type only. The rules door SHALL export, as types only, `RuleClaimsPort`, whose read-only members are each typed as the member of that name of a claims group (`Claims<Name>Group["<member>"]`), and `RuleCallerPort`, the intersection of `RulePolicyPort` and `RuleClaimsPort`.
+
+#### Scenario: No value import of the claims door
+
+- **WHEN** the imports of every file under `src/core/rules/` are listed
+- **THEN** no file has a value import of the claims door or of a claims file
+- **AND** the pure claims facts that functions without a context read come from the `core/text` and `core/paths` doors
+
+#### Scenario: The port is a type
+
+- **WHEN** a caller imports `RuleClaimsPort` or `RuleCallerPort` from the rules door
+- **THEN** the import is a whole-statement type import, the rules door inventory lists both as types, and the import loads no claims code
+
+#### Scenario: The port members
+
+- **WHEN** the members of `RuleClaimsPort` are listed
+- **THEN** they are exactly `loadSchemaPack`, `listDeadEnds`, `buildEntityIndex`, `guardEntityMerge`, `mergeFrontmatterTiered`, `FrontmatterTierConflictError`, `buildClaimGraph`, `whatContests`, `whatReplaced`, `readClaimEvents`, `appendClaimEvent`, `ClaimWindowRefusal`, `correctionEndState` and `isValidityPoint`, each typed as the member of that name of its claims group
+
 ### Requirement: The claims door exports only names the claims module declares
 
 The claims door and the groups of its handle SHALL hold no name declared outside the claims module. The claims module SHALL hold no file that only forwards names from another module, apart from `schema-vocab.ts`, which stays for its recorded importers outside the module and which no file of the module imports. Every name lowered to the kernel SHALL be taken by every importer from the `core/paths` or `core/text` door that declares it.

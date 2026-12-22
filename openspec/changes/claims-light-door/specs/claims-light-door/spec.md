@@ -74,7 +74,17 @@ A handler that loads the claims door SHALL load only the groups whose members it
 #### Scenario: The owned commands and tools
 
 - **WHEN** `tests/cli/claims-routes.test.ts` and `tests/mcp/claims-routes.test.ts` run each command and tool in a fresh process
-- **THEN** each loads the opener and no more files than its pin, which is below its figure on the base
+- **THEN** each loads no more files than its pin, which is below its figure on the base, and each but the read of a note's labels loads the opener
+
+#### Scenario: An operation of the truth ledger
+
+- **WHEN** `brain_truth` runs with `ingest`, `slots`, `conflicts`, `aggregate`, `collisions` or `state`
+- **THEN** it loads no file of the group `deadEnds`, and `brain truth ingest` and `sweep` load no file of the group `truth` alone
+
+#### Scenario: A read of labels
+
+- **WHEN** `brain label --show` or `brain_labels` with `show` runs
+- **THEN** it opens no claims handle
 
 #### Scenario: A bridge accept
 
@@ -88,7 +98,7 @@ A handler that loads the claims door SHALL load only the groups whose members it
 
 ### Requirement: The submit of a write session takes the schema pack from its caller
 
-`submitToSession` and `dispatchSubmit` SHALL read `loadSchemaPack` from the `policy` value they take, and SHALL refuse a missing value, or one without `loadSchemaPack` or `checkWriteBinding`, with a `TypeError` naming the member before any read or write. The command and the tool that submit SHALL load the operation from the group `schemaPack` where they run.
+`submitToSession` and `dispatchSubmit` SHALL read `loadSchemaPack` from the `policy` value they take, and SHALL refuse a missing value, or one without `loadSchemaPack` or `checkWriteBinding`, with a `TypeError` naming the member before any read or write. The validation of an artifact against the vocabulary SHALL be reached through these two functions alone. The command and the tool that submit SHALL load the operation from the group `schemaPack` where they run.
 
 #### Scenario: A value without the schema pack
 
@@ -102,7 +112,7 @@ A handler that loads the claims door SHALL load only the groups whose members it
 
 ### Requirement: One recogniser reads the forms of every light door
 
-The census of durable writes and the visibility census SHALL read the opener forms of the rules door and of the claims door through one recogniser, following and refusing the same forms for each. A name that one file binds through the openers of two doors SHALL be refused with the file and the line. The census table and the populations of the real tree SHALL not change.
+The census of durable writes and the visibility census SHALL read the opener forms of the rules door and of the claims door through one recogniser, following and refusing the same forms for each. A name that one file binds through two doors, the module of a door included, SHALL be refused with the file and the line. The census table and the populations of the real tree SHALL not change.
 
 #### Scenario: A form of either door
 
@@ -111,7 +121,7 @@ The census of durable writes and the visibility census SHALL read the opener for
 
 #### Scenario: A name shared by two doors
 
-- **WHEN** one function of a fixture file binds `ops` to a group of the rules handle and another binds `ops` to a group of the claims handle
+- **WHEN** one function of a fixture file binds `ops` to a group, a handle, a member, the opener or the module of the rules door and another binds `ops` to that of the claims door
 - **THEN** each census fails naming the line of the later door's binding
 
 #### Scenario: A door destructured in a second statement

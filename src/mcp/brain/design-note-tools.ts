@@ -29,6 +29,13 @@ async function toolBrainDesignNote(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const topic = coerceStr(args, "topic", true)!;
+  const agentArg = coerceStr(args, "agent", false);
+  const agent =
+    agentArg && agentArg.trim().length > 0
+      ? agentArg
+      : resolveAgentName(ctx.configPath ?? undefined);
+
   const { commitDesignNote, DesignNoteError, planDesignNote } = await (
     await import("../../core/claims/index.ts")
   )
@@ -36,12 +43,6 @@ async function toolBrainDesignNote(
     .groups("designNotes");
   // The refusal classes this tool reports as caller errors, not server faults.
   const namedRefusals = [DesignNoteError, ResponseShapeError, ResponseCheckError];
-  const topic = coerceStr(args, "topic", true)!;
-  const agentArg = coerceStr(args, "agent", false);
-  const agent =
-    agentArg && agentArg.trim().length > 0
-      ? agentArg
-      : resolveAgentName(ctx.configPath ?? undefined);
 
   return wrapToolErrors(TOOL, namedRefusals, async () => {
     // A record-lane tool works with no vault: its pages are store records then.

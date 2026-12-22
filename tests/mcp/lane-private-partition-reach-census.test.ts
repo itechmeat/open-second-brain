@@ -909,20 +909,24 @@ await helper(vault, rules);`),
     expect(handlersIn(scanned, asDoor(MIRROR_KEY, "claims"))).toEqual(["handle"]);
     expect(handlersIn(scanned, MIRROR_KEY)).toEqual([]);
     // One name for both: a read of it would resolve through one door alone.
-    const shared = [
-      "export async function first(vault: string): Promise<void> {",
-      `  const ops = ${load}.signals();`,
-      "  ops.writeSignal(vault);",
-      "}",
-      "export async function second(vault: string): Promise<void> {",
-      `  const ops = ${claimsLoad}.mirror();`,
-      "  ops.mirrorSignal(vault);",
-      "}",
-      "",
-    ].join("\n");
-    expect(() => scanCensus(tree(both(shared)))).toThrow(
-      "src/mcp/handler.ts:6: the claims opener is used in a form the census does not follow: `ops` is bound through the rules opener too",
-    );
+    const shared = (first: string, second: string): string =>
+      [
+        "export async function first(vault: string): Promise<void> {",
+        `  const ops = ${first};`,
+        "}",
+        "export async function second(vault: string): Promise<void> {",
+        `  const ops = ${second};`,
+        "}",
+        "",
+      ].join("\n");
+    for (const [first, second] of [
+      [`${load}.signals()`, `${claimsLoad}.mirror()`],
+      [`await import(${DOOR})`, `await import(${asDoor(DOOR, "claims")})`],
+    ] as const) {
+      expect(() => scanCensus(tree(both(shared(first, second))))).toThrow(
+        "src/mcp/handler.ts:5: the claims opener is used in a form the census does not follow: `ops` is bound through the rules opener too",
+      );
+    }
   });
 
   test("a policy operation called on the policy a caller passes is the edge of the import it replaces", () => {

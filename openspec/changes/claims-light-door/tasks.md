@@ -14,7 +14,8 @@
 
 - [x] 3.1 Every command, tool, hook entry, script and module file that loads the door takes the groups it reads.
 - [x] 3.2 Synchronous readers take a `Pick` of a group interface from their caller, and the ports of other modules name group members.
-- [x] 3.3 The route tests of the claims commands and tools pin their measured figures.
+- [x] 3.3 Each handler loads a group where the operation reads it, after its arguments are accepted.
+- [x] 3.4 The route tests of the claims commands and tools pin their measured figures, each operation of the truth command and tool on its own row.
 
 ## 4. The schema pack edge of notes
 

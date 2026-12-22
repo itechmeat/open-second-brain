@@ -79,11 +79,6 @@ export async function cmdBrainEntity(argv: string[]): Promise<number> {
 }
 
 async function entitySet(argv: string[]): Promise<number> {
-  const { upsertEntity } = await (
-    await import("../../../core/claims/index.ts")
-  )
-    .openClaims()
-    .groups("entities");
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     alias: { type: "string-array" },
@@ -98,6 +93,11 @@ async function entitySet(argv: string[]): Promise<number> {
   const agent = resolveAgentName(config);
   const body = normalizeFlagString(flags["body"]);
   const confidence = normalizeFlagString(flags["confidence"]);
+  const { upsertEntity } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("entities");
   try {
     const out = upsertEntity(vault, {
       platformDirsEnv: processDirsEnv(),
@@ -121,11 +121,6 @@ async function entitySet(argv: string[]): Promise<number> {
 }
 
 async function entityGet(argv: string[]): Promise<number> {
-  const { getEntity } = await (
-    await import("../../../core/claims/index.ts")
-  )
-    .openClaims()
-    .groups("entities");
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     category: { type: "string" },
@@ -134,6 +129,11 @@ async function entityGet(argv: string[]): Promise<number> {
   if (positional.length < 1) return fail("brain entity get requires a <name-or-alias> argument");
   const vault = brainVerbContext(flags).vault;
   const category = normalizeFlagString(flags["category"]);
+  const { getEntity } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("entities");
   try {
     const entity = getEntity(vault, {
       query: positional[0]!,
@@ -156,11 +156,6 @@ async function entityGet(argv: string[]): Promise<number> {
 }
 
 async function entityList(argv: string[]): Promise<number> {
-  const { BRAIN_ENTITY_STATUS_VALUES, isBrainEntityStatus, listEntities } = await (
-    await import("../../../core/claims/index.ts")
-  )
-    .openClaims()
-    .groups("entities", "entityScope");
   const { flags } = parse(argv, {
     vault: { type: "string" },
     category: { type: "string" },
@@ -173,13 +168,27 @@ async function entityList(argv: string[]): Promise<number> {
   // Validated against the vocabulary itself rather than a hand-written pair,
   // so a new status is listable the day it exists. `--status quarantine` is
   // how an operator sees what an untrusted intake put aside.
-  if (statusRaw !== null && !isBrainEntityStatus(statusRaw)) {
-    return fail(`--status must be one of: ${BRAIN_ENTITY_STATUS_VALUES.join(", ")}`);
+  let status: BrainEntity["status"] | null = null;
+  if (statusRaw !== null) {
+    const { BRAIN_ENTITY_STATUS_VALUES, isBrainEntityStatus } = await (
+      await import("../../../core/claims/index.ts")
+    )
+      .openClaims()
+      .groups("entityScope");
+    if (!isBrainEntityStatus(statusRaw)) {
+      return fail(`--status must be one of: ${BRAIN_ENTITY_STATUS_VALUES.join(", ")}`);
+    }
+    status = statusRaw;
   }
+  const { listEntities } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("entities");
   try {
     const entities = listEntities(vault, {
       ...(category !== null ? { category } : {}),
-      ...(statusRaw !== null ? { status: statusRaw } : {}),
+      ...(status !== null ? { status } : {}),
     });
     if (flags["json"]) {
       okJson({ entities: entities.map(entityPayload), total: entities.length });
@@ -195,11 +204,6 @@ async function entityList(argv: string[]): Promise<number> {
 }
 
 async function entityRelate(argv: string[]): Promise<number> {
-  const { relateEntities } = await (
-    await import("../../../core/claims/index.ts")
-  )
-    .openClaims()
-    .groups("entities");
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     "from-category": { type: "string" },
@@ -212,6 +216,11 @@ async function entityRelate(argv: string[]): Promise<number> {
   const vault = brainVerbContext(flags).vault;
   const fromCategory = normalizeFlagString(flags["from-category"]);
   const toCategory = normalizeFlagString(flags["to-category"]);
+  const { relateEntities } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("entities");
   try {
     const entity = relateEntities(vault, {
       from: { query: positional[0]!, ...(fromCategory !== null ? { category: fromCategory } : {}) },
@@ -231,11 +240,6 @@ async function entityRelate(argv: string[]): Promise<number> {
 }
 
 async function entityPrune(argv: string[]): Promise<number> {
-  const { pruneEntityLabels } = await (
-    await import("../../../core/claims/index.ts")
-  )
-    .openClaims()
-    .groups("entities");
   const { flags } = parse(argv, {
     vault: { type: "string" },
     confirm: { type: "boolean" },
@@ -245,6 +249,11 @@ async function entityPrune(argv: string[]): Promise<number> {
   const { vault } = brainVerbContext(flags);
   const confirm = flags["confirm"] === true;
   const includeAdvisory = flags["include-advisory"] === true;
+  const { pruneEntityLabels } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("entities");
   try {
     const result = pruneEntityLabels(vault, {
       platformDirsEnv: processDirsEnv(),
@@ -333,11 +342,6 @@ async function entityPrune(argv: string[]): Promise<number> {
  * for destructive work (see `entity prune`).
  */
 async function entityLexicon(argv: string[]): Promise<number> {
-  const { deriveEntityLexicon, ENTITY_LEXICON_ARTIFACT_REL, writeEntityLexicon } = await (
-    await import("../../../core/claims/index.ts")
-  )
-    .openClaims()
-    .groups("entityLexicon");
   const sub = argv[0];
   if (sub !== "rebuild") {
     return fail("brain entity lexicon requires a subcommand: rebuild [--apply]");
@@ -348,6 +352,11 @@ async function entityLexicon(argv: string[]): Promise<number> {
     json: { type: "boolean" },
   });
   const { vault } = brainVerbContext(flags);
+  const { deriveEntityLexicon, ENTITY_LEXICON_ARTIFACT_REL, writeEntityLexicon } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("entityLexicon");
   try {
     const doc = deriveEntityLexicon(vault, { now: new Date() });
     const applied = flags["apply"] === true;
@@ -382,11 +391,6 @@ async function entityLexicon(argv: string[]): Promise<number> {
 }
 
 async function entityArchive(argv: string[]): Promise<number> {
-  const { archiveEntity } = await (
-    await import("../../../core/claims/index.ts")
-  )
-    .openClaims()
-    .groups("entities");
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     category: { type: "string" },
@@ -398,6 +402,11 @@ async function entityArchive(argv: string[]): Promise<number> {
   }
   const vault = brainVerbContext(flags).vault;
   const category = normalizeFlagString(flags["category"]);
+  const { archiveEntity } = await (
+    await import("../../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("entities");
   try {
     const entity = archiveEntity(
       vault,
@@ -516,14 +525,14 @@ async function runEntityMerge(
   positional: string[],
   json: boolean,
 ): Promise<number> {
+  if (positional.length !== 2) {
+    return fail("brain entity merge requires <keep> and <drop> (ids, names or aliases)");
+  }
   const { EntityMergeError, applyEntityMerge, entityMergePlanHash, planEntityMerge } = await (
     await import("../../../core/claims/index.ts")
   )
     .openClaims()
     .groups("entityMerge");
-  if (positional.length !== 2) {
-    return fail("brain entity merge requires <keep> and <drop> (ids, names or aliases)");
-  }
   const { config, vault } = brainVerbContext(flags);
   const refs = { keep: positional[0]!, drop: positional[1]! };
   const force = flags["force"] === true;
