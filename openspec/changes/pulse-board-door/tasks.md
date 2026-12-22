@@ -60,7 +60,7 @@ Only K, H, I and J touch `handler.ts`, one after the other. Whichever of two cha
 
 ## 2. Names (Decision 3)
 
-- [ ] 2.1 Import the names of Decision 3 from their doors. A test compares each binding with the one used before.
+- [x] 2.1 Import the names of Decision 3 from their doors. A test compares each binding with the one used before.
 
 ## 3. Host values (Decision 4)
 
@@ -72,7 +72,7 @@ Only K, H, I and J touch `handler.ts`, one after the other. Whichever of two cha
 
 ## 4. Settings and model (Decision 4)
 
-- [ ] 4.1 Add the group `boardSettings` to the policy handle, with the two entry functions of Decision 4, its type, its line in `docs/modules/core/brain/policy.md`, the raised counts of its door test and the scenarios of the `policy-module` delta.
+- [x] 4.1 Add the group `boardSettings` to the policy handle, with the two entry functions of Decision 4, its type, its line in `docs/modules/core/brain/policy.md`, the raised counts of its door test and the scenarios of the `policy-module` delta.
 - [ ] 4.2 Convert `project-names.ts` and `project-order.ts` to `PulseSettingsOperations`. Cut the import of `src/core/dream/trigger/forget.ts` unless that is already merged; a test proves that no board writer calls the raising member.
 - [ ] 4.3 Convert `ask-verdict.ts` to `PulseModelOperations`; the hook passes the members from the groups of the decision model.
 

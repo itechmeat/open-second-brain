@@ -26,10 +26,7 @@
  * the agents wrote the summaries.
  */
 
-import {
-  fenceUntrustedContent,
-  neutralizeUntrustedText,
-} from "../brain/policy/untrusted-source.ts";
+import { fenceUntrustedContent, neutralizeUntrustedText } from "../text/index.ts";
 import { PULSE_ASK_RULE } from "./ask-rule.ts";
 import { PULSE_LANGUAGE_RULE } from "./language-rule.ts";
 import { PULSE_BLOCK_CHARS, PULSE_BLOCK_ORIGIN } from "./constants.ts";

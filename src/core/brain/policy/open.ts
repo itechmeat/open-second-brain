@@ -1,5 +1,5 @@
 /**
- * The policy handle: one context, nine operation groups loaded on demand
+ * The policy handle: one context, ten operation groups loaded on demand
  * and one owned run memo.
  *
  * `openPolicy(context)` is synchronous and reads nothing. Opening a handle
@@ -239,6 +239,21 @@ export interface RulePolicyPort {
   readonly loadNotesConfigSafe: PolicySettingsGroup["loadNotesConfigSafe"];
 }
 
+/**
+ * The settings writes bound to a store the caller read: each takes the
+ * whole write context, the store included, and writes to that store only.
+ * The group holds no raw commit.
+ */
+export interface PolicyBoardSettingsGroup {
+  setBrainSetting: typeof import("./settings-write.ts").setBrainSetting;
+  unsetBrainSetting: typeof import("./settings-write.ts").unsetBrainSetting;
+  /** Write entries of list settings to the given store, as one operation. */
+  writeStoreSettingEntries: typeof import("./settings-write.ts").writeStoreSettingEntries;
+  /** Whether those entries would be refused as private. */
+  storeSettingEntriesPrivate: typeof import("./settings-write.ts").storeSettingEntriesPrivate;
+  BrainSettingError: typeof BrainSettingError;
+}
+
 /** The operation groups of the handle, by name. */
 export interface PolicyGroupMap {
   settings: PolicySettingsGroup;
@@ -250,6 +265,7 @@ export interface PolicyGroupMap {
   binding: PolicyBindingGroup;
   settingReads: PolicySettingReadsGroup;
   checkpoint: PolicyCheckpointGroup;
+  boardSettings: PolicyBoardSettingsGroup;
 }
 
 /** The name of one operation group. */
@@ -262,7 +278,7 @@ export type PolicyGroupsOf<K extends PolicyGroupName> = (
   ? I
   : never;
 
-/** The policy handle: nine operation groups and close. */
+/** The policy handle: ten operation groups and close. */
 export interface PolicyHandle {
   settings(): Promise<PolicySettingsGroup>;
   permissions(): Promise<PolicyPermissionsGroup>;
@@ -273,6 +289,7 @@ export interface PolicyHandle {
   binding(): Promise<PolicyBindingGroup>;
   settingReads(): Promise<PolicySettingReadsGroup>;
   checkpoint(): Promise<PolicyCheckpointGroup>;
+  boardSettings(): Promise<PolicyBoardSettingsGroup>;
   /** The operations a later module takes from the caller, loaded on demand. */
   rulePolicy(): Promise<RulePolicyPort>;
   /** The members of the named groups, loaded together. */
@@ -566,6 +583,18 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
         () => import("./safeguard.ts"),
         (safeguard) => ({ throwIfAborted: guard(safeguard.throwIfAborted) }),
       );
+    },
+
+    async boardSettings(): Promise<PolicyBoardSettingsGroup> {
+      const loadModule = () =>
+        Promise.all([import("./settings-write.ts"), import("./settings-names.ts")]);
+      return load(loadModule, ([writeOps, names]) => ({
+        setBrainSetting: guard(writeOps.setBrainSetting),
+        unsetBrainSetting: guard(writeOps.unsetBrainSetting),
+        writeStoreSettingEntries: guard(writeOps.writeStoreSettingEntries),
+        storeSettingEntriesPrivate: guard(writeOps.storeSettingEntriesPrivate),
+        BrainSettingError: names.BrainSettingError,
+      }));
     },
 
     async rulePolicy(): Promise<RulePolicyPort> {

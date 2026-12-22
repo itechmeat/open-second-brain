@@ -23,6 +23,7 @@ export type { DoctorIssueNaming } from "./signals/naming.ts";
 export type { EmbeddingSunsetDeclaration } from "./embedding-sunset.ts";
 export type {
   PolicyBindingGroup,
+  PolicyBoardSettingsGroup,
   PolicyCheckpointGroup,
   PolicyGroupName,
   PolicyGroupsOf,

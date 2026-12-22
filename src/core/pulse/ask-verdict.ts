@@ -41,8 +41,7 @@ import {
   closingProse as preparedClosing,
   openingProse as preparedOpening,
 } from "./ask-prose.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import type { OwnerProtection, PlatformDirsEnv } from "../paths/index.ts";
 import type { ResolveDecisionSecret } from "../decision-model/index.ts";
 
 export { fencedLineMask } from "./ask-prose.ts";

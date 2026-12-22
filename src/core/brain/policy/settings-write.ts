@@ -72,6 +72,7 @@ import {
 } from "./settings-entry-authority.ts";
 import {
   storeCommit,
+  storeCommitPrivate,
   type SettingsCommitContext,
   type StoreChange,
 } from "./settings-store-commit.ts";
@@ -481,6 +482,65 @@ export function writeSharedSettingEntries(
     });
   }
   return pending.length === 0 ? [] : storeCommit(commitFrom(ctx, read), pending);
+}
+
+/** The write context of an entry write bound to a store: the store is required. */
+export interface StoreSettingEntriesContext extends BrainSettingsWriteContext {
+  readonly store: StoreHandle;
+}
+
+/** One entry of a list setting, added or removed. */
+export type StoreSettingEntry = Pick<SharedSettingEntryChange, "name" | "entry" | "present">;
+
+const entryChanges = (changes: ReadonlyArray<StoreSettingEntry>): StoreChange[] =>
+  changes.map(({ name, entry, present }) => ({
+    target: resolveSettingName(name),
+    value: null,
+    entry: { text: entry, present },
+  }));
+
+function requireLentStore(ctx: StoreSettingEntriesContext, operation: string): StoreHandle {
+  if (ctx.store === undefined || ctx.store === null) {
+    throw new TypeError(`${operation} requires the store from the caller`);
+  }
+  return ctx.store;
+}
+
+/**
+ * Write entries of list settings to the store the caller read and checked,
+ * as one operation: the configuration is not read, so a store it names by
+ * now gets nothing. An agent is refused what
+ * {@link writeSharedSettingEntries} refuses it; the operator outranks
+ * every value. Returns the ids of the records written.
+ */
+export function writeStoreSettingEntries(
+  ctx: StoreSettingEntriesContext,
+  changes: ReadonlyArray<StoreSettingEntry>,
+): string[] {
+  const store = requireLentStore(ctx, "writeStoreSettingEntries");
+  const pending = entryChanges(changes);
+  if (ctx.authority !== "human") {
+    const read = sharedReadOf(store);
+    for (const { target, entry } of pending) {
+      refuseOperatorOnly(target, ctx.authority);
+      refuseUnseen(target, read, ctx.authority);
+      refuseOverStrongerEntry(target, read.fold, entry!.text, ctx.authority);
+    }
+  }
+  return pending.length === 0 ? [] : storeCommit(ctx, pending);
+}
+
+/**
+ * Whether {@link writeStoreSettingEntries} would refuse `changes` as
+ * `private_setting_value`, for a caller that writes something else first.
+ * Writes nothing.
+ */
+export function storeSettingEntriesPrivate(
+  ctx: StoreSettingEntriesContext,
+  changes: ReadonlyArray<StoreSettingEntry>,
+): boolean {
+  requireLentStore(ctx, "storeSettingEntriesPrivate");
+  return storeCommitPrivate(ctx, entryChanges(changes));
 }
 
 // ----- Legacy mode ------------------------------------------------------------

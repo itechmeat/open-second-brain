@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bu
 import { tmpdir } from "node:os";
 
 import { scopedRuleKey } from "../../../src/core/rules/scoped-rule-key.ts";
+import * as text from "../../../src/core/text/index.ts";
 import type { PulseCaller } from "../../../src/core/pulse/handler.ts";
 import type { PulseSnapshot } from "../../../src/core/pulse/types.ts";
 import { boardForBrowser } from "../../../src/core/pages/pulse/web-board.ts";
@@ -151,6 +152,10 @@ function walk(value: unknown, keys: string[] = [], strings: string[] = []) {
 }
 
 const snapshotOf = (m: Machine): PulseSnapshot => snapshotOn(m, clock);
+
+test("the key rule the board takes from the text kernel is the one the rules forward", () => {
+  expect(text.scopedRuleKey).toBe(scopedRuleKey);
+});
 
 describe("the board document and the Markdown page of one snapshot (A16)", () => {
   test("the same groups, in the same order, with the same tokens and counts", () => {

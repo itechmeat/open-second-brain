@@ -14,7 +14,11 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { fenceUntrustedContent } from "../../src/core/brain/policy/untrusted-source.ts";
+import {
+  fenceUntrustedContent,
+  neutralizeUntrustedText,
+} from "../../src/core/brain/policy/untrusted-source.ts";
+import * as text from "../../src/core/text/index.ts";
 import { PULSE_STRINGS } from "../../src/core/pulse/i18n.ts";
 import {
   renderReplyContext,
@@ -96,6 +100,11 @@ const context = (board: BoardFiles, spellings: ReadonlyArray<string>): string =>
     renderReplyLines(board.snapshot, board.index, "alpha", replies(spellings)).join("\n"),
     PULSE_BLOCK_ORIGIN,
   );
+
+test("the fence the board takes from the text kernel is the one policy forwards", () => {
+  expect(text.fenceUntrustedContent).toBe(fenceUntrustedContent);
+  expect(text.neutralizeUntrustedText).toBe(neutralizeUntrustedText);
+});
 
 describe("the pulse reply hook's output budget", () => {
   for (const [name, measure] of [
