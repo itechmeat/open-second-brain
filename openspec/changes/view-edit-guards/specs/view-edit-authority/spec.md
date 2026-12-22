@@ -21,6 +21,16 @@ A page of the human view whose edits are read back as the owner's SHALL be writt
 - **WHEN** a graph, a bank bundle, an Open Knowledge Format bundle, trusted or staged for review, or a knowledge pack holds an entry whose path is a page of the view, present or missing
 - **THEN** the entry is reported as rejected, and the others are imported
 
+#### Scenario: A bundle that holds the text of a page
+
+- **WHEN** an Open Knowledge Format bundle holds a page whose body carries the view's id line
+- **THEN** that entry is reported as rejected, and an export leaves the pages of the view out of the bundle
+
+#### Scenario: A link rewrite that meets a page
+
+- **WHEN** a note or a folder is renamed, or links are normalised, and a page of the view holds a link that would change
+- **THEN** the page keeps its links, and the report names it
+
 #### Scenario: An approved note of the review queue
 
 - **WHEN** a queued note names a page of the view, and the user applies it or previews the apply
@@ -29,7 +39,7 @@ A page of the human view whose edits are read back as the owner's SHALL be writt
 #### Scenario: A revert or a pack uninstall that names a page
 
 - **WHEN** `o2b brain writes revert --apply` would restore or remove a page of the view, or a pack uninstall would remove one
-- **THEN** the page is neither brought back nor removed, the report names it, and the other files are carried out
+- **THEN** the page is neither brought back nor removed, the report names it, and the other files are carried out; a revert with nothing else to do is refused before a recovery point is taken
 
 #### Scenario: An export to a page
 
@@ -80,7 +90,7 @@ An edit the owner makes to a page in an editor SHALL be read and recorded with t
 
 ### Requirement: A stopped brain takes no edit and loses none
 
-While the vault is frozen, or a store migration holds it, a render or an accepted large edit SHALL store no edit of the owner, on a machine that keeps its pages as on a switched one. The refusal SHALL carry the message any content write gets and SHALL end the command with exit code 1. The page SHALL keep the edit, also one saved while the render replaces the page, and the first render after the stop SHALL take it.
+While the vault is frozen, or a store migration holds it, a render or an accepted large edit SHALL read no edit of the owner into the records, on a machine that keeps its pages as on a switched one. The refusal SHALL carry the message any content write gets and SHALL end the command with exit code 1. The page SHALL keep the edit, also one saved while the render replaces the page, and the first render after the stop SHALL take it.
 
 #### Scenario: An edit during a freeze
 
@@ -92,9 +102,23 @@ While the vault is frozen, or a store migration holds it, a render or an accepte
 - **WHEN** the freeze is lifted and the view renders
 - **THEN** the wording is recorded with the owner's authority and stays on the page
 
+### Requirement: A text a stopped brain cannot leave on the page is kept for recovery
+
+During a stop an edit the render does not read line by line, an edit of a file of the vault board, and an edit saved while the render replaces the page that cannot go back under its name SHALL be kept for recovery only. Nothing of it SHALL be applied, and `o2b view recover` SHALL list it.
+
+#### Scenario: A large edit during a freeze
+
+- **WHEN** the owner deletes most of the lines of `about-me.md` on a frozen brain and the view renders
+- **THEN** no rule changes, the page is rendered back whole, and `o2b view recover` lists the edit
+
+#### Scenario: A raced edit that cannot go back
+
+- **WHEN** an edit is saved while a render on a frozen brain replaces the page, and a newer file takes the page's name before the edit goes back
+- **THEN** the newer file stays, the command ends with the message of the freeze, and `o2b view recover` lists the edit
+
 ### Requirement: A repeated edit of a board file is kept again
 
-An edit of a file of the vault board that repeats the text of an earlier one SHALL be kept again and listed by `o2b view recover` for its full time, unless it is the newest kept version, less than a day old, with at most one render since. The same bytes seen twice around one render SHALL be stored once.
+An edit of a file of the vault board that repeats the text of an earlier one SHALL be kept again and listed by `o2b view recover` for its full time, unless it is the newest kept version and no render stood since, or one did and the version is less than a day old. The same bytes seen twice around one render SHALL be stored once, and a conflict copy of bytes already kept SHALL not be kept again.
 
 #### Scenario: The same text after the days of recovery
 

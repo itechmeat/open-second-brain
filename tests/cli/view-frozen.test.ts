@@ -7,7 +7,8 @@
  */
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import * as fs from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { handleViewSubcommand } from "../../src/cli/view.ts";
@@ -15,9 +16,15 @@ import { freezeVault, unfreezeVault } from "../../src/core/brain/policy/freeze.t
 import { resetFreezeMarkerCache } from "../../src/core/brain/freeze-marker.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";
+import {
+  holdMigrationGate,
+  MigrationInProgressError,
+  releaseMigrationGate,
+} from "../../src/core/migration-gate.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
 import { isLargeEdit, keptLargeEdit } from "../../src/core/view/accept.ts";
 import { VIEW_REPLACED_KIND, VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
+import { listReplacedVersions } from "../../src/core/view/recover.ts";
 import { runViewPass, type ViewPassOptions } from "../../src/core/view/render.ts";
 import { claimViewWriter } from "../../src/core/view/writer.ts";
 import { partitionRecords, switchDevice } from "../core/brain/store-only/fixtures.ts";
@@ -178,6 +185,113 @@ describe.each([
     expect(replacedCount(b.env)).toBe(1);
   });
 
+  /** The page with an edit of the owner's on it, and a pass that has a rule to add. */
+  function racing(): { b: Bed; page: string; edit: (words: string) => string } {
+    const b = bed(1, keepsPages);
+    const page = join(b.view, "about-me.md");
+    seedPreference(b.store(), SEEDED + 9, "pref-r9", {
+      principle: "Invented rule 9 about how the owner works.",
+      status: "confirmed",
+    });
+    const text = readFileSync(page, "utf8");
+    freeze(b.env);
+    return { b, page, edit: (words) => text.replace("Invented rule 0 about", words) };
+  }
+
+  const recoverable = (b: Bed): Array<string | null> =>
+    listReplacedVersions(b.store(), "about-me.md").map((version) => version.text);
+
+  test("an edit that cannot go back under its name is kept for recovery", () => {
+    const { b, page, edit } = racing();
+    const [first, second] = [edit("My own rule about"), edit("My newer rule about")];
+    // The first edit lands before the pass replaces the page, the second before it goes back.
+    const edits = [first, second];
+    expect(() =>
+      b.pass({
+        beforeCapture: (path) => {
+          const next = path === page ? edits.shift() : undefined;
+          if (next !== undefined) writeFileSync(page, next);
+        },
+      }),
+    ).toThrow(/frozen/);
+    // Neither is lost: one stands on the page or both are listed.
+    const found = new Set<string | null>([readFileSync(page, "utf8"), ...recoverable(b)]);
+    expect(found.has(first)).toBe(true);
+    expect(found.has(second)).toBe(true);
+
+    // The next pass reads the page as what it is, and applies neither of the two by itself.
+    unfreezeVault(b.env.vault, { agent: "@operator" });
+    resetFreezeMarkerCache();
+    b.pass();
+    b.pass();
+    expect(readFileSync(page, "utf8")).toContain("Invented rule 9 about");
+  });
+
+  test("an edit whose way back fails is kept for recovery, and the refusal still says why", () => {
+    const { b, page, edit } = racing();
+    const raced = edit("My own rule about");
+    let calls = 0;
+    expect(() =>
+      b.pass({
+        beforeCapture: (path) => {
+          if (path !== page) return;
+          calls += 1;
+          if (calls === 1) writeFileSync(page, raced);
+          else throw Object.assign(new Error("another program holds the page"), { code: "EBUSY" });
+        },
+      }),
+    ).toThrow(/frozen/);
+    expect(calls).toBe(2);
+    expect(recoverable(b)).toEqual([raced]);
+    expect(readdirSync(b.view).filter((name) => name.startsWith("."))).toEqual([]);
+
+    // The page holds the pass's render, which the next pass takes for its own.
+    unfreezeVault(b.env.vault, { agent: "@operator" });
+    resetFreezeMarkerCache();
+    b.pass();
+    expect(recoverable(b)).toEqual([raced]);
+    expect(readFileSync(page, "utf8")).toContain("Invented rule 9 about");
+  });
+
+  test("an edit replaced by a file that arrives meanwhile is kept for recovery", () => {
+    const { b, page, edit } = racing();
+    const [raced, arrived] = [edit("My own rule about"), edit("Another machine's rule about")];
+    const linkSync = fs.linkSync;
+    const link = spyOn(fs, "linkSync").mockImplementation((from, to) => {
+      if (to === page) writeFileSync(page, arrived);
+      linkSync(from, to);
+    });
+    try {
+      expect(() =>
+        b.pass({
+          beforeCapture: (path) => {
+            if (path === page) writeFileSync(page, raced);
+          },
+        }),
+      ).toThrow(/frozen/);
+    } finally {
+      link.mockRestore();
+    }
+    expect(readFileSync(page, "utf8")).toBe(arrived);
+    expect(recoverable(b)).toEqual([raced]);
+    expect(readdirSync(b.view).filter((name) => name.startsWith("."))).toEqual([]);
+  });
+
+  test("a large edit is kept for recovery and applied by nobody", () => {
+    const b = bed(10, keepsPages);
+    const page = join(b.view, "about-me.md");
+    const before = readFileSync(page, "utf8");
+    const edited = before
+      .split("\n")
+      .filter((line) => !/^- Invented rule [1-8] /u.test(line))
+      .join("\n");
+    writeFileSync(page, edited);
+    freeze(b.env);
+    b.pass();
+    expect(recoverable(b)).toEqual([edited]);
+    expect(readFileSync(page, "utf8")).toBe(before);
+  });
+
   test("accept --apply of a kept large edit is refused with --json, and nothing is applied", async () => {
     const b = bed(10, keepsPages);
     const page = join(b.view, "about-me.md");
@@ -199,4 +313,24 @@ describe.each([
     expect(String(answer["error"])).toContain("frozen");
     expect(replacedCount(b.env)).toBe(before);
   });
+});
+
+test("accept --apply during a migration is answered as a render is", async () => {
+  const b = bed(10, true);
+  const page = join(b.view, "about-me.md");
+  const text = readFileSync(page, "utf8");
+  writeFileSync(page, text.replace(/^- Invented rule [1-8] .*\n/gmu, ""));
+  b.pass();
+  const found = keptLargeEdit(b.store(), "about-me.md");
+  if (!isLargeEdit(found)) throw new Error(found.reason);
+  const before = replacedCount(b.env);
+  holdMigrationGate(b.env.vault, "run-1");
+  try {
+    await expect(runView(["accept", "about-me.md", "--apply", found.id])).rejects.toThrow(
+      MigrationInProgressError,
+    );
+  } finally {
+    releaseMigrationGate(b.env.vault, "run-1");
+  }
+  expect(replacedCount(b.env)).toBe(before);
 });

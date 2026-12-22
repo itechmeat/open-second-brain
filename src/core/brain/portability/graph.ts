@@ -143,6 +143,8 @@ export interface GraphImportResult {
    * the redactor's placeholder (see {@link hasRedactedIdentity}).
    */
   readonly rejected: string[];
+  /** Those of `rejected` that are pages of the human view, each with why. */
+  readonly viewPages: Array<{ readonly path: string; readonly reason: string }>;
 }
 
 /** Shape the importer reads from a graph node (loosely typed for JSON input). */
@@ -238,12 +240,13 @@ export function importVaultGraph(
     overwritten: [],
     merged: [],
     rejected: [],
+    viewPages: [],
   };
 
-  const isViewPath = (rel: string): boolean =>
+  const viewRefusalOf = (rel: string): string | null =>
     opts.policy.viewFolderRefusalWith(vault, rel, "a graph import", opts.platformDirsEnv, {
       configPath: opts.configPath,
-    }) !== null;
+    });
   const vaultMap = loadVaultMap(vault, opts.platformDirsEnv, opts.configPath, opts.policy);
   // Guard the container shape: a non-array `nodes` (string, object, scalar)
   // from untrusted JSON would otherwise throw or mis-iterate. Per-entry
@@ -309,11 +312,14 @@ export function importVaultGraph(
     // A page of the human view is the view writer's, a missing one too: the
     // view would read an imported page as the owner's edit.
     const named = toPosix(relative(vault, path));
-    if (
-      [named, landsAt].some((rel) => isViewPath(rel)) ||
-      (mode !== "skip" && isViewPageFile(path))
-    ) {
+    let viewRefusal: string | null = null;
+    for (const rel of new Set([named, landsAt])) viewRefusal ??= viewRefusalOf(rel);
+    if (viewRefusal === null && mode !== "skip" && isViewPageFile(path)) {
+      viewRefusal = `a page of the human view, written by the view writer only: ${named}`;
+    }
+    if (viewRefusal !== null) {
       result.rejected.push(node.path);
+      result.viewPages.push({ path: node.path, reason: viewRefusal });
       continue;
     }
     const title = node.title ?? node.path;

@@ -83,6 +83,7 @@ import {
   readPage,
   replacePage,
   type ReplaceHooks,
+  type ReplaceOutcome,
 } from "./page-io.ts";
 import { boardDecisions, decisionsPages } from "./decisions-page.ts";
 import { aboutMePage, rulesPage } from "./rule-pages.ts";
@@ -410,7 +411,7 @@ function ingest(
       ...(kept.refused !== null ? { detail: kept.refused } : {}),
     };
   }
-  const seen = ingestedSinceLastRender(ctx.read, page).get(sum);
+  const seen = kept === undefined ? ingestedSinceLastRender(ctx.read, page).get(sum) : undefined;
   if (seen !== undefined) return { records: 0, isPrivate: seen === "private", refused: false };
   // An edit that cannot be trusted line by line (`reviewedEdits`) is kept
   // as bytes only (`view-replaced`, recoverable), never as human records;
@@ -570,19 +571,15 @@ function renderPageAttempts(
       (disk === null || !replaced.equals(disk)) &&
       !own.has(bytesSum(replaced)) &&
       !(outcome.status === "placed" && replaced.equals(bytes));
-    if (raced && outcome.status === "placed") {
+    if (raced) {
       try {
         assertEditsAdmitted(ctx.options);
         assertStoreContentWrite(ctx.options.vault);
       } catch (err) {
         // A stopped brain takes no edit: the raced page goes back under its
-        // name, and no render is recorded over it.
-        const back = replacePage(path, replaced, bytes);
-        if (back.status === "placed") {
-          back.discard();
-          outcome.discard();
-        }
-        clearIntent(ctx.store, page);
+        // name, and no render is recorded over it. The intent stays when it
+        // does not: the next pass tells by it whether the page is our render.
+        if (returnRacedPage(ctx, page, path, bytes, outcome)) clearIntent(ctx.store, page);
         throw err;
       }
     }
@@ -599,6 +596,53 @@ function renderPageAttempts(
     if (outcome.status === "placed" && !raced) return { page, status: "written", ingested };
   }
   return { page, status: "busy", ingested, detail: "the page kept changing during the render" };
+}
+
+/**
+ * Put the raced page `outcome` captured back over our render `bytes`, on a
+ * stopped brain; whether it stands under its name again. An edit that
+ * cannot go back (another page took the name, another program holds it, a
+ * newer edit was saved meanwhile) is kept for recovery only, the one kind
+ * of version a stopped brain stores.
+ */
+function returnRacedPage(
+  ctx: PageContext,
+  page: string,
+  path: string,
+  bytes: Buffer,
+  outcome: Extract<ReplaceOutcome, { readonly status: "placed" | "lost-race" }>,
+): boolean {
+  const raced = outcome.replaced!;
+  let back: ReplaceOutcome | null = null;
+  if (outcome.status === "placed") {
+    try {
+      back = replacePage(path, raced, bytes, ctx.options.hooks);
+    } catch {
+      // Our render, or what another program put there, keeps the name.
+    }
+  }
+  const returned = back?.status === "placed";
+  if (returned) outcome.discard();
+  else keepForRecovery(ctx, page, raced, outcome.discard);
+  if (back !== null && back.status !== "changed") {
+    const newer = back.replaced;
+    if (hasContent(newer) && !newer.equals(bytes) && !newer.equals(raced)) {
+      keepForRecovery(ctx, page, newer, back.discard);
+    } else {
+      back.discard();
+    }
+  }
+  return returned;
+}
+
+/** Keep `text` for `o2b view recover`, then drop its captured file, which stays when that fails. */
+function keepForRecovery(ctx: PageContext, page: string, text: Buffer, discard: () => void): void {
+  try {
+    ingestVersion(ctx.store, page, text.toString("utf8"), "race", { kept: true }, ctx.options);
+  } catch {
+    return; // the caller reports why the pass stopped; the bytes stay under their temp name
+  }
+  discard();
 }
 
 /** Write the render records a dead pass left only as intents. */

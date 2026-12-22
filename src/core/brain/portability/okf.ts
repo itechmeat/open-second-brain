@@ -53,7 +53,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, posix, relative, resolve } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, isViewPageText } from "../../fs-atomic.ts";
 import {
   EXCLUDED_DIRS,
   extractWikilinks,
@@ -458,6 +458,9 @@ export function collectOkfPages(vault: string): ReadonlyArray<OkfPage> {
     } catch {
       return;
     }
+    // The human view writes its own pages again wherever it stands, and an
+    // import refuses them.
+    if (isViewPageText(raw)) return;
     const [parsed, body] = parseFrontmatterText(raw);
     const meta = privateStamped(vault, abs, parsed);
     const kind = stringField(meta, "kind") ?? DEFAULT_KIND;
@@ -1748,6 +1751,15 @@ export function importOkfBundle(
     );
     if (viewRefusal !== null) {
       errors.push({ path: targetRel, message: viewRefusal });
+      continue;
+    }
+    // A bundle of an earlier release may carry a rendered page. Kept as a
+    // note it would be one no later write could touch.
+    if (isViewPageText(page.body)) {
+      errors.push({
+        path: targetRel,
+        message: "a page of the human view is not imported: the view writer renders it",
+      });
       continue;
     }
     if (!trusted && lanePageExists(vault, abs)) {

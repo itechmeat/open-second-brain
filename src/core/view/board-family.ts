@@ -95,6 +95,7 @@ import {
   keptAlready,
   lastRender,
   ownSums,
+  replacedVersions,
   writeBase,
   writeIntent,
   writeRender,
@@ -196,12 +197,18 @@ function fileFailure(page: string, err: unknown): BoardFamilyReport {
 /**
  * Keep `text`, bytes that are none of the writer's renders of `page`, as a
  * replaced version with no record derived from it (D19.1). The same bytes
- * seen again around one render are stored once (`keptAlready`). Throws `PartitionUnavailableError` for a
- * private verdict on a machine without the private partition.
+ * seen again around one render are stored once (`keptAlready`), and a
+ * conflict copy of bytes already kept is an old delivery, never a new
+ * edit. Throws `PartitionUnavailableError` for a private verdict on a
+ * machine without the private partition.
  */
 function keep(ctx: BoardFamilyContext, page: string, text: string, reason: ReplacedReason): void {
-  const nowMs = (ctx.options.now ?? Date.now)();
-  if (keptAlready(ctx.read, page, bytesSum(text), nowMs)) return;
+  const sum = bytesSum(text);
+  const known =
+    reason === "conflict-copy"
+      ? replacedVersions(ctx.read, page).some((v) => v.record.body["sum"] === sum)
+      : keptAlready(ctx.read, page, sum, nowOf(ctx));
+  if (known) return;
   ingestVersion(ctx.store, page, text, reason, { kept: true }, ctx.options);
   ctx.read = catchUpWhere(ctx.store, isViewInput, ctx.options.now);
 }

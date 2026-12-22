@@ -145,6 +145,21 @@ describe("15.5a plain edits and conflict copies", () => {
     expect(listReplacedVersions(b.a, "board.md", b.now)[0]!.text).toBe(edited);
   });
 
+  test("an old copy of an edit already kept is no new edit", () => {
+    const b = rendered("o2b-board-restore-old-copy-");
+    const old = `${b.read("board.md")}\n- [ ] typed\n`;
+    for (const text of [old, "another text\n"]) {
+      writeFileSync(pageOf(b), text);
+      b.pass();
+    }
+    const copy = join(b.view(), "board.sync-conflict-20260619-120000-ABCDEFG.md");
+    writeFileSync(copy, old);
+    b.pass();
+    expect(existsSync(copy)).toBe(false);
+    const texts = listReplacedVersions(b.a, "board.md", b.now).map((v) => v.text);
+    expect(texts).toEqual(["another text\n", old]);
+  });
+
   test("an edited project page is written again, nothing derived from it", () => {
     const b = rendered("o2b-board-restore-agent-");
     const page = b.files().find((rel) => rel.startsWith("board-projects/"))!;

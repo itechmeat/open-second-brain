@@ -309,6 +309,7 @@ export function runRepairLane(
   // it writes, so a duplicate candidate later in the run is skip-existing and
   // a full rerun after apply converges to zero writes.
   const linkedBySource = new Map<string, Set<string>>();
+  const viewPageBySource = new Map<string, boolean>();
   const decisions: RepairDecision[] = [];
   const scaffolded: string[] = [];
   let written = 0;
@@ -336,7 +337,12 @@ export function runRepairLane(
       decide("skip-missing-source");
       continue;
     }
-    if (isViewPageFile(sourceAbs)) {
+    let viewPage = viewPageBySource.get(candidate.source);
+    if (viewPage === undefined) {
+      viewPage = isViewPageFile(sourceAbs);
+      viewPageBySource.set(candidate.source, viewPage);
+    }
+    if (viewPage) {
       decide("skip-view-page");
       continue;
     }

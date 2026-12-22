@@ -285,7 +285,10 @@ export async function scanInline(
     // the human view is read back as the owner's edit: nothing is taken
     // from such a page, and the refusal names it.
     if (isViewPageText(content)) {
-      if (discovery.markers.some((m) => isFeedbackMarker(m) || ROUTED_MARKER_KINDS.has(m.kind))) {
+      if (
+        discovery.malformed > 0 ||
+        discovery.markers.some((m) => isFeedbackMarker(m) || ROUTED_MARKER_KINDS.has(m.kind))
+      ) {
         errors.push({
           path: filePath,
           message:

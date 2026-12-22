@@ -137,24 +137,20 @@ const SAME_VERSION_MS = DAY_MS;
 
 /**
  * Whether the bytes of checksum `sum`, met on `page` now, are the version
- * of it already kept: no render stood since, or one did, no other version
- * came after it and it is less than a day old (a second delivery around
- * one render). The same bytes met later are the owner's again: they are
- * kept again, so recover lists them for its full time.
+ * of it already kept: it is the newest kept version, and no render stood
+ * since, or one did and the version is less than a day old (a second
+ * delivery around one render). The same bytes met later, or after another
+ * version, are the owner's again: they are kept again, so recover lists
+ * them for its full time and the newest version is the last one made.
  */
 export function keptAlready(read: ViewCatchUp, page: string, sum: string, nowMs: number): boolean {
-  const versions = replacedVersions(read, page);
-  const newest = versions.findLast((v) => v.record.body["sum"] === sum);
-  if (newest === undefined) return false;
+  const newest = replacedVersions(read, page).at(-1);
+  if (newest === undefined || newest.record.body["sum"] !== sum) return false;
   const renders = rendersOf(read, page).filter(
     (r) => compareRecords(r.record, newest.record) > 0,
   ).length;
   if (renders === 0) return true;
-  return (
-    renders === 1 &&
-    versions.at(-1) === newest &&
-    nowMs - parseHlc(newest.record.hlc)!.physical < SAME_VERSION_MS
-  );
+  return renders === 1 && nowMs - parseHlc(newest.record.hlc)!.physical < SAME_VERSION_MS;
 }
 
 /**

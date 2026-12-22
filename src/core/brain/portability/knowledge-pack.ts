@@ -1327,7 +1327,11 @@ export type KnowledgePackKeptReason =
   | "promoted"
   /** The page is still staged, but its content changed since install. */
   | "edited"
-  /** The page lies in the human view folder, which the view writer alone changes. */
+  /**
+   * The page lies in the human view folder, which the view writer alone
+   * changes, or the machine config that names the folder cannot be read;
+   * `detail` of the entry says which.
+   */
   | "view_page";
 
 export interface KnowledgePackUninstallPlan {
@@ -1339,6 +1343,8 @@ export interface KnowledgePackUninstallPlan {
   readonly kept: ReadonlyArray<{
     readonly entry: KnowledgePackInstalledEntry;
     readonly reason: KnowledgePackKeptReason;
+    /** The refusal of a `view_page` entry, in words. */
+    readonly detail?: string;
   }>;
   /** Paths actually removed this run (empty on a dry run). */
   readonly deleted: ReadonlyArray<string>;
@@ -1404,12 +1410,16 @@ export function uninstallKnowledgePack(
   // from it, so a confirmed run removes a rule only while that same read
   // is whole and still the store's current one.
   const fold = memoryEntities({ vault });
-  const inView = (path: string): boolean =>
+  const viewRefusal = (path: string): string | null =>
     opts.policy.viewFolderRefusalWith(vault, path, "a pack uninstall", opts.platformDirsEnv, {
       configPath: opts.configPath,
-    }) !== null;
+    });
   const remove: KnowledgePackInstalledEntry[] = [];
-  const kept: { entry: KnowledgePackInstalledEntry; reason: KnowledgePackKeptReason }[] = [];
+  const kept: {
+    entry: KnowledgePackInstalledEntry;
+    reason: KnowledgePackKeptReason;
+    detail?: string;
+  }[] = [];
   for (const entry of scanInstalled(vault)) {
     if (entry.stamp.slice(0, entry.stamp.lastIndexOf("@")) !== name) continue;
     if (entry.kind === "preference" && entry.localEvidence > 0) {
@@ -1418,10 +1428,10 @@ export function uninstallKnowledgePack(
       kept.push({ entry, reason: "promoted" });
     } else if (entry.kind === "page" && entry.edited) {
       kept.push({ entry, reason: "edited" });
-    } else if (entry.kind === "page" && inView(entry.path)) {
-      kept.push({ entry, reason: "view_page" });
     } else {
-      remove.push(entry);
+      const detail = entry.kind === "page" ? viewRefusal(entry.path) : null;
+      if (detail === null) remove.push(entry);
+      else kept.push({ entry, reason: "view_page", detail });
     }
   }
 
