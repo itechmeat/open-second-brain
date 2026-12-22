@@ -49,13 +49,17 @@ async function toolBrainDeriveFact(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  if (!loadGuardrailsConfigSafe(ctx.vault, defaultConfigPath()).derived_fact_synthesis) {
-    throw new MCPError(
-      INVALID_PARAMS,
-      `${TOOL}: derived-fact synthesis is off; the operator enables it with ` +
-        "`o2b brain settings set guardrails.derived_fact_synthesis true`",
-    );
-  }
+  // The guard runs before the claims group loads. Its settings read raises on
+  // a broken settings file, which answers as any other failure of this tool.
+  await wrapToolErrors(TOOL, [], async () => {
+    if (!loadGuardrailsConfigSafe(ctx.vault, defaultConfigPath()).derived_fact_synthesis) {
+      throw new MCPError(
+        INVALID_PARAMS,
+        `${TOOL}: derived-fact synthesis is off; the operator enables it with ` +
+          "`o2b brain settings set guardrails.derived_fact_synthesis true`",
+      );
+    }
+  });
   const { deriveFact, DeriveFactError, parseDeriveFactInput } = await (
     await import("../../core/claims/index.ts")
   )
