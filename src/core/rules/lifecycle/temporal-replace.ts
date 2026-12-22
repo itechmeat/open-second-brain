@@ -26,7 +26,7 @@
  */
 
 import { normalizeAgentArgument } from "../../agent-identity.ts";
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, isFileDrift } from "../../fs-atomic.ts";
 import {
   type FrontmatterChanges,
   FrontmatterEditError,
@@ -202,7 +202,7 @@ function namingPage<T>(rel: string, step: () => T): T {
  * captured bytes, so the pair is both or neither.
  */
 function writePagePair(onDisk: ReadonlyArray<MemoryPatch>, relPred: string, relSucc: string): void {
-  const written: Array<{ abs: string; rel: string; bytes: string }> = [];
+  const written: Array<{ abs: string; rel: string; bytes: string; written: string }> = [];
   try {
     // Both changes are made before the first write, so a page that cannot
     // be changed safely stops the pair with nothing written.
@@ -214,14 +214,21 @@ function writePagePair(onDisk: ReadonlyArray<MemoryPatch>, relPred: string, relS
       }),
     );
     for (const { next, ...page } of edits) {
-      namingPage(page.rel, () => writeEditedPage(page.abs, page.bytes, next));
-      written.push(page);
+      const changed = namingPage(page.rel, () => writeEditedPage(page.abs, page.bytes, next));
+      if (changed) written.push({ ...page, written: next });
     }
   } catch (err) {
     for (const page of written) {
       try {
-        atomicWriteFileSync(page.abs, page.bytes);
+        atomicWriteFileSync(page.abs, page.bytes, { expectBefore: page.written });
       } catch (restoreErr) {
+        if (isFileDrift(restoreErr)) {
+          throw new TemporalReplaceError(
+            `temporalReplace: successor write failed (${(err as Error).message}) AND the ` +
+              `rollback of ${page.rel} was skipped because it changed again`,
+            { cause: restoreErr },
+          );
+        }
         throw new TemporalReplaceError(
           `temporalReplace: successor write failed AND predecessor rollback failed for ${page.rel}: ${(restoreErr as Error).message}`,
           { cause: restoreErr },
