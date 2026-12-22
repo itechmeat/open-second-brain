@@ -5,7 +5,7 @@
  * groups a notes tool hands over load here the same way.
  */
 
-import type { DreamStatusOperations } from "../core/dream/pass-operations.ts";
+import { openDream, type DreamStatusOperations } from "../core/dream/index.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../core/brain/policy/index.ts";
 import type {
   BasenameReadPolicy,
@@ -182,7 +182,7 @@ export async function doctorReadOperations(): Promise<
     DreamStatusOperations["decisions"] &
     DreamStatusOperations["settings"]
 > {
-  const { loadDreamStatusOperations } = await import("../core/dream/pass-operations.ts");
+  const { loadDreamStatusOperations } = await openDream().operations();
   const { decisions, settings } = await loadDreamStatusOperations();
   const rules = await (
     await import("../core/rules/index.ts")

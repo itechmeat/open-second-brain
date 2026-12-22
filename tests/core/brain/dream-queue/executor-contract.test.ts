@@ -65,7 +65,11 @@ import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { testDreamStatus, testDreamOperations } from "../../../helpers/dream-operations.ts";
+import {
+  testDreamStatus,
+  testDreamExecutor,
+  testDreamOperations,
+} from "../../../helpers/dream-operations.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
 const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
@@ -245,6 +249,7 @@ function serverFor(operations: ReadonlyArray<string>): DreamExecutorServer {
   const run = newRun(operations);
   const opened = openDreamExecutor({
     preferencePageProse: testDreamOperations.preferencePageProse,
+    dream: testDreamExecutor,
     env: runEnv(run),
     configPath: f.configPath,
     vault: null,

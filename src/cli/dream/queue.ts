@@ -1,3 +1,4 @@
+import { openDream } from "../../core/dream/index.ts";
 import { machinePlace } from "../../core/config.ts";
 /**
  * `o2b dream queue` (change `dream-work-queue`, design D8 item 3): the
@@ -18,22 +19,6 @@ import { machinePlace } from "../../core/config.ts";
  */
 
 import { resolveVault } from "../../core/config.ts";
-import { DreamNotOwnerError, openDreamOwnerStore } from "../../core/dream/owner/gate.ts";
-import { DREAM_WORK_STATES } from "../../core/dream/queue/constants.ts";
-import {
-  approveWork,
-  cancelWork,
-  DreamQueueItemError,
-  rejectWork,
-  DreamQueueUnboundError,
-  dreamQueueOn,
-  retryWork,
-} from "../../core/dream/queue/queue.ts";
-import {
-  describeQueueStatus,
-  queueStatus,
-  waitingByOperation,
-} from "../../core/dream/queue/status-view.ts";
 // The topic and board operations register at module load; the queue view
 // reads from the registry who answers each item.
 import "../../core/topics/decide-operations.ts";
@@ -102,19 +87,20 @@ async function list(
   state: string | undefined,
   json: boolean,
 ): Promise<number> {
+  const dream = await openDream().groups("operations", "queue", "queueStatus");
+  const { DREAM_WORK_STATES } = dream;
   if (state !== undefined && !(DREAM_WORK_STATES as ReadonlyArray<string>).includes(state)) {
     throw new CliError(`--state must be one of ${DREAM_WORK_STATES.join(", ")}`);
   }
   const place = machinePlace(configPath);
-  const { loadDreamStatusOperations } = await import("../../core/dream/pass-operations.ts");
-  const { decisions } = await loadDreamStatusOperations();
-  const status = queueStatus(vault, {
+  const { decisions } = await dream.loadDreamStatusOperations();
+  const status = dream.queueStatus(vault, {
     place,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     decisions,
   });
-  const waiting = waitingByOperation(status, {
+  const waiting = dream.waitingByOperation(status, {
     place,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
@@ -130,7 +116,7 @@ async function list(
       });
     return EXIT.ok;
   }
-  const lines = describeQueueStatus(status, waiting);
+  const lines = dream.describeQueueStatus(status, waiting);
   if (status.available) {
     for (const item of status.items) {
       if (state !== undefined && item.state !== state) continue;
@@ -163,24 +149,25 @@ async function change(
   json: boolean,
 ): Promise<number> {
   const place = machinePlace(configPath);
-  const { loadDreamOperations } = await import("../../core/dream/pass-operations.ts");
+  const dream = await openDream().groups("operations", "owner", "queue");
+  const { DreamNotOwnerError, DreamQueueItemError, DreamQueueUnboundError } = dream;
   // An item is reread when it is offered or approved, a rollup of rule pages too.
-  const { preferencePageProse } = await loadDreamOperations();
-  const opened = openDreamOwnerStore(vault, place);
+  const { preferencePageProse } = await dream.loadDreamOperations();
+  const opened = dream.openDreamOwnerStore(vault, place);
   if (opened.store === null) {
     return refuse(`there is no dream work queue here (${opened.reason})`, json);
   }
-  const queue = dreamQueueOn(opened.store, {
+  const queue = dream.dreamQueueOn(opened.store, {
     vault,
     writer: "o2b",
     place,
     preferencePageProse,
   });
   try {
-    if (verb === "retry") retryWork(queue, id);
-    else if (verb === "approve") approveWork(queue, id);
-    else if (verb === "reject") rejectWork(queue, id, reason);
-    else cancelWork(queue, id, reason);
+    if (verb === "retry") dream.retryWork(queue, id);
+    else if (verb === "approve") dream.approveWork(queue, id);
+    else if (verb === "reject") dream.rejectWork(queue, id, reason);
+    else dream.cancelWork(queue, id, reason);
   } catch (err) {
     if (
       err instanceof DreamNotOwnerError ||

@@ -63,6 +63,7 @@
  */
 
 import { listRecallTelemetry } from "../../audit/continuity/telemetry-facts.ts";
+import { MissingOperationError } from "../../paths/index.ts";
 import { capOutput, OPERATION, SafeguardTimeoutError } from "../../brain/policy/safeguard.ts";
 import { loadMaintenanceConfigSafe, loadStorageConfigSafe } from "../../brain/policy/load.ts";
 import type { ResolvedBrainStorageConfig } from "../../brain/types.ts";
@@ -645,6 +646,9 @@ export async function runMaintenance(
         // it - a receipt is always an object.
         if (produced) receipt = produced;
       } catch (exc) {
+        // A caller that lacks an operation is a defect of the assembly, not
+        // a failed task: it leaves the lane by name, the lease given back.
+        if (exc instanceof MissingOperationError) throw exc;
         if (exc instanceof MaintenanceTaskSkipped) {
           skipped = exc.reason;
         } else {

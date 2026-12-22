@@ -14,7 +14,14 @@ import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings
 import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
 import "../../core/board/dream-operations.ts";
 import { resolveAgentName, resolveNearDuplicateRetireSiblingsEnabled } from "../../core/config.ts";
-import { dream, type DreamGateOverrides } from "../../core/dream/dream.ts";
+import {
+  openDream,
+  type DreamGateOverrides,
+  type DreamPassGroup,
+  type DreamRetriageEntry,
+  type DreamRunSummary,
+  type RecordDreamOutcomeOptions,
+} from "../../core/dream/index.ts";
 import { dreamPassHost } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
@@ -26,27 +33,6 @@ import {
 import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
 import { DREAM_GATE_NAMES } from "../../core/paths/index.ts";
-import {
-  DreamGateOverrideError,
-  validateDreamGateOverrides,
-} from "../../core/dream/dream-gates.ts";
-import { DreamStepNotRunnableError, runDreamStep } from "../../core/dream/dream-step.ts";
-import { assertDreamOwner } from "../../core/dream/owner/gate.ts";
-import {
-  holdDreamRunClaim,
-  recordDreamOutcome,
-  type RecordDreamOutcomeOptions,
-} from "../../core/dream/trigger/outcome.ts";
-import {
-  applyDreamBundle,
-  discardDreamBundle,
-  DreamRetriageError,
-  listDreamBundles,
-  retriageDreamBundle,
-  stageDream,
-  validateDreamBundle,
-  type DreamRetriageEntry,
-} from "../../core/dream/dream-stage.ts";
 import { gatedOwnerScopeView, type OwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { brainArtifactSlug } from "../../core/brain/wikilink.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
@@ -85,7 +71,10 @@ export function dreamChangeList(summary: {
  * strings; both go through the same validator in `dream-gates.ts`, so
  * the accepted gate names cannot diverge between the two surfaces.
  */
-export function readDreamGates(args: Record<string, unknown>): DreamGateOverrides | undefined {
+export function readDreamGates(
+  args: Record<string, unknown>,
+  gates: Pick<DreamPassGroup, "DreamGateOverrideError" | "validateDreamGateOverrides">,
+): DreamGateOverrides | undefined {
   const raw = args["gates"];
   if (raw === undefined || raw === null) return undefined;
   if (typeof raw !== "object" || Array.isArray(raw)) {
@@ -95,9 +84,9 @@ export function readDreamGates(args: Record<string, unknown>): DreamGateOverride
     );
   }
   try {
-    return validateDreamGateOverrides(raw as Record<string, unknown>);
+    return gates.validateDreamGateOverrides(raw as Record<string, unknown>);
   } catch (exc) {
-    if (exc instanceof DreamGateOverrideError) {
+    if (exc instanceof gates.DreamGateOverrideError) {
       throw new MCPError(INVALID_PARAMS, `brain_dream: ${exc.message}`);
     }
     throw exc;
@@ -182,7 +171,10 @@ export async function toolBrainDream(
   const nowDate = coerceIsoDate(args, "now");
   const agentArg = coerceStr(args, "agent", false);
   const agent = normalizeAgentArgument(agentArg) ?? resolveAgentName(ctx.configPath ?? undefined);
-  const gates = readDreamGates(args);
+  const door = openDream();
+  const pass = await door.pass();
+  const { dream } = pass;
+  const gates = readDreamGates(args, pass);
   const stepArg = coerceStr(args, "step", false);
   // One view for the whole call: every branch below reports preference
   // and signal ids, and the staged lifecycle reports them twice.
@@ -204,8 +196,7 @@ export async function toolBrainDream(
   if (previewReadable !== undefined && (action !== "run" || !dryRun || stepArg)) {
     throw new MCPError(INVALID_PARAMS, DREAM_LOCAL_REACH_ONLY);
   }
-  const { loadDreamOperations, loadDreamStatusOperations } =
-    await import("../../core/dream/pass-operations.ts");
+  const { loadDreamOperations, loadDreamStatusOperations } = await door.operations();
   const [operations, { decisions }] = await Promise.all([
     loadDreamOperations(),
     loadDreamStatusOperations(),
@@ -238,6 +229,7 @@ export async function toolBrainDream(
         `brain_dream: step cannot be combined with ${conflicting} - a single step has no preview path, reads no gate, and produces none of the preference counters the guard asserts over`,
       );
     }
+    const { DreamStepNotRunnableError, runDreamStep } = await door.step();
     try {
       // Bounded and observed on the same terms as every sibling branch.
       // This one had neither: it was the row `docs/mcp.md` marked
@@ -276,6 +268,15 @@ export async function toolBrainDream(
     if (action !== "list" && action !== "stage" && !runIdArg) {
       throw new MCPError(INVALID_PARAMS, `brain_dream action=${action}: run_id is required`);
     }
+    const {
+      applyDreamBundle,
+      discardDreamBundle,
+      DreamRetriageError,
+      listDreamBundles,
+      retriageDreamBundle,
+      stageDream,
+      validateDreamBundle,
+    } = await door.staged();
     const now = nowDate ?? new Date();
     // The staged lifecycle runs the same consolidation pass `action=run`
     // does - `stage` previews it, `apply` promotes from it - so it is
@@ -392,6 +393,10 @@ export async function toolBrainDream(
   }
 
   const { expect, strict } = readCountGuardArgs(args);
+  const { assertDreamOwner, holdDreamRunClaim, recordDreamOutcome } = await door.groups(
+    "owner",
+    "run",
+  );
   // One deadline for the whole tool call, not one per pass. `dream()` is
   // synchronous, so an unbounded call blocks the server's event loop for
   // its entire duration and the client cannot even time out and reissue;
@@ -475,7 +480,7 @@ export async function toolBrainDream(
   const releaseRunClaim = dryRun
     ? () => {}
     : holdDreamRunClaim(place, RUNNING_PROCESS, callerEnv());
-  let summary: ReturnType<typeof dream>;
+  let summary: DreamRunSummary;
   try {
     const closedQuestions =
       dryRun || deadlineMs === 0 ? undefined : await prepareClosedQuestions(vault, decideOptions);

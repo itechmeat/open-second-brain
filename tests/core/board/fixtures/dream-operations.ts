@@ -30,7 +30,7 @@ import { openDreamExecutor } from "../../../../src/mcp/dream-executor.ts";
 import { dreamEnv, ownDream, readsOf, type DreamEnv } from "./dream.ts";
 import { writeClaudeTranscript, type FixtureTurn } from "./intake.ts";
 import { writeSource } from "./projection.ts";
-import { testDreamOperations } from "../../../helpers/dream-operations.ts";
+import { testDreamExecutor, testDreamOperations } from "../../../helpers/dream-operations.ts";
 
 export const CANDIDATES = "board-candidates";
 export const SAME = "board-same";
@@ -187,6 +187,7 @@ export async function fakeAgent(
     )?.[1],
   );
   const opened = openDreamExecutor({
+    dream: testDreamExecutor,
     preferencePageProse: testDreamOperations.preferencePageProse,
     env: {
       [dreamSession.DREAM_RUN_ENV]: record.run,

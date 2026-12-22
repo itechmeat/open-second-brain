@@ -20,6 +20,7 @@ import {
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { openDream } from "../../src/core/dream/index.ts";
 import { installWorkerEndings } from "../../src/cli/dream/run.ts";
 import { dreamDayCheck } from "../helpers/dream-assembly.ts";
 import { dreamWorkerLogPath } from "../../src/core/dream/trigger/due.ts";
@@ -344,7 +345,7 @@ describe("o2b dream run --claim", () => {
     expect(existsSync(claimPath())).toBe(false);
   });
 
-  test("a worker stopped by a signal records a failed day, names the signal and gives the claim back", () => {
+  test("a worker stopped by a signal records a failed day, names the signal and gives the claim back", async () => {
     writeClaim("tok1");
     const before = process.listenerCount("SIGTERM");
     const exits: number[] = [];
@@ -354,6 +355,7 @@ describe("o2b dream run --claim", () => {
       return true;
     }) as typeof process.stderr.write);
     const ending = installWorkerEndings({
+      dream: await openDream().run(),
       claimPath: claimPath(),
       token: "tok1",
       vault: () => f.vault,

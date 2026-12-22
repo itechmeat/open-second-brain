@@ -282,6 +282,8 @@ The column "Leaves" counts files before a group the point really uses loads some
 | `brain pulse` | 476, 3 | none | none |
 | Every MCP tool that runs no pass | 1572 to 1594, 70 | 6 | L, D; `brain_dream_owner`, `brain_review_candidates` and the health, status and doctor tools also P and N, and no total above the base |
 
+`brain reject` loads the scan only when the comparison with similar rules is switched on, which it is not by default, and it does so before the retirement. As installed it stays below its base. With the comparison on, the two files of the door come on top of the base: the scan has no other way in.
+
 `brain reject` and the doctor have little room. Where the composer does not fit, the caller builds D2 from the groups it loads already, and P and N do not arrive. The total decides.
 
 **Dream's own infrequent routes.** These run a pass or manage the role. They are the only ones that may exceed their base, and only by the files named here:
@@ -295,9 +297,9 @@ The column "Leaves" counts files before a group the point really uses loads some
 | `brain summary`; `brain_brief` when it runs its dry pass | 1009, 58; the second is traced in task 0.2 | L, D, P, N; rules and notes are loaded there today, so at most 8 (P) |
 | `brain settings set` and `unset` of `dream.auto` | traced in task 0.2 | D |
 
-**The day check.** `trigger/check.ts` loads `due.ts` by `require` today, and `trigger/record.ts` loads the local lock twice in the same way. The lock is loaded at every traced point that loads `record.ts` (M), so those two become static imports. The check is split. `dreamDayLook` stays synchronous and light in `check.ts`; it answers "nothing", or returns the input of the due step. `runDueDreamDay` in `due.ts` does the rest and is the only member of the group `dayDue`. The look and the two readers of the day record are the group `dayLook`, which the server loads before it serves; one group for both would load the due step on a closed day. The session hook is asynchronous and awaits `dayDue` only when the look asks for it. In the MCP server `checkDreamDay` becomes asynchronous. It marks the day as checked before it awaits, so that parallel calls start one step, reads the stamp of the record again after the wait, because the step writes the record, and takes the mark back when the step fails. A refusal as stale leaves the day unmarked, as today. The claim file still prevents a second worker.
+**The day check.** `trigger/check.ts` loads `due.ts` by `require` today, and `trigger/record.ts` loads the local lock twice in the same way. The lock is loaded at every traced point that loads `record.ts` (M), so those two become static imports. The check is split. `dreamDayLook` stays synchronous and light in `check.ts`; it answers "nothing", or returns the input of the due step. `runDueDreamDay` in `due.ts` does the rest and is the only member of the group `dayDue`. The look and the two readers of the day record are the group `dayLook`, which the server loads before it serves; one group for both would load the due step on a closed day. The session hook is asynchronous and awaits `dayDue` only when the look asks for it. In the MCP server `checkDreamDay` becomes asynchronous. It marks the day as checked before it awaits, so that parallel calls start one step, reads the stamp of the record again after the wait, because the step writes the record, and takes the mark back when the step fails. A refusal as stale leaves the day unmarked, as today. Because `initialize` waits now, a request that arrives while it is answered is answered after it, in the order of the base. The claim file still prevents a second worker.
 
-**`dream.auto`.** The settings writer calls `forgetDreamOwnerCheck` only for this key, and it does so after the write. `brain settings` and the settings tool therefore ask `resolveSettingName(name).key`, the function the writer itself uses, and load the group `forget` before the write when the key is `dream.auto`. A comparison of the raw text would miss `brain.dream.auto` and a padded name. For any other key they pass an operation that raises an error if it is called. That form exists twice, in `role-tokens.ts` and `schema-mutate-store.ts`. The writers of pulse names and order, of the primary agent and of the health baseline never write the key, so they pass it too and lose their import of `trigger/forget.ts`.
+**`dream.auto`.** The settings writer calls `forgetDreamOwnerCheck` only for this key, and it does so after the write. `brain settings` and the settings tool therefore ask `resolveSettingName(name).key`, the function the writer itself uses, and load the group `forget` before the write when the key is `dream.auto`. A comparison of the raw text would miss `brain.dream.auto` and a padded name. A name this function refuses is left to the writer, which refuses it with the value in its message. For any other key they pass an operation that raises an error if it is called. That form exists twice, in `role-tokens.ts` and `schema-mutate-store.ts`. The writers of pulse names and order, of the primary agent and of the health baseline never write the key, so they pass it too and lose their import of `trigger/forget.ts`.
 
 Time is stated for `active-inject`, `brain dream` and `dream run`: the median of 20 runs on base and head.
 
@@ -307,8 +309,9 @@ Time is stated for `active-inject`, `brain dream` and `dream run`: the median of
 
 | Group | Members from | First users |
 | --- | --- | --- |
-| `pass` | `dream.ts`, `dream-gates.ts`, `loadDreamOperations` | `brain dream`, `dream run`, `brain summary`, `brain_brief`, `brain_dream`, the lane, `review-candidates.ts` |
-| `scan` | `dream-scan.ts`, `loadDreamScanOperations` | `brain reject` |
+| `pass` | `dream.ts`, `dream-gates.ts` | `brain dream`, `dream run`, `brain summary`, `brain_brief`, `brain_dream`, the lane, `review-candidates.ts` |
+| `operations` | the three composers of `pass-operations.ts` | every command, tool and task that runs a pass or shows a status |
+| `scan` | `dream-scan.ts` | `brain reject` |
 | `step` | `dream-step.ts` | the `--step` forms |
 | `staged` | `dream-stage.ts`, and of `replay/behind.ts` the class `DreamReplayBehindError` | the staged forms |
 | `owner` | `owner/gate.ts`, `owner/owner.ts`, `owner/status.ts` | `dream owner`, `set-primary`, `brain_dream_owner`, `store-migration-host.ts` |
@@ -322,7 +325,9 @@ Time is stated for `active-inject`, `brain dream` and `dream run`: the median of
 | `queueStatus` | `queue/status-view.ts` | the status forms |
 | `replayStatus` | `replay/status-view.ts` | the status forms |
 | `agent` | under `queue/`: `agent-config.ts`, `agent-check.ts`, `agent-presets.ts`, `agent-verified.ts` | `dream agent` |
-| `executor` | under `queue/`: `dream-session.ts`, `operations.ts`, `queue.ts`, `run-record.ts`, `serve.ts`, `rollup-work.ts`, `agent-check.ts` | `src/mcp/dream-executor.ts` |
+| `executor` | under `queue/`: `dream-session.ts`, `operations.ts`, `queue.ts`, `run-record.ts`, `serve.ts`, `rollup-work.ts`, `agent-check.ts`; `openDreamOwnerStore` and `readDreamOwner` of `owner/` | `src/mcp/dream-executor.ts` |
+
+The composers are a group of their own, because a status, the doctor and the queue take them without a pass or a scan. The two members of `owner/` stand in the executor group too, so that the server of an agent session does not load `owner/status.ts`.
 
 **The registry of work operations stays.** The topics and the board register their operations while they load. Handing one list to every reader of the queue would touch about every function of `queue.ts` and could change the order in which work is served. The map holds code and nothing of a brain, a store or an identity. The contract page records it, and a test pins the set and order of operations at each surface as they are on the base, extending `dream-queue/surface-registrations.test.ts`.
 

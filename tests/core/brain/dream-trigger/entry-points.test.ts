@@ -248,7 +248,9 @@ describe("the MCP server's day check", () => {
   test("runs on the vault the server serves, not the configured one", async () => {
     const served = join(tmp, "served");
     mkdirSync(served, { recursive: true });
-    const checks = spyOn(dayCheck, "dreamDayCheck").mockImplementation(() => ({ started: false }));
+    const checks = spyOn(dayCheck, "dreamDayLook").mockImplementation(() => ({
+      result: { started: false },
+    }));
     try {
       const server = new MCPServer({ vault: served, configPath }, { reach: TRANSPORT_REACH.local });
       await server.handleRequest({

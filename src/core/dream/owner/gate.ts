@@ -56,25 +56,23 @@ import {
 } from "./owner.ts";
 
 /** The members of {@link DreamPlace} that are functions. */
-const PLACE_OPERATIONS: Readonly<
-  Record<Exclude<keyof DreamPlace, "configPath" | "viewTarget">, true>
-> = {
-  dirs: true,
-  config: true,
-  vault: true,
-  machineVault: true,
-  readDeviceId: true,
-  resolveDeviceId: true,
-  agentName: true,
-  retireSiblings: true,
-  resolveSecret: true,
-  writeWarning: true,
-  at: true,
-};
+const PLACE_OPERATIONS: ReadonlyArray<Exclude<keyof DreamPlace, "configPath" | "viewTarget">> = [
+  "dirs",
+  "config",
+  "vault",
+  "machineVault",
+  "readDeviceId",
+  "resolveDeviceId",
+  "agentName",
+  "retireSiblings",
+  "resolveSecret",
+  "writeWarning",
+  "at",
+];
 
 /** `place`, or a refusal naming the member the caller left out, before any read or write. */
 export function requireDreamPlace(place: DreamPlace | undefined, consumer: string): DreamPlace {
-  requirePolicyOperations(place, Object.keys(PLACE_OPERATIONS), consumer);
+  requirePolicyOperations(place, PLACE_OPERATIONS, consumer);
   requireOperationFacts(place, ["configPath", "viewTarget"], consumer);
   return place!;
 }

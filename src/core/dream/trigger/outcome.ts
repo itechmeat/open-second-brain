@@ -536,6 +536,19 @@ export interface RecordDreamOutcomeOptions {
 }
 
 /**
+ * Refuse, by name, a caller that lacks what the outcome of a pass is
+ * recorded with. A caller that takes a claim or installs an ending asks
+ * this first: an ending can load nothing and has nobody left to tell.
+ */
+export function requireDreamOutcome(
+  options: Pick<RecordDreamOutcomeOptions, "place" | "decisions">,
+  consumer: string,
+): void {
+  requireDreamPlace(options.place, consumer);
+  requireDecisionReads(options.decisions, consumer);
+}
+
+/**
  * Record the outcome of a live pass of `vault` on this device. Returns
  * the record written, or `null` when nothing was recorded: a refusal, a
  * device that is not the owner, a brain with no store or no owner, a
@@ -572,9 +585,8 @@ export function recordDreamOutcomeResult(
   vault: string | null,
   options: RecordDreamOutcomeOptions,
 ): DreamOutcomeRecording {
-  const { result } = options;
-  const place = requireDreamPlace(options.place, "recordDreamOutcome");
-  requireDecisionReads(options.decisions, "recordDreamOutcome");
+  const { place, result } = options;
+  requireDreamOutcome(options, "recordDreamOutcome");
   if ("threw" in result) {
     // A frozen brain or a migration stopped it: no attempt failed, and the
     // day stays open for the first check after the stop.

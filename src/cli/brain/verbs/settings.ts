@@ -6,9 +6,13 @@
  * in the store; on an unswitched machine it edits `_brain.yaml`.
  */
 
+import { SETTING_DREAM_AUTO } from "../../../core/store/constants.ts";
 import { machinePlace } from "../../../core/config.ts";
-import { forgetDreamOwnerCheck } from "../../../core/dream/trigger/forget.ts";
-import type { BrainSettingView, BrainSettingWrite } from "../../../core/brain/policy/index.ts";
+import type {
+  BrainSettingView,
+  BrainSettingWrite,
+  PolicyGroupsOf,
+} from "../../../core/brain/policy/index.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import {
   brainVerbContext,
@@ -48,6 +52,33 @@ function writeLine(verb: "set" | "unset", result: BrainSettingWrite): string {
   return verb === "set"
     ? `${result.name}: ${show(result.previous)} -> ${show(result.value)}${record}`
     : `${result.name}: unset, the default applies${record}`;
+}
+
+/**
+ * What the write of the setting `name` calls when it set or unset `dream.auto`:
+ * only that key clears this machine's remembered owner check, so only for it
+ * the dream module is loaded, before the write. The writer calls it for no
+ * other key. A name it does not take is the writer's to refuse, in its words.
+ */
+async function forgetOwnerCheckFor(
+  { resolveSettingName }: Pick<PolicyGroupsOf<"settings">, "resolveSettingName">,
+  name: string,
+  config: string,
+): Promise<() => void> {
+  let key: string | null = null;
+  try {
+    key = resolveSettingName(name).key;
+  } catch {
+    // Refused by the writer below.
+  }
+  if (key !== SETTING_DREAM_AUTO) {
+    return () => {
+      throw new Error(`the write of ${name} never clears the remembered owner check`);
+    };
+  }
+  const { openDream } = await import("../../../core/dream/index.ts");
+  const { forgetDreamOwnerCheck } = await openDream().forget();
+  return () => forgetDreamOwnerCheck(machinePlace(config));
 }
 
 export async function cmdBrainSettings(argv: string[]): Promise<number> {
@@ -102,19 +133,17 @@ export async function cmdBrainSettings(argv: string[]): Promise<number> {
       ok(viewLine(view));
       return 0;
     }
+    const name = positional[0]!;
+    const value = sub === "set" ? settings.parseSettingValue(positional[1]!) : undefined;
     const write = {
       authority: "human" as const,
       agent: resolveBrainAgent(flags, context.config),
-      forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(machinePlace(context.config)),
+      forgetDreamOwnerCheck: await forgetOwnerCheckFor(settings, name, context.config),
     };
     const result =
       sub === "set"
-        ? settings.setBrainSetting(
-            write,
-            positional[0]!,
-            settings.parseSettingValue(positional[1]!),
-          )
-        : settings.unsetBrainSetting(write, positional[0]!);
+        ? settings.setBrainSetting(write, name, value)
+        : settings.unsetBrainSetting(write, name);
     if (json) {
       okJson({ ...result });
       return 0;

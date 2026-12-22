@@ -316,7 +316,21 @@ var init_note_path = () => {};
 function isoSecond(d = new Date) {
   return d.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
-var init_time = () => {};
+var FRESHNESS_TRENDS, DEFAULT_TREND_WINDOWS;
+var init_time = __esm(() => {
+  FRESHNESS_TRENDS = Object.freeze([
+    "new",
+    "strengthening",
+    "stable",
+    "weakening",
+    "stale"
+  ]);
+  DEFAULT_TREND_WINDOWS = Object.freeze({
+    recentDays: 30,
+    staleDays: 60,
+    newDays: 14
+  });
+});
 
 // src/core/paths/context.ts
 function instantOf(context) {
@@ -593,7 +607,7 @@ var init_scoped_rule_axis = __esm(() => {
 });
 
 // src/core/paths/session-adapter.ts
-var SESSION_ADAPTER_ID, SESSION_ADAPTER_IDS, SESSION_DETECT_HEAD_BYTES;
+var SESSION_ADAPTER_ID, SESSION_ADAPTER_IDS, SESSION_DETECT_HEAD_BYTES, DREAM_SESSION_WORD = "open-second-brain-dream-session", LINE, DREAM_WORK_TAKE = "dream_work_take", DREAM_WORK_ANSWER = "dream_work_answer", DREAM_WORK_FINISH = "dream_work_finish", DREAM_EXECUTOR_TOOLS;
 var init_session_adapter = __esm(() => {
   SESSION_ADAPTER_ID = Object.freeze({
     claude: "claude",
@@ -610,6 +624,12 @@ var init_session_adapter = __esm(() => {
     SESSION_ADAPTER_ID.grok
   ]);
   SESSION_DETECT_HEAD_BYTES = 1024 * 1024;
+  LINE = new RegExp(`^\\s*${DREAM_SESSION_WORD} (\\S+)`);
+  DREAM_EXECUTOR_TOOLS = Object.freeze([
+    DREAM_WORK_TAKE,
+    DREAM_WORK_ANSWER,
+    DREAM_WORK_FINISH
+  ]);
 });
 
 // src/core/fs/fs-identity.ts
@@ -1827,7 +1847,7 @@ var init_stance = __esm(() => {
 var init_signal_sign = () => {};
 
 // src/core/paths/policy-vocabulary.ts
-var RECOVERABILITY_STATE, RECOVERABILITY_STATES, RECOVERY_COVERAGE, RECOVERY_COVERAGES, RECOVERABILITY_BLOCKER, RECOVERABILITY_BLOCKERS, NOTHING_AT_RISK, DEFAULT_DESTRUCTIVE_BLAST_RADIUS, BRAIN_GUARDRAIL_DEFAULTS, BRAIN_SESSIONS_DEFAULTS, LESSONS_PROMOTION_SCOPES_ORIGIN, REVIEW_LANE, REVIEW_LANES, CREATE_NOTE_IF_EXISTS, NOTE_LIFECYCLE_ACTION, NOTE_LIFECYCLE_ACTIONS, WRITE_BATCH_RECEIPT_STATUS, NOTE_WRITE_OP, NOTE_WRITE_OPS, INDEX_EVIDENCE, INDEX_EVIDENCE_STATES, INDEX_REFRESH, INDEX_REFRESHES;
+var RECOVERABILITY_STATE, RECOVERABILITY_STATES, RECOVERY_COVERAGE, RECOVERY_COVERAGES, RECOVERABILITY_BLOCKER, RECOVERABILITY_BLOCKERS, NOTHING_AT_RISK, DEFAULT_DESTRUCTIVE_BLAST_RADIUS, BRAIN_GUARDRAIL_DEFAULTS, BRAIN_SESSIONS_DEFAULTS, LESSONS_PROMOTION_SCOPES_ORIGIN, REVIEW_LANE, REVIEW_LANES, CREATE_NOTE_IF_EXISTS, NOTE_LIFECYCLE_ACTION, NOTE_LIFECYCLE_ACTIONS, WRITE_BATCH_RECEIPT_STATUS, NOTE_WRITE_OP, NOTE_WRITE_OPS, INDEX_EVIDENCE, INDEX_EVIDENCE_STATES, INDEX_REFRESH, INDEX_REFRESHES, DREAM_STEP, DREAM_STEP_RUNNABLE, DREAM_GATE, DREAM_GATE_NAMES;
 var init_policy_vocabulary = __esm(() => {
   RECOVERABILITY_STATE = Object.freeze({
     covered: "covered",
@@ -1939,6 +1959,20 @@ var init_policy_vocabulary = __esm(() => {
     notClaimed: "not_claimed"
   });
   INDEX_REFRESHES = Object.freeze(Object.values(INDEX_REFRESH));
+  DREAM_STEP = Object.freeze({
+    scan: "scan",
+    healEnrich: "heal-enrich"
+  });
+  DREAM_STEP_RUNNABLE = Object.freeze([
+    DREAM_STEP.scan,
+    DREAM_STEP.healEnrich
+  ]);
+  DREAM_GATE = Object.freeze({
+    healEnrich: "heal_enrich"
+  });
+  DREAM_GATE_NAMES = Object.freeze([
+    DREAM_GATE.healEnrich
+  ]);
 });
 
 // src/core/paths/vault-map-document.ts
@@ -2014,6 +2048,7 @@ var init_paths = __esm(() => {
   init_policy_vocabulary();
   init_visibility();
   init_host_memory_facts();
+  init_policy_vocabulary();
 });
 
 // src/core/runtime/platform-dirs.ts
@@ -2246,7 +2281,7 @@ var init_constants = __esm(() => {
   ]);
 });
 
-// ../s7/node_modules/graceful-fs/polyfills.js
+// node_modules/graceful-fs/polyfills.js
 var require_polyfills = __commonJS(function(exports, module) {
   var constants = __require("constants");
   var origCwd = process.cwd;
@@ -2549,7 +2584,7 @@ var require_polyfills = __commonJS(function(exports, module) {
   }
 });
 
-// ../s7/node_modules/graceful-fs/legacy-streams.js
+// node_modules/graceful-fs/legacy-streams.js
 var require_legacy_streams = __commonJS(function(exports, module) {
   var Stream = __require("stream").Stream;
   module.exports = legacy;
@@ -2646,7 +2681,7 @@ var require_legacy_streams = __commonJS(function(exports, module) {
   }
 });
 
-// ../s7/node_modules/graceful-fs/clone.js
+// node_modules/graceful-fs/clone.js
 var require_clone = __commonJS(function(exports, module) {
   module.exports = clone;
   var getPrototypeOf = Object.getPrototypeOf || function(obj) {
@@ -2666,7 +2701,7 @@ var require_clone = __commonJS(function(exports, module) {
   }
 });
 
-// ../s7/node_modules/graceful-fs/graceful-fs.js
+// node_modules/graceful-fs/graceful-fs.js
 var require_graceful_fs = __commonJS(function(exports, module) {
   var fs = __require("fs");
   var polyfills = require_polyfills();
@@ -3024,7 +3059,7 @@ GFS4: `);
   }
 });
 
-// ../s7/node_modules/retry/lib/retry_operation.js
+// node_modules/retry/lib/retry_operation.js
 var require_retry_operation = __commonJS(function(exports, module) {
   function RetryOperation(timeouts, options) {
     if (typeof options === "boolean") {
@@ -3153,7 +3188,7 @@ var require_retry_operation = __commonJS(function(exports, module) {
   };
 });
 
-// ../s7/node_modules/retry/lib/retry.js
+// node_modules/retry/lib/retry.js
 var require_retry = __commonJS(function(exports) {
   var RetryOperation = require_retry_operation();
   exports.operation = function(options) {
@@ -3237,7 +3272,7 @@ var require_retry = __commonJS(function(exports) {
   };
 });
 
-// ../s7/node_modules/signal-exit/signals.js
+// node_modules/signal-exit/signals.js
 var require_signals = __commonJS(function(exports, module) {
   module.exports = [
     "SIGABRT",
@@ -3254,7 +3289,7 @@ var require_signals = __commonJS(function(exports, module) {
   }
 });
 
-// ../s7/node_modules/signal-exit/index.js
+// node_modules/signal-exit/index.js
 var require_signal_exit = __commonJS(function(exports, module) {
   var process2 = global.process;
   var processOk = function(process2) {
@@ -3407,7 +3442,7 @@ var require_signal_exit = __commonJS(function(exports, module) {
   var processEmit;
 });
 
-// ../s7/node_modules/proper-lockfile/lib/mtime-precision.js
+// node_modules/proper-lockfile/lib/mtime-precision.js
 var require_mtime_precision = __commonJS(function(exports, module) {
   var cacheSymbol = Symbol();
   function probe(file, fs, callback) {
@@ -3446,7 +3481,7 @@ var require_mtime_precision = __commonJS(function(exports, module) {
   exports.getMtime = getMtime;
 });
 
-// ../s7/node_modules/proper-lockfile/lib/lockfile.js
+// node_modules/proper-lockfile/lib/lockfile.js
 var require_lockfile = __commonJS(function(exports, module) {
   var path = __require("path");
   var fs = require_graceful_fs();
@@ -3671,7 +3706,7 @@ var require_lockfile = __commonJS(function(exports, module) {
   exports.getLocks = getLocks;
 });
 
-// ../s7/node_modules/proper-lockfile/lib/adapter.js
+// node_modules/proper-lockfile/lib/adapter.js
 var require_adapter = __commonJS(function(exports, module) {
   var fs = require_graceful_fs();
   function createSyncFs(fs) {
@@ -3733,7 +3768,7 @@ var require_adapter = __commonJS(function(exports, module) {
   };
 });
 
-// ../s7/node_modules/proper-lockfile/index.js
+// node_modules/proper-lockfile/index.js
 var require_proper_lockfile = __commonJS(function(exports, module) {
   var lockfile = require_lockfile();
   var { toPromise, toSync, toSyncOptions } = require_adapter();
@@ -11334,6 +11369,10 @@ function processAlive(pid) {
     return error.code === "EPERM";
   }
 }
+var RUNNING_PROCESS;
+var init_process_alive = __esm(() => {
+  RUNNING_PROCESS = Object.freeze({ pid: process.pid, processAlive });
+});
 
 // src/core/runtime/process-identity.ts
 import { spawnSync as spawnSync2 } from "node:child_process";
@@ -11607,6 +11646,7 @@ var HOLDER_PROBES, GATE_FILE = "migration-gate.json", PROGRESS_FILE = "migration
 var init_migration_gate = __esm(() => {
   init_fs_atomic();
   init_platform_dirs2();
+  init_process_alive();
   init_process_identity();
   HOLDER_PROBES = {
     alive: (pid) => processAlive(pid),
@@ -13620,6 +13660,7 @@ var init_process_lock = __esm(() => {
   init_fs_atomic();
   init_fs_lock();
   init_lock_wait_allowance();
+  init_process_alive();
   init_process_identity();
   init_local_lock();
   HOLDER_PROBES2 = {

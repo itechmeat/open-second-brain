@@ -42,3 +42,13 @@ Nine runs were recorded on the merged base and on the changed tree and compared 
 The list of `tests/contract/dream-direction.test.ts` is empty: the unit imports no inner file, no shim, no host file and no later module.
 
 Of one hundred traced routes four load more files than on the base, all of them `brain_dream`, by one file, within the growth Decision 6 names. Exits, printed text and written files are equal on every route.
+
+## The door, the day check and the callers (tasks 4.2, 4.3, 5.1, 5.2, 6.1 to 6.3)
+
+`tests/contract/dream-door.test.ts` holds the 17 groups, the files each one loads, the types and the places that load on demand. `tests/contract/dream-callers.test.ts` leaves one operation out of the assembly of `dream run`, `brain dream`, the lane, the summary and a rejection. Each refuses it by name before its claim, its handlers or its first write. The lane reported such a defect as a failed task before; it gives its lease back and raises it now.
+
+The due day of the server and of the hook is covered in `tests/mcp/dream-day-check.test.ts` and `tests/hooks/active-inject-dream-day.test.ts`: one worker for two calls in parallel, the mark taken back after a failure, none started by a stale server, and a missing operation named on standard error while the answer goes on.
+
+Two faults of this change were found by existing tests and repaired. The server answered a `tools/list` sent directly after `initialize` first, because `initialize` waits now; a request waits for the opening in progress. And the settings verb refused the name of a device setting before the writer did, with a message that lacked the value; the writer refuses it again.
+
+A write of `dream.auto` clears the remembered owner check under the plain, the prefixed and the padded name, and a write of another key does not.

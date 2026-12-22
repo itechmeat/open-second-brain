@@ -2,8 +2,8 @@
  * The due path of the dream day check (change `dream-session-trigger`,
  * design D2 items 3 to 6): reached only when the day record does not
  * close the question by itself, so at most once a day per machine, plus
- * once per retry. Loaded on demand by `check.ts`: a session on a closed
- * day never loads the store, the owner fold or the spawn helper.
+ * once per retry. Loaded on demand by the callers of the
+ * look (`check.ts`): a session on a closed day never loads the store, the owner fold or the spawn helper.
  *
  *  1. Open the store, read the shared setting `dream.auto` and fold the
  *     dream owner; write what was learned into the record. No store, no
@@ -47,7 +47,7 @@ import {
   resolveSafeguardTimeoutMs,
   SAFEGUARD_DEFAULT_TIMEOUT_SECONDS,
 } from "../../brain/policy/index.ts";
-import { isoDateAt } from "../../paths/index.ts";
+import { isoDateAt, MissingOperationError, requirePolicyOperations } from "../../paths/index.ts";
 import { readDreamAuto } from "./auto.ts";
 import { claimMadeAt, createClaim, releaseClaim, removeClaimIf, type ClaimSeen } from "./claim.ts";
 import {
@@ -57,14 +57,13 @@ import {
 } from "./constants.ts";
 import { dreamAgentUnset, noOwnerLine, silentOwnerLineFor } from "./line.ts";
 import { retryDelayMs } from "./outcome.ts";
-import {
-  requireDetachedLauncher,
-  type DetachedCommandLauncher,
-} from "../../store-migration/detached-launcher.ts";
+import type { DetachedCommandLauncher } from "../../store-migration/detached-launcher.ts";
 import {
   dreamDayRecordWaits,
   dreamTriggerClaimPath,
   readDreamTriggerRecord,
+  requireDreamProcess,
+  requireTriggerPlace,
   unshowLine,
   updateDreamTriggerRecord,
   type DreamTriggerRecord,
@@ -189,10 +188,34 @@ export function judgeClaim(
   return age >= grace && !passLockHeld() ? "lost" : "standing";
 }
 
-/** The due path. Throws only what the caller swallows; never waits for a lock holder. */
-export function dueDreamDayCheck(input: DueCheckInput): DreamDayCheckResult {
-  const launcher = requireDetachedLauncher(input.launcher, "dream day check");
-  const { config, place, storeRoot, recordPath } = input;
+/**
+ * Run the due step with the input the look gave. It never fails its caller:
+ * a throw is swallowed and named on the standard error stream, but for an
+ * operation the caller left out, which is refused by name before the store
+ * is opened.
+ */
+export function runDueDreamDay(input: DueCheckInput): DreamDayCheckResult {
+  requireTriggerPlace(input?.place, "runDueDreamDay");
+  requirePolicyOperations(input.place, ["writeWarning"], "runDueDreamDay");
+  requireDreamProcess(input.process, "runDueDreamDay");
+  requirePolicyOperations(input.launcher, ["command", "spawn"], "runDueDreamDay");
+  try {
+    return startDueDay(input);
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
+    try {
+      const message = err instanceof Error ? err.message : String(err);
+      input.place.writeWarning(`open-second-brain: the dream day check failed: ${message}\n`);
+    } catch {
+      // a closed stream: nothing more to say
+    }
+    return NOTHING;
+  }
+}
+
+/** The due path itself; never waits for a lock holder. */
+function startDueDay(input: DueCheckInput): DreamDayCheckResult {
+  const { launcher, config, place, storeRoot, recordPath } = input;
   const nowMs = input.now();
   const today = isoDateAt({ nowMs: nowMs });
   const update = (change: (r: DreamTriggerRecord) => DreamTriggerRecord | null) =>

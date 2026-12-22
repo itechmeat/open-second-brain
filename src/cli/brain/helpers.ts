@@ -25,6 +25,7 @@
  * file because they are tiny and called by every verb.
  */
 
+import type { DreamStatusOperations } from "../../core/dream/index.ts";
 import {
   defaultConfigPath,
   resolveAgentName,
@@ -35,7 +36,6 @@ import { formatLocalTimestamp } from "../../core/brain/present-time.ts";
 import { isoSecond } from "../../core/brain/time.ts";
 import { noVaultRoot } from "../../core/runtime/platform-dirs.ts";
 import { servedVault, configuredVaultMissing } from "../../core/store/store-only.ts";
-import type { DreamStatusOperations } from "../../core/dream/pass-operations.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../../core/brain/policy/index.ts";
 import type {
   SessionSubmitPolicy,
@@ -459,7 +459,8 @@ export async function doctorReadOperations(): Promise<
     DreamStatusOperations["decisions"] &
     DreamStatusOperations["settings"]
 > {
-  const { loadDreamStatusOperations } = await import("../../core/dream/pass-operations.ts");
+  const { openDream } = await import("../../core/dream/index.ts");
+  const { loadDreamStatusOperations } = await openDream().operations();
   const { decisions, settings } = await loadDreamStatusOperations();
   const rules = await (
     await import("../../core/rules/index.ts")

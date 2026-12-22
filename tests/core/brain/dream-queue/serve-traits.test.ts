@@ -47,7 +47,11 @@ import { openDreamExecutor, type DreamExecutorServer } from "../../../../src/mcp
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { testDreamOperations, testDreamStatus } from "../../../helpers/dream-operations.ts";
+import {
+  testDreamExecutor,
+  testDreamOperations,
+  testDreamStatus,
+} from "../../../helpers/dream-operations.ts";
 
 const SERVED = "fixture-served";
 const BOUND = "fixture-bound";
@@ -165,6 +169,7 @@ function server(
     now: f.still(),
   });
   const opened = openDreamExecutor({
+    dream: testDreamExecutor,
     preferencePageProse: testDreamOperations.preferencePageProse,
     env: { [DREAM_RUN_ENV]: run.record.run, [DREAM_TOKEN_ENV]: run.token },
     configPath: f.configPath,

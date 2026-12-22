@@ -962,6 +962,7 @@ async function ensureVaultCurrentJudged(
   try {
     maintainDreamOwner(vault, machinePlace(opts.configPath));
   } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     errors.push(`dream-owner: ${message(e)}`);
   }
 

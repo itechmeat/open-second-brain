@@ -39,7 +39,11 @@ import { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { testDreamStatus, testDreamOperations } from "../../../helpers/dream-operations.ts";
+import {
+  testDreamStatus,
+  testDreamExecutor,
+  testDreamOperations,
+} from "../../../helpers/dream-operations.ts";
 
 const SEVEN = [
   "topic-route",
@@ -132,6 +136,7 @@ function servedItems(): Array<Record<string, unknown>> {
   });
   const opened = openDreamExecutor({
     preferencePageProse: testDreamOperations.preferencePageProse,
+    dream: testDreamExecutor,
     env: {
       [dreamSession.DREAM_RUN_ENV]: record.run,
       [CREDENTIAL_ENV]: String(Object.values(credential)[0]),

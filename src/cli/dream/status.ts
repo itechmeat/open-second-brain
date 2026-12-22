@@ -1,3 +1,4 @@
+import { openDream } from "../../core/dream/index.ts";
 import { defaultConfigPath, machinePlace } from "../../core/config.ts";
 /**
  * `o2b dream status [--vault <path>] [--config <file>] [--json]` (change
@@ -9,26 +10,10 @@ import { defaultConfigPath, machinePlace } from "../../core/config.ts";
  */
 
 import { resolveVault } from "../../core/config.ts";
-import {
-  describeReplayStatus,
-  replayStatus,
-  replayStatusJson,
-} from "../../core/dream/replay/status-view.ts";
-import {
-  describeQueueStatus,
-  queueStatus,
-  queueSummaryJson,
-  waitingByOperation,
-} from "../../core/dream/queue/status-view.ts";
 // The topic and board operations register at module load; the queue view
 // reads from the registry who answers each item.
 import "../../core/topics/decide-operations.ts";
 import "../../core/board/dream-operations.ts";
-import {
-  describeDreamDay,
-  dreamDayStatus,
-  dreamDayStatusJson,
-} from "../../core/dream/trigger/status.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
 import { sortedReplacer } from "../helpers.ts";
@@ -55,30 +40,30 @@ async function statusUnderConfig({ flags, positional }: ParsedArgs): Promise<num
   const configPath = (flags["config"] as string | undefined) ?? defaultConfigPath();
   const place = machinePlace(configPath);
   const vault = (flags["vault"] as string | undefined) ?? resolveVault(configPath);
-  const { loadDreamStatusOperations } = await import("../../core/dream/pass-operations.ts");
-  const { decisions, settings } = await loadDreamStatusOperations();
-  const day = dreamDayStatus(vault, place, { settings });
-  const queue = queueStatus(vault, {
+  const dream = await openDream().groups("operations", "dayStatus", "queueStatus", "replayStatus");
+  const { decisions, settings } = await dream.loadDreamStatusOperations();
+  const day = dream.dreamDayStatus(vault, place, { settings });
+  const queue = dream.queueStatus(vault, {
     place,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     decisions,
   });
-  const waiting = waitingByOperation(queue, {
+  const waiting = dream.waitingByOperation(queue, {
     place,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     decisions,
   });
-  const replay = replayStatus(vault, { place, queue });
+  const replay = dream.replayStatus(vault, { place, queue });
   if (flags["json"] === true) {
     process.stdout.write(
       `${JSON.stringify(
         {
           ok: true,
-          ...dreamDayStatusJson(day),
-          replay: replayStatusJson(replay),
-          queue: queueSummaryJson(queue, waiting),
+          ...dream.dreamDayStatusJson(day),
+          replay: dream.replayStatusJson(replay),
+          queue: dream.queueSummaryJson(queue, waiting),
         },
         sortedReplacer,
         2,
@@ -87,9 +72,9 @@ async function statusUnderConfig({ flags, positional }: ParsedArgs): Promise<num
     return 0;
   }
   const lines = [
-    ...describeDreamDay(day),
-    ...describeReplayStatus(replay),
-    ...describeQueueStatus(queue, waiting),
+    ...dream.describeDreamDay(day),
+    ...dream.describeReplayStatus(replay),
+    ...dream.describeQueueStatus(queue, waiting),
   ];
   process.stdout.write(`${lines.join("\n")}\n`);
   return 0;

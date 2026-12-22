@@ -19,27 +19,8 @@ import { machinePlace } from "../../core/config.ts";
  * made earlier does not block it.
  */
 
-import { forgetDreamOwnerCheck } from "../../core/dream/trigger/forget.ts";
-import { replayStatus, replayStatusJson } from "../../core/dream/replay/status-view.ts";
+import { openDream, type DreamOwnerReleaseResult } from "../../core/dream/index.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
-import { openDreamOwnerStore } from "../../core/dream/owner/gate.ts";
-import {
-  DreamOwnerCoverageUnreadableError,
-  releaseDreamOwner,
-  takeDreamOwner,
-  type DreamOwnerReleaseResult,
-} from "../../core/dream/owner/owner.ts";
-import {
-  configuredAgentName,
-  describeDreamOwnerStatus,
-  dreamOwnerStatus,
-} from "../../core/dream/owner/status.ts";
-import {
-  queueStatus,
-  dreamAgentStatus,
-  queueSummaryJson,
-  waitingByOperation,
-} from "../../core/dream/queue/status-view.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -72,10 +53,28 @@ async function toolBrainDreamOwner(
   if (operation !== "status" && !local) throw new MCPError(INVALID_PARAMS, LOCAL_REACH_ONLY);
   const vault = contextVault(ctx);
   const place = machinePlace(ctx.configPath ?? undefined);
-  const { loadDreamStatusOperations } = await import("../../core/dream/pass-operations.ts");
+  const door = openDream();
+  const {
+    configuredAgentName,
+    describeDreamOwnerStatus,
+    DreamOwnerCoverageUnreadableError,
+    dreamOwnerStatus,
+    openDreamOwnerStore,
+    releaseDreamOwner,
+    takeDreamOwner,
+  } = await door.owner();
+  const { loadDreamStatusOperations } = await door.operations();
   const { decisions, settings } = await loadDreamStatusOperations();
 
   if (operation === "status") {
+    const {
+      dreamAgentStatus,
+      queueStatus,
+      queueSummaryJson,
+      replayStatus,
+      replayStatusJson,
+      waitingByOperation,
+    } = await door.groups("queueStatus", "replayStatus");
     const status = dreamOwnerStatus(vault, { look: local, settings }, place);
     return {
       operation,
@@ -126,6 +125,8 @@ async function toolBrainDreamOwner(
     };
   }
 
+  // Loaded before the role moves: the check it clears is this machine's own.
+  const { forgetDreamOwnerCheck } = await door.forget();
   const opened = openDreamOwnerStore(vault, place);
   if (opened.store === null) {
     const status = dreamOwnerStatus(vault, { look: false, settings }, place);

@@ -1,13 +1,7 @@
-import { forgetDreamOwnerCheck } from "../../../core/dream/trigger/forget.ts";
+import { openDream, type DreamOwnerGroup } from "../../../core/dream/index.ts";
 import { machinePlace } from "../../../core/config.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { setPrimaryAgent, type SetPrimaryAgentResult } from "../../../core/brain/set-primary.ts";
-import { DreamNotOwnerError, openDreamOwnerStore } from "../../../core/dream/owner/gate.ts";
-import {
-  readDreamOwner,
-  takeDreamOwner,
-  withDreamPassLock,
-} from "../../../core/dream/owner/owner.ts";
 import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "../helpers.ts";
 
 /**
@@ -19,23 +13,24 @@ import { brainVerbContext, fail, ok, okJson, parse, resolveBrainAgent } from "..
  * Store-backed changes share the pass lock with live dream work.
  */
 function setPrimaryWithOwner<T>(
+  dream: DreamOwnerGroup,
   vault: string | null,
   config: string,
   writer: string,
   name: string | null,
   write: () => T,
-): T | DreamNotOwnerError {
-  const opened = openDreamOwnerStore(vault, machinePlace(config));
+): T | InstanceType<DreamOwnerGroup["DreamNotOwnerError"]> {
+  const opened = dream.openDreamOwnerStore(vault, machinePlace(config));
   if (opened.store === null) return write();
   const store = opened.store;
-  return withDreamPassLock(store, () => {
-    const current = readDreamOwner(store);
+  return dream.withDreamPassLock(store, () => {
+    const current = dream.readDreamOwner(store);
     const owner = current.owner;
     if (owner !== null && owner.device !== store.device) {
-      return new DreamNotOwnerError("elsewhere", owner, store.device, false);
+      return new dream.DreamNotOwnerError("elsewhere", owner, store.device, false);
     }
     if (owner !== null && name !== null) {
-      takeDreamOwner(store, name, { writer, authority: "human", force: false });
+      dream.takeDreamOwner(store, name, { writer, authority: "human", force: false });
     }
     return write();
   });
@@ -67,7 +62,6 @@ interface SettingsWriteApi {
  * writer; nothing under `Brain/` changes.
  */
 function setPrimaryInStore(
-  config: string,
   agent: string,
   name: string | null,
   settings: SettingsWriteApi,
@@ -75,7 +69,9 @@ function setPrimaryInStore(
   const write = {
     authority: "human" as const,
     agent,
-    forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(machinePlace(config)),
+    forgetDreamOwnerCheck: () => {
+      throw new Error("the write of the primary agent never clears the remembered owner check");
+    },
   };
   const result =
     name === null
@@ -118,12 +114,13 @@ export async function cmdBrainSetPrimary(argv: string[]): Promise<number> {
   try {
     const settings = await policy.settings();
     const agent = resolveBrainAgent(flags, config);
-    const bound = setPrimaryWithOwner(vault, config, agent, name, () =>
+    const owners = await openDream().owner();
+    const bound = setPrimaryWithOwner(owners, vault, config, agent, name, () =>
       vault === null || settings.brainSettingsFromStore()
-        ? setPrimaryInStore(config, agent, name, settings)
+        ? setPrimaryInStore(agent, name, settings)
         : setPrimaryAgent(vault, name),
     );
-    if (bound instanceof DreamNotOwnerError) {
+    if (bound instanceof owners.DreamNotOwnerError) {
       if (flags["json"]) {
         okJson({ ok: false, code: bound.code, owner: bound.owner, message: bound.message });
         return 1;

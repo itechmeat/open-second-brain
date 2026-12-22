@@ -4,6 +4,7 @@ import {
   loadDreamScanOperations,
   loadDreamStatusOperations,
 } from "../../src/core/dream/pass-operations.ts";
+import { openDream } from "../../src/core/dream/index.ts";
 import * as scan from "../../src/core/dream/dream-scan.ts";
 import * as window from "../../src/core/dream/replay/window.ts";
 import type { ScanResult } from "../../src/core/dream/dream-plan.ts";
@@ -11,6 +12,8 @@ import type { ScanResult } from "../../src/core/dream/dream-plan.ts";
 export const testDreamOperations = await loadDreamOperations();
 export const testDreamScanOperations = await loadDreamScanOperations();
 export const testDreamStatus = await loadDreamStatusOperations();
+/** What the server of an agent session serves with. */
+export const testDreamExecutor = await openDream().executor();
 
 export function scanBrain(
   vault: string | null,

@@ -13,7 +13,6 @@
  * `core/text/iso-time.ts`, the single source shared with the detectors.
  */
 
-import { machinePlace } from "../config.ts";
 import { existsSync, readFileSync } from "node:fs";
 
 import { atomicWriteText } from "../fs-atomic.ts";
@@ -24,7 +23,6 @@ import { isValidIsoInstant } from "../text/index.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { brainSettingsFromStore } from "../brain/policy/load.ts";
 import { setBrainSetting, unsetBrainSetting } from "../brain/policy/settings-write.ts";
-import { forgetDreamOwnerCheck } from "../dream/trigger/forget.ts";
 
 /** The shared setting the baseline is on a vault switched to the store. */
 const SILENCE_BEFORE_SETTING = "health.silence_before";
@@ -73,7 +71,9 @@ export async function writeHealthBaseline(
       configPath,
       authority: "human" as const,
       agent,
-      forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(machinePlace()),
+      forgetDreamOwnerCheck: () => {
+        throw new Error("the write of the health baseline never clears the remembered owner check");
+      },
     };
     if (value === null) unsetBrainSetting(ctx, SILENCE_BEFORE_SETTING);
     else setBrainSetting(ctx, SILENCE_BEFORE_SETTING, value);

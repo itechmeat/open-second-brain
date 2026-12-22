@@ -92,7 +92,6 @@ import {
   resolveAgentName,
   resolvePulseWatchIntervalS,
   resolveVault,
-  machinePlace,
 } from "../../config.ts";
 import { atomicWriteText } from "../../fs-atomic.ts";
 import { LockBusyError, withLocalLock, withLockWaitCap } from "../../store/local-lock.ts";
@@ -119,7 +118,6 @@ import { boardForBrowser } from "./web-board.ts";
 import type { PulseWebBoardBody } from "./web-page.ts";
 import { startPulseWeb, type PulseWebStart } from "./web-port.ts";
 import { writePulseProjectOrder } from "../../pulse/project-order.ts";
-import { forgetDreamOwnerCheck } from "../../dream/trigger/forget.ts";
 import { pulseMarkSeen } from "../../pulse/seen.ts";
 import {
   PulseWebRevision,
@@ -1022,7 +1020,11 @@ export async function startPulseWatch(
         vault: resolveVault(configPath),
         configPath,
         agent: resolveAgentName(configPath),
-        forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(machinePlace(configPath)),
+        forgetDreamOwnerCheck: () => {
+          throw new Error(
+            "the write of a pulse project name or order never clears the remembered owner check",
+          );
+        },
       });
       woken = true;
       waiting?.abort();

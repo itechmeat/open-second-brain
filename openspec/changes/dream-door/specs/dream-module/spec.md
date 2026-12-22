@@ -41,7 +41,7 @@ The directory `src/core/dream/` SHALL be the declared module `core/dream`, with 
 
 ### Requirement: Every value is a member of a group
 
-`openDream()` SHALL return a handle with the method `groups` and one method for each of its 16 groups: `pass`, `scan`, `step`, `staged`, `owner`, `creation`, `run`, `dayLook`, `dayDue`, `dayStatus`, `forget`, `queue`, `queueStatus`, `replayStatus`, `agent` and `executor`. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. Opening the handle SHALL load no file and hold no state.
+`openDream()` SHALL return a handle with the method `groups` and one method for each of its 17 groups: `pass`, `operations`, `scan`, `step`, `staged`, `owner`, `creation`, `run`, `dayLook`, `dayDue`, `dayStatus`, `forget`, `queue`, `queueStatus`, `replayStatus`, `agent` and `executor`. A group method SHALL load exactly its pinned files by literal relative dynamic imports and return the identical bindings they declare. Opening the handle SHALL load no file and hold no state.
 
 #### Scenario: A group is loaded
 

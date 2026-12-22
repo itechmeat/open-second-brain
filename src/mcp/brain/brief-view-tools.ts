@@ -1,3 +1,5 @@
+import { MissingOperationError } from "../../core/paths/index.ts";
+import { openDream } from "../../core/dream/index.ts";
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath, machinePlace } from "../../core/config.ts";
@@ -41,7 +43,6 @@ import { buildWeeklySynthesis, weeklyBoard } from "../../core/brain/temporal/wee
 import { loadTemporalConfigSafe } from "../../core/brain/policy/config-exports.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import { renderDigest, type DigestFormat } from "../../core/delivery/digest.ts";
-import { dream } from "../../core/dream/dream.ts";
 import {
   buildOperatorSummary,
   type SummaryDoctorPass,
@@ -579,7 +580,7 @@ export async function toolBrainOperatorSummary(
   let dreamError: string | undefined;
   const policy = await openRulePolicy();
   if (includeDream) {
-    const { loadDreamOperations } = await import("../../core/dream/pass-operations.ts");
+    const { dream, loadDreamOperations } = await openDream().groups("pass", "operations");
     const operations = await loadDreamOperations();
     try {
       // The one view behind this dispatcher that runs a consolidation
@@ -600,6 +601,8 @@ export async function toolBrainOperatorSummary(
         ...(onProgress !== undefined ? { onProgress } : {}),
       });
     } catch (err) {
+      // An operation this tool left out is no failure of the pass: it is refused by name.
+      if (err instanceof MissingOperationError) throw err;
       // Surface the failure so callers know the dashboard is missing
       // verification + dream signals; do not silently produce a
       // partial envelope.

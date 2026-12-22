@@ -55,7 +55,7 @@
 
 import { join } from "node:path";
 
-import { resolveAgentName, readDeviceId, machinePlace } from "../config.ts";
+import { resolveAgentName, readDeviceId } from "../config.ts";
 import { buildRecord, type StoreRecord } from "../store/envelope.ts";
 import { observeClock } from "../store/clock-store.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
@@ -123,7 +123,6 @@ import { replacesHintDue, type ReplacesHintResult } from "./replace-plan.ts";
 import { planName } from "./name-change.ts";
 import { callerProjectLetters, ownerAdoptCommand } from "./owner-command.ts";
 import { pulseNamesWriteLocked, type PulseNameContext } from "./project-names.ts";
-import { forgetDreamOwnerCheck } from "../dream/trigger/forget.ts";
 import { pulseProjectNamesOf } from "./project-name-read.ts";
 import { parseSpelling } from "./resolver.ts";
 import { requirePulseViewOperations, type PulseViewOperations } from "./view-operations.ts";
@@ -648,7 +647,11 @@ function writeLocked(
     vault: call.vault ?? null,
     configPath: call.configPath,
     agent,
-    forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(machinePlace(call.configPath)),
+    forgetDreamOwnerCheck: () => {
+      throw new Error(
+        "the write of a pulse project name or order never clears the remembered owner check",
+      );
+    },
   };
   let nameKey: string | null = null;
   // The hint of design D9.3: the first new notice of the batch, and whether

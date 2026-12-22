@@ -1,9 +1,9 @@
+import { openDream, type DreamScanGroup } from "../../../core/dream/index.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import {
   resolveAgentName,
   resolveNearDuplicateRetireSiblingsEnabled,
 } from "../../../core/config.ts";
-import { requireDreamScanOperations, scanBrain } from "../../../core/dream/dream-scan.ts";
 import { READ_ALL_REFS } from "../../../core/brain/near-duplicate.ts";
 import { preferencePath } from "../../../core/brain/paths.ts";
 import { isoDate, isoSecond } from "../../../core/brain/time.ts";
@@ -74,8 +74,14 @@ export async function cmdBrainReject(argv: string[]): Promise<number> {
   const reasonText = String(flags["reason"]).trim();
 
   // The scan below runs after the retirement and only warns when it fails,
-  // so what it needs is checked here, before anything is written.
-  const scanOperations = requireDreamScanOperations(rules, "brain reject");
+  // so it is loaded and what it needs is checked here, before anything is
+  // written.
+  let preferencesOf: (() => ReturnType<DreamScanGroup["scanBrain"]>["preferences"]) | null = null;
+  if (resolveNearDuplicateRetireSiblingsEnabled(config)) {
+    const { requireDreamScanOperations, scanBrain } = await openDream().scan();
+    const operations = requireDreamScanOperations(rules, "brain reject");
+    preferencesOf = () => scanBrain(vault, { operations, configPath: config }).preferences;
+  }
   try {
     rules.moveToRetired(vault, path, "user-rejected", {
       now,
@@ -114,15 +120,10 @@ export async function cmdBrainReject(argv: string[]): Promise<number> {
   // vault, hence READ_ALL_REFS. Off, the output is unchanged. The retire
   // has already happened, so a failing scan is a warning, never an error.
   let siblings: ReadonlyArray<RetireSibling> = [];
-  if (resolveNearDuplicateRetireSiblingsEnabled(config)) {
+  if (preferencesOf !== null) {
     try {
       siblings = rules.planRetireSiblings(
-        rules.retireSiblingPool(
-          scanBrain(vault, {
-            operations: scanOperations,
-            configPath: config,
-          }).preferences.map((p) => p.pref),
-        ),
+        rules.retireSiblingPool(preferencesOf().map((p) => p.pref)),
         [
           {
             id: `pref-${slug}`,

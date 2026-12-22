@@ -7,6 +7,7 @@ import { AGENT_PROGRAMS } from "../../src/core/runtime/run-program.ts";
 import { testPlace } from "./dream-place.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import * as check from "../../src/core/dream/trigger/check.ts";
+import { runDueDreamDay, type DreamDayCheckResult } from "../../src/core/dream/trigger/due.ts";
 import type { DreamDayCheckOptions } from "../../src/core/dream/trigger/check.ts";
 import * as lane from "../../src/core/upkeep/maintenance/lane-tasks.ts";
 import * as decide from "../../src/core/topics/decide-auto.ts";
@@ -57,17 +58,19 @@ export type {
 } from "../../src/core/upkeep/maintenance/lane-tasks.ts";
 export type { DreamDayCheckResult } from "../../src/core/dream/trigger/due.ts";
 
+/** The whole check, as a caller of the look runs it: the due step only when the look asks for it. */
 export function dreamDayCheck(
-  config: Parameters<typeof check.dreamDayCheck>[0],
+  config: Parameters<typeof check.dreamDayLook>[0],
   options: Omit<DreamDayCheckOptions, "launcher" | "place" | "process"> &
     Partial<Pick<DreamDayCheckOptions, "launcher" | "place" | "process">> = {},
-): ReturnType<typeof check.dreamDayCheck> {
-  return check.dreamDayCheck(config, {
+): DreamDayCheckResult {
+  const look = check.dreamDayLook(config, {
     place: testPlace(config?.path),
     process: RUNNING_PROCESS,
     ...options,
     launcher: options.launcher ?? hostDetachedLauncher(),
   });
+  return "due" in look ? runDueDreamDay(look.due) : look.result;
 }
 
 export function buildLaneTasks(

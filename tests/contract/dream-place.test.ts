@@ -33,7 +33,8 @@ import type {
   DreamProcess,
 } from "../../src/core/dream/place.ts";
 import { replayStatus } from "../../src/core/dream/replay/status-view.ts";
-import { dreamDayCheck } from "../../src/core/dream/trigger/check.ts";
+import { dreamDayLook } from "../../src/core/dream/trigger/check.ts";
+import { runDueDreamDay } from "../../src/core/dream/trigger/due.ts";
 import { DREAM_TRIGGER_CLAIM_GRACE_MS } from "../../src/core/dream/trigger/constants.ts";
 import { forgetDreamOwnerCheck } from "../../src/core/dream/trigger/forget.ts";
 import {
@@ -164,8 +165,8 @@ const TAKES_TRIGGER_PLACE: Readonly<Record<string, Entry>> = {
   dreamTriggerLocation: (h) =>
     dreamTriggerLocation(discoverConfig(brains.given.configPath), h.place),
   forgetDreamOwnerCheck: (h) => forgetDreamOwnerCheck(h.place),
-  dreamDayCheck: (h) =>
-    dreamDayCheck(discoverConfig(brains.given.configPath), {
+  dreamDayLook: (h) =>
+    dreamDayLook(discoverConfig(brains.given.configPath), {
       place: h.place,
       process: h.process,
       launcher: hostDetachedLauncher(),
@@ -219,12 +220,55 @@ describe("an absent part of the machine record is refused by name before the fir
     },
   );
 
-  test.each(["holdDreamRunClaim", "dreamDayCheck"])("%s, the process record", async (name) => {
+  test.each(["holdDreamRunClaim", "dreamDayLook"])("%s, the process record", async (name) => {
     const entry = (TAKES_PLACE[name] ?? TAKES_TRIGGER_PLACE[name])!;
     for (const member of ["pid", "processAlive"] as const) {
       const handed = complete();
       await expectRefused(entry, { ...handed, process: without(handed.process, member) }, member);
     }
+  });
+
+  test("both steps of the day check, the launcher and the line writer", async () => {
+    const config = discoverConfig(brains.given.configPath);
+    const input = (h: Handed) => ({
+      place: h.place,
+      process: h.process,
+      launcher: hostDetachedLauncher(),
+    });
+    const due = (h: Handed, over: object = {}) =>
+      runDueDreamDay({
+        ...input(h),
+        config,
+        storeRoot: brains.given.store,
+        recordPath: `${brains.given.store}/none.json`,
+        now: Date.now,
+        env: process.env,
+        notes: false,
+        ...over,
+      });
+    for (const member of ["command", "spawn"] as const) {
+      const launcher = without(hostDetachedLauncher(), member);
+      await expectRefused((h) => dreamDayLook(null, { ...input(h), launcher }), complete(), member);
+      await expectRefused((h) => due(h, { launcher }), complete(), member);
+    }
+    for (const member of ["writeWarning", "dirs", "vault", "machineVault"] as const) {
+      const handed = complete();
+      const lacking = { ...handed, place: without(handed.place, member) };
+      await expectRefused((h) => dreamDayLook(null, input(h)), lacking, member);
+      await expectRefused((h) => due(h), lacking, member);
+    }
+    const handed = complete();
+    const lacking = { ...handed, process: without(handed.process, "processAlive") };
+    await expectRefused((h) => due(h), lacking, "processAlive");
+  });
+
+  test("the forgotten owner check, the configuration it is keyed by", async () => {
+    const handed = complete();
+    await expectRefused(
+      (h) => forgetDreamOwnerCheck(h.place),
+      { ...handed, place: without(handed.place, "config") },
+      "config",
+    );
   });
 
   test.each(["runAgentExecutor", "checkDreamAgent"])("%s, the agent's host", async (name) => {

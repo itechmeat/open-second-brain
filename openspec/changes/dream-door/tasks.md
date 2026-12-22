@@ -64,19 +64,19 @@ Each of 3.4 to 3.6 begins with the failing rows of G6 for its port and brings th
 ## 4. Refusals (design Decision 5)
 
 - [ ] 4.1 One line of evidence for each catch of the unit and of its callers. A line without a case of G6 gets one.
-- [ ] 4.2 The callers of rule 3 check their members before their block of best effort: `brain reject` before the retirement, the doctor before its loop, `ensure-current.ts`, the summary, the brief and the lane.
-- [ ] 4.3 The hook, the server and the worker of Decision 5: a missing member leaves the injection, the handshake and the claim intact and is on standard error by name.
+- [x] 4.2 The callers of rule 3 check their members before their block of best effort: `brain reject` before the retirement, the doctor before its loop, `ensure-current.ts`, the summary, the brief and the lane.
+- [x] 4.3 The hook, the server and the worker of Decision 5: a missing member leaves the injection, the handshake and the claim intact and is on standard error by name.
 
 ## 5. The day check (design Decision 6)
 
-- [ ] 5.1 After 6.1. Split `trigger/check.ts` into the look and the due step, without `require`, together with its two callers: the session hook awaits the due step only when the look asks for it, and the server marks the day before it waits, reads the stamp again after it, and takes the mark back on a failure. `handleInitialize` is awaited.
-- [ ] 5.2 Tests: a closed day loads and writes nothing new, a due day starts one worker, two parallel calls start one worker, a stale server starts none and looks again, a note that did not reach the session is shown later.
+- [x] 5.1 After 6.1. Split `trigger/check.ts` into the look and the due step, without `require`, together with its two callers: the session hook awaits the due step only when the look asks for it, and the server marks the day before it waits, reads the stamp again after it, and takes the mark back on a failure. `handleInitialize` is awaited.
+- [x] 5.2 Tests: a closed day loads and writes nothing new, a due day starts one worker, two parallel calls start one worker, a stale server starts none and looks again, a note that did not reach the session is shown later.
 
 ## 6. Door and consumers (design Decision 7)
 
-- [ ] 6.1 Write `index.ts`, `open.ts` and `tests/contract/dream-door.test.ts`.
+- [x] 6.1 Write `index.ts`, `open.ts` and `tests/contract/dream-door.test.ts`.
 - [ ] 6.2 Move the commands, then the tools and the server, then the lane and `review-candidates.ts`. Compare load sets after each step.
-- [ ] 6.3 `brain settings` and the settings tool load the group `forget` before the write, only when `resolveSettingName` gives `dream.auto`; test the prefixed and the padded name. The writers that never write that key pass the operation that raises.
+- [x] 6.3 `brain settings` and the settings tool load the group `forget` before the write, only when `resolveSettingName` gives `dream.auto`; test the prefixed and the padded name. The writers that never write that key pass the operation that raises.
 - [ ] 6.4 Turn the type imports of recorded importers to the door. Pin the recorded edges.
 - [ ] 6.5 Write `tests/cli/dream-routes.test.ts`. Lower pins with slack. State the times.
 

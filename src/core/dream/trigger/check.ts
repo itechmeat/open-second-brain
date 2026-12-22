@@ -9,11 +9,13 @@
  * The closed-day path costs the machine config the caller already loaded
  * and one small device-local file (`record.ts`): it returns when the day
  * is closed, the retry time has not come, automatic dream is off, or this
- * device is not the owner as read today. Only otherwise does it load the
- * due path (`due.ts`), which opens the store.
+ * device is not the owner as read today. Otherwise it answers with the input of
+ * the due step (`due.ts`), which the caller loads and runs: that step opens
+ * the store, and a closed day never pays for it.
  *
  * It never fails its caller: every throw is swallowed and named on the
- * standard error stream. It does not run inside a dream session (the
+ * standard error stream, but for an operation the caller left out, which is
+ * refused by name before anything is read. It does not run inside a dream session (the
  * marker of `core/paths/session-adapter.ts`), nor on a machine whose
  * environment turns automatic dream off (`OPEN_SECOND_BRAIN_DREAM_AUTO`).
  */
@@ -21,11 +23,16 @@
 import { statSync } from "node:fs";
 
 import type { ConfigDiscovery } from "../../types.ts";
-import { insideDreamSession, isoDateAt, requirePolicyOperations } from "../../paths/index.ts";
+import {
+  insideDreamSession,
+  isoDateAt,
+  MissingOperationError,
+  requirePolicyOperations,
+} from "../../paths/index.ts";
 import { dreamAutoOffByEnv } from "./constants.ts";
 import type { DetachedCommandLauncher } from "../../store-migration/detached-launcher.ts";
 import type { DreamPlace, DreamProcess } from "../place.ts";
-import type { DreamDayCheckResult } from "./due.ts";
+import type { DreamDayCheckResult, DueCheckInput } from "./due.ts";
 import {
   configuredTriggerStoreRoot,
   dreamDayClosed,
@@ -42,7 +49,10 @@ import {
 
 export type { DreamDayCheckResult } from "./due.ts";
 
-type DueModule = typeof import("./due.ts");
+/** What the look found: the answer of the check, or the input of the due step that gives it. */
+export type DreamDayLook =
+  | { readonly result: DreamDayCheckResult }
+  | { readonly due: DueCheckInput };
 
 export interface DreamDayCheckOptions {
   /** This machine under the config the check is given. */
@@ -67,18 +77,12 @@ export interface DreamDayCheckOptions {
   readonly vault?: string | null;
 }
 
-const NOTHING: DreamDayCheckResult = Object.freeze({ started: false });
+const CLOSED: DreamDayLook = Object.freeze({ result: Object.freeze({ started: false }) });
 
-function due(): DueModule {
-  // Loaded only when the record does not answer: the closed-day path
-  // never pays for the store, the owner fold or the spawn helper.
-  return require("./due.ts") as DueModule;
-}
-
-function check(config: ConfigDiscovery, options: DreamDayCheckOptions): DreamDayCheckResult {
+function look(config: ConfigDiscovery, options: DreamDayCheckOptions): DreamDayLook {
   const { place } = options;
   const env = options.env ?? place.dirs().env;
-  if (insideDreamSession(env) || dreamAutoOffByEnv(env)) return NOTHING;
+  if (insideDreamSession(env) || dreamAutoOffByEnv(env)) return CLOSED;
   const now = options.now ?? Date.now;
   const notes = options.notes === true;
   // The store root and the record's state root both from the caller's
@@ -91,60 +95,64 @@ function check(config: ConfigDiscovery, options: DreamDayCheckOptions): DreamDay
   if (record !== null) {
     const checkedToday = record.owner_checked_day === today;
     const lineDue = notes && record.line.text !== null && record.line.shown_day !== today;
-    const withLine = (): DreamDayCheckResult => {
-      if (!lineDue) return NOTHING;
+    const withLine = (): DreamDayLook => {
+      if (!lineDue) return CLOSED;
       const shown = showLineOnce(recordPath, storeRoot, today);
       return shown === undefined
-        ? NOTHING
-        : { started: false, note: shown.text, unshow: shown.unshow };
+        ? CLOSED
+        : { result: { started: false, note: shown.text, unshow: shown.unshow } };
     };
     // Not the owner (or no owner), as read today.
     if (checkedToday && record.owner !== null && !record.owner.mine) return withLine();
-    if (checkedToday && record.auto === false) return NOTHING;
+    if (checkedToday && record.auto === false) return CLOSED;
     // A closed day ahead of the clock counts as closed (`dreamDayClosed`).
     if (dreamDayClosed(record, today)) return withLine();
-    if (dreamDayRecordWaits(record, nowMs)) return NOTHING;
+    if (dreamDayRecordWaits(record, nowMs)) return CLOSED;
   }
   // No store at the configured root: nothing to start, and no state is
   // kept for a store that does not exist. One look, no store module.
-  if (!dreamTriggerStoreExists(storeRoot)) return NOTHING;
-  return due().dueDreamDayCheck({
-    launcher: options.launcher,
-    config,
-    place,
-    process: options.process,
-    storeRoot,
-    recordPath,
-    now,
-    env,
-    notes,
-    ...(options.vault !== undefined ? { vault: options.vault } : {}),
-  });
+  if (!dreamTriggerStoreExists(storeRoot)) return CLOSED;
+  return {
+    due: {
+      launcher: options.launcher,
+      config,
+      place,
+      process: options.process,
+      storeRoot,
+      recordPath,
+      now,
+      env,
+      notes,
+      ...(options.vault !== undefined ? { vault: options.vault } : {}),
+    },
+  };
 }
 
 /**
- * Check whether a dream pass is due and start it when it is. `config` is
- * the machine config the caller loaded (`null`: none could be read, and
- * nothing is checked).
+ * Look whether a dream pass may be due. `config` is the machine config the
+ * caller loaded (`null`: none could be read, and nothing is checked). When
+ * the answer holds `due`, the caller runs `runDueDreamDay` with it.
  */
-export function dreamDayCheck(
+export function dreamDayLook(
   config: ConfigDiscovery | null,
   options: DreamDayCheckOptions,
-): DreamDayCheckResult {
-  requireTriggerPlace(options?.place, "dreamDayCheck");
-  requirePolicyOperations(options.place, ["writeWarning"], "dreamDayCheck");
-  requireDreamProcess(options.process, "dreamDayCheck");
-  if (config === null) return NOTHING;
+): DreamDayLook {
+  requireTriggerPlace(options?.place, "dreamDayLook");
+  requirePolicyOperations(options.place, ["writeWarning"], "dreamDayLook");
+  requireDreamProcess(options.process, "dreamDayLook");
+  requirePolicyOperations(options.launcher, ["command", "spawn"], "dreamDayLook");
+  if (config === null) return CLOSED;
   try {
-    return check(config, options);
+    return look(config, options);
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     try {
       const message = err instanceof Error ? err.message : String(err);
       options.place.writeWarning(`open-second-brain: the dream day check failed: ${message}\n`);
     } catch {
       // a closed stream: nothing more to say
     }
-    return NOTHING;
+    return CLOSED;
   }
 }
 
