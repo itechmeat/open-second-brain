@@ -495,6 +495,13 @@ test("a bound counts only the commits git gives in a readable form, newest first
   expect(storedShas()).not.toContain(older!);
 });
 
+test("a bound that is no whole positive number is taken as the next one below, at least one", () => {
+  commitRange(1, 4);
+  expect(ingestGitHistory(vault, repo, { maxCount: 2.5 }).newCommits).toBe(2);
+  rmSync(gitStoreDir(vault, repoKey(repo)), { recursive: true });
+  expect(ingestGitHistory(vault, repo, { maxCount: Number.NaN }).newCommits).toBe(1);
+});
+
 test("a first run that git breaks off stores no mark", () => {
   commitFile("a/file.txt", "one", "first");
   commitFile("b/file.txt", "two", "second");

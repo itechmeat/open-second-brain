@@ -256,7 +256,7 @@ export function ingestGitHistory(
   assertVaultIdentityForWrite(vault);
   const repo = resolve(repoPath);
   const key = deriveRepoKey(repo);
-  const maxCount = opts.maxCount ?? DEFAULT_MAX_COUNT;
+  const maxCount = Math.max(1, Math.floor(opts.maxCount ?? DEFAULT_MAX_COUNT) || 1);
   const now = (opts.now ?? new Date()).toISOString();
 
   // Watermark probe decides the walk mode; degraded probes re-scan.
