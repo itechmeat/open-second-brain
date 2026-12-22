@@ -71,19 +71,19 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 
 ## 0. Base of the first pull request
 
-- [ ] 0.1 Update the branch to the merged base; `bun run boundaries:check -- --base origin/main` is clean. Confirm that `search-door` is merged, and whether `init-store.ts` lies in `install/` and the correction is merged.
-- [ ] 0.2 `bun run boundaries:measure -- --save "$T/base1" --base origin/main`. Repeat every count of the design. Trace the routes of Decision 6 and those it calls not traced, each in a fresh process on scratch homes. Correct the design where a figure differs.
+- [ ] 0.1 Update the branch to the merged base; `bun run boundaries:check -- --base origin/main` is clean. Confirm that `search-door` is merged, and whether `init-store.ts` lies in `install/` and the correction is merged. The branch holds the correction, the search door and the move of `init-store.ts`, and the check is clean. The search door and the correction are not on `main` yet.
+- [ ] 0.2 `bun run boundaries:measure -- --save "$T/base1" --base origin/main`. Repeat every count of the design. Trace the routes of Decision 6 and those it calls not traced, each in a fresh process on scratch homes. Correct the design where a figure differs. Saved and traced on the base with the corrections; `evidence.md` has the figures. The shared server and its clients, the installed watch service and the migration workers are not traced.
 - [x] 0.3 Read each catch block of install and serving, and each in their callers around an operation of Decision 4. Sort them by the three rules of Decision 5 and complete its table.
-- [ ] 0.4 On scratch homes save what install, a second install, check, uninstall and update print and write for every adapter. They are the comparison of 6.2.
+- [x] 0.4 On scratch homes save what install, a second install, check, uninstall and update print and write for every adapter. They are the comparison of 6.2.
 
 ## 1. Safety tests, before any change
 
-- [ ] 1.1 Take the tests of G1, G2 and G3 from the merged correction and see each fail with its guard removed.
+- [x] 1.1 Take the tests of G1, G2 and G3 from the merged correction and see each fail with its guard removed.
 - [x] 1.2 `tests/contract/openclaw-reach.test.ts` for G9: the exact list of files the entry reaches that import `node:child_process`, and no path of serving, `bun:ffi` or a host door.
 - [x] 1.3 The parts of `tests/contract/host-two-vaults.test.ts` for install (G7, G8).
 - [x] 1.4 The promise tests of install and serving through today's paths. Reuse a test the design names where it holds the promise, and say so in the file.
 - [x] 1.5 The load test of the host routes with the traced figures of 0.2 as upper limits, in `tests/cli/install-verb.test.ts`, which starts the command line already, and the same figures in `evidence.md`.
-- [ ] 1.6 Report every row that turned red for a reason the design does not name. It goes into the correction `host-file-and-history-guards`.
+- [x] 1.6 Report every row that turned red for a reason the design does not name. It goes into the correction `host-file-and-history-guards`.
 
 ## 2. Names
 
@@ -123,10 +123,10 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 
 ## 6. Acceptance of the first pull request
 
-- [ ] 6.1 Run `--compare` against `$T/base1` with `--declared 2`, write `accepted-loads.json` from its `added` lines, and check each file against the table of Decision 6. A file the table lacks is removed from the load, not added to the table.
-- [ ] 6.2 No `inner` line for the two modules; `bun run boundaries:check -- --base origin/main` reports no finding; `--compare` with `--accept` reports none.
-- [ ] 6.3 Repeat 0.4 and compare: bytes, modes, links and printed text are equal, or differ only by the merged correction.
-- [ ] 6.4 The violations of Decision 1 for this pull request, each seen to fail and restored. The checks of `CLAUDE.md` and the package list: type check, lint, catalogue, mirrors, OpenClaw bundle when its bytes change, the whole suite in four shards.
+- [x] 6.1 Run `--compare` against `$T/base1` with `--declared 2`, write `accepted-loads.json` from its `added` lines, and check each file against the table of Decision 6. A file the table lacks is removed from the load, not added to the table.
+- [x] 6.2 No `inner` line for the two modules; `bun run boundaries:check -- --base origin/main` reports no finding; `--compare` with `--accept` reports none.
+- [x] 6.3 Repeat 0.4 and compare: bytes, modes, links and printed text are equal, or differ only by the merged correction.
+- [ ] 6.4 The violations of Decision 1 for this pull request, each seen to fail and restored. The checks of `CLAUDE.md` and the package list: type check, lint, catalogue, mirrors, OpenClaw bundle when its bytes change, the whole suite in four shards. Everything but the whole suite is run.
 
 ## 7. Before the second pull request
 

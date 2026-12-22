@@ -30,7 +30,49 @@ Files under `src/` that one fresh process resolves, traced on the base of the fi
 | the tool `brain_codegraph_report` | 1495 | 0 |
 | the tool `brain_status` | 1523 | 0 |
 
-The hooks keep their pins in `tests/hooks/hook-load-pins.test.ts`. Not traced yet: setup, update, bootstrap, the upgrade, and the routes the design calls not traced.
+The hooks keep their pins in `tests/hooks/hook-load-pins.test.ts`. The hooks are outside the first pull request but for these pins. Not traced: the shared server and its clients, the installed watch service, the migration workers.
+
+## Loads after the first pull request
+
+Every command, tool and transport of Decision 6, on the base that holds the merged corrections and on the head of the first pull request. Each route ran in a fresh process on its own copy of one scratch vault, 129 steps on either side. No route grew, and no step differs in its exit code, its output or the files it leaves under the home folder and in the vault, once the setup is compared at the same outcome of its self-test.
+
+| Route | Base | Head |
+| --- | --- | --- |
+| `o2b --version`, `setup --help` | 122 | 122 |
+| `o2b doctor` | 252 | 239 |
+| `o2b doctor --readiness` | 497 | 486 |
+| `o2b install`, its check, one target | 500 | 476 |
+| `o2b install --apply` | 532 | 503 |
+| `o2b uninstall` of one target, with and without an installation | 501 | 477 |
+| `o2b setup` of one target, plan | 508 | 484 |
+| `o2b update` | 725 | 713 |
+| `o2b onboarding` | 575 | 560 |
+| `o2b bootstrap` of one target, with and without a new token | 367 | 353 |
+| `o2b aider` | 293 | 278 |
+| `o2b brain settings list` | 360 | 344 |
+| `o2b status` | 576 | 558 |
+| `o2b brain init` of an existing store | 520 | 501 |
+| `o2b init` of a new brain | 629 | 616 |
+| `o2b brain upgrade`, plan and apply | 520 | 500 |
+| `o2b brain git ingest` | 336 | 319 |
+| `o2b brain architect` | 335 | 319 |
+| `o2b brain board` | 485 | 468 |
+| `o2b brain pulse --json`, one round of the watch, the watch | 471 | 456 |
+| `o2b brain note-history` | 310 | 294 |
+| MCP over standard input | 1584 | 1570 |
+| the same, writer scope | 1560 | 1546 |
+| MCP over HTTP | 1583 | 1572 |
+| MCP over HTTP, refused open bind | 315 | 304 |
+| `o2b mcp token list` | 367 | 279 |
+| the tool `brain_note_history` | 1497 | 1492 |
+| the tool `brain_codegraph_report` | 1496 | 1494 |
+| the tool `brain_status` | 1524 | 1519 |
+| `o2b setup --apply` of one target | 1570 | 1552 |
+| `o2b doctor selftest` | 391 | 376 |
+
+The files a route loads now and did not load before are doors and openers, the four files of the policy door, and at a transport over HTTP the files of the secrets door with `core/strings.ts`. All are in the table of Decision 6. `accepted-loads.json` holds the twelve that the load comparison asks for.
+
+The comparison of what the installer writes ran for all ten adapters in this order: plan, apply, second apply, check of one target, check of all, update, plan of the removal, removal. Printed text, bytes, modes and links are the same on both sides.
 
 ## Promises and the tests that hold them
 
