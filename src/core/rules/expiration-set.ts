@@ -40,7 +40,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import type { FrontmatterMap } from "../types.ts";
-import { parseFrontmatter, writeFrontmatterAtomic } from "../vault.ts";
+import { editPageFrontmatter, parseFrontmatter } from "../vault.ts";
 import { regenerateActiveQuiet, type ActivePolicy } from "./active.ts";
 import { EXPIRATION_DATE_FIELD, normalizeExpirationDate } from "./expiration.ts";
 import { appendLogEvent } from "../brain/log.ts";
@@ -371,11 +371,9 @@ export function setExpiration(
   }
 
   const legacy = (): void => {
-    const [meta, body] = parseFrontmatter(target.abs);
-    const nextMeta: FrontmatterMap = { ...meta };
-    if (normalized === null) delete nextMeta[EXPIRATION_DATE_FIELD];
-    else nextMeta[EXPIRATION_DATE_FIELD] = normalized;
-    writeFrontmatterAtomic(target.abs, nextMeta, body, { overwrite: true });
+    const change: Record<string, string | null> = {};
+    change[EXPIRATION_DATE_FIELD] = normalized;
+    editPageFrontmatter(target.abs, change);
   };
   const fields = { [EXPIRATION_DATE_FIELD]: normalized };
   const slug = preferenceSlugOf(trimmed);

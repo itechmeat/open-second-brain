@@ -1742,7 +1742,9 @@ export const VERB_HELP: Record<string, string> = {
     "get pages the exact stored (redacted) content (default 4000 chars; raw to stdout\n" +
     "without --json).\n" +
     "list shows stored payloads, reference counts and missing refs. gc names payloads\n" +
-    "nothing in the vault references; --apply removes them behind a recovery point.\n",
+    "nothing in the vault, the brain store or this machine's state references;\n" +
+    "--apply removes them behind a recovery point. While a place that may name a\n" +
+    "payload cannot be read, gc names that place, removes nothing and exits 1.\n",
   session:
     "usage: o2b brain session <open|submit|approve|abandon|status|list|sweep> [<session-id>] [flags]\n" +
     "open --target <Brain/...md> [--schema-type S] [--intent create|overwrite|merge]\n" +

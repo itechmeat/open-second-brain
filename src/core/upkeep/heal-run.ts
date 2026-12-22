@@ -10,8 +10,10 @@
  *     retired frontmatter is owned by the transactional writer and must
  *     never be rewritten here.
  *   - A page is never linked to its own title (no self-links).
- *   - Only changed pages are rewritten, via the same atomic writer the
- *     rest of the Brain layer uses.
+ *   - Only changed pages are written, and only the added title line and
+ *     the linked words change in them: comments, nested values, block text
+ *     and line ends stay as the owner wrote them. A page where that is not
+ *     possible is left as it is and named in {@link HealRunResult.skipped}.
  *
  * Deterministic: the known-title index is derived from the vault's own
  * page titles + aliases; no clock, no network, no language heuristics.
@@ -20,8 +22,11 @@
 import {
   EXCLUDED_DIRS,
   listVaultPages,
-  parseFrontmatter,
-  writeFrontmatterAtomic,
+  editFrontmatterText,
+  FrontmatterEditError,
+  parseFrontmatterText,
+  readPageForEdit,
+  writeEditedPage,
 } from "../vault.ts";
 import { BRAIN_ROOT_REL } from "../brain/paths.ts";
 import { planHealEnrichmentPrepared, prepareHealPhrases } from "./heal-enrich.ts";
@@ -89,6 +94,8 @@ export interface HealRunResult {
   readonly enriched: number;
   /** Vault-relative-ish paths of the rewritten pages, sorted. */
   readonly pages: ReadonlyArray<string>;
+  /** Pages left as they were because they could not be read or changed safely. */
+  readonly skipped: ReadonlyArray<{ readonly path: string; readonly reason: string }>;
 }
 
 /**
@@ -175,37 +182,33 @@ function healEnrichmentRun(
   const prepared = prepareHealPhrases([...known]);
 
   const changed: string[] = [];
+  const skipped: Array<{ path: string; reason: string }> = [];
   for (const p of pages) {
     opts.safeguard?.checkpoint();
     progress.advance(HEAL_ENRICH_STAGE);
-    // Unit F: `parseFrontmatter` cannot throw (it reads inside its own
-    // try; everything after is string work), so the `catch { continue }`
-    // that stood here was unreachable - a page was never actually
-    // skipped by it. Dropped lines and unreadable reads are reported
-    // centrally instead; see the "Why most readers keep the two-tuple
-    // form" section in src/core/vault.ts. An unreadable page still
-    // yields an empty map here and plans no change, so heal stays
-    // hygiene: it never rewrites what it could not read.
-    const [meta, body] = parseFrontmatter(p.path);
-    // Never link a page to its own title or aliases.
-    const own = ownTokens.get(p.path) ?? new Set<string>();
-    const plan = planHealEnrichmentPrepared({ frontmatter: meta, body }, prepared, own);
-    if (!plan.changed) continue;
-
-    const newMeta = plan.title !== undefined ? { ...meta, title: plan.title } : meta;
-    const newBody = plan.body ?? body;
     try {
-      writeFrontmatterAtomic(p.path, newMeta, newBody, {
-        overwrite: true,
-        vaultForRelativePath: vault,
-      });
-      changed.push(p.path);
-    } catch {
-      // Best-effort: a write failure on one page must not fail the run.
-      continue;
+      const raw = readPageForEdit(p.path);
+      const [meta, body] = parseFrontmatterText(raw);
+      // Never link a page to its own title or aliases.
+      const own = ownTokens.get(p.path) ?? new Set<string>();
+      const plan = planHealEnrichmentPrepared({ frontmatter: meta, body }, prepared, own);
+      if (!plan.changed) continue;
+      const next = editFrontmatterText(
+        raw,
+        plan.title !== undefined ? { title: plan.title } : {},
+        plan.body,
+      );
+      if (writeEditedPage(p.path, raw, next)) changed.push(p.path);
+    } catch (err) {
+      // Best-effort: one page that cannot be changed must not fail the run.
+      const reason =
+        err instanceof FrontmatterEditError
+          ? err.message
+          : `the page could not be written (${(err as NodeJS.ErrnoException).code ?? "unknown error"})`;
+      skipped.push({ path: p.path, reason });
     }
   }
 
   changed.sort();
-  return { scanned: pages.length, enriched: changed.length, pages: changed };
+  return { scanned: pages.length, enriched: changed.length, pages: changed, skipped };
 }

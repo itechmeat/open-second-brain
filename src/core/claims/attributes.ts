@@ -13,7 +13,7 @@
  * extractor is unchanged.
  */
 
-import { parseFrontmatter, writeFrontmatterAtomic } from "../vault.ts";
+import { editPageFrontmatter, parseFrontmatter } from "../vault.ts";
 import type { CallerNamedWriteCheck } from "./labels.ts";
 import { assertStandingRulesNotTargeted } from "../brain/paths.ts";
 import { normalizeSchemaToken } from "../text/index.ts";
@@ -172,7 +172,7 @@ export function assignNoteAttribute(
   assertStandingRulesNotTargeted(vault, relPath, ATTR_ASSIGN_SURFACE);
   governWritePath(vault, relPath, ATTR_ASSIGN_SURFACE, configPath);
   const path = resolveNotePathIn({ vaultRoot: vault }, relPath);
-  const [metadata, body] = parseFrontmatter(path);
+  const [metadata] = parseFrontmatter(path);
   const rawType = metadata["type"];
   if (typeof rawType !== "string" || normalizeSchemaToken(rawType).length === 0) {
     throw new Error(`note declares no type in frontmatter: ${relPath}`);
@@ -185,7 +185,7 @@ export function assignNoteAttribute(
   );
   const changed = !sameEntries(existing, next);
   if (changed) {
-    writeFrontmatterAtomic(path, { ...metadata, attributes: next }, body, { overwrite: true });
+    editPageFrontmatter(path, { attributes: next });
   }
   return { path: relPath, attributes: next, changed };
 }
@@ -206,15 +206,12 @@ export function removeNoteAttribute(
   governWritePath(vault, relPath, ATTR_REMOVE_SURFACE, configPath);
   const field = normalizeSchemaToken(opts.field);
   const path = resolveNotePathIn({ vaultRoot: vault }, relPath);
-  const [metadata, body] = parseFrontmatter(path);
+  const [metadata] = parseFrontmatter(path);
   const existing = readAttributeEntries(metadata);
   const next = existing.filter((entry) => !entry.startsWith(`${field}=`));
   const removed = next.length !== existing.length;
   if (removed) {
-    const nextMetadata = { ...metadata };
-    if (next.length > 0) nextMetadata["attributes"] = next;
-    else delete nextMetadata["attributes"];
-    writeFrontmatterAtomic(path, nextMetadata, body, { overwrite: true });
+    editPageFrontmatter(path, { attributes: next.length > 0 ? next : null });
   }
   return { path: relPath, attributes: next, changed: removed, removed };
 }

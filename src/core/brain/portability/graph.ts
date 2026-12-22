@@ -20,10 +20,15 @@ import { existsSync, mkdirSync } from "node:fs";
 import { dirname, join, posix, relative } from "node:path";
 
 import {
+  editFrontmatterText,
   EXCLUDED_DIRS,
   extractWikilinks,
+  FrontmatterEditError,
   listVaultPages,
   parseFrontmatter,
+  parseFrontmatterText,
+  readPageForEdit,
+  writeEditedPage,
   writeFrontmatterAtomic,
 } from "../../vault.ts";
 import type { FrontmatterMap } from "../../types.ts";
@@ -203,9 +208,39 @@ function readExisting(path: string): { links: string[]; relations: Record<string
 }
 
 /**
+ * Add to the page at `path` the links and relations it lacks. A relation
+ * the page has no field for becomes one when it names one target, as in a
+ * stub; every other new target is a link in the text.
+ */
+function mergeIntoPage(
+  path: string,
+  title: string,
+  links: ReadonlyArray<string>,
+  relations: Readonly<Record<string, ReadonlyArray<string>>>,
+): void {
+  const raw = readPageForEdit(path);
+  const [meta, body] = parseFrontmatterText(raw);
+  const prev = readExisting(path);
+  const linked = new Set(prev.links);
+  const changes: Record<string, string> = Object.hasOwn(meta, "title") ? {} : { title };
+  const added = new Set(links.filter((target) => target !== "" && !linked.has(target)));
+  for (const [relation, targets] of Object.entries(relations)) {
+    const held = new Set(prev.relations[relation]);
+    const fresh = targets.filter((target) => target !== "" && !held.has(target));
+    if (fresh.length === 1 && !Object.hasOwn(meta, relation)) {
+      changes[relation] = `[[${fresh[0]}]]`;
+    } else for (const target of fresh) if (!linked.has(target)) added.add(target);
+  }
+  const lines = [...added].toSorted().map((target) => `- [[${target}]]`);
+  const next = lines.length === 0 ? body : [body, lines.join("\n")].filter(Boolean).join("\n\n");
+  writeEditedPage(path, raw, editFrontmatterText(raw, changes, next));
+}
+
+/**
  * Reconstruct vault page stubs from a graph under one conflict mode.
  * `skip` (default) never overwrites and is idempotent; `overwrite`
- * replaces; `merge` unions wikilinks + relations with the existing page.
+ * replaces; `merge` adds the wikilinks and relations the existing page
+ * lacks and keeps everything else on it.
  * Every write is guarded by {@link ensureInsideVault}.
  */
 export function importVaultGraph(
@@ -305,25 +340,22 @@ export function importVaultGraph(
       continue;
     }
 
-    let links: ReadonlyArray<string> = incomingLinks;
-    let relations: Record<string, ReadonlyArray<string>> = { ...incomingRelations };
     if (exists && mode === "merge") {
-      const prev = readExisting(path);
-      links = [...new Set([...prev.links, ...incomingLinks])];
-      const merged: Record<string, string[]> = {};
-      for (const [rel, targets] of Object.entries(prev.relations)) merged[rel] = [...targets];
-      for (const [rel, targets] of Object.entries(incomingRelations)) {
-        merged[rel] = [...new Set([...(merged[rel] ?? []), ...targets])];
+      try {
+        mergeIntoPage(path, title, incomingLinks, incomingRelations);
+        result.merged.push(node.path);
+      } catch (err) {
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        result.rejected.push(node.path); // left as it is
       }
-      relations = merged;
+      continue;
     }
 
-    const [meta, body] = renderStub(title, links, relations);
+    const [meta, body] = renderStub(title, incomingLinks, incomingRelations);
     mkdirSync(dirname(path), { recursive: true });
     writeFrontmatterAtomic(path, meta, body, { overwrite: true, vaultForRelativePath: vault });
 
     if (!exists) result.created.push(node.path);
-    else if (mode === "merge") result.merged.push(node.path);
     else result.overwritten.push(node.path);
   }
 

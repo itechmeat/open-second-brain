@@ -15,9 +15,8 @@
  *
  * ## "Referenced anywhere in the vault"
  *
- * Every text-shaped file (`.md`, `.jsonl`, `.json`, `.txt`, `.yaml`,
- * `.yml`, `.canvas`, `.base`) under the vault is scanned for
- * `osb-payload://<sha256>` or `o2b-payload://<sha256>`, except:
+ * Every text-shaped file ({@link TEXT_EXTENSIONS}) under the vault is
+ * scanned for `osb-payload://<sha256>` or `o2b-payload://<sha256>`, except:
  *
  *   - `Brain/.payloads/` itself, which is followed TRANSITIVELY instead:
  *     a whole-turn payload can hold the placeholders of the blobs that
@@ -35,6 +34,19 @@
  * A ref anywhere else keeps its payload, including in `.trash` and in a
  * hand-written note: the gc is dry-run by default and removes only what
  * this scan cannot find a single reference to.
+ *
+ * The records of the brain store and this machine's device-local state are
+ * read the same way (`payload-store-references.ts`): on a machine that
+ * keeps its memory in the store, they are where most references lie.
+ *
+ * ## An incomplete scan calls nothing unreferenced
+ *
+ * A page, a folder, a payload, a store shard or a body blob the scan could
+ * not read may hold the only reference to a payload. Each is reported in
+ * {@link PayloadInventory.unread}, and while there is one the inventory
+ * names no orphan and the gc removes nothing. A link that leaves the vault
+ * for a folder, or that leads nowhere, is such a place: the scan does not
+ * follow it, and a note behind it may name a payload.
  *
  * ## Remote readability
  *
@@ -63,8 +75,16 @@
  * directories rather than walking the vault.
  */
 
-import { existsSync, lstatSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { join, posix } from "node:path";
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+} from "node:fs";
+import { join, posix, resolve } from "node:path";
 
 import { continuityLogDir } from "../audit/continuity/store.ts";
 import {
@@ -73,6 +93,8 @@ import {
   BRAIN_SNAPSHOTS_REL,
   vaultRelative,
 } from "../brain/paths.ts";
+import { isPathInside, STORE_VAULT_DIR } from "../fs/index.ts";
+import { outsideReferences, type OutsideReferences } from "./payload-store-references.ts";
 import { payloadPath, payloadsDir } from "../state/machine-state-paths.ts";
 import {
   PAYLOAD_GC_GRACE_MS,
@@ -86,10 +108,29 @@ import { LOCK_WAIT_INTERACTIVE_MS } from "../brain/sync-lockfile.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 
+/**
+ * What holds a referring file: the vault folder, one partition of the brain
+ * store, or this machine's own state. A caller below local reach is told
+ * nothing of a `private` one.
+ */
+export type ReferencePlace = "vault" | "shared" | "private" | "machine";
+
+/** A place that may name payloads and could not be read. */
+export interface UnreadReferencePlace {
+  /** Named like {@link PayloadReferrer.path}; `.` for the vault folder itself. */
+  readonly path: string;
+  readonly reason: string;
+}
+
 /** One file (and, for a ledger, one line) that names a payload. */
 export interface PayloadReferrer {
-  /** Vault-relative POSIX path of the referring file. */
+  /**
+   * Vault-relative POSIX path of the referring file. One outside the vault
+   * starts with what holds it: `store/<partition>/`, `state/`.
+   */
   readonly path: string;
+  /** Where the file lies; only a `vault` path can be joined to the vault. */
+  readonly place: ReferencePlace;
   /** 1-based line, for a continuity ledger row. */
   readonly line?: number;
   /** Whether a remote caller may read this referrer. */
@@ -117,8 +158,11 @@ export interface MissingPayload {
 
 export interface PayloadInventory {
   readonly stored: ReadonlyArray<StoredPayload>;
+  /** Payloads nothing references; always empty while {@link unread} is not. */
   readonly orphans: ReadonlyArray<StoredPayload>;
   readonly missing: ReadonlyArray<MissingPayload>;
+  /** Places the scan could not read, so what they reference is unknown. */
+  readonly unread: ReadonlyArray<UnreadReferencePlace>;
 }
 
 /** What a gc pass found and, with `apply`, removed. */
@@ -135,6 +179,8 @@ export interface PayloadGcResult {
   readonly bytes: number;
   /** The recovery point taken before anything was removed. */
   readonly snapshot: DestructiveSnapshot | null;
+  /** Places the scan could not read. While there is one, nothing is removed. */
+  readonly unread: ReadonlyArray<UnreadReferencePlace>;
 }
 
 const PAYLOAD_FILE_RE = /^([a-f0-9]{64})\.txt$/;
@@ -147,6 +193,14 @@ const TEXT_EXTENSIONS: ReadonlySet<string> = new Set([
   ".yml",
   ".canvas",
   ".base",
+  ".csv",
+  ".markdown",
+  ".mdx",
+  ".html",
+  ".htm",
+  ".org",
+  ".log",
+  ".ndjson",
 ]);
 const SKIPPED_DIR_NAMES: ReadonlySet<string> = new Set([".git", "node_modules", ".stversions"]);
 const SKIPPED_PATHS: ReadonlySet<string> = new Set([BRAIN_PAYLOADS_REL, BRAIN_SNAPSHOTS_REL]);
@@ -177,18 +231,60 @@ export function listStoredPayloadFiles(
   return Object.freeze(out);
 }
 
+/** The references a scan found, and the places it could not read. */
+export interface PayloadReferenceScan {
+  readonly refs: ReadonlyMap<string, PayloadReferrer[]>;
+  readonly unread: ReadonlyArray<UnreadReferencePlace>;
+}
+
 /**
- * Every payload ref the vault holds, keyed by digest, with the files
- * (and ledger rows) that hold it - transitive through the store.
+ * Every payload ref this machine holds, keyed by digest, with the files
+ * (and ledger rows) that hold it - transitive through the store - and every
+ * place that could not be read. `configPath` names the machine config the
+ * brain store is found by (default: the discovered one). With `vaultOnly`
+ * neither the store nor the machine's own state is read.
  */
-export function scanPayloadReferences(vault: string): ReadonlyMap<string, PayloadReferrer[]> {
+export function scanPayloadReferences(
+  vault: string,
+  configPath?: string,
+  vaultOnly = false,
+): PayloadReferenceScan {
   const refs = new Map<string, PayloadReferrer[]>();
   const add = (sha256: string, referrer: PayloadReferrer): void => {
     const list = refs.get(sha256);
     if (list === undefined) refs.set(sha256, [referrer]);
     else list.push(referrer);
   };
-  for (const rel of walkTextFiles(vault)) scanFile(vault, rel, add);
+  const unread: UnreadReferencePlace[] = [];
+  const miss = (path: string, reason: string): void => {
+    unread.push(Object.freeze({ path, reason }));
+  };
+  const outside: OutsideReferences = vaultOnly
+    ? { folders: [], gaps: [] }
+    : outsideReferences(vault, configPath);
+  for (const gap of outside.gaps) miss(gap.path, gap.reason);
+  // A folder read on its own below is not walked again as part of another.
+  const own = new Set(outside.folders.map((folder) => resolve(folder.root)));
+  walkTextFiles(
+    { root: vault, everyFile: false, own },
+    (rel) => scanFile(vault, rel, add, miss),
+    (rel, reason) => miss(rel === "" ? "." : rel, reason),
+  );
+  for (const folder of outside.folders) {
+    const place = folder.partition ?? "machine";
+    const named = (rel: string): string => (rel === "" ? folder.label : `${folder.label}/${rel}`);
+    walkTextFiles(
+      { root: folder.root, everyFile: folder.partition !== null, own },
+      (rel) => {
+        const text = readText(join(folder.root, rel), (reason) => miss(named(rel), reason));
+        if (text === null) return;
+        for (const sha256 of distinctRefs(text)) {
+          add(sha256, { path: named(rel), place, remoteReadable: false });
+        }
+      },
+      (rel, reason) => miss(named(rel), reason),
+    );
+  }
 
   // Transitive pass: a payload reachable from the vault keeps the
   // payloads its own text names. Remote readability is resolved after,
@@ -200,7 +296,9 @@ export function scanPayloadReferences(vault: string): ReadonlyMap<string, Payloa
     const sha256 = queue.shift()!;
     if (expanded.has(sha256)) continue;
     expanded.add(sha256);
-    const inner = payloadRefsInside(vault, sha256);
+    const inner = payloadRefsInside(vault, sha256, (reason) =>
+      miss(posix.join(BRAIN_PAYLOADS_REL, `${sha256}.txt`), reason),
+    );
     contained.set(sha256, inner);
     for (const child of inner) if (!expanded.has(child)) queue.push(child);
   }
@@ -221,15 +319,24 @@ export function scanPayloadReferences(vault: string): ReadonlyMap<string, Payloa
   }
   for (const [sha256, inner] of contained) {
     const path = posix.join(BRAIN_PAYLOADS_REL, `${sha256}.txt`);
-    for (const child of inner) add(child, { path, remoteReadable: remote.has(sha256) });
+    // A payload is as private as the most private file that names it.
+    const place = (refs.get(sha256) ?? []).every((r) => r.place === "private")
+      ? "private"
+      : "vault";
+    for (const child of inner) add(child, { path, place, remoteReadable: remote.has(sha256) });
   }
-  return refs;
+  return { refs, unread: Object.freeze(unread) };
 }
 
 /** Stored, orphaned and missing payloads in one pass. */
-export function buildPayloadInventory(vault: string): PayloadInventory {
-  const refs = scanPayloadReferences(vault);
+export function buildPayloadInventory(vault: string, configPath?: string): PayloadInventory {
   const files = listStoredPayloadFiles(vault);
+  // With no payload stored there is none to keep or to remove: the store is
+  // not read, and a place that cannot be read withholds nothing.
+  const none = files.length === 0;
+  const scan = scanPayloadReferences(vault, configPath, none);
+  const { refs } = scan;
+  const unread = none ? Object.freeze([]) : scan.unread;
   const storedSet = new Set(files.map((file) => file.sha256));
   const stored = files.map((file) => {
     const referrers = refs.get(file.sha256) ?? [];
@@ -250,8 +357,11 @@ export function buildPayloadInventory(vault: string): PayloadInventory {
     .toSorted((a, b) => (a.sha256 < b.sha256 ? -1 : a.sha256 > b.sha256 ? 1 : 0));
   return Object.freeze({
     stored: Object.freeze(stored),
-    orphans: Object.freeze(stored.filter((entry) => entry.referrers === 0)),
+    orphans: Object.freeze(
+      unread.length > 0 ? [] : stored.filter((entry) => entry.referrers === 0),
+    ),
     missing: Object.freeze(missing),
+    unread,
   });
 }
 
@@ -305,8 +415,9 @@ export function isPayloadRemotelyReadable(vault: string, sha256: string): boolea
 }
 
 /**
- * Remove every payload file nothing in the vault references and that is
- * older than {@link PAYLOAD_GC_GRACE_MS}.
+ * Remove every payload file nothing references and that is older than
+ * {@link PAYLOAD_GC_GRACE_MS}. While a place that may hold a reference
+ * cannot be read, nothing is removed and the result names it.
  *
  * Dry-run unless `apply`: the plan is the same scan the apply performs.
  * The apply re-plans INSIDE the recovery point and under the payload
@@ -324,8 +435,12 @@ export function collectPayloadGarbage(
   },
 ): PayloadGcResult {
   const nowMs = (opts.now ?? new Date()).getTime();
+  const plan = () => {
+    const { orphans, unread } = buildPayloadInventory(vault, opts.configPath);
+    return { ...splitByGrace(vault, orphans, nowMs), unread };
+  };
   if (!opts.apply) {
-    const split = splitByGrace(vault, buildPayloadInventory(vault).orphans, nowMs);
+    const split = plan();
     return Object.freeze({
       applied: false,
       orphans: split.removable,
@@ -333,10 +448,11 @@ export function collectPayloadGarbage(
       removed: Object.freeze([]),
       bytes: sumBytes(split.removable),
       snapshot: null,
+      unread: split.unread,
     });
   }
   assertVaultIdentityForWrite(vault);
-  const planned = splitByGrace(vault, buildPayloadInventory(vault).orphans, nowMs);
+  const planned = plan();
   if (planned.removable.length === 0) {
     return Object.freeze({
       applied: true,
@@ -345,6 +461,7 @@ export function collectPayloadGarbage(
       removed: Object.freeze([]),
       bytes: 0,
       snapshot: null,
+      unread: planned.unread,
     });
   }
   const gated = withDestructiveSnapshot(
@@ -354,7 +471,7 @@ export function collectPayloadGarbage(
       withPayloadStoreLock(
         vault,
         () => {
-          const split = splitByGrace(vault, buildPayloadInventory(vault).orphans, nowMs);
+          const split = plan();
           const removed: string[] = [];
           for (const orphan of split.removable) {
             rmSync(payloadPath(vault, orphan.sha256), { force: true });
@@ -375,6 +492,7 @@ export function collectPayloadGarbage(
     removed: Object.freeze(gated.result.removed),
     bytes: sumBytes(gated.result.removable),
     snapshot: gated.snapshot,
+    unread: gated.result.unread,
   });
 }
 
@@ -452,11 +570,33 @@ function sumBytes(entries: ReadonlyArray<StoredPayload>): number {
   return entries.reduce((total, entry) => total + entry.bytes, 0);
 }
 
-function payloadRefsInside(vault: string, sha256: string): ReadonlyArray<string> {
+/** The text of `path`, or null after `miss` was told why it cannot be read. */
+function readText(path: string, miss: (reason: string) => void): string | null {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (err) {
+    miss(readFailure(err));
+    return null;
+  }
+}
+
+/** Why a read failed, without the absolute path a system message carries. */
+function readFailure(err: unknown): string {
+  const code = (err as NodeJS.ErrnoException | null)?.code;
+  return `it could not be read (${code ?? (err instanceof Error ? err.name : "unknown error")})`;
+}
+
+/** The payloads the stored payload `sha256` names; one that is gone names none. */
+function payloadRefsInside(
+  vault: string,
+  sha256: string,
+  miss?: (reason: string) => void,
+): ReadonlyArray<string> {
   let text: string;
   try {
     text = readFileSync(payloadPath(vault, sha256), "utf8");
-  } catch {
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException | null)?.code !== "ENOENT") miss?.(readFailure(err));
     return [];
   }
   const out = new Set<string>();
@@ -466,51 +606,97 @@ function payloadRefsInside(vault: string, sha256: string): ReadonlyArray<string>
   return [...out];
 }
 
-function* walkTextFiles(vault: string): Generator<string> {
+/** A folder to walk for references. */
+interface ReferenceWalk {
+  readonly root: string;
+  /** Read every file whatever its name (a store partition), not only the text-shaped ones. */
+  readonly everyFile: boolean;
+  /** Folders (absolute) another walk reads. */
+  readonly own: ReadonlySet<string>;
+}
+
+const isTextName = (name: string): boolean => {
+  const dot = name.lastIndexOf(".");
+  return dot >= 0 && TEXT_EXTENSIONS.has(name.slice(dot).toLowerCase());
+};
+
+/** Hand every file of `walk` that may name a payload to `visit`, and every place not read to `miss`. */
+function walkTextFiles(
+  walk: ReferenceWalk,
+  visit: (rel: string) => void,
+  miss: (rel: string, reason: string) => void,
+): void {
+  const { root, everyFile, own } = walk;
   const stack: string[] = [""];
   while (stack.length > 0) {
     const relDir = stack.pop()!;
     let entries: string[];
     try {
-      entries = readdirSync(relDir === "" ? vault : join(vault, relDir));
-    } catch {
+      entries = readdirSync(relDir === "" ? root : join(root, relDir));
+    } catch (err) {
+      // A state folder this machine never wrote holds no reference.
+      if (relDir === "" && (err as NodeJS.ErrnoException).code === "ENOENT") continue;
+      miss(relDir, readFailure(err));
       continue;
     }
     for (const name of entries) {
       const rel = relDir === "" ? name : `${relDir}/${name}`;
+      if (SKIPPED_DIR_NAMES.has(name) || SKIPPED_PATHS.has(rel)) continue;
+      const abs = join(root, rel);
       let stat;
       try {
         // lstat: a symlink is never followed, so the scan cannot leave
         // the vault or loop through a link back into it.
-        stat = lstatSync(join(vault, rel));
-      } catch {
+        stat = lstatSync(abs);
+      } catch (err) {
+        miss(rel, readFailure(err));
         continue;
       }
       if (stat.isDirectory()) {
-        if (SKIPPED_DIR_NAMES.has(name) || SKIPPED_PATHS.has(rel)) continue;
-        stack.push(rel);
+        if (!own.has(resolve(abs))) stack.push(rel);
         continue;
       }
-      if (!stat.isFile()) continue;
-      const dot = name.lastIndexOf(".");
-      if (dot < 0 || !TEXT_EXTENSIONS.has(name.slice(dot).toLowerCase())) continue;
-      yield rel;
+      if (stat.isSymbolicLink()) {
+        const verdict = everyFile
+          ? "it is a link, which the store does not read"
+          : linkVerdict(walk.root, abs, name);
+        if (verdict === "read") visit(rel);
+        else if (verdict !== "skip") miss(rel, verdict);
+        continue;
+      }
+      if (stat.isFile() && (everyFile || isTextName(name))) visit(rel);
     }
   }
+}
+
+/**
+ * What to do with the link at `abs`: `skip` one whose target the walk of
+ * `root` meets by itself or that names no text, `read` a text file outside,
+ * and otherwise the reason its target stays unread.
+ */
+function linkVerdict(root: string, abs: string, name: string): string {
+  let target: string;
+  let folder: boolean;
+  try {
+    target = realpathSync(abs);
+    if (isPathInside(target, realpathSync(root), process.platform)) return "skip";
+    folder = statSync(target).isDirectory();
+  } catch {
+    // With no name to tell, it may be a folder on a volume that is away.
+    return isTextName(name) || !name.includes(".") ? "it is a link that leads nowhere" : "skip";
+  }
+  if (folder) return "it is a link to a folder outside, which the scan does not follow";
+  return isTextName(name) || isTextName(target) ? "read" : "skip";
 }
 
 function scanFile(
   vault: string,
   rel: string,
   add: (sha256: string, referrer: PayloadReferrer) => void,
+  miss: (path: string, reason: string) => void,
 ): void {
-  let text: string;
-  try {
-    text = readFileSync(join(vault, rel), "utf8");
-  } catch {
-    return;
-  }
-  if (!mayHoldPayloadRef(text)) return;
+  const text = readText(join(vault, rel), (reason) => miss(rel, reason));
+  if (text === null || !mayHoldPayloadRef(text)) return;
   if (rel.startsWith(CONTINUITY_PREFIX) && rel.endsWith(".jsonl")) {
     const lines = text.split("\n");
     for (let i = 0; i < lines.length; i++) {
@@ -518,14 +704,18 @@ function scanFile(
       if (!mayHoldPayloadRef(line)) continue;
       const remoteReadable = continuityRowIsShareable(line);
       for (const sha256 of distinctRefs(line)) {
-        add(sha256, { path: rel, line: i + 1, remoteReadable });
+        add(sha256, { path: rel, place: "vault", line: i + 1, remoteReadable });
       }
     }
     return;
   }
   // Pages and every other file keep a payload live; none grants a remote
-  // read (see the module docblock).
-  for (const sha256 of distinctRefs(text)) add(sha256, { path: rel, remoteReadable: false });
+  // read (see the module docblock). A store in the vault that cannot be
+  // opened is met here as plain files.
+  const place = rel.startsWith(`${STORE_VAULT_DIR}/private/`) ? "private" : "vault";
+  for (const sha256 of distinctRefs(text)) {
+    add(sha256, { path: rel, place, remoteReadable: false });
+  }
 }
 
 function distinctRefs(text: string): ReadonlySet<string> {

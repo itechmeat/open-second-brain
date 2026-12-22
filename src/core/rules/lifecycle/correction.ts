@@ -34,8 +34,7 @@
 
 import { normalizeAgentArgument } from "../../agent-identity.ts";
 import { sanitiseTextField } from "../../redactor.ts";
-import type { FrontmatterMap } from "../../types.ts";
-import { writeFrontmatterAtomic } from "../../vault.ts";
+import { type FrontmatterChanges, editPageFrontmatter } from "../../vault.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import {
   LIFECYCLE_STATUS_KEY,
@@ -698,9 +697,7 @@ export function correct(input: CorrectInput): CorrectResult {
         patches,
         (onDisk) => {
           for (const { target: page, patch } of onDisk) {
-            const nextMeta: FrontmatterMap = { ...(page.meta as FrontmatterMap) };
-            for (const [name, v] of Object.entries(patch)) nextMeta[name] = v as never;
-            writeFrontmatterAtomic(page.abs, nextMeta, page.body, { overwrite: true });
+            editPageFrontmatter(page.abs, patch as FrontmatterChanges);
           }
         },
         input.configPath !== undefined ? { configPath: input.configPath } : {},

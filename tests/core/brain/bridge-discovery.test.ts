@@ -184,6 +184,17 @@ describe("acceptBridge", () => {
     expect(again.changed).toBe(false);
   });
 
+  test("keeps every other byte of the source page", async () => {
+    const accept = await bridgeAcceptContext(vault, defaultConfigPath());
+    const head = "---\n# mine\nplace:\n  city: Lyon\nnote: |\n  one\n";
+    writeFileSync(join(vault, "src.md"), `${head}---\nBody.\n\n`);
+    writeFileSync(join(vault, "tgt.md"), "# Tgt\n\nBody.\n");
+    acceptBridge(vault, "src.md", "tgt.md", accept);
+    expect(readFileSync(join(vault, "src.md"), "utf8")).toBe(
+      `${head}related: "[[tgt]]"\n---\nBody.\n\n`,
+    );
+  });
+
   test("appends to an existing related list without clobbering", async () => {
     const accept = await bridgeAcceptContext(vault, defaultConfigPath());
     writeFileSync(join(vault, "src.md"), '---\nrelated: "[[existing]]"\n---\n\n# Src\n\nBody.\n');

@@ -17,14 +17,18 @@ import { defaultConfigPath } from "../../../core/config.ts";
  *       Every stored payload with its size and reference count, plus every
  *       referenced payload whose file is gone.
  *   gc [--apply] [--json]
- *       Dry-run by default: names the payloads nothing in the vault
- *       references. --apply removes exactly those, behind a recovery
- *       point (`payload-gc-<stamp>`), re-planning inside it.
+ *       Dry-run by default: names the payloads nothing in the vault, the
+ *       brain store or this machine's own state references. --apply
+ *       removes exactly those, behind a recovery point
+ *       (`payload-gc-<stamp>`), re-planning inside it. While a place that
+ *       may name a payload cannot be read, it names that place, removes
+ *       nothing and exits 1.
  */
 
 import {
   buildPayloadInventory,
   collectPayloadGarbage,
+  type PayloadGcResult,
 } from "../../../core/upkeep/payload-inventory.ts";
 import {
   DEFAULT_PAYLOAD_PAGE_CHARS,
@@ -94,7 +98,8 @@ function payloadGet(argv: string[]): number {
 function payloadList(argv: string[]): number {
   const { flags } = parse(argv, { vault: { type: "string" }, json: { type: "boolean" } });
   const vault = brainVerbContext(flags).vault;
-  const inventory = buildPayloadInventory(vault);
+  const inventory = buildPayloadInventory(vault, defaultConfigPath());
+  const complete = inventory.unread.length === 0;
   if (flags["json"] === true) {
     okJson({
       stored: inventory.stored.map((entry) => ({
@@ -102,7 +107,7 @@ function payloadList(argv: string[]): number {
         path: entry.path,
         bytes: entry.bytes,
         referrers: entry.referrers,
-        orphan: entry.referrers === 0,
+        orphan: complete && entry.referrers === 0,
       })),
       missing: inventory.missing.map((entry) => ({
         ref: entry.ref,
@@ -111,15 +116,17 @@ function payloadList(argv: string[]): number {
           ...(r.line !== undefined ? { line: r.line } : {}),
         })),
       })),
+      unread: inventory.unread,
     });
     return 0;
   }
   if (inventory.stored.length === 0 && inventory.missing.length === 0) {
     ok("no payloads stored and none referenced");
-    return 0;
   }
+  for (const gap of inventory.unread) ok(`not read: ${gap.path}: ${gap.reason}`);
   for (const entry of inventory.stored) {
-    const tag = entry.referrers === 0 ? "orphan" : `${entry.referrers} ref(s)`;
+    const none = complete ? "orphan" : "no reference found so far";
+    const tag = entry.referrers === 0 ? none : `${entry.referrers} ref(s)`;
     ok(`${entry.ref}  ${entry.bytes} bytes  ${tag}`);
   }
   for (const entry of inventory.missing) {
@@ -136,9 +143,17 @@ function payloadGc(argv: string[]): number {
   });
   const vault = brainVerbContext(flags).vault;
   const apply = flags["apply"] === true;
-  const result = collectPayloadGarbage(vault, { configPath: defaultConfigPath(), apply });
+  let result: PayloadGcResult;
+  try {
+    result = collectPayloadGarbage(vault, { configPath: defaultConfigPath(), apply });
+  } catch (err) {
+    return fail(`brain payload gc failed: ${(err as Error).message ?? err}`);
+  }
+  const complete = result.unread.length === 0;
   if (flags["json"] === true) {
     okJson({
+      // Overrides the envelope: nothing was judged unreferenced.
+      ...(complete ? {} : { ok: false }),
       applied: result.applied,
       orphans: result.orphans.map((entry) => ({
         ref: entry.ref,
@@ -153,8 +168,16 @@ function payloadGc(argv: string[]): number {
       removed: result.removed,
       bytes: result.bytes,
       snapshot: result.snapshot?.runId ?? null,
+      unread: result.unread,
     });
-    return 0;
+    return complete ? 0 : 1;
+  }
+  if (!complete) {
+    for (const gap of result.unread) process.stderr.write(`not read: ${gap.path}: ${gap.reason}\n`);
+    return fail(
+      `brain payload gc: ${result.unread.length} place(s) that may name a payload could not be ` +
+        "read, so no payload was called unreferenced and nothing was removed",
+    );
   }
   if (result.deferred.length > 0) {
     ok(

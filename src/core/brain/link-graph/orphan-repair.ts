@@ -40,8 +40,7 @@
  */
 
 import { acquireLockSync } from "../sync-lockfile.ts";
-import { parseFrontmatter, writeFrontmatterAtomic } from "../../vault.ts";
-import type { FrontmatterMap } from "../../types.ts";
+import { editPageFrontmatter, FrontmatterEditError, parseFrontmatter } from "../../vault.ts";
 import { vaultRelative } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import type { RulesSignalsGroup } from "../../rules/index.ts";
@@ -260,14 +259,16 @@ export function detachSessionRef(
     return "skip-locked";
   }
   try {
-    const [meta, body] = parseFrontmatter(absPath);
+    const [meta] = parseFrontmatter(absPath);
     const current = meta["session_ref"];
     if (current === undefined) return "detached";
     if (current !== expected) return "skip-changed";
-    const next: FrontmatterMap = { ...meta };
-    delete next["session_ref"];
-    writeFrontmatterAtomic(absPath, next, body, { overwrite: true });
+    editPageFrontmatter(absPath, { session_ref: null });
     return "detached";
+  } catch (err) {
+    // The page cannot be changed without losing something: left as it is.
+    if (err instanceof FrontmatterEditError) return "skip-changed";
+    throw err;
   } finally {
     handle.release();
   }

@@ -1,11 +1,14 @@
 /**
  * Payload-registry health (t_35440e83).
  *
- * Three conditions, all warnings - nothing here makes the vault wrong,
+ * Four conditions, all warnings - nothing here makes the vault wrong,
  * each makes it heavier or less recoverable than it should be:
  *
+ *   - `payload-scan-incomplete`: a page, a folder or a part of the brain
+ *     store that may name a payload could not be read. No payload is then
+ *     reported as an orphan. Below local reach the finding names no place.
  *   - `payload-orphan`: a file under `Brain/.payloads/` that nothing in
- *     the vault references. Dead weight in every snapshot; the gc verb
+ *     the vault, the brain store or this machine's own state references. Dead weight in every snapshot; the gc verb
  *     removes it behind a recovery point.
  *   - `payload-missing`: a ref some file holds whose payload file is
  *     gone. The placeholder still reads, but the exact content it stands
@@ -35,8 +38,11 @@ import {
   findOversizedContinuityRows,
 } from "../../upkeep/payload-inventory.ts";
 import type { DoctorIssue } from "../types.ts";
+import { withholdsPrivate } from "./store-check.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 
+/** A place that may name payloads could not be read, so no orphan is reported. */
+export const PAYLOAD_SCAN_INCOMPLETE_CODE = "payload-scan-incomplete";
 /** A stored payload nothing references. */
 export const PAYLOAD_ORPHAN_CODE = "payload-orphan";
 /** A referenced payload whose file is gone. */
@@ -58,7 +64,22 @@ const ROW_ENVELOPE_CHARS = 8_192;
 export const payloadRegistryCheck: DoctorCheck = {
   failSoft: true,
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
-    const inventory = buildPayloadInventory(ctx.vault);
+    const inventory = buildPayloadInventory(ctx.vault, ctx.configPath);
+    const local = !withholdsPrivate(ctx);
+    if (inventory.unread.length > 0) {
+      const first = inventory.unread[0]!;
+      const rest = inventory.unread.length - 1;
+      out.issues.push({
+        severity: "warning",
+        code: PAYLOAD_SCAN_INCOMPLETE_CODE,
+        message: local
+          ? `${first.path} could not be read (${first.reason})` +
+            (rest > 0 ? ` and ${rest} more place(s) could not either` : "") +
+            "; a payload may be referenced there, so none is reported as unreferenced and " +
+            "`o2b brain payload gc` removes nothing"
+          : "a place that may name a payload could not be read, so none is reported as unreferenced",
+      });
+    }
     pushCapped(
       out,
       inventory.orphans.map((orphan): DoctorIssue => ({
@@ -66,24 +87,32 @@ export const payloadRegistryCheck: DoctorCheck = {
         code: PAYLOAD_ORPHAN_CODE,
         path: join(ctx.vault, orphan.path),
         message:
-          `payload ${orphan.ref} (${orphan.bytes} bytes) is referenced by nothing in the ` +
-          "vault; it is carried in every snapshot until it is collected",
+          `payload ${orphan.ref} (${orphan.bytes} bytes) is referenced by nothing on this ` +
+          "machine; it is carried in every snapshot until it is collected",
       })),
       "unreferenced payloads",
     );
     pushCapped(
       out,
-      inventory.missing.map((missing): DoctorIssue => {
-        const first = missing.referrers[0];
-        return {
-          severity: "warning",
-          code: PAYLOAD_MISSING_CODE,
-          ...(first !== undefined ? { path: join(ctx.vault, first.path) } : {}),
-          message:
-            `payload ${missing.ref} is referenced by ${missing.referrers.length} ` +
-            `place(s)${first !== undefined ? ` (first: ${first.path})` : ""} but its file ` +
-            "is gone; the placeholder stays readable, the exact content does not",
-        };
+      inventory.missing.flatMap((missing): DoctorIssue[] => {
+        // Below local reach neither the private partition nor this
+        // machine's own state is counted or named.
+        const referrers = local
+          ? missing.referrers
+          : missing.referrers.filter((r) => r.place === "vault" || r.place === "shared");
+        const first = referrers[0];
+        if (first === undefined) return [];
+        return [
+          {
+            severity: "warning",
+            code: PAYLOAD_MISSING_CODE,
+            ...(first.place === "vault" ? { path: join(ctx.vault, first.path) } : {}),
+            message:
+              `payload ${missing.ref} is referenced by ${referrers.length} ` +
+              `place(s) (first: ${first.path}) but its file ` +
+              "is gone; the placeholder stays readable, the exact content does not",
+          },
+        ];
       }),
       "missing payloads",
     );
