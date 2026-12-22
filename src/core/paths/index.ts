@@ -105,6 +105,7 @@ export type {
   PlatformDirsEnv,
 } from "./platform-dirs.ts";
 export {
+  configPathFromEnv,
   ConfigReadError,
   discoverConfigAt,
   expandTilde,

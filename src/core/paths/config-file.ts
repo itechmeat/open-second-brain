@@ -118,9 +118,14 @@ export function expandTilde(p: string, platform: string, home: string): string {
  * Windows, `$HOME/.config/open-second-brain/config.yaml` elsewhere.
  */
 export function resolveDefaultConfigPath(source: ConfigPathEnv): string {
-  const given = operationConfigPath();
-  if (given !== undefined) return given;
+  return operationConfigPath() ?? configPathFromEnv(source);
+}
 
+/**
+ * The config file `source` alone names, whatever the running operation was
+ * given: where another process started with that environment looks.
+ */
+export function configPathFromEnv(source: ConfigPathEnv): string {
   const override = source.env["OPEN_SECOND_BRAIN_CONFIG"];
   if (override) return expandTilde(override, source.platform, source.home);
 

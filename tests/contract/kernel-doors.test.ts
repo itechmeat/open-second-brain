@@ -358,6 +358,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "discoverConfigAt",
       "expandTilde",
       "parseSimpleYaml",
+      "configPathFromEnv",
       "operationConfigPath",
       "resolveDefaultConfigPath",
       "withConfigFile",
