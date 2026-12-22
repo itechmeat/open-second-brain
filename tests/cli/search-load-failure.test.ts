@@ -130,6 +130,29 @@ test("an append whose refresh group cannot be loaded leaves the note as it was",
   expect(readFileSync(join(vault, "a.md"), "utf8")).toBe(before);
 });
 
+test("a status report survives a store group that cannot be loaded", async () => {
+  const result = await run(
+    ["status", "--vault", vault, "--config", config, "--json"],
+    "storeFiles",
+  );
+  expect(result.asked).toContain("storeFiles");
+  expect(result.exitCode).toBe(0);
+  expect(JSON.parse(result.stdout)).toMatchObject({
+    config_exists: true,
+    store: { error: REFUSED_LOAD },
+  });
+});
+
+test("a query whose renderer cannot be loaded refreshes no index", async () => {
+  const result = await run(
+    ["search", "query", "beta", "--auto-refresh", "--vault", vault],
+    "render",
+  );
+  expect(result.exitCode).not.toBe(0);
+  expect(result.asked).toContain("render");
+  expect(result.asked).not.toContain("index");
+});
+
 test("a command names itself when its search group cannot be loaded", async () => {
   const rows: ReadonlyArray<readonly [ReadonlyArray<string>, SearchGroupName, string]> = [
     [["brain", "status"], "stamp", "status failed"],

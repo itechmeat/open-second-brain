@@ -153,6 +153,23 @@ export async function cmdSearchQuery(argv: ReadonlyArray<string>): Promise<numbe
     ? requireSearchVault(cfg, "search query --global")
     : null;
 
+  // The renderer, loaded before the refresh and the search write anything.
+  const {
+    serializeEvidencePack,
+    EXPLAIN_OFF,
+    explainEnvelope,
+    serializeSearchCard,
+    retrievalTrailEnvelope,
+    retrievalTraceUnavailableReason,
+    describeRetrievalDegradation,
+    formatLinePointer,
+    ELLIPSIS,
+    alignToCodePointStart,
+    markWindow,
+    matchOffset,
+    windowStartWithin,
+  } = await (await import("../../../core/search/index.ts")).openSearch().groups("lines", "render");
+
   if (flagBoolean(flags, "auto-refresh")) {
     // Only a refresh reads the index writer; a plain query never loads it.
     try {
@@ -256,21 +273,6 @@ export async function cmdSearchQuery(argv: ReadonlyArray<string>): Promise<numbe
     trustGateEnabled: cfg.recall.searchTrustGateMode !== undefined,
   };
 
-  const {
-    serializeEvidencePack,
-    EXPLAIN_OFF,
-    explainEnvelope,
-    serializeSearchCard,
-    retrievalTrailEnvelope,
-    retrievalTraceUnavailableReason,
-    describeRetrievalDegradation,
-    formatLinePointer,
-    ELLIPSIS,
-    alignToCodePointStart,
-    markWindow,
-    matchOffset,
-    windowStartWithin,
-  } = await (await import("../../../core/search/index.ts")).openSearch().groups("lines", "render");
   if (flagBoolean(flags, "json")) {
     process.stdout.write(
       JSON.stringify(

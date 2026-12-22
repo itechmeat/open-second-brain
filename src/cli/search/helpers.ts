@@ -152,13 +152,13 @@ export async function resolveParkedTarget(cfg: ResolvedSearchConfig): Promise<Pa
   const configPath = defaultConfigPath();
   let defaultDbPath = "";
   let defaultVaultPath: string | null = null;
-  const searchOperations = await searchConfigOperations(configPath);
-  const { resolveSearchConfig } = await (
-    await import("../../core/search/index.ts")
-  )
-    .openSearch()
-    .config();
   try {
+    const searchOperations = await searchConfigOperations(configPath);
+    const { resolveSearchConfig } = await (
+      await import("../../core/search/index.ts")
+    )
+      .openSearch()
+      .config();
     const plain = resolveSearchConfig({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
