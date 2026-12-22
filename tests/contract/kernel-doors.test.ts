@@ -417,7 +417,6 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "resolveActiveProfileVault",
       "profilesPath",
       "readProfilesRegistry",
-      "PROFILES_MAX_BYTES",
       "DEVICE_HOOK_AUDIT_DIR",
       "configuredViewTarget",
       "configuredViewTargetDirWith",

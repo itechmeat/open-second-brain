@@ -9,10 +9,8 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
-import { createBrain } from "../../src/core/brain/sdk.ts";
-import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { compress, expand } from "../../src/core/text/index.ts";
 import { openPortability } from "../../src/core/brain/portability/index.ts";
 import { runCli } from "../helpers/run-cli.ts";
@@ -33,11 +31,13 @@ const {
   buildOkfBundleFromPages,
   collectOkfPages,
   exportBankBundleDetailed,
+  exportPreferencesJson,
+  exportPreferencesLlmsTxtDetailed,
   exportVaultGraph,
   readKnowledgePack,
   sealKnowledgePack,
   selectKnowledgePack,
-} = await openPortability().groups("bank", "graph", "knowledgePack", "okf");
+} = await openPortability().groups("bank", "graph", "knowledgePack", "okf", "preferences");
 const mkTemp = tempDirs();
 const VERSION = (
   JSON.parse(readFileSync(join(import.meta.dir, "..", "..", "package.json"), "utf8")) as {
@@ -48,19 +48,11 @@ const UNMASKED_PACK_ENTRIES = new Set(["okf.json", "index.md", "preferences.json
 
 type Json = Record<string, unknown>;
 
-function brainOf(vault: string) {
-  return createBrain(
-    vault,
-    join(dirname(vault), "config.yaml"),
-    () => SNAPSHOT_GATE,
-    testPortabilityPolicy,
-  );
-}
-
 const FUNCTIONS: PortabilityFixtureFunctions = {
   exportPreferencesJson: (vault) =>
-    JSON.parse(JSON.stringify(brainOf(vault).exportPreferencesJson())) as Json,
-  exportPreferencesLlmsTxt: (vault) => brainOf(vault).exportPreferencesLlmsTxt(),
+    JSON.parse(JSON.stringify(exportPreferencesJson(vault, testPortabilityPolicy))) as Json,
+  exportPreferencesLlmsTxt: (vault) =>
+    exportPreferencesLlmsTxtDetailed(vault, testPortabilityPolicy).text,
   exportBankBundle: (vault) =>
     JSON.parse(
       JSON.stringify(exportBankBundleDetailed(vault, { policy: testPortabilityPolicy }).bundle),

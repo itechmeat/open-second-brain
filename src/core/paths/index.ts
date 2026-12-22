@@ -155,7 +155,6 @@ export {
 } from "./transport-reach.ts";
 export type { TransportReach } from "./transport-reach.ts";
 export {
-  PROFILES_MAX_BYTES,
   VAULT_POINTER_FILE,
   VAULT_POINTER_MAX_BYTES,
   findVaultPointer,

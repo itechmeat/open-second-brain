@@ -34,6 +34,11 @@ The `core/text` door SHALL export `CODEC_VERSION`, `CODEC_ESC`, `CODEC_ESC_LITER
 
 The `core/text` door SHALL export `maskPromptInjection`, `CONTEXT_GUARD_PLACEHOLDER` and the types `ContextGuardSource`, `ContextSafetyReason` and `ContextSafetyReasonCode` from the existing kernel file of the untrusted-source fence. The context guard of the policy module SHALL compose this detector, with its output and reasons unchanged.
 
+#### Scenario: The detector names are in the text inventory
+
+- **WHEN** the pinned inventory of the `core/text` door in the kernel door test is compared with the door
+- **THEN** it holds `maskPromptInjection` and `CONTEXT_GUARD_PLACEHOLDER` as values and the three types as whole-statement types
+
 #### Scenario: One detector for both readers
 
 - **WHEN** a text with a prompt injection pattern passes through the context guard of the policy module and through the preview of a knowledge pack
@@ -41,7 +46,12 @@ The `core/text` door SHALL export `maskPromptInjection`, `CONTEXT_GUARD_PLACEHOL
 
 ### Requirement: The paths door holds the read side of the vault pointer
 
-The `core/paths` door SHALL export `resolvePointerVault`, `resolveActiveProfileVault` and `readProfilesRegistry` from the existing kernel file of the vault pointer, with the refusals and answers they had in the portability module. `src/core/config.ts` and the writers of the registry SHALL take them from that door.
+The `core/paths` door SHALL export `resolvePointerVault`, `resolveActiveProfileVault`, `readProfilesRegistry`, `profilesPath` and the type `ProfilesRegistry` from the existing kernel file of the vault pointer, with the refusals and answers they had in the portability module. `src/core/config.ts` and the writers of the registry SHALL take them from that door.
+
+#### Scenario: The pointer names are in the paths inventory
+
+- **WHEN** the pinned inventory of the `core/paths` door in the kernel door test is compared with the door
+- **THEN** it holds the four functions as values and `ProfilesRegistry` as a whole-statement type
 
 #### Scenario: The vault of a configuration
 
@@ -51,6 +61,11 @@ The `core/paths` door SHALL export `resolvePointerVault`, `resolveActiveProfileV
 ### Requirement: The paths door holds the local origin and the shipped trial window
 
 The `core/paths` door SHALL export `LOCAL_ORIGIN` and `UNCONFIRMED_WINDOW_DAYS_DEFAULT` from the existing kernel file of the policy vocabulary. The shipped defaults of the policy module SHALL read the window from there.
+
+#### Scenario: The two names are in the paths inventory
+
+- **WHEN** the pinned inventory of the `core/paths` door in the kernel door test is compared with the door
+- **THEN** it holds `LOCAL_ORIGIN` and `UNCONFIRMED_WINDOW_DAYS_DEFAULT` as values
 
 #### Scenario: One default window
 

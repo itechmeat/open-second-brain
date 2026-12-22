@@ -1,6 +1,7 @@
 /**
  * The tools that reach the portability module, through its door: each tool
- * answers in process from a harness vault, and its traced load in a fresh
+ * gives in process the result of the same door call on the same harness
+ * vault, and its traced load in a fresh
  * process stays within its pinned figure and the figure of the base,
  * before its handler took the door.
  */
@@ -17,8 +18,10 @@ import {
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { openPortability } from "../../src/core/brain/portability/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { mcpHarness } from "../helpers/in-process-mcp.ts";
+import { testPortabilityPolicy } from "../helpers/portability-policy.ts";
 import { traceMcpRoute } from "../helpers/route-load-trace.ts";
 import {
   AGENT,
@@ -31,6 +34,8 @@ import {
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
+const portability = await openPortability().groups("pointer", "profiles", "sources");
+
 const DOOR = "src/core/brain/portability/index.ts";
 const OPENER = "src/core/brain/portability/open.ts";
 
@@ -38,8 +43,11 @@ interface Route {
   readonly label: string;
   readonly name: string;
   readonly args: Record<string, unknown>;
-  /** What the structured answer holds when the tool reached its portability operation. */
-  readonly answer: Record<string, unknown>;
+  /** What the structured answer holds, from the door call of the same operation. */
+  readonly door: (at: {
+    readonly vault: string;
+    readonly configPath: string;
+  }) => Record<string, unknown>;
   /** Whether the route opens the portability door. */
   readonly opens: boolean;
   /** The files the route loads in a fresh process on this head, and on the base. */
@@ -52,7 +60,11 @@ const ROUTES: ReadonlyArray<Route> = [
     label: "brain_sources",
     name: "brain_sources",
     args: {},
-    answer: { total_active: 1, total_processed: 0, total_archived: 0 },
+    door: ({ vault }) => {
+      const report = portability.aggregateSources(vault, testPortabilityPolicy);
+      expect(report.total_active).toBe(1);
+      return { ...report };
+    },
     opens: true,
     pin: 1618,
     base: 1618,
@@ -61,7 +73,11 @@ const ROUTES: ReadonlyArray<Route> = [
     label: "brain_switch_vault",
     name: "brain_switch_vault",
     args: { name: "work" },
-    answer: { active: "work" },
+    door: ({ configPath }) => {
+      const { active, profiles } = portability.listProfiles(configPath);
+      expect(active).toBe("work");
+      return { active, profiles };
+    },
     opens: true,
     pin: 1615,
     base: 1618,
@@ -70,7 +86,22 @@ const ROUTES: ReadonlyArray<Route> = [
     label: "second_brain_wiring projects",
     name: "second_brain_wiring",
     args: { view: "projects" },
-    answer: { projects: [] },
+    // The tool hides both paths of a link behind references; the rest is the door's.
+    door: ({ configPath }) => {
+      const links = portability.linkedProjectsStatus(configPath);
+      expect(links.map((link) => link.pointer)).toEqual(["missing"]);
+      return {
+        projects: links.map((link) => ({
+          project_ref: expect.any(String),
+          vault_ref: expect.any(String),
+          pointer: link.pointer,
+          vault_exists: link.vaultExists,
+        })),
+        total: links.length,
+        returned: links.length,
+        truncated: false,
+      };
+    },
     opens: true,
     pin: 1615,
     base: 1618,
@@ -110,12 +141,14 @@ function newHarness() {
     JSON.stringify(registry),
     "utf8",
   );
+  // One project is linked, and its folder holds no pointer file.
+  portability.registerLinkedProject(harness.configPath, join(f.root, "project"), harness.vault);
   return { f, harness };
 }
 
 describe("the tool routes of the portability door", () => {
   for (const route of ROUTES) {
-    test(`${route.label} answers from its portability operation`, async () => {
+    test(`${route.label} gives the result of its door call`, async () => {
       const { f, harness } = newHarness();
       const saved = new Map(Object.entries(process.env));
       try {
@@ -126,7 +159,8 @@ describe("the tool routes of the portability door", () => {
           false,
           expect.any(String),
         ]);
-        expect(JSON.parse(outcome.text)).toMatchObject(route.answer);
+        const at = { vault: harness.vault, configPath: harness.configPath };
+        expect(JSON.parse(outcome.text)).toMatchObject(route.door(at));
       } finally {
         for (const key of Object.keys(process.env)) {
           if (!saved.has(key)) delete process.env[key];

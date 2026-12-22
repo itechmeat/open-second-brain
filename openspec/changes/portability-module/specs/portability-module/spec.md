@@ -107,7 +107,7 @@ The handlers of the 13 commands and 2 MCP tools that the module registers, and e
 #### Scenario: An owned command
 
 - **WHEN** any command registered by the module runs in process with an isolated environment
-- **THEN** its handler file resolves no module file other than the door, and the result equals the result of the same door call
+- **THEN** its handler file resolves no module file other than the door, and the result equals the result of the same door call; for `explorer`, whose document a recorded edge builds, the notice of the reserved rules does
 
 #### Scenario: An owned tool
 
@@ -118,6 +118,20 @@ The handlers of the 13 commands and 2 MCP tools that the module registers, and e
 
 - **WHEN** an owned handler imports an inner file of the module instead of the door
 - **THEN** the gate fails with a finding of rule D1 for that edge
+
+### Requirement: The published SDK call keeps working
+
+`createBrain(vault)` of the in-process SDK SHALL work without a further argument, and each of its methods SHALL accept the options it accepted in the last release. An operation the caller names SHALL replace the product's own, and one named with no value SHALL be refused by name.
+
+#### Scenario: A caller of the last release
+
+- **WHEN** code calls `createBrain` with a vault alone and exports, imports, ingests a source, deletes it and creates a note with the released options
+- **THEN** each method returns its result, a default import lands a rule as a fresh trial, and the deletion takes a recovery point
+
+#### Scenario: An operation named with no value
+
+- **WHEN** the fourth argument names `storeMemoryPages` with no value and preferences are exported
+- **THEN** the export throws a `TypeError` that names `storeMemoryPages`
 
 ### Requirement: Declaring the module adds no module code at startup
 

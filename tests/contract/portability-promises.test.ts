@@ -6,7 +6,14 @@
  * fixed seed.
  */
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import fc from "fast-check";
 
@@ -467,6 +474,7 @@ describe("promise 6: a knowledge pack installs and uninstalls as a unit", () => 
     rule(from, "gamma");
     put(from, "Notes/one.md", "---\ntags: [one]\n---\nOne.\n");
     put(from, "Notes/edited.md", "---\ntags: [one]\n---\nTo edit.\n");
+    put(from, "Notes/promoted.md", "---\ntags: [one]\n---\nTo promote.\n");
     put(from, "Notes/two.md", "---\ntags: [two]\n---\nTwo.\n");
     const to = place();
     rule(to, "own");
@@ -476,7 +484,7 @@ describe("promise 6: a knowledge pack installs and uninstalls as a unit", () => 
     const second = installed(to).find((pack) => pack.name === "second")!;
     expect(second.paths).toEqual([ruleFile("gamma"), "OKF Review/Notes/two.md"]);
 
-    // Work of this vault on two entries of the first pack: evidence, and an edit.
+    // Work of this vault on three entries of the first pack: evidence, an edit, and a page moved out of review.
     put(
       to,
       ruleFile("beta"),
@@ -490,20 +498,24 @@ describe("promise 6: a knowledge pack installs and uninstalls as a unit", () => 
       "OKF Review/Notes/edited.md",
       read(to, "OKF Review/Notes/edited.md").replace("To edit.", "Edited here."),
     );
+    renameSync(join(to.vault, "OKF Review/Notes/promoted.md"), join(to.vault, "Notes/promoted.md"));
     const before = digestVaultTree(to.vault);
     const plan = uninstall(to, "first", false);
     expect(plan.deleted).toEqual([]);
     expect(digestVaultTree(to.vault)).toBe(before);
 
-    const own = [read(to, ruleFile("own")), read(to, "Notes/own.md")];
+    const kept = () =>
+      [ruleFile("own"), "Notes/own.md", "Notes/promoted.md"].map((rel) => read(to, rel));
+    const own = kept();
     const done = uninstall(to, "first", true);
     expect(done.deleted.toSorted()).toEqual([ruleFile("alpha"), "OKF Review/Notes/one.md"]);
     expect(done.kept.map((k) => [k.entry.path, k.reason]).toSorted()).toEqual([
       [ruleFile("beta"), "local_evidence"],
+      ["Notes/promoted.md", "promoted"],
       ["OKF Review/Notes/edited.md", "edited"],
     ]);
     expect(installed(to).find((pack) => pack.name === "second")).toEqual(second);
-    expect([read(to, ruleFile("own")), read(to, "Notes/own.md")]).toEqual(own);
+    expect(kept()).toEqual(own);
   });
 });
 

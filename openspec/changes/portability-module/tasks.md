@@ -66,7 +66,8 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 
 - [x] 5.1 Route the handlers of the 13 commands and 2 tools and the other importers through the groups. Two synchronous facades keep five recorded edges.
 - [x] 5.2 Compensate the owned routes: the transcript reader of `brain export`, and the guard and the gates of `brain knowledge-pack`, load for the branch that uses them.
-- [x] 5.3 `tests/cli/portability-door.test.ts` and `tests/mcp/portability-door.test.ts`: each handler resolves no module file but the door, each result equals the door call, and each route is at its pin.
+- [x] 5.3 `tests/cli/portability-door.test.ts` and `tests/mcp/portability-door.test.ts`: each result equals the door call, and each route is at its pin. `tests/contract/portability-door.test.ts`: each handler resolves no module file but the door.
+- [x] 5.3b Keep the published call `createBrain(vault)` of `src/core/brain/sdk.ts` working (design Decision 6), with `tests/core/brain/sdk-published-call.test.ts`.
 - [x] 5.4 Lower the pins of `tests/hooks/hook-load-pins.test.ts` to the measured figures.
 - [x] 5.5 Teach the visibility, lane, content-class and egress censuses the new forms, each with its population unchanged.
 
@@ -81,7 +82,7 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 ### 8. Known violations (design "Acceptance of part 2b")
 
 - [x] 8.1 In a disposable copy, make the violations listed in the evidence, "Known violations". Each fails and names the intended fault, and the unchanged copy passes.
-- [ ] 8.2 The controls that need a detached worktree (the removal form in a declaring change) and the cycle edit are not repeated by hand on this tree; `tests/scripts/boundaries-*.test.ts` and `tests/core/architecture/module-cycles.test.ts` hold the rules.
+- [x] 8.2 In a detached worktree of the head, an exception in the form `the import is removed` gives M1 with the base, and the type-only import of the door in `src/core/rules/memory-pages.ts` fails the module cycle test, the listing and the comparison (evidence, "Known violations").
 
 ### 9. Gate
 

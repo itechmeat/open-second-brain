@@ -140,7 +140,7 @@ export interface ProfilesRegistry {
 }
 
 /** The largest registry read; one holds a name and a path per profile. */
-export const PROFILES_MAX_BYTES = 1024 * 1024;
+const PROFILES_MAX_BYTES = 1024 * 1024;
 
 /**
  * The registry's text, read only as a regular file (a link followed only

@@ -196,7 +196,7 @@ The route pins of the rules, notes, claims and link graph tests are upper bounds
 
 ## Known violations
 
-Each was made alone in a disposable copy, and the named check failed:
+Each was made alone in a disposable copy, the last two in a detached worktree of the head, and the named check failed:
 
 | Violation | Failing check |
 | --- | --- |
@@ -211,8 +211,14 @@ Each was made alone in a disposable copy, and the named check failed:
 | A handler imports an inner file | rule D1 |
 | An exception deleted, or an unused module in `allow` | rule M2 |
 | A condition in the wrong form | rule M1 |
+| An exception in the form `the import is removed`, with the base | rule M1, naming the file and the expected form |
+| `src/core/rules/memory-pages.ts` imports the door by type | the module cycle test names the edge; the listing prints it as `reachable`; the comparison prints a new proposal, `proposals 40 41` and `unlisted 2 3`, and exits 1 |
 
 A verb that takes a page exporter through the handle without the class filter is a control inside the content-class census, in each form the census follows.
+
+## The published SDK call
+
+The test file of the last release for `src/core/brain/sdk.ts`, which calls `createBrain(vault)` and the methods with the released options, passes on this tree with one import path changed (6 pass). `tests/core/brain/sdk-published-call.test.ts` holds every method of the call. The file is no load point and no file under `src/` imports it, so the comparison and every traced figure are those stated above.
 
 ## Records of the declaration
 
