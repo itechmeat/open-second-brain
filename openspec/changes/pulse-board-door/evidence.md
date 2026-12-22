@@ -27,13 +27,15 @@ Each row was run in a disposable copy of the tree with one behaviour switched of
 | Held brain, web page | the question whether the configuration names the held brain (`src/core/pages/pulse/watch.ts`) | `renumber-store.test.ts` | the other brain's token gets 200 and the other view folder holds `pulse.md`; 2 tests fail |
 | Held brain, page | the view operations bound to the held brain (`src/core/pages/pulse/watch.ts`) | `renumber-store.test.ts` | the other view folder holds `pulse.md`, expected nothing; 2 tests fail |
 | Held brain, change command | the bound command (`src/core/pages/pulse/watch-state.ts`) | `renumber-store.test.ts` | the command of the other brain ran, expected none |
+| G2, page in the vault | the question of the gate before the page is written (`src/core/view/pulse-page.ts`) | `write-gates.test.ts` | the bytes of `pulse.md` in the vault change, expected the same tree |
+| G2, render pass | the refusal of the pass (`src/core/view/render.ts`) | `write-gates.test.ts` | the pass answers `rendered`, expected the migration's refusal |
 
 Two findings of these runs:
 
 - The case of the second dispatcher passed at first with its guard off: the first dispatcher had already taken the queue. The case now queues a change while the first command runs and starts the second dispatcher there.
 - A failed start of the change command is caught twice, at the start and after the append. With the first catch off the write still answers `ok`, so the row switches both off.
 
-G2, that a write under a held migration gate changes no vault file, has no guard inside the module to switch off: the board writes to the store alone. It has no disabled-behaviour run. Its test compares the vault before and after each writer.
+G2, that a write under a held migration gate changes no vault file, has no guard inside the module to switch off: the board writes to the store alone. Its test compares the vault before and after each writer. The page is the view's, so its guard lies there and has the two rows above.
 
 ## Violations of Decision 1
 

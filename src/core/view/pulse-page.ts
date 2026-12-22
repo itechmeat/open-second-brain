@@ -99,6 +99,7 @@ import type {
 } from "../pulse/types.ts";
 import { resolveVault } from "../config.ts";
 import { renameWithRetry } from "../fs-atomic.ts";
+import { destinationInGatedVault } from "../migration-gate.ts";
 import { sha256Hex } from "../integrity/index.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
 import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
@@ -605,6 +606,9 @@ export function refreshPulsePage(
     // Outside a render pass the folder is never created: the default
     // folder's move from its legacy place belongs to the render pass.
     if (target === null || !existsSync(target)) return "nothing";
+    // A folder inside a vault a migration holds is left as it is: the
+    // caller keeps its note of a page left for later, as for a busy lock.
+    if (destinationInGatedVault(target)) return "busy";
     const written = writeCurrentPage(
       store,
       pagePath(target),

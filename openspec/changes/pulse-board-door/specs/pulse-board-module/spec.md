@@ -211,12 +211,22 @@ While the store is frozen, every writer of the module SHALL be refused, and no r
 
 ### Requirement: A board write does not touch a vault under migration
 
-A board write SHALL append to the store and to device-local files only, so it SHALL go on while a store migration holds its gate. It SHALL create or change no file of the vault then.
+A board write SHALL append to the store and to device-local files only, so it SHALL go on while a store migration holds its gate. It SHALL create or change no file of the vault then. A Markdown page whose view folder lies inside that vault SHALL wait: the note of a page left for later SHALL stay, and the first refresh after the gate SHALL write the page. A render pass of the view into such a folder SHALL be refused by the gate.
 
 #### Scenario: A raise during a migration
 
 - **WHEN** a raise, a mark as seen, an adoption, a move, a display name, an order and the end of a session are made while the migration gate of the vault is held
 - **THEN** their records are in the store, and every file of the vault is byte-identical
+
+#### Scenario: The view folder lies inside the vault
+
+- **WHEN** a raise and a refresh are made while the gate is held and the page lies in a view folder inside the vault
+- **THEN** the vault stays byte-identical and the page is noted as left for later, and the first refresh after the gate is released writes the raised item
+
+#### Scenario: A render pass during a migration
+
+- **WHEN** a render pass of the view runs into a folder inside the gated vault
+- **THEN** it is refused with the migration's message and writes no page, and the next pass after the gate renders the view
 
 ### Requirement: The local page lives in the host group
 

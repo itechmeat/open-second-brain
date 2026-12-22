@@ -37,6 +37,7 @@ import { readPulseSnapshot, refreshPulse } from "../pulse/snapshot.ts";
 import { PartitionUnavailableError } from "../store/appender.ts";
 import { renderBoardFamily } from "./board-family.ts";
 import { withLocalLock } from "../store/local-lock.ts";
+import { assertDestinationOutsideGatedVault } from "../migration-gate.ts";
 import { textCarriesPrivateRegion, valueCarriesPrivateRegion } from "../store/private-region.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import type { StoreHandle } from "../store/store-open.ts";
@@ -708,7 +709,11 @@ function renderBoardPage(
   return null;
 }
 
-/** One render pass on this machine. */
+/**
+ * One render pass on this machine. A view folder inside a vault a migration
+ * holds is refused with the gate's own error before anything is written: the
+ * next pass after the migration renders it.
+ */
 export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewPassReport {
   requirePulseViewOperations(options.pulse, "runViewPass", {
     view: ["servedAddress", "outdatedServers"],
@@ -723,6 +728,7 @@ export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewP
   const to = releaseIfRequested(store, state, options);
   if (to !== null) return { status: "released", to };
   if (!claimSettled(store, state)) return { status: "waiting-for-claim" };
+  if (options.target !== null) assertDestinationOutsideGatedVault(options.target);
   return withLocalLock(renderLockTarget(store), (): ViewPassReport => {
     // Asked again under the lock: another pass may have handed the role
     // over while this one waited, and no render starts after a release.

@@ -48,12 +48,15 @@ import { claimAndItem } from "./records.ts";
 const NOTICE = "Raised on a";
 const EARLIER_GROUP = "zz";
 
-const caller: PulseCaller = {
+/** The agent session that writes on a {@link writersMachine}. */
+export const WRITERS_CALLER: PulseCaller = {
   project: repoProject("sample-notes-box"),
   agent: "agent-one",
   session: "writers-session",
   authority: "agent",
 };
+
+const caller = WRITERS_CALLER;
 
 export interface WritersMachine {
   readonly env: StoreEnv;

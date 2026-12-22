@@ -33,7 +33,7 @@ export type PulsePageOutcome =
   | "page"
   /** Nothing was the refresh's to write: not the writer, no folder, no snapshot, a note of the person's own. */
   | "nothing"
-  /** The page lock stayed busy past the budget: the page is left for the next refresh or pass. */
+  /** The page lock stayed busy past the budget, or a migration holds the vault the folder lies in: the page is left for the next refresh or pass. */
   | "busy"
   /** The page write hit an error, noted in the audit: the page does not hold the snapshot, and the next refresh or pass tries again. */
   | "failed";

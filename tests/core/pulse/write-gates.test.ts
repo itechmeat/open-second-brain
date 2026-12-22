@@ -6,6 +6,8 @@
  * that the writer appends on a machine without the gate.
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
 import { openPolicy } from "../../../src/core/brain/policy/index.ts";
@@ -13,11 +15,16 @@ import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-opera
 import { holdMigrationGate, releaseMigrationGate } from "../../../src/core/migration-gate.ts";
 import { refreshPulse } from "../../../src/core/pulse/snapshot.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
+import { VIEW_PULSE_PAGE } from "../../../src/core/view/constants.ts";
+import { runViewPass } from "../../../src/core/view/render.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import { treeSnapshot } from "../../helpers/vault-digest.ts";
+import { boardFiles } from "./fixtures/host-record.ts";
+import { raiseOn } from "./fixtures/machines.ts";
 import {
   boardRecords,
   PULSE_WRITERS,
+  WRITERS_CALLER,
   writersMachine,
   type WritersMachine,
 } from "./fixtures/writers.ts";
@@ -87,6 +94,78 @@ for (const [name, write] of Object.entries(PULSE_WRITERS)) {
     });
   });
 }
+
+describe("a view folder inside the vault under a held migration gate", () => {
+  /** A machine whose view folder, with a page in it, lies inside its vault. */
+  function viewInVault() {
+    const m = writersMachine(stores, leave);
+    const view = join(m.env.vault, "View");
+    mkdirSync(view);
+    const config = readFileSync(m.env.configPath, "utf8");
+    writeFileSync(
+      m.env.configPath,
+      config.replace(/^view_target: .*$/m, () => `view_target: '${view}'`),
+    );
+    const page = join(view, VIEW_PULSE_PAGE);
+    const refresh = () =>
+      refreshPulse(m.store, {
+        view: PULSE_VIEW_OPERATIONS,
+        now: Date.now,
+        configPath: m.env.configPath,
+      });
+    return { ...m, view, page, refresh };
+  }
+  const hold = (m: WritersMachine): (() => void) => {
+    holdMigrationGate(m.env.vault, RUN);
+    let held = true;
+    const release = (): void => {
+      if (held) releaseMigrationGate(m.env.vault, RUN);
+      held = false;
+    };
+    leave.push(release);
+    return release;
+  };
+  const pass = (m: ReturnType<typeof viewInVault>) =>
+    runViewPass(m.store, {
+      pulse: PULSE_VIEW_OPERATIONS,
+      target: m.view,
+      vault: m.env.vault,
+      agent: "t",
+      configPath: m.env.configPath,
+    });
+
+  test("a board write leaves the page for the first refresh after the gate", () => {
+    const m = viewInVault();
+    PULSE_WRITERS["raise"]!(m);
+    expect(readFileSync(m.page, "utf8")).toContain("One more");
+    const vault = treeSnapshot(m.env.vault, { mtime: true });
+    const release = hold(m);
+    raiseOn(m.machine, WRITERS_CALLER, "Raised under the gate");
+    m.refresh();
+    expect(treeSnapshot(m.env.vault, { mtime: true })).toEqual(vault);
+    const pending = (): boolean => Object.hasOwn(boardFiles(m.store), "page-pending");
+    expect(pending()).toBe(true);
+    m.refresh();
+    expect(treeSnapshot(m.env.vault, { mtime: true })).toEqual(vault);
+    release();
+    m.refresh();
+    expect(readFileSync(m.page, "utf8")).toContain("Raised under the gate");
+    expect(pending()).toBe(false);
+  });
+
+  test("a render pass is refused and writes no page of the view", () => {
+    const m = viewInVault();
+    // The first pass after a claim of the role only notes the claim.
+    expect(pass(m).status).toBe("waiting-for-claim");
+    const vault = treeSnapshot(m.env.vault, { mtime: true });
+    const release = hold(m);
+    expect(() => pass(m)).toThrow(/migration/);
+    expect(treeSnapshot(m.env.vault, { mtime: true })).toEqual(vault);
+    release();
+    expect(pass(m).status).toBe("rendered");
+    expect(treeSnapshot(m.env.vault, { mtime: true })).not.toEqual(vault);
+  });
+});
 
 test("a frozen store still shows its board", async () => {
   const m = writersMachine(stores, leave);
