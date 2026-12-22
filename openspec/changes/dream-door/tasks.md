@@ -36,11 +36,11 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 
 ## 1. Safety properties (design Decision 2)
 
-- [ ] 1.1 Run the tests of both corrections on the merged base before any code moves. They stay unchanged through every slice.
+- [x] 1.1 Run the tests of both corrections on the merged base before any code moves. They stay unchanged through every slice.
 - [ ] 1.2 Run each test named in the table of held properties alone, and once with its guard removed. Correct a row that names the wrong test.
-- [ ] 1.3 G1: the interrupted pass on a brain without a store.
-- [ ] 1.4 G2 and G3: the failed snapshot and the restore.
-- [ ] 1.5 G4: the bundle applied and not archived, in `dream-stage-lifecycle.test.ts`.
+- [x] 1.3 G1: the interrupted pass on a brain without a store.
+- [x] 1.4 G2 and G3: the failed snapshot and the restore.
+- [x] 1.5 G4: the bundle applied and not archived, in `dream-stage-lifecycle.test.ts`.
 - [ ] 1.6 G5 for `dream run`, the lane, the tools, the scan and the staged forms, with the scope of the correction in place. The second run, without the scope, lists the calls that lack a parameter; it is green at the end of section 3.
 - [ ] 1.7 G7: two brains in one process, with a failed claim release in each.
 
