@@ -116,7 +116,7 @@ The environment of the calling session, the home folder, the machine configurati
 
 ### Requirement: A missing operation is refused by name
 
-No function, source or host member a caller passes SHALL have a default or be optional, except the board input of the doctor. An entry SHALL refuse a missing member by its name before its first read or write and before any early answer. No catch SHALL turn that refusal into a warning, an empty result, a partial answer or an author name.
+No function, source or host member a caller passes SHALL have a default or be optional, except the board input of the doctor. The configuration path SHALL be a present key whose value may be absent. An entry SHALL refuse a missing member by its name before its first read or write and before any early answer. No catch SHALL turn that refusal into a warning, an empty result, a partial answer or an author name.
 
 #### Scenario: A missing member
 
@@ -204,14 +204,29 @@ Below local reach every function of the module that reads or writes the board SH
 - **WHEN** a board action runs at local reach on a store without the private partition, with the page of an earlier board in the device state
 - **THEN** it removes that page and the transcript index, answers `needs-private` and writes no record
 
+#### Scenario: The surfaces ask whether the board is held
+
+- **WHEN** a surface asks below local reach whether this machine holds the board
+- **THEN** the answer is no, and no store is looked at
+
+#### Scenario: The partition is left
+
+- **WHEN** this machine leaves the private partition
+- **THEN** the page, the transcript index and the day of the quiet notice are gone
+
 ### Requirement: Every record of the board is private
 
-Each record the module appends SHALL carry the private visibility and the id of this device, and each work item it produces SHALL be private. An agent that may take no private item SHALL be offered none. Nothing of the board SHALL be written to a file the machines share.
+Each record the module appends SHALL carry the private visibility and the id of this device, and each work item it produces SHALL be private. An agent that may take no private item SHALL be offered none. Nothing of the board SHALL be written to a file the machines share. A file of the board in the device state SHALL be readable by its owner alone.
 
 #### Scenario: A work item
 
 - **WHEN** a pass produces an item over the text of a private transcript, and the launched agent may take no private item
 - **THEN** the item is recorded as private and is not offered
+
+#### Scenario: A device file
+
+- **WHEN** the board writes its page or an index on a system with file modes
+- **THEN** the file has the mode 0600 and its folder 0700
 
 #### Scenario: Another device
 
@@ -309,6 +324,11 @@ No hook, command, tool or start of the launcher SHALL load more files than on th
 
 - **WHEN** the session hook runs on a brain with a ready card
 - **THEN** its load set holds the door, the opener and the source builder as its only new files, and its total is not above the base
+
+#### Scenario: Files the door rule does not admit
+
+- **WHEN** the loads are compared with the base
+- **THEN** the accepted loads of the change name the opener and the source builder, and no other file
 
 #### Scenario: A static import of the actions
 

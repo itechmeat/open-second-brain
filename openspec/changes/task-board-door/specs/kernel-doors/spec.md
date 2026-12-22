@@ -32,7 +32,7 @@ The `core/paths` door SHALL export the two readers of a transcript's first lines
 
 ### Requirement: The files door compares real paths
 
-The `core/fs` door SHALL export `inVault`, `realPathKeyLookup` and `realPathResolver`, each declared in a file the module has already. Their answers SHALL not change, for a path that exists, for one that does not and for one that leaves the vault through a link.
+The `core/fs` door SHALL export `inVault`, `realPathOf`, `realPathKeyLookup` and `realPathResolver`, each declared in a file the module has already. Their answers SHALL not change, for a path that exists, for one that does not and for one that leaves the vault through a link.
 
 #### Scenario: A link that leaves the vault
 
@@ -41,5 +41,5 @@ The `core/fs` door SHALL export `inVault`, `realPathKeyLookup` and `realPathReso
 
 #### Scenario: One declaration
 
-- **WHEN** the rules module, the host facts and the task board use one of the three functions
+- **WHEN** the rules module, the host facts and the task board use one of the four functions
 - **THEN** each holds the identical binding

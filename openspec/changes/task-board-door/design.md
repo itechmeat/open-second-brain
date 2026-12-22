@@ -95,7 +95,7 @@ The ports alone would leave a half-changed module, and the tests and names are t
 
 | Id | Property | Test to write |
 | --- | --- | --- |
-| G1 | Below local reach `completeItem`, `checkTask`, `withBoardPass`, `readBoardDreamLogs`, `boardItemSpec`, `boardSessionStore` and `boardSessionBlock` answer their refusal or nothing and read nothing. Removing each guard failed no test (M); the tool above them refuses first | `below-reach.test.ts`, one case for each function |
+| G1 | Below local reach `boardHeldHere`, `completeItem`, `checkTask`, `withBoardPass`, `readBoardDreamLogs`, `boardItemSpec`, `boardSessionStore` and `boardSessionBlock` answer their refusal or nothing and read nothing. Removing each guard failed no test (M); the tool above them refuses first. `boardHeldHere` has no guard: it looks at the configured store. It gains one and answers that the board is not held | `below-reach.test.ts`, one case for each function |
 | G2 | The reads made for one store are not applied to an item of another | a case in `dream-operations.test.ts` with reads of a second store |
 | G3 | A pledge or an obligation that a repair holds in quarantine is not on the board; a lane whose state cannot be read hides nothing silently | `projection-quarantine.test.ts`. The second half records what happens today, an empty quarantine list |
 | G4 | One configuration decides every read and write | `tests/contract/board-one-configuration.test.ts`: the environment names a decoy brain that must stay byte-identical and must not appear in an answer, for each action of the tool, the capture tool, the session block, the briefs, the doctor and the reads of the pass. It runs again in a copy where the scope of the correction only calls its argument (Decision 4) |
@@ -122,11 +122,11 @@ On a brain that keeps its pages the page of A changes while the event and the gr
 | `fenceUntrustedContent`, `scopedRuleKey` | the `core/text` door, which declares both; the files of policy and rules forward them. Four and two files of the board change one import |
 | `isoSecond` of the shim | `isoSecondAt` of the `core/paths` door |
 | `BOARD_SETTINGS`, `BOARD_INBOX_EXPIRY_DAYS_DEFAULT`, type `BoardSetting` | `src/core/paths/policy-vocabulary.ts`, exported by the door. The settings registry of policy, the settings tool and the board import them there; `board-settings.ts` of policy is deleted |
-| `inVault` | `src/core/fs/path-inside.ts`, exported by the `core/fs` door; `view-guard.ts` imports it |
-| `realPathKeyLookup`, `realPathResolver` | the same file; `host-facts.ts` imports them for its own use and keeps its export |
+| `inVault` | `src/core/fs/path-inside.ts`, exported by the `core/fs` door; `view-guard.ts` imports it. It turns separators itself, because `path-safety.ts` imports the files module. The contract page of files says which of its functions resolve the path they get |
+| `realPathOf`, `realPathKeyLookup`, `realPathResolver` | the same file; `host-facts.ts` imports `realPathOf` for its own use and forwards the three names it exports today |
 | the names `regular-file.ts` and `state-destination.ts` forward | the doors of `core/fs` and `core/paths`. Both files are deleted |
 | `readSessionDetectHead`, `tryReadSessionDetectHead` | `src/core/paths/session-adapter.ts`, beside the two bounds they read. The exception of `core/brain/sessions` for `regular-file.ts` is deleted |
-| `BOARD_ACTIONS`, `BOARD_SLICES`, `BOARD_READY_HEADING`, `BOARD_READY_ORIGIN`, `BOARD_FENCE_ORIGIN` | `constants.ts` of the board, so that tables and hooks read them without the actions, the slices and the renderers |
+| `BOARD_ACTIONS`, `BOARD_SLICES`, `BOARD_READY_HEADING`, `BOARD_READY_ORIGIN`, `BOARD_FENCE_ORIGIN`, `SESSION_BLOCK_MAX_CHARS` | `constants.ts` of the board, so that tables and hooks read them without the actions, the slices and the renderers |
 
 After this `constants.ts` imports nothing, and no `inner` or `shim` line is left. No new file appears at any load point. The allowed list gains `core/text` and loses `core/rules` and `core/brain/policy`; the measurement decides.
 
@@ -157,13 +157,17 @@ The three functions stay apart because each has an answer the others cannot give
 | `repositoryLayout(directory, options)` | the git reader in `project-resolver.ts` |
 | `sessionRoots(context)`, of `SessionHost` | `resolveSessionRootsFor` and `SESSION_RUNTIME_IDS` in `session-logs.ts` |
 
-`claudeSessionRootsSettingOfProcess` becomes `claudeSessionRootsSettingOf(read)`, a pure function over what the caller read; `discover.ts` of the sessions module, host code, reads the configuration itself. Each site keeps its own rule for the home folder. `process.platform` is no process state and stays.
+`claudeSessionRootsSettingOfProcess` becomes `claudeSessionRootsSettingOf(read)`, a pure function over what the caller read; `discover.ts` of the sessions module, host code, reads the configuration itself. Each site keeps its own rule for the home folder. `process.platform` is no process state and stays. `environment()` asks for the environment of the caller at each call and keeps no copy, so a connection of the shared server sees its own.
+
+The types of these members are structural types beside `BoardHost`: the board imports no type of a host file either, because rule M2 reads every kind of edge. The time limit of the git reader is the default of the host, not of the board.
 
 **Who builds them.** Commands, tools, hooks and `session-lifecycle.ts` build the source at the call. Domain callers receive it and import nothing of the host: the today, weekly and morning briefs and the digest from their commands and tools, `lane-tasks.ts` from its two entries, the doctor as an optional `board` of its options from the entries of `brain doctor`, `brain health` and the health tool. The other callers of the doctor pass none; without it the capture health is skipped, which changes no answer they read, because the check writes only uncertain entries.
 
 **The configuration.** The scope of the correction is the safety net and no slice adds a use of it. Functions of other modules that take no configuration are covered by the scope alone: `listPledges`, `listObligations`, `fulfillPledge`, `completeObligation`, `readTriggers`, `createTriggers` and `readLineageLedger`. They take a vault and resolve the rest themselves. The contract page lists them with their owners, and G4 excludes them, and only them, from its second run.
 
-**A missing operation.** An entry checks its members in its first statement, before any `try`, early answer, read or write, and raises `MissingOperationError` with the name of the member through the helpers of the `core/paths` door. The three present host errors become subclasses with their names and messages. The board has 69 catches (M); those around a call that takes an input:
+Five places of the board take a path today and do not hand it on: `configuredBoardHolds` of `project-resolver.ts`, `lanePagesInStore` in `projection-sources.ts`, `localProjectedSources` in `projection.ts`, the topic and store writes of `route-completion.ts`, and `purgeLostBoardHtml`, which storage declares and which gains the path as an optional argument for its clearing of the transcript index.
+
+**A missing operation.** An entry checks its members in its first statement, before any `try`, early answer, read or write, and raises `MissingOperationError` with the name of the member through the helpers of the `core/paths` door. A member that is a function is checked to be one; `configPath` is checked by the presence of its key, because `undefined` is a value it may hold. `requireBoardHost` and its two neighbours check the members the calling function names. The three present host errors become subclasses with their names and messages. An entry is a function that code outside the module calls or that a group holds; the functions behind an entry rely on its check and on its reach guard. The board has 69 catches (M); those around a call that takes an input:
 
 | Place | Answer a missing operation could get | Rule |
 | --- | --- | --- |
@@ -177,6 +181,10 @@ The three functions stay apart because each has an answer the others cannot give
 | `CaptureRun.guarded` | `item-failed` | rethrows |
 | `writeGrounds` | a completion without its grounds | the entry checks before the completion |
 | `agentName` of `write.ts` | the author `agent` | the entry checks before it |
+| `buildBoard` and `recordNoticeDelivered` of the session hook, and its call of `sessionBoardSource`, which has no `try` around it | no block without a word, or no injection at all | each of the three catches the refusal, writes its message to standard error and goes on |
+| `detectedSessionAdapter`, `checkCaptureQuote` | an early answer before the check | the check comes first, and the session host is a required parameter |
+
+Every other catch stands behind an entry that has checked. The catches of the queue around an operation of the board belong to the dream, which rethrows the refusal there.
 
 ## Decision 5. The daily pass and state
 
@@ -186,8 +194,8 @@ The three functions stay apart because each has an answer the others cannot give
 | --- | --- |
 | `dreamQueueForPass`, `produceWork`, `dreamWorkItemBody`, `readDreamWork`, `recheckAccepted`, `dreamWorkInputHash`, `readDreamOwner`, `withDreamPassLock`, for the step of a pass | `BoardDreamInputs`, a parameter of `boardDreamPassStep`. The entries that build the host of a pass have awaited the groups `queue` and `owner` |
 | `readDreamWork`, for `readBoardDreamLogs` | its options, from the same group |
-| the same reads inside a work operation | the context of the operation, which the queue makes: `work` holds functions of the queue's own module |
-| the reads of a running apply | the context, as `boardReads`. `applyReads` and `withBoardApplyReads` end |
+| `dreamWorkInputHash`, inside `currentInput` and `serve` of a work operation | the context of the operation, which the queue makes in two places, `Step.context` and `serveContext`: `work: { dreamWorkInputHash }` |
+| the reads of a running apply | the context, as `boardReads`, set only while `applyAccepted` runs. `applyReads`, `withBoardApplyReads` and `beforePass` of the pass step end. The type of the reads is declared beside the context, since the types of the pass import the queue |
 | `registerDreamWorkOperation` | one value edge of `dream-operations.ts` stays (Decision 7) |
 
 `unreachedItems` holds ids of work items in one set for the process, so a thousand items of one store can evict those of another. It becomes a map by store id with the present bound and order for each store. It is an exception to S1 until the composition root holds a board handle. A handle passed through the queue was planned before; the registry has no place for one, and a store id as key gives the same separation.
@@ -217,9 +225,11 @@ No pin is raised, and a pin with slack is lowered. D: `index.ts` and `open.ts` o
 
 `store partition leave` has one file less than the door needs, and the measured form was a refused one. If a traced form that succeeds does not fit, that importer keeps its edge. `active-inject` has no file to spare: a further file stops the slice.
 
+The door is admitted by rule D6. `open.ts` and `board-store.ts` are not, so `accepted-loads.json` names them for each point, and nothing else, once the door exists. The `route` figure of each load point that gains a dynamic importer is recorded with it.
+
 ## Decision 7. The door
 
-`index.ts` exports `openBoard`, the constants of `constants.ts` that code outside reads while it loads, and types. `open.ts` has `groups` and one method for each group by literal relative dynamic imports. Members are identical bindings. Opening loads no file and holds no state. The closure is three files.
+`index.ts` exports `openBoard`, the constants of `constants.ts` that code outside reads while it loads, and types. The constants are the names Decision 3 collects and `CLOSE_REASONS`, `COLUMN_DOING`, `COLUMN_TODO`, `COLUMN_WAITING`, `ORIGIN_KINDS`, `WAITING_ON`, `REFUSAL_LOCAL_ONLY`, `REFUSAL_NEEDS_PRIVATE` and `BOARD_NEEDS_PRIVATE`. `open.ts` has `groups` and one method for each group by literal relative dynamic imports. Members are identical bindings. Opening loads no file and holds no state. The closure is three files.
 
 | Group | Members from | First users |
 | --- | --- | --- |
@@ -228,7 +238,7 @@ No pin is raised, and a pin with slack is lowered. D: `index.ts` and `open.ts` o
 | `project` | `project-resolver.ts`: `resolveBoardProject` | `brain board`, `brain_board`, the session hook |
 | `export` | `export.ts`: `exportSlice` | `brain board export` |
 | `dreamLogs` | `dream-reads.ts`: `readBoardDreamLogs` | `brain dream`, `dream run`, `brain_dream`, the lane |
-| `session` | `session-block.ts`: `boardSessionBlock`, `boardSessionStore`, `sessionBoardSource`, `SESSION_BLOCK_MAX_CHARS`; `quiet-notice-day.ts`: `recordQuietNoticeDay` | the session hook |
+| `session` | `session-block.ts`: `boardSessionBlock`, `boardSessionStore`, `sessionBoardSource`; `quiet-notice-day.ts`: `recordQuietNoticeDay` | the session hook |
 | `settings` | `machine-settings.ts`: `boardMachineSettings` | `brain pulse open` |
 | `departure` | `departure.ts`: `boardDeparture` | `store partition leave` |
 
@@ -256,10 +266,20 @@ Layer `domain`, tier 1, level declared. `allow` and `exceptions` are the lines t
 
 **The remainder of storage.** Three rows of `docs/module-store-remainder.md` name the board: its setting names, `partition-leave.ts`, and the page paths in `store-paths.ts`. They stay; a leave of the partition must work without loading the board.
 
-`docs/modules/core/board.md` holds State, seven promises in the order of the specification, and Exceptions:
+`docs/modules/core/board.md` holds State, seven promises and Exceptions. The specification has more requirements than promises; each promise names those it stands for:
+
+1. The board is a function of its records.
+2. It answers only at local reach on a machine that holds it; a lost partition takes the device files with it.
+3. Every record is private and of this device; withheld and hidden things are not told apart.
+4. A transition is checked before anything is written; showing the board writes no card; a freeze and a held gate keep their effect.
+5. A captured card rests on a verified source, and card text reaches an agent only as fenced data.
+6. The caller passes the store, the host and the pass; one configuration decides; a missing operation is refused by name.
+7. Vaults do not affect each other.
+
+The exceptions:
 
 - C1 caller reach: until no board file reads `store/caller-reach.ts` and the caller passes the reach. The store reads the same scope, and two sources could disagree.
-- C1 the configuration of the lane functions: until each function named in Decision 4 takes one.
+- C1 the configuration of the lane functions, of `laneVaultRoot` without a vault, of `deviceStateDirFor` and of the session ledger: until each takes one.
 - S1 the unreachable work items, by store: until the composition root holds a board handle.
 
 ## Decision 9. Tests
