@@ -72,8 +72,8 @@ Exit code 0 for the type check, the linter, the format check, the strict path ch
 | Tests | Pass | Fail |
 | --- | --- | --- |
 | Architecture and contract | 2208 | 0 |
-| The two censuses | 58 | 0 |
-| Routes and doors of commands and tools, hook load pins | 211 | 0 |
+| The two censuses | 60 | 0 |
+| Routes and doors of commands and tools, hook load pins | 213 | 0 |
 | Notes, write sessions, link graph, entities, truth, portability, decision model, and every test on tensions or labels | 6121 | 0 |
 | Verification and install ownership | 399 | 0 |
 | Python plugin tests, two of them for Windows alone skipped | 230 | 0 |
