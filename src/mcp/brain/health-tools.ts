@@ -105,6 +105,9 @@ async function toolBrainDoctor(
   if (apply && !repair) {
     throw new Error("brain_doctor: apply requires repair");
   }
+  if (strict && apply) {
+    throw new Error("brain_doctor: cannot combine strict (read-only) with repair + apply");
+  }
   // The counts the checks take before any finding is filtered - the
   // removed-tool warning cap, the stale-dependency note, the concept
   // gaps - are taken over the pages this caller may read, in the repair
@@ -118,9 +121,6 @@ async function toolBrainDoctor(
   // One value for the whole call: the index path and the pass.
   const searchOperations = await searchConfigOperations(ctx.configPath ?? defaultConfigPath());
   if (repair) {
-    if (strict && apply) {
-      throw new Error("brain_doctor: cannot combine strict (read-only) with repair + apply");
-    }
     const outcome = applyRepair(ctx.vault, {
       policy,
       platformDirsEnv: processDirsEnv(),

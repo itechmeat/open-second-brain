@@ -337,7 +337,7 @@ export async function toolBrainAppendNote(
   const content = coerceStr(args, "content", true)!;
   const op: AppendNoteOperation = { kind: "append_note", path, content };
   const searchOperations = await searchConfigOperations(ctx.configPath ?? defaultConfigPath());
-  // Loaded before the write: a failed load leaves nothing written.
+  // Before the write: a refresh group that cannot be loaded leaves nothing written.
   const { claimNoteWriteRefresh } = await (
     await import("../../core/search/index.ts")
   )
