@@ -46,7 +46,7 @@ import {
   type AppendInput,
 } from "../store/appender.ts";
 import { writeBlob } from "../store/blobs.ts";
-import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
+import { assertStoreContentWrite, assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import { DAY_MS, STORE_TMP_DIR, type StorePartition } from "../store/constants.ts";
 import { canonicalBodyText, compareRecords, type StoreRecord } from "../store/envelope.ts";
 import { callerInput, opaqueFields, operationPrivacy } from "../store/operation-privacy.ts";
@@ -236,6 +236,29 @@ export function assertEditsAdmitted(options: RecordOptions): void {
   });
 }
 
+/**
+ * Refuse, before the page that holds `text` is replaced or removed, a
+ * version this machine may not take: any while the brain is stopped, one
+ * kept for recovery only included, and a private one without the private
+ * partition. The page then stays as its owner left it.
+ */
+export function assertVersionAdmitted(
+  store: StoreHandle,
+  text: string,
+  options: RecordOptions,
+): void {
+  assertEditsAdmitted(options);
+  assertStoreContentWrite(options.vault);
+  partitionFor(store, text, options);
+}
+
+/** The partition `text` goes to; {@link PartitionUnavailableError} where this machine lacks it. */
+function partitionFor(store: StoreHandle, text: string, options: RecordOptions): StorePartition {
+  const partition: StorePartition = editIsPrivate(text, options.vault) ? "private" : "shared";
+  if (!store.partitions.has(partition)) throw new PartitionUnavailableError(partition, store.root);
+  return partition;
+}
+
 /** Whether an edited text must stay out of `shared`. */
 export function editIsPrivate(text: string, vault: string | null): boolean {
   if (vault === null) return textCarriesPrivateRegion(text);
@@ -266,9 +289,8 @@ export function ingestVersion(
   options: RecordOptions,
 ): { readonly partition: StorePartition; readonly records: number } {
   const edits = "read" in outcome ? outcome.read : [];
-  const isPrivate = editIsPrivate(text, options.vault);
-  const partition: StorePartition = isPrivate ? "private" : "shared";
-  if (!store.partitions.has(partition)) throw new PartitionUnavailableError(partition, store.root);
+  const partition = partitionFor(store, text, options);
+  const isPrivate = partition === "private";
   // A stopped brain takes no edit: the page keeps it for the first pass
   // after the stop. A version kept for recovery is no content write.
   if (edits.length > 0) assertEditsAdmitted(options);

@@ -35,7 +35,6 @@
 
 import { readPulseSnapshot, refreshPulse } from "../pulse/snapshot.ts";
 import { PartitionUnavailableError } from "../store/appender.ts";
-import { assertStoreContentWrite } from "../store/content-write-gates.ts";
 import { renderBoardFamily } from "./board-family.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { textCarriesPrivateRegion, valueCarriesPrivateRegion } from "../store/private-region.ts";
@@ -99,7 +98,7 @@ import {
   type PageModel,
 } from "./pages.ts";
 import {
-  assertEditsAdmitted,
+  assertVersionAdmitted,
   bytesSum,
   clearIntent,
   heartbeat,
@@ -407,6 +406,7 @@ function ingest(
   // On the page itself, later, they are the owner's once more and are kept
   // once more, so the newest kept version is the one the owner made last;
   // a conflict copy of them is an old delivery.
+  assertVersionAdmitted(ctx.store, text, ctx.options);
   const sum = bytesSum(text);
   const kept = recoveryOnlyVersions(ctx.read, page).get(sum);
   if (
@@ -580,19 +580,14 @@ function renderPageAttempts(
       (disk === null || !replaced.equals(disk)) &&
       !own.has(bytesSum(replaced)) &&
       !(outcome.status === "placed" && replaced.equals(bytes));
-    if (raced && outcome.status === "placed") {
+    if (raced) {
       try {
-        assertEditsAdmitted(ctx.options);
-        assertStoreContentWrite(ctx.options.vault);
+        assertVersionAdmitted(ctx.store, replaced.toString("utf8"), ctx.options);
       } catch (err) {
-        // A stopped brain takes no edit: the raced page goes back under its
-        // name, and no render is recorded over it.
-        const back = replacePage(path, replaced, bytes);
-        if (back.status === "placed") {
-          back.discard();
-          outcome.discard();
-        }
+        // The raced page goes back under its name, and no render is
+        // recorded over it.
         clearIntent(ctx.store, page);
+        outcome.undo();
         throw err;
       }
     }

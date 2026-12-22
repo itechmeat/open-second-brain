@@ -178,6 +178,24 @@ describe("15.5b privacy, the refused writer and the unknown file", () => {
     expect(listReplacedVersions(b.a, "board.md", b.now)).toEqual([]);
   });
 
+  test("without the private partition a private edit saved while the page is replaced is put back", () => {
+    const b = rendered("o2b-board-restore-raced-", { sharedOnly: true });
+    const edited = privateEdit(b.read("board.md"));
+    b.pledge("call", { title: "Call the bank", due: "2026-06-26" });
+    const report = b.pass({
+      hooks: {
+        beforeCapture: (page) => {
+          if (page === pageOf(b)) writeFileSync(page, edited);
+        },
+      },
+    });
+    expect(b.read("board.md")).toBe(edited);
+    const line =
+      report.status === "rendered" ? report.pages.find((p) => p.page === "board.md") : undefined;
+    expect(line?.status).toBe("refused");
+    expect(b.files().filter((rel) => rel.includes("-old") || rel.includes("conflict"))).toEqual([]);
+  });
+
   test("with the private partition held the private edit goes to private, and the shared partition holds none of it", () => {
     const b = rendered("o2b-board-restore-private-");
     const edited = privateEdit(b.read("board.md"));

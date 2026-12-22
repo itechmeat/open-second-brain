@@ -51,7 +51,7 @@ import {
   writeSync,
 } from "node:fs";
 import type { BigIntStats } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 
 import { READ_NO_FOLLOW_FLAGS } from "../derived-store-guard.ts";
 import { syncConflictOriginalName } from "../brain/ledger-shards.ts";
@@ -126,24 +126,35 @@ function errnoCode(err: unknown): string | undefined {
   return (err as NodeJS.ErrnoException | undefined)?.code;
 }
 
-/** What a replacement did. */
+/**
+ * What a replacement did. The captured page waits under a temp name for one
+ * of the two: `discard` once its bytes are stored, `undo` when they may not
+ * be (the page goes back; see {@link takeBack}).
+ */
 export type ReplaceOutcome =
   /** The page changed after it was checked; nothing was replaced. */
   | { readonly status: "changed" }
   /** The page is the new text. `replaced`: the bytes it replaced (`null`: there was no page). */
-  | { readonly status: "placed"; readonly replaced: Buffer | null; readonly discard: () => void }
+  | {
+      readonly status: "placed";
+      readonly replaced: Buffer | null;
+      readonly discard: () => void;
+      readonly undo: () => void;
+    }
   /** The page was renamed away, but a new page appeared before the new text could take its name. */
   | {
       readonly status: "lost-race";
       readonly replaced: Buffer | null;
       readonly discard: () => void;
+      readonly undo: () => void;
     };
 
 export interface ReplaceHooks {
   /**
-   * Called after the re-check and before the page is captured. A seam
-   * only so a test can land a sync tool's write in that window, which no
-   * test can hit by timing; production never sets it.
+   * Called after the re-check and before the page is captured, and again
+   * before {@link ReplaceOutcome} `undo` captures the new text. A seam only
+   * so a test can land a sync tool's write in that window, which no test
+   * can hit by timing; production never sets it.
    */
   readonly beforeCapture?: (path: string) => void;
 }
@@ -208,11 +219,16 @@ export function replacePage(
       }
     }
     const discard = (): void => removeQuietly(away);
+    const undo = (): void => {
+      hooks.beforeCapture?.(path);
+      if (captured) takeBack(away, path, bytes);
+    };
+    const lostRace = (): ReplaceOutcome => ({ status: "lost-race", replaced, discard, undo });
     try {
       linkSync(temp, path);
     } catch (err) {
       const code = errnoCode(err);
-      if (code === "EEXIST") return { status: "lost-race", replaced, discard };
+      if (code === "EEXIST") return lostRace();
       if (code === undefined || !NO_LINK_CODES.has(code)) {
         if (replaced !== null) restore(away, path);
         throw err;
@@ -224,12 +240,12 @@ export function replacePage(
       try {
         writeExclusive(path, bytes);
       } catch (writeErr) {
-        if (errnoCode(writeErr) === "EEXIST") return { status: "lost-race", replaced, discard };
+        if (errnoCode(writeErr) === "EEXIST") return lostRace();
         if (replaced !== null) restore(away, path);
         throw writeErr;
       }
     }
-    return { status: "placed", replaced, discard };
+    return { status: "placed", replaced, discard, undo };
   } finally {
     removeQuietly(temp);
   }
@@ -255,6 +271,46 @@ function restore(away: string, path: string): void {
     }
   }
   removeQuietly(away);
+}
+
+/**
+ * Give the page at `path` back the bytes captured under `away`, in place of
+ * `placed`, the text the writer put there. Whatever else stands under the
+ * name is a save newer than the captured one: it stays, and the captured
+ * bytes lie beside it as a conflict copy, which the next pass reads.
+ */
+function takeBack(away: string, path: string, placed: Buffer): void {
+  let current: CapturedPage | null = null;
+  try {
+    current = capturePage(path);
+  } catch (err) {
+    keepAsCopy(away, path);
+    throw err;
+  }
+  if (current !== null && !current.bytes.equals(placed)) {
+    current.restore();
+    if (current.bytes.equals(readRegular(away))) removeQuietly(away);
+    else keepAsCopy(away, path);
+    return;
+  }
+  restore(away, path);
+  // Another save took the name in the instant it was free.
+  if (lstatOrNull(away) !== null) keepAsCopy(away, path);
+  current?.discard();
+}
+
+/**
+ * Name the captured file `away` a conflict copy of the page at `path`, the
+ * way a sync tool does. It keeps its temp name when no copy can be made.
+ */
+function keepAsCopy(away: string, path: string): void {
+  const ext = extname(path);
+  const stamp = new Date()
+    .toISOString()
+    .replace(/[-:]|\..*$/gu, "")
+    .replace("T", "-");
+  const mark = randomBytes(4).toString("hex").toUpperCase();
+  restore(away, join(dirname(path), `${basename(path, ext)}.sync-conflict-${stamp}-${mark}${ext}`));
 }
 
 /** A page taken out of its name, its bytes captured, until the caller settles it. */

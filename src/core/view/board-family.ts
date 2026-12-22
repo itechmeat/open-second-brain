@@ -56,6 +56,7 @@ import {
   SETTING_BOARD_VAULT_CAP,
   SETTING_BOARD_VAULT_NOTES,
 } from "../store/constants.ts";
+import { isContentWriteStop } from "../store/content-write-gates.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import type { StoreHandle } from "../store/store-open.ts";
@@ -89,6 +90,7 @@ import {
 } from "./page-io.ts";
 import { isViewInput } from "./pages.ts";
 import {
+  assertVersionAdmitted,
   bytesSum,
   clearIntent,
   ingestVersion,
@@ -185,7 +187,11 @@ function recordedPages(read: ViewCatchUp): string[] {
 
 /** The report of a file whose write or removal failed for a reason a later pass may not have. */
 function fileFailure(page: string, err: unknown): BoardFamilyReport {
-  if (err instanceof PartitionUnavailableError || err instanceof NotAPageFileError) {
+  if (
+    err instanceof PartitionUnavailableError ||
+    err instanceof NotAPageFileError ||
+    isContentWriteStop(err)
+  ) {
     return { page, status: "refused", ingested: 0, detail: err.message };
   }
   if (FILE_BUSY_CODES.has((err as NodeJS.ErrnoException).code ?? "")) {
@@ -201,6 +207,7 @@ function fileFailure(page: string, err: unknown): BoardFamilyReport {
  * private verdict on a machine without the private partition.
  */
 function keep(ctx: BoardFamilyContext, page: string, text: string, reason: ReplacedReason): void {
+  assertVersionAdmitted(ctx.store, text, ctx.options);
   const nowMs = (ctx.options.now ?? Date.now)();
   if (keptAlready(ctx.read, page, bytesSum(text), nowMs)) return;
   ingestVersion(ctx.store, page, text, reason, { kept: true }, ctx.options);
@@ -284,15 +291,25 @@ function placeFile(
       clearIntent(ctx.store, page);
       continue;
     }
-    if (outcome.status === "placed") {
-      ctx.read = withOwnRecord(ctx.read, "shared", writeRender(ctx.store, intent, ctx.options));
-    }
-    clearIntent(ctx.store, page);
     const replaced = outcome.replaced;
     const raced =
       hasContent(replaced) &&
       (disk === null || !replaced.equals(disk)) &&
-      !ownSums(ctx.read, page).has(bytesSum(replaced));
+      !own.has(bytesSum(replaced)) &&
+      !(outcome.status === "placed" && replaced.equals(bytes));
+    if (raced) {
+      try {
+        assertVersionAdmitted(ctx.store, replaced.toString("utf8"), ctx.options);
+      } catch (err) {
+        clearIntent(ctx.store, page);
+        outcome.undo();
+        throw err;
+      }
+    }
+    if (outcome.status === "placed") {
+      ctx.read = withOwnRecord(ctx.read, "shared", writeRender(ctx.store, intent, ctx.options));
+    }
+    clearIntent(ctx.store, page);
     if (raced) keep(ctx, page, replaced.toString("utf8"), "race");
     outcome.discard();
     if (outcome.status === "placed" && !raced) return done("written");

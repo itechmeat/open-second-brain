@@ -7,7 +7,7 @@
  */
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { handleViewSubcommand } from "../../src/cli/view.ts";
@@ -18,12 +18,15 @@ import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
 import { isLargeEdit, keptLargeEdit } from "../../src/core/view/accept.ts";
 import { VIEW_REPLACED_KIND, VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
+import { openView } from "../../src/core/view/index.ts";
 import { runViewPass, type ViewPassOptions } from "../../src/core/view/render.ts";
 import { claimViewWriter } from "../../src/core/view/writer.ts";
 import { partitionRecords, switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
-import { seedPreference } from "../core/view/fixtures/seed.ts";
+import { seedLaneEntry, seedPreference, seedSetting } from "../core/view/fixtures/seed.ts";
 import { VIEW_RULES } from "../helpers/view-ports.ts";
+
+const { listReplacedVersions } = await openView().recover();
 
 const SEEDED = Date.UTC(2026, 10, 6, 10, 0, 0);
 
@@ -178,6 +181,82 @@ describe.each([
     expect(after).toContain("My own rule about");
     expect(after).toContain("Invented rule 9 about");
     expect(replacedCount(b.env)).toBe(1);
+  });
+
+  test("two saves around a frozen replacement both stay, the later one on the page", () => {
+    const b = bed(1, keepsPages);
+    const page = join(b.view, "about-me.md");
+    seedPreference(b.store(), SEEDED + 9, "pref-r9", {
+      principle: "Invented rule 9 about how the owner works.",
+      status: "confirmed",
+    });
+    const saved = (words: string): string =>
+      readFileSync(page, "utf8").replace("Invented rule 0 about", words);
+    const saves = [saved("My first words about"), saved("My second words about")];
+    const pending = [...saves];
+    freeze(b.env);
+    expect(() =>
+      b.pass({
+        beforeCapture: (path) => {
+          if (path === page && pending.length > 0) writeFileSync(page, pending.shift()!);
+        },
+      }),
+    ).toThrow(/frozen/);
+    expect(pending).toEqual([]);
+    expect(readFileSync(page, "utf8")).toBe(saves[1]!);
+    const copies = readdirSync(b.view).filter((name) => name.includes("sync-conflict"));
+    expect(copies.map((name) => readFileSync(join(b.view, name), "utf8"))).toEqual([saves[0]!]);
+    expect(readdirSync(b.view).filter((name) => name.startsWith("."))).toEqual([]);
+
+    unfreezeVault(b.env.vault, { agent: "@operator" });
+    resetFreezeMarkerCache();
+    b.pass();
+    b.pass();
+    const kept = listReplacedVersions(b.store(), "about-me.md").map((v) => v.text);
+    for (const text of saves) expect(kept).toContain(text);
+    expect(readdirSync(b.view).filter((name) => name.includes("sync-conflict"))).toEqual([]);
+  });
+
+  test("a large deletion kept for recovery only stays on the page until the stop ends", () => {
+    const b = bed(10, keepsPages);
+    const page = join(b.view, "about-me.md");
+    const cut = readFileSync(page, "utf8")
+      .split("\n")
+      .filter((l) => !/^- Invented rule [1-8] /u.test(l))
+      .join("\n");
+    writeFileSync(page, cut);
+    freeze(b.env);
+    expect(() => b.pass()).toThrow(/frozen/);
+    expect(readFileSync(page, "utf8")).toBe(cut);
+    expect(replacedCount(b.env)).toBe(0);
+
+    unfreezeVault(b.env.vault, { agent: "@operator" });
+    resetFreezeMarkerCache();
+    b.pass();
+    expect(readFileSync(page, "utf8")).toContain("- Invented rule 4 ");
+    expect(isLargeEdit(keptLargeEdit(b.store(), "about-me.md"))).toBe(true);
+  });
+
+  test("an edited board file stays as the owner left it, and the files beside it render", () => {
+    const b = bed(1, keepsPages);
+    seedSetting(b.store(), SEEDED + 20, "board.vault_board", "on");
+    const pledge = (slug: string, title: string) =>
+      seedLaneEntry(b.store(), SEEDED + 21, "pledges", slug, { title }, `# ${title}\n`);
+    pledge("draft", "Send the draft");
+    b.pass();
+    const board = join(b.view, "board.md");
+    const edited = readFileSync(board, "utf8").replace("## Inbox\n", "## Inbox\n\n- [ ] Mine\n");
+    expect(edited).toContain("Mine");
+    writeFileSync(board, edited);
+    pledge("call", "Call the bank");
+    // A machine that keeps its pages draws the cards from them, not from these records.
+    const cards = () => (keepsPages ? 0 : readdirSync(join(b.view, "board-cards")).length);
+    const before = cards();
+    freeze(b.env);
+    b.pass();
+    expect(readFileSync(board, "utf8")).toBe(edited);
+    expect(replacedCount(b.env)).toBe(0);
+    expect(cards()).toBe(keepsPages ? 0 : before + 1);
   });
 
   test("accept --apply of a kept large edit is refused with --json, and nothing is applied", async () => {

@@ -212,6 +212,27 @@ describe("a private edit of a page", () => {
     return edited;
   };
 
+  test("saved while the page is replaced, is put back where the private partition is not held", () => {
+    const b = (bed = makeBoardBed("o2b-view-private-", ["dev-a"], { sharedOnly: true }));
+    const edited = edit(b);
+    const path = join(b.view(), "about-me.md");
+    writeFileSync(path, edited.replace(`<private>${WORD}</private>`, "the doctor"));
+    seedPreference(b.a, AT + 1, "pref-b", { principle: "Water the garden.", status: "confirmed" });
+    const report = b.pass({
+      hooks: {
+        beforeCapture: (page) => {
+          if (page === path) writeFileSync(path, edited);
+        },
+      },
+    });
+    expect(
+      report.status === "rendered" && report.pages.find((p) => p.page === "about-me.md"),
+    ).toMatchObject({ status: "refused", ingested: 0 });
+    expect(readFileSync(path, "utf8")).toBe(edited);
+    expect(holding(b.a.root)).toEqual([]);
+    expect(holding(b.view())).toEqual(["about-me.md"]);
+  });
+
   test("goes to the private partition, and no shared file and no page holds the word", () => {
     const b = (bed = makeBoardBed("o2b-view-private-"));
     edit(b);

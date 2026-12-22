@@ -29,7 +29,11 @@ import { join, resolve } from "node:path";
 
 import { BRAIN_INTERNAL_STATE_REL, BRAIN_ROOT_REL } from "../brain/path-constants.ts";
 import { pathPresent } from "../fs/index.ts";
-import { assertNoMigrationInProgress, migrationGateRefuses } from "../migration-gate.ts";
+import {
+  assertNoMigrationInProgress,
+  migrationGateRefuses,
+  MigrationInProgressError,
+} from "../migration-gate.ts";
 import {
   assertVaultNotFrozen,
   assertVaultNotFrozenPeeked,
@@ -41,6 +45,13 @@ import {
 import { noVaultRoot } from "../runtime/platform-dirs.ts";
 import { configuredStoreId, deviceStateDir, freshVaultRel } from "../state/layout.ts";
 import { namedVault, storeOnlyMode } from "./store-only.ts";
+
+/** Whether `err` is the refusal of a frozen vault or of a migration that holds it. */
+export function isContentWriteStop(
+  err: unknown,
+): err is VaultFrozenError | MigrationInProgressError {
+  return err instanceof VaultFrozenError || err instanceof MigrationInProgressError;
+}
 
 /** Refuse a store-only content write while this machine is frozen (`VaultFrozenError`). */
 export function assertStoreContentWrite(vault: string | null): void {
