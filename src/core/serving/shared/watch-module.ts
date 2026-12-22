@@ -84,7 +84,8 @@ export function pulseWatchModule(opts: PulseWatchModuleOptions): SharedWatchModu
   };
 
   const run = async (): Promise<WatchModuleState> => {
-    const { openPulseStore } = await import("../../pulse/handler.ts");
+    const { openPulse } = await import("../../pulse/index.ts");
+    const { openPulseStore } = await openPulse().call();
     const { PULSE_VIEW_OPERATIONS } = await import("../../maintenance/pulse-operations.ts");
     const opened = openPulseStore(opts.configPath, PULSE_VIEW_OPERATIONS.host);
     if (opened.store === null) {
@@ -105,7 +106,7 @@ export function pulseWatchModule(opts: PulseWatchModuleOptions): SharedWatchModu
         return off("the installer's unit runs the service on this machine");
       }
       const { readPulseWebSettings } = await import("../../pages/pulse/web-settings.ts");
-      const { pulseViewWriterRole } = await import("../../pulse/snapshot.ts");
+      const { pulseViewWriterRole } = await openPulse().board();
       let web = true;
       try {
         web = readPulseWebSettings(opts.configPath).enabled;

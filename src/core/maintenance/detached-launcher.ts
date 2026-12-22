@@ -5,11 +5,7 @@
  */
 
 import * as command from "./o2b-command.ts";
-import type {
-  PulseLaunchOperations,
-  PulseLaunchOptions,
-  PulseSpawned,
-} from "../pulse/view-operations.ts";
+import type { PulseLaunchOperations, PulseLaunchOptions, PulseSpawned } from "../pulse/index.ts";
 import type { DetachedCommandLauncher } from "../store-migration/detached-launcher.ts";
 
 /** One host launch port over `o2b-command.ts`. */

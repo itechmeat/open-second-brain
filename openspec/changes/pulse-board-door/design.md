@@ -205,11 +205,12 @@ Total files, and files of the unit, at each route. "May leave" counts files no o
 | `o2b settings list`, `o2b brain help` | 360 / 1, 306 / 1 | 0 |
 
 - **Arrivals.** `index.ts` and `open.ts` arrive wherever an importer moves to the door; `pulse-command.ts` arrives at the two trigger commands. Nothing else may arrive.
+- **Result (M).** Session end 515, reply 525, stop 490, view render 486, active inject 850 on the fixture of this table, gate 76, reminder 84; `list`, `show` and watch `status` 423, the two trigger commands 427; settings list and help as before. The hook pins and `tests/cli/pulse-routes.test.ts` hold the figures.
 - **Who moves is decided by the total.** An importer moves only if every route that reaches it stays at or below its base with the two files counted. The hooks for the session end, the reply and the stop have room; the gate, the reminder and the render hook have none and keep recorded edges.
-- **The tool.** `src/mcp/brain/pulse-tools.ts` needs two files of room on the server's two routes, and at most one is projected. The handler moves if the group loads leave two files unloaded there. Task 7.3 measures this before the edit; without room the tool keeps recorded edges, and the design is corrected.
+- **The tool stays.** The server's two routes gained one file of room each (M: 1556 to 1555, 1563 to 1562), and the door brings two. Moving all three tool files frees `session-block.ts` at the read and nothing at `brain_context`: `src/mcp/stale-server.ts` holds `handler.ts` and the outdated files, and the page the rest. So `pulse-tools.ts`, `context-active-tools.ts` and `owner-quote.ts` keep recorded edges until the server's start has room.
 - **Not traced:** the stop hook with the model on, the route of the watch service, the subcommands that record the owner's authority, and `o2b view`. `verbs/pulse.ts` imports the owner's subcommands statically, so they load at least the set of `list`. Task 0.2 traces all of them on temporary stores.
 
-A pin is lowered where files leave and is never raised. The files that `boundaries:measure --compare` lists as added and D6 does not admit are written to `accepted-loads.json` with the reason here; none is expected beyond the arrivals above. The three groups that commands open on demand (`boardSettings`, the decision model, `pulse-command.ts`) are stated from their `route` lines.
+A pin is lowered where files leave and is never raised. The files that `boundaries:measure --compare` lists as added and D6 does not admit are written to `accepted-loads.json` with the reason here. They are the opener `open.ts` at the command file, the reply hook and the session end hook, which import the door (M: 662 load points, 30 new, none removed; no other file arrives with the accepted list and `--declared 1`). The three groups that commands open on demand (`boardSettings`, the decision model, `pulse-command.ts`) are stated from their `route` lines.
 
 ## Decision 7. The door
 
@@ -233,13 +234,14 @@ A pin is lowered where files leave and is never raised. The files that `boundari
 
 The door test pins each group's members and files. Static closures of the 13 groups in files (M): `call` 287, `reply` 240, `block` 288, `board` 238, `listing` 85, `owner` 245, `quote` 225, `seen` 288, `dispatch` 239, `outdated` 79, `ask` 86, `wake` 25, `fold` 155. The session end was planned as a group of its own; its closure equals the one of `call`, so it is a member there. Names that only tests import get no place in the door; tests keep their recorded edges.
 
-**Importers that move**, subject to Decision 6: `src/cli/brain/verbs/pulse.ts`, `pulse-owner.ts`, `pulse-watch.ts`, `src/cli/update.ts`, `src/core/serving/shared/watch-module.ts`, `src/mcp/brain/pulse-tools.ts` (its handler), `context-active-tools.ts`, `owner-quote.ts`, and in `hooks/` `pulse-reply.ts`, `pulse-session-end.ts`. A file moves as a whole or not at all, except that `pulse-tools.ts` keeps its edges to the five files of constants its schema and texts read at load: `constants.ts`, `ask-rule.ts`, `language-rule.ts`, `notice-rule.ts`, `replace-plan.ts`. A synchronous helper of a file that moves takes the members from its asynchronous entry. Type imports of `src/core/maintenance/` and `src/core/upkeep/` turn to the door's types, which load nothing.
+**Importers that move**, subject to Decision 6: `src/cli/brain/verbs/pulse.ts`, `pulse-owner.ts`, `pulse-watch.ts`, `src/cli/update.ts`, `src/core/serving/shared/watch-module.ts`, and in `hooks/` `pulse-reply.ts`, `pulse-session-end.ts`. A file moves as a whole or not at all. A synchronous helper of a file that moves takes the members from its asynchronous entry. Type imports of `src/core/maintenance/` and `src/core/upkeep/` turn to the door's types, which load nothing.
 
 **Recorded edges**, with the disposition of `docs/module-graduation.md`:
 
 | Importer | Disposition |
 | --- | --- |
-| `src/cli/brain/help-text.ts`, `src/mcp/pulse-instructions.ts`, `src/mcp/brain/feedback-tools.ts`, `hooks/lib/messages.ts`, the schema constants of `pulse-tools.ts` | 5: values read when a table is built; a door that held them would load them at every command |
+| `src/cli/brain/help-text.ts`, `src/mcp/pulse-instructions.ts`, `src/mcp/brain/feedback-tools.ts`, `hooks/lib/messages.ts` | 5: values read when a table is built; a door that held them would load them at every command |
+| `src/mcp/brain/`: `pulse-tools.ts`, `context-active-tools.ts`, `owner-quote.ts` | 5: the server's routes have room for one file, the door is two |
 | `hooks/pulse-gate.ts` | 5: one constants file, no room for two more |
 | files under `src/core/pages/pulse/` | 3: when the page service is declared |
 | `src/core/view/`: `auto-render.ts`, `decisions-page.ts`, `dream-view-step.ts`, `pulse-page.ts`, `pulse-render.ts`, `render.ts` | 3: `human-view-door` |

@@ -9,16 +9,6 @@
 {"rule":"D1","file":"hooks/lib/pulse-watch-start.ts","target":"src/core/pulse/handler.ts"}
 {"rule":"D1","file":"hooks/lib/pulse-watch-start.ts","target":"src/core/pulse/snapshot.ts"}
 {"rule":"D1","file":"hooks/pulse-gate.ts","target":"src/core/pulse/constants.ts"}
-{"rule":"D1","file":"hooks/pulse-reply.ts","target":"src/core/pulse/ask-rule.ts"}
-{"rule":"D1","file":"hooks/pulse-reply.ts","target":"src/core/pulse/constants.ts"}
-{"rule":"D1","file":"hooks/pulse-reply.ts","target":"src/core/pulse/handler.ts"}
-{"rule":"D1","file":"hooks/pulse-reply.ts","target":"src/core/pulse/i18n.ts"}
-{"rule":"D1","file":"hooks/pulse-reply.ts","target":"src/core/pulse/identity.ts"}
-{"rule":"D1","file":"hooks/pulse-reply.ts","target":"src/core/pulse/language-rule.ts"}
-{"rule":"D1","file":"hooks/pulse-reply.ts","target":"src/core/pulse/reply.ts"}
-{"rule":"D1","file":"hooks/pulse-reply.ts","target":"src/core/pulse/snapshot.ts"}
-{"rule":"D1","file":"hooks/pulse-session-end.ts","target":"src/core/pulse/handler.ts"}
-{"rule":"D1","file":"hooks/pulse-session-end.ts","target":"src/core/pulse/identity.ts"}
 {"rule":"D1","file":"scripts/pulse-ask-closings.ts","target":"src/core/pulse/ask-prose.ts"}
 {"rule":"D1","file":"scripts/pulse-ask-closings.ts","target":"src/core/pulse/ask-verdict.ts"}
 {"rule":"D1","file":"tests/cli/brain-pulse-adopt.test.ts","target":"src/core/pulse/adopt.ts"}
@@ -470,9 +460,3 @@
 {"rule":"D1","file":"tests/mcp/shared/watch-module.test.ts","target":"src/core/pulse/handler.ts"}
 {"rule":"D1","file":"tests/mcp/stale-server.test.ts","target":"src/core/pulse/outdated-marks.ts"}
 {"rule":"D1","file":"tests/scripts/pulse-ask-closings.test.ts","target":"src/core/pulse/ask-verdict.ts"}
-{"rule":"D1","file":"tests/verification/pulse/dictionary.ts","target":"src/core/pulse/fold.ts"}
-{"rule":"D1","file":"tests/verification/pulse/fault-child.ts","target":"src/core/pulse/fold.ts"}
-{"rule":"D1","file":"tests/verification/pulse/properties.test.ts","target":"src/core/pulse/fold.ts"}
-{"rule":"D1","file":"tests/verification/pulse/properties.ts","target":"src/core/pulse/fold.ts"}
-{"rule":"D1","file":"tests/verification/pulse/replay.test.ts","target":"src/core/pulse/fold.ts"}
-{"rule":"D1","file":"tests/verification/pulse/replay.ts","target":"src/core/pulse/fold.ts"}

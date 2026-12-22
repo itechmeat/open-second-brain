@@ -60,7 +60,7 @@ Each entry of `exceptions` SHALL state the condition rule M1 gives for its targe
 
 ### Requirement: Code reaches the module through its door or a recorded edge
 
-The command handlers, the tool handler and every importer the design moves SHALL import only the door. Every other shipped importer SHALL keep only the inner edges recorded at the declaration, each with the disposition the design names, pinned by name in the door test. A new import of an inner file from outside the module SHALL fail the gate.
+The command handlers and every importer the design moves SHALL import only the door. Every other shipped importer SHALL keep only the inner edges recorded at the declaration, each with the disposition the design names, pinned by name in the door test. A new import of an inner file from outside the module SHALL fail the gate.
 
 #### Scenario: The board commands and tool
 
@@ -230,7 +230,7 @@ The change SHALL compare the set of files each hook, command and tool loads with
 #### Scenario: A list of the board
 
 - **WHEN** `o2b brain pulse list` runs in a fresh process
-- **THEN** the settings writer, the dispatcher and the owner's writers are not loaded
+- **THEN** the settings writer, the dispatcher, and the writers of an adoption and of a move are not loaded
 
 #### Scenario: An unlisted addition
 

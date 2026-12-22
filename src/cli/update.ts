@@ -285,7 +285,7 @@ async function cliLinksStep(): Promise<CliLinksReport> {
  */
 async function startWatchAgain(configPath: string): Promise<number | null> {
   try {
-    const { openPulseStore } = await import("../core/pulse/handler.ts");
+    const { openPulseStore } = await (await import("../core/pulse/index.ts")).openPulse().call();
     const { spawnPulseWatch } = await import("../core/pages/pulse/watch.ts");
     const { PULSE_VIEW_OPERATIONS } = await import("../core/maintenance/pulse-operations.ts");
     const opened = openPulseStore(configPath, PULSE_VIEW_OPERATIONS.host);

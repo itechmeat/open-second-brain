@@ -14,6 +14,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 
+import { measureTree } from "../../scripts/boundaries/measure-save.ts";
 import { openPulse } from "../../src/core/pulse/index.ts";
 import { OUTSIDE_A_METHOD, openerFacts } from "../helpers/opener-facts.ts";
 import { PULSE_DOOR_TYPES, PULSE_GROUP_MEMBERS } from "../helpers/pulse-groups.ts";
@@ -40,9 +41,9 @@ const OPENER_TYPES = [
 /**
  * The shipped files that reach an inner file of the module, by the reason
  * of the edge: `table` reads a value while it loads, `synchronous` is
- * called from synchronous code, `importer` waits for its move,
- * `host` and `view` turn to the door when their own module is
- * declared.
+ * called from synchronous code, `room` lies on the routes of the tool
+ * server, which have room for one file and not for the two of the door,
+ * and `host` and `view` turn to the door when their own module is declared.
  */
 const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<string>>>>> = {
   // recorded:start
@@ -58,6 +59,17 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
     "hooks/pulse-gate.ts": ["constants.ts"],
     "src/cli/brain/help-text.ts": ["constants.ts"],
     "src/mcp/brain/feedback-tools.ts": ["notice-rule.ts"],
+    "src/mcp/pulse-instructions.ts": ["ask-rule.ts", "language-rule.ts", "notice-rule.ts"],
+  },
+  synchronous: {
+    "hooks/lib/agent-context-blocks.ts": ["constants.ts", "session-block.ts"],
+    "hooks/lib/pulse-watch-start.ts": ["handler.ts", "snapshot.ts"],
+    "src/cli/install/pulse-watch-unit.ts": ["handler.ts", "snapshot.ts"],
+    "src/mcp/stale-server.ts": ["handler.ts", "outdated-facts.ts", "outdated-marks.ts"],
+  },
+  room: {
+    "src/mcp/brain/context-active-tools.ts": ["session-block.ts"],
+    "src/mcp/brain/owner-quote.ts": ["rename.ts"],
     "src/mcp/brain/pulse-tools.ts": [
       "ask-rule.ts",
       "constants.ts",
@@ -69,63 +81,6 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
       "rename.ts",
       "replace-plan.ts",
     ],
-    "src/mcp/pulse-instructions.ts": ["ask-rule.ts", "language-rule.ts", "notice-rule.ts"],
-  },
-  synchronous: {
-    "hooks/lib/agent-context-blocks.ts": ["constants.ts", "session-block.ts"],
-    "hooks/lib/pulse-watch-start.ts": ["handler.ts", "snapshot.ts"],
-    "src/cli/install/pulse-watch-unit.ts": ["handler.ts", "snapshot.ts"],
-    "src/mcp/stale-server.ts": ["handler.ts", "outdated-facts.ts", "outdated-marks.ts"],
-  },
-  importer: {
-    "hooks/pulse-reply.ts": [
-      "ask-rule.ts",
-      "constants.ts",
-      "handler.ts",
-      "i18n.ts",
-      "identity.ts",
-      "language-rule.ts",
-      "reply.ts",
-      "snapshot.ts",
-    ],
-    "hooks/pulse-session-end.ts": ["handler.ts", "identity.ts"],
-    "src/cli/brain/verbs/pulse-owner.ts": [
-      "adopt.ts",
-      "constants.ts",
-      "fold.ts",
-      "group-order.ts",
-      "handler.ts",
-      "i18n.ts",
-      "move.ts",
-      "name-rule.ts",
-      "project-name-read.ts",
-      "project-names.ts",
-      "project-order.ts",
-      "resolver.ts",
-      "snapshot.ts",
-    ],
-    "src/cli/brain/verbs/pulse-watch.ts": ["handler.ts"],
-    "src/cli/brain/verbs/pulse.ts": [
-      "constants.ts",
-      "handler.ts",
-      "i18n.ts",
-      "name-rule.ts",
-      "outcomes.ts",
-      "read.ts",
-      "trigger-run.ts",
-    ],
-    "src/cli/update.ts": ["handler.ts"],
-    "src/core/maintenance/detached-launcher.ts": ["view-operations.ts"],
-    "src/core/maintenance/pulse-operations.ts": [
-      "host-facts.ts",
-      "settings-operations.ts",
-      "types.ts",
-      "view-operations.ts",
-    ],
-    "src/core/serving/shared/watch-module.ts": ["handler.ts", "snapshot.ts"],
-    "src/core/upkeep/maintenance/dream-pass-steps.ts": ["view-operations.ts"],
-    "src/mcp/brain/context-active-tools.ts": ["session-block.ts"],
-    "src/mcp/brain/owner-quote.ts": ["rename.ts"],
   },
   host: {
     "src/core/pages/pulse/watch-state.ts": [
@@ -175,9 +130,15 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
   // recorded:end
 };
 
+/** The load points whose own files import the door. */
+const HOLDERS: string[] = [
+  "hooks/pulse-reply.ts",
+  "hooks/pulse-session-end.ts",
+  "src/cli/brain/verbs/pulse.ts",
+];
+
 interface DoorStatements {
   readonly values: ReadonlyArray<string>;
-  readonly valueFiles: ReadonlyArray<string>;
   /** Each type name with the file it is forwarded from. */
   readonly types: ReadonlyMap<string, string>;
 }
@@ -185,7 +146,6 @@ interface DoorStatements {
 function doorStatements(): DoorStatements {
   const source = ts.createSourceFile(DOOR, readFileSync(DOOR, "utf8"), ts.ScriptTarget.Latest);
   const values: string[] = [];
-  const valueFiles = new Set<string>();
   const types = new Map<string, string>();
   for (const statement of source.statements) {
     if (
@@ -201,11 +161,8 @@ function doorStatements(): DoorStatements {
       if (statement.isTypeOnly) types.set(element.name.text, statement.moduleSpecifier.text);
       else values.push(element.name.text);
     }
-    if (!statement.isTypeOnly) {
-      valueFiles.add(statement.moduleSpecifier.text);
-    }
   }
-  return { values, valueFiles: [...valueFiles], types };
+  return { values, types };
 }
 
 /** The recorded edges of shipped files past the door, from the committed baseline. */
@@ -293,9 +250,21 @@ describe("the door of core/pulse", () => {
     );
   });
 
-  test("the static closure of the door is the door and the opener", () => {
-    // The opener has no static value import (above), so its one importer ends the walk.
-    expect(doorStatements().valueFiles).toEqual(["./open.ts"]);
+  test("the static closure of the door is the door and the opener, and no other load point holds it", () => {
+    const measured = measureTree(REPO);
+    if ("errors" in measured) throw new Error(measured.errors.join("\n"));
+    const { loads } = measured.measurement;
+    const door = loads.get(`${UNIT}index.ts`);
+    if (door === undefined) throw new Error("the door is no load point");
+    expect(sorted(door.files)).toEqual([`${UNIT}index.ts`, `${UNIT}open.ts`]);
+    // The entries hold the door where they load it with their own files; a
+    // point that has no room for it stays without it.
+    const holders = [...loads]
+      .filter(
+        ([path, load]) => path !== `${UNIT}index.ts` && load.files.includes(`${UNIT}index.ts`),
+      )
+      .map(([path]) => path);
+    expect(sorted(holders)).toEqual(HOLDERS);
   });
 
   test("the shipped edges past the door are the listed ones", () => {

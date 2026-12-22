@@ -22,15 +22,15 @@ import {
 } from "../config.ts";
 import type { BoardPages } from "../board/board-pages.ts";
 import { repositoryRoot, repositoryRootNameBefore } from "../fs/index.ts";
-import type { PulseHostFacts } from "../pulse/host-facts.ts";
-import type { PulseSettingsOperations } from "../pulse/settings-operations.ts";
-import type { PulseSnapshot } from "../pulse/types.ts";
 import type {
   BoardPageStep,
   BoardPageStepLoader,
+  PulseHostFacts,
   PulsePageOptions,
+  PulseSettingsOperations,
+  PulseSnapshot,
   PulseViewOperations,
-} from "../pulse/view-operations.ts";
+} from "../pulse/index.ts";
 import { pulsePageHost } from "../pages/pulse/watch-state.ts";
 import { MissingOperationError } from "../paths/index.ts";
 import { processAlive } from "../runtime/process-alive.ts";

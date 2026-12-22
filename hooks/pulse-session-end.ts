@@ -33,8 +33,7 @@ import { defaultConfigPath } from "../src/core/config.ts";
 
 import { sessionStamp } from "../src/core/delivery/agent-context/session-identity.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
-import { pulseSessionEnd } from "../src/core/pulse/handler.ts";
-import { pulseEarlierProjectOf, pulseProjectOf } from "../src/core/pulse/identity.ts";
+import { openPulse } from "../src/core/pulse/index.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { deviceHookAuditDir } from "../src/core/view/auto-render.ts";
 import {
@@ -94,6 +93,7 @@ async function main(): Promise<void> {
     const vault = target.hasVault ? target.vault : null;
     auditVault = vault;
     try {
+      const { pulseEarlierProjectOf, pulseProjectOf, pulseSessionEnd } = await openPulse().call();
       const cwd =
         typeof payload.cwd === "string" && payload.cwd.length > 0 ? payload.cwd : process.cwd();
       pulseSessionEnd({

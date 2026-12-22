@@ -34,7 +34,7 @@ import { currentRuntime } from "../../../core/maintenance/o2b-command.ts";
 import { noDesktopReason } from "../../../core/pages/desktop.ts";
 import { boardMachineSettings } from "../../../core/board/machine-settings.ts";
 import { openerProgram, openTarget } from "../../../core/pages/opener.ts";
-import { openPulseStore } from "../../../core/pulse/handler.ts";
+import { openPulse, type PulseGroupsOf } from "../../../core/pulse/index.ts";
 import {
   PULSE_HOST_FACTS,
   PULSE_VIEW_OPERATIONS,
@@ -116,7 +116,7 @@ function statusDocument(status: PulseWatchStatus): Record<string, unknown> {
 }
 
 /** `watch status [--json]`. */
-function cmdStatus(argv: ReadonlyArray<string>): number {
+async function cmdStatus(argv: ReadonlyArray<string>): Promise<number> {
   let parsed: ReturnType<typeof parse>;
   try {
     parsed = parse([...argv], JSON_FLAG);
@@ -126,6 +126,7 @@ function cmdStatus(argv: ReadonlyArray<string>): number {
   }
   if (parsed.positional.length > 0) return usageError(WATCH_USAGE);
   const configPath = defaultConfigPath();
+  const { openPulseStore } = await openPulse().call();
   const opened = openPulseStore(configPath, PULSE_HOST_FACTS);
   if (opened.store === null) return notOnStore("watch status", opened.cause);
   const status = pulseWatchStatus(opened.store, configPath);
@@ -170,7 +171,7 @@ export function sharedWatchOn(env: Readonly<Record<string, string | undefined>>)
  * service as a process of its own.
  */
 async function runAsSharedProcess(
-  store: NonNullable<ReturnType<typeof openPulseStore>["store"]>,
+  store: NonNullable<ReturnType<PulseGroupsOf<"call">["openPulseStore"]>["store"]>,
   configPath: string,
   loadMcpShared: () => Promise<McpSharedOps>,
 ): Promise<number | null> {
@@ -216,6 +217,7 @@ async function cmdRun(
 ): Promise<number> {
   if (argv.length > 0) return usageError(WATCH_USAGE);
   const configPath = defaultConfigPath();
+  const { openPulseStore } = await openPulse().call();
   const opened = openPulseStore(configPath, PULSE_HOST_FACTS);
   // A start that fails on its configuration exits with the one code its
   // unit does not restart on (`PULSE_WATCH_CONFIG_EXIT`).
@@ -282,7 +284,7 @@ export async function cmdPulseWatch(
   argv: ReadonlyArray<string>,
   loadMcpShared: () => Promise<McpSharedOps>,
 ): Promise<number> {
-  if (argv[0] === "status") return cmdStatus(argv.slice(1));
+  if (argv[0] === "status") return await cmdStatus(argv.slice(1));
   return await cmdRun(argv, loadMcpShared);
 }
 
@@ -305,6 +307,7 @@ async function servingStatus(
 export async function cmdPulseOpen(argv: ReadonlyArray<string>): Promise<number> {
   if (argv.length > 0) return usageError(OPEN_USAGE);
   const configPath = defaultConfigPath();
+  const { openPulseStore } = await openPulse().call();
   const opened = openPulseStore(configPath, PULSE_HOST_FACTS);
   if (opened.store === null) return notOnStore("open", opened.cause);
   const store = opened.store;

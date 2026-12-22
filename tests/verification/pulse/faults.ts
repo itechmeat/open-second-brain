@@ -5,7 +5,7 @@
  * `package.json` to a disposable directory with a directory link to the
  * installed packages, applies the patch to the copied file (one target,
  * exact context, confined to the directory), and loads the copy in a child
- * process, which runs the row's generated property and replays the row's
+ * process through the copy's own door, which runs the row's generated property and replays the row's
  * kept traces against it.
  * The fault counts only when the row's own property fails with the row's
  * named wrong result and a replay of the row fails too; anything else,
@@ -206,7 +206,8 @@ export function loadedProblem(
     return `the child loaded ${report.loaded}, not the staged copy`;
   }
   if (!inside(staged.root, report.loaded)) return `the child loaded a file outside ${staged.root}`;
-  if (!report.distinct) return "the staged foldPulse is the checkout's";
+  if (!report.distinct)
+    return "the staged foldPulse is the checkout's, or not the one of the staged file";
   return null;
 }
 

@@ -8,7 +8,7 @@
 import { runHealEnrichment } from "../heal-run.ts";
 import { boardDreamPassStep } from "../../board/dream-step.ts";
 import type { BoardHost } from "../../paths/index.ts";
-import type { BoardPageStep, PulseViewOperations } from "../../pulse/view-operations.ts";
+import type { BoardPageStep, PulseViewOperations } from "../../pulse/index.ts";
 import { topicDreamPassStep } from "../../topics/dream-topic-step.ts";
 import { viewDreamPassStep } from "../../view/dream-view-step.ts";
 import type { DreamHost } from "../../dream/dream-types.ts";

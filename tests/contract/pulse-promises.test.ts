@@ -20,7 +20,6 @@ import {
   type PulseViewOperations,
   type PulseWriteAnswer,
 } from "../../src/core/pulse/index.ts";
-import type { StoreRecord } from "../../src/core/store/envelope.ts";
 import { listShards } from "../../src/core/store/shard-list.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
 import { partitionDir } from "../../src/core/store/store-paths.ts";
@@ -108,7 +107,7 @@ function machine(): { readonly env: StoreEnv; readonly store: StoreHandle } {
 }
 
 /** What a board shows of its items: the token, the state and the text. */
-const shown = (records: ReadonlyArray<StoreRecord>): string[] =>
+const shown = (records: ReturnType<typeof readPulseRecords>["records"]): string[] =>
   [...foldPulse(records, { now: clock }).items.values()].map((item) =>
     JSON.stringify([item.number, item.state, item.displaced, item.was, item.fields]),
   );
