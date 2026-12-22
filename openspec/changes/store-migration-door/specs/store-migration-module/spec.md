@@ -361,6 +361,35 @@ A rollback SHALL restore the whole legacy tree from the snapshot and the backups
 - **WHEN** the snapshot already holds a record
 - **THEN** the rollback does not write it back
 
+### Requirement: A freeze survives the migration and the rollback
+
+A freeze SHALL stand on both sides of a migration and of its rollback until an operator lifts it. Before the switch is recorded the marker of the vault SHALL be placed where the switched machine reads it. A rollback SHALL give the vault the marker of the machine, and SHALL keep one another machine set in the vault since the switch. A freeze that was lifted SHALL NOT return with the restored tree.
+
+#### Scenario: A frozen brain is migrated
+
+- **WHEN** a frozen brain is migrated
+- **THEN** the migration finishes, its view writer and dream owner included
+- **AND** the machine refuses content writes with the same marker until `o2b brain unfreeze`
+
+#### Scenario: A freeze set after the switch is rolled back
+
+- **WHEN** a machine is frozen after its switch and the migration is rolled back
+- **THEN** the vault holds that marker and refuses content writes until `o2b brain unfreeze`
+
+#### Scenario: A freeze lifted after the switch
+
+- **WHEN** a brain was frozen at the switch, the freeze was lifted since, and the migration is rolled back
+- **THEN** the brain is not frozen, although the snapshot holds the marker
+
+### Requirement: A freeze marker nobody can read stops no run
+
+A marker that cannot be examined or read SHALL count as a freeze on both sides, and SHALL neither fail nor hold a migration or a rollback.
+
+#### Scenario: A marker nobody can read
+
+- **WHEN** the marker is a link loop, a pipe or a file without read permission
+- **THEN** the migration and the rollback finish, the brain is frozen, and `o2b brain unfreeze` lifts it
+
 ### Requirement: Vaults do not affect each other
 
 Operations of the module on one vault SHALL change nothing in another vault, its gate, its journal or its device-local migration state, and every handle the operations open SHALL be closed when they return. A machine holds one migration backup for each store, so a rollback of a vault whose backup it does not hold SHALL be refused.

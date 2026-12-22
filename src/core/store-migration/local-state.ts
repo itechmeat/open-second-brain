@@ -6,9 +6,10 @@
  * the store-only mode reads it. A backup-class surface (secrets, signing
  * keys, checkpoints, lockfiles) lives there after the switch as well as in
  * the verified backup. A rebuildable surface (the search index and the
- * caches) is not copied: the switched machine rebuilds it in its own place. The originals stay in the legacy tree, which
- * leaves the vault only through the removal step (task 2.5) and is
- * archived then, never deleted.
+ * caches) is not copied: the switched machine rebuilds it in its own place.
+ * The freeze marker is carried by the switch itself (`freeze-carry.ts`).
+ * The originals stay in the legacy tree, which leaves the vault only
+ * through the removal step (task 2.5) and is archived then, never deleted.
  */
 
 import { lstatSync, mkdirSync, readdirSync, statSync } from "node:fs";
@@ -66,7 +67,7 @@ export function moveDeviceLocalState(
   for (const entry of catalogue) {
     const to = entry.mapping.destination.to;
     if (to !== DESTINATION_KIND.deviceLocal && to !== DESTINATION_KIND.backup) continue;
-    if (entry.mapping.rebuildable === true) continue;
+    if (entry.mapping.rebuildable === true || entry.mapping.atSwitch === true) continue;
     for (const locator of entry.locators) {
       if (locator.shape !== "tree") continue;
       // A device-local locator with a grammar names rows, not files to copy;

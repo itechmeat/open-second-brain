@@ -74,8 +74,9 @@ A declared unit may keep no edge to an inner file of a declared module, and six 
 | A store of an unknown format is refused by an open, an append, an initialisation and a migration before any write, and the session hooks survive it | second | `tests/core/store/newer-format.test.ts` |
 | Two vaults on one store have their own watermark and throttle | second | `two-vault-throttle.test.ts` |
 | One removal marker for each vault; a torn marker, `rollback.json` or `removal.json` is told from an absent one; a cut log row does not swallow the next; a damaged snapshot falls back to the kept copy | second, expected | no test yet; task 0.3 confirms the line and names its test |
+| A freeze survives the migration and the rollback, whether or not its marker can be read; a freeze that was lifted does not return | part 1, a change of its own before the ports | `freeze-carried.test.ts` |
 
-The last row is not proven. A line of it that the merged correction does not hold becomes a line of the next table, with its test written first.
+The row on the removal marker is not proven. A line of it that the merged correction does not hold becomes a line of the next table, with its test written first.
 
 **Without a test.** Section 1 of the tasks writes these on the merged corrections, before other files of the unit change. G7 and G8 describe the state after the ports and are written with each port.
 

@@ -129,6 +129,13 @@ import {
   type StartMark,
 } from "./exporters.ts";
 import {
+  dropDeviceFreeze,
+  FREEZE_MARKER_REL,
+  freezeBackToVault,
+  keepLateFreeze,
+  openFreezeMarker,
+} from "./freeze-carry.ts";
+import {
   clearRollbackRecord,
   describeUnseen,
   forEachHeldRecord,
@@ -880,6 +887,8 @@ function changedOutsideImport(vault: string, snapshotBrain: string): string[] {
   return [...entriesOf(brain)]
     .filter((rel) => {
       const path = join(brain, rel);
+      // Never lost by the restore: `keepLateFreeze` read it.
+      if (path === join(vault, ...FREEZE_MARKER_REL.split("/"))) return false;
       const name = basename(path);
       const top = rel.split(sep)[0]!;
       if (BRAIN_SNAPSHOT_EXCLUDED_ENTRIES.includes(top)) return false;
@@ -1136,6 +1145,7 @@ export function rollbackMigration(
     ]);
     const journal = replayJournal(dir);
     if (state === null || !state.restored) {
+      openFreezeMarker(vault, store.device);
       // Late legacy writes first, as the removal does (design D11a): what a
       // machine on the old release wrote into this tree since the last
       // transition import is in neither the snapshot nor the store yet, so
@@ -1193,6 +1203,7 @@ export function rollbackMigration(
         }
         // Again: the import above may have taken minutes.
         refuseLinkedPlaces(vault, [BRAIN_ROOT_REL]);
+        keepLateFreeze(vault, dir, store.device, migration.freeze);
         const restored_files = restoreBrain(vault, extracted.brainRoot);
         const restored_backups = restoreMigrationBackups(
           vault,
@@ -1287,6 +1298,8 @@ export function rollbackMigration(
     writeBack(plan);
 
     if (deviceSwitchedHere(store, store.device)) {
+      // From the switch back on the vault's marker counts.
+      freezeBackToVault(vault, dir, store.device, migration.freeze);
       unswitched = appendRecord(store, {
         partition: "shared",
         stream: MIGRATION_STREAM,
@@ -1338,6 +1351,7 @@ export function rollbackMigration(
     };
     unbindVaultFromStore(store.root);
     const tokensAside = removeDeviceTokens(dir, vaultTokens);
+    dropDeviceFreeze(vault, dir);
     writeMigrationState(dir, {
       ...migration,
       phase: "rolled-back",

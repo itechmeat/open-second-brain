@@ -22,9 +22,12 @@
  *     fails the run: the legacy tree stays as it was and the report names
  *     each missing item.
  *  7. Record `migration-done` with the cut of each held partition, then
- *     this device's `device-switched`, and lift the freeze.
+ *     this device's `device-switched`, and open the gate. An operator's
+ *     freeze is not the gate: it is carried to this machine's own state
+ *     right before the switch and stands until it is lifted
+ *     (`freeze-carry.ts`).
  *
- * The legacy tree is never modified beyond what the freeze, its log
+ * The legacy tree is never modified beyond what the gate, its log
  * events and the snapshot write, and the migration does not move this
  * machine's writers to the store: the store-only write path reads
  * `device-switched` (`deviceSwitchedHere`, which also reads the sticky
@@ -79,6 +82,12 @@ import {
   type DeviceTokenPlacement,
 } from "../runtime/device-config.ts";
 import { waitForCut, type CutWait } from "./later.ts";
+import {
+  carryFreezeToDevice,
+  dropDeviceFreeze,
+  FREEZE_MARKER_REL,
+  openFreezeMarker,
+} from "./freeze-carry.ts";
 import { moveDeviceLocalState, placeVaultFiles } from "./local-state.ts";
 import {
   convertPass,
@@ -773,6 +782,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     started_at: resuming ? previous!.started_at : now,
     updated_at: now,
     backed_up: resuming ? previous!.backed_up : false,
+    ...(resuming && previous!.freeze !== undefined ? { freeze: previous!.freeze } : {}),
   };
   const save = (next: Partial<MigrationState>): void => {
     state = { ...state, ...next, updated_at: new Date().toISOString() };
@@ -791,6 +801,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
   // it to its holder.
   let held = false;
   let failure: { readonly error: unknown } | null = null;
+  let freezePlaced = false;
   // How far the run is, its step and, once its import began, its counts:
   // the one progress file (`migration-gate.ts`), read by the writers it
   // refuses, the status block and the doctor. Written from the moment this
@@ -856,6 +867,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     options.hooks?.atStep?.(MIGRATION_STEP.gateClosed);
     const catalogue = migrationCatalogue(vault);
     if (!state.backed_up) {
+      openFreezeMarker(vault, store.device);
       const snapshot = backupStep(() =>
         takeMigrationSnapshot(vault, options.configPath, dir, host.protectToOwner),
       );
@@ -1024,6 +1036,9 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     // counting (D14 items 3 and 15).
     const deviceConfig = writeDeviceSettings(settings.device, options.configPath);
     const deviceTokens = placeDeviceTokens(vault, options.configPath ?? defaultConfigPath(), dir);
+    freezePlaced = carryFreezeToDevice(vault, dir, store.device, state.freeze, (freeze) =>
+      save({ freeze }),
+    );
     // Only the first machine records the completion and its cut, once: a
     // resumed run that recorded it keeps that record.
     const done = later
@@ -1075,6 +1090,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     return {
       ok: true,
       ...base,
+      device_local: freezePlaced ? [...base.device_local, FREEZE_MARKER_REL] : base.device_local,
       migration_done: done,
       device_switched: switched,
       view_writer: viewWriter,
@@ -1084,6 +1100,9 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     };
   } catch (error) {
     failure = { error };
+    // Not switched: the vault still holds the freeze, and one lifted there
+    // must not wait for this machine's next switch.
+    if (freezePlaced && !deviceSwitchedHere(store, store.device)) dropDeviceFreeze(vault, dir);
     throw error;
   } finally {
     scratch?.close();

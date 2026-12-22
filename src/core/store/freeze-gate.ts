@@ -264,10 +264,15 @@ export function resetFreezeMarkerCache(): void {
 /** Errors of a look that prove no marker is at the path. */
 const ABSENT_CODES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR", "ENAMETOOLONG"]);
 
+/** Whether a look that failed with `err` proves that no marker is there. */
+export function provesNoMarker(err: unknown): boolean {
+  return ABSENT_CODES.has((err as NodeJS.ErrnoException | null)?.code ?? "unknown");
+}
+
 /** The marker a failed look stands for: none when the failure proves absence, else a freeze. */
 function markerOfFailedLook(err: unknown): FreezeMarker | null {
+  if (provesNoMarker(err)) return null;
   const code = (err as NodeJS.ErrnoException | null)?.code ?? "unknown";
-  if (ABSENT_CODES.has(code)) return null;
   return Object.freeze({
     ...UNREADABLE_MARKER,
     reason: `${FREEZE_MARKER_UNREADABLE_REASON} (${code})`,

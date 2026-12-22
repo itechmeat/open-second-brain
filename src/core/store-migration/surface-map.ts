@@ -336,11 +336,14 @@ export const SURFACE_MAP: Readonly<Record<StateSurfaceId, SurfaceMapping>> = Obj
     privateWhenHeld(DUAL_WRITE_LEDGERS.lineage),
     (vault, primary) => shardsIn(...LINEAGE_STATE_GRAMMARS)(vault, dirname(primary)),
   ),
-  [STATE_SURFACE_ID.freezeMarker]: plain(
-    drop,
-    "a stop signal for legacy writers, not data; the migration quiesces through its own " +
-      "device-local gate (design D11 step 2)",
-  ),
+  [STATE_SURFACE_ID.freezeMarker]: {
+    ...plain(
+      deviceLocal,
+      "the operator's stop signal; the switch carries it to this machine's own state, a rollback " +
+        "takes it back, and only `o2b brain unfreeze` ends it",
+    ),
+    atSwitch: true,
+  },
   [STATE_SURFACE_ID.repairCandidates]: plain(
     deviceLocal,
     MOVED + "pending hub proposals; the next drain stages them again",

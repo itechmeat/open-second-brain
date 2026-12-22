@@ -228,6 +228,11 @@ export interface SurfaceMapping {
    * them in its archive.
    */
   readonly rebuildable?: true;
+  /**
+   * Carried by the switch itself and by a rollback (`freeze-carry.ts`),
+   * not with the other device-local files.
+   */
+  readonly atSwitch?: true;
 }
 
 /** `mapping`, marked as recreated by the index or a rebuild. */

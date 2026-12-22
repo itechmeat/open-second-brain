@@ -181,6 +181,13 @@ export interface MigrationState {
   /** Whether the backups and the snapshot were taken and verified. */
   readonly backed_up: boolean;
   readonly reason?: string;
+  /**
+   * The freeze marker the switch carries to this machine's device-local
+   * state (`freeze-carry.ts`): its hash, or null when the brain was not
+   * frozen. Absent before the switch and in a run of a release that
+   * carried none.
+   */
+  readonly freeze?: string | null;
 }
 
 export function migrationDir(store: Pick<StoreHandle, "deviceStateDir">): string {

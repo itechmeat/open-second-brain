@@ -2403,6 +2403,12 @@ belong to another vault of the store. Doctor on that
 machine reports `migration-available` again; to switch again, run
 `o2b brain migrate-store` once more.
 
+A freeze (`o2b brain freeze`) survives both directions. A frozen brain can be
+migrated and rolled back, and it is frozen afterwards, by the same marker,
+until `o2b brain unfreeze`. A freeze that was lifted does not come back with
+the restored tree. A marker nobody can read counts as a freeze here too and
+stops neither run.
+
 ### 6. Removing the legacy tree
 
 The legacy tree leaves the vault only when every device of the migration
