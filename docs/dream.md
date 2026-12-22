@@ -176,7 +176,8 @@ and write is of that file's vault and store, whatever
 config. What names a place directly still outranks the vault and store of
 every config, a given one too: `VAULT_DIR`, the vault a linked project folder
 names, and `OPEN_SECOND_BRAIN_STORE_ROOT`. Before a pass on another brain,
-unset the variables and run it outside a linked folder or with `--vault`.
+unset the variables and run it outside a linked folder. `--vault` names the
+vault of the pass alone, not the store.
 
 ### What a pass never replaces
 

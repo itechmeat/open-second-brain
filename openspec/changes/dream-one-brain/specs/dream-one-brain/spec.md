@@ -4,7 +4,7 @@
 
 ### Requirement: The given config decides every read and write
 
-A dream entry that is given a config SHALL read and write only the brain that config names: its signals, rules, coverage, leases, ledgers, log, snapshots, trigger records and staged bundles. The brain the process environment names SHALL keep every byte, and none of its records SHALL reach the given brain. This holds for the brain `OPEN_SECOND_BRAIN_CONFIG` or the default location names; `VAULT_DIR`, the vault a linked project folder names and `OPEN_SECOND_BRAIN_STORE_ROOT` outrank the vault and store of every config, as before, and `--vault` outranks the first two.
+A dream entry that is given a config SHALL read and write only the brain that config names: its signals, rules, coverage, leases, ledgers, log, snapshots, trigger records and staged bundles. The brain the process environment names SHALL keep every byte, and none of its records SHALL reach the given brain. This holds for the brain `OPEN_SECOND_BRAIN_CONFIG` or the default location names; `VAULT_DIR`, the vault a linked project folder names and `OPEN_SECOND_BRAIN_STORE_ROOT` outrank the vault and store of every config, as before. `--vault` names the vault alone, not the store.
 
 #### Scenario: A pass on one of two brains
 
